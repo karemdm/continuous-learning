@@ -7,6 +7,7 @@
 
 import { ApiError, api, codeText, errorText } from "../../shell/api.js";
 import { el } from "../../shell/dom.js";
+import { formatNumber } from "../../shell/format.js";
 import { icon } from "../../shell/icons.js";
 import { t } from "../../shell/i18n.js";
 import { FINISHED_STATES, pollJob } from "../../shell/poll.js";
@@ -20,14 +21,16 @@ const EMBED_KIND = "ml_embed";
 const NEEDS_COMPONENT = "component_not_installed";
 
 /**
- * Say where an embed job is: waiting for another job, downloading the weights, or how many images are done.
- * @param {Object} job - the job as the queue gives it (`state` and `progress`).
+ * Say where an embed job is: queued, waiting for the jobs before it, downloading the weights, or how many images are
+ * done.
+ * @param {Object} job - the job as the queue gives it (`state`, `progress` and, read by its id, `ahead`).
  * @returns {string} the translated line.
  */
 export function embedProgressText(job) {
   const { done = 0, total = 0, phase = null } = job.progress ?? {};
   if (job.state === "queued") {
-    return t("ui.curation.embed_queued");
+    const ahead = job.ahead ?? 0;
+    return ahead > 0 ? t("ui.curation.embed_waiting", { count: formatNumber(ahead) }) : t("ui.curation.embed_queued");
   }
   if (phase === "download") {
     return t("ui.curation.embed_downloading");
@@ -181,7 +184,7 @@ export async function runEmbed(projectId, signal, onProgress = null) {
     return { done: false, failed: null, needs: job.needs };
   }
   if (running === null) {
-    showToast(t(job.state === "queued" ? "ui.curation.embed_queued" : "ui.curation.embed_started"));  // started, not done
+    showToast(embedProgressText(job));  // started or queued, not done
   }
   onProgress?.(job);
   const ended = await pollJob(job.id, (polled) => (FINISHED_STATES.includes(polled.state) ? undefined : onProgress?.(polled)), signal);

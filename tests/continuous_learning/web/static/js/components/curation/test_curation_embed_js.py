@@ -114,12 +114,13 @@ const stubJobs = (running, ended) => {
 
 
 @needs_node
-def test_the_progress_line_says_waiting_downloading_or_how_many_images_are_done():
+def test_the_progress_line_says_queued_waiting_downloading_or_how_many_images_are_done():
     shown = dom_run(
         MODULE,
         """
         return [
           mod.embedProgressText({ state: "queued", progress: { done: 0, total: 0 } }),
+          mod.embedProgressText({ state: "queued", ahead: 2, progress: { done: 0, total: 0 } }),
           mod.embedProgressText({ state: "running", progress: { done: 3, total: 9, phase: "download" } }),
           mod.embedProgressText({ state: "running", progress: { done: 3, total: 9, phase: null } }),
           mod.embedProgressText({ state: "running", progress: { done: 0, total: 0 } }),
@@ -128,6 +129,7 @@ def test_the_progress_line_says_waiting_downloading_or_how_many_images_are_done(
     )
     assert shown == [
         "ui.curation.embed_queued",
+        "ui.curation.embed_waiting",
         "ui.curation.embed_downloading",
         "ui.curation.embed_progress",
         "ui.curation.embed_started",

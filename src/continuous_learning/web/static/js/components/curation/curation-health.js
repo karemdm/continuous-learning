@@ -5,6 +5,7 @@
  */
 
 import { ApiError } from "../../shell/api.js";
+import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { FINISHED_STATES, findActiveJob, pollJob } from "../../shell/poll.js";
 import { showToast } from "../../shell/toast.js";
@@ -13,14 +14,15 @@ import { startHealth } from "./curation-api.js";
 const HEALTH_KIND = "curation_health";
 
 /**
- * Say where the health job is: waiting for another job, or how many images are done.
- * @param {Object} job - the job as the queue gives it (`state` and `progress`).
+ * Say where the health job is: queued, waiting for the jobs before it, or how many images are done.
+ * @param {Object} job - the job as the queue gives it (`state`, `progress` and, read by its id, `ahead`).
  * @returns {string} the translated line.
  */
 export function healthProgressText(job) {
   const { done = 0, total = 0 } = job.progress ?? {};
   if (job.state === "queued") {
-    return t("ui.curation.health_queued");
+    const ahead = job.ahead ?? 0;
+    return ahead > 0 ? t("ui.curation.health_waiting", { count: formatNumber(ahead) }) : t("ui.curation.health_queued");
   }
   return total > 0 ? t("ui.curation.health_progress", { done, total }) : t("ui.curation.health_running");
 }
@@ -62,7 +64,7 @@ export async function runHealth(s, hooks) {
   }
   try {
     const job = await startHealth(s.project.id);
-    showToast(t("ui.curation.health_started"));
+    showToast(healthProgressText(job));
     return await follow(s, job, hooks);
   } catch (error) {
     if (!(error instanceof ApiError)) {

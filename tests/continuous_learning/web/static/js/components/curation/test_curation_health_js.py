@@ -23,18 +23,24 @@ const makeState = () => ({ project: { id: "p1" }, healthJob: null, healthRun: nu
 
 
 @needs_node
-def test_the_progress_line_says_waiting_or_how_many_images_are_done():
+def test_the_progress_line_says_queued_waiting_or_how_many_images_are_done():
     shown = dom_run(
         MODULE,
         """
         return [
           mod.healthProgressText({ state: "queued", progress: null }),
+          mod.healthProgressText({ state: "queued", ahead: 1, progress: null }),
           mod.healthProgressText({ state: "running", progress: { done: 3, total: 9 } }),
           mod.healthProgressText({ state: "running", progress: { done: 0, total: 0 } }),
         ];
         """,
     )
-    assert shown == ["ui.curation.health_queued", "ui.curation.health_progress", "ui.curation.health_running"]
+    assert shown == [
+        "ui.curation.health_queued",
+        "ui.curation.health_waiting",
+        "ui.curation.health_progress",
+        "ui.curation.health_running",
+    ]
 
 
 @needs_node
