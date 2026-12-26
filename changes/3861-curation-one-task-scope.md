@@ -1,0 +1,1 @@
+- Curation: a project with a single task no longer shows the Scope choice, whose two options showed the same images.

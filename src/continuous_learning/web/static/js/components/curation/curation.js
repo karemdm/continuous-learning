@@ -338,11 +338,13 @@ function paint(s) {
 }
 
 /**
- * Fill the scope select with all tasks and each task, keeping the choice.
+ * Fill the scope select with all tasks and each task, keeping the choice. With one task, which holds every image, the
+ * field is hidden: both choices would show the same images.
  * @param {Object} s - the state of the tab.
  */
 function paintScope(s) {
   const tasks = s.getTasks();
+  s.scopeLabel.hidden = tasks.length < 2 && s.task === null;
   const options = [el("option", { value: "", text: t("ui.curation.scope_all") }), ...tasks.map((task) => el("option", { value: String(task.id), text: task.name }))];
   s.scopeSelect.replaceChildren(...options);
   s.scopeSelect.value = s.task === null ? "" : String(s.task);
