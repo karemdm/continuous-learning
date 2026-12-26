@@ -22,6 +22,24 @@ def test_the_report_has_the_cpu_last():
     assert report["modules"]["numpy"]
 
 
+def test_the_quick_report_takes_the_torch_version_from_its_metadata_and_gives_the_cpu_alone():
+    report = probe.probe(["numpy"], quick=True)
+    assert report["torch"] == probe.module_version("torch")
+    assert [device["id"] for device in report["devices"]] == ["cpu"]
+    assert report["modules"]["numpy"]
+
+
+def test_the_quick_script_does_not_import_torch():
+    code = (
+        "import runpy, sys; sys.argv = ['probe', '--quick']; "
+        f"runpy.run_path({str(PROBE_SCRIPT)!r}, run_name='__main__'); assert 'torch' not in sys.modules"
+    )
+    completed = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=120, check=True
+    )
+    assert json.loads(completed.stdout)["devices"][-1]["id"] == "cpu"
+
+
 def test_the_script_prints_one_json_line():
     completed = subprocess.run(
         [sys.executable, str(PROBE_SCRIPT), "numpy"], capture_output=True, text=True, timeout=120, check=True

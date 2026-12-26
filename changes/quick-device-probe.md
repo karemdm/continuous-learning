@@ -1,0 +1,1 @@
+- The first visit to Models, Evaluate or Components on a new data folder no longer waits for torch to load when torch is missing or is a CPU build.

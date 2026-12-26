@@ -32,6 +32,8 @@ from continuous_learning.paths import WORKERS_DIR
 PROBE_SCRIPT = WORKERS_DIR / "probe.py"
 PROBE_TIMEOUT = 180.0  # seconds; the first import of torch on a cold disk is slow
 PROBE_RETRY = 30.0  # seconds before a failed probe is asked again (a busy machine can time it out)
+QUICK = "--quick"  # the probe does not import torch
+CPU_BUILD = "+cpu"  # the local version of a torch built without CUDA (the managed environment on a CPU)
 AUTO = "auto"
 CPU = "cpu"
 MPS = "mps"
@@ -303,13 +305,16 @@ def parse_probe(python: Path, answer: dict[str, Any]) -> Probe:
     )
 
 
-def run_probe(python: Path, modules: Sequence[str] = (), timeout: float = PROBE_TIMEOUT) -> Probe:
+def run_probe(
+    python: Path, modules: Sequence[str] = (), timeout: float = PROBE_TIMEOUT, quick: bool = False
+) -> Probe:
     """Run the probe script in the ML Python.
 
     Args:
         python: the ML Python.
         modules: import names to look for (the ``requires`` of the families).
         timeout: seconds to wait.
+        quick: do not import torch (``--quick``): the CPU is the only device; see ``whole_without_torch``.
 
     Returns:
         The answer; when the probe cannot run or answers nonsense, ``ok`` is false, the error is
@@ -317,7 +322,7 @@ def run_probe(python: Path, modules: Sequence[str] = (), timeout: float = PROBE_
     """
     try:
         completed = subprocess.run(
-            [str(python), str(PROBE_SCRIPT), *modules],
+            [str(python), str(PROBE_SCRIPT), *([QUICK] if quick else []), *modules],
             capture_output=True,
             timeout=timeout,
             check=False,
@@ -345,6 +350,21 @@ def run_probe(python: Path, modules: Sequence[str] = (), timeout: float = PROBE_
             error_code=failure.code,
             error_params=failure.public_params,
         )
+
+
+def whole_without_torch(probe: Probe) -> bool:
+    """Tell whether a quick answer (torch not imported) says all the full probe would.
+
+    Importing torch only adds the accelerators: there are none to find when torch is missing or is a CPU
+    build. A torch that is installed but broken is then only seen by the full probe.
+
+    Args:
+        probe: the quick answer.
+
+    Returns:
+        True when the probe answered and torch is missing or its version ends with ``+cpu``.
+    """
+    return probe.ok and (probe.torch is None or probe.torch.endswith(CPU_BUILD))
 
 
 class DeviceProbe:
@@ -451,17 +471,33 @@ class DeviceProbe:
             if self.python == python and (fresh.ok or self._cached is None or not self._cached.ok):
                 self._cached = fresh
 
+    def _first(self) -> None:
+        """Answer without importing torch when that says it all, then confirm with the full probe.
+
+        Requests wait for the quick probe alone (the lock) when it is whole (``whole_without_torch``): the
+        full one then runs as a renewal. Otherwise they wait for the full probe, as ``get`` runs it.
+        """
+        with self._lock:
+            if self._cached is not None:
+                return  # a request ran the full probe first
+            quick = run_probe(self.python, self.modules, self._timeout, quick=True)
+            if not whole_without_torch(quick):
+                self._cached = self._run()
+                return
+            self._cached = quick
+        self._renew()
+
     def warm(self) -> threading.Thread:
         """Run the probe in a background thread so the first request does not wait for it.
 
         Importing torch in the ML Python takes 10 to 20 seconds on a cold disk. With an answer kept from the
         last run, requests use it meanwhile; without one, a request that comes while the probe still runs
-        waits for the same run (the lock), and later ones read the cache.
+        waits for the same run (the lock), which skips torch when that says it all (``_first``).
 
         Returns:
             The daemon thread, already started.
         """
-        target = self.get if self._cached is None else self._renew
+        target = self._first if self._cached is None else self._renew
         thread = threading.Thread(target=target, name="device-probe", daemon=True)
         thread.start()
         return thread

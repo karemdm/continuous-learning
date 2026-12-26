@@ -1,10 +1,13 @@
-"""The device probe: ``<ml_python> probe.py [module ...]`` prints one JSON object and exits.
+"""The device probe: ``<ml_python> probe.py [--quick] [module ...]`` prints one JSON object and exits.
 
 It runs in the ML Python, never in the server, so the server learns about GPUs without importing torch. It
 reports the Python, the torch version, the devices (every CUDA device with its name and memory, MPS on Apple
 silicon, and the CPU with its logical threads) and, for each module named on the command line (the
 ``requires`` of the families), its installed version or null. A torch that fails to load (a broken CUDA
 install) is reported in ``torch_error`` and the probe still answers with the CPU.
+
+With ``--quick`` torch is not imported (that takes seconds): its version comes from its metadata and the CPU
+is the only device, so the answer is whole only when torch is missing or is a CPU build.
 """
 
 import importlib
@@ -19,13 +22,20 @@ from typing import Any
 PROBE_VERSION = 1
 MIB = 1024 * 1024
 
-TORCH_ERROR = ""
-torch: Any  # the module, or None: typed loosely so the check reads the same with or without torch installed
-try:
-    torch = importlib.import_module("torch")
-except Exception as error:  # not installed, or a DLL that does not load: the CPU still works
-    torch = None
-    TORCH_ERROR = "" if isinstance(error, ModuleNotFoundError) else f"{type(error).__name__}: {error}"
+QUICK = "--quick"
+
+
+def load_torch() -> tuple[Any, str]:
+    """Import torch.
+
+    Returns:
+        The module (typed loosely so the checks read the same with or without torch), or None, and why it
+        failed to load when it is installed but broken (empty otherwise).
+    """
+    try:
+        return importlib.import_module("torch"), ""
+    except Exception as error:  # not installed, or a DLL that does not load: the CPU still works
+        return None, "" if isinstance(error, ModuleNotFoundError) else f"{type(error).__name__}: {error}"
 
 
 def module_version(name: str) -> str | None:
@@ -63,8 +73,11 @@ def cpu_device() -> dict[str, Any]:
     }
 
 
-def gpu_devices() -> list[dict[str, Any]]:
+def gpu_devices(torch: Any) -> list[dict[str, Any]]:
     """Ask torch which accelerators it can use.
+
+    Args:
+        torch: the torch module, or None.
 
     Returns:
         One entry per CUDA device (``cuda:N``) and one for MPS when available; empty without torch.
@@ -90,25 +103,32 @@ def gpu_devices() -> list[dict[str, Any]]:
     return found
 
 
-def probe(modules: list[str]) -> dict[str, Any]:
+def probe(modules: list[str], quick: bool = False) -> dict[str, Any]:
     """Collect what the server needs to know about this Python.
 
     Args:
         modules: import names to look for.
+        quick: do not import torch: its version comes from its metadata and the CPU is the only device.
 
     Returns:
         The report.
     """
+    if quick:
+        version, torch, torch_error = module_version("torch"), None, ""
+    else:
+        torch, torch_error = load_torch()
+        version = None if torch is None else str(torch.__version__)
     return {
         "probe": PROBE_VERSION,
         "python": platform.python_version(),
         "executable": sys.executable,
-        "torch": None if torch is None else str(torch.__version__),
-        "torch_error": TORCH_ERROR,
-        "devices": [*gpu_devices(), cpu_device()],
+        "torch": version,
+        "torch_error": torch_error,
+        "devices": [*gpu_devices(torch), cpu_device()],
         "modules": {name: module_version(name) for name in modules},
     }
 
 
 if __name__ == "__main__":
-    sys.stdout.write(json.dumps(probe(sys.argv[1:])) + "\n")
+    names = sys.argv[1:]
+    sys.stdout.write(json.dumps(probe([name for name in names if name != QUICK], QUICK in names)) + "\n")
