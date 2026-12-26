@@ -47,9 +47,6 @@ from continuous_learning.ml.embeddings.multi_levels import Answered, choose_like
 from continuous_learning.ml.learning.learn_answers import suggestions_of, support_fingerprint
 from continuous_learning.ml.learning.run import (
     EVERYTHING,
-    LEARNING,
-    MEASURING,
-    WRITING,
     LearnRun,
     learn_card,
     learn_result,
@@ -57,7 +54,13 @@ from continuous_learning.ml.learning.run import (
 from continuous_learning.ml.measure.multi_measure import multi_measure
 from continuous_learning.ml.versions.lineage import version_lineage
 from continuous_learning.ml.versions.models import check_ids, reserve_number, write_card, write_head
-from continuous_learning.ml.versions.versions import write_answers, writes_suggestions
+from continuous_learning.ml.versions.versions import (
+    LEARNING,
+    MEASURING,
+    WRITING,
+    write_answers,
+    writes_suggestions,
+)
 
 
 def class_order(support: dict[str, tuple[str, ...]], known: list[str]) -> tuple[str, ...]:

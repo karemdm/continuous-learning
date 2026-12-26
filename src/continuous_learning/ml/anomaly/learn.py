@@ -99,7 +99,6 @@ from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
 from continuous_learning.ml.learning.learn import LEARN
-from continuous_learning.ml.learning.run import LEARNING, MEASURING, READING, WRITING
 from continuous_learning.ml.measure.coverage_read import measured_entries
 from continuous_learning.ml.measure.likely_target import anomaly_level
 from continuous_learning.ml.versions.lineage import version_lineage
@@ -113,9 +112,13 @@ from continuous_learning.ml.versions.versions import (
     CANCELLED,
     DONE,
     FAILED,
+    LEARNING,
+    MEASURING,
     MEMORY_RUN,
+    READING,
     RUNNING,
     TRAIN_ORIGIN,
+    WRITING,
     RunLog,
     write_answers,
     write_order,
