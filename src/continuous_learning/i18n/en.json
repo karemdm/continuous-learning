@@ -4609,7 +4609,7 @@
   "ui.views.deleted": "Saved filter deleted: {name}.",
   "ui.views.undo": "Undo",
   "error.version_data_missing": "m{model} was made before the app kept the list of the images it learned from, so its data cannot be exported. A new version keeps it.",
-  "ui.export.menu.training_set": "Training set (train, validation, test)",
+  "ui.export.menu.training_set": "Training set (in three parts)",
   "ui.export.card.format.training_set": "Training set",
   "ui.export.layout.training_set": "Training set: train, val and test folders and manifest.json",
   "ui.trainset.title": "Export a training set",

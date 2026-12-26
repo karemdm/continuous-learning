@@ -491,7 +491,7 @@ the import report. Importing the folder again gives the same boxes.
 of the chosen output; changing the output moves to its first format when the current one does not write it. The
 choice is remembered for the next export.
 
-**Training set** (the last item of the **Export** menu, for every type: *Training set (train, validation, test)*) opens
+**Training set** (the last item of the **Export** menu, for every type: *Training set (in three parts)*) opens
 **Export a training set**, for people who train elsewhere. Top to bottom: **Split**, three fields of whole percents
 (*Train*, *Validation*, *Test*, 70, 15 and 15 by default; a total other than 100, or no share for Train, is said under
 the fields and the preview waits), the checkbox **Include the images kept to measure** (off; they go to Test only), and
