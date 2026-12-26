@@ -85,15 +85,16 @@ export function paintQueueCount(s) {
  */
 export function paintQueue(s) {
   paintCheck(s);
-  const { total } = s.queue.state();
+  const { total, loading } = s.queue.state();
   const index = s.queue.index();
-  q(s, "#label-position").textContent = index < 0 ? t("ui.label.queue.empty") : positionText(s.filter, index, total);
+  // while the list is being read it is not empty yet: "Loading…" instead of "No image in this list"
+  q(s, "#label-position").textContent = index < 0 ? t(loading ? "ui.loading" : "ui.label.queue.empty") : positionText(s.filter, index, total);
   q(s, "#label-prev").disabled = index <= 0;
   q(s, "#label-next").disabled = index < 0 || index >= total - 1;
   paintGoto((selector) => q(s, selector), index, total);
   paintQueueCount(s);
   s.reviewFilter.setOrderReady(s.queue.state().orderReady);
-  if (!s.queue.state().loading) {
+  if (!loading) {
     s.filters.announce(total);
   }
 }

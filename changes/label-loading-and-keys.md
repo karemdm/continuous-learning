@@ -1,0 +1,1 @@
+- Label: the position line says Loading while the list of a classification or anomaly project is read, instead of No image in this list; the shortcuts list says that the other letters start the class search.

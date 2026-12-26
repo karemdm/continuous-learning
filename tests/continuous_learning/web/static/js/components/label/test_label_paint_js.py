@@ -411,3 +411,29 @@ return { two, one: byId("label-current").querySelectorAll(".suggest-drop").lengt
     )
 
     assert shown == {"two": ["ui.review.not_class", "ui.review.not_class"], "one": 0}
+
+
+@needs_node
+def test_paint_queue_says_loading_while_the_list_is_read_and_empty_only_once_it_is_read():
+    said = dom_run(
+        MODULE,
+        SCREEN
+        + """
+for (const id of ["label-position", "label-goto-total", "label-queue-count", "label-queue-title"]) add(id);
+for (const id of ["label-prev", "label-next", "label-first", "label-last"]) add(id, "button");
+add("label-goto", "input");
+s.reviewFilter = { openCount: () => 0, setOrderReady: () => {} };
+s.filters = { announce: (total) => calls.push(["announce", total]) };
+s.queue.at = -1;
+const texts = [];
+for (const loading of [true, false]) {
+  s.queue.state = () => ({ total: 0, loading, orderReady: null });
+  mod.paintQueue(s);
+  texts.push(byId("label-position").textContent);
+}
+return { texts, calls };
+""",
+    )
+
+    assert said["texts"] == ["ui.loading", "ui.label.queue.empty"]
+    assert said["calls"] == [["announce", 0]]  # the count is announced once the list is read
