@@ -1,0 +1,1 @@
+- Going Back and Forward quickly between two pages no longer leaves an empty page.

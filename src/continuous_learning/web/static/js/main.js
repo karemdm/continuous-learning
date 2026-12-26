@@ -54,6 +54,7 @@ const PAGE_MODULES = {
   "view-activity": () => import("./pages/activity.js"),
 };
 let leavePage = null;  // stops what the page on screen started (the Data page polls and listens)
+let stopPlaceholder = null;  // stops the placeholder of the render under way, so a later render can stop it
 let renderCount = 0;   // numbers the renders, so an answer that arrives after the person left draws nothing
 let route = parseHash("");
 
@@ -184,23 +185,23 @@ async function renderRoute(moveFocus) {
   beginLoad();
   leavePage?.();
   leavePage = null;
+  stopPlaceholder?.();  // a render left behind must not draw its placeholder over the page of this one
+  stopPlaceholder = null;
   normalizeAddress();
   route = parseHash(window.location.hash);
   let failure = null;
   let opened = null;  // what `openProject` gave, for a page of a project
-  let waiting = null;  // stops the placeholder of a page of a project
   if (route.kind === "project") {
     PAGE_MODULES[SECTION_VIEWS[route.section]]?.().catch(() => undefined);  // read along with the project
     // the shape of what is coming stays until the project and the script of the page are read: after 150 ms over the
     // page before it (a quick change shows none), at once over the start text of a reload
-    waiting = startLoading(view, SECTION_SHAPES[route.section], () => renderRoute(false), view.querySelector(".boot-loading") ? 0 : undefined);
+    stopPlaceholder = startLoading(view, SECTION_SHAPES[route.section], () => renderRoute(false), view.querySelector(".boot-loading") ? 0 : undefined);
     if (currentProject()?.id !== route.projectId) {
       updateTitle();  // another project is read first: the title is already the new section's
     }
     opened = await openProject(route.projectId);
     if (turn !== renderCount) {
-      waiting();
-      return;  // the person went elsewhere while the project was read
+      return;  // the person went elsewhere while the project was read (the next render stopped the placeholder)
     }
     if (!opened.found) {
       failure = opened.error;
@@ -211,8 +212,8 @@ async function renderRoute(moveFocus) {
 
   const id = { projects: "view-projects", activity: "view-activity", settings: "view-settings", "not-found": "view-notfound", offline: "view-offline" }[route.kind] ?? SECTION_VIEWS[route.section];
   const module = await readPage(id, turn);  // before the page is drawn: its template alone is a bare title
-  waiting?.();
   if (turn === renderCount) {  // drawn with the page, so both share one read of the types
+    stopPlaceholder?.();
     drawTypeSwitcher(route.kind === "project" ? route.projectId : null, () => renderRoute(false));
   }
   if (module === null) {
