@@ -47,9 +47,12 @@ export function labelableImages(images, references = 0) {
  * @param {number} labeled - images a person labeled (they teach the model).
  * @param {number} references - images that keep a reference label (they only measure the model).
  * @returns {string} the progress against the images a person can label, and the images kept to measure when
- *   there are some.
+ *   there are some; when every image is kept to measure, only those (no "0 of 0 labeled").
  */
 export function labeledSummary(images, labeled, references) {
-  const sentence = progressSentence(labeled, labelableImages(images, references));
-  return references > 0 ? `${sentence} · ${t("ui.data.count.references", { number: formatNumber(references) })}` : sentence;
+  const total = labelableImages(images, references);
+  const kept = t("ui.data.count.references", { number: formatNumber(references) });
+  if (references > 0 && total === 0) return kept;
+  const sentence = progressSentence(labeled, total);
+  return references > 0 ? `${sentence} · ${kept}` : sentence;
 }
