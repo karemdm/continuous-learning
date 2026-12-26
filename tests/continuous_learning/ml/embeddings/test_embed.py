@@ -1,6 +1,7 @@
 import json
 import sys
 import threading
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -82,6 +83,20 @@ def test_the_job_embeds_only_what_is_missing_and_groups_the_project(stack, tmp_p
     assert (again["missing"], again["embedded"]) == (2, 2)
     nothing = embed(stack).result
     assert (nothing["missing"], nothing["embedded"]) == (0, 0) and nothing["groups"]["images"] == 7
+
+
+def test_two_embeddings_asked_at_once_queue_one_job_and_another_threshold_queues_another(
+    stack, tmp_path, make_image, at_once
+):
+    scheduler, images, components, devices, project = stack
+    add_images(images, project, tmp_path / "src", make_image, 3)
+    ask = partial(submit_embed, scheduler, images, components, devices, project, "fakenet", limits=FAST)
+    with scheduler.hold():
+        jobs = at_once(scheduler, ask)
+        other = ask(threshold=0.5)
+    assert len(jobs) == 2 and jobs[0].id == jobs[1].id and other.id != jobs[0].id
+    assert [job.kind for job in scheduler.list(project)].count("ml_embed") == 2
+    scheduler.wait(other.id, WAIT)
 
 
 def test_a_component_that_does_not_group_leaves_the_groups_of_the_project(
