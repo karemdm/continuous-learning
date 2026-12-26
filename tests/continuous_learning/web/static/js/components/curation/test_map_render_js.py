@@ -113,3 +113,25 @@ def test_a_class_map_names_the_images_kept_to_measure_instead_of_saying_they_hav
     )
     legend = node_json(MODULE, "colorPoints", expression)
     assert [item["text"] for item in legend] == ["Rose", "ui.curation.role.measure", "ui.curation.map.none"]
+
+
+@needs_node
+def test_the_points_are_drawn_one_path_per_colour_and_points_off_the_canvas_are_skipped():
+    shown = dom_run(
+        MODULE,
+        DRAW
+        + """
+        const count = (log, name) => log.filter((entry) => entry[0] === name).length;
+        const plain = draw({ showClusters: false });
+        const zoomed = draw({ showClusters: false, view: { x: 0.45, y: 0.45, zoom: 8 } });
+        const picked = draw({ showClusters: false, selected: new Set(["a", "d"]) });
+        return {
+          arcs: [count(plain, "arc"), count(zoomed, "arc")],
+          fills: count(plain, "fill"),
+          ringStrokes: count(picked, "stroke") - count(plain, "stroke"),
+        };
+        """,
+    )
+    assert shown["arcs"][0] == 5 and shown["arcs"][1] < 5  # zoomed in, the far points are not drawn
+    assert shown["fills"] <= 3  # one fill per colour group: taught, measure and unlabeled
+    assert shown["ringStrokes"] == 1  # both selection rings in one stroke

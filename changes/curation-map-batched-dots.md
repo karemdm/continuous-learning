@@ -1,0 +1,1 @@
+- The Curation map stays smooth when zooming and hovering on a large project: points are drawn in batches and the ones off the view are skipped.
