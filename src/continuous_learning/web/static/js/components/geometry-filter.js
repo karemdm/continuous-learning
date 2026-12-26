@@ -37,7 +37,7 @@ export function isIssues(s) {
  * @param {Object} s - the state of the screen (`reviewFilter`, `queue`, `filters` and `check` are built).
  */
 export function buildIssuesFilter(s) {
-  const f = { count: undefined, timer: null, text: el("span") };
+  const f = { count: undefined, timer: null, text: el("span") };  // undefined until read, null when it could not be
   f.button = el("button", { type: "button", class: "btn btn-secondary btn-sm label-issues-open", "aria-pressed": "false", onclick: () => toggleIssues(s) }, icon("warning"), f.text);
   s.issuesFilter = f;
   s.reviewFilter.element.querySelector(".review-row-upper")?.append(f.button);
@@ -46,7 +46,8 @@ export function buildIssuesFilter(s) {
 }
 
 /**
- * Write the chip: its name with the count, its help and whether it is pressed.
+ * Write the chip: its name with the count, its help and whether it is pressed. It stays hidden until the first
+ * count is read (so it does not show and then go on a screen with no problem), and with no problem.
  * @param {Object} s - the state of the screen.
  */
 export function paintIssuesFilter(s) {
@@ -55,16 +56,17 @@ export function paintIssuesFilter(s) {
     return;
   }
   const name = t("ui.checks.filter");
-  f.text.textContent = f.count === undefined ? name : t("ui.flags.filter_count", { name, number: formatNumber(f.count) });
+  f.text.textContent = f.count === undefined || f.count === null ? name : t("ui.flags.filter_count", { name, number: formatNumber(f.count) });
   f.button.title = t("ui.checks.filter_help");
   f.button.setAttribute("aria-pressed", String(isIssues(s)));
-  f.button.hidden = f.count === 0 && !isIssues(s);  // nothing to fix: it comes back with the first problem
+  f.button.hidden = (f.count === undefined || f.count === 0) && !isIssues(s);  // nothing to fix: it comes back with the first problem
 }
 
 /**
  * Read how many images of the task or job on screen have a geometry issue not ignored, now.
  * @param {Object} s - the state of the screen.
- * @returns {Promise<void>} resolves when the count is drawn (a failed read keeps the chip without it).
+ * @returns {Promise<void>} resolves when the count is drawn (a failed first read shows the chip without it, a
+ *   failed later read keeps the count drawn before).
  */
 async function readIssueCount(s) {
   try {
@@ -74,6 +76,7 @@ async function readIssueCount(s) {
     if (!(error instanceof ApiError)) {
       throw error;
     }
+    s.issuesFilter.count ??= null;
   }
   if (!s.signal.aborted) {
     paintIssuesFilter(s);
