@@ -1,0 +1,1 @@
+- Label: the reference bar sentence wraps beside its buttons instead of being cut at narrow widths.
