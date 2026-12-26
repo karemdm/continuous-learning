@@ -35,13 +35,13 @@ def normalize(name: str) -> str:
 
 
 def requirement_name(line: str) -> str:
-    """Give the package a requirement line names.
+    """Give the normalized name of the package a requirement line names.
 
     Args:
-        line: a ``Requires-Dist`` line.
+        line: a requirement or a ``Requires-Dist`` line (``torch>=2.2``, ``SAM-2 @ git+https://...``).
 
     Returns:
-        The normalized name; empty when the line names none.
+        The name in lower case with ``-`` between its parts (``sam-2``); empty when the line names none.
     """
     found = NAME.match(line)
     return normalize(found.group(1)) if found else ""

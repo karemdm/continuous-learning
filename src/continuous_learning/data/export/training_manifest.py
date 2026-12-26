@@ -30,6 +30,7 @@ from collections.abc import Iterable, Sequence
 
 from continuous_learning import __version__
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.data.export.manifest import objects_key
 from continuous_learning.data.export.plan import CSV, FORMAT_VERSION, ExportItem, ExportOptions
 from continuous_learning.data.export.split import PARTS, SplitOptions
 from continuous_learning.labeling.classes.constants import SHAPE_TYPES
@@ -134,18 +135,6 @@ def classes_shown(item: ExportItem, classes: Sequence[ProjectClass]) -> set[str]
     if item.class_id is not None:
         return {item.class_id}
     return {classes[number].id for number in item.class_numbers}
-
-
-def objects_key(annotation_type: str) -> str:
-    """Name what a class counts in a training set of objects.
-
-    Args:
-        annotation_type: the annotation type.
-
-    Returns:
-        ``shapes`` for polygons and masks, ``boxes`` for boxes.
-    """
-    return "shapes" if annotation_type in SHAPE_TYPES else "boxes"
 
 
 def manifest_classes(

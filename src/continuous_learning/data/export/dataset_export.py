@@ -248,7 +248,7 @@ def _result(
         "failed": len(failed),
     }
     if boxes:
-        counts[objects_key(plan)] = sum(len(item.class_numbers) for item in copied)
+        counts[objects_key(plan.options.annotation_type)] = sum(len(item.class_numbers) for item in copied)
     if plan.held_back:
         counts[LEFT_OUT_KEY] = plan.held_back
     counts.update(losses or {})

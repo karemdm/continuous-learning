@@ -1,8 +1,6 @@
 import tomllib
 from pathlib import Path
 
-import pytest
-
 from continuous_learning.ml.catalog import extras
 from continuous_learning.ml.catalog.extras import (
     CORE_REQUIREMENTS,
@@ -14,10 +12,10 @@ from continuous_learning.ml.catalog.extras import (
     extra_requirements,
     protected_packages,
     removable_packages,
-    requirement_name,
     sharing_extras,
     standalone_modules,
 )
+from continuous_learning.ml.envs.orphans import requirement_name
 
 PYPROJECT = Path(__file__).parents[4] / "pyproject.toml"
 NOT_INSTALLABLE = {"dev", "e2e"}  # for contributors, never installed from the interface
@@ -53,20 +51,6 @@ def test_an_unknown_extra_has_no_requirements():
 
 def test_the_core_table_and_pyproject_list_the_same_requirements():
     assert tuple(pyproject()["dependencies"]) == CORE_REQUIREMENTS
-
-
-@pytest.mark.parametrize(
-    ("line", "name"),
-    [
-        ("torch>=2.8,<2.16", "torch"),
-        ("hydra-core>=1.3.2", "hydra-core"),
-        ("SAM-2 @ git+https://github.com/facebookresearch/sam2@abc", "sam-2"),
-        ("python_multipart.x>=1", "python-multipart-x"),
-        ("", ""),
-    ],
-)
-def test_the_name_of_a_requirement_is_normalized(line, name):
-    assert requirement_name(line) == name
 
 
 def test_removing_ml_while_sam_stays_keeps_torch():
