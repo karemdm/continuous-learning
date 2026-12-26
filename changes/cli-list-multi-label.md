@@ -1,0 +1,1 @@
+- `projects list` marks a multi-label classification type as `classification (multi-label)`.

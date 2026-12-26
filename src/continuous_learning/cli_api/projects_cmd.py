@@ -8,8 +8,10 @@ from continuous_learning.cli_api.runner import columns_text, common_options, run
 from continuous_learning.cli_api.transport import Transport
 from continuous_learning.core.config import chosen_language
 from continuous_learning.core.errors import message
+from continuous_learning.projects.project_models import CLASSIFICATION
 
 HEADER = ("ID", "Name", "Annotation types")
+MULTI_LABEL = "multi-label"
 
 
 def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -119,9 +121,14 @@ def project_cells(project: dict[str, Any]) -> tuple[str, str, str]:
         project: a project as the API gives it.
 
     Returns:
-        The id, the name and the annotation types joined by a comma and a space.
+        The id, the name and the annotation types joined by a comma and a space; the classification type of a
+        project whose images may have several classes reads ``classification (multi-label)``.
     """
-    return project["id"], project["name"], ", ".join(project["types"])
+    types = [
+        f"{kind} ({MULTI_LABEL})" if kind == CLASSIFICATION and project.get("multi_label") else kind
+        for kind in project["types"]
+    ]
+    return project["id"], project["name"], ", ".join(types)
 
 
 def list_text(result: object) -> str:
