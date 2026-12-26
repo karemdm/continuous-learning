@@ -297,7 +297,7 @@ def wait_for_server(settings: Settings, seconds: float = START_SECONDS) -> bool:
     return True
 
 
-def build_app(settings: Settings, *, warm_probe: bool = False) -> "FastAPI":
+def build_app(settings: Settings, *, warm: bool = False) -> "FastAPI":
     """Build the web application, reading its modules only now.
 
     The web application and the modules it loads are the slowest part of the start-up, so the command line
@@ -306,13 +306,13 @@ def build_app(settings: Settings, *, warm_probe: bool = False) -> "FastAPI":
 
     Args:
         settings: the process settings.
-        warm_probe: run the probe of the ML Python as soon as the server starts (``serve`` does).
+        warm: prepare at the start what the first visit needs (``serve`` does).
 
     Returns:
         The FastAPI application, not started yet.
     """
     module = importlib.import_module("continuous_learning.web.app")
-    app: FastAPI = module.create_app(settings, warm_probe=warm_probe)
+    app: FastAPI = module.create_app(settings, warm=warm)
     return app
 
 

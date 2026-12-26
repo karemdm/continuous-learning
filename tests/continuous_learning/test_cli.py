@@ -145,7 +145,7 @@ def test_serve_runs_uvicorn_on_loopback_with_the_default_port(served):
     assert call["timeout_graceful_shutdown"] == cli.GRACEFUL_SECONDS  # a browser never holds the exit
     assert (call["host"], call["port"]) == ("127.0.0.1", 8095)
     assert call["app"].state.settings.port == 8095
-    assert call["app"].state.warm_probe is True
+    assert call["app"].state.warm is True
     assert call["app"].state.server is call["server"]  # what the stop route asks to exit
 
 

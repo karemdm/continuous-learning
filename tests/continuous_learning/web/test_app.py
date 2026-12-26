@@ -141,6 +141,16 @@ def test_every_route_is_matched_once_when_the_app_is_built_so_the_first_page_doe
     assert seen == [("a", "/"), ("b", "/")]
 
 
+@pytest.mark.parametrize("warm", [False, True])
+def test_only_a_served_app_warms_the_pages_and_routes_when_it_is_built(settings, monkeypatch, warm):
+    warmed = []
+    monkeypatch.setattr("continuous_learning.web.app.pages.warm", lambda: warmed.append("pages"))
+    monkeypatch.setattr("continuous_learning.web.app.warm_routes", lambda app: warmed.append("routes"))
+    app = create_app(settings, warm=warm)
+    assert app.state.warm is warm
+    assert warmed == (["pages", "routes"] if warm else [])  # a command makes one call: it needs neither
+
+
 def test_a_module_of_the_page_is_matched_before_any_api_route(app):
     # each of the ~300 modules of a page was matched against every API route first: most of its answer time
     paths = [getattr(route, "path", None) for route in app.router.routes]

@@ -271,7 +271,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         python = resolve_ml_python(settings.ml_python, workspace.root, default_ml_python())
         probe = DeviceProbe(python, modules, cache=workspace.root / "cache" / "device-probe.json")
         app.state.devices = probe
-        if app.state.warm_probe:
+        if app.state.warm:
             probe.warm()  # the cold import of torch must not be paid by the first visit to Models
         app.state.auto_memory = AutoMemory()
         scheduler = Scheduler(workspace)
@@ -321,13 +321,14 @@ def warm_routes(app: FastAPI) -> None:
         route.matches(dict(scope))
 
 
-def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
+def create_app(settings: Settings, warm: bool = False) -> FastAPI:
     """Build the application.
 
     Args:
         settings: the process settings (workspace, port of the guard, default language of the errors).
-        warm_probe: run the probe of the ML Python as soon as the server starts (the command line does; tests
-            leave it off so no subprocess starts).
+        warm: prepare now what the first visit needs: the pages, the routes and the probe of the ML Python
+            (``serve`` does; a command that runs the app inside itself makes one call, and tests leave it off
+            so no subprocess starts).
 
     Returns:
         The FastAPI application. Run it inside its lifespan (uvicorn does, or ``with TestClient(app)``).
@@ -341,7 +342,7 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
         openapi_url="/api/openapi.json",
     )
     app.state.settings = settings
-    app.state.warm_probe = warm_probe
+    app.state.warm = warm
     app.add_middleware(BodyLimit, language=settings.language)  # runs after the guard
     app.add_middleware(LocalOnly, port=settings.port, language=settings.language)
     app.add_middleware(SecurityHeaders)  # runs before the guard, so it also marks the guard's refusals
@@ -411,6 +412,7 @@ def create_app(settings: Settings, warm_probe: bool = False) -> FastAPI:
     app.include_router(trash_api.router)
     app.include_router(server_api.router)
     app.include_router(pages.router)
-    pages.warm()  # the build, the template and the texts are ready before the first page is asked for
-    warm_routes(app)
+    if warm:
+        pages.warm()  # the build, the template and the texts are ready before the first page is asked for
+        warm_routes(app)
     return app
