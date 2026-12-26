@@ -251,8 +251,5 @@ def submit_map(scheduler: Scheduler, images: Images, devices: DeviceProbe, proje
         ProjectNotFound: if there is no such project.
     """
     images.projects.get(project_id)
-    twin = scheduler.find_active(MAP_JOB, project_id, {})
-    if twin is not None:
-        return twin
     run = partial(run_map, images, devices, project_id)
-    return scheduler.submit(MAP_JOB, run, project_id, {}, lane=LIGHT)
+    return scheduler.submit_once(MAP_JOB, run, project_id, {}, lane=LIGHT)
