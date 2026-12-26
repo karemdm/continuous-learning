@@ -32,6 +32,7 @@ const PATHS = {
   close: "M6 6l12 12M18 6L6 18",
   zoom: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5M11 8v6M8 11h6",
   copy: "M8 8h12v12H8zM4 16V4h12",
+  compare: "M9 4H5v16h4M15 4h4v16h-4M12 2v20",  // two halves of one frame: Compare, never the copy squares
   eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
   eye_off: "M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c6 0 10 6 10 6a17 17 0 0 1-3 3.6M6.5 7.5C3.8 9.3 2 12 2 12s4 6 10 6a9.7 9.7 0 0 0 3.5-.7M9.9 9.9a3 3 0 0 0 4.2 4.2",
   stop: "M6 6h12v12H6z",

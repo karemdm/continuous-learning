@@ -1,0 +1,1 @@
+- Models and App settings: Compare has an icon of its own, and Copy path shows the copy icon so it reads as a button.
