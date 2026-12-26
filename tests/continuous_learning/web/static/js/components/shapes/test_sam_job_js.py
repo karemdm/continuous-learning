@@ -444,13 +444,14 @@ def test_decode_says_it_is_slow_after_the_slow_interval_until_the_answer_comes()
     s.service.decode = () => new Promise((done) => { release = done; });
     const waiting = mod.decode(s);
     const wait = log.timers.at(-1);
+    const before = log.huds;
     wait.fn();
-    const during = [wait.ms, s.slow, s.strip.textContent, s.strip.hidden];
+    const during = [wait.ms, s.slow, log.huds > before];
     release({ candidates: [{ area: 0.1, png: "AA" }], best: 0 });
     await waiting;
-    return [during, s.slow, s.strip.textContent];
+    return [during, s.slow];
     """)
-    assert found == [[600, True, "ui.sam.decoding_first", False], False, ""]
+    assert found == [[600, True, True], False]
 
 
 @needs_node

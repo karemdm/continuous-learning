@@ -202,7 +202,7 @@ export function paintHud(s) {
   if (s.sam.active()) {
     const now = s.sam.hud();
     s.hudText.textContent = s.message !== null ? t(s.message.key, s.message.params) : t(now.key, now.params);
-    s.hud.classList.toggle("is-message", s.message !== null);
+    s.hud.classList.toggle("is-message", s.message !== null || now.message);
     s.hudCount.hidden = now.count === "";
     s.hudCount.textContent = now.count;
     s.removeButton.hidden = true;
