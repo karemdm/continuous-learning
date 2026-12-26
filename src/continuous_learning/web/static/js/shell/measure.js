@@ -56,10 +56,10 @@ export function rangeText(estimate, digits = 2) {
 /**
  * Write a difference with its sign and interval.
  * @param {{value: number, low: number, high: number}} estimate - the difference of B and A with its interval.
- * @returns {string} for example "+0.04 (−0.01–+0.07)".
+ * @returns {string} for example "+0.04 (from −0.01 to +0.07)": words, as a dash between two signs reads badly.
  */
 export function signedRange(estimate) {
-  return `${signedValue(estimate.value)} (${signedValue(estimate.low)}–${signedValue(estimate.high)})`;
+  return t("ui.models.compare.signed_range", { value: signedValue(estimate.value), low: signedValue(estimate.low), high: signedValue(estimate.high) });
 }
 
 /**

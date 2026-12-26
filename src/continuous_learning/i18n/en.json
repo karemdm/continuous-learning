@@ -2162,6 +2162,7 @@
   "ui.models.compare.not_covered_text": "This range covers the choice of the images kept to measure, not the variation of training or the choice of threshold. No clear difference does not mean the two versions are the same.",
   "ui.models.compare.boxes": "Common boxes",
   "ui.models.compare.difference_short": "Difference",
+  "ui.models.compare.signed_range": "{value} (from {low} to {high})",
   "ui.models.compare.note": "Note",
   "ui.models.compare.not_enough_n": "Not enough data (n {n})",
   "ui.models.compare.worse_on": "{b} is worse on {class}",
