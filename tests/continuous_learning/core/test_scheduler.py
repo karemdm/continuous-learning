@@ -196,6 +196,22 @@ def test_find_active_gives_the_newest_waiting_or_running_job_with_the_same_param
     assert queue.find_active("demo", "p0001", {"head": "knn"}) is None  # ended jobs are not twins
 
 
+def test_submit_once_gives_back_the_active_twin_and_queues_the_work_once_from_two_calls(queue, at_once):
+    started, gate = threading.Event(), threading.Event()
+    queue.submit("hold", partial(hold, started, gate))  # keeps the twins queued while the calls look
+    assert started.wait(WAIT)
+    jobs = at_once(queue, partial(queue.submit_once, "demo", quick, "p0001", {"head": "knn"}))
+    assert len(jobs) == 2 and jobs[0].id == jobs[1].id
+    assert [job.kind for job in queue.list("p0001")] == ["demo"]
+    other = queue.submit_once("demo", quick, "p0001", {"head": "knn", "views": 4}, same={"head": "knn"})
+    assert other.id == jobs[0].id  # only the values of ``same`` tell two jobs apart
+    refused = queue.submit_once("demo", quick, "p0001", {"head": "knn"}, covers=lambda job: False)
+    assert refused.id != jobs[0].id  # a twin that does not cover the work is not taken
+    gate.set()
+    queue.wait(refused.id, WAIT)
+    assert queue.submit_once("demo", quick, "p0001", {"head": "knn"}).id not in {jobs[0].id, refused.id}
+
+
 def test_get_and_cancel_of_an_unknown_job(queue):
     with pytest.raises(JobNotFound) as error:
         queue.get("j9999")

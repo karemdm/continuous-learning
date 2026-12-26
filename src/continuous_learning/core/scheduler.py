@@ -230,6 +230,50 @@ class Scheduler:
             self._cond.notify_all()
             return self._view(self._entries[job.id])
 
+    def submit_once(
+        self,
+        kind: str,
+        run: Run,
+        project: str | None = None,
+        params: Params | None = None,
+        lane: str = LIGHT,
+        cleanup: Cleanup | None = None,
+        resume: Resume | None = None,
+        first: bool = False,
+        same: Mapping[str, object] | None = None,
+        covers: Callable[[Job], bool] | None = None,
+    ) -> Job:
+        """Add a job like ``submit``, unless a job asking for the same work is already waiting or running.
+
+        The check and the submit happen under the lock of the queue, so two requests at the same moment queue
+        one job and both get it. Do the slow work (device probe, consent check) before calling it.
+
+        Args:
+            kind: what the job does.
+            run: the function to run; it gets a ``JobContext`` and returns the result.
+            project: the project it works on, if any.
+            params: what the interface needs to describe the job.
+            lane: the lane to run it in (see ``submit``).
+            cleanup: called once when the job is over (see ``submit``).
+            resume: how to make the job again after a restart (see ``submit``).
+            first: a person waits for it (see ``submit``).
+            same: the values that identify the work (see ``find_active``); None takes all of ``params``.
+            covers: also asked of the job found; it is taken only when this answers True.
+
+        Returns:
+            The newest job of the same ``kind`` and ``project`` with equal ``same`` values that is waiting or
+            running (and that ``covers`` accepts), or the new job.
+
+        Raises:
+            ValueError: if the lane does not exist (a programming error).
+            DiskSpaceLow: if a new job that writes (``WRITING_KINDS``) finds the drive of the workspace short.
+        """
+        with self._cond:
+            twin = self.find_active(kind, project, dict(params or {}) if same is None else same)
+            if twin is not None and (covers is None or covers(twin)):
+                return twin
+            return self.submit(kind, run, project, params, lane, cleanup, resume, first)
+
     def submit_exclusive(self, kind: str, run: Run, params: Params, lane: str) -> Job:
         """Add a job that needs the ML environment to itself, unless the same work is already queued.
 

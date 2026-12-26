@@ -1,0 +1,1 @@
+- Internal: the job queue can submit a job unless an equal one is waiting or running, as one step.
