@@ -3,7 +3,8 @@
 PCA to 50 dimensions (``projection.py``) feeds the clusters, by the method chosen for the project
 (``clustering.py``: k-means in ``clusters.py``, or HDBSCAN and Ward in ``ml/workers/curation_cluster.py``,
 which fall back to k-means with k chosen by silhouette when scikit-learn is missing) and, in a worker of the
-ML Python, UMAP (``ml/workers/curation_umap.py``, cosine metric, a fixed seed). Without UMAP there,
+ML Python, UMAP (``ml/workers/curation_umap.py``, cosine metric, a fixed seed). The UMAP worker starts first
+and the clusters are made while it runs (most of its time is loading umap-learn). Without UMAP there,
 or the worker fails, the PCA layout is stored instead and the map says ``pca``. When the stored map already
 has a UMAP layout of the same embedded images, its coordinates are kept and only the clusters are made again
 (a change of the clustering method does not change the layout). The result is written to
@@ -11,6 +12,7 @@ has a UMAP layout of the same embedded images, its coordinates are kept and only
 needed. The job runs in the light lane and follows one already active.
 """
 
+from concurrent.futures import ThreadPoolExecutor
 from functools import partial
 from pathlib import Path
 
@@ -44,6 +46,7 @@ WORKER = WORKERS_DIR / "curation_umap.py"
 FAMILY = "curation-umap"
 CLUSTER_WORKER = WORKERS_DIR / "curation_cluster.py"
 CLUSTER_FAMILY = "curation-cluster"
+UMAP_FOLDER = "umap"  # the run folder of the UMAP worker, inside the one of the job: both workers run at once
 N_NEIGHBORS = 15
 MIN_DIST = 0.1
 
@@ -67,7 +70,7 @@ def umap_spec(job_id: str, folder: Path) -> JsonObject:
 
     Args:
         job_id: the job id.
-        folder: the run folder (it holds ``vectors.npy`` and receives ``coords.npy``).
+        folder: the run folder of the job (it holds ``vectors.npy``; ``UMAP_FOLDER`` receives ``coords.npy``).
 
     Returns:
         The spec.
@@ -83,7 +86,10 @@ def umap_spec(job_id: str, folder: Path) -> JsonObject:
         "threads": 0,
         "seed": 0,
         "params": {"n_neighbors": N_NEIGHBORS, "min_dist": MIN_DIST},
-        "inputs": {"vectors": str(folder / "vectors.npy"), "coords": str(folder / "coords.npy")},
+        "inputs": {
+            "vectors": str(folder / "vectors.npy"),
+            "coords": str(folder / UMAP_FOLDER / "coords.npy"),
+        },
     }
 
 
@@ -163,22 +169,24 @@ def kept_layout(project_dir: Path, points: Points) -> np.ndarray | None:
 
 
 def umap_layout(python: Path, folder: Path, context: JobContext) -> tuple[np.ndarray | None, str | None]:
-    """Run UMAP in the ML Python on the reduced vectors saved in ``folder``.
+    """Run UMAP in the ML Python on the reduced vectors saved in ``folder``, in its own run folder.
 
     Args:
         python: the ML Python.
-        folder: the run folder (it holds ``vectors.npy``).
+        folder: the run folder of the job (it holds ``vectors.npy``).
         context: the job context.
 
     Returns:
         The coordinates in the box -1 to 1 and None, or None and why UMAP was not used (``cancelled`` when the
         job was cancelled).
     """
+    own = folder / UMAP_FOLDER
     try:
-        outcome = run_worker(python, umap_spec(context.job_id, folder), folder, context)
+        own.mkdir(exist_ok=True)
+        outcome = run_worker(python, umap_spec(context.job_id, folder), own, context)
         if outcome.cancelled:
             return None, "cancelled"
-        return scale_to_box(np.load(folder / "coords.npy", allow_pickle=False)), None
+        return scale_to_box(np.load(own / "coords.npy", allow_pickle=False)), None
     except (AppError, OSError, ValueError) as error:
         return None, getattr(error, "code", type(error).__name__)  # UMAP missing or failed
 
@@ -209,13 +217,13 @@ def run_map(images: Images, devices: DeviceProbe, project_id: str, context: JobC
     folder.mkdir(parents=True, exist_ok=True)
     np.save(folder / "vectors.npy", reduced, allow_pickle=False)
     chosen = read_choice(images.projects.path_of(project_id))
-    clusters, used, cluster_fallback = cluster_points(reduced, chosen, devices.python, folder, context)
-    if clusters is None:
-        return {"status": "cancelled"}
     coords = kept_layout(images.projects.path_of(project_id), points)
-    if coords is None:
-        coords, fallback = umap_layout(devices.python, folder, context)
-    if fallback == "cancelled":
+    with ThreadPoolExecutor(1, thread_name_prefix="map-umap") as pool:
+        layout = None if coords is not None else pool.submit(umap_layout, devices.python, folder, context)
+        clusters, used, cluster_fallback = cluster_points(reduced, chosen, devices.python, folder, context)
+        if layout is not None:
+            coords, fallback = layout.result()
+    if clusters is None or fallback == "cancelled":
         return {"status": "cancelled"}
     if coords is not None:
         xy, method = coords, "umap"

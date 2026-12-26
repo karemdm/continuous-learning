@@ -1,3 +1,4 @@
+import threading
 from types import SimpleNamespace
 
 import numpy as np
@@ -8,6 +9,7 @@ from continuous_learning.ml.curation import map_job
 from continuous_learning.ml.curation.clustering import Choice, write_choice
 from continuous_learning.ml.curation.map_job import (
     MAP_JOB,
+    UMAP_FOLDER,
     cluster_spec,
     run_map,
     scale_to_box,
@@ -126,8 +128,9 @@ def test_hdbscan_runs_in_the_worker_and_its_noise_joins_a_cluster(tmp_path, monk
 
     monkeypatch.setattr(map_job, "run_worker", fake_worker)
     result = run_map(images, SimpleNamespace(python="python"), "p1", Context())
-    assert specs[0]["family"] == "curation-cluster" and specs[0]["params"]["method"] == "hdbscan"
-    assert specs[0]["params"]["min_cluster_size"] == 5
+    clustering = next(spec for spec in specs if spec["op"] == "cluster")
+    assert clustering["family"] == "curation-cluster" and clustering["params"]["method"] == "hdbscan"
+    assert clustering["params"]["min_cluster_size"] == 5
     assert result["clusters"] == 2 and result["clustering"] == "hdbscan"
     assert set(read_map(folder, "fp1").cluster.tolist()) == {0, 1}
 
@@ -153,10 +156,31 @@ def test_a_cancelled_cluster_worker_stores_nothing(tmp_path, monkeypatch):
     assert read_map(folder, "fp1") is None
 
 
+def test_the_umap_worker_runs_in_its_own_folder_while_the_clusters_are_made(tmp_path, monkeypatch):
+    images, folder, ids = world(tmp_path)
+    write_choice(folder, Choice("hdbscan"))
+    both = threading.Barrier(2, timeout=10)  # each worker waits for the other: they must run at once
+    folders = {}
+
+    def fake_worker(python, spec, run_folder, context):
+        folders[spec["op"]] = run_folder
+        both.wait()
+        if spec["op"] == "cluster":
+            np.save(run_folder / "labels.npy", np.zeros(len(ids), dtype=np.int64))
+        else:
+            np.save(run_folder / "coords.npy", np.ones((len(ids), 2)))
+        return SimpleNamespace(cancelled=False)
+
+    monkeypatch.setattr(map_job, "run_worker", fake_worker)
+    result = run_map(images, SimpleNamespace(python="python"), "p1", Context())
+    assert result["method"] == "umap" and result["clustering"] == "hdbscan"
+    assert folders["project"] == folders["cluster"] / UMAP_FOLDER
+
+
 def umap_counting(calls):
     def worker(python, spec, run_folder, context):
         calls.append(spec)
-        count = len(np.load(run_folder / "vectors.npy"))
+        count = len(np.load(spec["inputs"]["vectors"]))
         np.save(run_folder / "coords.npy", np.arange(count * 2, dtype=np.float64).reshape(count, 2))
         return SimpleNamespace(cancelled=False)
 
