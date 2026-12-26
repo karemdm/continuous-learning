@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
-from continuous_learning.core.errors_data import BoxFormatUnknown, ExportOutputFormat, NothingToExport
+from continuous_learning.core.errors_data import ExportFormatType, ExportOutputFormat, NothingToExport
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.export.held_back import (
     REFERENCE_FOLDER,
@@ -431,7 +431,7 @@ def pick_export(
         TypeNotFound: if the project does not have the annotation type.
         TypeNotAvailable: if the label of the annotation type is not the class of the whole image (or, for a
             ``format``, is not a set of boxes, polygons and masks).
-        BoxFormatUnknown: if an annotation type of boxes (or of polygons and masks) is exported with a format
+        ExportFormatType: if an annotation type of boxes (or of polygons and masks) is exported with a format
             that is not one of ``box_formats.FORMATS`` (``shape_formats.FORMATS``).
         ExportOutputFormat: if polygons and masks are exported with a format that does not write the output
             (``shape_formats.OUTPUT_FORMATS``).
@@ -444,11 +444,11 @@ def pick_export(
     if boxes:
         ensure_box_type(options.annotation_type)
         if options.format not in box_formats.FORMATS:
-            raise BoxFormatUnknown(options.format)
+            raise ExportFormatType(options.format)
     elif shapes:
         ensure_shape_type(options.annotation_type)
         if options.format not in shape_formats.FORMATS:
-            raise BoxFormatUnknown(options.format)
+            raise ExportFormatType(options.format)
         if options.format not in shape_formats.OUTPUT_FORMATS.get(options.output, ()):
             raise ExportOutputFormat(options.format, options.output)
     else:
@@ -552,7 +552,7 @@ def plan_export(
         The plan.
 
     Raises:
-        ProjectNotFound, TaskNotFound, TypeNotFound, TypeNotAvailable, BoxFormatUnknown, ExportOutputFormat,
+        ProjectNotFound, TaskNotFound, TypeNotFound, TypeNotAvailable, ExportFormatType, ExportOutputFormat,
         NothingToExport: see ``pick_export``.
     """
     picked = pick_export(images, labels, project_id, options, tasks)

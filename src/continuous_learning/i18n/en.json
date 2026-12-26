@@ -112,6 +112,7 @@
   "error.archive_invalid": "This file is not a project archive of Continuous Learning, or it is incomplete (a copy or a download that did not finish). Nothing was imported.",
   "error.archive_folder_not_found": "The folder chosen for the archive does not exist. Choose a folder that exists.",
   "error.export_output_format": "This format does not write the output you chose. For separate objects choose COCO, YOLO, CVAT or mask PNG; for the class of each pixel, mask PNG or mask PNG per class.",
+  "error.export_format_type": "This format does not write the labels of this type: boxes go to COCO, YOLO, CVAT XML, Pascal VOC or LabelMe; polygons and masks to COCO, YOLO-seg, CVAT XML, LabelMe or mask PNG.",
   "error.split_shares": "The shares of train, validation and test must add up to 100, and train needs a share. You chose {train}, {val} and {test}.",
   "error.training_set_format": "A training set of this type is written in another format: boxes in COCO or YOLO, polygons and masks in mask PNG.",
   "error.job_not_found": "This job does not exist. It may be too old and gone from the history.",

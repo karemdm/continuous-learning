@@ -205,6 +205,13 @@ class NoResultsToExport(AppError):
         super().__init__("no_results_to_export")
 
 
+class ExportFormatType(AppError):
+    """A format that does not write the labels of the type exported: mask PNG for boxes, VOC for shapes."""
+
+    def __init__(self, export_format: str) -> None:
+        super().__init__("export_format_type", {"format": export_format})
+
+
 class ExportOutputFormat(AppError):
     """A format of polygons and masks that does not write the output asked for."""
 

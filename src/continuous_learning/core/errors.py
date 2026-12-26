@@ -438,6 +438,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "view_name_taken",
         "view_not_found",
         "export_output_format",
+        "export_format_type",
         "split_shares",
         "training_set_format",
         "version_data_missing",
