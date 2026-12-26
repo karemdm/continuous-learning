@@ -208,3 +208,24 @@ def test_the_classes_column_counts_the_classes_of_every_type_of_a_project():
         """,
     )
     assert shown.endswith("2") and "–" not in shown
+
+
+@needs_node
+def test_a_class_name_two_types_share_is_listed_once_in_the_row_and_the_tile():
+    shown = dom_run(
+        MODULE,
+        CARD
+        + """
+        const shared = [{ name: "blowhole", color: "#1f5fbf" }, { name: "break", color: "#f2a900" }];
+        const two = { ...project, classes: [], typeList: [
+          { id: "detection", labeled: 0, classes: shared.map((item, i) => ({ ...item, id: `c${i + 1}` })) },
+          { id: "segmentation", labeled: 0, classes: [...shared.map((item, i) => ({ ...item, id: `c${i + 3}` })), { id: "c5", name: "rock", color: "#22aa22" }] },
+        ] };
+        const names = (node) => [...node.querySelectorAll(".class-swatches li")].map((li) => li.title);
+        const row = mod.projectRow(two, actions);
+        const tile = mod.projectCard(two, actions);
+        return { row: names(row), tile: names(tile), total: row.querySelector(".class-total").textContent };
+        """,
+    )
+    assert shown["row"] == shown["tile"] == ["blowhole", "break", "rock"]
+    assert shown["total"] == "3"

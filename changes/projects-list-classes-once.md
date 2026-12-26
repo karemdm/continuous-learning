@@ -1,0 +1,1 @@
+- The Projects list shows a class name once when several annotation types of a project have it, and counts the distinct classes.

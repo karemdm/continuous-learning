@@ -104,13 +104,20 @@ function projectMenu(project, actions) {
 
 /**
  * Give the classes of every type of a project, so a project with several types never reads "no classes" because its
- * first type has none.
+ * first type has none. Each type has its own classes, often with the same names (a detection and a segmentation
+ * type of the same objects): a name is listed once, as the first type has it.
  * @param {Object} project - the project with its `typeList` and `classes`.
- * @returns {Array<{id: string, name: string, color: string}>} the classes, type by type.
+ * @returns {Array<{id: string, name: string, color: string}>} the classes, type by type, each name once.
  */
 function allClasses(project) {
   const own = project.typeList.flatMap((type) => type.classes ?? []);
-  return own.length > 0 ? own : project.classes;
+  const named = new Map();
+  for (const item of own.length > 0 ? own : project.classes) {
+    if (!named.has(item.name)) {
+      named.set(item.name, item);
+    }
+  }
+  return [...named.values()];
 }
 
 /**
