@@ -527,15 +527,15 @@ def write_shapes(plan: ExportPlan, copied: Sequence[ExportItem], written: Writte
     classes = plan.project.classes_of(plan.options.annotation_type)
     pictures = shape_images(copied)
     root = written.root
-    if plan.options.format == shape_formats.COCO:
+    if plan.options.format == box_formats.COCO:
         text = coco.coco_shapes_text(pictures, classes, plan.project.name)
-        write_text(written, root / shape_formats.COCO_FILE, text)
+        write_text(written, root / box_formats.COCO_FILE, text)
         return {}
-    if plan.options.format == shape_formats.CVAT:
+    if plan.options.format == box_formats.CVAT:
         text = cvat.cvat_shapes_text(pictures, classes, plan.project.name, utc_now())
-        write_text(written, root / shape_formats.CVAT_FILE, text)
+        write_text(written, root / box_formats.CVAT_FILE, text)
         return {}
-    if plan.options.format == shape_formats.LABELME:
+    if plan.options.format == box_formats.LABELME:
         for picture in pictures:
             document = labelme.labelme_shapes_text(picture, classes)
             if document is not None:

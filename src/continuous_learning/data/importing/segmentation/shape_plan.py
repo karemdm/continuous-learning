@@ -11,7 +11,7 @@ import numpy as np
 from continuous_learning.core.errors_data import BoxFormatUnknown, ShapesNotFound
 from continuous_learning.core.errors_labels import ShapeDegenerate, ShapeInvalid
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.formats.box_scan import COCO, LABELME, YOLO
+from continuous_learning.data.formats.boxes import COCO, LABELME, YOLO
 from continuous_learning.data.formats.coco import scan_coco_shapes
 from continuous_learning.data.formats.cvat import scan_cvat_shapes
 from continuous_learning.data.formats.labelme import scan_labelme_shapes

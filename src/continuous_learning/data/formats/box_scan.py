@@ -41,24 +41,6 @@ from continuous_learning.data.media.thumbnails import read_image
 from continuous_learning.labeling.boxes.boxes import FLAGS
 from continuous_learning.projects.image_records import EXTENSIONS, Candidate
 
-COCO = "coco"
-
-
-YOLO = "yolo"
-
-
-CVAT = "cvat"
-
-
-VOC = "voc"
-
-
-LABELME = "labelme"
-
-
-FORMATS: tuple[str, ...] = (COCO, YOLO, CVAT, VOC, LABELME)
-
-
 SHAPE = "box_shape"
 
 

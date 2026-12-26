@@ -54,16 +54,11 @@ import numpy as np
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_projects import DamagedFile
+from continuous_learning.data.formats.boxes import COCO, CVAT, LABELME, YOLO
 from continuous_learning.labeling.shapes.geometry import Mask, Polygon, Ring, mask_to_polygons, rasterize
 from continuous_learning.labeling.shapes.mask_pixels import decode_png
 from continuous_learning.labeling.shapes.shapes import MASK
 
-COCO = "coco"
-YOLO = "yolo"
-CVAT = "cvat"
-CVAT_FILE = "annotations.xml"
-LABELME = "labelme"
-LABELME_FOLDER = "annotations"
 MASKS = "masks"
 MASK_CLASSES = "mask_classes"
 FORMATS: tuple[str, ...] = (COCO, YOLO, CVAT, MASKS, MASK_CLASSES, LABELME)
@@ -79,7 +74,6 @@ OUTPUT_FORMATS: dict[str, tuple[str, ...]] = {
 STEM_FORMATS: frozenset[str] = frozenset(
     {YOLO, MASKS, MASK_CLASSES, LABELME}
 )  # the files are named after the stem
-COCO_FILE = "annotations.json"
 MASKS_FOLDER = "masks"
 CLASSES_FILE = "classes.txt"
 INSTANCES_FILE = "instances.json"
