@@ -1651,7 +1651,6 @@
   "ui.anomaly.region.caption": "Defect",
   "ui.anomaly.region.key": "Show the defect region that came with the image",
   "ui.anomaly.region.none": "This image came with no mask, so there is no defect region to show.",
-  "ui.anomaly.region.empty_label": "No defect in this mask (D)",
   "ui.anomaly.region.empty": "No defect in this mask.",
   "ui.learn.rejected_single": "You rejected {name} before.",
   "ui.learn.rejected_several": "You rejected {names} and {last} before.",

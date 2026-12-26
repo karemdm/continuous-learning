@@ -149,7 +149,7 @@ def test_the_label_screen_wires_show_where_and_the_defect_region_to_its_layers_r
         in screen
     )
     assert '{ id: "region", icon: "eye", label: "ui.anomaly.region.label"' in screen
-    assert 'empty ? "ui.anomaly.region.empty_label" : "ui.anomaly.region.label"' in screen
+    assert 'rail.setNote("region", empty ? "ui.anomaly.region.empty" : "")' in screen
 
 
 @needs_node

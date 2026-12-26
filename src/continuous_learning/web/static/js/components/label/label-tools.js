@@ -58,7 +58,7 @@ function paintButton(state, buttons, id) {
   const item = state.get(id);
   const button = buttons.get(id);
   button.setAttribute("aria-pressed", String(item.pressed));
-  const name = item.reason ? `${t(item.label)}. ${t(item.reason)}` : t(item.label);
+  const name = [item.label, item.reason, item.note].filter(Boolean).map((key) => t(key)).join(". ");
   button.setAttribute("aria-label", name);
   button.setAttribute("aria-disabled", item.disabled ? "true" : "false");
   button.classList.toggle("is-disabled", item.disabled);
@@ -91,10 +91,12 @@ function updateButton(state, buttons, id, change) {
  *   for a tool that is always active; `keys` is the `aria-keyshortcuts` of a button whose name gives its key.
  * @returns {Object} the rail: `element`, `setPressed(id, pressed)`, `setLabel(id, key)`, `setMarked(id, marked)`,
  *   `setDisabled(id, disabled, reason)` (the button stays, `aria-disabled`, and the reason, a text key written in
- *   the language in use at each paint, is its tooltip and part of its name), `setHidden(id, hidden)` (a view that has nothing to show on this image) and `refresh()` (texts again).
+ *   the language in use at each paint, is its tooltip and part of its name), `setHidden(id, hidden)` (a view that has nothing to show on this image),
+ *   `setNote(id, note)` (a text key said after the name, in its tooltip too, while the button keeps its name and
+ *   state; "" for none) and `refresh()` (texts again).
  */
 export function createToolRail({ items }) {
-  const state = new Map(items.map((item) => [item.id, { ...item, pressed: item.pressed ?? false, marked: false, disabled: false, reason: "", hidden: false }]));
+  const state = new Map(items.map((item) => [item.id, { ...item, pressed: item.pressed ?? false, marked: false, disabled: false, reason: "", note: "", hidden: false }]));
   const buttons = new Map();
   const element = el("div", { class: "tool-rail", role: "toolbar", "aria-orientation": "vertical" });
   const paint = (id) => paintButton(state, buttons, id);
@@ -121,6 +123,7 @@ export function createToolRail({ items }) {
     setMarked: (id, marked) => update(id, { marked }),
     setDisabled: (id, disabled, reason = "") => update(id, { disabled, reason }),
     setHidden: (id, hidden) => update(id, { hidden }),
+    setNote: (id, note) => update(id, { note }),
     refresh() {
       element.setAttribute("aria-label", t("ui.label.tools"));
       state.forEach((_, id) => paint(id));

@@ -60,6 +60,29 @@ def test_a_tool_with_nothing_to_show_can_leave_the_rail_and_come_back():
     assert shown == [True, False]
 
 
+@needs_node
+def test_a_note_follows_the_name_of_a_pressed_tool_without_renaming_it():
+    shown = dom_run(
+        MODULE,
+        """
+        const rail = mod.createToolRail({ items: [{ id: "region", icon: "eye", label: "ui.anomaly.region.label", caption: "ui.anomaly.region.caption", pressed: true }] });
+        const button = rail.element.querySelector(".tool-button");
+        rail.setNote("region", "ui.anomaly.region.empty");
+        const noted = [button.getAttribute("aria-label"), button.title, button.getAttribute("aria-pressed")];
+        rail.setNote("region", "");
+        return [noted, button.getAttribute("aria-label")];
+        """,
+    )
+    assert shown == [
+        [
+            "ui.anomaly.region.label. ui.anomaly.region.empty",
+            "ui.anomaly.region.label. ui.anomaly.region.empty",
+            "true",
+        ],
+        "ui.anomaly.region.label",
+    ]
+
+
 def test_the_tabs_of_the_label_screen_list_only_panels_that_exist():
     # the tabs are wired inside the whole Label screen, which does not run in Node
     ids = re.findall(r'\{ id: "([a-z]+)", label: "ui\.label\.(?:classes|tab\.[a-z]+)"', read_label_screen())
