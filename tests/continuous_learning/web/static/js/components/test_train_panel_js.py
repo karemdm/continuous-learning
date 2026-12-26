@@ -451,6 +451,28 @@ def test_a_running_job_keeps_the_chooser_instead_of_the_short_start():
 
 
 @needs_node
+def test_a_training_started_from_the_short_start_keeps_it():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        routes["/train"] = [200, { id: "j1", state: "queued" }];
+        routes["/api/jobs/j1"] = [200, { id: "j1", state: "done", result: { model: 1 } }];
+        const runs = [];
+        const { panel, start } = await panelOf({ runs });
+        const layout = panel.element.querySelector(".train-layout");
+        const before = layout.classList.contains("is-brief");
+        start.click();
+        await settle();
+        runs.push({ job: "j1", state: "running", kind: "finetune", family: "cls-ft", history: [] });
+        panel.repaint();
+        return [before, layout.classList.contains("is-brief")];
+        """,
+    )
+    assert shown == [True, True]
+
+
+@needs_node
 def test_the_classes_with_examples_but_nothing_kept_to_measure_are_named():
     classes = "[{id: 'c1', name: 'person'}, {id: 'c2', name: 'car'}, {id: 'c3', name: 'bus'}]"
     expression = f"classesNotKept({classes}, {{c1: 30, c2: 12}}, {{c1: 31, c2: 0, c3: 0}})"

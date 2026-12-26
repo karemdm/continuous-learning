@@ -58,6 +58,16 @@ function rememberRun(s) {
 }
 
 /**
+ * Remember that the person started a learning on this page: the short start stays while it runs (only a job that
+ * was going when the page opened shows the chooser), and the choice is kept for the next time.
+ * @param {Object} s - the state of the panel (`started`).
+ */
+function startedHere(s) {
+  s.started = true;
+  rememberRun(s);
+}
+
+/**
  * Draw the panel again after the choice changed and, for the anomaly type, read the learn state for the family
  * chosen (the Normal images it needs depend on it).
  * @param {Object} s - the state of the panel (`asked`: the family the learn state was last read for).
@@ -100,7 +110,7 @@ export function createTrainPanel(ctx) {
     multiLabel: s.project.multi_label === true,
     signal: s.signal,
     onLearned: () => ctx.reload(),
-    onStarted: () => rememberRun(s),
+    onStarted: () => startedHere(s),
     onOpenVersion: (number) => ctx.openVersion(number),
     getBlock: () => (s.picker.family() === null ? t("ui.models.picker.none_usable") : ""),
     primary: true,
@@ -123,11 +133,12 @@ export function createTrainPanel(ctx) {
 /**
  * Make the state of the panel.
  * @param {Object} ctx - what the page knows.
- * @returns {Object} the state: `watched` is the job id of the training started here (its card stays after it ended).
+ * @returns {Object} the state: `watched` is the job id of the training started here (its card stays after it ended),
+ *   `started` tells that the person started a learning or a training on this page.
  */
 function createState(ctx) {
   const { project, base, signal, feed, devices } = ctx;
-  return { ctx, project, base, signal, feed, devices, auto: devices.auto, usable: devices.ml_python.ok, device: "auto", watched: null, stopWatching: null, failure: "", failedShown: null, queued: false, view: { open: false }, asked: null, learn: null };
+  return { ctx, project, base, signal, feed, devices, auto: devices.auto, usable: devices.ml_python.ok, device: "auto", watched: null, stopWatching: null, failure: "", failedShown: null, queued: false, started: false, view: { open: false }, asked: null, learn: null };
 }
 
 /**
@@ -363,8 +374,8 @@ function paint(s) {
   // the notice of the first download goes once the weights of the size chosen are on disk
   s.consent.textContent = family && family.variants.length > 0 && family.licence?.weights !== "none" && weights?.cached !== true ? t("ui.models.train.consent", { licence: licenceName(family.licence?.weights), code: licenceName(family.licence?.code) }) : "";
   const going = s.queued || Boolean(s.learn.running) || s.feed.runs().some((item) => item.state === "running");
-  if (going && s.layout.classList.contains("is-brief")) {
-    showBrief(s, false);  // a job goes on: the page keeps the layout of every project, with the chooser
+  if (going && !s.started && s.layout.classList.contains("is-brief")) {
+    showBrief(s, false);  // a job was going when the page opened: the page keeps the layout of every project, with the chooser
   }
   const blocked = !s.usable || family === null || going;
   memoryHost.hidden = fine(s);
@@ -667,7 +678,7 @@ async function train(s, agreed) {
     }
     agreed = true;
   }
-  s.queued = true;
+  Object.assign(s, { queued: true, started: true });  // started here: the short start stays
   paint(s);
   try {
     const job = await api(`${s.base}/train`, { method: "POST", body: { family: choice.family, variant: choice.variant, device: s.device, params: choice.params, consent: agreed }, quiet: true });
