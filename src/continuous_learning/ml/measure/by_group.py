@@ -189,6 +189,24 @@ def much_worse(group: Measured, rest: Measured) -> bool:
     return high is not None and low is not None and float(high) < float(low)
 
 
+def sides_of(found: Measured) -> JsonObject:
+    """Give the marks of an anomaly group that holds images of one side only.
+
+    Args:
+        found: the measure of the group.
+
+    Returns:
+        ``{"one_side": True}`` for Normal images only, ``{"vs_normal": True}`` for defect images only, else
+        nothing.
+    """
+    marks: JsonObject = {}
+    if found.one_side:
+        marks["one_side"] = True
+    if found.vs_normal:
+        marks["vs_normal"] = True
+    return marks
+
+
 def group_rows[Part](
     parts: Sequence[tuple[str | None, Part, Part]],
     score: Callable[[Part], Measured],
@@ -226,11 +244,8 @@ def group_rows[Part](
             "images": found.images,
             "status": found.status,
             "much_worse": False,
+            **sides_of(found),
         }
-        if found.one_side:
-            row["one_side"] = True
-        if found.vs_normal:
-            row["vs_normal"] = True
         if blocked:
             row.update(status=NOT_ENOUGH_DATA, reason=WHOLE)
         elif found.value is not None:
@@ -267,7 +282,8 @@ def compare_rows[Part](
         whole: everything the groups split; below its floor no group gives a number (None: not checked).
 
     Returns:
-        One row per group: ``{group, n, images, status, change}`` and, when both have a number, ``a`` and
+        One row per group: ``{group, n, images, status, change}`` (with ``one_side`` or ``vs_normal`` as in
+        ``group_rows``) and, when both have a number, ``a`` and
         ``b`` (``{value, low, high}`` of the metric, ``value_of`` ``recall`` for a group of one class), kept
         for reading, with what ``paired`` gives: the ``change`` comes from the interval of the difference,
         never from the two intervals; else ``change`` is None. The status is the one of a side without a
@@ -290,6 +306,7 @@ def compare_rows[Part](
             "images": one.images,
             "status": status,
             "change": None,
+            **sides_of(one),
         }
         if one.value is not None and two.value is not None:
             row.update(a=one.value, b=two.value, **paired(part))

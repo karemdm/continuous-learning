@@ -27,6 +27,7 @@ class GroupRowOut(BaseModel):
     status: str
     much_worse: bool = False
     one_side: bool | None = None
+    vs_normal: bool | None = None
     reason: str | None = None
     value_of: str | None = None
     rest: Any = None
@@ -58,6 +59,8 @@ class CompareRowOut(BaseModel):
     images: int
     status: str
     change: str | None
+    one_side: bool | None = None
+    vs_normal: bool | None = None
     reason: str | None = None
     a: dict[str, Any] | None = None
     b: dict[str, Any] | None = None

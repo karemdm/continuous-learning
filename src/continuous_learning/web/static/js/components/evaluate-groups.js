@@ -106,7 +106,7 @@ export function cutsText(sizes) {
 /**
  * Choose the note of a row: why it has no number (the group, or the whole measure, below its floor), or that it is
  * much worse than the rest.
- * @param {Object} row - a group (`status`, `reason`, `much_worse`, `one_side`, `vs_normal`).
+ * @param {Object} row - a group (`status`, `reason`, `much_worse`, `one_side`).
  * @param {string} metric - the metric of the answer (`auroc` has a floor per side, the others per class).
  * @returns {string|null} the key of the note, or null for a plain row.
  */
@@ -123,10 +123,17 @@ export function noteKey(row, metric) {
   if (row.status === "none") {
     return "ui.evaluate.groups.nothing";
   }
-  if (row.much_worse) {
-    return "ui.evaluate.groups.much_worse";
-  }
-  return row.vs_normal ? "ui.evaluate.groups.vs_normal" : null;
+  return row.much_worse ? "ui.evaluate.groups.much_worse" : null;
+}
+
+/**
+ * Draw the line under the name of an anomaly group of defect images only: its AUROC ranks them against every Normal
+ * image kept to measure, which are in other groups.
+ * @param {Object} row - a group (`vs_normal`).
+ * @returns {HTMLElement|null} the line, or null for any other group.
+ */
+export function sideLine(row) {
+  return row.vs_normal ? el("span", { class: "group-side", text: t("ui.evaluate.groups.vs_normal") }) : null;
 }
 
 /**
@@ -199,7 +206,7 @@ function groupRow(row, answer, noted) {
   const value = row[answer.metric];
   const name = el("span", { class: "group-name", text: groupName(row.group, answer.by) });
   const below = groupNote(row, answer);
-  return el("tr", {}, el("th", { scope: "row" }, name, below ? el("span", { class: "group-note-under" }, below) : null), answer.by === "size" ? null : el("td", { class: "num", text: formatNumber(row.images) }), answer.unit === "objects" ? el("td", { class: "num", text: formatNumber(row.n) }) : null, el("td", { class: "num group-value", text: groupValueText(value, row.value_of) }), noted ? el("td", { class: "group-note" }, groupNote(row, answer)) : null);
+  return el("tr", {}, el("th", { scope: "row" }, name, sideLine(row), below ? el("span", { class: "group-note-under" }, below) : null), answer.by === "size" ? null : el("td", { class: "num", text: formatNumber(row.images) }), answer.unit === "objects" ? el("td", { class: "num", text: formatNumber(row.n) }) : null, el("td", { class: "num group-value", text: groupValueText(value, row.value_of) }), noted ? el("td", { class: "group-note" }, groupNote(row, answer)) : null);
 }
 
 /**

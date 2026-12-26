@@ -69,6 +69,10 @@ def test_a_group_of_one_defect_type_is_ranked_against_every_normal_image():
     assert found.value is not None and found.value["value"] == 1.0
     few = ba.anomaly_measured(images, defects[: FLOOR_PER_SIDE - 1], RESAMPLES)
     assert few.status == NOT_ENOUGH_DATA and few.vs_normal and not few.one_side
+    normals = [position for position, image in enumerate(images) if not image.abnormal]
+    assert ba.ranked(images, defects[:2]) == [*defects[:2], *normals]
+    assert ba.ranked(images, normals) == normals
+    assert ba.defects_only(images, defects) and not ba.defects_only(images, normals + defects[:1])
 
 
 def test_a_group_ranked_backwards_is_much_worse_than_the_rest():

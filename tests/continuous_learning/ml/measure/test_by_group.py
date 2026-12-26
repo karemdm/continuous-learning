@@ -230,6 +230,24 @@ def test_two_versions_are_compared_group_by_group():
     assert rows[2]["difference"] == {"value": 2} and "difference" not in rows[1]
 
 
+def test_a_comparison_marks_an_anomaly_group_of_one_side_as_the_measure_of_one_version_does():
+    parts = [("crack", 0, None), ("good", 1, None), ("mixed", 2, None)]
+    found = {
+        0: bg.Measured(11, 11, MEASURED, {"value": 0.7, "low": 0.5, "high": 0.9}, vs_normal=True),
+        1: bg.Measured(15, 15, NOT_ENOUGH_DATA, one_side=True),
+        2: bg.Measured(20, 20, MEASURED, {"value": 0.8, "low": 0.6, "high": 0.9}),
+    }
+    paired = lambda _: {"change": "no_clear_difference"}  # noqa: E731
+    rows = bg.compare_rows(parts, found.get, found.get, paired)
+    assert [bg.sides_of(found[key]) for key in found] == [{"vs_normal": True}, {"one_side": True}, {}]
+    assert rows[0]["vs_normal"] and rows[1]["one_side"]
+    assert (
+        "one_side" not in rows[0]
+        and "vs_normal" not in rows[1]
+        and {"one_side", "vs_normal"}.isdisjoint(rows[2])
+    )
+
+
 def test_no_group_gives_a_number_when_the_whole_measure_is_below_its_floor():
     # classes a and b reach the floor, class c has one image too few: a group of a and b alone would pass
     images = answered(15, prefix="x") + [bg.Answered(f"c{n}", "c", "c") for n in range(FLOOR_PER_CLASS - 1)]

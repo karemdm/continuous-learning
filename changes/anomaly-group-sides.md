@@ -1,0 +1,1 @@
+- Evaluate and Compare by group (anomaly): a group of Normal images only says it has no defect image to rank, and a group of defect images only says under its name that it is ranked against every Normal image, without the mark of a much worse group.
