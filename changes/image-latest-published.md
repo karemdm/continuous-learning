@@ -1,0 +1,1 @@
+- CI: the image workflow moves `latest` only when the tag is the highest published release, ignoring tags that never got a release.
