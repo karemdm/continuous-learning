@@ -11,7 +11,7 @@ import { writeSetting } from "../../shell/store.js";
 import { channels } from "./mask-layer.js";
 import { unpack } from "./mask-pixels.js";
 import { ENGINE_KEY, PREVIEW_ALPHA, THUMB_PX } from "./sam-config.js";
-import { candidateHint, candidateKey, isWide, placeBeside, preparingText } from "./sam-helpers.js";
+import { candidateHint, candidateKey, placeBeside, preparingText } from "./sam-helpers.js";
 import { prepare } from "./sam-job.js";
 
 /**
@@ -89,9 +89,7 @@ export function paintOptions(s) {
   s.discardButton.textContent = t("ui.sam.discard");
   s.discardButton.title = t("ui.sam.discard_hint");
   s.discardButton.disabled = s.points.length === 0 && s.box === null;
-  const wide = s.candidates.length > 0 && isWide(s.candidates[s.chosen].area);
-  const slow = t(s.decoded ? "ui.sam.decoding" : "ui.sam.decoding_first");
-  const text = s.failure ?? (s.slow ? slow : wide ? t("ui.sam.wide") : "");
+  const text = s.failure ?? "";  // a wait or a wide mask is said in the hint under the image, which never moves it
   s.strip.textContent = text;
   s.strip.title = text;
   s.strip.hidden = text === "";

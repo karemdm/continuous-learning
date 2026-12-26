@@ -248,10 +248,26 @@ def test_the_hud_says_how_to_start_then_what_to_do_with_the_candidates():
     return [start, withMask.key, withMask.params];
     """)
     assert found == [
-        {"key": "ui.sam.hud.start", "params": {"name": "cat"}, "count": ""},
+        {"key": "ui.sam.hud.start", "params": {"name": "cat"}, "count": "", "message": False},
         "ui.sam.hud.candidates",
         {"name": "cat"},
     ]
+
+
+@needs_node
+def test_the_hud_says_a_wide_mask_and_a_slow_decode_as_a_message():
+    # in the option strip these messages took a new row and moved the image under the pointer
+    found = run("""
+    const s = await build();
+    const api = mod.samStateApi(s);
+    s.candidates = [{ area: 0.95 }];
+    const wide = api.hud();
+    s.slow = true;
+    const first = api.hud().key;
+    s.decoded = true;
+    return [wide.key, wide.message, first, api.hud().key, api.hud().message];
+    """)
+    assert found == ["ui.sam.wide", True, "ui.sam.decoding_first", "ui.sam.decoding", True]
 
 
 @needs_node

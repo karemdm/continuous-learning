@@ -257,23 +257,15 @@ def test_the_strip_says_the_failure_in_red_and_the_retry_button_shows_for_a_fail
 
 
 @needs_node
-def test_the_strip_warns_about_a_wide_mask_and_about_a_slow_decode():
+def test_the_strip_leaves_a_wide_mask_and_a_slow_decode_to_the_hint():
     found = run("""
     const s = await build();
     s.candidates = [{ area: 0.95, bits: bitsOf(0, 0, 4, 4) }];
-    mod.paintOptions(s);
-    const wide = s.strip.textContent;
-    s.candidates = [{ area: 0.1, bits: bitsOf(0, 0, 4, 4) }];
-    mod.paintOptions(s);
-    const narrow = s.strip.hidden;
     s.slow = true;
     mod.paintOptions(s);
-    const first = s.strip.textContent;
-    s.decoded = true;
-    mod.paintOptions(s);
-    return [wide, narrow, first, s.strip.textContent];
+    return [s.strip.hidden, s.strip.textContent];
     """)
-    assert found == ["ui.sam.wide", True, "ui.sam.decoding_first", "ui.sam.decoding"]
+    assert found == [True, ""]
 
 
 @needs_node

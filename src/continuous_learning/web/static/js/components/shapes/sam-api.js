@@ -4,7 +4,7 @@
  */
 
 import { t } from "../../shell/i18n.js";
-import { stepCandidate } from "./sam-helpers.js";
+import { isWide, stepCandidate } from "./sam-helpers.js";
 import { clearPrompts, decode, discard, dropStale, prepare } from "./sam-job.js";
 import { accept } from "./sam-keep.js";
 import { active, choose, paint, paintEngines } from "./sam-paint.js";
@@ -67,19 +67,24 @@ export function samStateApi(s) {
       }
     },
     /**
-     * Give the sentence of the HUD while the tool is active.
-     * @returns {{key: string, params: Object, count: string}} what the keys do and the points and the box given.
+     * Give the sentence of the HUD while the tool is active: a slow mask or one that covers almost the whole image
+     * (a message), else what the keys do.
+     * @returns {{key: string, params: Object, count: string, message: boolean}} the sentence, the points and the box
+     *   given, and whether the sentence is a message.
      */
     hud() {
       const parts = s.points.length > 0 ? [t("ui.sam.prompts.points", { count: s.points.length })] : [];
       if (s.box) {
         parts.push(t("ui.sam.prompts.box"));
       }
-      return {
-        key: s.candidates.length > 0 ? "ui.sam.hud.candidates" : "ui.sam.hud.start",
-        params: { name: s.host.currentClass()?.name ?? "" },
-        count: parts.join(", "),
-      };
+      const wide = s.candidates.length > 0 && isWide(s.candidates[s.chosen].area);
+      let key = s.candidates.length > 0 ? "ui.sam.hud.candidates" : "ui.sam.hud.start";
+      if (s.slow) {
+        key = s.decoded ? "ui.sam.decoding" : "ui.sam.decoding_first";
+      } else if (wide) {
+        key = "ui.sam.wide";
+      }
+      return { key, params: { name: s.host.currentClass()?.name ?? "" }, count: parts.join(", "), message: s.slow || wide };
     }
   };
 }
