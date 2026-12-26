@@ -1,0 +1,1 @@
+- Internal: the template header test accepts a JSON data block, which never runs.
