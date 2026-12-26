@@ -1,6 +1,7 @@
 """``continuous-learning notes list``: list the annotator notes of a type of a project."""
 
 import argparse
+import sys
 from typing import Any
 from urllib.parse import urlencode
 
@@ -52,8 +53,8 @@ def list_notes(transport: Transport, args: argparse.Namespace) -> object:
     query: dict[str, str | int] = {"state": args.state}
     if args.task is not None:
         query["task"] = args.task
-        if args.job is not None:
-            query["job"] = args.job
+    if args.job is not None:
+        query["job"] = args.job
     return transport.call("GET", f"/api/projects/{args.project}/types/{args.type}/notes?{urlencode(query)}")
 
 
@@ -94,6 +95,9 @@ def run(args: argparse.Namespace) -> int:
         args: the parsed options.
 
     Returns:
-        The exit code.
+        The exit code; 2, as for a wrong option, for ``--job`` without ``--task``.
     """
+    if args.job is not None and args.task is None:
+        print("continuous-learning notes list: error: --job needs --task", file=sys.stderr)
+        return 2
     return run_command(args, list_notes, notes_text)

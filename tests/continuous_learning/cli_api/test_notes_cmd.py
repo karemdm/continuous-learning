@@ -1,6 +1,6 @@
 import pytest
 
-from continuous_learning.cli import build_parser
+from continuous_learning.cli import build_parser, main
 from continuous_learning.cli_api.notes_cmd import list_notes, notes_text
 
 
@@ -32,6 +32,11 @@ def test_a_task_and_a_job_narrow_the_list():
     transport = FakeTransport()
     list_notes(transport, build_parser().parse_args(argv))
     assert transport.calls[0][1] == "/api/projects/p1/types/classification/notes?state=all&task=2&job=3"
+
+
+def test_a_job_without_its_task_is_refused_as_a_wrong_option(capsys):
+    assert main(["notes", "list", "--project", "p1", "--job", "3"]) == 2
+    assert "--job needs --task" in capsys.readouterr().err
 
 
 def test_each_note_is_one_line():
