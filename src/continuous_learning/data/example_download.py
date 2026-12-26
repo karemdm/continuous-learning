@@ -323,4 +323,4 @@ def submit_example_download(
     if not consent and not is_ready(workspace_root, example):
         raise ExampleConsentRequired(example.id, example.licence, example.source, example.bytes)
     run = partial(run_example_download, workspace_root, example, consent, url)
-    return scheduler.submit(EXAMPLE_DOWNLOAD, run, None, params)
+    return scheduler.submit_once(EXAMPLE_DOWNLOAD, run, None, params)

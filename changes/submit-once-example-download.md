@@ -1,0 +1,1 @@
+- Two requests at the same moment no longer queue two downloads of the same example project.
