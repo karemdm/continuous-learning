@@ -16,12 +16,12 @@ def test_the_data_stylesheet_uses_only_tokens_and_no_raw_colours():
     assert not used - defined, f"undefined custom properties: {sorted(used - defined)}"
 
 
-def test_import_opens_from_the_left_edge_of_its_button_and_export_from_the_right_edge():
-    """Import right-aligned slid under the sidebar; Export left-aligned ran past the window."""
+def test_import_and_export_open_from_the_right_edge_of_their_button_and_import_from_the_left_on_a_phone():
+    """Both sit at the right end of the header: from the left edge a menu ran past the window."""
     css = (STATIC_DIR / "css" / "data.css").read_text(encoding="utf-8")
-    assert ".data-actions [data-import-menu] .menu-list { inset-inline: 0 auto;" in css
-    assert ".data-actions [data-export-menu] .menu-list { inset-inline: auto 0;" in css
-    assert "[data-export-menu] .menu-list { inset-inline: 0 auto" not in css
+    assert ":is([data-import-menu], [data-export-menu]) .menu-list { inset-inline: auto 0;" in css
+    phone = css[css.index("@media (max-width: 767px)") :]
+    assert "[data-import-menu] .menu-list { inset-inline: 0 auto; }" in phone
 
 
 def test_a_phone_gets_one_add_images_menu_instead_of_three_buttons():
