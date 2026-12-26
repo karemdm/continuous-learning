@@ -398,12 +398,16 @@ export async function moreHealth(s, check, paint) {
 }
 
 /**
- * Draw the diverse picks: the number to pick, the button and the picked images.
+ * Draw the diverse picks: the number to pick, the button and the picked images; before the embeddings exist, only
+ * the note that asks for them.
  * @param {Object} s - the state of the tab.
  * @param {Object} act - the actions of the tab (`select`, `pick`).
  * @returns {HTMLElement} the panel body.
  */
 export function drawPicks(s, act) {
+  if (s.parts.findings?.ready === false) {
+    return el("div", {}, embedNote());  // no embeddings yet: a count to pick from would only answer the same note
+  }
   const value = String(s.pickCount ?? 20);
   const count = el("input", { type: "number", class: "input", min: "1", max: "500", value });
   const form = el("div", { class: "cur-pick-form" }, el("label", {}, el("span", { text: t("ui.curation.picks_count") }), count), el("button", { type: "button", class: "btn btn-primary", text: t("ui.curation.picks_run"), onclick: () => act.pick(Math.max(1, Math.min(500, Number(count.value) || 20))) }));

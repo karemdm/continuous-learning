@@ -297,6 +297,19 @@ def test_picks_ask_for_a_clamped_count_and_list_the_images_picked():
 
 
 @needs_node
+def test_picks_offer_no_count_before_the_embeddings_exist():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const drawn = mod.drawPicks(state({ findings: { ready: false } }), act);
+        return { inputs: drawn.querySelectorAll("input, button").length, text: drawn.textContent };
+        """,
+    )
+    assert shown["inputs"] == 0 and "ui.curation.embed_on_map" in shown["text"]
+
+
+@needs_node
 def test_picks_explain_their_scale_and_say_the_distance_to_what_came_before_them():
     shown = dom_run(
         MODULE,
