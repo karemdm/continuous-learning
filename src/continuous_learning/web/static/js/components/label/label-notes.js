@@ -40,12 +40,16 @@ function noteMeta(note) {
 }
 
 /**
- * Say what a note is about: the whole image, or a shape (by the words the screen gives it).
- * @param {Object} n - the notes (`describeShape`).
+ * Say what a note is about: the whole image, or a shape (by the words the screen gives it). A screen without
+ * shapes says nothing, as a note there is always about the image.
+ * @param {Object} n - the notes (`withShapes` and `describeShape`).
  * @param {{shape: string|null}} note - the note.
- * @returns {string} for example "Whole image" or "On Car 2".
+ * @returns {string|null} for example "Whole image" or "On Car 2"; null on a screen without shapes.
  */
 function noteTarget(n, note) {
+  if (!n.withShapes) {
+    return null;
+  }
   if (!note.shape) {
     return t("ui.notes.on_image");
   }
@@ -63,7 +67,8 @@ function noteItem(n, note) {
   const open = note.resolved === null;
   const toggle = el("button", { type: "button", class: `btn btn-sm ${open ? "btn-secondary" : "btn-ghost"} note-resolve`, text: t(open ? "ui.notes.resolve" : "ui.notes.reopen") });
   toggle.addEventListener("click", () => resolve(n, note, open));
-  const meta = [noteTarget(n, note), noteMeta(note), ...(open ? [] : [t("ui.notes.resolved_at", { when: formatDate(note.resolved) })])].join(" · ");
+  const resolved = open ? [] : [t("ui.notes.resolved_at", { when: formatDate(note.resolved) })];
+  const meta = [noteTarget(n, note), noteMeta(note), ...resolved].filter(Boolean).join(" · ");
   return el(
     "li",
     { class: `note-item${open ? "" : " is-resolved"}`, "data-note": String(note.id) },
@@ -96,7 +101,7 @@ function paint(n) {
   const done = n.notes.filter((note) => note.resolved !== null);
   const others = n.others.filter((note) => note.image !== n.image?.id);
   n.title.textContent = t("ui.notes.this_image");
-  n.label.textContent = n.selected() ? t("ui.notes.label_shape", { shape: n.describeShape(n.selected()) ?? "" }) : t("ui.notes.label_image");
+  n.label.textContent = n.selected() ? t("ui.notes.label_shape", { shape: n.describeShape(n.selected()) ?? "" }) : t(n.withShapes ? "ui.notes.label_image" : "ui.notes.label_new");
   n.input.placeholder = t("ui.notes.placeholder");
   n.addText.textContent = t("ui.notes.add");
   n.form.hidden = !n.image;

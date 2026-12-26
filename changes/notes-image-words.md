@@ -1,0 +1,1 @@
+- Label: on classification and anomaly screens a note no longer says "Whole image", as a note there is always about the image.

@@ -4518,6 +4518,7 @@
   "ui.notes.this_image": "Notas desta imagem",
   "ui.notes.none": "Nenhuma nota aberta nesta imagem.",
   "ui.notes.label_image": "Nova nota sobre a imagem inteira",
+  "ui.notes.label_new": "Nova nota",
   "ui.notes.label_shape": "Nova nota sobre {shape}",
   "ui.notes.placeholder": "O que olhar de novo",
   "ui.notes.add": "Adicionar nota",

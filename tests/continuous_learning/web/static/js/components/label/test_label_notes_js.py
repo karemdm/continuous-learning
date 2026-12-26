@@ -128,7 +128,8 @@ def test_a_screen_without_shapes_names_the_note_of_the_image_only():
         plain.show({ id: "i1" });
         s.notes.show({ id: "i1" });
         await settle();
-        return [plain.button.title, plain.keyText(), s.notes.button.title, s.notes.keyText()];
+        const words = (notes) => [notes.element.querySelector(".field-label").textContent, notes.element.querySelector(".note-meta").textContent];
+        return [plain.button.title, plain.keyText(), s.notes.button.title, s.notes.keyText(), ...words(plain), ...words(s.notes)];
         """,
     )
     assert shown == [
@@ -136,4 +137,8 @@ def test_a_screen_without_shapes_names_the_note_of_the_image_only():
         "ui.notes.key_image",
         "ui.notes.button_title",
         "ui.notes.key",
+        "ui.notes.label_new",
+        "ui.notes.meta",  # who and when only: a note there is always about the image
+        "ui.notes.label_shape",
+        "ui.notes.on_image · ui.notes.meta",
     ]
