@@ -1,3 +1,4 @@
+import importlib
 import json
 import logging
 import socket
@@ -8,8 +9,10 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 import uvicorn
+from starlette.routing import Match
 
 from continuous_learning.cli_api.transport import (
+    COMMAND_ROUTERS,
     ApiError,
     HttpTransport,
     connect,
@@ -20,7 +23,45 @@ from continuous_learning.cli_api.transport import (
 from continuous_learning.core.config import Settings
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.web.app import create_app
+from continuous_learning.web.app import API_PACKAGE, API_ROUTERS, create_app
+
+# what the commands call (cli_api/*_cmd.py), with an id in place of each value
+COMMAND_CALLS = [
+    ("GET", "/api/health"),
+    ("GET", "/api/projects"),
+    ("POST", "/api/projects"),
+    ("GET", "/api/projects/p/types/t"),
+    ("DELETE", "/api/projects/p"),
+    ("POST", "/api/projects/p/images/import-folder"),
+    ("POST", "/api/projects/p/labeled-import/folder/preview"),
+    ("POST", "/api/projects/p/labeled-import/csv"),
+    ("POST", "/api/projects/p/labeled-import/boxes"),
+    ("POST", "/api/projects/p/labeled-import/shapes/preview"),
+    ("GET", "/api/projects/p/types/t/notes"),
+    ("POST", "/api/projects/p/types/t/learn"),
+    ("POST", "/api/projects/p/types/t/train"),
+    ("POST", "/api/projects/p/types/t/predict"),
+    ("GET", "/api/projects/p/types/t/models"),
+    ("GET", "/api/projects/p/types/t/models/current"),
+    ("POST", "/api/projects/p/types/t/models/1/current"),
+    ("POST", "/api/projects/p/types/t/models/1/measure"),
+    ("POST", "/api/projects/p/types/t/models/1/export"),
+    ("POST", "/api/projects/p/export"),
+    ("POST", "/api/projects/p/export/training-set"),
+    ("POST", "/api/projects/p/export/results"),
+    ("POST", "/api/projects/p/archive"),
+    ("POST", "/api/archives/import"),
+    ("GET", "/api/families"),
+    ("GET", "/api/jobs"),
+    ("GET", "/api/jobs/j"),
+    ("POST", "/api/jobs/j/cancel"),
+    ("DELETE", "/api/jobs"),
+    ("GET", "/api/trash"),
+    ("POST", "/api/trash/c/restore"),
+    ("DELETE", "/api/trash/c"),
+    ("POST", "/api/storage/trash/clear"),
+    ("POST", "/api/server/stop"),
+]
 
 
 def free_port() -> int:
@@ -188,3 +229,19 @@ def test_a_server_that_stops_answering_becomes_server_lost(quiet):
         HttpTransport(quiet).call("GET", "/api/projects")
     assert info.value.code == "server_lost"
     assert info.value.params == {"port": quiet.port}
+
+
+def routes_of(names):
+    return [
+        route for name in names for route in importlib.import_module(f"{API_PACKAGE}.{name}").router.routes
+    ]
+
+
+@pytest.mark.parametrize(("method", "path"), COMMAND_CALLS)
+def test_the_app_of_a_command_has_every_route_the_commands_call(method, path):
+    scope = {"type": "http", "method": method, "path": path, "root_path": ""}
+    assert any(route.matches(dict(scope))[0] is Match.FULL for route in routes_of(COMMAND_ROUTERS))
+
+
+def test_the_app_of_a_command_reads_only_routes_of_the_whole_app():
+    assert set(COMMAND_ROUTERS) < set(API_ROUTERS)

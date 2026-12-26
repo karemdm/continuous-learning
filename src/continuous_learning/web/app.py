@@ -1,5 +1,6 @@
 """The application factory: the workspace is opened on startup and closed (lock released) on shutdown."""
 
+import importlib
 import logging
 import time
 from collections.abc import AsyncIterator
@@ -51,75 +52,6 @@ from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.tasks import Tasks
 from continuous_learning.projects.templates import Templates
 from continuous_learning.web import errors, pages
-from continuous_learning.web.api.curation import (
-    curation_api,
-    curation_regions_api,
-    curation_search_api,
-    curation_selection_api,
-)
-from continuous_learning.web.api.images import (
-    images_api,
-    images_exclusions_api,
-    images_import_api,
-    images_marks_api,
-    images_notes_api,
-    images_saved_views_api,
-    images_tags_api,
-    images_trash_api,
-)
-from continuous_learning.web.api.imports import (
-    boxes_import_api,
-    examples_api,
-    export_api,
-    labeled_import_api,
-    masks_import_api,
-    results_export_api,
-    shapes_import_api,
-)
-from continuous_learning.web.api.labels import (
-    geometry_issues_api,
-    geometry_settings_api,
-    labels_api,
-    outlines_api,
-    shape_labels_api,
-    suggestions_api,
-)
-from continuous_learning.web.api.models import (
-    auto_learn_api,
-    embeddings_api,
-    learn_api,
-    maps_api,
-    model_compare_api,
-    model_coverage_api,
-    model_errors_api,
-    model_groups_api,
-    model_threshold_api,
-    models_api,
-    sam_api,
-    segment_measure_api,
-    unknown_api,
-    version_history_api,
-)
-from continuous_learning.web.api.projects import (
-    archive_api,
-    cards_api,
-    evaluate_options_api,
-    goal_api,
-    projects_api,
-    task_edits_api,
-    tasks_api,
-    templates_api,
-    types_api,
-)
-from continuous_learning.web.api.system import (
-    browse_api,
-    cleanup_api,
-    envs_api,
-    jobs_api,
-    ml_api,
-    server_api,
-    trash_api,
-)
 from continuous_learning.web.body_limit import BodyLimit
 from continuous_learning.web.compress import JsonGzip
 from continuous_learning.web.guard import LocalOnly
@@ -127,6 +59,67 @@ from continuous_learning.web.headers import SecurityHeaders
 
 LOGGER = logging.getLogger(__name__)
 CLOSE_SECONDS = 30.0  # the close of the server: its warm workers and job lanes all stop within it
+API_PACKAGE = "continuous_learning.web.api"
+# the modules of the API routes, in the order they are matched; each one is read only when its routes are
+# included, since reading it builds its routes
+API_ROUTERS: tuple[str, ...] = (
+    "projects.projects_api",
+    "projects.types_api",
+    "projects.cards_api",
+    "projects.evaluate_options_api",
+    "projects.goal_api",
+    "projects.templates_api",
+    "images.images_api",
+    "images.images_import_api",
+    "images.images_trash_api",
+    "images.images_exclusions_api",
+    "images.images_tags_api",
+    "images.images_marks_api",
+    "images.images_notes_api",
+    "images.images_saved_views_api",
+    "curation.curation_api",
+    "curation.curation_selection_api",
+    "curation.curation_regions_api",
+    "curation.curation_search_api",
+    "projects.tasks_api",
+    "projects.task_edits_api",
+    "labels.labels_api",
+    "labels.shape_labels_api",
+    "labels.outlines_api",
+    "labels.geometry_issues_api",
+    "labels.geometry_settings_api",
+    "imports.labeled_import_api",
+    "imports.boxes_import_api",
+    "imports.masks_import_api",
+    "imports.shapes_import_api",
+    "imports.export_api",
+    "imports.results_export_api",
+    "projects.archive_api",
+    "system.jobs_api",
+    "system.ml_api",
+    "system.browse_api",
+    "system.envs_api",
+    "models.embeddings_api",
+    "models.sam_api",
+    "models.learn_api",
+    "labels.suggestions_api",
+    "models.maps_api",
+    "models.auto_learn_api",
+    # the static ``models/compare`` goes before ``models/{number}``
+    "models.model_compare_api",
+    "models.model_coverage_api",
+    "models.model_threshold_api",
+    "models.model_groups_api",
+    "models.models_api",
+    "models.version_history_api",
+    "models.model_errors_api",
+    "models.segment_measure_api",
+    "models.unknown_api",
+    "imports.examples_api",
+    "system.cleanup_api",
+    "system.trash_api",
+    "system.server_api",
+)
 
 
 def count_versions(projects: Projects, project_id: str, annotation_type: str) -> int:
@@ -321,7 +314,18 @@ def warm_routes(app: FastAPI) -> None:
         route.matches(dict(scope))
 
 
-def create_app(settings: Settings, warm: bool = False) -> FastAPI:
+def include_routers(app: FastAPI, names: tuple[str, ...]) -> None:
+    """Read the modules of some API routes and add their routes to the app, in the order given.
+
+    Args:
+        app: the application.
+        names: modules under ``web/api``, such as ``projects.projects_api``.
+    """
+    for name in names:
+        app.include_router(importlib.import_module(f"{API_PACKAGE}.{name}").router)
+
+
+def create_app(settings: Settings, warm: bool = False, routers: tuple[str, ...] | None = None) -> FastAPI:
     """Build the application.
 
     Args:
@@ -329,6 +333,9 @@ def create_app(settings: Settings, warm: bool = False) -> FastAPI:
         warm: prepare now what the first visit needs: the pages, the routes and the probe of the ML Python
             (``serve`` does; a command that runs the app inside itself makes one call, and tests leave it off
             so no subprocess starts).
+        routers: None for the whole app (the pages, their static files and every route of ``API_ROUTERS``);
+            else only the API routes of these modules, without pages: a command that runs the app inside
+            itself then reads and builds only the routes it calls.
 
     Returns:
         The FastAPI application. Run it inside its lifespan (uvicorn does, or ``with TestClient(app)``).
@@ -348,6 +355,9 @@ def create_app(settings: Settings, warm: bool = False) -> FastAPI:
     app.add_middleware(SecurityHeaders)  # runs before the guard, so it also marks the guard's refusals
     app.add_middleware(JsonGzip)  # added last: it compresses what every layer above answered
     errors.install(app)
+    if routers is not None:
+        include_routers(app, routers)
+        return app
     # the static files go before the API, so none of the ~300 modules of a page is matched against every API
     # route first (that was most of the time of its answer). The versioned address goes first: ``/static``
     # would take it as a file named ``v/...``
@@ -355,62 +365,7 @@ def create_app(settings: Settings, warm: bool = False) -> FastAPI:
         pages.VERSIONED_PREFIX, pages.VersionedStaticFiles(directory=pages.STATIC_DIR), name="versioned"
     )
     app.mount("/static", pages.RevalidatedStaticFiles(directory=pages.STATIC_DIR), name="static")
-    app.include_router(projects_api.router)
-    app.include_router(types_api.router)
-    app.include_router(cards_api.router)
-    app.include_router(evaluate_options_api.router)
-    app.include_router(goal_api.router)
-    app.include_router(templates_api.router)
-    app.include_router(images_api.router)
-    app.include_router(images_import_api.router)
-    app.include_router(images_trash_api.router)
-    app.include_router(images_exclusions_api.router)
-    app.include_router(images_tags_api.router)
-    app.include_router(images_marks_api.router)
-    app.include_router(images_notes_api.router)
-    app.include_router(images_saved_views_api.router)
-    app.include_router(curation_api.router)
-    app.include_router(curation_selection_api.router)
-    app.include_router(curation_regions_api.router)
-    app.include_router(curation_search_api.router)
-    app.include_router(tasks_api.router)
-    app.include_router(task_edits_api.router)
-    app.include_router(labels_api.router)
-    app.include_router(shape_labels_api.router)
-    app.include_router(outlines_api.router)
-    app.include_router(geometry_issues_api.router)
-    app.include_router(geometry_settings_api.router)
-    app.include_router(labeled_import_api.router)
-    app.include_router(boxes_import_api.router)
-    app.include_router(masks_import_api.router)
-    app.include_router(shapes_import_api.router)
-    app.include_router(export_api.router)
-    app.include_router(results_export_api.router)
-    app.include_router(archive_api.router)
-    app.include_router(jobs_api.router)
-    app.include_router(ml_api.router)
-    app.include_router(browse_api.router)
-    app.include_router(envs_api.router)
-    app.include_router(embeddings_api.router)
-    app.include_router(sam_api.router)
-    app.include_router(learn_api.router)
-    app.include_router(suggestions_api.router)
-    app.include_router(maps_api.router)
-    app.include_router(auto_learn_api.router)
-    # the static ``models/compare`` goes before ``models/{number}``
-    app.include_router(model_compare_api.router)
-    app.include_router(model_coverage_api.router)
-    app.include_router(model_threshold_api.router)
-    app.include_router(model_groups_api.router)
-    app.include_router(models_api.router)
-    app.include_router(version_history_api.router)
-    app.include_router(model_errors_api.router)
-    app.include_router(segment_measure_api.router)
-    app.include_router(unknown_api.router)
-    app.include_router(examples_api.router)
-    app.include_router(cleanup_api.router)
-    app.include_router(trash_api.router)
-    app.include_router(server_api.router)
+    include_routers(app, API_ROUTERS)
     app.include_router(pages.router)
     if warm:
         pages.warm()  # the build, the template and the texts are ready before the first page is asked for
