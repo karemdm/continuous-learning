@@ -140,6 +140,7 @@ def test_prepare_queues_the_missing_images_once_and_then_they_are_ready(
     again = prepare(client, project, [first]).json()
     assert again["job"] is None or again["job"]["id"] == job  # followed, never queued twice
     assert client.app.state.scheduler.wait(job, WAIT).state == "done"
+    assert any(key[-1] == "decoder" for key in client.app.state.sam_helpers.helpers)  # warmed for the clicks
     done = prepare(client, project, [first]).json()
     assert done == {**done, "ready": {first: True}, "job": None}
     other = prepare(client, project, [first, second]).json()
@@ -147,6 +148,7 @@ def test_prepare_queues_the_missing_images_once_and_then_they_are_ready(
     client.app.state.scheduler.wait(other["job"]["id"], WAIT)
     record(client.app.state.workspace.root, "int-sam21:tiny:cpu", {"encode_seconds": 1.5})
     assert prepare(client, project, [second]).json()["encode_seconds"] == 1.5
+    client.post("/api/ml/sam/close")
 
 
 def test_decode_turns_clicks_into_candidates_without_saving_anything(
