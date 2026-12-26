@@ -1533,7 +1533,7 @@
   "ui.learn.model_chosen": "Aprende com {name}, escolhido em Modelos > Treinar.",
   "ui.learn.model_installed": "Aprende com {name}, um modelo instalado usado porque o recomendado não está instalado; escolha outro em Modelos > Treinar.",
   "ui.learn.model_recommended": "Aprende com {name}, o modelo recomendado; escolha outro em Modelos > Treinar.",
-  "ui.learn.card": "Aprender com exemplos",
+  "ui.learn.card": "Aprender",
   "ui.learn.fold": "Versão m{model}.",
   "ui.learn.fold.details": "Detalhes",
   "ui.learn.switch": "Trocar versão",
