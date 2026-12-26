@@ -114,22 +114,25 @@ def list_trash(root: Path) -> list[TrashedProject]:
 
 
 def find_copy(root: Path, copy_id: str) -> TrashedProject:
-    """Find one copy of the trash by its id.
+    """Find one copy of the trash by its id, or by the id its project had when only one copy has it.
 
     Args:
         root: the workspace.
-        copy_id: the folder name.
+        copy_id: the folder name, or the project id.
 
     Returns:
         The copy.
 
     Raises:
-        TrashCopyNotFound: if the trash holds no such copy.
+        TrashCopyNotFound: if the trash holds no such copy, or the project id names several.
     """
-    for item in list_trash(root):
-        if item.id == copy_id:
-            return item
-    raise TrashCopyNotFound(copy_id)
+    copies = list_trash(root)
+    found = [item for item in copies if item.id == copy_id] or [
+        item for item in copies if item.project_id == copy_id
+    ]
+    if len(found) != 1:
+        raise TrashCopyNotFound(copy_id)
+    return found[0]
 
 
 def restore(root: Path, images: Images, copy_id: str, name: str | None = None) -> JsonObject:
