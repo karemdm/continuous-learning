@@ -3,7 +3,7 @@
 graft tests
 graft docs
 graft tools
-include CHANGELOG.md CONTRIBUTING.md RELEASING.md constraints.txt
+include CHANGELOG.md CONTRIBUTING.md RELEASING.md constraints.txt build-constraints.txt
 prune changes
 prune .github
 exclude .pre-commit-config.yaml .editorconfig .gitignore .dockerignore Dockerfile compose.yaml

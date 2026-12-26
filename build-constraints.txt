@@ -1,0 +1,5 @@
+# Build tools of the image wheel: the build-system requires of pyproject.toml and their dependencies, pinned (pip applies it to its build environment)
+setuptools==84.2.1
+setuptools-scm==10.3.4
+packaging==26.4
+vcs-versioning==2.6.0
