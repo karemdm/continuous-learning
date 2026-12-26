@@ -27,7 +27,7 @@ Next to the card a version keeps ``measure_views.json`` (the worst images, with 
 pixels per class: no pixel of a mask) and, for regions, one 8-bit PNG per measured image in
 ``measure_maps/`` with the class of each predicted pixel (0 is no class, ``n`` is the class at position
 ``n - 1`` of the card). The overlay of the Measure tab compares it with the reference of the moment it is
-asked for (``agreement_codes``).
+asked for (``agreement_map``).
 
 For objects it also keeps ``measure_matches.json`` (``write_matches``): the score of every prediction and
 the reference mask it was matched to, which is what the comparison of two versions
@@ -86,7 +86,6 @@ MAX_CLASSES = 254  # a kept map is an 8-bit PNG and 0 is no class
 __all__ = [
     "KeptMatches",
     "SegmentMeasure",
-    "agreement_codes",
     "choose_reference",
     "measure_reference",
     "overlay_png",
@@ -448,23 +447,6 @@ def read_map(project_dir: Path, number: int, image_id: str) -> ClassMap | None:
     return codes - 1
 
 
-def agreement_codes(reference: ClassMap, predicted: ClassMap) -> np.ndarray:
-    """Give the codes of the overlay of a predicted class map over the reference, as an 8-bit image.
-
-    Args:
-        reference: the reference class map.
-        predicted: the predicted one, of the same size.
-
-    Returns:
-        ``(height, width)`` uint8: 0 no region in both, 1 same class, 2 extra (predicted, not in the
-        reference), 3 missed (in the reference, not predicted), 4 a region in both with different classes.
-
-    Raises:
-        ValueError: if the two maps differ in size.
-    """
-    return agreement_map(reference, predicted)
-
-
 def overlay_png(
     labels: Labels,
     images: Mapping[str, ImageRecord],
@@ -486,7 +468,7 @@ def overlay_png(
         image_id: the image.
 
     Returns:
-        The PNG: the codes of ``agreement_codes`` (0 to 4), the size of the image.
+        The PNG: the codes of ``agreement_map`` (0 to 4), the size of the image.
 
     Raises:
         NoMeasureOverlay: if the version does not give regions (``no_regions``), kept no map of the image
@@ -507,7 +489,7 @@ def overlay_png(
         Loader(reading, REGIONS).reference(image_id), classes, (record.height, record.width)
     )
     buffer = io.BytesIO()
-    Image.fromarray(agreement_codes(truth, predicted)).save(buffer, format="PNG", optimize=True)
+    Image.fromarray(agreement_map(truth, predicted)).save(buffer, format="PNG", optimize=True)
     return buffer.getvalue()
 
 

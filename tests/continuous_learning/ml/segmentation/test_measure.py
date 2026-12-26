@@ -9,7 +9,6 @@ from continuous_learning.data.groups import save_groups
 from continuous_learning.ml.core.finetune_data import open_entries
 from continuous_learning.ml.segmentation.measure import (
     Reading,
-    agreement_codes,
     measure_reference,
     read_map,
     read_matches,
@@ -82,10 +81,6 @@ def test_a_training_of_regions_measures_miou_and_keeps_the_predicted_maps(kit):
     predicted = read_map(kit.project_dir, 1, held[0])
     assert predicted is not None and predicted.shape == (60, 80) and predicted.min() >= -1
     assert read_matches(kit.project_dir, 1) is None  # regions keep maps, not matches
-    codes = agreement_codes(predicted, predicted)
-    assert set(np.unique(codes)) <= {0, 1}
-    with pytest.raises(ValueError):
-        agreement_codes(predicted, predicted[:10])
 
 
 def test_without_a_reference_the_measure_says_so_and_a_missing_answer_is_counted(kit, tmp_path):
