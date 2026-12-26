@@ -34,6 +34,27 @@ CALL_SECONDS = 600.0  # a route that works (an import) may take a while
 START_SECONDS = 30.0  # a server that holds the workspace and does not listen yet is still starting
 POLL_SECONDS = 0.5
 HEALTH = "/api/health"
+# the modules of the API routes the commands call (``web/app.py``): the app a command runs inside itself reads
+# and builds only these, not the ~240 routes of the whole app
+COMMAND_ROUTERS = (
+    "projects.projects_api",
+    "projects.types_api",
+    "projects.archive_api",
+    "images.images_import_api",
+    "images.images_notes_api",
+    "imports.labeled_import_api",
+    "imports.boxes_import_api",
+    "imports.shapes_import_api",
+    "imports.export_api",
+    "imports.results_export_api",
+    "models.learn_api",
+    "models.models_api",
+    "system.jobs_api",
+    "system.ml_api",
+    "system.cleanup_api",
+    "system.trash_api",
+    "system.server_api",
+)
 # Opens the URLs of the local server, ignoring the proxies of the environment
 LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
@@ -297,7 +318,7 @@ def wait_for_server(settings: Settings, seconds: float = START_SECONDS) -> bool:
     return True
 
 
-def build_app(settings: Settings, *, warm: bool = False) -> "FastAPI":
+def build_app(settings: Settings, *, warm: bool = False, routers: tuple[str, ...] | None = None) -> "FastAPI":
     """Build the web application, reading its modules only now.
 
     The web application and the modules it loads are the slowest part of the start-up, so the command line
@@ -307,12 +328,13 @@ def build_app(settings: Settings, *, warm: bool = False) -> "FastAPI":
     Args:
         settings: the process settings.
         warm: prepare at the start what the first visit needs (``serve`` does).
+        routers: None for the whole app (``serve``); else the modules of the only API routes to build.
 
     Returns:
         The FastAPI application, not started yet.
     """
     module = importlib.import_module("continuous_learning.web.app")
-    app: FastAPI = module.create_app(settings, warm=warm)
+    app: FastAPI = module.create_app(settings, warm=warm, routers=routers)
     return app
 
 
@@ -339,7 +361,7 @@ def connect(settings: Settings) -> Iterator[Transport]:
         yield HttpTransport(settings)
         return
     with silent_logging():
-        app = build_app(settings)
+        app = build_app(settings, routers=COMMAND_ROUTERS)
         loop = asyncio.new_event_loop()
         context = app.router.lifespan_context(app)
         try:

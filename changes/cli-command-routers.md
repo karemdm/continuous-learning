@@ -1,0 +1,1 @@
+- A command with no server on its port starts faster: the app it runs inside itself builds only the API routes the commands call (77 instead of 227), without the pages.

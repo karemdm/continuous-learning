@@ -157,3 +157,12 @@ def test_a_module_of_the_page_is_matched_before_any_api_route(app):
     versioned = paths.index("/static/v")
     assert paths[:versioned] == [app.openapi_url]  # only the schema FastAPI adds itself comes before
     assert paths[versioned + 1] == "/static"
+
+
+def test_an_app_with_some_routers_has_only_their_routes_and_no_pages(settings):
+    app = create_app(settings, routers=("system.jobs_api",))
+    with TestClient(app, base_url=BASE_URL) as client:
+        assert client.get("/api/jobs").status_code == 200
+        assert client.get("/api/projects").status_code == 404
+        assert client.get("/").status_code == 404
+        assert client.get("/static/favicon.svg").status_code == 404
