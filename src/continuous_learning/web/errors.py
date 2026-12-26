@@ -385,7 +385,7 @@ async def validation_error_handler(request: Request, exc: Exception) -> JSONResp
 
 
 async def http_error_handler(request: Request, exc: Exception) -> JSONResponse:
-    """Answer a framework error (unknown route, wrong method) with the error contract.
+    """Answer a framework error (unknown route, wrong method, a body it cannot parse) with the error contract.
 
     Args:
         request: the request.
@@ -393,11 +393,13 @@ async def http_error_handler(request: Request, exc: Exception) -> JSONResponse:
 
     Returns:
         The response, with the code ``not_found``, ``method_not_allowed``, a limit of a file upload
-        (``too_many_files``, ``too_many_fields``, ``form_part_too_large``, 413) or ``unknown``.
+        (``too_many_files``, ``too_many_fields``, ``form_part_too_large``, 413), ``invalid_request`` naming
+        ``body`` (422, a form body that cannot be parsed, as for a broken JSON body) or ``unknown``.
     """
     error = cast(StarletteHTTPException, exc)
-    limit = form_limit(error.detail) if error.status_code == HTTPStatus.BAD_REQUEST else None
-    if limit is not None:
+    if error.status_code == HTTPStatus.BAD_REQUEST:
+        broken = InvalidRequest("body")
+        limit = form_limit(error.detail) or (broken.code, broken.params)
         return error_response(*limit, request_language(request))
     status = error.status_code
     code = CODE_BY_STATUS.get(status, UNKNOWN_CODE)
