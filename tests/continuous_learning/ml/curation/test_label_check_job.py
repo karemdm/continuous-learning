@@ -1,4 +1,4 @@
-from types import SimpleNamespace
+from functools import partial
 
 import pytest
 
@@ -57,13 +57,8 @@ def test_the_job_answers_what_it_found_or_that_it_was_cancelled(monkeypatch):
     }
 
 
-def test_a_check_already_queued_is_followed_instead_of_queued_again():
-    asked = []
-    twin = SimpleNamespace(id="j0001")
-    queue = SimpleNamespace(
-        find_active=lambda kind, project, params: twin if asked else None,
-        submit=lambda kind, run, project, params, lane: asked.append((kind, params, lane)) or twin,
-    )
-    assert submit_label_check(queue, None, None, "p1", "anomaly") is twin
-    assert submit_label_check(queue, None, None, "p1", "anomaly") is twin
-    assert asked == [(LABEL_CHECK_JOB, {"type": "anomaly"}, LIGHT)]
+def test_two_checks_asked_at_once_queue_one_job_that_both_follow(idle_queue, at_once):
+    jobs = at_once(idle_queue, partial(submit_label_check, idle_queue, None, None, "p1", "anomaly"))
+    assert len(jobs) == 2 and jobs[0].id == jobs[1].id
+    queued = [(job.kind, job.params, job.lane) for job in idle_queue.list("p1")]
+    assert queued == [(LABEL_CHECK_JOB, {"type": "anomaly"}, LIGHT)]

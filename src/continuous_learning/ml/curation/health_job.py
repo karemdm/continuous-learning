@@ -70,7 +70,6 @@ def submit_health(scheduler: Scheduler, images: Images, project_id: str) -> Job:
         ProjectNotFound: if there is no such project.
     """
     images.projects.get(project_id)
-    twin = scheduler.find_active(HEALTH_JOB, project_id, {})
-    if twin is not None:
-        return twin
-    return scheduler.submit(HEALTH_JOB, partial(run_health, images, project_id), project_id, {}, lane=LIGHT)
+    return scheduler.submit_once(
+        HEALTH_JOB, partial(run_health, images, project_id), project_id, {}, lane=LIGHT
+    )

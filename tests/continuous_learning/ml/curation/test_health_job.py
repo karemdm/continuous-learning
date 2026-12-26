@@ -1,3 +1,4 @@
+from functools import partial
 from types import SimpleNamespace
 
 import numpy as np
@@ -74,14 +75,8 @@ def test_a_big_run_saves_about_twenty_times_not_every_fifty_images(tmp_path, mon
     assert saved == [250 * step for step in range(1, 21)]  # every 250; the last one is saved once
 
 
-def test_submitting_follows_the_job_that_is_already_active(tmp_path):
+def test_two_requests_at_once_queue_one_job_that_both_follow(tmp_path, idle_queue, at_once):
     images, _ = world(tmp_path)
-    queued = []
-    twin = SimpleNamespace(id="j1")
-    scheduler = SimpleNamespace(
-        find_active=lambda kind, project, params: twin if queued else None,
-        submit=lambda kind, run, project, params, lane: queued.append((kind, project, lane)) or twin,
-    )
-    assert submit_health(scheduler, images, "p1") is twin
-    assert submit_health(scheduler, images, "p1") is twin
-    assert queued == [(HEALTH_JOB, "p1", "light")]
+    jobs = at_once(idle_queue, partial(submit_health, idle_queue, images, "p1"))
+    assert len(jobs) == 2 and jobs[0].id == jobs[1].id
+    assert [(job.kind, job.lane) for job in idle_queue.list("p1")] == [(HEALTH_JOB, "light")]

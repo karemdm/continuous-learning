@@ -655,3 +655,10 @@ def two_calls_at_once(monkeypatch, scheduler, call):
 def at_once(monkeypatch):
     """Call ``at_once(scheduler, call)`` to run ``call`` twice at the same moment (``two_calls_at_once``)."""
     return partial(two_calls_at_once, monkeypatch)
+
+
+@pytest.fixture
+def idle_queue(tmp_path):
+    """A job queue that is never started: what is submitted stays queued."""
+    with Workspace.open(tmp_path / "idle-queue") as workspace:
+        yield Scheduler(workspace)

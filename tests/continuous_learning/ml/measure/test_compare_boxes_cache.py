@@ -1,8 +1,12 @@
 import inspect
+from functools import partial
+from types import SimpleNamespace
 
 from continuous_learning.ml.detection.measured_boxes import write_measured_boxes
 from continuous_learning.ml.measure import compare, compare_boxes, compare_boxes_cache
 from continuous_learning.ml.measure.compare_boxes_cache import (
+    COMPARE_JOB,
+    compare_boxes_answer,
     compare_key,
     compare_path,
     read_cached,
@@ -49,3 +53,16 @@ def test_a_damaged_cache_file_is_ignored(tmp_path):
 def test_comparing_never_makes_a_version_current():
     for module in (compare, compare_boxes, compare_boxes_cache):
         assert "write_current" not in inspect.getsource(module)
+
+
+def test_two_comparisons_asked_at_once_queue_one_job_that_both_follow(
+    tmp_path, idle_queue, at_once, monkeypatch
+):
+    two_versions(tmp_path)
+    monkeypatch.setattr(compare_boxes_cache, "BUDGET_SECONDS", 0)  # the queue never runs it: answer at once
+    labels = SimpleNamespace(
+        projects=SimpleNamespace(path_of=lambda _p: tmp_path), evaluation_stamps=lambda *_: {"i1": (1, 10)}
+    )
+    jobs = at_once(idle_queue, partial(compare_boxes_answer, labels, idle_queue, "p1", "detection", 1, 2, {}))
+    assert len(jobs) == 2 and jobs[0].id == jobs[1].id
+    assert [job.kind for job in idle_queue.list("p1")] == [COMPARE_JOB]
