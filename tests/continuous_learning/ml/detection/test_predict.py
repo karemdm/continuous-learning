@@ -2,6 +2,7 @@
 
 import json
 import sys
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -133,6 +134,20 @@ def test_making_the_version_current_writes_box_suggestions_and_predict_refreshes
     assert done.result["predicted"] == 3 and done.result["current"] is True
     after = kit.labels.get(kit.pid, target, annotation_type="detection").suggestions
     assert {item["run"] for item in after} == {job.id}
+
+
+def test_two_predictions_asked_at_once_queue_one_job_that_both_follow(kit, at_once):
+    kit.populate(teach=6, references=2, unlabelled=2)
+    kit.scheduler.wait(kit.train().id, WAIT)
+    write_current(kit.project_dir, "detection", 1)
+    ask = partial(
+        predict.submit_predict, kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid
+    )
+    with kit.scheduler.hold():
+        jobs = at_once(kit.scheduler, ask)
+    assert len(jobs) == 2 and jobs[0].id == jobs[1].id
+    assert [job.kind for job in kit.scheduler.list(kit.pid)].count(predict.PREDICT) == 1
+    kit.scheduler.wait(jobs[0].id, WAIT)
 
 
 def test_a_prediction_after_another_version_became_current_writes_nothing(kit, monkeypatch):
