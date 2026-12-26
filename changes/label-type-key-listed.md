@@ -1,0 +1,1 @@
+- Label: the shortcuts list shows T (next annotation type) only when the project has more than one type.
