@@ -1,0 +1,1 @@
+- The Delete project dialog says the files, thumbnails and embeddings of the images go only when the project is deleted for good; while it goes to the trash, the images line is a plain count.

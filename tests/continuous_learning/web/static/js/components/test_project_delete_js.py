@@ -18,11 +18,13 @@ def test_deleting_a_project_asks_for_the_name_only_to_delete_it_for_good():
         const button = dialog.querySelector(".btn-danger");
         const input = dialog.querySelector("#delete-project-name");
         const purge = dialog.querySelector("#delete-project-purge");
+        const images = () => dialog.querySelector('[data-impact="images"]').textContent;
         const out = { impact: [...dialog.querySelectorAll("[data-impact]")].map((li) => li.dataset.impact), first: [button.disabled, input.closest("[hidden]") !== null],
-          label: dialog.querySelector('label[for="delete-project-name"]').textContent };
+          label: dialog.querySelector('label[for="delete-project-name"]').textContent, toTrash: images() };
         purge.checked = true;
         purge.dispatchEvent(new Event("change"));
         out.asked = [button.disabled, input.closest("[hidden]") !== null];
+        out.forGood = images();
         type(input, "Dogs");
         out.wrong = button.disabled;
         type(input, " Cats ");
@@ -38,6 +40,9 @@ def test_deleting_a_project_asks_for_the_name_only_to_delete_it_for_good():
         """,
     )
     assert shown["impact"] == ["images", "labels"]
+    # the trash keeps the files, thumbnails and embeddings: the images line says they go only for good
+    assert shown["toTrash"] == "ui.delete.impact.images_to_trash"
+    assert shown["forGood"] == "ui.delete.impact.images"
     assert shown["first"][0] is False and shown["first"][1] is True
     assert shown["asked"] == [True, False] and shown["wrong"] is True and shown["right"] is False
     assert shown["label"] == "ui.project.delete_type"
