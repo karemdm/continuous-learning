@@ -15,6 +15,7 @@
   "error.server_not_listening": "O app está aberto com esta pasta de dados, mas nada responde na porta {port}: ele ainda está iniciando ou usa outra porta. Tente de novo em instantes, ou informe essa porta em --port.",
   "error.server_other_workspace": "O app na porta {port} está aberto com outra pasta de dados. Informe em --port a porta do app aberto com esta pasta de dados ou feche esse app.",
   "error.server_not_running": "Nada responde na porta {port}, então não há app para parar nela. Informe em --port a porta do app.",
+  "error.server_lost": "O app na porta {port} parou de responder antes de o comando terminar. Inicie-o de novo e veja jobs list antes de rodar o comando outra vez.",
   "error.project_not_found": "Este projeto não existe. Ele pode ter sido apagado.",
   "error.import_in_progress": "O projeto “{project}” já tem uma importação na fila ou em andamento. Um projeto aceita uma importação por vez: aguarde terminar, ou cancele, e tente de novo.",
   "ui.reason.import": "há uma importação em andamento",

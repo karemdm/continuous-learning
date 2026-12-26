@@ -1,0 +1,1 @@
+- A command whose server stops answering while it runs says so in one line instead of printing a Python traceback.
