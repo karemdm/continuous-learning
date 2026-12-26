@@ -45,7 +45,9 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     add_type_option(learn)
     add_device_option(learn)
     learn.add_argument("--family", default=None, help=FAMILY_HELP)
-    learn.add_argument("--variant", default=None, help="variant of that family (default: its smallest)")
+    learn.add_argument(
+        "--variant", default=None, help="variant of that family (default: the one it names for the device)"
+    )
     learn.add_argument(
         "--epochs",
         type=positive_number,
