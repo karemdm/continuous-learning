@@ -19,7 +19,7 @@ from continuous_learning.labeling.classes.constants import (
     ACCEPTED_BATCH,
     HUMAN,
 )
-from continuous_learning.labeling.classes.summaries import ObjectImport
+from continuous_learning.labeling.classes.summaries import ObjectImport, answer_of
 from continuous_learning.projects.image_records import ImageRecord
 
 
@@ -155,30 +155,46 @@ def test_imported_boxes_keep_or_replace_what_the_image_has(labels, boxes_project
     pid, ids = boxes_project
     labels.set_boxes(pid, ids[0], [box("c002", [0.0, 0.0, 0.5, 0.5])], 0, absent=["c003"])
     other = [box("c003", [0.2, 0.2, 0.5, 0.5])]
-    kept = labels.import_boxes(pid, ids[0], other, False, False)
+    kept = answer_of(labels.import_box_batch(pid, [ObjectImport(ids[0], tuple(other), False)], False))
     assert (kept.outcome, kept.previous, kept.boxes) == ("kept", 1, 1)
     assert labels.get(pid, ids[0], annotation_type="detection").objects[0]["class"] == "c002"
-    replaced = labels.import_boxes(pid, ids[0], other, False, True)
+    replaced = answer_of(labels.import_box_batch(pid, [ObjectImport(ids[0], tuple(other), False)], True))
     assert replaced.outcome == "replaced"
     now = labels.get(pid, ids[0], annotation_type="detection")
     assert [item["class"] for item in now.objects] == ["c003"] and now.absent == () and now.rev == 2
-    empty = labels.import_boxes(pid, ids[1], [], True, False)  # explicitly empty: complete, no boxes
+    empty = answer_of(
+        labels.import_box_batch(pid, [ObjectImport(ids[1], (), True)], False)
+    )  # explicitly empty: complete, no boxes
     assert empty.outcome == "set" and labels.get(pid, ids[1], annotation_type="detection").complete
 
 
 def test_boxes_imported_again_with_the_rounding_of_a_format_are_the_same(labels, boxes_project):
     pid, ids = boxes_project
-    labels.import_boxes(pid, ids[0], [box("c002", [0.0, 0.0, 0.5, 0.5])], True, False)
-    rounded = labels.import_boxes(pid, ids[0], [box("c002", [0.1, 0.1, 0.45, 0.55])], True, False)
+    answer_of(
+        labels.import_box_batch(
+            pid, [ObjectImport(ids[0], (box("c002", [0.0, 0.0, 0.5, 0.5]),), True)], False
+        )
+    )
+    rounded = answer_of(
+        labels.import_box_batch(
+            pid, [ObjectImport(ids[0], (box("c002", [0.1, 0.1, 0.45, 0.55]),), True)], False
+        )
+    )
     assert rounded.outcome == "same"
-    moved = labels.import_boxes(pid, ids[0], [box("c002", [0.5, 0.0, 0.5, 0.5])], True, False)
+    moved = answer_of(
+        labels.import_box_batch(
+            pid, [ObjectImport(ids[0], (box("c002", [0.5, 0.0, 0.5, 0.5]),), True)], False
+        )
+    )
     assert moved.outcome == "kept"
 
 
 def test_a_box_reference_is_kept_apart_and_a_person_who_saves_boxes_sees_it(labels, boxes_project):
     pid, ids = boxes_project
     mine = [box("c002", [0.1, 0.1, 0.5, 0.5])]
-    first = labels.import_box_reference(pid, ids[0], mine, False, "measure_all")
+    first = answer_of(
+        labels.import_box_reference_batch(pid, [ObjectImport(ids[0], tuple(mine), False)], "measure_all")
+    )
     assert (first.outcome, first.previous, first.boxes) == ("set", 0, 1)
     record = labels.get(pid, ids[0], annotation_type="detection")
     assert record.rev == 0 and record.objects == () and record.state == "unlabeled"
@@ -188,9 +204,16 @@ def test_a_box_reference_is_kept_apart_and_a_person_who_saves_boxes_sees_it(labe
     assert "class" not in block["reference"] and block["reference"]["objects"][0]["id"] == "r1"
     assert labels.reference_ids(pid, "detection") == {ids[0]}
     assert labels.box_dataset(pid) == []
-    assert labels.import_box_reference(pid, ids[0], mine, False, "measure_all").outcome == "same"
+    assert (
+        answer_of(
+            labels.import_box_reference_batch(pid, [ObjectImport(ids[0], tuple(mine), False)], "measure_all")
+        ).outcome
+        == "same"
+    )
     other = [box("c003", [0.1, 0.1, 0.5, 0.5])]
-    changed = labels.import_box_reference(pid, ids[0], other, True, "measure_all")
+    changed = answer_of(
+        labels.import_box_reference_batch(pid, [ObjectImport(ids[0], tuple(other), True)], "measure_all")
+    )
     assert (changed.outcome, changed.previous) == ("replaced", 1)
     labels.set_boxes(pid, ids[0], [box("c002", [0.0, 0.0, 0.5, 0.5])], 0)
     seen = labels.get(pid, ids[0], annotation_type="detection").reference
@@ -201,15 +224,24 @@ def test_a_box_reference_is_kept_apart_and_a_person_who_saves_boxes_sees_it(labe
 def test_a_box_reference_is_not_kept_for_an_image_taught_the_same_boxes(labels, boxes_project):
     pid, ids = boxes_project
     sample = [box("c002", [0.1, 0.1, 0.5, 0.5])]
-    labels.import_boxes(pid, ids[0], sample, False, False)
-    assert labels.import_box_reference(pid, ids[0], sample, False, "measure_some").outcome == "same"
+    answer_of(labels.import_box_batch(pid, [ObjectImport(ids[0], tuple(sample), False)], False))
+    assert (
+        answer_of(
+            labels.import_box_reference_batch(
+                pid, [ObjectImport(ids[0], tuple(sample), False)], "measure_some"
+            )
+        ).outcome
+        == "same"
+    )
     assert labels.get(pid, ids[0], annotation_type="detection").reference is None
     labels.set_boxes(pid, ids[1], [box("c002", [0.5, 0.0, 0.5, 0.5])], 0)  # a person drew this one
-    labels.import_box_reference(pid, ids[1], sample, False, "measure_some")
+    answer_of(
+        labels.import_box_reference_batch(pid, [ObjectImport(ids[1], tuple(sample), False)], "measure_some")
+    )
     pair = labels.get(pid, ids[1], annotation_type="detection").reference
     assert pair is not None and pair.seen_at is not None
-    taught = labels.import_boxes(
-        pid, ids[1], sample, False, True
+    taught = answer_of(
+        labels.import_box_batch(pid, [ObjectImport(ids[1], tuple(sample), False)], True)
     )  # importing as examples drops the reference
     assert taught.outcome == "replaced"
     assert labels.get(pid, ids[1], annotation_type="detection").reference is None
@@ -218,8 +250,12 @@ def test_a_box_reference_is_not_kept_for_an_image_taught_the_same_boxes(labels, 
 def test_promoting_box_references_makes_them_examples_with_the_import_provenance(labels, boxes_project):
     pid, ids = boxes_project
     mine = [box("c002", [0.1, 0.1, 0.5, 0.5]), box("c003", [0.5, 0.5, 0.4, 0.4])]
-    labels.import_box_reference(pid, ids[0], mine, True, "measure_all")
-    labels.import_box_reference(pid, ids[1], mine, False, "measure_all")
+    answer_of(
+        labels.import_box_reference_batch(pid, [ObjectImport(ids[0], tuple(mine), True)], "measure_all")
+    )
+    answer_of(
+        labels.import_box_reference_batch(pid, [ObjectImport(ids[1], tuple(mine), False)], "measure_all")
+    )
     labels.set_boxes(pid, ids[1], [box("c002", [0.0, 0.0, 0.5, 0.5])], 0)  # a person drew this one
     report = labels.promote_reference(pid, [ids[0], ids[0], ids[1], ids[2]], annotation_type="detection")
     assert report.updated == (ids[0],) and report.boxes == 2
@@ -244,26 +280,48 @@ def test_imported_boxes_check_the_type_the_classes_and_the_image(labels, boxes_p
     bpid, bids = boxes_project
     far = [box("c001", [0.1, 0.1, 0.5, 0.5])]
     with pytest.raises(TypeNotAvailable):
-        labels.import_boxes(bpid, bids[0], [], False, False, annotation_type="classification")
+        answer_of(
+            labels.import_box_batch(
+                bpid, [ObjectImport(bids[0], (), False)], False, annotation_type="classification"
+            )
+        )
     with pytest.raises(ClassNotFound):
-        labels.import_boxes(bpid, bids[0], far, False, False)  # a classification class
+        answer_of(
+            labels.import_box_batch(bpid, [ObjectImport(bids[0], tuple(far), False)], False)
+        )  # a classification class
     with pytest.raises(ClassNotFound):
-        labels.import_box_reference(bpid, bids[0], [box("c099", [0.1, 0.1, 0.5, 0.5])], False, "measure_all")
+        answer_of(
+            labels.import_box_reference_batch(
+                bpid, [ObjectImport(bids[0], (box("c099", [0.1, 0.1, 0.5, 0.5]),), False)], "measure_all"
+            )
+        )
     with pytest.raises(ImageNotFound):
-        labels.import_boxes(bpid, "f" * 16, [], False, False)
+        answer_of(labels.import_box_batch(bpid, [ObjectImport("f" * 16, (), False)], False))
     with pytest.raises(ImageNotFound):
-        labels.import_box_reference(bpid, "f" * 16, [], False, "measure_all")
+        answer_of(labels.import_box_reference_batch(bpid, [ObjectImport("f" * 16, (), False)], "measure_all"))
     with pytest.raises(BoxOutside):
-        labels.import_boxes(bpid, bids[0], [box("c002", [1.5, 0.1, 0.5, 0.5])], False, False)
+        answer_of(
+            labels.import_box_batch(
+                bpid, [ObjectImport(bids[0], (box("c002", [1.5, 0.1, 0.5, 0.5]),), False)], False
+            )
+        )
     with pytest.raises(TypeNotFound):
-        labels.import_boxes(pid, ids[0], [], False, False)
+        answer_of(labels.import_box_batch(pid, [ObjectImport(ids[0], (), False)], False))
     assert not labels.path_of(bpid, bids[0]).exists()
 
 
 def test_the_reference_of_boxes_counts_the_images_that_keep_a_box_of_each_class(labels, boxes_project):
     pid, ids = boxes_project
-    labels.import_box_reference(pid, ids[0], [box("c002", [0.1, 0.1, 0.5, 0.5])] * 2, False, "measure_all")
-    labels.import_box_reference(pid, ids[1], [box("c003", [0.1, 0.1, 0.5, 0.5])], False, "measure_all")
+    answer_of(
+        labels.import_box_reference_batch(
+            pid, [ObjectImport(ids[0], tuple([box("c002", [0.1, 0.1, 0.5, 0.5])] * 2), False)], "measure_all"
+        )
+    )
+    answer_of(
+        labels.import_box_reference_batch(
+            pid, [ObjectImport(ids[1], (box("c003", [0.1, 0.1, 0.5, 0.5]),), False)], "measure_all"
+        )
+    )
     reference = labels.summary(pid, annotation_type="detection").reference
     assert reference.total == 2 and reference.per_class == {"c002": 1, "c003": 1}
     labels.set_boxes(pid, ids[1], [box("c003", [0.0, 0.0, 0.5, 0.5])], 0)  # a person labelled it: it left

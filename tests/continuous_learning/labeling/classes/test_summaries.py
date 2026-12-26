@@ -13,8 +13,11 @@ from continuous_learning.labeling.classes.label_index import BOX_REFERENCE, SEPA
 from continuous_learning.labeling.classes.review import is_pending
 from continuous_learning.labeling.classes.store import LabelStore
 from continuous_learning.labeling.classes.summaries import (
+    ClassImport,
     LabelSummary,
+    ObjectImport,
     ReferenceSummary,
+    answer_of,
     is_image_id,
     is_labeled,
     is_settled,
@@ -80,11 +83,11 @@ def block_mask(top, left, bottom, right):
 
 def write_classes(labels, pid, ids):
     labels.set_class(pid, ids[0], "c001", 0)
-    labels.import_reference(pid, ids[1], "c002", "measure_some")  # kept to measure
+    labels.import_references(pid, [ClassImport(ids[1], "c002")], "measure_some")  # kept to measure
     for iid, mine in ((ids[2], "c002"), (ids[3], "c001")):  # a person labels a reference: a pair
-        labels.import_reference(pid, iid, "c001", "measure_some")
+        labels.import_references(pid, [ClassImport(iid, "c001")], "measure_some")
         labels.set_class(pid, iid, mine, 0)
-    labels.import_reference(pid, ids[5], "c001", "measure_all")
+    labels.import_references(pid, [ClassImport(ids[5], "c001")], "measure_all")
     guess = {"score": 0.8, "margin": 0.3, "model": 1, "run": "j1"}
     labels.suggest_many(pid, [(ids[4], {**guess, "class": "c002", "level": "uncertain"})])  # pending review
     labels.suggest_many(pid, [(ids[5], {**guess, "class": "c001", "level": "likely"})])  # held back
@@ -92,15 +95,25 @@ def write_classes(labels, pid, ids):
 
 def write_boxes(labels, pid, ids):
     labels.set_boxes(pid, ids[0], [box("c003"), box("c004", (0.5, 0.5, 0.3, 0.3))], 0, complete=True)
-    labels.import_box_reference(pid, ids[1], [box("c003"), box("c003"), box("c004")], True, "measure_some")
-    labels.import_box_reference(pid, ids[2], [box("c004")], True, "measure_some")
+    answer_of(
+        labels.import_box_reference_batch(
+            pid, [ObjectImport(ids[1], (box("c003"), box("c003"), box("c004")), True)], "measure_some"
+        )
+    )
+    answer_of(
+        labels.import_box_reference_batch(pid, [ObjectImport(ids[2], (box("c004"),), True)], "measure_some")
+    )
     labels.set_boxes(pid, ids[2], [box("c004")], 0)  # a person draws it: it leaves the evaluation
-    labels.import_box_reference(pid, ids[3], [], True, "measure_some")  # a reference with no object
+    answer_of(
+        labels.import_box_reference_batch(pid, [ObjectImport(ids[3], (), True)], "measure_some")
+    )  # a reference with no object
     labels.set_boxes(pid, ids[4], [], 0, absent=["c004"])
     labels.set_boxes(pid, ids[5], [], 0, complete=True)  # No object
     suggested = {"class": "c003", "bbox": [0.1, 0.1, 0.5, 0.5], "score": 0.9, "level": "likely"}
     labels.suggest_boxes_many(pid, [(ids[6], {"boxes": [suggested], "model": 2, "run": "j9"})])
-    labels.import_box_reference(pid, ids[7], [box("c004")], False, "measure_all")
+    answer_of(
+        labels.import_box_reference_batch(pid, [ObjectImport(ids[7], (box("c004"),), False)], "measure_all")
+    )
     labels.suggest_boxes_many(pid, [(ids[7], {"boxes": [suggested], "model": 2, "run": "j9"})])
 
 
@@ -108,10 +121,22 @@ def write_shapes(labels, pid, ids):
     triangle = [ShapeInput(None, "c005", POLYGON, points=TRIANGLE)]
     both = [*triangle, ShapeInput(None, "c006", MASK, mask=block_mask(5, 5, 15, 25))]
     labels.set_shapes(pid, ids[0], both, 0, complete=True, annotation_type=SEGMENTATION)
-    labels.import_shape_reference(pid, ids[1], both, True, "measure_some", annotation_type=SEGMENTATION)
-    labels.import_shape_reference(pid, ids[2], triangle, True, "measure_some", annotation_type=SEGMENTATION)
+    answer_of(
+        labels.import_shape_reference_batch(
+            pid, [ObjectImport(ids[1], tuple(both), True)], "measure_some", annotation_type=SEGMENTATION
+        )
+    )
+    answer_of(
+        labels.import_shape_reference_batch(
+            pid, [ObjectImport(ids[2], tuple(triangle), True)], "measure_some", annotation_type=SEGMENTATION
+        )
+    )
     labels.set_shapes(pid, ids[2], triangle, 0, annotation_type=SEGMENTATION)
-    labels.import_shape_reference(pid, ids[3], [], True, "measure_some", annotation_type=SEGMENTATION)
+    answer_of(
+        labels.import_shape_reference_batch(
+            pid, [ObjectImport(ids[3], (), True)], "measure_some", annotation_type=SEGMENTATION
+        )
+    )
     labels.set_shapes(pid, ids[4], [], 0, absent=["c006"], annotation_type=SEGMENTATION)
     guess = [(ids[6], [MaskGuess("c006", block_mask(0, 0, 10, 10), 0.4, "uncertain")], 3, "j2")]
     labels.suggest_masks_many(pid, guess, kind="mask", annotation_type=SEGMENTATION)

@@ -7,6 +7,7 @@ import pytest
 from tests.continuous_learning.web.conftest import wait_for_job
 
 from continuous_learning.data.media.image_collect import collect
+from continuous_learning.labeling.classes.summaries import ClassImport
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 
 WAIT = 20
@@ -135,7 +136,7 @@ def test_the_list_counts_the_hidden_reference_images_of_each_task(client, two):
     ]
     client.post(f"/api/projects/{two}/types/classification/classes", json={"name": "Crack"})
     for image_id in ids[:2]:
-        client.app.state.labels.import_reference(two, image_id, "c001", "measure_all")
+        client.app.state.labels.import_references(two, [ClassImport(image_id, "c001")], "measure_all")
     first, second = tasks_of(client, two)
     assert (first["references"], second["references"], first["labeled"]) == (2, 0, 0)
     one = client.get(f"/api/projects/{two}/tasks/{first['id']}").json()

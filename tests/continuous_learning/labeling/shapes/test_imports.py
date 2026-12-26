@@ -6,7 +6,7 @@ import pytest
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_projects import ClassNotFound
 from continuous_learning.core.storage import write_json
-from continuous_learning.labeling.classes.summaries import ObjectImport
+from continuous_learning.labeling.classes.summaries import ObjectImport, answer_of
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, ShapeInput
 from continuous_learning.projects.image_records import ImageRecord
 
@@ -53,19 +53,37 @@ def test_imported_shapes_teach_and_a_second_import_changes_nothing(labels, shape
     pid, ids = shapes_project
     pixels = block_mask(5, 5, 15, 25)
     shapes = [ShapeInput(None, "c002", MASK, mask=pixels), ShapeInput(None, "c003", POLYGON, points=TRIANGLE)]
-    first = labels.import_shapes(pid, ids[0], shapes, True, False, annotation_type=SEGMENTATION)
+    first = answer_of(
+        labels.import_shape_batch(
+            pid, [ObjectImport(ids[0], tuple(shapes), True)], False, annotation_type=SEGMENTATION
+        )
+    )
     assert (first.outcome, first.previous, first.boxes) == ("set", 0, 2)
     label = labels.get(pid, ids[0], annotation_type=SEGMENTATION)
     assert label.complete and {item["via"] for item in label.objects} == {"import"}
     assert {item["source"] for item in label.objects} == {"human"}
     assert (
-        labels.import_shapes(pid, ids[0], shapes, True, False, annotation_type=SEGMENTATION).outcome == "same"
+        answer_of(
+            labels.import_shape_batch(
+                pid, [ObjectImport(ids[0], tuple(shapes), True)], False, annotation_type=SEGMENTATION
+            )
+        ).outcome
+        == "same"
     )
     other = [ShapeInput(None, "c002", MASK, mask=block_mask(0, 0, 5, 5))]
     assert (
-        labels.import_shapes(pid, ids[0], other, True, False, annotation_type=SEGMENTATION).outcome == "kept"
+        answer_of(
+            labels.import_shape_batch(
+                pid, [ObjectImport(ids[0], tuple(other), True)], False, annotation_type=SEGMENTATION
+            )
+        ).outcome
+        == "kept"
     )
-    replaced = labels.import_shapes(pid, ids[0], other, True, True, annotation_type=SEGMENTATION)
+    replaced = answer_of(
+        labels.import_shape_batch(
+            pid, [ObjectImport(ids[0], tuple(other), True)], True, annotation_type=SEGMENTATION
+        )
+    )
     assert (replaced.outcome, replaced.previous, replaced.boxes) == ("replaced", 2, 1)
     assert len(mask_files_of(labels, pid, ids[0])) == 2  # the backup of the label keeps the replaced mask
 
@@ -74,23 +92,40 @@ def test_a_reference_of_shapes_on_a_labelled_image_counts_as_seen(labels, shapes
     pid, ids = shapes_project
     triangle = [ShapeInput(None, "c002", POLYGON, points=TRIANGLE)]
     labels.set_shapes(pid, ids[0], triangle, 0, annotation_type=SEGMENTATION)
-    labels.import_shape_reference(pid, ids[0], triangle, False, "measure_all", annotation_type=SEGMENTATION)
+    answer_of(
+        labels.import_shape_reference_batch(
+            pid, [ObjectImport(ids[0], tuple(triangle), False)], "measure_all", annotation_type=SEGMENTATION
+        )
+    )
     stored = labels._read(pid, ids[0]).record(SEGMENTATION).reference
     assert stored is not None and stored.seen_at is not None and "source" not in stored.objects[0]
     imported = [ShapeInput(None, "c003", POLYGON, points=TRIANGLE)]
-    labels.import_shapes(pid, ids[1], imported, False, False, annotation_type=SEGMENTATION)
-    same = labels.import_shape_reference(
-        pid, ids[1], imported, False, "measure_all", annotation_type=SEGMENTATION
+    answer_of(
+        labels.import_shape_batch(
+            pid, [ObjectImport(ids[1], tuple(imported), False)], False, annotation_type=SEGMENTATION
+        )
+    )
+    same = answer_of(
+        labels.import_shape_reference_batch(
+            pid, [ObjectImport(ids[1], tuple(imported), False)], "measure_all", annotation_type=SEGMENTATION
+        )
     )
     assert same.outcome == "same"  # already an example from the import: not also a reference
     assert labels.reserve(pid, [ids[1]], annotation_type=SEGMENTATION).boxes == 1
     with pytest.raises(ClassNotFound):
-        labels.import_shapes(
-            pid, ids[2], [ShapeInput(None, "c001", MASK)], False, False, annotation_type=SEGMENTATION
+        answer_of(
+            labels.import_shape_batch(
+                pid,
+                [ObjectImport(ids[2], (ShapeInput(None, "c001", MASK),), False)],
+                False,
+                annotation_type=SEGMENTATION,
+            )
         )
     with pytest.raises(ImageNotFound):
-        labels.import_shape_reference(
-            pid, image_id(9), [], False, "measure_all", annotation_type=SEGMENTATION
+        answer_of(
+            labels.import_shape_reference_batch(
+                pid, [ObjectImport(image_id(9), (), False)], "measure_all", annotation_type=SEGMENTATION
+            )
         )
 
 

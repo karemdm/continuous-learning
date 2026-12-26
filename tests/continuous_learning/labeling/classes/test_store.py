@@ -29,7 +29,7 @@ from continuous_learning.labeling.classes.constants import (
 from continuous_learning.labeling.classes.label_index import SAVE_EVERY
 from continuous_learning.labeling.classes.records import LabelFile, LabelRecord
 from continuous_learning.labeling.classes.review import ReviewOp
-from continuous_learning.labeling.classes.summaries import is_image_id
+from continuous_learning.labeling.classes.summaries import ClassImport, ObjectImport, answer_of, is_image_id
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.mask_pixels import mask_name
 from continuous_learning.labeling.shapes.mask_review import MaskGuess
@@ -254,14 +254,14 @@ def test_discard_ignores_ids_that_are_not_images(labels, pid, ids):
 
 
 def test_import_class_sets_a_human_label_via_import_and_keeps_a_different_one(labels, pid, ids):
-    first = labels.import_class(pid, ids[0], "c001", replace_existing=False)
+    first = labels.import_classes(pid, [ClassImport(ids[0], "c001")], False)[ids[0]]
     assert (first.outcome, first.previous) == ("set", None)
     item = labels.get(pid, ids[0]).class_label
     assert (item.class_id, item.source, item.via) == ("c001", "human", "import")
     assert labels.get(pid, ids[0]).rev == 1
-    same = labels.import_class(pid, ids[0], "c001", replace_existing=True)
+    same = labels.import_classes(pid, [ClassImport(ids[0], "c001")], True)[ids[0]]
     assert (same.outcome, same.previous) == ("same", "c001") and labels.get(pid, ids[0]).rev == 1
-    kept = labels.import_class(pid, ids[0], "c002", replace_existing=False)
+    kept = labels.import_classes(pid, [ClassImport(ids[0], "c002")], False)[ids[0]]
     assert (kept.outcome, kept.previous) == ("kept", "c001")
     assert labels.get(pid, ids[0]).class_label.class_id == "c001" and labels.get(pid, ids[0]).rev == 1
 
@@ -421,13 +421,21 @@ def box(class_id, bbox, box_id=None, source=HUMAN):
 def test_imported_boxes_are_human_via_import_and_leave_the_class_alone(labels, boxes_project):
     pid, ids = boxes_project
     labels.set_class(pid, ids[0], "c001", 0)
-    done = labels.import_boxes(pid, ids[0], [box("c002", [0.1, 0.1, 0.5, 0.5])], True, False)
+    done = answer_of(
+        labels.import_box_batch(
+            pid, [ObjectImport(ids[0], (box("c002", [0.1, 0.1, 0.5, 0.5]),), True)], False
+        )
+    )
     assert (done.outcome, done.previous, done.boxes) == ("set", 0, 1)
     saved = labels.get(pid, ids[0], annotation_type="detection")
     assert saved.rev == 1 and saved.complete and saved.objects[0]["source"] == "human"
     assert saved.objects[0]["via"] == "import" and saved.objects[0]["id"] == "o1"
     assert labels.get(pid, ids[0]).rev == 1  # the class keeps its revision
-    again = labels.import_boxes(pid, ids[0], [box("c002", [0.1, 0.1, 0.5, 0.5])], True, False)
+    again = answer_of(
+        labels.import_box_batch(
+            pid, [ObjectImport(ids[0], (box("c002", [0.1, 0.1, 0.5, 0.5]),), True)], False
+        )
+    )
     assert again.outcome == "same" and labels.get(pid, ids[0], annotation_type="detection").rev == 1
 
 
@@ -513,12 +521,16 @@ def test_imported_shapes_kept_to_measure_stay_hidden_then_promote_and_reserve(la
     pid, ids = shapes_project
     pixels = block_mask(5, 5, 15, 25)
     shapes = [ShapeInput(None, "c004", MASK, mask=pixels)]
-    kept = labels.import_shape_reference(
-        pid, ids[1], shapes, True, "measure_some", annotation_type=SEGMENTATION
+    kept = answer_of(
+        labels.import_shape_reference_batch(
+            pid, [ObjectImport(ids[1], tuple(shapes), True)], "measure_some", annotation_type=SEGMENTATION
+        )
     )
     assert (kept.outcome, kept.boxes) == ("set", 1)
-    again = labels.import_shape_reference(
-        pid, ids[1], shapes, True, "measure_some", annotation_type=SEGMENTATION
+    again = answer_of(
+        labels.import_shape_reference_batch(
+            pid, [ObjectImport(ids[1], tuple(shapes), True)], "measure_some", annotation_type=SEGMENTATION
+        )
     )
     assert again.outcome == "same"
     label = labels.get(pid, ids[1], annotation_type=SEGMENTATION)

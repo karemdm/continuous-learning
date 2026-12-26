@@ -21,6 +21,7 @@ from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.examples import Examples
 from continuous_learning.data.media.images import Images
+from continuous_learning.labeling.classes.summaries import ClassImport
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
@@ -325,7 +326,9 @@ class TrainKit:
             if number < teach:
                 self.labels.set_class(self.pid, image_id, self.class_ids[kind], 0)
             elif number < teach + references:
-                self.labels.import_reference(self.pid, image_id, self.class_ids[kind], "measure_some")
+                self.labels.import_references(
+                    self.pid, [ClassImport(image_id, self.class_ids[kind])], "measure_some"
+                )
         return ids, classes
 
 

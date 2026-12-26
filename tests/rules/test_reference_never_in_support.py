@@ -13,6 +13,7 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.filters import derive_support
 from continuous_learning.labeling.classes.label_index import LabelEntry
+from continuous_learning.labeling.classes.summaries import ClassImport, ObjectImport, answer_of
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.image_records import ImageRecord
@@ -43,7 +44,7 @@ def setup(tmp_path):
 def test_a_reference_is_never_part_of_the_support(setup):
     labels, pid = setup
     for image, class_id in zip(IMAGES, ("c001", "c002", "c001"), strict=True):
-        labels.import_reference(pid, image, class_id, "measure_all")
+        labels.import_references(pid, [ClassImport(image, class_id)], "measure_all")
     assert labels.support(pid) == {}
     assert labels.support(pid, include_batch_accepted=True) == {}
     assert labels.summary(pid).labeled == 0 and labels.labeled_ids(pid, "classification") == set()
@@ -60,14 +61,14 @@ def test_the_support_derivation_reads_only_the_class_of_an_entry():
 
 def test_a_person_who_labels_a_reference_image_teaches_with_their_own_class(setup):
     labels, pid = setup
-    labels.import_reference(pid, IMAGES[0], "c001", "measure_all")
+    labels.import_references(pid, [ClassImport(IMAGES[0], "c001")], "measure_all")
     labels.set_class(pid, IMAGES[0], "c002", 0)
     assert labels.support(pid) == {IMAGES[0]: "c002"}
 
 
 def test_only_an_explicit_promotion_makes_a_reference_teach(setup):
     labels, pid = setup
-    labels.import_reference(pid, IMAGES[0], "c001", "measure_all")
+    labels.import_references(pid, [ClassImport(IMAGES[0], "c001")], "measure_all")
     assert labels.support(pid) == {}
     labels.promote_reference(pid, [IMAGES[0]])
     assert labels.support(pid) == {IMAGES[0]: "c001"}
@@ -95,7 +96,9 @@ def test_reference_boxes_are_never_part_of_the_dataset_view_or_the_label(boxes):
     labels, pid = boxes
     sample = [BoxInput(None, "c001", [0.1, 0.1, 0.5, 0.5])]
     for image in IMAGES:
-        labels.import_box_reference(pid, image, sample, True, "measure_all")
+        answer_of(
+            labels.import_box_reference_batch(pid, [ObjectImport(image, tuple(sample), True)], "measure_all")
+        )
     assert labels.box_dataset(pid) == [] and labels.box_dataset(pid, include_batch_accepted=True) == []
     summary = labels.summary(pid, annotation_type="detection")
     assert summary.labeled == 0 and summary.boxes_per_class == {"c001": 0} and summary.complete == 0
@@ -109,7 +112,9 @@ def test_reference_boxes_are_never_part_of_the_dataset_view_or_the_label(boxes):
 def test_promoted_reference_boxes_are_examples_only_after_the_explicit_action(boxes):
     labels, pid = boxes
     sample = [BoxInput(None, "c001", [0.1, 0.1, 0.5, 0.5])]
-    labels.import_box_reference(pid, IMAGES[0], sample, True, "measure_all")
+    answer_of(
+        labels.import_box_reference_batch(pid, [ObjectImport(IMAGES[0], tuple(sample), True)], "measure_all")
+    )
     assert labels.box_dataset(pid) == []
     labels.promote_reference(pid, [IMAGES[0]], annotation_type="detection")
     assert [item["image_id"] for item in labels.box_dataset(pid)] == [IMAGES[0]]

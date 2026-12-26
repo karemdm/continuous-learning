@@ -13,6 +13,7 @@ from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.boxes import BoxInput
+from continuous_learning.labeling.classes.summaries import ClassImport, ObjectImport, answer_of
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.image_records import ImageRecord
@@ -48,7 +49,7 @@ def build(root, held_level):
         {"format_version": 1, "images": {key: record.to_json() for key, record in records.items()}},
     )
     labels = Labels(projects, Images(projects))
-    labels.import_reference(project.id, HELD, "c001", "measure_some")
+    labels.import_references(project.id, [ClassImport(HELD, "c001")], "measure_some")
     guesses = [(HELD, held_level), *((image, level) for level, image in OTHERS.items())]
     labels.suggest_many(
         project.id,
@@ -141,8 +142,12 @@ def box_project(root):
     )
     labels = Labels(projects, Images(projects))
     box = {"class": "c001", "bbox": [0.1, 0.1, 0.5, 0.5], "score": 0.9, "level": "likely"}
-    labels.import_box_reference(
-        project.id, HELD, [BoxInput(None, "c001", (0.2, 0.2, 0.4, 0.4))], False, "measure_some"
+    answer_of(
+        labels.import_box_reference_batch(
+            project.id,
+            [ObjectImport(HELD, (BoxInput(None, "c001", (0.2, 0.2, 0.4, 0.4)),), False)],
+            "measure_some",
+        )
     )
     labels.suggest_boxes_many(
         project.id, [(image, {"boxes": [box], "model": 1, "run": "r1"}) for image in (HELD, OTHERS["likely"])]

@@ -8,6 +8,7 @@ import pytest
 from PIL import Image
 from tests.continuous_learning.web.conftest import wait_for_job
 
+from continuous_learning.labeling.classes.summaries import ClassImport
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.versions.models import write_card
 
@@ -109,7 +110,7 @@ def test_the_suggestion_of_an_image_has_the_best_classes_and_the_examples_it_loo
 
 def test_the_suggestion_of_an_image_kept_to_measure_is_held_back_unless_asked(client, project, ids):
     teach(client, project, ids)
-    client.app.state.labels.import_reference(project, ids[8], "c001", "measure_some")
+    client.app.state.labels.import_references(project, [ClassImport(ids[8], "c001")], "measure_some")
     learn(client, project)
     url = f"/api/projects/{project}/{TYPE}/suggestions/{ids[8]}"
     assert client.get(url).json()["has_suggestion"] is False
@@ -343,8 +344,8 @@ def label_anomaly(client, pid, image_ids, class_id):
 def learn_parts(client, pid, by_name, normal, defect):
     label_anomaly(client, pid, [by_name[f"n{number}.png"] for number in range(10)], normal)
     label_anomaly(client, pid, [by_name[f"d{number}.png"] for number in range(3)], defect)
-    client.app.state.labels.import_reference(
-        pid, by_name["u1.png"], defect, "measure_some", annotation_type="anomaly"
+    client.app.state.labels.import_references(
+        pid, [ClassImport(by_name["u1.png"], defect)], "measure_some", annotation_type="anomaly"
     )
     response = client.post(f"/api/projects/{pid}/{ANOMALY_TYPE}/learn", json={"component": "fakenet"})
     assert wait_for_job(client, response.json()["id"])["state"] == "done"

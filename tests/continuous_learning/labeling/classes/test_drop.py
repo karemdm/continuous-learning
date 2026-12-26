@@ -14,6 +14,7 @@ from continuous_learning.labeling.classes.drop import (
     of_models,
     of_unknown_class,
 )
+from continuous_learning.labeling.classes.summaries import ClassImport
 from continuous_learning.labeling.shapes.mask_review import MaskGuess
 from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.project_models import DETECTION, SEGMENTATION
@@ -103,9 +104,9 @@ def test_suggested_masks_go_with_their_files(labels, projects, classes):
 
 
 def test_the_references_of_a_class_go_and_the_others_stay(labels, pid, ids):
-    labels.import_reference(pid, ids[0], "c001", "measure_some")
-    labels.import_reference(pid, ids[1], "c001", "measure_some")
-    labels.import_reference(pid, ids[2], "c002", "measure_some")
+    labels.import_references(pid, [ClassImport(ids[0], "c001")], "measure_some")
+    labels.import_references(pid, [ClassImport(ids[1], "c001")], "measure_some")
+    labels.import_references(pid, [ClassImport(ids[2], "c002")], "measure_some")
     labels.set_class(pid, ids[1], "c002", 0)  # a person labelled it: it left the evaluation, the pair stays
     assert labels.drop_references(pid, "c001", "classification") == 2
     assert labels.get(pid, ids[0]).reference is None and labels.get(pid, ids[1]).reference is None
@@ -126,7 +127,7 @@ def test_the_suggestion_tests_read_the_version_or_the_class():
 
 def test_a_deleted_class_takes_its_suggestions_and_references_back_to_label(labels, pid, ids):
     labels.suggest_many(pid, [(ids[0], guess("c001", 2)), (ids[1], guess("c002", 2))])
-    labels.import_reference(pid, ids[2], "c001", "measure_some")
+    labels.import_references(pid, [ClassImport(ids[2], "c001")], "measure_some")
     assert labels.review_summary(pid).to_review == 2
     assert labels.drop_class(pid, "c001", "classification") == 2
     assert labels.get(pid, ids[0]).suggestions == () and labels.get(pid, ids[2]).reference is None

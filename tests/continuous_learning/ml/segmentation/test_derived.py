@@ -14,6 +14,7 @@ from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.review import ReviewOp
+from continuous_learning.labeling.classes.summaries import ObjectImport, answer_of
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.shapes import MASK, ShapeInput
 from continuous_learning.ml.catalog.components import Components
@@ -184,8 +185,13 @@ def test_the_coverage_counts_the_images_kept_to_measure_the_detection_version_an
     pixels[6:24, 8:32] = True
     shape = ShapeInput(None, kit.shapes_of["Scratch"], MASK, mask=pixels)
     for image_id in kept:
-        kit.labels.import_shape_reference(
-            kit.pid, image_id, [shape], True, "measure_all", annotation_type="segmentation"
+        answer_of(
+            kit.labels.import_shape_reference_batch(
+                kit.pid,
+                [ObjectImport(image_id, (shape,), True)],
+                "measure_all",
+                annotation_type="segmentation",
+            )
         )
     kit.detection_version(kept[:1])  # the other two teach the detection version: it gave them no answer
     assert coverage(kit.images, kit.labels, kit.pid, "segmentation") == {

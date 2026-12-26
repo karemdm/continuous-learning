@@ -14,6 +14,7 @@ from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import KEPT
 from continuous_learning.labeling.classes.review import ReviewOp
+from continuous_learning.labeling.classes.summaries import ClassImport
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.image_records import ImageRecord
@@ -53,7 +54,7 @@ def test_nothing_but_a_request_for_the_image_changes_a_persons_class(setup):
     with pytest.raises(LabelProtected):
         labels.set_class(pid, MINE, "c003", mine.rev, "accepted_batch")
     # an import that keeps what is there
-    assert labels.import_class(pid, MINE, "c003", replace_existing=False).outcome == KEPT
+    assert labels.import_classes(pid, [ClassImport(MINE, "c003")], False)[MINE].outcome == KEPT
     # writes for another image: alone, in a selection, accepted, cleared
     labels.set_class(pid, OTHER, "c003", 0)
     labels.bulk_set(pid, [OTHER], "c002")

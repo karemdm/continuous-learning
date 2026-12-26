@@ -4,6 +4,7 @@ import pytest
 
 from continuous_learning.data.groups import save_groups
 from continuous_learning.labeling.classes.reserve import choose_reserved, default_seed
+from continuous_learning.labeling.classes.summaries import ClassImport
 from continuous_learning.ml.versions.models import write_card
 from continuous_learning.ml.versions.versions import write_current
 from continuous_learning.web.api.labels import labels_api
@@ -241,7 +242,7 @@ def test_the_review_list_and_counts_follow_suggestions_scope_and_the_reference_r
             for image, (level, class_id) in zip(ids, guesses, strict=True)
         ],
     )
-    labels.import_reference(pid, ids[3], "c002", "measure_some")
+    labels.import_references(pid, [ClassImport(ids[3], "c002")], "measure_some")
     put(client, pid, ids[0], "c001", 0)  # validated
     base = f"/api/projects/{pid}/types/classification/labels/summary"
     counts = client.get(base).json()["suggestions"]

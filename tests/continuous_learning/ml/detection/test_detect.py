@@ -24,6 +24,7 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import HUMAN
 from continuous_learning.labeling.classes.review import ReviewOp
+from continuous_learning.labeling.classes.summaries import ObjectImport, answer_of
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components, variant_parts
 from continuous_learning.ml.catalog.families import Families, resolve_params
@@ -96,7 +97,11 @@ class DetectKit:
             self.labels.set_boxes(self.pid, image_id, self.boxes(0, 1), 0, complete=True)
         kept = self.add_images(references)
         for image_id in kept:
-            self.labels.import_box_reference(self.pid, image_id, self.boxes(0, 1), True, "measure_all")
+            answer_of(
+                self.labels.import_box_reference_batch(
+                    self.pid, [ObjectImport(image_id, tuple(self.boxes(0, 1)), True)], "measure_all"
+                )
+            )
         return {"taught": taught, "references": kept, "unlabelled": self.add_images(unlabelled)}
 
     def train(self, **options):

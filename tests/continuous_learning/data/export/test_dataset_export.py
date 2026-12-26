@@ -33,6 +33,7 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.data.media.tags import Tags
 from continuous_learning.labeling.boxes.boxes import BoxInput, flags_of
 from continuous_learning.labeling.classes.constants import HUMAN
+from continuous_learning.labeling.classes.summaries import ClassImport
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.image_records import Candidate, ImageRecord
@@ -142,7 +143,7 @@ def test_the_class_kept_to_measure_has_its_own_id_and_name_columns_in_the_csv(st
     projects, images, labels, *_ = stack
     loose = next(record.id for record, entry in labels.list_images(source, "all", 0, 10)[1] if entry is None)
     trinca = next(item.id for item in projects.get(source).classes if item.name == "Trinca")
-    labels.import_reference(source, loose, trinca, "measure_some")
+    labels.import_references(source, [ClassImport(loose, trinca)], "measure_some")
     out = tmp_path / "out"
     assert export(stack, source, out, include_reference=True).state == "done"
     raw = (out / "labels.csv").read_bytes().splitlines()[0][3:]

@@ -2,6 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from tests.continuous_learning.web.conftest import wait_for_job
 
+from continuous_learning.labeling.classes.summaries import ClassImport
 from continuous_learning.ml.embeddings.unknown_report import ignored_ids
 from continuous_learning.projects.image_records import Candidate
 
@@ -31,7 +32,7 @@ def project(client, tmp_path, fake_families, fake_components, make_colour):
         if number < 6:
             state.labels.set_class(pid, image_id, classes[kind], 0)
         elif number < 16:
-            state.labels.import_reference(pid, image_id, classes[kind], "measure_some")
+            state.labels.import_references(pid, [ClassImport(image_id, classes[kind])], "measure_some")
     return pid
 
 

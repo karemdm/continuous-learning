@@ -1,6 +1,7 @@
 """Tests of model_groups_api."""
 
 from continuous_learning.labeling.boxes.boxes import BoxInput
+from continuous_learning.labeling.classes.summaries import ClassImport, ObjectImport, answer_of
 from continuous_learning.ml.anomaly.compare_anomaly import write_reference_scores
 from continuous_learning.ml.anomaly.learn_state import normal_class
 from continuous_learning.ml.detection.measured_boxes import write_measured_boxes
@@ -33,7 +34,7 @@ def classification_project(client, tmp_path, colour_image):
     truth, night = {}, []
     for image_id, found in state.images.load(pid).items():
         batch, kind, _ = found.name.removesuffix(".png").split("-")
-        state.labels.import_reference(pid, image_id, classes[int(kind)], "measure_some")
+        state.labels.import_references(pid, [ClassImport(image_id, classes[int(kind)])], "measure_some")
         truth[image_id] = (classes[int(kind)], classes[1 - int(kind)], batch == "1")
         if batch == "1":
             night.append(image_id)
@@ -107,7 +108,11 @@ def test_boxes_are_measured_by_object_size_with_the_cut_offs_written(client, tmp
     small, large = [0.1, 0.1, 0.04, 0.04], [0.4, 0.4, 0.5, 0.5]
     for image_id in state.images.load(pid):
         inputs = [BoxInput(None, scratch, small), BoxInput(None, scratch, large)]
-        state.labels.import_box_reference(pid, image_id, inputs, True, "measure_all")
+        answer_of(
+            state.labels.import_box_reference_batch(
+                pid, [ObjectImport(image_id, tuple(inputs), True)], "measure_all"
+            )
+        )
     answers = {
         image_id: {"boxes": [{"class": scratch, "bbox": large, "score": 0.9}]}
         for image_id in state.images.load(pid)
@@ -136,7 +141,11 @@ def test_boxes_are_split_from_the_boxes_measure_scored_not_from_the_suggestions(
     )
     box = [0.4, 0.4, 0.5, 0.5]
     for image_id in state.images.load(pid):
-        state.labels.import_box_reference(pid, image_id, [BoxInput(None, scratch, box)], True, "measure_all")
+        answer_of(
+            state.labels.import_box_reference_batch(
+                pid, [ObjectImport(image_id, (BoxInput(None, scratch, box),), True)], "measure_all"
+            )
+        )
     ids = state.images.load(pid)
     below = {image_id: {"boxes": [{"class": scratch, "bbox": box, "score": 0.02}]} for image_id in ids}
     card = {"classes": [scratch]}
@@ -170,8 +179,11 @@ def anomaly_project(client, tmp_path, colour_image):
     )
     ids = sorted(state.images.load(pid))
     for index, image_id in enumerate(ids):
-        state.labels.import_reference(
-            pid, image_id, defect if index % 2 else normal, "measure_some", annotation_type="anomaly"
+        state.labels.import_references(
+            pid,
+            [ClassImport(image_id, defect if index % 2 else normal)],
+            "measure_some",
+            annotation_type="anomaly",
         )
     glare = ids[24:]
     state.tags.add(pid, glare, "Glare")
@@ -259,7 +271,11 @@ def test_boxes_are_compared_by_object_size_on_the_images_both_answered(client, t
     small, large = [0.1, 0.1, 0.04, 0.04], [0.4, 0.4, 0.5, 0.5]
     for image_id in state.images.load(pid):
         inputs = [BoxInput(None, scratch, small), BoxInput(None, scratch, large)]
-        state.labels.import_box_reference(pid, image_id, inputs, True, "measure_all")
+        answer_of(
+            state.labels.import_box_reference_batch(
+                pid, [ObjectImport(image_id, tuple(inputs), True)], "measure_all"
+            )
+        )
     ids = sorted(state.images.load(pid))
     found = [{"class": scratch, "bbox": large, "score": 0.9}]
     card = {"classes": [scratch]}

@@ -6,6 +6,7 @@ from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import ACCEPTED_BATCH, HUMAN
+from continuous_learning.labeling.classes.summaries import ObjectImport, answer_of
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.detection.box_data import (
     NO_CLASS,
@@ -79,8 +80,12 @@ def test_the_view_adds_path_size_and_group_and_never_reads_a_reference(store, tm
     labels.set_boxes(
         pid, ids[1], [BoxInput(None, "c001", [0.2, 0.2, 0.3, 0.3], ACCEPTED_BATCH)], 0, complete=True
     )
-    labels.import_box_reference(
-        pid, ids[2], [BoxInput(None, "c001", [0.1, 0.1, 0.4, 0.4], HUMAN)], False, "measure_all"
+    answer_of(
+        labels.import_box_reference_batch(
+            pid,
+            [ObjectImport(ids[2], (BoxInput(None, "c001", [0.1, 0.1, 0.4, 0.4], HUMAN),), False)],
+            "measure_all",
+        )
     )
     view = labels.box_dataset(pid)
     lines = view_lines(images, pid, [*view, line("ffffffffffffffff", ["c001"])], {ids[0]: "g1"})

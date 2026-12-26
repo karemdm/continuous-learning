@@ -1,0 +1,1 @@
+- Internal: the single-image import methods that only tests used are gone; the tests call the batch import of classes, boxes and shapes.

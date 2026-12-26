@@ -6,6 +6,7 @@ from tests.continuous_learning.ml.segmentation.test_segment import SEGMENTATION,
 
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.groups import save_groups
+from continuous_learning.labeling.classes.summaries import ObjectImport, answer_of
 from continuous_learning.ml.core.finetune_data import open_entries
 from continuous_learning.ml.segmentation.measure import (
     Reading,
@@ -126,8 +127,13 @@ def flagged_reference(kit, count: int) -> list[str]:
             replace(item, flags=frozenset({"difficult"})) if item.kind == "polygon" else item
             for item in kit.shapes()
         ]
-        kit.labels.import_shape_reference(
-            kit.pid, image_id, shapes, True, "measure_all", annotation_type=SEGMENTATION
+        answer_of(
+            kit.labels.import_shape_reference_batch(
+                kit.pid,
+                [ObjectImport(image_id, tuple(shapes), True)],
+                "measure_all",
+                annotation_type=SEGMENTATION,
+            )
         )
     return ids
 

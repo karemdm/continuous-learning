@@ -9,6 +9,7 @@ import pytest
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
+from continuous_learning.labeling.classes.summaries import ObjectImport, answer_of
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, ShapeInput
 from continuous_learning.ml.catalog.families import Families
@@ -76,8 +77,13 @@ class SegmentKit:
     def add_reference(self, count: int) -> list[str]:
         ids = self.add_images(count)
         for image_id in ids:
-            self.labels.import_shape_reference(
-                self.pid, image_id, self.shapes(), True, "measure_all", annotation_type=SEGMENTATION
+            answer_of(
+                self.labels.import_shape_reference_batch(
+                    self.pid,
+                    [ObjectImport(image_id, tuple(self.shapes()), True)],
+                    "measure_all",
+                    annotation_type=SEGMENTATION,
+                )
             )
         return ids
 

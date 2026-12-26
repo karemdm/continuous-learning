@@ -11,6 +11,7 @@ import pytest
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
+from continuous_learning.labeling.classes.summaries import ClassImport
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.image_records import ImageRecord
@@ -36,7 +37,7 @@ def setup(tmp_path):
             {"format_version": 1, "images": {key: record.to_json() for key, record in records.items()}},
         )
         labels = Labels(projects, Images(projects))
-        labels.import_reference(project.id, HELD, "c001", "measure_some")
+        labels.import_references(project.id, [ClassImport(HELD, "c001")], "measure_some")
         labels.suggest_many(
             project.id,
             [
