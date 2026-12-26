@@ -2545,6 +2545,8 @@
   "ui.next.classes.text_boxes": "Cada objeto que você marcar com uma caixa recebe uma classe. Adicione as classes dos objetos a encontrar e depois traga as suas imagens.",
   "ui.next.classes.text_shapes": "Cada região que você contornar recebe uma classe. Adicione as classes dos objetos a encontrar e depois traga as suas imagens.",
   "ui.next.classes.text_images": "Cada imagem recebe uma classe. Adicione as classes deste projeto.",
+  "ui.next.classes.text_multi": "Uma imagem pode receber várias classes. Adicione as classes deste projeto e depois traga as suas imagens.",
+  "ui.next.classes.text_multi_images": "Uma imagem pode receber várias classes. Adicione as classes deste projeto.",
   "ui.next.classes.text_boxes_images": "Cada objeto que você marcar com uma caixa recebe uma classe. Adicione as classes dos objetos a encontrar.",
   "ui.next.classes.text_shapes_images": "Cada região que você contornar recebe uma classe. Adicione as classes dos objetos a encontrar.",
   "ui.next.images.title": "Importe suas imagens",
