@@ -1,12 +1,13 @@
 """Run the geometry checks on the labels of a project: the issues of every labelled image of a type.
 
 Reading only: no check writes a label, and a mask that cannot be read is skipped, never an error (the check
-says nothing about a file it cannot see).
+says nothing about a file it cannot see). The connected parts of a mask file are kept in memory by its path
+and stamp (the name carries a hash of its pixels), so a scan after a save splits only the masks that changed.
 """
 
 from collections import Counter
 from collections.abc import Callable, Collection, Sequence
-from functools import partial
+from functools import lru_cache, partial
 from pathlib import Path
 
 from continuous_learning.core.errors import AppError
@@ -14,18 +15,22 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.checks.box_checks import box_issues
 from continuous_learning.labeling.checks.issues import Issue, Limits
 from continuous_learning.labeling.checks.settings import CheckSettings
-from continuous_learning.labeling.checks.shape_checks import mask_issues, polygon_issues
+from continuous_learning.labeling.checks.shape_checks import parts_issues, polygon_issues
 from continuous_learning.labeling.labels import Labels
-from continuous_learning.labeling.shapes.geometry import Mask
 from continuous_learning.labeling.shapes.mask_files import resolve
+from continuous_learning.labeling.shapes.mask_parts import part_sizes
 from continuous_learning.labeling.shapes.mask_pixels import decode_png
 from continuous_learning.labeling.shapes.shapes import MASK
 
-MaskReader = Callable[[JsonObject], Mask | None]
+PartsReader = Callable[[JsonObject], tuple[int, ...] | None]
+
+PARTS_CACHE = 4096  # mask files whose connected parts stay in memory
 
 
-def read_mask(folder: Path, image_id: str, width: int, height: int, item: JsonObject) -> Mask | None:
-    """Read the pixels of a stored mask.
+def read_parts(
+    folder: Path, image_id: str, width: int, height: int, item: JsonObject
+) -> tuple[int, ...] | None:
+    """Give the connected parts of a stored mask, split once per file and stamp.
 
     Args:
         folder: the folder of the project.
@@ -35,19 +40,43 @@ def read_mask(folder: Path, image_id: str, width: int, height: int, item: JsonOb
         item: the stored object of kind ``mask``.
 
     Returns:
-        ``(height, width)`` booleans, or None when the file is missing, outside the image folder or damaged.
+        The pixels of each connected part, the largest first; None when the file is missing, outside the image
+        folder or damaged.
     """
     path = resolve(folder, image_id, str(item.get("png", "")))
     if path is None:
         return None
     try:
-        return decode_png(path.read_bytes(), width, height)
+        stamp = path.stat()
+    except OSError:
+        return None
+    return _file_parts(str(path), width, height, stamp.st_mtime_ns, stamp.st_size)
+
+
+@lru_cache(maxsize=PARTS_CACHE)
+def _file_parts(path: str, width: int, height: int, modified: int, size: int) -> tuple[int, ...] | None:
+    """Split a mask file into its connected parts (kept by path, image size and stamp).
+
+    Args:
+        path: the mask file.
+        width: the width of the image in pixels.
+        height: the height of the image in pixels.
+        modified: the modification time of the file, in nanoseconds (part of the key only).
+        size: the size of the file in bytes (part of the key only).
+
+    Returns:
+        The pixels of each connected part, the largest first; None when the file cannot be read as a mask
+        of that size.
+    """
+    try:
+        pixels = decode_png(Path(path).read_bytes(), width, height)
     except (OSError, AppError):
         return None
+    return tuple(part_sizes(pixels))
 
 
 def image_issues(
-    objects: Sequence[JsonObject], width: int, height: int, limits: Limits, masks: MaskReader
+    objects: Sequence[JsonObject], width: int, height: int, limits: Limits, masks: PartsReader
 ) -> list[Issue]:
     """Run every check on the objects of one label.
 
@@ -56,7 +85,7 @@ def image_issues(
         width: the width of the image in pixels.
         height: the height of the image in pixels.
         limits: the thresholds.
-        masks: reads the pixels of a stored mask (None when it cannot).
+        masks: gives the connected parts of a stored mask (None when it cannot be read).
 
     Returns:
         The issues of the boxes, then of the polygons, then of the masks, in the order of the label.
@@ -65,9 +94,9 @@ def image_issues(
     for item in objects:
         if item.get("kind") != MASK:
             continue
-        pixels = masks(item)
-        if pixels is not None:
-            found.extend(mask_issues(str(item.get("id")), pixels, limits))
+        sizes = masks(item)
+        if sizes is not None:
+            found.extend(parts_issues(str(item.get("id")), sizes, width * height, limits))
     return found
 
 
@@ -102,7 +131,7 @@ def project_issues(
     wanted = [key for key in records if key in labelled and (only is None or key in only)]
     for image_id, label in labels.stamped_records(project_id, annotation_type, wanted, started=True):
         record, objects = records[image_id], label.objects
-        reader = partial(read_mask, folder, image_id, record.width, record.height)
+        reader = partial(read_parts, folder, image_id, record.width, record.height)
         issues = image_issues(objects, record.width, record.height, limits, reader)
         if issues:
             found[image_id] = issues
