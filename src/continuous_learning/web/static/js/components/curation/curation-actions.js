@@ -16,6 +16,7 @@ import { t } from "../../shell/i18n.js";
 import { showToast } from "../../shell/toast.js";
 import { projectHref } from "../../shell/routes.js";
 import { writeSetting } from "../../shell/store.js";
+import { isObjectType } from "../../shell/types.js";
 import { tabKey } from "../data/data-state.js";
 import { startBatchLabel } from "../batch-label.js";
 import { barItem, barMenu, selectionNotes, sheetMenu } from "./curation-bar-menus.js";
@@ -360,7 +361,7 @@ function paintBar(s, hooks, bar) {
   restore?.classList.add("cur-restore");
   const buttons = [
     clear,
-    actionButton(t("ui.curation.label_n", { count }), "primary", t("ui.curation.bar.label_help"), () => labelNow(s, hooks)),
+    isObjectType(s.project.type) ? null : actionButton(t("ui.curation.label_n", { count }), "primary", t("ui.curation.bar.label_help"), () => labelNow(s, hooks)),  // objects are drawn in Label
     hooks.view ? viewButton(hooks) : null,  // in the gallery a click on an image already opens it
     role,
     more,

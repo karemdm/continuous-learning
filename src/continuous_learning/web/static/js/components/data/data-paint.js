@@ -8,7 +8,7 @@ import { formatList, formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { labelableImages, progressSentence } from "../../shell/progress.js";
 import { writeSetting } from "../../shell/store.js";
-import { SHAPE_TYPES } from "../../shell/types.js";
+import { SHAPE_TYPES, isObjectType } from "../../shell/types.js";
 import { idsEmptyText } from "../ids-chip.js";
 import { marksChosen } from "../image-flags.js";
 import { canPromote } from "../reference-promote.js";
@@ -165,7 +165,7 @@ function paintSelection(s) {
   q("#selection-clear").hidden = selected === 0;
   q("#selection-remove").hidden = selected === 0;
   q("#selection-export").hidden = selected === 0;
-  q("#selection-label").hidden = selected === 0 || SHAPE_TYPES.has(s.project.type);  // regions are labelled in Label, with no class for the whole image
+  q("#selection-label").hidden = selected === 0 || isObjectType(s.project.type);  // boxes and regions are labelled in Label, with no class for the whole image
   paintReferenceButtons(s);
 }
 

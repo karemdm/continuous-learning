@@ -15,8 +15,8 @@ const makeHooks = (ids) => ({
   view: () => calls.push("view"),
   saveRegion: () => calls.push("saveRegion"),
 });
-const bar = (check, ids) => {
-  const s = { check, project: { id: "p", type: "detection" }, ids, classes: [] };
+const bar = (check, ids, type = "classification") => {
+  const s = { check, project: { id: "p", type }, ids, classes: [] };
   const made = mod.createActionBar(s, makeHooks(ids));
   made.paint();
   return made.element;
@@ -44,6 +44,7 @@ def test_the_action_bar_is_label_view_role_more_and_exclude_and_stays_hidden_wit
           exclude: full.querySelector(".cur-bar-exclude .btn").getAttribute("title"),
           danger: full.querySelector(".cur-bar-exclude .btn").classList.contains("btn-danger"),
           helps: full.querySelectorAll(".btn").map((b) => b.getAttribute("title")),
+          objects: ["detection", "segmentation"].map((type) => bar("leaks", ["a"], type).children[1].textContent),
         };
         """,
     )
@@ -53,6 +54,7 @@ def test_the_action_bar_is_label_view_role_more_and_exclude_and_stays_hidden_wit
     assert shown["label"] == "ui.curation.label_n"
     assert shown["exclude"] == "ui.curation.bar.exclude_help" and shown["danger"] is True
     assert "ui.curation.bar.label_help" in shown["helps"]
+    assert "ui.curation.label_n" not in shown["objects"]
 
 
 @needs_node
