@@ -152,17 +152,19 @@ export function openLightbox({ index, imageAt, total, loadMore, onClose, marks =
     el("div", { class: "lightbox-foot" }, extra?.element, el("div", { class: "lightbox-actions" }, closeText, toLabel)),
   );
 
-  if (marks) {
-    new ResizeObserver(() => fitMarks(marks, picture)).observe(picture);
-  }
   const box = { imageAt, total, loadMore, marks, describe, extra, current: index, token: 0, size: null };
   Object.assign(box, { title, meta, picture, figure, previous, next });
-  new ResizeObserver(() => fitPicture(box)).observe(figure);  // a resized window keeps the picture in the area
+  const fit = new ResizeObserver(() => fitPicture(box));  // a resized window keeps the picture in the area
+  fit.observe(figure);
+  const fitOverlay = marks ? new ResizeObserver(() => fitMarks(marks, picture)) : null;
+  fitOverlay?.observe(picture);
   previous.addEventListener("click", () => move(box, -1));
   next.addEventListener("click", () => move(box, 1));
   const leave = new AbortController();
   const close = closeAndClean(dialog, () => {
     leave.abort();
+    fit.disconnect();  // nothing of a closed lightbox stays watched
+    fitOverlay?.disconnect();
     onClose(box.current);
   });
   window.addEventListener("hashchange", close, { signal: leave.signal });  // Back must not leave it over the next screen
