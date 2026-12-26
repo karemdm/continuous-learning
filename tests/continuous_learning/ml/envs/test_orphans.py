@@ -2,6 +2,8 @@ import json
 import subprocess
 import sys
 
+import pytest
+
 from continuous_learning.ml.envs import orphans
 from continuous_learning.ml.envs.orphans import normalize, plan, requirement_name
 
@@ -68,3 +70,17 @@ def test_the_script_prints_the_list_and_refuses_missing_arguments():
     assert ran.returncode == 0 and json.loads(ran.stdout) == ["not-here-at-all"]
     bare = subprocess.run([sys.executable, "-I", orphans.__file__], capture_output=True, check=False)
     assert bare.returncode == 2 and orphans.main([]) == 2
+
+
+@pytest.mark.parametrize(
+    ("line", "name"),
+    [
+        ("torch>=2.8,<2.16", "torch"),
+        ("hydra-core>=1.3.2", "hydra-core"),
+        ("SAM-2 @ git+https://github.com/facebookresearch/sam2@abc", "sam-2"),
+        ("python_multipart.x>=1", "python-multipart-x"),
+        ("", ""),
+    ],
+)
+def test_the_name_of_a_requirement_is_normalized(line, name):
+    assert requirement_name(line) == name

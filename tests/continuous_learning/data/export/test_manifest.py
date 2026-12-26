@@ -5,13 +5,9 @@ from continuous_learning.data.export.manifest import build_manifest, objects_key
 from continuous_learning.data.export.plan import BOX_FILES, CSV_FILE, IMAGES_FOLDER
 
 
-def plan_of(annotation_type):
-    return SimpleNamespace(options=SimpleNamespace(annotation_type=annotation_type, format=""))
-
-
 def test_an_export_counts_boxes_for_detection_and_shapes_for_segmentation():
-    assert objects_key(plan_of("detection")) == "boxes"
-    assert objects_key(plan_of("segmentation")) == "shapes"
+    assert objects_key("detection") == "boxes"
+    assert objects_key("segmentation") == "shapes"
 
 
 def detection_plan(fmt):

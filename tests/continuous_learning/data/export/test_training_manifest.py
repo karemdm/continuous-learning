@@ -12,7 +12,6 @@ from continuous_learning.data.export.training_manifest import (
     file_list_hash,
     manifest_classes,
     manifest_part,
-    objects_key,
     part_of,
 )
 from continuous_learning.projects.image_records import ImageRecord
@@ -96,7 +95,6 @@ def test_several_classes_per_image_count_each_class_and_none_of_these_apart():
 
 
 def test_masks_count_shapes_and_name_their_output():
-    assert objects_key("segmentation") == "shapes" and objects_key("detection") == "boxes"
     project = Project("p1", "Cells", "", ("segmentation",), "2026", "2026", classes())
     options = ExportOptions(annotation_type="segmentation", format="masks", output="semantic")
     manifest = build_training_manifest(project, options, SplitOptions(), [], [])

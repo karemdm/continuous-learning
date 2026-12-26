@@ -9,9 +9,10 @@ Removing an extra removes only its **exclusive** packages: the names of its requ
 extras that stay, of the core and of the application itself, which are never removable.
 """
 
-import re
 from collections.abc import Iterable
 from dataclasses import dataclass
+
+from continuous_learning.ml.envs.orphans import requirement_name
 
 APP_PACKAGE = "continuous-learning"
 CORE_REQUIREMENTS: tuple[str, ...] = (
@@ -27,8 +28,6 @@ CORE_REQUIREMENTS: tuple[str, ...] = (
     "pillow>=11.3",
     "psutil>=5.9",
 )
-NAME = re.compile(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)")
-SEPARATORS = re.compile(r"[-_.]+")
 
 EXTRA_REQUIREMENTS: dict[str, tuple[str, ...]] = {
     "ml": ("torch>=2.8,<2.16", "timm>=1.0.20"),
@@ -149,19 +148,6 @@ def extra_requirements(extra: str) -> list[str]:
         The requirement lines; empty when the application does not install that extra.
     """
     return list(EXTRA_REQUIREMENTS.get(extra, ()))
-
-
-def requirement_name(line: str) -> str:
-    """Give the normalized name of the package a requirement line names.
-
-    Args:
-        line: a requirement (``torch>=2.2``, ``SAM-2 @ git+https://...``).
-
-    Returns:
-        The name in lower case with ``-`` between its parts (``sam-2``); empty when the line names none.
-    """
-    found = NAME.match(line)
-    return SEPARATORS.sub("-", found.group(1)).lower() if found else ""
 
 
 def protected_packages() -> frozenset[str]:

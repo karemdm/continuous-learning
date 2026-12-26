@@ -72,16 +72,16 @@ def build_manifest(
     }
 
 
-def objects_key(plan: ExportPlan) -> str:
+def objects_key(annotation_type: str) -> str:
     """Name what an export of objects counts.
 
     Args:
-        plan: the plan.
+        annotation_type: the annotation type.
 
     Returns:
         ``shapes`` for polygons and masks, ``boxes`` for boxes.
     """
-    return "shapes" if plan.options.annotation_type in SHAPE_TYPES else "boxes"
+    return "shapes" if annotation_type in SHAPE_TYPES else "boxes"
 
 
 def _label_file(plan: ExportPlan) -> str:
@@ -118,7 +118,7 @@ def _manifest_class(
         "images": per_class.get(item.id, 0),
     }
     if plan.options.format:
-        data[objects_key(plan)] = box_counts.get(item.id, 0)
+        data[objects_key(plan.options.annotation_type)] = box_counts.get(item.id, 0)
     return data
 
 
@@ -152,7 +152,7 @@ def _manifest_counts(
         "masks": masks,
     }
     if plan.options.format:
-        counts[objects_key(plan)] = sum(box_counts.values())
+        counts[objects_key(plan.options.annotation_type)] = sum(box_counts.values())
     if plan.held_back:
         counts[LEFT_OUT_KEY] = plan.held_back
     counts.update(losses or {})
