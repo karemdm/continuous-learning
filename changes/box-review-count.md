@@ -1,0 +1,1 @@
+- Box review: the count under the slider says "suggested boxes", not all the boxes of the image.
