@@ -11,8 +11,10 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import FileResponse, Response
+from starlette.responses import MalformedRangeHeader
 
 from continuous_learning.core.errors_data import ImageNotFound
+from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.data.media.display import displayable_png, needs_conversion
 from continuous_learning.data.media.masks import region_overlay
 from continuous_learning.data.media.thumbnails import SCREEN_SIZE, THUMB_SIZE, content_type_of
@@ -57,6 +59,17 @@ def is_fresh(request: Request, etag: str) -> bool:
     return f'"{etag}"' in known or "*" in known
 
 
+class RangedFileResponse(FileResponse):
+    """A file response whose malformed ``Range`` header is the error contract, not plain text."""
+
+    @classmethod
+    def _parse_range_header(cls, http_range: str, file_size: int) -> list[tuple[int, int]]:
+        try:
+            return super()._parse_range_header(http_range, file_size)
+        except MalformedRangeHeader as error:
+            raise InvalidRequest("range") from error
+
+
 def file_response(
     request: Request, path: str, media_type: str, etag: str, body: bytes | None = None
 ) -> Response:
@@ -77,7 +90,7 @@ def file_response(
         return Response(status_code=NOT_MODIFIED, headers=headers)
     if body is not None:
         return Response(body, media_type=media_type, headers=headers)
-    return FileResponse(path, media_type=media_type, headers=headers)
+    return RangedFileResponse(path, media_type=media_type, headers=headers)
 
 
 @router.get("/projects/{project_id}/images/{image_id}/defect-region.png")
