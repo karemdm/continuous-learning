@@ -40,6 +40,16 @@ export function labelableImages(images, references = 0) {
 }
 
 /**
+ * Tell whether Label has something to open for a set of images: not when every one of them is kept to measure.
+ * @param {number} images - images of the set.
+ * @param {number} references - images of the set that have a reference label no person labeled.
+ * @returns {boolean} false only for a set made of images kept to measure.
+ */
+export function hasLabelWork(images, references = 0) {
+  return references === 0 || labelableImages(images, references) > 0;
+}
+
+/**
  * Say the progress of labelling with the images kept to measure apart, the same on every screen (Data, Overview,
  * the tasks and the Projects list, for every type): "20 of 92 labeled (22%) · 40 kept to measure" (Data writes the same
  * sentence from its own parts).

@@ -33,7 +33,7 @@ import { changeTypeDialog } from "./change-type-dialog.js";
 import { addType, drawTypes, saveMultiLabel, tableHead } from "./project-types.js";
 import { sectionHref } from "../shell/current-project.js";
 import { modelsHref } from "../shell/routes.js";
-import { labelableImages, labeledSummary, progressFraction, progressSentence } from "../shell/progress.js";
+import { hasLabelWork, labelableImages, labeledSummary, progressFraction, progressSentence } from "../shell/progress.js";
 
 /** The steps whose sentence has a version for the types of boxes and of shapes (`ui.next.<step>.text_boxes`, `.text_shapes`). */
 const BOX_STEP_TEXTS = new Set(["classes", "label", "ready", "done"]);
@@ -245,7 +245,7 @@ function showTask(projectId, taskId) {
 
 /**
  * Build the row of a task in the summary. The images kept to measure are said once on the page, in the labeled tile;
- * the row says them only for a task made of nothing else.
+ * the row says them only for a task made of nothing else, which has no Label button (nothing there to label).
  * @param {Object} task - the task as the API gave it.
  * @param {string} projectId - the project.
  * @returns {HTMLElement} the `<tr>`.
@@ -271,7 +271,7 @@ function taskRow(task, projectId) {
         "div",
         { class: "task-actions" },
         el("button", { type: "button", class: "btn btn-ghost btn-sm", "aria-label": t("ui.tasks.show_named", { name: task.name }), text: t("ui.tasks.show"), onclick: () => showTask(projectId, task.id) }),
-        el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-label": t("ui.project.tasks.label_named", { name: task.name }), onclick: () => labelJob(task.id, null) }, icon("tag"), t("ui.project.tasks.label")),
+        hasLabelWork(task.images, task.references ?? 0) ? el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-label": t("ui.project.tasks.label_named", { name: task.name }), onclick: () => labelJob(task.id, null) }, icon("tag"), t("ui.project.tasks.label")) : null,
       ),
     ),
   );

@@ -3269,7 +3269,6 @@
   "ui.project.labels.show_labeled": "Show labeled",
   "ui.project.labels.review": "Review them",
   "ui.project.labels.show_to_label": "Show to label",
-  "ui.project.labels.held": "Images kept to measure, not counted as suggestions: {count}",
   "ui.models.licence.permissive": "Permissive {code}",
   "ui.models.licence.other": "License {code}",
   "ui.models.licence.gated": "Gated {code}",

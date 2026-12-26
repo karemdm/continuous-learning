@@ -1,0 +1,1 @@
+- Overview says the images kept to measure once, and a task or job made only of them has no Label button.

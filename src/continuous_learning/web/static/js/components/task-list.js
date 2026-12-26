@@ -15,7 +15,7 @@ import { el } from "../shell/dom.js";
 import { formatDate, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { labelableImages, progressFraction, progressSentence } from "../shell/progress.js";
+import { hasLabelWork, labelableImages, progressFraction, progressSentence } from "../shell/progress.js";
 import { createMenu } from "./menu.js";
 import { deleteJobDialog, deleteTaskDialog, renameTaskDialog } from "./task-dialogs.js";
 import { sectionHref } from "../shell/current-project.js";
@@ -217,18 +217,20 @@ function jobRow(s, task, job) {
         onclick: () => s.onShow(task, job.n),
       }),
       // the same Label button as the row of its task: the name says which job
-      el(
-        "button",
-        {
-          type: "button",
-          class: "btn btn-secondary btn-sm",
-          "data-key": `label-${task.id}-${job.n}`,
-          "aria-label": t("ui.tasks.job.label_named", { task: task.name, job: job.n }),
-          onclick: () => labelJob(task.id, job.n),
-        },
-        icon("tag"),
-        t("ui.project.tasks.label"),
-      ),
+      hasLabelWork(job.images, job.references ?? 0)
+        ? el(
+          "button",
+          {
+            type: "button",
+            class: "btn btn-secondary btn-sm",
+            "data-key": `label-${task.id}-${job.n}`,
+            "aria-label": t("ui.tasks.job.label_named", { task: task.name, job: job.n }),
+            onclick: () => labelJob(task.id, job.n),
+          },
+          icon("tag"),
+          t("ui.project.tasks.label"),
+        )
+        : null,
       el(
         "button",
         {
@@ -336,7 +338,7 @@ function taskRow(s, task) {
       "td",
       { class: "col-actions" },
       el("button", { type: "button", class: "btn btn-ghost btn-sm", "aria-label": t("ui.tasks.show_named", { name: task.name }), text: t("ui.tasks.show"), onclick: () => s.onShow(task, null) }),
-      el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-label": t("ui.project.tasks.label_named", { name: task.name }), onclick: () => labelJob(task.id, null) }, icon("tag"), t("ui.project.tasks.label")),
+      hasLabelWork(task.images, task.references ?? 0) ? el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-label": t("ui.project.tasks.label_named", { name: task.name }), onclick: () => labelJob(task.id, null) }, icon("tag"), t("ui.project.tasks.label")) : null,
       menu,
     ),
   );
