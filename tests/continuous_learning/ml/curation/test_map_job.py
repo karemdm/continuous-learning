@@ -155,3 +155,30 @@ def test_a_cancelled_cluster_worker_stores_nothing(tmp_path, monkeypatch):
     monkeypatch.setattr(map_job, "run_worker", lambda *_a: SimpleNamespace(cancelled=True))
     assert run_map(images, SimpleNamespace(python="python"), "p1", Context()) == {"status": "cancelled"}
     assert read_map(folder, "fp1") is None
+
+
+def umap_counting(calls):
+    def worker(python, spec, run_folder, context):
+        calls.append(spec)
+        count = len(np.load(run_folder / "vectors.npy"))
+        np.save(run_folder / "coords.npy", np.arange(count * 2, dtype=np.float64).reshape(count, 2))
+        return SimpleNamespace(cancelled=False)
+
+    return worker
+
+
+def test_a_new_clustering_keeps_the_umap_layout_of_the_same_images(tmp_path, monkeypatch):
+    images, folder, ids = world(tmp_path)
+    calls = []
+    monkeypatch.setattr(map_job, "run_worker", umap_counting(calls))
+    devices = SimpleNamespace(python="python")
+    run_map(images, devices, "p1", Context())
+    first = read_map(folder, "fp1")
+    write_choice(folder, Choice("kmeans", 5))
+    result = run_map(images, devices, "p1", Context())
+    again = read_map(folder, "fp1")
+    assert len(calls) == 1 and result["method"] == "umap" and result["fallback"] is None
+    assert np.array_equal(first.xy, again.xy) and again.clustering == "kmeans:5"
+    EmbeddingStore(tmp_path / "ws", "fp1").drop([ids[0]])  # other images: UMAP runs again
+    run_map(images, devices, "p1", Context())
+    assert len(calls) == 2
