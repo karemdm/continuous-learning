@@ -1,35 +1,17 @@
 """Tests of labeling.classes.imports."""
 
-import json
-
 import pytest
+from tests.continuous_learning.labeling.conftest import guess, image_id, reference_file
 
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_ml import SuggestionChanged
 from continuous_learning.core.errors_projects import ClassNotFound, TypeNotFound
-from continuous_learning.core.storage import write_json
 from continuous_learning.labeling.classes.constants import (
     CONFIRMED,
 )
 from continuous_learning.labeling.classes.review import ReviewOp
 from continuous_learning.labeling.classes.summaries import ClassImport
-from continuous_learning.projects.image_records import ImageRecord
-
-
-def image_id(number):
-    return f"{number:016x}"
-
-
-def fake_images(projects, project_id, count):
-    """Write an ``images.json`` of ``count`` images without any file (a label needs only the index)."""
-    records = {
-        image_id(n): ImageRecord(image_id(n), f"{n}.jpg", (), ".jpg", "x", 10, 4, 3, "2026-01-01", "g")
-        for n in range(1, count + 1)
-    }
-    data = {"format_version": 1, "images": {key: item.to_json() for key, item in records.items()}}
-    write_json(projects.path_of(project_id) / "images.json", data)
-    return list(records)
 
 
 def test_import_class_replaces_when_asked_and_checks_the_class_and_the_image(labels, pid, ids):
@@ -42,10 +24,6 @@ def test_import_class_replaces_when_asked_and_checks_the_class_and_the_image(lab
         labels.import_classes(pid, [ClassImport(ids[1], "c099")], False)
     with pytest.raises(ImageNotFound):
         labels.import_classes(pid, [ClassImport(image_id(99), "c001")], False)
-
-
-def reference_file(labels, pid, image):
-    return json.loads(labels.path_of(pid, image).read_text(encoding="utf-8"))
 
 
 def test_a_reference_is_kept_apart_and_the_image_stays_unlabeled(labels, pid, ids):
@@ -113,20 +91,6 @@ def test_promoting_moves_the_reference_into_the_label_and_refuses_the_rest(label
     assert labels.summary(pid).reference.total == 0
 
 
-def guess(class_id, level="likely", model=1):
-    return {"class": class_id, "score": 0.8, "level": level, "margin": 0.3, "model": model, "run": "j0001"}
-
-
-@pytest.fixture
-def boxes_project(projects, classes):
-    """A project with classification (A) and detection (Scratch, Void) and four images of 4 x 3 px."""
-    project = projects.create("Boxes", types=["classification", "detection"])
-    classes.add(project.id, "A")
-    classes.add(project.id, "Scratch", annotation_type="detection")
-    classes.add(project.id, "Void", annotation_type="detection")
-    return project.id, fake_images(projects, project.id, 4)
-
-
 def test_promoting_references_checks_the_type(labels, boxes_project):
     pid, ids = boxes_project
     with pytest.raises(TypeNotFound):
@@ -139,16 +103,6 @@ def test_a_changed_suggestion_of_an_image_kept_to_measure_is_not_given_back(labe
     with pytest.raises(SuggestionChanged) as raised:
         labels.review(pid, ids[0], 0, [ReviewOp("s1", "accept")], run="j0001")
     assert raised.value.params["suggestion"] is None and labels.get(pid, ids[0]).rev == 0
-
-
-@pytest.fixture
-def several(projects, classes):
-    """A project whose images can have several classes: Sky, Tree and Car."""
-    created = projects.create("Scenes", multi_label=True)
-    for name in ("Sky", "Tree", "Car"):
-        classes.add(created.id, name)
-    fake_images(projects, created.id, 3)
-    return created.id
 
 
 def test_an_imported_set_teaches_every_class_and_an_empty_one_is_none_of_these(labels, several):

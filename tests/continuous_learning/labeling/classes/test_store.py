@@ -6,6 +6,17 @@ from functools import partial
 
 import numpy as np
 import pytest
+from tests.continuous_learning.labeling.conftest import (
+    block_mask,
+    box,
+    box_answer,
+    fake_images,
+    guess,
+    image_id,
+    mask_files_of,
+    mask_guess,
+    suggest_for_review,
+)
 
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_labels import (
@@ -16,42 +27,19 @@ from continuous_learning.core.errors_labels import (
 )
 from continuous_learning.core.errors_ml import NoSuggestion, SuggestionChanged
 from continuous_learning.core.errors_projects import ClassNotFound, DamagedFile, ProjectNotFound, WriteFailed
-from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
-from continuous_learning.labeling.boxes.boxes import BoxInput
-from continuous_learning.labeling.classes import filters as labels_module
 from continuous_learning.labeling.classes import label_index as label_index_module
 from continuous_learning.labeling.classes import store as store_module
-from continuous_learning.labeling.classes.constants import (
-    HUMAN,
-)
 from continuous_learning.labeling.classes.label_index import SAVE_EVERY
 from continuous_learning.labeling.classes.records import LabelFile, LabelRecord
 from continuous_learning.labeling.classes.review import ReviewOp
 from continuous_learning.labeling.classes.summaries import ClassImport, ObjectImport, answer_of, is_image_id
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.mask_pixels import mask_name
-from continuous_learning.labeling.shapes.mask_review import MaskGuess
 from continuous_learning.labeling.shapes.shapes import MASK, ShapeInput
 from continuous_learning.projects.classes import Classes
-from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.projects import Projects
-
-
-def image_id(number):
-    return f"{number:016x}"
-
-
-def fake_images(projects, project_id, count):
-    """Write an ``images.json`` of ``count`` images without any file (a label needs only the index)."""
-    records = {
-        image_id(n): ImageRecord(image_id(n), f"{n}.jpg", (), ".jpg", "x", 10, 4, 3, "2026-01-01", "g")
-        for n in range(1, count + 1)
-    }
-    data = {"format_version": 1, "images": {key: item.to_json() for key, item in records.items()}}
-    write_json(projects.path_of(project_id) / "images.json", data)
-    return list(records)
 
 
 def test_an_image_never_labelled_reads_as_revision_zero(labels, pid, ids):
@@ -276,22 +264,6 @@ def stamp_like_the_cache(project_folder):
         os.utime(path, ns=(mtime, mtime))
 
 
-@pytest.fixture
-def with_detection(monkeypatch):
-    """Let ``detection`` take image classes, so the code of a second type runs."""
-    monkeypatch.setattr(labels_module, "IMAGE_CLASS_TYPES", frozenset({"classification", "detection"}))
-
-
-@pytest.fixture
-def two_types(projects, classes, labels, with_detection):
-    """A project with two types, two classes in each and four images."""
-    project = projects.create("Two", types=["classification", "detection"])
-    for name in ("A", "B"):
-        classes.add(project.id, name)
-        classes.add(project.id, name, annotation_type="detection")
-    return project.id, fake_images(projects, project.id, 4)
-
-
 def test_the_released_labels_read_as_the_classification_type(released_workspace, monkeypatch):
     folder = released_workspace / "projects" / "p0001"
     stamp_like_the_cache(folder)
@@ -383,10 +355,6 @@ def test_label_files_round_trip_and_bad_type_blocks_are_damaged(labels, pid, ids
             labels.get(pid, ids[0])
 
 
-def guess(class_id, level="likely", model=1):
-    return {"class": class_id, "score": 0.8, "level": level, "margin": 0.3, "model": model, "run": "j0001"}
-
-
 def test_many_guesses_are_stored_for_the_images_nobody_labelled(labels, pid, ids):
     taught = labels.set_class(pid, ids[0], "c001", 0)
     written = labels.suggest_many(
@@ -402,20 +370,6 @@ def test_many_guesses_are_stored_for_the_images_nobody_labelled(labels, pid, ids
     assert (entry.suggested, entry.level) == ("c002", "uncertain")
     assert labels.suggest_many(pid, [(ids[1], guess("c001"))]) == 1  # a new round replaces the guess
     assert labels.get(pid, ids[1]).suggestions[0]["class"] == "c001"
-
-
-@pytest.fixture
-def boxes_project(projects, classes):
-    """A project with classification (A) and detection (Scratch, Void) and four images of 4 x 3 px."""
-    project = projects.create("Boxes", types=["classification", "detection"])
-    classes.add(project.id, "A")
-    classes.add(project.id, "Scratch", annotation_type="detection")
-    classes.add(project.id, "Void", annotation_type="detection")
-    return project.id, fake_images(projects, project.id, 4)
-
-
-def box(class_id, bbox, box_id=None, source=HUMAN):
-    return BoxInput(box_id, class_id, bbox, source)
 
 
 def test_imported_boxes_are_human_via_import_and_leave_the_class_alone(labels, boxes_project):
@@ -437,10 +391,6 @@ def test_imported_boxes_are_human_via_import_and_leave_the_class_alone(labels, b
         )
     )
     assert again.outcome == "same" and labels.get(pid, ids[0], annotation_type="detection").rev == 1
-
-
-def box_answer(*boxes, model=2, run="j9"):
-    return {"boxes": [dict(item) for item in boxes], "model": model, "run": run}
 
 
 LIKELY_BOX = {"class": "c002", "bbox": [0.1, 0.1, 0.5, 0.5], "score": 0.9, "level": "likely"}
@@ -475,36 +425,7 @@ def test_a_check_flags_only_the_images_marked_as_having_no_object_and_keeps_thei
     assert labels.get(pid, ids[0], annotation_type="detection").suggestions == ()  # nothing found any more
 
 
-@pytest.fixture
-def shapes_project(projects, classes):
-    """A project with classification (A) and segmentation (Cell, Dust, Stain, Rust), 40 x 30 px."""
-    project = projects.create("Masks", types=["classification", SEGMENTATION])
-    classes.add(project.id, "A")
-    classes.add(project.id, "Cell", annotation_type=SEGMENTATION)
-    classes.add(project.id, "Dust", annotation_type=SEGMENTATION)
-    classes.add(project.id, "Stain", annotation_type=SEGMENTATION)
-    classes.add(project.id, "Rust", annotation_type=SEGMENTATION)
-    records = {
-        image_id(n): ImageRecord(image_id(n), f"{n}.png", (), ".png", "x", 10, 40, 30, "2026-01-01", "g")
-        for n in range(1, 5)
-    }
-    data = {"format_version": 1, "images": {key: item.to_json() for key, item in records.items()}}
-    write_json(projects.path_of(project.id) / "images.json", data)
-    return project.id, list(records)
-
-
 SEGMENTATION = "segmentation"
-
-
-def block_mask(top, left, bottom, right):
-    pixels = np.zeros((30, 40), dtype=bool)
-    pixels[top:bottom, left:right] = True
-    return pixels
-
-
-def mask_files_of(labels, pid, iid):
-    folder = labels.projects.path_of(pid) / "masks" / iid
-    return sorted(item.name for item in folder.iterdir()) if folder.is_dir() else []
 
 
 def test_a_removed_image_takes_its_masks(labels, shapes_project):
@@ -552,27 +473,6 @@ def test_imported_shapes_kept_to_measure_stay_hidden_then_promote_and_reserve(la
     assert (
         labels.promote_reference(pid, [ids[2]], annotation_type=SEGMENTATION).failed[0].code == "no_reference"
     )
-
-
-def mask_guess(class_id, mask, score=0.5, level="uncertain"):
-    return MaskGuess(class_id, mask, score, level)
-
-
-def two_part_region():
-    pixels = block_mask(0, 0, 6, 6)
-    pixels |= block_mask(20, 20, 26, 36)
-    return pixels
-
-
-def suggest_for_review(labels, pid, iid, kind="mask", run="j1"):
-    guesses = [
-        mask_guess("c002", block_mask(0, 0, 10, 10), 0.9, "likely"),
-        mask_guess("c003", block_mask(15, 15, 25, 35), 0.4, "uncertain"),
-    ]
-    if kind == "region":
-        guesses = [mask_guess("c002", two_part_region(), 0.8, "likely")]
-    labels.suggest_masks_many(pid, [(iid, guesses, 2, run)], kind=kind, annotation_type=SEGMENTATION)
-    return labels.get(pid, iid, annotation_type=SEGMENTATION)
 
 
 def test_a_correction_changes_the_class_or_the_pixels_and_follows_the_rules(labels, shapes_project):

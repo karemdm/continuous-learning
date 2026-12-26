@@ -3,6 +3,7 @@
 import json
 
 import pytest
+from tests.continuous_learning.labeling.conftest import box, image_id
 
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_labels import (
@@ -12,44 +13,11 @@ from continuous_learning.core.errors_labels import (
     InvalidProvenance,
 )
 from continuous_learning.core.errors_projects import ClassNotFound, TypeNotAvailable, TypeNotFound
-from continuous_learning.core.storage import write_json
-from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes import store as store_module
 from continuous_learning.labeling.classes.constants import (
     ACCEPTED_BATCH,
-    HUMAN,
 )
 from continuous_learning.labeling.classes.summaries import ObjectImport, answer_of
-from continuous_learning.projects.image_records import ImageRecord
-
-
-def image_id(number):
-    return f"{number:016x}"
-
-
-def fake_images(projects, project_id, count):
-    """Write an ``images.json`` of ``count`` images without any file (a label needs only the index)."""
-    records = {
-        image_id(n): ImageRecord(image_id(n), f"{n}.jpg", (), ".jpg", "x", 10, 4, 3, "2026-01-01", "g")
-        for n in range(1, count + 1)
-    }
-    data = {"format_version": 1, "images": {key: item.to_json() for key, item in records.items()}}
-    write_json(projects.path_of(project_id) / "images.json", data)
-    return list(records)
-
-
-@pytest.fixture
-def boxes_project(projects, classes):
-    """A project with classification (A) and detection (Scratch, Void) and four images of 4 x 3 px."""
-    project = projects.create("Boxes", types=["classification", "detection"])
-    classes.add(project.id, "A")
-    classes.add(project.id, "Scratch", annotation_type="detection")
-    classes.add(project.id, "Void", annotation_type="detection")
-    return project.id, fake_images(projects, project.id, 4)
-
-
-def box(class_id, bbox, box_id=None, source=HUMAN):
-    return BoxInput(box_id, class_id, bbox, source)
 
 
 def test_complete_and_absent_are_stored_in_the_block_and_counted(labels, boxes_project):
@@ -369,8 +337,8 @@ def test_reserving_a_box_image_keeps_its_boxes_and_the_complete_mark_as_the_refe
 
 def test_reserving_a_share_of_boxes_draws_for_the_rarest_class(labels, boxes_project):
     pid, ids = boxes_project
-    for image_id in ids:
-        labels.set_boxes(pid, image_id, [box("c002", [0.1, 0.1, 0.5, 0.5])], 0, complete=True)
+    for iid in ids:
+        labels.set_boxes(pid, iid, [box("c002", [0.1, 0.1, 0.5, 0.5])], 0, complete=True)
     labels.set_boxes(
         pid, ids[0], [box("c002", [0.1, 0.1, 0.5, 0.5]), box("c003", [0.5, 0.5, 0.4, 0.4])], 1, complete=True
     )

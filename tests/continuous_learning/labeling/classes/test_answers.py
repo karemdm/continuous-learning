@@ -1,53 +1,25 @@
 """Tests of labeling.classes.answers."""
 
-import numpy as np
 import pytest
+from tests.continuous_learning.labeling.conftest import (
+    block_mask,
+    box,
+    box_answer,
+    fake_images,
+    guess,
+    mask_files_of,
+    mask_guess,
+    suggest_for_review,
+)
 
 from continuous_learning.core.errors_labels import InvalidRequest, LabelConflict
 from continuous_learning.core.errors_ml import NoSuggestion, NothingToUndo, SuggestionChanged
 from continuous_learning.core.errors_projects import ClassNotFound, TypeNotFound
-from continuous_learning.core.storage import write_json
-from continuous_learning.labeling.boxes.boxes import BoxInput
-from continuous_learning.labeling.classes.constants import ACCEPTED_BATCH, CONFIRMED, CORRECTED, HUMAN
+from continuous_learning.labeling.classes.constants import ACCEPTED_BATCH, CONFIRMED, CORRECTED
 from continuous_learning.labeling.classes.review import ReviewOp
 from continuous_learning.labeling.classes.summaries import ObjectImport, answer_of
 from continuous_learning.labeling.shapes.geometry import polygon_to_mask
-from continuous_learning.labeling.shapes.mask_review import MaskGuess
 from continuous_learning.labeling.shapes.shapes import POLYGON, ShapeInput, polygon_of
-from continuous_learning.projects.image_records import ImageRecord
-
-
-def image_id(number):
-    return f"{number:016x}"
-
-
-def fake_images(projects, project_id, count):
-    """Write an ``images.json`` of ``count`` images without any file (a label needs only the index)."""
-    records = {
-        image_id(n): ImageRecord(image_id(n), f"{n}.jpg", (), ".jpg", "x", 10, 4, 3, "2026-01-01", "g")
-        for n in range(1, count + 1)
-    }
-    data = {"format_version": 1, "images": {key: item.to_json() for key, item in records.items()}}
-    write_json(projects.path_of(project_id) / "images.json", data)
-    return list(records)
-
-
-def guess(class_id, level="likely", model=1):
-    return {"class": class_id, "score": 0.8, "level": level, "margin": 0.3, "model": model, "run": "j0001"}
-
-
-@pytest.fixture
-def boxes_project(projects, classes):
-    """A project with classification (A) and detection (Scratch, Void) and four images of 4 x 3 px."""
-    project = projects.create("Boxes", types=["classification", "detection"])
-    classes.add(project.id, "A")
-    classes.add(project.id, "Scratch", annotation_type="detection")
-    classes.add(project.id, "Void", annotation_type="detection")
-    return project.id, fake_images(projects, project.id, 4)
-
-
-def box(class_id, bbox, box_id=None, source=HUMAN):
-    return BoxInput(box_id, class_id, bbox, source)
 
 
 def test_an_answer_to_a_suggestion_a_newer_run_replaced_writes_nothing(labels, pid, ids):
@@ -248,10 +220,6 @@ def test_undo_makes_the_image_pending_again(labels, pid, ids):
         labels.undo_review(pid, ids[0], 0)
 
 
-def box_answer(*boxes, model=2, run="j9"):
-    return {"boxes": [dict(item) for item in boxes], "model": model, "run": run}
-
-
 LIKELY_BOX = {"class": "c002", "bbox": [0.1, 0.1, 0.5, 0.5], "score": 0.9, "level": "likely"}
 
 UNSURE_BOX = {"class": "c003", "bbox": [0.5, 0.5, 0.4, 0.4], "score": 0.4, "level": "uncertain"}
@@ -343,57 +311,7 @@ def test_the_origins_of_one_by_one_answers_are_listed_and_batch_accepts_and_boxe
     ]
 
 
-@pytest.fixture
-def shapes_project(projects, classes):
-    """A project with classification (A) and segmentation (Cell, Dust, Stain, Rust), 40 x 30 px."""
-    project = projects.create("Masks", types=["classification", SEGMENTATION])
-    classes.add(project.id, "A")
-    classes.add(project.id, "Cell", annotation_type=SEGMENTATION)
-    classes.add(project.id, "Dust", annotation_type=SEGMENTATION)
-    classes.add(project.id, "Stain", annotation_type=SEGMENTATION)
-    classes.add(project.id, "Rust", annotation_type=SEGMENTATION)
-    records = {
-        image_id(n): ImageRecord(image_id(n), f"{n}.png", (), ".png", "x", 10, 40, 30, "2026-01-01", "g")
-        for n in range(1, 5)
-    }
-    data = {"format_version": 1, "images": {key: item.to_json() for key, item in records.items()}}
-    write_json(projects.path_of(project.id) / "images.json", data)
-    return project.id, list(records)
-
-
 SEGMENTATION = "segmentation"
-
-
-def block_mask(top, left, bottom, right):
-    pixels = np.zeros((30, 40), dtype=bool)
-    pixels[top:bottom, left:right] = True
-    return pixels
-
-
-def mask_files_of(labels, pid, iid):
-    folder = labels.projects.path_of(pid) / "masks" / iid
-    return sorted(item.name for item in folder.iterdir()) if folder.is_dir() else []
-
-
-def mask_guess(class_id, mask, score=0.5, level="uncertain"):
-    return MaskGuess(class_id, mask, score, level)
-
-
-def two_part_region():
-    pixels = block_mask(0, 0, 6, 6)
-    pixels |= block_mask(20, 20, 26, 36)
-    return pixels
-
-
-def suggest_for_review(labels, pid, iid, kind="mask", run="j1"):
-    guesses = [
-        mask_guess("c002", block_mask(0, 0, 10, 10), 0.9, "likely"),
-        mask_guess("c003", block_mask(15, 15, 25, 35), 0.4, "uncertain"),
-    ]
-    if kind == "region":
-        guesses = [mask_guess("c002", two_part_region(), 0.8, "likely")]
-    labels.suggest_masks_many(pid, [(iid, guesses, 2, run)], kind=kind, annotation_type=SEGMENTATION)
-    return labels.get(pid, iid, annotation_type=SEGMENTATION)
 
 
 def test_accepting_a_suggested_mask_adds_a_confirmed_object_with_its_origin(labels, shapes_project):
