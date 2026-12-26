@@ -100,7 +100,7 @@
   "error.box_file_unsafe": "This file uses a feature that is not allowed for safety. Export it again from the annotation tool.",
   "error.box_file_unsupported": "The file is not a file of boxes this app reads (CVAT for images, COCO or YOLO).",
   "error.shapes_not_found": "No YOLO-seg labels found for the images of the chosen folder. Choose the dataset folder that holds images and labels, or the labels folder with the images folder.",
-  "error.box_format_unknown": "Cannot tell the format of the source: choose COCO (.json), CVAT XML (.xml) or YOLO (a folder).",
+  "error.box_format_unknown": "Cannot tell the format of the source: choose COCO (.json), CVAT XML (.xml) or, for a folder, YOLO, Pascal VOC, LabelMe or masks.",
   "error.box_import_empty": "Nothing to import: no image of this {format} source was found ({orphans} {orphans:label file|label files} without an image, {missing} {missing:image|images} listed but not found). The images must be next to the annotation file or in the folder of the images; for YOLO, images/ and labels/ side by side, each .txt next to its image, or the folder of the labels with the folder of the images.",
   "error.csv_too_few_columns": "The CSV needs at least two columns, one with the file and one with the class. The file has {count}: {columns}.",
   "error.column_missing": "The column “{column}” is not in the header of the CSV. The columns in the file: {columns}.",
