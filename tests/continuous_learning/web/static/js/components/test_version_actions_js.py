@@ -77,6 +77,30 @@ def test_a_version_becomes_current_only_after_the_person_confirmed():
     assert shown[4].endswith(ENGLISH["ui.models.current.done_none"].replace("{model}", "2"))
 
 
+@needs_node
+def test_a_version_with_no_suggestion_to_write_says_so_before_and_after():
+    # every image nobody labeled is kept to measure: the job runs but no suggestion shows
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        routes["/current"] = [200, { job: { id: "j9", state: "queued" } }];
+        routes["/api/jobs/j9"] = [200, { id: "j9", state: "done" }];
+        const none = { suggested: { n: 0, likely: 0, uncertain: 0, dont_know: 0 } };
+        const some = { suggested: { n: 3, likely: 1, uncertain: 1, dont_know: 1 } };
+        const answer = mod.confirmMakeCurrent({ number: 2, current: null, answers: mod.writesSuggestions(none) });
+        const facts = document.querySelector("dialog").textContent;
+        document.querySelector("dialog .dialog-foot .btn-primary").click();
+        await answer;
+        await mod.makeCurrent(ctx, 2, false);
+        return [mod.writesSuggestions(none), mod.writesSuggestions(some), mod.writesSuggestions(undefined), facts, toastOf()[1]];
+        """,
+    )
+    assert shown[:3] == [False, True, False]
+    assert ENGLISH["ui.models.current.writes_none"] in shown[3]
+    assert shown[4].endswith(ENGLISH["ui.models.current.done_none"].replace("{model}", "2"))
+
+
 def test_no_other_script_makes_a_version_current():
     # a search of every script: no runtime equivalent in Node
     js = STATIC_DIR / "js"

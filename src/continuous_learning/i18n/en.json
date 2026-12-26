@@ -2198,7 +2198,7 @@
   "ui.models.current.from": "The suggestions of m{model} will be replaced.",
   "ui.models.current.from_none": "No version is current now: the newest learning by examples writes the suggestions.",
   "ui.models.current.writes": "The answers it kept for the images nobody labeled are written as suggestions.",
-  "ui.models.current.writes_none": "It kept no answers, so no suggestion is written now.",
+  "ui.models.current.writes_none": "It has no suggestion for an image waiting for a label, so none is written now.",
   "ui.models.current.labels": "Your labels are never changed.",
   "ui.models.current.confirm": "Make m{model} current",
   "ui.models.current.done": "m{model} is now the current version and its suggestions are written.",

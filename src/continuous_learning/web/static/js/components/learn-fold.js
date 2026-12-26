@@ -13,7 +13,7 @@ import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { measureStatus } from "../shell/measure.js";
 import { headName } from "./learn-texts.js";
-import { confirmMakeCurrent, makeCurrent } from "./version-actions.js";
+import { confirmMakeCurrent, makeCurrent, writesSuggestions } from "./version-actions.js";
 import { referenceCell, versionName } from "./version-card.js";
 
 /**
@@ -104,9 +104,10 @@ function openPicker(s) {
  */
 async function choose(s, number) {
   const card = s.info.models.find((item) => item.number === number);
-  const confirmed = await confirmMakeCurrent({ number, current: s.info.current ?? null, answers: card?.suggested !== undefined });
+  const writes = writesSuggestions(card);
+  const confirmed = await confirmMakeCurrent({ number, current: s.info.current ?? null, answers: writes });
   if (confirmed) {
-    await makeCurrent({ base: s.base, signal: s.signal, reload: s.onChanged }, number);
+    await makeCurrent({ base: s.base, signal: s.signal, reload: s.onChanged }, number, writes);
   }
 }
 
