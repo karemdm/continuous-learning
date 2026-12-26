@@ -1,0 +1,1 @@
+- Diverse picks no longer offers a count and Pick before the embeddings exist; it says to make them first, like the other checks that need them.
