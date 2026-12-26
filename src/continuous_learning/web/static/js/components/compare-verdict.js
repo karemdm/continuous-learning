@@ -63,7 +63,8 @@ function className(names, id) {
 }
 
 /**
- * Draw the verdict strip: icon, word and, for boxes, why a verdict was held back.
+ * Draw the verdict strip: icon, word and, for boxes, why a verdict was held back. It is the status a screen reader
+ * reads when a comparison comes in (the tiles and the tables below are read on demand).
  * @param {Object} result - the comparison.
  * @returns {HTMLElement} the strip.
  */
@@ -75,7 +76,7 @@ function verdictStrip(result) {
     const found = result.difference?.low > 0 ? result.discordant.b_only : result.discordant.a_only;
     words.push(el("span", { class: "compare-strip-note", text: t(result.primary === "macro_f1" ? "ui.models.compare.blocked_images" : (MEASURES[result.primary] ?? MEASURES.map50).blocked, { found: formatNumber(found), floor: formatNumber(result.discordant.floor) }) }));
   }
-  return el("div", { class: `compare-strip ${look.tone}`.trim(), "data-verdict": result.verdict }, icon(look.icon), el("div", { class: "compare-strip-text" }, ...words));
+  return el("div", { class: `compare-strip ${look.tone}`.trim(), role: "status", "data-verdict": result.verdict }, icon(look.icon), el("div", { class: "compare-strip-text" }, ...words));
 }
 
 /**
@@ -136,7 +137,7 @@ function leftOutLine(result) {
 function drawNoVerdict(result, help, table) {
   table.open = true;
   const text = t(help, { a: `m${result.a.model}`, b: `m${result.b.model}`, floor: result.floor });
-  return el("div", { class: "compare-result", role: "status" }, verdictStrip(result), el("p", { class: "compare-help" }, text, " ", reserveLink()), table);
+  return el("div", { class: "compare-result" }, verdictStrip(result), el("p", { class: "compare-help" }, text, " ", reserveLink()), table);
 }
 
 /**
@@ -169,7 +170,7 @@ function drawClassVerdict(result, families, cards, classes) {
     return drawNoVerdict(result, VERDICT_HELP.not_enough_data, table);
   }
   const multi = result.multi_label ? el("p", { class: "muted", text: t("ui.models.compare.multi_note") }) : null;
-  return el("div", { class: "compare-result", role: "status" }, verdictStrip(result), ...lines, tiles, el("p", { class: "muted", text: t("ui.models.compare.n_note") }), multi, similarLine(result), el("p", { class: "muted", text: t("ui.models.compare.never") }), table);
+  return el("div", { class: "compare-result" }, verdictStrip(result), ...lines, tiles, el("p", { class: "muted", text: t("ui.models.compare.n_note") }), multi, similarLine(result), el("p", { class: "muted", text: t("ui.models.compare.never") }), table);
 }
 
 /**
@@ -216,7 +217,7 @@ function drawAnomalyVerdict(result, families, cards) {
   if (result.verdict === "not_enough_data") {
     return drawNoVerdict(result, help, table);
   }
-  return el("div", { class: "compare-result", role: "status" }, verdictStrip(result), ...lines, tiles, el("p", { class: "muted", text: t("ui.models.compare.n_note") }), similarLine(result), el("p", { class: "muted", text: t("ui.models.compare.never") }), table);
+  return el("div", { class: "compare-result" }, verdictStrip(result), ...lines, tiles, el("p", { class: "muted", text: t("ui.models.compare.n_note") }), similarLine(result), el("p", { class: "muted", text: t("ui.models.compare.never") }), table);
 }
 
 /**
@@ -414,7 +415,7 @@ function drawBoxVerdict(result, families, cards, classes, projectId) {
   parts.push(similarLine(result), leftOutLine(result));
   parts.push(el("p", { class: "muted compare-line", text: t("ui.models.compare.never") }));
   parts.push(boxClassTable(result, names, scale));
-  return el("div", { class: "compare-result compare-boxes", role: "status" }, ...parts);
+  return el("div", { class: "compare-result compare-boxes" }, ...parts);
 }
 
 /**
