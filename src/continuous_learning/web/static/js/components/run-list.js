@@ -21,7 +21,7 @@ import { icon } from "../shell/icons.js";
 import { suggestionsLine } from "../shell/measure.js";
 import { examplesCell, isMeasured, measureCell, measureNote, measureNoteKey, measureTd, primaryOf, runName, runReason } from "./run-cells.js";
 import { drawCurves, metricOf } from "./run-chart.js";
-import { boxProgress, boxSteps, isBoxRun, paramRows, restartedNote, splitNote, stateBadge, tile, warningNotes } from "./run-detail.js";
+import { boxProgress, boxSteps, isBoxRun, paramRows, ranFor, restartedNote, splitNote, stateBadge, tile, warningNotes } from "./run-detail.js";
 import { examplesList } from "./example-chips.js";
 import { clearDeletedButton, versionGone } from "./run-clear.js";
 
@@ -228,6 +228,9 @@ function splitText(run, family) {
  */
 function factRows(run, card, family) {
   const rows = [[t("ui.models.runs.col_origin"), originText(run)]];
+  if (ranFor(run)) {
+    rows.push([t("ui.models.run.duration"), ranFor(run)]);
+  }
   if (card?.head?.head) {
     rows.push([t("ui.models.card.head"), headName(card)]);
   }

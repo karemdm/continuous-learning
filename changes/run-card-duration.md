@@ -1,0 +1,1 @@
+- A run that ended says in its card, in Train and in Runs, how long it ran, as the Activity list does.

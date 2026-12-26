@@ -1945,6 +1945,7 @@
   "ui.models.run.split": "{train} {train:ensina|ensinam} o modelo, {validation} {validation:é exemplo|são exemplos} de conferência",
   "ui.models.run.split_why": "Os exemplos de conferência ficam separados enquanto o modelo treina: a cada epoch ele é testado neles e a melhor epoch é guardada. Eles não são as imagens reservadas para medir: essas nunca são usadas enquanto ele treina.",
   "ui.models.run.started": "Início",
+  "ui.models.run.duration": "Duração",
   "ui.models.run.version": "Versão gerada",
   "ui.models.run.open_version": "Abrir a versão m{model}",
   "ui.models.run.params": "Parâmetros usados",

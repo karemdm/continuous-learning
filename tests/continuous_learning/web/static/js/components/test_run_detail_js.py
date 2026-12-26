@@ -38,6 +38,23 @@ const count = (card, selector) => card.querySelectorAll(selector).length;
 
 
 @needs_node
+def test_a_run_that_ended_says_how_long_it_ran_in_both_card_shapes():
+    shown = dom_run(
+        MODULE,
+        DRAW
+        + """
+        const times = { started: "2026-01-01T10:00:00+00:00", finished: "2026-01-01T10:12:00+00:00" };
+        const facts = (found) => draw(found).querySelector(".facts").textContent;
+        const shapes = [{}, { type: "detection", step: "finding" }];
+        return shapes.map((extra) => [facts(run({ ...extra, ...times })), facts(run({ ...extra, ...times, state: "running" })), facts(run(extra))]);
+        """,
+    )
+    for ended, running, unknown in shown:
+        assert "ui.models.run.duration12 min" in ended
+        assert "ui.models.run.duration" not in running + unknown
+
+
+@needs_node
 def test_a_run_log_names_a_deleted_version_instead_of_linking_it():
     shown = dom_run(
         MODULE,
