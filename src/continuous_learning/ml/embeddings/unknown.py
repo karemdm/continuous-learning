@@ -116,7 +116,7 @@ def cluster_id(members: Iterable[str]) -> str:
     Returns:
         Ten hex digits.
     """
-    return hashlib.sha1("\n".join(sorted(members)).encode()).hexdigest()[:10]  # noqa: S324 - a name, not a secret
+    return hashlib.sha1("\n".join(sorted(members)).encode()).hexdigest()[:10]  # a name, not a secret
 
 
 def batch_shares(batches: Sequence[str], unknown: Sequence[bool]) -> list[JsonObject]:

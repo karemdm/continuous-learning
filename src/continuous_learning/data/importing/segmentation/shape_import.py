@@ -185,13 +185,12 @@ def _label_batch(
     return answers
 
 
-def _objects_of(plan: ShapePlan, item: ShapeItem, record: ImageRecord, tally: ShapeTally) -> Objects | None:
+def _objects_of(item: ShapeItem, record: ImageRecord, tally: ShapeTally) -> Objects | None:
     """Build the objects of one image of the import, counting the shapes refused.
 
     A listed shape refused here leaves the image without its ``complete`` mark (the preview says so).
 
     Args:
-        plan: the plan.
         item: the image as planned; its mark is changed here.
         record: the image.
         tally: what is counted.
@@ -252,7 +251,7 @@ def _label_all(
         context.progress(start, len(items), "labels", LABELS)
         built: list[tuple[ShapeItem, Objects]] = []
         for item in items[start : start + BULK_CHUNK]:
-            objects = _objects_of(plan, item, records[item.image_id], tally)
+            objects = _objects_of(item, records[item.image_id], tally)
             if objects is not None:
                 built.append((item, objects))
         wanted = [
