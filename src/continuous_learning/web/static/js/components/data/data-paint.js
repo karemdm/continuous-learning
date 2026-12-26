@@ -204,7 +204,7 @@ function paintContext(s, importing, shown) {
   const ready = !importing && s.settled && s.tasksKnown;
   const project = s.q("#data-project");
   project.title = ready && references > 0 ? t("ui.labeled.report.reference_hint") : "";
-  if (!ready) {
+  if (!ready || s.projectImages === 0) {  // an empty project: the empty state below says it, with no line of zeros
     project.textContent = importing ? t("ui.data.context.importing") : "";
     return;
   }
