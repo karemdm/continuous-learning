@@ -2615,6 +2615,7 @@
   "ui.activity.versions.auto_off": "Learn again on its own switched off",
   "ui.activity.versions.none": "No version yet.",
   "ui.activity.versions.unreadable": "The history of the versions could not be read.",
+  "ui.activity.page.none": "No jobs yet.",
   "ui.activity.none_here": "No job here.",
   "ui.activity.cancel": "Cancel",
   "ui.activity.cancelling": "Canceling…",

@@ -84,6 +84,17 @@ def test_the_choice_is_read_from_and_written_to_the_address_and_asks_the_jobs_of
 
 
 @needs_node
+def test_an_empty_list_says_what_is_empty():
+    expression = """[{ show: "all", project: "" }, { show: "active", project: "" }, { show: "done", project: "" }, { show: "all", project: "p0001" }].map(emptyText)"""
+    assert node_json(MODULE, "emptyText", expression) == [
+        "ui.activity.page.none",
+        "ui.activity.none",
+        "ui.activity.none_here",
+        "ui.activity.none_here",
+    ]
+
+
+@needs_node
 def test_the_page_lists_the_jobs_a_page_at_a_time_and_the_filters_go_back_to_the_first_page():
     shown = dom_run(
         MODULE,

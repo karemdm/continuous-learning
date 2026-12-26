@@ -158,8 +158,19 @@ async function drawJobs(s, quiet) {
     return;
   }
   s.list.replaceChildren(...answer.jobs.map((job) => (ACTIVE.includes(job.state) ? liveRow(job, () => drawJobs(s, true)) : jobRow(job))));
-  if (answer.jobs.length === 0) showMessage(s, s.choice.show === "all" && !s.choice.project ? "ui.activity.none" : "ui.activity.none_here");
+  if (answer.jobs.length === 0) showMessage(s, emptyText(s.choice));
   drawPager(s, answer.jobs.length, answer.total ?? answer.jobs.length);
+}
+
+/**
+ * The text of an empty list: All of every project has no job yet, Running and queued has nothing running.
+ * @param {{show: string, project: string}} choice - the chip and the project.
+ * @returns {string} the key of the text.
+ */
+export function emptyText(choice) {
+  if (choice.project) return "ui.activity.none_here";
+  if (choice.show === "all") return "ui.activity.page.none";
+  return choice.show === "active" ? "ui.activity.none" : "ui.activity.none_here";
 }
 
 /**

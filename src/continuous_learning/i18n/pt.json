@@ -2615,6 +2615,7 @@
   "ui.activity.versions.auto_off": "Aprender de novo sozinho desligado",
   "ui.activity.versions.none": "Nenhuma versão ainda.",
   "ui.activity.versions.unreadable": "Não foi possível ler o histórico das versões.",
+  "ui.activity.page.none": "Nenhum job ainda.",
   "ui.activity.none_here": "Nenhum job aqui.",
   "ui.activity.cancel": "Cancelar",
   "ui.activity.cancelling": "Cancelando…",
