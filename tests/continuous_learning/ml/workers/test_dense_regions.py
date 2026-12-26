@@ -280,8 +280,8 @@ def test_a_prediction_that_resumes_opens_only_the_images_without_a_whole_file(tm
     again = worker.Family(
         spec(tmp_path / "two", weights=str(tmp_path / "one" / "out" / "weights" / "head.npz"), predict=items)
     )
-    opened, open_image = [], again.open_image
-    monkeypatch.setattr(again, "open_image", partial(record_open, opened, open_image))
+    opened, open_image = [], worker._region_files.open_image
+    monkeypatch.setattr(worker._region_files, "open_image", partial(record_open, opened, open_image))
     assert again.predict(Session("j1", io.StringIO()))["predicted"] == len(items)
     assert opened == ["i1", "i2"] and (regions / "i0.npz").stat().st_mtime == OLD
     for item in items:

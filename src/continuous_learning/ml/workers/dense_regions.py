@@ -46,11 +46,12 @@ import _common
 import _dense_head
 import _embedding
 import _mask_view
+import _region_files
 import numpy as np
 import timm
 import torch
 from _common import ONNX_OPSET, ONNX_TOLERANCE
-from PIL import Image, UnidentifiedImageError
+from PIL import Image
 
 DEFAULT_RESOLUTION = 448
 DEFAULT_MODEL = "vit_small_patch14_dinov2.lvd142m"
@@ -267,26 +268,6 @@ class Family:
             os.replace(partial, target)
         return tokens
 
-    def open_image(self, item: dict[str, Any], session: Any, warn: bool = True) -> Image.Image | None:
-        """Decode one image, with a ``bad_image`` warning when it cannot be read.
-
-        Args:
-            item: ``{id, path}`` or a line of the dataset view (``image_id``, ``path``).
-            session: the protocol session.
-            warn: give the warning (False for an image that was already reported).
-
-        Returns:
-            The RGB image, or None.
-        """
-        image_id = str(item.get("id") or item.get("image_id"))
-        try:
-            image: Image.Image = _embedding.decode(str(item["path"]))
-            return image
-        except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError) as error:
-            if warn:
-                session.warning("bad_image", f"cannot read {image_id}: {error}", {"image": image_id})
-            return None
-
     def training_patches(
         self, lines: list[dict[str, Any]], session: Any
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -307,7 +288,7 @@ class Family:
         for number, line in enumerate(lines):
             if session.cancelled():
                 break
-            image = self.open_image(line, session)
+            image = _region_files.open_image(line, session)
             if image is None:
                 continue
             grid = self.tokens_of(str(line["image_id"]), image)
@@ -422,7 +403,7 @@ class Family:
                 break
             line = lines[number]
             image_id = str(line["image_id"])
-            image = None if image_id in kept else self.open_image(line, session, warn=False)
+            image = None if image_id in kept else _region_files.open_image(line, session, warn=False)
             head = None if image is None else left_out(number)
             if image is not None and head is not None:
                 _common.save_npz(
@@ -563,26 +544,14 @@ class Family:
             ``{predicted, skipped}``: how many images got a file (those an earlier attempt finished
             included), and the ids of the unreadable ones.
         """
-        target = self.out_dir / name
-        kept = _common.kept_outputs(target, [str(item["id"]) for item in items])
-        skipped: list[str] = []
-        predicted = 0
-        for number, item in enumerate(items):
-            if session.cancelled():
-                break
-            if str(item["id"]) not in kept:
-                image = self.open_image(item, session)
-                if image is None:
-                    skipped.append(str(item["id"]))
-                    continue
-                _common.save_npz(
-                    target / f"{item['id']}.npz",
-                    classes=np.array(self.classes, dtype="U32"),
-                    probs=self.image_probs(head, str(item["id"]), image),
-                )
-            predicted += 1
-            session.progress("predict", number + 1, len(items))
-        return {"predicted": predicted, "skipped": skipped}
+        result: dict[str, Any] = _region_files.predict_folder(
+            self.out_dir / name,
+            self.classes,
+            items,
+            session,
+            lambda item, image: self.image_probs(head, str(item["id"]), image),
+        )
+        return result
 
     def self_check(self, session: Any) -> dict[str, Any]:
         """Check the contract on random inputs: grid shape, probability range and determinism.

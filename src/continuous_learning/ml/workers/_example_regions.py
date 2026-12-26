@@ -26,11 +26,11 @@ from pathlib import Path
 from typing import Any
 
 import _common
-import _embedding
 import _mask_view
+import _region_files
 import _shots
 import numpy as np
-from PIL import Image, UnidentifiedImageError
+from PIL import Image
 
 PROMPTS_FILE = "weights/prompts.npz"
 REGIONS = "regions"
@@ -134,26 +134,6 @@ class Family:
         """
         return np.asarray(image.resize((self.SIDE, self.SIDE), self.RESAMPLE), dtype=np.uint8)
 
-    def open_image(self, item: dict[str, Any], session: Any, warn: bool = True) -> Image.Image | None:
-        """Decode one image, with a ``bad_image`` warning when it cannot be read.
-
-        Args:
-            item: ``{id, path}`` or a line of the dataset view (``image_id``, ``path``).
-            session: the protocol session.
-            warn: give the warning (False for an image that was already reported).
-
-        Returns:
-            The RGB image, or None.
-        """
-        image_id = str(item.get("id") or item.get("image_id"))
-        try:
-            image: Image.Image = _embedding.decode(str(item["path"]))
-            return image
-        except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError) as error:
-            if warn:
-                session.warning("bad_image", f"cannot read {image_id}: {error}", {"image": image_id})
-            return None
-
     def candidates(self, lines: list[dict[str, Any]], session: Any) -> Candidates:
         """Read the support images that can be a prompt of each class.
 
@@ -169,7 +149,7 @@ class Family:
         for number, line in enumerate(lines):
             if session.cancelled():
                 break
-            image = self.open_image(line, session)
+            image = _region_files.open_image(line, session)
             if image is None:
                 continue
             labels = _mask_view.class_map(line, self.classes, image.size)
@@ -222,7 +202,7 @@ class Family:
             if session.cancelled():
                 break
             image_id = str(line["image_id"])
-            image = None if image_id in kept else self.open_image(line, session, warn=False)
+            image = None if image_id in kept else _region_files.open_image(line, session, warn=False)
             if image is not None:
                 _common.save_npz(
                     target / f"{image_id}.npz",
@@ -333,26 +313,14 @@ class Family:
             ``{predicted, skipped}``: how many images got a file (those an earlier attempt finished
             included), and the ids of the unreadable ones.
         """
-        target = self.out_dir / name
-        kept = _common.kept_outputs(target, [str(item["id"]) for item in items])
-        skipped: list[str] = []
-        predicted = 0
-        for number, item in enumerate(items):
-            if session.cancelled():
-                break
-            if str(item["id"]) not in kept:
-                image = self.open_image(item, session)
-                if image is None:
-                    skipped.append(str(item["id"]))
-                    continue
-                _common.save_npz(
-                    target / f"{item['id']}.npz",
-                    classes=np.array(self.classes, dtype="U32"),
-                    probs=self.image_probs(prompts, image),
-                )
-            predicted += 1
-            session.progress("predict", number + 1, len(items))
-        return {"predicted": predicted, "skipped": skipped}
+        result: dict[str, Any] = _region_files.predict_folder(
+            self.out_dir / name,
+            self.classes,
+            items,
+            session,
+            lambda _item, image: self.image_probs(prompts, image),
+        )
+        return result
 
     def self_check(self, session: Any) -> dict[str, Any]:
         """Check the contract on random inputs: shape, probability range and determinism.
