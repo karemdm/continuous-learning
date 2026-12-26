@@ -12,6 +12,10 @@ from continuous_learning.data.export.held_back import LEFT_OUT_KEY
 
 # the options only one kind of export reads: the name of each in the parsed options, then of the one it needs
 NEEDS_ANOTHER = (("task", "results"), ("tag", "results"), ("output", "training_set"))
+# the options of the export of the images and their labels, each with the other kinds that also read it;
+# then the other kinds of export
+DATASET_ONLY = (("scope", ()), ("layout", ()), ("reference", ()), ("format", ("training_set",)))
+OTHER_KINDS = ("model", "training_set", "results", "run_on")
 
 
 def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -27,9 +31,9 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         description="Export a project. The folder must be new or empty; nothing is overwritten or deleted.",
     )
     export.add_argument("folder", type=Path, help="the new or empty folder to write to")
-    export.add_argument("--scope", choices=("all", "labeled"), default="all", help="images to write")
+    export.add_argument("--scope", choices=("all", "labeled"), help="images to write (default: all)")
     export.add_argument(
-        "--layout", choices=("folders", "csv"), default="folders", help="class folders or a CSV"
+        "--layout", choices=("folders", "csv"), help="class folders or a CSV (default: folders)"
     )
     export.add_argument(
         "--format", default=None, help="boxes or shapes format: coco, yolo, cvat, voc, labelme..."
@@ -141,12 +145,13 @@ def dataset_body(args: argparse.Namespace) -> dict[str, object]:
         args: the parsed options.
 
     Returns:
-        ``folder``, ``scope``, ``layout``, ``reference`` and the ``format`` and ``type`` that were given.
+        ``folder``, ``scope`` and ``layout`` (``all`` and ``folders`` when not given), ``reference`` and the
+        ``format`` and ``type`` that were given.
     """
     body: dict[str, object] = {
         "folder": str(args.folder.resolve()),
-        "scope": args.scope,
-        "layout": args.layout,
+        "scope": args.scope or "all",
+        "layout": args.layout or "folders",
         "reference": args.reference,
     }
     for name in ("format", "type"):
@@ -191,8 +196,38 @@ def option_without_its_export(args: argparse.Namespace) -> str | None:
     """
     for name, needs in NEEDS_ANOTHER:
         if getattr(args, name) is not None and not getattr(args, needs):
-            return f"--{name.replace('_', '-')} needs --{needs.replace('_', '-')}"
+            return f"--{flag(name)} needs --{flag(needs)}"
+    kind = next((name for name in OTHER_KINDS if given(args, name)), None)
+    for name, also_read_by in DATASET_ONLY:
+        if kind and kind not in also_read_by and given(args, name):
+            return f"--{flag(name)} cannot go with --{flag(kind)}"
     return None
+
+
+def given(args: argparse.Namespace, name: str) -> bool:
+    """Tell whether an option was typed (a flag is ``False`` and a value ``None`` when it was not).
+
+    Args:
+        args: the parsed options.
+        name: the name of the option in the parsed options.
+
+    Returns:
+        True when it was given.
+    """
+    value = getattr(args, name)
+    return value is not None and value is not False
+
+
+def flag(name: str) -> str:
+    """Write the name of an option as it is typed.
+
+    Args:
+        name: the name of the option in the parsed options (``training_set``).
+
+    Returns:
+        The option without its dashes (``training-set``).
+    """
+    return name.replace("_", "-")
 
 
 def run(args: argparse.Namespace) -> int:

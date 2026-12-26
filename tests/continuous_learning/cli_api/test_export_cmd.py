@@ -80,6 +80,11 @@ def test_the_end_of_an_export_says_how_many_images_kept_to_measure_it_left_out()
         (["--task", "2"], "--task needs --results"),
         (["--tag", "cat"], "--tag needs --results"),
         (["--output", "instance"], "--output needs --training-set"),
+        (["--training-set", "--layout", "csv"], "--layout cannot go with --training-set"),
+        (["--training-set", "--reference"], "--reference cannot go with --training-set"),
+        (["--results", "--scope", "labeled"], "--scope cannot go with --results"),
+        (["--results", "--format", "coco"], "--format cannot go with --results"),
+        (["--model", "1", "--format", "coco"], "--format cannot go with --model"),
     ],
 )
 def test_an_option_of_another_kind_of_export_is_refused_with_the_exit_code_of_a_wrong_option(
