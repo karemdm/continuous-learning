@@ -194,13 +194,14 @@ function drawNextStep(host, { counts, kind, projectId, newest, onAddClasses }) {
     el(
       "div",
       { class: "next-step-text" },
-      el("h2", { class: "section-title", id: "next-step-title", text: `${t("ui.next.title")}: ${t(`ui.next.${step}.title`)}` }),
+      el("span", { class: "next-step-label", id: "next-step-label", text: t("ui.next.title") }),
+      el("h2", { class: "section-title", id: "next-step-title", text: t(`ui.next.${step}.title`) }),
       el("p", { text }),
       newest && RESULT_STEPS.has(step) ? resultLine(newest) : null,
     ),
     el("div", { class: "next-step-actions" }, action),
   );
-  host.setAttribute("aria-labelledby", "next-step-title");
+  host.setAttribute("aria-labelledby", "next-step-label next-step-title");
 }
 
 /**

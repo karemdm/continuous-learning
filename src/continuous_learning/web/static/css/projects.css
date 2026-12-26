@@ -372,6 +372,7 @@ th[aria-sort="ascending"] .th-sort, th[aria-sort="descending"] .th-sort { color:
 .next-step-text { flex: 1 1 22rem; display: grid; gap: var(--space-1); min-inline-size: 0; }
 .next-step-text > * { margin: 0; }
 .next-step-text p { max-inline-size: var(--measure); color: var(--text-2); }
+.next-step-label { font-size: var(--text-sm); color: var(--muted); }
 .next-step-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 @media (max-width: 767px) {
   .next-step-actions > .btn-primary { order: -1; flex: 1 1 100%; justify-content: center; }
