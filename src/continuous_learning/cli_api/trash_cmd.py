@@ -3,7 +3,7 @@
 import argparse
 from urllib.parse import quote
 
-from continuous_learning.cli_api.runner import common_options, run_command
+from continuous_learning.cli_api.runner import columns_text, common_options, run_command
 from continuous_learning.cli_api.transport import Transport
 
 HEADER = ("ID", "Project", "Name", "Deleted")
@@ -101,11 +101,7 @@ def list_text(result: object) -> str:
     rows = [(item["id"], item["project_id"], item["name"], item["deleted_at"]) for item in result["projects"]]
     if not rows:
         return "The trash is empty."
-    widths = [max(len(row[column]) for row in [HEADER, *rows]) for column in range(3)]
-    return "\n".join(
-        "  ".join([*(row[column].ljust(widths[column]) for column in range(3)), row[3]])
-        for row in [HEADER, *rows]
-    )
+    return columns_text([HEADER, *rows])
 
 
 def restore_text(result: object) -> str:

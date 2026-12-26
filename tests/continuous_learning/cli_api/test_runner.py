@@ -10,6 +10,7 @@ from continuous_learning.cli_api.runner import (
     add_device_option,
     add_no_wait_option,
     add_type_option,
+    columns_text,
     common_options,
     fail,
     home_option,
@@ -129,3 +130,9 @@ def test_nothing_new_names_what_to_run_in_the_terminal(capsys):
     assert fail(refusal, "en", False) == 1
     last = capsys.readouterr().err.splitlines()[-1]
     assert "versions --current 3" in last and "suggest" in last  # not a button of the app
+
+
+def test_columns_are_padded_but_the_last_one():
+    assert columns_text([("ID", "Name", "Types"), ("p1", "A long name", "x")]) == (
+        "ID  Name         Types\np1  A long name  x"
+    )

@@ -8,7 +8,7 @@ the settings refused (the text goes to stderr; with ``--json`` stderr holds ``{"
 import argparse
 import json
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
 
@@ -127,7 +127,7 @@ def project_options(inherited: bool = False) -> list[argparse.ArgumentParser]:
         inherited: build them for an action of a command group (see `common_options`).
 
     Returns:
-        The parsers to pass as ``parents=``: ``--json``, ``--port`` and the required ``--project``.
+        The parsers to pass as ``parents=``: ``--json``, ``--port``, ``--home``, the required ``--project``.
     """
     scope = argparse.ArgumentParser(add_help=False)
     scope.add_argument("--project", required=True, metavar="ID", help="the project id (see projects list)")
@@ -162,6 +162,22 @@ def add_no_wait_option(parser: argparse.ArgumentParser, when: str = "") -> None:
     """
     text = "queue the job and print it, do not follow it"
     parser.add_argument("--no-wait", action="store_true", help=f"{text} ({when})" if when else text)
+
+
+def columns_text(rows: Sequence[tuple[str, ...]]) -> str:
+    """Write rows as columns: each cell but the last padded to the widest of its column, two spaces apart.
+
+    Args:
+        rows: the lines (the header first, if any), each with the same number of cells.
+
+    Returns:
+        One line per row.
+    """
+    widths = [max(len(row[column]) for row in rows) for column in range(len(rows[0]) - 1)]
+    return "\n".join(
+        "  ".join([*(cell.ljust(width) for cell, width in zip(row[:-1], widths, strict=True)), row[-1]])
+        for row in rows
+    )
 
 
 def terminal_text(code: str, params: dict[str, object], language: str) -> str | None:
