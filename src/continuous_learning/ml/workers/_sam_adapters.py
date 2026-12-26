@@ -13,6 +13,7 @@ from typing import Any
 
 import _mobilesam
 import _sam_masks
+import _sam_predict
 import _samhq
 import numpy as np
 from PIL import Image
@@ -264,14 +265,10 @@ class Sam2Adapter:
             Boolean masks ``(K, H, W)`` and their predicted IoU ``(K,)``.
         """
         self._set(features, hw)
-        with self.torch.inference_mode():
-            masks, scores, _ = self.predictor.predict(
-                point_coords=points if points.shape[0] else None,
-                point_labels=labels if points.shape[0] else None,
-                box=box,
-                multimask_output=multimask,
-            )
-        return np.asarray(masks) > 0, np.asarray(scores, dtype=np.float32)
+        found: tuple[np.ndarray, np.ndarray] = _sam_predict.predict_masks(
+            self.torch, self.predictor, points, labels, box, multimask
+        )
+        return found
 
     def decode_points(
         self, features: dict[str, np.ndarray], hw: tuple[int, int], coords: np.ndarray
