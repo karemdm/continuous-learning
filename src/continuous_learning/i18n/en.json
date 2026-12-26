@@ -15,6 +15,7 @@
   "error.app_open_on_other_port": "The app is already open with this data folder on port {port}: open {url}.",
   "error.server_not_listening": "The app is open with this data folder on port {port}, but it does not answer: it is still starting. Try again in a moment.",
   "error.server_on_other_port": "The app is open with this data folder on port {served}, not on {port}. Run the command again with --port {served}.",
+  "error.server_on_other_host": "The data folder is held by the app of another machine (“{host}”) that shares it. Close the app there, or use another data folder.",
   "error.server_other_workspace": "The app on port {port} is open with another data folder. Give the port of the app open with this data folder in --port, or close that app.",
   "error.server_not_running": "Nothing answers on port {port}, so there is no app to stop there. Give the port of the app in --port.",
   "error.server_lost": "The app on port {port} stopped answering before the command ended. Start it again and look at jobs list before you run the command again.",

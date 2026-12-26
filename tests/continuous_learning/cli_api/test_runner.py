@@ -1,5 +1,6 @@
 import argparse
 import json
+import socket
 from contextlib import nullcontext
 from unittest.mock import MagicMock
 
@@ -127,7 +128,7 @@ def test_a_server_that_is_still_starting_is_waited_for_and_then_asked(tmp_path, 
     monkeypatch.setattr(
         runner,
         "connect",
-        MagicMock(side_effect=[WorkspaceInUse(tmp_path, 1, "host", 18394), nullcontext("api")]),
+        MagicMock(side_effect=[WorkspaceInUse(tmp_path, 1, socket.gethostname(), 18394), nullcontext("api")]),
     )
     args = argparse.Namespace(json=False, port=18394)
     assert run_command(args, lambda transport, options: {"api": transport}, lambda result: result["api"]) == 0
@@ -160,3 +161,16 @@ def test_columns_are_padded_but_the_last_one():
     assert columns_text([("ID", "Name", "Types"), ("p1", "A long name", "x")]) == (
         "ID  Name         Types\np1  A long name  x"
     )
+
+
+def test_a_workspace_held_by_another_machine_is_named_and_not_waited_for(tmp_path, monkeypatch, capsys):
+    waited = MagicMock(return_value=True)
+    monkeypatch.setattr(runner, "wait_for_server", waited)
+    monkeypatch.setattr(
+        runner, "connect", MagicMock(side_effect=WorkspaceInUse(tmp_path, 1, "other-pc", 18394))
+    )
+    args = argparse.Namespace(json=True, port=18394)
+    assert run_command(args, lambda transport, options: {}, str) == 1
+    error = json.loads(capsys.readouterr().err)["error"]
+    assert error["code"] == "server_on_other_host" and error["params"] == {"host": "other-pc"}
+    assert "other-pc" in error["detail"] and not waited.called

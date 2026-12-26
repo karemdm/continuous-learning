@@ -116,6 +116,13 @@ class ServerNotListening(AppError):
         super().__init__("server_not_listening", {"port": port, "pid": pid, "host": host})
 
 
+class ServerOnOtherHost(AppError):
+    """The instance that holds the workspace of a command runs on another machine that shares the folder."""
+
+    def __init__(self, host: object) -> None:
+        super().__init__("server_on_other_host", {"host": host})
+
+
 class ServerOnOtherPort(AppError):
     """The instance that holds the workspace of a command serves the app on another port."""
 

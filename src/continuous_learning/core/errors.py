@@ -344,6 +344,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "app_open_on_other_port",
         "server_not_listening",
         "server_on_other_port",
+        "server_on_other_host",
         "server_other_workspace",
         "server_not_running",
         "server_lost",
