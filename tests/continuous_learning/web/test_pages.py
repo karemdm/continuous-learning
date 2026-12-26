@@ -54,11 +54,14 @@ def test_the_language_the_user_chose_wins_over_the_header_for_the_first_paint(cl
 
 
 def test_every_module_imported_by_the_scripts_is_served(client):
+    imported: dict[str, tuple[str, str]] = {}  # each path once, with the first script that imports it
     for script in sorted((STATIC_DIR / "js").rglob("*.js")):
         folder = script.parent.relative_to(STATIC_DIR).as_posix()
         for target in re.findall(r'from "(\.{1,2}/[^"]+)"', script.read_text(encoding="utf-8")):
             path = posixpath.normpath(posixpath.join("/static", folder, target))
-            assert client.get(path).status_code == 200, (script.name, target)
+            imported.setdefault(path, (script.name, target))
+    for path, (name, target) in imported.items():
+        assert client.get(path).status_code == 200, (name, target)
 
 
 def test_an_unknown_static_file_is_the_error_contract(client):

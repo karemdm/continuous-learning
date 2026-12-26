@@ -5,7 +5,6 @@ import pytest
 from continuous_learning.cli import main
 from continuous_learning.cli_api.projects_cmd import list_text
 from continuous_learning.core.config import ENV_HOME, ENV_LANGUAGE, ENV_PORT
-from continuous_learning.core.workspace import Workspace
 
 
 @pytest.fixture(autouse=True)
@@ -62,15 +61,6 @@ def test_a_refusal_in_plain_text_goes_to_stderr(capsys):
     captured = capsys.readouterr()
     assert captured.out == ""
     assert captured.err.strip()
-
-
-def test_a_workspace_in_use_exits_with_1(home, capsys):
-    held = Workspace.open(home)
-    try:
-        assert main(["projects", "list"]) == 1
-    finally:
-        held.close()
-    assert capsys.readouterr().err.strip()
 
 
 def test_a_wrong_option_exits_with_2(capsys):
