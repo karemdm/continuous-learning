@@ -6,7 +6,7 @@ from dataclasses import replace
 from functools import partial
 
 from continuous_learning.core.errors_labels import LabelProtected, NotMultiLabel, NotReservable
-from continuous_learning.core.storage import utc_now
+from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.labeling.boxes.boxes import (
     BOX,
     BoxInput,
@@ -17,6 +17,8 @@ from continuous_learning.labeling.classes.constants import (
     ACCEPTED_BATCH,
     BATCH,
     BOX_TYPES,
+    CONFIRMED,
+    CORRECTED,
     HUMAN,
     LABELED,
     MEASURE_HAND,
@@ -39,6 +41,7 @@ from continuous_learning.labeling.classes.records import (
     with_removed,
 )
 from continuous_learning.labeling.classes.reserve import choose_reserved, default_seed
+from continuous_learning.labeling.classes.review import DONT_KNOW
 from continuous_learning.labeling.classes.store import LabelStore
 from continuous_learning.labeling.classes.summaries import BulkReport
 from continuous_learning.labeling.shapes.shapes import (
@@ -81,6 +84,38 @@ def with_class(current: LabelRecord, label: ClassLabel) -> tuple[ClassLabel, ...
     return (*current.image_classes, label)
 
 
+def answered_suggestion(current: LabelRecord, class_ids: Sequence[str]) -> tuple[str, JsonObject | None]:
+    """Give the provenance of a set of classes a person chose for an image with several classes.
+
+    A set chosen over a suggestion the person could see (the image has no label yet, and the suggestion is
+    neither "Don't know" nor hidden for the measure) answers it: ``confirmed`` when it is the suggested set,
+    ``corrected`` otherwise, with the suggestion as origin, as an answer through the review gives.
+
+    Args:
+        current: the label before the change.
+        class_ids: the classes the person chose, each once ("none of these" has none and answers nothing).
+
+    Returns:
+        ``(source, origin)``: ``(human, None)`` when the set answers no suggestion.
+    """
+    guess = current.suggestions[0] if current.suggestions else None
+    unlabeled = not current.image_classes and not current.complete
+    if not class_ids or not unlabeled or guess is None or current.reference_hidden():
+        return HUMAN, None
+    suggested = str(guess.get("class") or "")
+    if guess.get("level") == DONT_KNOW or not suggested:
+        return HUMAN, None
+    origin: JsonObject = {
+        "model": guess.get("model"),
+        "run": guess.get("run"),
+        "level": guess.get("level"),
+        "class": suggested,
+    }
+    rows = guess.get("classes")  # the suggested set; empty for "none of these"
+    offered = {suggested} if not isinstance(rows, list) else {str(item.get("class")) for item in rows}
+    return (CONFIRMED if offered == set(class_ids) else CORRECTED), origin
+
+
 def chosen_classes(current: LabelRecord, class_ids: Sequence[str], stamp: str) -> tuple[ClassLabel, ...]:
     """Give the classes of an image with several classes after a person chose the whole set.
 
@@ -90,10 +125,13 @@ def chosen_classes(current: LabelRecord, class_ids: Sequence[str], stamp: str) -
         stamp: the time of the change.
 
     Returns:
-        A class the image already had keeps its provenance; a new one is a person's (``human``).
+        A class the image already had keeps its provenance; a new one is a person's (``human``), or the answer
+        to the suggestion of an image with no label yet (see ``answered_suggestion``).
     """
     had = {item.class_id: item for item in current.image_classes}
-    return tuple(had.get(class_id) or ClassLabel(class_id, HUMAN, stamp) for class_id in class_ids)
+    source, origin = answered_suggestion(current, class_ids)
+    made = (ClassLabel(class_id, source, stamp, None, origin) for class_id in class_ids)
+    return tuple(had.get(item.class_id) or item for item in made)
 
 
 class ClassEdits(LabelStore):
@@ -156,7 +194,8 @@ class ClassEdits(LabelStore):
     ) -> LabelRecord:
         """Set every class of an image in a project with several classes per image.
 
-        No class means "none of these": the image is labelled (``complete``) with none of the classes.
+        No class means "none of these": the image is labelled (``complete``) with none of the classes. A set
+        chosen over the suggestion of an image with no label answers it (see ``answered_suggestion``).
 
         Args:
             project_id: the project id.
