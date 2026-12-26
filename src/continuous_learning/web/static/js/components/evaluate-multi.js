@@ -38,13 +38,14 @@ export function plainScore(value) {
  * @param {Object} measure - the measure (`floor`).
  * @param {Array<Object>} classes - the classes of the type.
  * @param {Object<string, {threshold: number}>} thresholds - the threshold of each class from the card head.
+ * @param {boolean} noted - whether the table has a note column (a class of the table is below the floor).
  * @returns {HTMLElement} the row.
  */
-function classRow(item, measure, classes, thresholds) {
+function classRow(item, measure, classes, thresholds, noted) {
   // a class below the floor shows only its count, never a number that looks like a measure; its threshold is the model's
   const cell = (value) => el("td", { class: "num", text: plainScore(item.enough ? value : null) });
   const note = item.enough ? "" : t("ui.evaluate.not_enough_class", { floor: measure.floor });
-  return el("tr", {}, el("td", {}, classChip(classOf(classes, item.class))), el("td", { class: "num", text: formatNumber(item.n) }), cell(item.recall), cell(item.precision), cell(item.f1), cell(item.ap), el("td", { class: "num", text: plainScore(thresholds[item.class]?.threshold) }), el("td", { text: note }));
+  return el("tr", {}, el("td", {}, classChip(classOf(classes, item.class))), el("td", { class: "num", text: formatNumber(item.n) }), cell(item.recall), cell(item.precision), cell(item.f1), cell(item.ap), el("td", { class: "num", text: plainScore(thresholds[item.class]?.threshold) }), noted ? el("td", { text: note }) : null);
 }
 
 /**
@@ -55,10 +56,11 @@ function classRow(item, measure, classes, thresholds) {
  */
 function drawMultiPerClass(card, classes) {
   const thresholds = card.head?.thresholds ?? {};
-  const rows = card.measure.classes.map((item) => classRow(item, card.measure, classes, thresholds));
+  const noted = card.measure.classes.some((item) => !item.enough);
+  const rows = card.measure.classes.map((item) => classRow(item, card.measure, classes, thresholds, noted));
   const keys = ["ui.evaluate.recall", "ui.evaluate.precision", "ui.evaluate.f_score", "ui.evaluate.multi.ap", "ui.evaluate.multi.threshold"];
   const heads = keys.map((key) => el("th", { scope: "col", class: "num", text: t(key) }));
-  const head = el("tr", {}, el("th", { scope: "col", text: t("ui.evaluate.class") }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.images") }), ...heads, hiddenHead());
+  const head = el("tr", {}, el("th", { scope: "col", text: t("ui.evaluate.class") }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.images") }), ...heads, noted ? hiddenHead() : null);
   return el("div", { class: "table-frame" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.evaluate.multi.caption") }), el("thead", {}, head), el("tbody", {}, ...rows)));
 }
 

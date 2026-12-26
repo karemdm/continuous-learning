@@ -192,13 +192,14 @@ function groupNote(row, answer) {
  * (CSS shows one of the two).
  * @param {Object} row - a group.
  * @param {Object} answer - the groups answer (`by`, `metric`, `unit`, `floor`).
+ * @param {boolean} noted - whether the table has a note column (a row of the table has a note).
  * @returns {HTMLElement} the row.
  */
-function groupRow(row, answer) {
+function groupRow(row, answer, noted) {
   const value = row[answer.metric];
   const name = el("span", { class: "group-name", text: groupName(row.group, answer.by) });
   const below = groupNote(row, answer);
-  return el("tr", {}, el("th", { scope: "row" }, name, below ? el("span", { class: "group-note-under" }, below) : null), answer.by === "size" ? null : el("td", { class: "num", text: formatNumber(row.images) }), answer.unit === "objects" ? el("td", { class: "num", text: formatNumber(row.n) }) : null, el("td", { class: "num group-value", text: groupValueText(value, row.value_of) }), el("td", { class: "group-note" }, groupNote(row, answer)));
+  return el("tr", {}, el("th", { scope: "row" }, name, below ? el("span", { class: "group-note-under" }, below) : null), answer.by === "size" ? null : el("td", { class: "num", text: formatNumber(row.images) }), answer.unit === "objects" ? el("td", { class: "num", text: formatNumber(row.n) }) : null, el("td", { class: "num group-value", text: groupValueText(value, row.value_of) }), noted ? el("td", { class: "group-note" }, groupNote(row, answer)) : null);
 }
 
 /**
@@ -210,7 +211,9 @@ function groupTable(answer) {
   // every size is counted on all the images measured, so a size group shows its objects only
   const head = ["ui.evaluate.groups.group", ...(answer.by === "size" ? [] : ["ui.evaluate.images"]), ...(answer.unit === "objects" ? ["ui.evaluate.groups.objects"] : []), METRICS[answer.metric]];
   const cells = head.map((key, index) => el("th", { scope: "col", class: index === 0 ? null : "num", text: t(key) }));
-  return el("div", { class: "table-frame" }, el("table", { class: "table groups-table" }, el("caption", { class: "sr-only", text: t("ui.evaluate.groups.caption") }), el("thead", {}, el("tr", {}, ...cells, el("th", { scope: "col", class: "group-note" }, el("span", { class: "sr-only", text: t("ui.evaluate.groups.note") })))), el("tbody", {}, ...answer.groups.map((row) => groupRow(row, answer)))));
+  const noted = answer.groups.some((row) => noteKey(row, answer.metric) !== null);
+  const note = noted ? el("th", { scope: "col", class: "group-note" }, el("span", { class: "sr-only", text: t("ui.evaluate.groups.note") })) : null;
+  return el("div", { class: "table-frame" }, el("table", { class: "table groups-table" }, el("caption", { class: "sr-only", text: t("ui.evaluate.groups.caption") }), el("thead", {}, el("tr", {}, ...cells, note)), el("tbody", {}, ...answer.groups.map((row) => groupRow(row, answer, noted)))));
 }
 
 /**
