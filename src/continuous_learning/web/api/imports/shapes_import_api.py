@@ -168,7 +168,7 @@ def preview_shapes(project_id: str, body: ShapeTarget, projects: ProjectsDep) ->
     """
     project = projects.get(project_id)
     root = projects.workspace.root
-    source = check_source(body.path)
+    source = check_source(body.path, body.format)
     ensure_outside_workspace(source, root, body.path)
     ensure_confirmed(str(source), body.confirmed)
     require_type(project, body.type)
@@ -212,7 +212,7 @@ def import_shapes(
         BoxFileNotReadable: (422) if the source is not in the format.
     """
     root = images.projects.workspace.root
-    source = check_source(body.path)
+    source = check_source(body.path, body.format)
     ensure_outside_workspace(source, root, body.path)
     ensure_confirmed(str(source), body.confirmed)
     found = scan_shapes(source, body.format, images_folder_of(body, root))

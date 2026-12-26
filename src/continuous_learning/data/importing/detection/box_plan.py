@@ -11,7 +11,16 @@ from continuous_learning.core.errors_data import BoxFormatUnknown, FileNotFound,
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.system_folders import absolute_path
 from continuous_learning.data.formats.box_scan import UNLISTED_IMAGE, BoxScan, ImageBoxes
-from continuous_learning.data.formats.boxes import COCO, CVAT, FORMATS, LABELME, VOC, YOLO
+from continuous_learning.data.formats.boxes import (
+    COCO,
+    COCO_FILE,
+    CVAT,
+    CVAT_FILE,
+    FORMATS,
+    LABELME,
+    VOC,
+    YOLO,
+)
 from continuous_learning.data.formats.coco import scan_coco
 from continuous_learning.data.formats.cvat import scan_cvat
 from continuous_learning.data.formats.labelme import scan_labelme
@@ -45,6 +54,8 @@ BOX_DEGENERATE = "box_degenerate"  # the reason code of a box with no area
 BOX_OUTSIDE = "box_outside"  # the reason code of a box with nothing inside the image
 
 SUFFIX_FORMATS: dict[str, str] = {".json": COCO, ".xml": CVAT}
+EXPORT_FILES: dict[str, str] = {COCO_FILE: COCO, CVAT_FILE: CVAT}
+"""The file of a COCO or CVAT export, by name: choosing the folder of the export reads it."""
 
 
 @dataclass(frozen=True)
@@ -231,15 +242,17 @@ class BoxTally:
     merged: list[JsonObject] = field(default_factory=list)
 
 
-def check_source(path: str) -> Path:
-    """Validate the file or folder given for an import with boxes.
+def check_source(path: str, requested: str | None = None) -> Path:
+    """Validate the file or folder given for an import with boxes or shapes.
 
     Args:
-        path: as typed (``~`` is expanded), a full path: a COCO JSON, a CVAT XML, a VOC XML or a folder (YOLO
-            or VOC).
+        path: as typed (``~`` is expanded), a full path: a COCO JSON, a CVAT XML, a VOC XML or a folder (YOLO,
+            VOC, LabelMe, mask files, or the folder of a COCO or CVAT export).
+        requested: the format the person chose, or None to tell it from the path.
 
     Returns:
-        The absolute path.
+        The absolute path; for a folder that holds the ``annotations.json`` (COCO) or ``annotations.xml``
+        (CVAT) of an export, that file, unless another format was asked for.
 
     Raises:
         FolderNotAbsolute: if it is not a full path.
@@ -249,7 +262,9 @@ def check_source(path: str) -> Path:
     """
     found = absolute_path(path)
     if found.is_dir():
-        return check_folder(path)
+        folder = check_folder(path)
+        exported = [folder / name for name, kind in EXPORT_FILES.items() if requested in (None, kind)]
+        return next((file for file in exported if file.is_file()), folder)
     if not found.is_file():
         raise FileNotFound(path)
     try:
