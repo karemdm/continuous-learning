@@ -230,7 +230,7 @@ class MaskRcnnEngine(TorchEngine):  # type: ignore[misc,unused-ignore]  # a sibl
             for boxes, labels, masks in targets
         ]
         losses = self.net(inputs, wanted)
-        total = sum(losses.values())
+        total: Any = sum(losses.values())  # a tensor: the losses are tensors
         self.optimiser.zero_grad()
         total.backward()
         self.optimiser.step()

@@ -229,7 +229,7 @@ class DeimEngine(RfDetrEngine):  # type: ignore[misc,unused-ignore]  # a sibling
             for boxes, classes in targets
         ]
         outputs = self.model(self.tensor(pixels), targets=labels)
-        loss = sum(self.criterion(outputs, labels, epoch=0).values())
+        loss: Any = sum(self.criterion(outputs, labels, epoch=0).values())  # a tensor
         (loss / self.accumulate).backward()
         self.accumulated += 1
         if self.accumulated >= self.accumulate:

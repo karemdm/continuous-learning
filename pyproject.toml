@@ -158,6 +158,11 @@ strict = true
 warn_unused_ignores = true
 ignore_missing_imports = true
 
+[[tool.mypy.overrides]]
+# umap-learn has no type hints: read it as Any whether or not the extra is installed
+module = ["umap", "umap.*"]
+follow_imports = "skip"
+
 # ---------------------------------------------------------------------------
 [tool.coverage.run]
 source = ["continuous_learning"]
