@@ -20,12 +20,12 @@ globalThis.fetch = async (url) => {
     json: async () => (ok ? answers[key] : {}),
   };
 };
-const make = async () => {
+const make = async (tasks = []) => {
   const controller = new AbortController();
   const tab = mod.createCuration({
     project: { id: "p", type: "detection" },
     classes: [],
-    getTasks: () => [],
+    getTasks: () => tasks,
     getTotal: () => 0,
     signal: controller.signal,
   });
@@ -100,6 +100,20 @@ def test_the_tab_has_the_checks_the_map_the_summary_the_bar_and_the_grid_in_orde
         "cur-grid-line",
         "cur-grid",
     ]
+
+
+@needs_node
+def test_the_scope_is_offered_only_when_the_project_has_several_tasks():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const one = await make([{ id: 1, name: "Task 1" }]);
+        const two = await make([{ id: 1, name: "Task 1" }, { id: 2, name: "Task 2" }]);
+        return [part(one, ".cur-scope").hidden, part(two, ".cur-scope").hidden, part(two, "#cur-scope").children.length];
+        """,
+    )
+    assert shown == [True, False, 3]
 
 
 def test_the_gallery_texts_are_translated():

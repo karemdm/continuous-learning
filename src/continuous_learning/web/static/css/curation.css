@@ -8,6 +8,7 @@
 .cur-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-3); }
 .cur-scope { display: grid; gap: var(--space-1); font-size: var(--text-sm); color: var(--text-2); }
 .cur-scope select { min-inline-size: 12rem; }
+.cur-scope[hidden] { display: none; }
 
 /* tiles: a toggle per check, with its count and its share of the images */
 .cur-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: var(--space-3); }
