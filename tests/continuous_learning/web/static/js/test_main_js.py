@@ -138,6 +138,28 @@ def test_a_reload_shows_the_shape_of_the_page_at_once_and_never_a_bare_title():
     assert render.index("await readPage(id, turn)") < render.index("view.replaceChildren(page)")
 
 
+def test_a_page_left_behind_never_draws_its_placeholder_over_the_page_on_screen():
+    # Back, Forward, Back quickly: the render left behind showed its placeholder over Label, then took it away
+    drawn, busy = main_run(
+        """
+        await boot("#/p/p0001/label", { "/api/projects/p0002": hold({ ...CATS, id: "p0002" }) });
+        const clock = fakeClock();
+        location.hash = "#/p/p0002/data";  // its project is still being read
+        await settle();
+        location.hash = "#/p/p0001/label";
+        await settle();
+        await clock.advance(1000);  // the placeholder of Data was due after 150 ms
+        const host = document.getElementById("view");
+        const shown = [host.children.map((child) => child.className), host.getAttribute("aria-busy")];
+        release();
+        await settle();
+        return shown;
+        """
+    )
+    assert drawn == ["view-page"]
+    assert busy is None
+
+
 def test_evaluate_is_drawn_again_when_the_language_changes_and_data_is_not():
     """The router draws Evaluate again with the new language, as its script writes the body."""
     evaluate, data = main_run(
