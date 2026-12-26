@@ -3269,7 +3269,6 @@
   "ui.project.labels.show_labeled": "Ver rotuladas",
   "ui.project.labels.review": "Revisar",
   "ui.project.labels.show_to_label": "Ver para rotular",
-  "ui.project.labels.held": "Imagens reservadas para medir, fora das sugestões: {count}",
   "ui.models.licence.permissive": "Permissiva {code}",
   "ui.models.licence.other": "Licença {code}",
   "ui.models.licence.gated": "Com acesso restrito {code}",

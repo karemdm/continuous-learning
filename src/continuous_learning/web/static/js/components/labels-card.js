@@ -100,7 +100,6 @@ export function drawLabels(host, review, projectId, marks = []) {
       "div",
       { class: "labels-card" },
       el("dl", { class: "labels-list" }, ...(review ? reviewRows(review, projectId) : []), ...marks),
-      ...(review?.held_back > 0 ? [el("p", { class: "muted labels-held", text: t("ui.project.labels.held", { count: formatNumber(review.held_back) }) })] : []),
     ),
   );
 }
