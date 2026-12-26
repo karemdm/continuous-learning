@@ -53,11 +53,10 @@ from typing import Any
 import _common
 import _det_guided
 import _det_references
-import _dino_patches
 import _embedding
 import _matching
 import _matching_nested
-import _sam_adapters
+import _sam_dino
 import _sam_masks
 import numpy as np
 
@@ -76,7 +75,7 @@ SELF_CHECK_SIZE = (48, 64)
 AUTO = "auto"
 
 
-class Family:
+class Family(_sam_dino.SamDino):  # type: ignore[misc]  # a neighbour module, not on the path of mypy
     """The worker of ``det-matching-ntt``; ``ins_matching_ntt`` extends it to keep the masks of the regions.
 
     Args:
@@ -86,6 +85,7 @@ class Family:
     keep_masks = False  # True: ``compute_regions`` and ``guided`` also give the ``masks`` of the regions
 
     def __init__(self, spec: dict[str, Any]) -> None:
+        super().__init__(spec)
         params: dict[str, Any] = spec.get("params") or {}
         self.seed = int(spec.get("seed") or params.get("seed") or 0)
         self.points_per_side = int(params.get("points_per_side", _sam_masks.DEFAULT_POINTS_PER_SIDE))
@@ -94,26 +94,8 @@ class Family:
         self.classes = [str(name) for name in self.inputs.get("classes") or []]
         self.out_dir = Path(str(spec.get("out_dir") or "out"))
         self.cache = Path(str(self.inputs["cache"])) if self.inputs.get("cache") else None
-        self.sam_cache = Path(str(self.inputs["sam_cache"])) if self.inputs.get("sam_cache") else None
-        components: dict[str, Any] = spec.get("component") or {}
-        fake = bool((spec.get("test") or {}).get("fake"))
-        sam_spec = {**spec, "component": components.get("sam") or {}}
-        self.sam: _sam_adapters.FakeAdapter | _sam_adapters.Sam2Adapter = (
-            _sam_adapters.FakeAdapter(sam_spec) if fake else _sam_adapters.Sam2Adapter(sam_spec)
-        )
-        self.dino: _dino_patches.FakeDino | _dino_patches.DinoAdapter = (
-            _dino_patches.FakeDino(spec) if fake else _dino_patches.DinoAdapter(spec)
-        )
         self.hits = 0
         self.doubtful = 0
-        self.loaded = False
-
-    def load(self) -> None:
-        """Build both networks once."""
-        if not self.loaded:
-            self.sam.load()
-            self.dino.load()
-            self.loaded = True
 
     def cache_path(self, image_id: str) -> Path | None:
         """Give where the regions of an image are kept.
@@ -125,32 +107,6 @@ class Family:
             The file, or None without a cache folder.
         """
         return None if self.cache is None else self.cache / f"{image_id}.npz"
-
-    def features(self, image_id: str, rgb: np.ndarray, keep: bool) -> dict[str, np.ndarray]:
-        """Give the SAM embedding of an image, from the SAM cache when it is there.
-
-        Args:
-            image_id: the image.
-            rgb: uint8 ``(H, W, 3)``.
-            keep: write it to the SAM cache (support images, decoded again when a box is added).
-
-        Returns:
-            The embedding arrays.
-        """
-        target = None if self.sam_cache is None else self.sam_cache / f"{image_id}.f16.npz"
-        if target is not None and target.is_file():
-            try:
-                stored: tuple[dict[str, np.ndarray], tuple[int, int]] = _sam_adapters.read_embedding(target)
-                if stored[1] == (int(rgb.shape[0]), int(rgb.shape[1])):
-                    return stored[0]
-            except (OSError, ValueError):
-                pass
-        arrays: dict[str, np.ndarray] = self.sam.encode(rgb)
-        if keep and target is not None:
-            _sam_adapters.write_embedding(
-                target, arrays, (int(rgb.shape[0]), int(rgb.shape[1])), _sam_adapters.HALF
-            )
-        return arrays
 
     def compute_regions(
         self, rgb: np.ndarray, found: dict[str, np.ndarray], grid: np.ndarray, session: Any
@@ -223,7 +179,7 @@ class Family:
             return None
         self.load()
         height, width = int(rgb.shape[0]), int(rgb.shape[1])
-        found = self.features(image_id, rgb, boxes is not None)
+        found = self.embedding(image_id, rgb, boxes is not None)
         grid = self.dino.patches(rgb)
         cached = target is not None and target.is_file()
         if cached:
@@ -501,7 +457,7 @@ class Family:
         points = _matching.guided_points(grid, exemplars)
         if not points.shape[0]:
             return empty
-        found = self.features(str(item["id"]), rgb, False)
+        found = self.embedding(str(item["id"]), rgb, False)
         size = (int(rgb.shape[0]), int(rgb.shape[1]))
         prompted: dict[str, np.ndarray] = _det_guided.prompted_regions(
             self.sam, found, grid, points, exemplars, size, self.keep_masks
