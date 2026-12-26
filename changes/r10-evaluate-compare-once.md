@@ -1,0 +1,1 @@
+- Evaluate says once where to compare two versions: the Next step band, not also the note under the learning curve.
