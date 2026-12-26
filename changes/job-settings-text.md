@@ -1,0 +1,1 @@
+- Internal: the jobs list no longer fails for trainings; their settings are carried as one text.

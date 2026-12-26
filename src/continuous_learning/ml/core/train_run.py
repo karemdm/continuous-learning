@@ -9,6 +9,7 @@ instead of passing about twenty locals; each kind of training adds the few field
 and names the type of its choice and of its support.
 """
 
+import json
 import time
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
@@ -31,6 +32,18 @@ TRAIN = "ml_train"
 PREDICT = "ml_predict"
 
 MEASURE = "ml_measure"
+
+
+def settings_text(params: Mapping[str, Any]) -> str:
+    """Write the settings of a training as one text, equal for equal settings (what a job's params may hold).
+
+    Args:
+        params: the resolved parameters of the training.
+
+    Returns:
+        The settings as JSON with sorted keys.
+    """
+    return json.dumps(params, sort_keys=True, default=str)
 
 
 class ChoiceLike(Protocol):

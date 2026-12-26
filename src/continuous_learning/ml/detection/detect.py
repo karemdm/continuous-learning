@@ -76,7 +76,13 @@ from continuous_learning.ml.core.review_counts import level_counts
 from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.core.split import split_support
-from continuous_learning.ml.core.train_run import TRAIN, lines_by_image, load_groups_by_image, start_log
+from continuous_learning.ml.core.train_run import (
+    TRAIN,
+    lines_by_image,
+    load_groups_by_image,
+    settings_text,
+    start_log,
+)
 from continuous_learning.ml.detection.box_data import (
     VIEW_FILE,
     main_class,
@@ -517,7 +523,7 @@ def submit_train(
         "family": choice.family.id,
         "variant": choice.variant["id"],
         "device": choice.device,
-        "settings": dict(choice.params),  # two trainings with other settings are not twins
+        "settings": settings_text(choice.params),  # two trainings with other settings are not twins
     }
     if origin != TRAIN_ORIGIN:
         job_params["origin"] = origin
