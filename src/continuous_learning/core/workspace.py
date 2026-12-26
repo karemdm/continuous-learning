@@ -113,6 +113,20 @@ def is_alive(info: LockInfo) -> bool:
     return bool(abs(started - info.started) <= START_TOLERANCE)
 
 
+def served_port(root: Path) -> int | None:
+    """Give the port the live holder of a workspace serves the app on.
+
+    Args:
+        root: the workspace folder.
+
+    Returns:
+        The port written in the lock by a live server; None when the lock is free, an orphan, damaged or held
+        by a process that serves nothing.
+    """
+    info = read_lock(root / LOCK_FILE)
+    return info.port if info is not None and is_alive(info) else None
+
+
 class Workspace:
     """An open workspace, owning its lock.
 

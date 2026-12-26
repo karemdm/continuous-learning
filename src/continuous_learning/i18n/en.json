@@ -12,6 +12,7 @@
   "error.workspace_in_use": "The app is already open in another window or process. Close it and try again.",
   "error.port_in_use": "Port {port} is already in use by another program. Choose another one with --port.",
   "error.app_already_running": "The app is already running on port {port}: open {url}. To start another one, choose another port with --port.",
+  "error.app_open_on_other_port": "The app is already open with this data folder on port {port}: open {url}.",
   "error.server_not_listening": "The app is open with this data folder on port {port}, but it does not answer: it is still starting. Try again in a moment.",
   "error.server_on_other_port": "The app is open with this data folder on port {served}, not on {port}. Run the command again with --port {served}.",
   "error.server_other_workspace": "The app on port {port} is open with another data folder. Give the port of the app open with this data folder in --port, or close that app.",

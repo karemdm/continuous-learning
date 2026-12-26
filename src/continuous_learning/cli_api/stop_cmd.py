@@ -6,6 +6,7 @@ says so. A process the server had started (a worker) that outlives it is ended t
 after ``WAIT_SECONDS`` is ended with the processes it started, and the command says so. A server that names no
 process is awaited until the port stops answering. A server that works on another data folder is left running
 (``server_other_workspace``), as the other commands refuse it; nothing answering on the port is
+``server_on_other_port`` when the lock of the data folder names the port its server answers on, else
 ``server_not_running``. Exit code 0 once the server is gone, 1 otherwise.
 """
 
@@ -20,8 +21,13 @@ from continuous_learning.cli_api.runner import FAILED, HOME_HELP, OK, PORT_DEFAU
 from continuous_learning.cli_api.transport import POLL_SECONDS, ApiError, HttpTransport, health_of
 from continuous_learning.core.config import Settings, load_settings
 from continuous_learning.core.errors import AppError
-from continuous_learning.core.errors_projects import ServerLost, ServerNotRunning, ServerOtherWorkspace
-from continuous_learning.core.workspace import workspace_key
+from continuous_learning.core.errors_projects import (
+    ServerLost,
+    ServerNotRunning,
+    ServerOnOtherPort,
+    ServerOtherWorkspace,
+)
+from continuous_learning.core.workspace import served_port, workspace_key
 from continuous_learning.ml.core.runner import kill_tree
 
 STOP_PATH = "/api/server/stop"
@@ -173,7 +179,13 @@ def run(args: argparse.Namespace) -> int:
         settings = replace(settings, port=args.port)
     health = health_of(settings)
     if health is None:
-        print(ServerNotRunning(settings.port).translate(settings.language), file=sys.stderr)
+        elsewhere = served_port(
+            settings.workspace
+        )  # the server of this data folder may answer on another port
+        refusal: AppError = ServerNotRunning(settings.port)
+        if elsewhere is not None and elsewhere != settings.port:
+            refusal = ServerOnOtherPort(settings.port, elsewhere)
+        print(refusal.translate(settings.language), file=sys.stderr)
         return FAILED
     served = health.get("workspace")
     if served is not None and served != workspace_key(settings.workspace):

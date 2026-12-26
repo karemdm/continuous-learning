@@ -30,7 +30,12 @@ from continuous_learning.cli_api.runner import DEVICE_HELP, HOME_HELP, PORT_DEFA
 from continuous_learning.cli_api.transport import build_app, health_of
 from continuous_learning.core.config import DEFAULT_HOST, ENV_CONTAINER, ENV_HOME, TRUE_TEXTS, load_settings
 from continuous_learning.core.errors import AppError
-from continuous_learning.core.errors_projects import AppAlreadyRunning, PortInUse
+from continuous_learning.core.errors_projects import (
+    AppAlreadyRunning,
+    AppOpenOnOtherPort,
+    PortInUse,
+    WorkspaceInUse,
+)
 from continuous_learning.core.logs import LEVELS, setup_logging, silent_logging
 from continuous_learning.core.ports import port_in_use
 from continuous_learning.core.storage import JsonObject
@@ -174,6 +179,11 @@ def serve(
         return 1
     try:
         Workspace.open(settings.workspace).close()  # fail early with a friendly text if it is in use
+    except WorkspaceInUse as error:
+        served = error.params["port"]  # a server of this data folder on another port: say where it answers
+        held = error if served is None else AppOpenOnOtherPort(served, f"http://{settings.host}:{served}")
+        print(held.translate(settings.language), file=sys.stderr)
+        return 1
     except AppError as error:
         print(error.translate(settings.language), file=sys.stderr)
         return 1

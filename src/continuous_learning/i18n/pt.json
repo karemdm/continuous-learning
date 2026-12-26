@@ -12,6 +12,7 @@
   "error.workspace_in_use": "O app já está aberto em outra janela ou processo. Feche-o e tente de novo.",
   "error.port_in_use": "A porta {port} já está em uso por outro programa. Escolha outra com --port.",
   "error.app_already_running": "O app já está rodando na porta {port}: abra {url}. Para iniciar outro, escolha outra porta com --port.",
+  "error.app_open_on_other_port": "O app já está aberto com esta pasta de dados na porta {port}: abra {url}.",
   "error.server_not_listening": "O app está aberto com esta pasta de dados na porta {port}, mas não responde: ele ainda está iniciando. Tente de novo em instantes.",
   "error.server_on_other_port": "O app está aberto com esta pasta de dados na porta {served}, não na {port}. Rode o comando de novo com --port {served}.",
   "error.server_other_workspace": "O app na porta {port} está aberto com outra pasta de dados. Informe em --port a porta do app aberto com esta pasta de dados ou feche esse app.",
