@@ -1,7 +1,8 @@
-"""``continuous-learning projects``: list the projects or create one."""
+"""``continuous-learning projects``: list the projects, create one or delete one."""
 
 import argparse
 from typing import Any
+from urllib.parse import quote
 
 from continuous_learning.cli_api.runner import columns_text, common_options, run_command
 from continuous_learning.cli_api.transport import Transport
@@ -12,13 +13,13 @@ HEADER = ("ID", "Name", "Annotation types")
 
 
 def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    """Add ``projects`` with its ``list`` and ``create`` commands.
+    """Add ``projects`` with its ``list``, ``create`` and ``delete`` commands.
 
     Args:
         commands: the sub-parsers of the program.
     """
     projects = commands.add_parser(
-        "projects", parents=[common_options()], help="list or create projects (the API, from the terminal)"
+        "projects", parents=[common_options()], help="list, create or delete projects"
     )
     actions = projects.add_subparsers(dest="action", metavar="action", required=True)
     actions.add_parser(
@@ -45,6 +46,14 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         action="store_true",
         help="let an image have several classes (the classification type only)",
     )
+    delete = actions.add_parser(
+        "delete",
+        parents=[common_options(True)],
+        help="move a project to the trash",
+        description="Move a project to the trash; 'trash restore' brings it back. Refused while a job of the"
+        " project is queued or running.",
+    )
+    delete.add_argument("project", metavar="ID", help="the project id (see projects list)")
 
 
 def list_projects(transport: Transport, args: argparse.Namespace) -> object:
@@ -76,6 +85,31 @@ def create_project(transport: Transport, args: argparse.Namespace) -> object:
     if args.multi_label:
         body["multi_label"] = True
     return transport.call("POST", "/api/projects", body)
+
+
+def delete_project(transport: Transport, args: argparse.Namespace) -> object:
+    """Ask the API to move a project to the trash.
+
+    Args:
+        transport: the connection to the API.
+        args: the parsed options (``project``).
+
+    Returns:
+        The answer of ``DELETE /api/projects/{id}``: none.
+    """
+    return transport.call("DELETE", f"/api/projects/{quote(args.project, safe='')}")
+
+
+def delete_text(result: object) -> str:
+    """Write what was done.
+
+    Args:
+        result: the answer of the API (none).
+
+    Returns:
+        One sentence, with the command that undoes it.
+    """
+    return "Moved to the trash. 'trash list' shows it; 'trash restore' brings it back."
 
 
 def project_cells(project: dict[str, Any]) -> tuple[str, str, str]:
@@ -125,7 +159,7 @@ def create_text(result: object) -> str:
 
 
 def run(args: argparse.Namespace) -> int:
-    """Run ``projects list`` or ``projects create``.
+    """Run ``projects list``, ``projects create`` or ``projects delete``.
 
     Args:
         args: the parsed options.
@@ -135,4 +169,6 @@ def run(args: argparse.Namespace) -> int:
     """
     if args.action == "create":
         return run_command(args, create_project, create_text)
+    if args.action == "delete":
+        return run_command(args, delete_project, delete_text)
     return run_command(args, list_projects, list_text)
