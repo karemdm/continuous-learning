@@ -13,6 +13,7 @@ import { el } from "../shell/dom.js";
 import { createFolderWarning } from "../shell/folder-warning.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
+import { levelCounts } from "../shell/measure.js";
 import { FINISHED_STATES, pollJob, reportOnce } from "../shell/poll.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
@@ -44,11 +45,22 @@ function followJob(job, signal, onUpdate = () => undefined) {
 }
 
 /**
+ * Tell whether making a version current shows suggestions: it must have answered some image nobody labeled (its
+ * answers on the images kept to measure stay held back).
+ * @param {Object|undefined} card - the card of the version.
+ * @returns {boolean} true when it made at least one suggestion.
+ */
+export function writesSuggestions(card) {
+  const counts = levelCounts(card?.suggested);
+  return counts.likely + counts.uncertain + counts.dontKnow > 0;
+}
+
+/**
  * Ask whether a version becomes the current one, and say what that does.
  * @param {Object} options - what to show.
  * @param {number} options.number - the version.
  * @param {number|null} options.current - the version that is current now.
- * @param {boolean} options.answers - the version kept answers that will be written as suggestions.
+ * @param {boolean} options.answers - the version has suggestions to write (`writesSuggestions`).
  * @returns {Promise<boolean>} true when the person confirmed.
  */
 export function confirmMakeCurrent({ number, current, answers }) {
@@ -71,9 +83,10 @@ export function confirmMakeCurrent({ number, current, answers }) {
  * Make a version current and follow the job that writes its suggestions.
  * @param {Object} ctx - what the page knows (`base`, `signal`, `reload`).
  * @param {number} number - the version.
+ * @param {boolean} [writes=true] - the version has suggestions to write (`writesSuggestions`).
  * @returns {Promise<void>} resolves when the suggestions are written (or the request was refused).
  */
-export async function makeCurrent(ctx, number) {
+export async function makeCurrent(ctx, number, writes = true) {
   let answer;
   try {
     answer = await api(`${ctx.base}/models/${number}/current`, { method: "POST" });
@@ -91,7 +104,7 @@ export async function makeCurrent(ctx, number) {
   }
   await ctx.reload();
   if (ended.state === "done") {
-    showToast(t("ui.models.current.done", { model: number }), { kind: "ok" });
+    showToast(t(writes ? "ui.models.current.done" : "ui.models.current.done_none", { model: number }), { kind: "ok" });
   } else if (ended.state === "cancelled") {
     showToast(t("ui.models.current.cancelled", { model: number }), { kind: "info" });
   } else {

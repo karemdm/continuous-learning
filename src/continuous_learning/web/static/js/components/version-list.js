@@ -16,7 +16,7 @@ import { createComparePanel, partnerOf } from "./compare-panel.js";
 import { createUnknownPanel } from "./unknown-panel.js";
 import { megabytesText, weightsLoaded } from "./learn-texts.js";
 import { createWeightsClear } from "./weights-clear.js";
-import { confirmMakeCurrent, deleteVersionDialog, makeCurrent, openModelExport, predictCurrent, resumeModelExports } from "./version-actions.js";
+import { confirmMakeCurrent, deleteVersionDialog, makeCurrent, openModelExport, predictCurrent, resumeModelExports, writesSuggestions } from "./version-actions.js";
 import { drawVersionCard, isAnomalyCard, isFinetuned, isShapeCard, referenceCell, versionName } from "./version-card.js";
 import { openVersionData, resumeVersionData } from "./version-data.js";
 import { editNote, noteLine, readNotes } from "./version-note.js";
@@ -75,9 +75,10 @@ function resumeExports(ctx) {
  */
 async function ask(s, number) {
   const card = s.ctx.info().models.find((item) => item.number === number);
-  const confirmed = await confirmMakeCurrent({ number, current: s.ctx.current(), answers: card?.suggested !== undefined });
+  const writes = writesSuggestions(card);
+  const confirmed = await confirmMakeCurrent({ number, current: s.ctx.current(), answers: writes });
   if (confirmed) {
-    await makeCurrent(s.ctx, number);
+    await makeCurrent(s.ctx, number, writes);
   }
 }
 

@@ -2198,7 +2198,7 @@
   "ui.models.current.from": "As sugestões da m{model} serão substituídas.",
   "ui.models.current.from_none": "Nenhuma versão é a atual agora: o aprendizado pelos exemplos mais recente grava as sugestões.",
   "ui.models.current.writes": "As respostas que ela guardou para as imagens sem rótulo são gravadas como sugestões.",
-  "ui.models.current.writes_none": "Ela não guardou respostas, então nenhuma sugestão é gravada agora.",
+  "ui.models.current.writes_none": "Ela não tem sugestão para uma imagem à espera de rótulo, então nenhuma é gravada agora.",
   "ui.models.current.labels": "Os seus rótulos nunca são alterados.",
   "ui.models.current.confirm": "Tornar a m{model} atual",
   "ui.models.current.done": "A m{model} agora é a versão atual e as suas sugestões foram gravadas.",
