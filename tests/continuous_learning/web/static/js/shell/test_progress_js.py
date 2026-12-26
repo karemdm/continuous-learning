@@ -9,8 +9,9 @@ def test_the_progress_is_counted_against_all_the_images():
 
 @needs_node
 def test_the_labeled_images_count_against_the_work_and_the_ones_kept_to_measure_come_apart():
-    expression = "[labeledSummary(132, 20, 40), labeledSummary(60, 60, 0)]"
+    expression = "[labeledSummary(132, 20, 40), labeledSummary(60, 60, 0), labeledSummary(36, 0, 36)]"
     assert node_json(("shell", "progress.js"), "labeledSummary", expression) == [
         "ui.label.progress.text · ui.data.count.references",
         "ui.label.progress.text",
+        "ui.data.count.references",  # every image kept to measure: no "0 of 0 labeled (0%)"
     ]
