@@ -3,7 +3,7 @@ from tests.continuous_learning.web.page_helpers import needs_node, node_json
 MODULE = ("components", "curation", "map-geometry.js")
 NAMES = (
     "homeView, baseScale, toScreen, toWorld, zoomAt, pointInPolygon, boxPolygon, "
-    "pointsInside, convexHull, simplify, centre, MAX_ZOOM, MIN_ZOOM"
+    "pointsInside, convexHull, clusterShapes, simplify, centre, MAX_ZOOM, MIN_ZOOM"
 )
 SIZE = "{ width: 440, height: 220 }"
 
@@ -99,6 +99,23 @@ def test_the_hull_drops_inner_points_and_short_lists_come_back_sorted():
     assert hull == [(0, 0), (0, 2), (2, 0), (2, 2)]
     assert shown["two"] == [[0, 1], [2, 2]]
     assert shown["none"] == []
+
+
+@needs_node
+def test_the_clusters_of_a_map_are_grouped_with_their_hull_once_per_map_read():
+    shown = run(
+        """(() => {
+            const data = { cluster: [0, 0, 0, 0, 1], x: [0, 2, 1, 0, 5], y: [0, 0, 1, 2, 5] };
+            const first = clusterShapes(data);
+            return {
+                sizes: [...first].map(([number, shape]) => [number, shape.points.length, shape.hull.length]),
+                same: clusterShapes(data) === first,
+                again: clusterShapes({ ...data }) === first,
+            };
+        })()"""
+    )
+    assert shown["sizes"] == [[0, 4, 3], [1, 1, 1]]  # the inner point is not on the hull
+    assert shown["same"] is True and shown["again"] is False  # a new read is worked out again
 
 
 @needs_node
