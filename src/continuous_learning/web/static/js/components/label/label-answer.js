@@ -15,7 +15,7 @@ import { bringBack, checkChanged, confirmCheck, isChecking, undoConfirm } from "
 import { reviewSegment } from "../review/review-scope.js";
 import { addClass } from "./label-classes.js";
 import { advance, goTo, loadSuggestion, openAt, showImage } from "./label-nav.js";
-import { acceptSet, commitSet, setRedrawn, takeSet, toggleClass } from "./label-multi.js";
+import { applySet, commitSet, setRedrawn, takeSet, toggleClass } from "./label-multi.js";
 import { hiddenHeld, isHeld, paintCurrent, showEnd } from "./label-paint.js";
 import { batchUndone, refreshSummary, scheduleSummary, shiftReview } from "./label-review.js";
 import { q } from "./label-state.js";
@@ -67,9 +67,7 @@ export function suggestionLoading(s) {
  * @param {Object} s - the state of the editor.
  */
 export function accept(s) {
-  if (canAccept(s) && s.multi) {
-    acceptSet(s);
-  } else if (canAccept(s)) {
+  if (canAccept(s)) {
     answer(s, s.queue.current(), "accept", s.openSuggestion.class_id);
   } else if (suggestionLoading(s)) {
     showToast(t("ui.review.wait_suggestion"), { plain: true, group: "answer" });
@@ -175,16 +173,30 @@ function offeredClasses(s) {
 }
 
 /**
+ * Turn a label the API answered into the label the queue keeps (with its set of classes when an image can have
+ * several).
+ * @param {Object} s - the state of the editor.
+ * @param {Object} label - the label (`classId`, `classes`, `source`, `rev`).
+ * @returns {Object} the label.
+ */
+function queueLabel(s, label) {
+  const item = { class_id: label.classId, source: label.source ?? "human", rev: label.rev };
+  return s.multi ? { ...item, classes: label.classes ?? [] } : item;
+}
+
+/**
  * Say what an answer did, with Undo (U or Ctrl+Z).
  * @param {Object} s - the state of the editor.
  * @param {"accept"|"correct"|"reject"} action - the answer.
  * @param {string|null} classId - the class it gave, or null for a reject.
  * @param {boolean} held - true when the image was kept to measure (it left the measure).
- * @param {string[]} [shown] - the classes the rejected suggestion offered (the next learning skips them here).
+ * @param {string[]} [shown] - the classes the suggestion offered (all of them are given by an accept with several
+ *   classes per image; the next learning skips them here after a reject).
  */
 function sayAnswered(s, action, classId, held, shown = []) {
-  const name = classId ? (s.byId.get(classId)?.name ?? classId) : "";
   const names = shown.filter((id) => s.byId.has(id)).map((id) => s.byId.get(id).name);
+  const one = classId ? (s.byId.get(classId)?.name ?? classId) : "";
+  const name = action === "accept" && s.multi && names.length > 0 ? formatList(names) : one;
   const refused = names.length > 0 ? t("ui.review.rejected_class", { name: formatList(names) }) : t("ui.review.rejected");
   const said = { accept: t("ui.review.accepted", { name }), correct: t("ui.review.corrected", { name }), reject: refused }[action];
   const text = held && action !== "reject" ? `${said} ${t("ui.review.left_measure")}` : said;
@@ -207,7 +219,9 @@ async function answer(s, image, action, classId) {
   const held = isHeld(s, image);
   const suggestion = image.suggestion ?? null;
   const removed = s.filter.kind === "review" ? s.queue.remove(image.id) : null;
-  if (action !== "reject") {
+  if (action === "accept" && s.multi) {
+    applySet(s, image, shown.filter((id) => s.byId.has(id)), "confirmed");  // every class it suggests
+  } else if (action !== "reject") {
     apply(s, image, classId, action === "accept" ? "confirmed" : "corrected");
   } else if (!removed) {
     s.queue.update(image.id, { suggestion: null });
@@ -230,7 +244,7 @@ async function answer(s, image, action, classId) {
   }
   if (outcome.status === "ok") {
     if (!removed && outcome.label.classId !== null) {
-      s.queue.setLabel(image.id, { class_id: outcome.label.classId, source: outcome.label.source, rev: outcome.label.rev });
+      s.queue.setLabel(image.id, queueLabel(s, outcome.label));
     }
     sayAnswered(s, action, classId, held, shown);
     scheduleSummary(s);
@@ -608,7 +622,7 @@ function redone(s, outcome) {
   if (outcome.review && !outcome.oneClass) {
     s.queue.update(imageId, { suggestion: null });
   }
-  s.queue.setLabel(imageId, label.classId === null ? null : { class_id: label.classId, source: label.source ?? "human", rev: label.rev });
+  s.queue.setLabel(imageId, label.classId === null ? null : queueLabel(s, label));
   goTo(s, imageId);
   if (s.queue.current()?.id === imageId) {
     showImage(s, s.queue.index(), s.queue.current());

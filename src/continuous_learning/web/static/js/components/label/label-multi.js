@@ -1,9 +1,9 @@
 /**
  * The Label screen of a project with several classes per image: a class (its row or its number key) is added to the
  * classes of the image or taken out of them, "None of these" labels the image with none of the classes, and
- * accepting a suggestion gives the image every class it suggests. Each change sends the whole set with the `rev`
- * seen (`PUT .../labels/{image}/classes`), is drawn at once and corrected from what the API answers; Undo and Redo
- * give the set back.
+ * accepting a suggestion gives the image every class it suggests (an answer to the suggestion, see `label-answer.js`).
+ * Each change sends the whole set with the `rev` seen (`PUT .../labels/{image}/classes`), is drawn at once and
+ * corrected from what the API answers; Undo and Redo give the set back.
  * @module components/label/label-multi
  */
 
@@ -61,8 +61,9 @@ function labelOf(classes, source, rev) {
  * @param {Object} s - the state of the editor.
  * @param {Object} image - the image of the queue.
  * @param {string[]|null} next - the classes it gets (null: no label).
+ * @param {string} [source] - how the person decided (`human`, or `confirmed` for an accepted suggestion).
  */
-function applySet(s, image, next) {
+export function applySet(s, image, next, source = "human") {
   const before = setOf(image);
   if (sameSet(before, next)) {
     return;
@@ -77,7 +78,7 @@ function applySet(s, image, next) {
   const labeled = s.summary.labeled + (next !== null ? 1 : 0) - (before !== null ? 1 : 0);
   s.summary = { ...s.summary, per_class: counts, labeled, unlabeled: s.summary.total_images - labeled };
   image.checked_at = null;
-  s.queue.setLabel(image.id, labelOf(next, "human", s.session.cached(image.id)?.rev ?? 0));
+  s.queue.setLabel(image.id, labelOf(next, source, s.session.cached(image.id)?.rev ?? 0));
   s.progress.update(s.summary);
   s.picker.setCounts(counts);
   if (s.endNote) {
@@ -205,15 +206,6 @@ export function markNone(s, how) {
     return;
   }
   commitSet(s, image, [], how, s.autoAdvance);
-}
-
-/**
- * Accept the suggestion on screen: the image gets every class it suggests (none of them: "none of these").
- * @param {Object} s - the state of the editor.
- */
-export function acceptSet(s) {
-  const image = s.queue.current();
-  commitSet(s, image, suggestedSet(s, image), "key", s.autoAdvance);
 }
 
 /**
