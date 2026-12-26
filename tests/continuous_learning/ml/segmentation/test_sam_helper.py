@@ -117,6 +117,43 @@ def test_the_warm_worker_decodes_clicks_and_stops_cleanly(tmp_path, choice, embe
         helpers.shutdown()
 
 
+def test_warm_loads_the_decoder_in_the_background_once_and_the_first_click_uses_it(
+    tmp_path, choice, embedding
+):
+    helpers = SamHelpers(tmp_path, test=FAKE)
+    try:
+        assert helpers.warm(PYTHON, choice, "cpu", None) is True
+        deadline = time.monotonic() + 60
+        while helpers.running() == 0 and time.monotonic() < deadline:
+            time.sleep(0.05)
+        helper = next(iter(helpers.helpers.values()))
+        assert helpers.warm(PYTHON, choice, "cpu", None) is False  # it runs or loads already
+        assert helpers.decode(PYTHON, choice, "cpu", None, embedding, {"points": [[10, 20, 1]]})
+        assert (
+            next(iter(helpers.helpers.values())) is helper and helper.number == 1 and helpers.running() == 1
+        )
+    finally:
+        helpers.shutdown()
+    assert helpers.warm(PYTHON, choice, "cpu", None) is False  # the server stops: nothing new starts
+
+
+def test_a_worker_starts_once_and_one_stopped_before_its_start_never_runs(tmp_path, choice):
+    spec = {**build_spec("sam-helper", choice, "cpu", None, [], FAKE), "op": SERVE}
+    helper = SamHelper(PYTHON, tmp_path / "a", spec)
+    try:
+        helper.warm()
+        process = helper.process
+        helper.warm()
+        assert helper.process is process and helper.alive()
+    finally:
+        helper.stop()
+    closed = SamHelper(PYTHON, tmp_path / "b", spec)
+    closed.stop()  # the view closed before the start
+    with pytest.raises(WorkerCrashed):
+        closed.warm()
+    assert closed.process is None
+
+
 class Job:
     """The context of a job: its progress, and a cancel after some images."""
 

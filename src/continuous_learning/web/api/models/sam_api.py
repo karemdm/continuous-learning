@@ -330,7 +330,8 @@ def sam_prepare(
     """Get images ready for click-to-segment: queue the encoding of those not in the cache yet.
 
     The screen calls it again while it waits: an encoding already queued or running for the images is
-    followed, never queued twice. The encoder runs as a job on the lane of its device.
+    followed, never queued twice. The encoder runs as a job on the lane of its device. Once the weights are
+    cached, the decoder of the clicks starts loading in the background, so the first click does not wait.
 
     Args:
         project_id: the project.
@@ -339,7 +340,7 @@ def sam_prepare(
         images: the image store.
         components: the component catalogue.
         devices: the device probe.
-        helpers: the warm workers (the encoder of the job, and the test knobs).
+        helpers: the warm workers (the encoder of the job, the decoder it warms, and the test knobs).
 
     Returns:
         Whether each image is ready, the encoding job, the variant and the measured encoder time; 404
@@ -347,7 +348,7 @@ def sam_prepare(
         ``weights_consent_required`` or ``component_not_installed``, 503 ``ml_python_unavailable``.
     """
     images.projects.get(project_id)
-    choice, device, _ = interactive_choice(components, devices, body.device, body.component)
+    choice, device, python = interactive_choice(components, devices, body.device, body.component)
     root = scheduler.workspace.root
     require_consent(root, choice.component, choice.variant, body.consent)
     known = images.load(project_id)
@@ -374,6 +375,8 @@ def sam_prepare(
             image_ids=missing,
             warm=helpers,
         )
+    if is_cached(root, choice.component, choice.variant):
+        helpers.warm(python, choice, device, weights_path(root, choice.component, choice.variant))
     bench = measured(root, f"{family_of(choice.component.id)}:{choice.variant.id}:{device}") or {}
     seconds = bench.get("encode_seconds")
     return SamPrepareOut(

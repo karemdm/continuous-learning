@@ -10,6 +10,9 @@ never waiting behind an image being encoded. A worker of the ``sam21`` component
 request line on its stdin and one ``reply`` line on its stdout (``workers/sam.py``). The masks travel as PNG
 files in the run folder, read back and removed at once.
 
+The decoder starts loading as soon as the view gets an image ready (``warm``), in the background and next to
+the encoder, so the first click does not wait for a network to load.
+
 The worker stops when the view closes (``close``), when it has been idle for ``IDLE_SECONDS`` (``reap``, run
 by a timer thread, so a tab closed without saying so leaves nothing behind), and when the server stops. A
 worker that dies or answers nothing is stopped with its process tree; the next click starts a new one.
@@ -30,6 +33,7 @@ from typing import IO, Any
 import numpy as np
 from PIL import Image
 
+from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_ml import SamDecodeFailed, WorkerCrashed, WorkerProtocol, WorkerTimeout
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.core.protocol import ERROR, HELLO, PROGRESS, REPLY, ProtocolError, parse_line
@@ -162,6 +166,30 @@ class SamHelper:
         self.number = 0
         self.used = clock()
         self.load_seconds = 0.0
+        self.begun = False  # ``warm`` started it (or tried to)
+        self.closed = False  # ``stop`` ran: a start still loading is stopped when it ends
+
+    def warm(self, timeout: float = START_SECONDS) -> None:
+        """Start the worker unless it was started already; a caller that comes while it loads waits for it.
+
+        Args:
+            timeout: the longest wait for the network to load, seconds.
+
+        Raises:
+            WorkerCrashed: if it cannot start, ends while loading, or was stopped meanwhile.
+            WorkerTimeout: if it does not get ready in time.
+            AppError: the error the worker reported while loading.
+        """
+        with self.lock:
+            if self.begun:
+                return
+            self.begun = True
+            if self.closed:
+                raise WorkerCrashed(None, "stopped")
+            self.start(timeout)
+            if self.closed:  # stopped while it loaded (the view closed, the server stops)
+                self.stop()
+                raise WorkerCrashed(None, "stopped")
 
     def alive(self) -> bool:
         """Tell whether the worker process runs.
@@ -382,6 +410,7 @@ class SamHelper:
         if self.log is not None and not self.log.closed:
             self.log.close()
         self.process = None
+        self.closed = True
         shutil.rmtree(self.folder, ignore_errors=True)
 
 
@@ -424,7 +453,8 @@ class SamHelpers:
             role: ``decoder`` (the clicks) or ``encoder`` (the images).
 
         Returns:
-            The worker, loaded.
+            The worker, loaded. The load runs outside the lock of the workers, so the decoder and the encoder
+            load side by side; a second caller of the same worker waits for its load.
 
         Raises:
             WorkerCrashed: if it cannot start.
@@ -433,19 +463,59 @@ class SamHelpers:
         key = (str(python), choice.component.id, choice.variant.id, device, role)
         with self.lock:
             found = self.helpers.get(key)
-            if found is not None and found.alive():
-                return found
-            if found is not None:
-                found.stop()
-            folder = self.root / "runs" / f"{HELPER_JOB}-{role}-{choice.variant.id}-{device.replace(':', '')}"
-            shutil.rmtree(folder, ignore_errors=True)
-            spec = build_spec(HELPER_JOB, choice, device, weights, [], self.test)
-            spec["op"] = SERVE
-            helper = SamHelper(python, folder, spec, self.clock)
-            helper.start()
-            self.helpers[key] = helper
-            self._watch()
-            return helper
+            if found is None or (found.begun and not found.alive() and not found.lock.locked()):
+                if found is not None:
+                    found.stop()
+                if self.stopping.is_set():
+                    raise WorkerCrashed(None, "stopped")
+                tag = f"{HELPER_JOB}-{role}-{choice.variant.id}-{device.replace(':', '')}"
+                shutil.rmtree(self.root / "runs" / tag, ignore_errors=True)
+                spec = build_spec(HELPER_JOB, choice, device, weights, [], self.test)
+                spec["op"] = SERVE
+                found = SamHelper(python, self.root / "runs" / tag, spec, self.clock)
+                self.helpers[key] = found
+                self._watch()
+        found.warm()
+        return found
+
+    def warm(self, python: Path, choice: SamChoice, device: str, weights: Path | None) -> bool:
+        """Start loading the decoder of a choice in the background, when it is not running or loading yet.
+
+        A failure is left for the first click, which starts it again and reports the error.
+
+        Args:
+            python: the ML Python.
+            choice: the component, variant and precision.
+            device: the device id.
+            weights: the cached weights file.
+
+        Returns:
+            True when a load began, False when the decoder runs or loads already, or the server stops.
+        """
+        key = (str(python), choice.component.id, choice.variant.id, device, DECODER)
+        with self.lock:
+            found = self.helpers.get(key)
+            if self.stopping.is_set() or (found is not None and (found.alive() or found.lock.locked())):
+                return False
+        thread = threading.Thread(
+            target=self._warm, args=(python, choice, device, weights), name="sam-helper-warm", daemon=True
+        )
+        thread.start()
+        return True
+
+    def _warm(self, python: Path, choice: SamChoice, device: str, weights: Path | None) -> None:
+        """Load the decoder of a choice (the thread of ``warm``); an error is left for the first click.
+
+        Args:
+            python: the ML Python.
+            choice: the component, variant and precision.
+            device: the device id.
+            weights: the cached weights file.
+        """
+        try:
+            self.helper(python, choice, device, weights)
+        except AppError:
+            return
 
     def decode(
         self,
@@ -559,7 +629,9 @@ class SamHelpers:
             gone = [
                 key
                 for key, helper in self.helpers.items()
-                if not helper.alive() or (not helper.lock.locked() and helper.idle() > self.idle)
+                if helper.begun
+                and not helper.lock.locked()
+                and (not helper.alive() or helper.idle() > self.idle)
             ]
             for key in gone:
                 self.helpers.pop(key).stop()
