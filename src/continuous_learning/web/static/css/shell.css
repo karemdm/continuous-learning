@@ -37,13 +37,21 @@
 .sidebar-nav { flex: 1; display: flex; flex-direction: column; gap: var(--space-4); min-block-size: 0; }
 .sidebar-foot { display: grid; gap: var(--space-0_5); padding-block-start: var(--space-2); border-block-start: 1px solid var(--border); }
 
-/* collapsed (768 px and up): 56 px of icons; the toggle opens the sidebar over the page (a "peek") without moving it */
+/* collapsed (768 px and up): 56 px of icons; the toggle opens the sidebar over the page (a "peek") without moving it.
+   Until shell/sidebar.js marks the shell, first-paint.js marks the root, so the first paint is already collapsed. */
 @media (min-width: 768px) {
-  .shell[data-collapsed="true"] { --sidebar-width: 3.5rem; }
+  :is(.shell[data-collapsed="true"], [data-sidebar="collapsed"] .shell:not([data-collapsed])) { --sidebar-width: 3.5rem; }
   .shell[data-collapsed="true"][data-peek="true"] .sidebar { inline-size: 14.5rem; justify-self: start; box-shadow: var(--elev-3); }
-  .shell[data-collapsed="true"]:not([data-peek="true"]) .nav-text { display: none; }
-  .shell[data-collapsed="true"]:not([data-peek="true"]) :is(.nav-item, .project-switcher, .brand) { justify-content: center; padding-inline: 0; }
+  :is(.shell[data-collapsed="true"]:not([data-peek="true"]), [data-sidebar="collapsed"] .shell:not([data-collapsed])) .nav-text {
+    display: none;
+  }
+  :is(.shell[data-collapsed="true"]:not([data-peek="true"]), [data-sidebar="collapsed"] .shell:not([data-collapsed]))
+    :is(.nav-item, .project-switcher, .brand) { justify-content: center; padding-inline: 0; }
 }
+
+/* a page the scripts are about to translate stays hidden until they have (first-paint.js); shown anyway after 2 s */
+[data-lang-pending] body { visibility: hidden; animation: show-page 0s 2s forwards; }
+@keyframes show-page { to { visibility: visible; } }
 
 .sidebar-head { min-block-size: 40px; display: flex; align-items: center; }
 .brand { display: flex; align-items: center; gap: var(--space-2); min-inline-size: 0; padding-inline: var(--space-1); color: var(--text); font-weight: var(--weight-strong); font-size: var(--text-md); text-decoration: none; }

@@ -204,7 +204,8 @@ export async function setLanguage(code, remember = true) {
 }
 
 /**
- * Start the texts: load the first language without saving it (only an explicit choice is saved).
+ * Start the texts: load the first language without saving it (only an explicit choice is saved), then show the page
+ * first-paint.js hid while it waited for another language than the server wrote (also when the texts fail).
  * @returns {Promise<void>} resolves when the page is translated.
  */
 export async function initI18n() {
@@ -212,5 +213,9 @@ export async function initI18n() {
   if (LANGUAGES.includes(saved)) {
     rememberForServer(saved);  // a choice made before the cookie existed
   }
-  await setLanguage(pickInitialLanguage(), false);
+  try {
+    await setLanguage(pickInitialLanguage(), false);
+  } finally {
+    delete document.documentElement.dataset.langPending;
+  }
 }

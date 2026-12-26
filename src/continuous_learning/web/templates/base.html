@@ -26,8 +26,8 @@
   <link rel="stylesheet" href="/static/css/tags.css?v={{ build }}">
   <link rel="stylesheet" href="/static/css/flags.css?v={{ build }}">
   <link rel="stylesheet" href="/static/css/checks.css?v={{ build }}">
-  {#- sets data-theme before the first paint (no flash); a classic script, the modules load later -#}
-  <script src="/static/js/theme-init.js?v={{ build }}"></script>
+  {#- applies the saved theme, sidebar and language before the first paint (no flash); the modules load later -#}
+  <script src="/static/js/first-paint.js?v={{ build }}"></script>
   <script type="module" src="{{ versioned }}/{{ build }}/js/main.js"></script>
   {#- every module main.js imports, asked for at once instead of one level of imports at a time -#}
   {%- for module in preload %}
@@ -38,7 +38,7 @@
 </head>
 <body data-area="projects">
   <a class="skip-link" href="#main" data-i18n="ui.skip_to_content">{{ t["ui.skip_to_content"] }}</a>
-  <div class="shell" id="shell" data-collapsed="false">
+  <div class="shell" id="shell">
     {#- The sidebar: the application on top (Projects), then the open project with its sections, then the settings of
         the application. It collapses to icons; on a phone it is a drawer opened by the menu button. The scripts fill
         the addresses of the project items (shell/sidebar.js). -#}
