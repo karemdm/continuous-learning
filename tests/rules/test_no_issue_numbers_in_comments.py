@@ -21,7 +21,12 @@ SUFFIXES = {".py", ".js", ".css", ".html"}
 CITATION = re.compile(r"[Ii]ssues? ?#\d|(?<![\w&#])#(?!(\d)\1\1(?:\1\1\1)?(?![\w-]))\d{2,5}(?![\w-])")
 BLOCK_COMMENT = re.compile(r"/\*.*?\*/", re.S)
 HTML_COMMENT = re.compile(r"<!--.*?-->|\{#.*?#\}", re.S)
-QUOTES = "'\"`"
+# A string literal (to its closing quote, or the end of an unclosed one) or a comment, whichever opens first.
+SCRIPT_PART = re.compile(
+    r"""'(?:\\.?|[^'\\])*(?:'|\Z)|"(?:\\.?|[^"\\])*(?:"|\Z)|`(?:\\.?|[^`\\])*(?:`|\Z)"""
+    r"|(?P<comment>//[^\n]*|/\*.*?(?:\*/|\Z))",
+    re.S,
+)
 
 
 def _python_comments(text: str) -> list[str]:
@@ -38,34 +43,9 @@ def _python_comments(text: str) -> list[str]:
     return found
 
 
-def _skip_string(text: str, start: int) -> int:
-    """The index just after the string literal that opens at ``start``."""
-    quote, index = text[start], start + 1
-    while index < len(text) and text[index] != quote:
-        index += 2 if text[index] == "\\" else 1
-    return index + 1
-
-
 def _script_comments(text: str) -> list[str]:
     """The ``//`` and ``/* */`` comments of a script, outside its string literals."""
-    found, index = [], 0
-    while index < len(text):
-        char, pair = text[index], text[index : index + 2]
-        if char in QUOTES:
-            index = _skip_string(text, index)
-        elif pair == "//":
-            end = text.find("\n", index)
-            end = len(text) if end < 0 else end
-            found.append(text[index:end])
-            index = end
-        elif pair == "/*":
-            end = text.find("*/", index + 2)
-            end = len(text) if end < 0 else end + 2
-            found.append(text[index:end])
-            index = end
-        else:
-            index += 1
-    return found
+    return [found.group("comment") for found in SCRIPT_PART.finditer(text) if found.group("comment")]
 
 
 def comments(path: Path) -> list[str]:
