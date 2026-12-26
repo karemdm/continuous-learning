@@ -7,10 +7,9 @@
 
 .data-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .data-actions .menu > .btn { min-block-size: var(--control-md); }
-/* Import opens from the left edge of its button, so it never slides under the sidebar; Export, at the right end of
-   the header, keeps the right edge of its button, so it never runs past the window */
-.data-actions [data-import-menu] .menu-list { inset-inline: 0 auto; max-inline-size: calc(100vw - 2 * var(--space-4)); }
-.data-actions [data-export-menu] .menu-list { inset-inline: auto 0; max-inline-size: calc(100vw - 2 * var(--space-4)); }
+/* Import and Export sit at the right end of the header: each menu keeps the right edge of its button, so it never
+   runs past the window; on a phone Import starts the row, so its menu keeps the left edge */
+.data-actions :is([data-import-menu], [data-export-menu]) .menu-list { inset-inline: auto 0; max-inline-size: calc(100vw - 2 * var(--space-4)); }
 /* the header is one row: the counts beside the title and the buttons; why "Learn" is disabled is written whole
    under the buttons, in the free width, and does not push the title into a second line */
 .data-head { margin-block-end: var(--space-3); }
@@ -36,6 +35,7 @@
   .data-actions > * { flex: 1 1 auto; }
   .data-actions .menu, .data-actions .menu > .btn, .data-actions .btn { inline-size: 100%; }
   .data-actions .menu > .btn, .data-actions .btn { min-block-size: var(--hit-min); }  /* 44 px tap targets on a phone */
+  .data-actions [data-import-menu] .menu-list { inset-inline: 0 auto; }
   /* one row: Import and Export, then Trash and Learn as 44 px icon buttons named by their hidden words */
   .data-actions { flex-wrap: wrap; }
   .data-actions > #data-trash, .data-actions > .data-learn { flex: 0 0 auto; }
