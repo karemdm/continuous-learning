@@ -136,6 +136,23 @@ def test_the_data_header_says_how_many_images_are_kept_to_measure():
 
 
 @needs_node
+def test_the_data_header_of_an_empty_project_has_no_line_of_zeros():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        s.settled = true;
+        s.tasksKnown = true;
+        s.info = { ...s.info, total: 0, loaded: 0 };
+        s.tasks = [];
+        mod.paint(s);
+        return text("data-project");
+        """,
+    )
+    assert shown == ""
+
+
+@needs_node
 def test_a_page_opened_with_a_filter_reads_the_project_from_its_tasks_and_counts_the_images_shown():
     shown = dom_run(
         MODULE,
