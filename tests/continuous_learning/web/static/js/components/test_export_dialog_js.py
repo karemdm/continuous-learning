@@ -45,6 +45,29 @@ def test_the_export_dialog_of_boxes_says_how_many_labeled_images_are_in_each_sta
 
 
 @needs_node
+def test_the_export_dialog_leaves_out_what_is_empty_once_the_counts_arrive():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const read = async (reference) => {
+          open("detection");
+          answer = { total_images: 3, labeled: 3, status: { in_progress: 0, complete: 2, no_object: 1 }, reference: { total: reference } };
+          waiting.splice(0).forEach((done) => done());
+          await tick();
+          const found = [...document.querySelectorAll("dialog")].pop();
+          return [found.querySelector(".export-states").textContent, found.querySelector('label[for="export-reference"]').hidden];
+        };
+        return [await read(0), await read(2)];
+        """,
+    )
+    assert shown == [["ui.export.states_done", True], ["ui.export.states_done", False]]
+    for lang in ("en", "pt"):
+        text = texts(lang)["ui.export.states_done"]
+        assert "{complete}" in text and "{none}" in text and "{progress}" not in text
+
+
+@needs_node
 def test_the_export_of_classes_counts_the_images_kept_to_measure_it_leaves_out():
     shown = dom_run(
         MODULE,

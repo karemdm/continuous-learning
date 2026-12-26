@@ -1241,6 +1241,7 @@
   "ui.export.scope.selected": "A seleção atual",
   "ui.export.selected_none": "Selecione imagens no grid antes",
   "ui.export.states": "As imagens rotuladas são {complete} completas e {none} sem objeto; {progress} em andamento ainda não contam como rotuladas.",
+  "ui.export.states_done": "As imagens rotuladas são {complete} completas e {none} sem objeto.",
   "ui.export.images.one": "{shown} imagem",
   "ui.export.images.other": "{shown} imagens",
   "ui.export.layout.folders": "Uma pasta por classe",
