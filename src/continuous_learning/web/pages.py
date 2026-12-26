@@ -11,7 +11,7 @@ import json
 import mimetypes
 import re
 from functools import lru_cache
-from pathlib import PurePath
+from pathlib import Path, PurePath
 from typing import Literal
 
 from fastapi import APIRouter, Request
@@ -32,6 +32,7 @@ CACHE_FOREVER = "public, max-age=31536000, immutable"
 BUILD_DIGITS = 12
 HTTP_OK = 200
 MAIN_MODULE = "js/main.js"
+PAGES_FOLDER = "js/pages"  # the pages of the sections, read with `import()` by main.js
 # a static `import ... from "./x.js"` or `import "./x.js"` at the start of a line; `import()` of a page is
 # left out
 STATIC_IMPORT = re.compile(
@@ -145,6 +146,27 @@ class VersionedStaticFiles(CachedFiles):
         return response
 
 
+def imported_modules(start: Path) -> set[Path]:
+    """Find the modules a module imports, directly or through another one (``import()`` is left out).
+
+    Args:
+        start: the path of the module.
+
+    Returns:
+        The resolved paths of the modules, without ``start`` itself.
+    """
+    seen = {start}
+    pending = [start]
+    while pending:
+        module = pending.pop()
+        for match in STATIC_IMPORT.finditer(module.read_text(encoding="utf-8")):
+            target = (module.parent / (match[1] or match[2])).resolve()
+            if target not in seen and target.is_file():
+                seen.add(target)
+                pending.append(target)
+    return seen - {start}
+
+
 @lru_cache(maxsize=1)
 def first_modules() -> tuple[str, ...]:
     """List the modules ``main.js`` imports, directly or through another one, for the page to ask for at once.
@@ -156,17 +178,29 @@ def first_modules() -> tuple[str, ...]:
         The paths under the static folder, sorted, without ``main.js`` itself.
     """
     root = STATIC_DIR.resolve()
-    start = root / MAIN_MODULE
-    seen = {start}
-    pending = [start]
-    while pending:
-        module = pending.pop()
-        for match in STATIC_IMPORT.finditer(module.read_text(encoding="utf-8")):
-            target = (module.parent / (match[1] or match[2])).resolve()
-            if target not in seen and target.is_file():
-                seen.add(target)
-                pending.append(target)
-    return tuple(sorted(path.relative_to(root).as_posix() for path in seen if path != start))
+    return tuple(sorted(path.relative_to(root).as_posix() for path in imported_modules(root / MAIN_MODULE)))
+
+
+@lru_cache(maxsize=1)
+def page_modules() -> dict[str, tuple[str, ...]]:
+    """List, for each page of a section, the modules it imports that the shell has not read already.
+
+    ``main.js`` asks for them at once when the address of the page opens, instead of the browser finding them
+    one level of imports at a time after the page module arrives.
+
+    Returns:
+        The modules of each page module that imports some, as paths under the static folder, sorted.
+    """
+    root = STATIC_DIR.resolve()
+    shell = {root / module for module in first_modules()}
+    found: dict[str, tuple[str, ...]] = {}
+    for page in sorted((root / PAGES_FOLDER).glob("*.js")):
+        modules = imported_modules(page) - shell
+        if modules:
+            found[page.relative_to(root).as_posix()] = tuple(
+                sorted(path.relative_to(root).as_posix() for path in modules)
+            )
+    return found
 
 
 def warm() -> None:
@@ -176,7 +210,7 @@ def warm() -> None:
     app does it while it starts, before it answers its health check.
     """
     current_build()
-    first_modules()
+    page_modules()
     TEMPLATES.get_template("index.html")
     for lang in LANGUAGES:
         texts(lang)
@@ -204,6 +238,7 @@ def index(request: Request) -> HTMLResponse:
         "build": current_build(),
         "versioned": VERSIONED_PREFIX,
         "preload": first_modules(),
+        "page_modules": page_modules(),
     }
     response = TEMPLATES.TemplateResponse(request, "index.html", context)
     response.headers["Cache-Control"] = "no-cache"  # the page names the build: it is always read again

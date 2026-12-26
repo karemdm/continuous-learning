@@ -1,15 +1,13 @@
 """Checks of static/js/main.js: the router and the views it shows."""
 
 import json
-import re
-from pathlib import Path
 
 import pytest
 from tests.continuous_learning.web.dom_stub import dom_run, js_url, page_script
 from tests.continuous_learning.web.page_helpers import read_static
 
 from continuous_learning.core.errors import texts
-from continuous_learning.web.pages import STATIC_DIR
+from continuous_learning.web.pages import first_modules
 
 
 @pytest.mark.parametrize(
@@ -230,33 +228,33 @@ def test_the_palette_offers_activity_new_project_import_and_learn_and_suggest():
     assert {"go.activity", "go.trash", "project.new", "project.import", "project.learn"} <= set(commands)
 
 
-STATIC_IMPORT = re.compile(r'^\s*(?:import|export)\s[^;]*?from\s+"(\.[^"]+)"|^\s*import\s+"(\.[^"]+)"', re.M)
-
-
-def static_graph(module: Path) -> set[Path]:
-    """Give the modules a browser reads with ``module`` before it runs: its static imports, transitively.
-
-    Args:
-        module: the entry module.
-
-    Returns:
-        The modules, the entry included (``import()`` is left out: it is read later).
-    """
-    found: set[Path] = set()
-    waiting = [module.resolve()]
-    while waiting:
-        current = waiting.pop()
-        if current not in found:
-            found.add(current)
-            text = current.read_text(encoding="utf-8")
-            waiting += [(current.parent / (a or b)).resolve() for a, b in STATIC_IMPORT.findall(text)]
-    return found
-
-
 def test_the_first_screen_loads_the_shell_and_the_projects_page_only():
     # the whole application (about 230 modules) was read before the projects list could draw
-    js = STATIC_DIR / "js"
-    graph = static_graph(js / "main.js")
-    pages = {path.name for path in graph if path.parent == js / "pages"}
-    assert pages == {"projects.js"}
-    assert len(graph) < 100
+    shell = first_modules()
+    assert {module for module in shell if module.startswith("js/pages/")} == {"js/pages/projects.js"}
+    assert len(shell) < 100
+
+
+def test_a_page_asks_at_once_for_the_modules_the_server_listed_and_only_the_first_time():
+    # the modules of Label were found one level of imports at a time after the page module arrived
+    links = main_run(
+        """
+        document.head = document.createElement("head");
+        document.documentElement.append(document.head);
+        const list = document.createElement("script");
+        list.id = "page-modules";
+        const label = ["js/components/a.js", "js/components/b.js"];
+        list.textContent = JSON.stringify({ "js/pages/label.js": label });
+        document.head.append(list);
+        const asked = () => document.head.querySelectorAll("link")
+          .map((link) => [link.rel, link.href.split("/static/").pop()]);
+        await boot("#/p/p0001/overview");
+        const before = asked();
+        for (const section of ["label", "overview", "label"]) {
+          location.hash = `#/p/p0001/${section}`;
+          await settle();
+        }
+        return [before, asked()];
+        """
+    )
+    assert links == [[], [["modulepreload", "js/components/a.js"], ["modulepreload", "js/components/b.js"]]]

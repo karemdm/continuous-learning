@@ -33,6 +33,8 @@
   {%- for module in preload %}
   <link rel="modulepreload" href="{{ versioned }}/{{ build }}/{{ module }}">
   {%- endfor %}
+  {#- the modules of each page of a section, which main.js asks for at once when the address of the page opens -#}
+  <script type="application/json" id="page-modules">{{ page_modules | tojson }}</script>
 </head>
 <body data-area="projects">
   <a class="skip-link" href="#main" data-i18n="ui.skip_to_content">{{ t["ui.skip_to_content"] }}</a>

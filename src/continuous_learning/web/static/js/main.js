@@ -7,7 +7,8 @@
  * (see `shell/routes.js`). The section sets `data-area` on `<body>`, which only tints the navigation icon and marker.
  *
  * Only the shell and the Projects page load with the application: every other page (and the components it
- * uses) is read with `import()` the first time its address opens, so the first screen draws without the rest.
+ * uses) is read with `import()` the first time its address opens, so the first screen draws without the rest; the
+ * modules of that page, listed by the server in the page, are then asked for at once.
  * @module main
  */
 
@@ -44,15 +45,18 @@ const GO_KEYS = { overview: "KeyO", data: "KeyD", label: "KeyL", models: "KeyM",
 const SECTION_SHAPES = { overview: "cards", settings: "cards", data: "tiles", label: "stage", models: "train", evaluate: "cards" };
 /** The template of each section of a project. */
 const SECTION_VIEWS = { overview: "view-project", settings: "view-project", data: "view-data", label: "view-label", models: "view-models", evaluate: "view-evaluate" };
-/** The pages read when their address first opens (`import()` keeps the module once read). */
+/** The pages read when their address first opens (`import()` keeps one once read), under the static folder. */
 const PAGE_MODULES = {
-  "view-project": () => import("./pages/project.js"),
-  "view-data": () => import("./pages/data.js"),
-  "view-label": () => import("./pages/label.js"),
-  "view-models": () => import("./pages/models.js"),
-  "view-evaluate": () => import("./pages/evaluate.js"),
-  "view-activity": () => import("./pages/activity.js"),
+  "view-project": "js/pages/project.js",
+  "view-data": "js/pages/data.js",
+  "view-label": "js/pages/label.js",
+  "view-models": "js/pages/models.js",
+  "view-evaluate": "js/pages/evaluate.js",
+  "view-activity": "js/pages/activity.js",
 };
+/** The static folder of this build (main.js is in its `js/`). */
+const STATIC_ROOT = new URL("../", import.meta.url);
+let pagePreload = null;  // the modules of each page, as the server wrote them in the page (read once)
 let leavePage = null;  // stops what the page on screen started (the Data page polls and listens)
 let stopPlaceholder = null;  // stops the placeholder of the render under way, so a later render can stop it
 let renderCount = 0;   // numbers the renders, so an answer that arrives after the person left draws nothing
@@ -192,7 +196,7 @@ async function renderRoute(moveFocus) {
   let failure = null;
   let opened = null;  // what `openProject` gave, for a page of a project
   if (route.kind === "project") {
-    PAGE_MODULES[SECTION_VIEWS[route.section]]?.().catch(() => undefined);  // read along with the project
+    importPage(SECTION_VIEWS[route.section])?.catch(() => undefined);  // read along with the project
     // the shape of what is coming stays until the project and the script of the page are read: after 150 ms over the
     // page before it (a quick change shows none), at once over the start text of a reload
     stopPlaceholder = startLoading(view, SECTION_SHAPES[route.section], () => renderRoute(false), view.querySelector(".boot-loading") ? 0 : undefined);
@@ -241,6 +245,28 @@ async function renderRoute(moveFocus) {
 }
 
 /**
+ * Read the module of a page; the first time, ask at once for every module it imports (the list the server wrote in
+ * the page), instead of the browser finding them one level of imports at a time.
+ * @param {string} id - the id of the template of the page.
+ * @returns {Promise<Object>|null} the module, or null for the pages that come with the shell.
+ */
+function importPage(id) {
+  const path = PAGE_MODULES[id];
+  if (path === undefined) {
+    return null;
+  }
+  pagePreload ??= JSON.parse(document.getElementById("page-modules")?.textContent || "{}");
+  for (const module of pagePreload[path] ?? []) {
+    const link = document.createElement("link");
+    link.rel = "modulepreload";
+    link.href = new URL(module, STATIC_ROOT).href;
+    document.head.append(link);
+  }
+  delete pagePreload[path];  // asked for once: `import()` keeps what was read
+  return import(new URL(path, STATIC_ROOT).href);
+}
+
+/**
  * Read the module of a page the first time it opens; when it cannot be read (the app stopped), say so like a
  * project that cannot be read, with Try again.
  * @param {string} id - the id of the template of the page.
@@ -250,7 +276,7 @@ async function renderRoute(moveFocus) {
  */
 async function readPage(id, turn) {
   try {
-    const module = await (PAGE_MODULES[id]?.() ?? {});
+    const module = await (importPage(id) ?? {});
     return turn === renderCount ? module : null;
   } catch (error) {
     if (turn === renderCount) {
