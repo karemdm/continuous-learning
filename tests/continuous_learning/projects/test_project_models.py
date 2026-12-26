@@ -13,6 +13,7 @@ from continuous_learning.core.errors_projects import (
     NameTaken,
     NameTooLong,
     ProjectBusy,
+    TextTooLong,
     TypeExists,
     TypeNotFound,
     TypeRequired,
@@ -65,7 +66,7 @@ def test_names_are_trimmed_limited_and_not_empty(projects):
         projects.create("   ")
     with pytest.raises(NameTooLong):
         projects.create("x" * (NAME_MAX + 1))
-    with pytest.raises(NameTooLong):
+    with pytest.raises(TextTooLong):
         projects.create("ok", "d" * (DESCRIPTION_MAX + 1))
     assert projects.create("x" * NAME_MAX).name == "x" * NAME_MAX
 
@@ -74,14 +75,14 @@ def test_description_can_be_changed_and_emptied(projects):
     project = projects.create("A", "first")
     assert projects.edit(project.id, description=" second ").description == "second"
     assert projects.edit(project.id, description="").description == ""
-    with pytest.raises(NameTooLong):
+    with pytest.raises(TextTooLong):
         projects.edit(project.id, description="d" * (DESCRIPTION_MAX + 1))
 
 
 def test_edit_with_one_bad_value_changes_nothing(projects):
     project = projects.create("A", "old")
     projects.create("Taken")
-    with pytest.raises(NameTooLong):
+    with pytest.raises(TextTooLong):
         projects.edit(project.id, name="ok", description="x" * (DESCRIPTION_MAX + 1))
     with pytest.raises(NameTaken):
         projects.edit(project.id, name="taken", description="new")

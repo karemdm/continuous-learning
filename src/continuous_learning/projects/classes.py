@@ -288,7 +288,7 @@ class Classes:
             ProjectNotFound: if there is no such project.
             TypeNotFound: if the project does not have the annotation type.
             ClassNotFound: if the annotation type has no such class.
-            NameTooLong: if the description is too long.
+            TextTooLong: if the description is too long.
         """
         text = clean_text(description, CLASS_DESCRIPTION_MAX)
         project = self.projects.update(

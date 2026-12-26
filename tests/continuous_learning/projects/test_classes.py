@@ -9,9 +9,9 @@ from continuous_learning.core.errors_projects import (
     InvalidName,
     NameEmpty,
     NameTaken,
-    NameTooLong,
     ProjectBusy,
     ProjectNotFound,
+    TextTooLong,
     TypeNotFound,
 )
 from continuous_learning.core.workspace import Workspace
@@ -376,7 +376,7 @@ def test_describe_sets_and_clears_the_description_of_a_class_and_keeps_it_on_dis
 
 def test_describe_refuses_a_text_over_the_limit(classes, project):
     rose = classes.add(project.id, "Rose")
-    with pytest.raises(NameTooLong):
+    with pytest.raises(TextTooLong):
         classes.describe(project.id, rose.id, "x" * (CLASS_DESCRIPTION_MAX + 1))
 
 

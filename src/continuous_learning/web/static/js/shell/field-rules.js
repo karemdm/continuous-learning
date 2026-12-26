@@ -3,8 +3,9 @@
  * never asked for). The server still checks everything; these only spare the request and say why, under the
  * field, while the button that sends is disabled.
  *
- * The name and description checks return the error code the server would give (`name_empty`, `name_too_long`) and
- * its parameters, so the text is the server's text (`codeText`), or null when the value is fine.
+ * The name and description checks return the error code the server would give (`name_empty`, `name_too_long`,
+ * `text_too_long`) and its parameters, so the text is the server's text (`codeText`), or null when the value is
+ * fine.
  * @module shell/field-rules
  */
 
@@ -78,7 +79,7 @@ export function suggestName(base, taken) {
  */
 export function descriptionProblem(text) {
   const length = charCount(text.trim());
-  return length > DESCRIPTION_MAX ? { code: "name_too_long", params: { length, max: DESCRIPTION_MAX } } : null;
+  return length > DESCRIPTION_MAX ? { code: "text_too_long", params: { length, max: DESCRIPTION_MAX } } : null;
 }
 
 /**

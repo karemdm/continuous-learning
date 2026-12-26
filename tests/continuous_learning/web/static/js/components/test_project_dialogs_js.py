@@ -1,4 +1,5 @@
 # ruff: noqa: E501 (lines of JavaScript)
+import pytest
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node, read_static
 from tests.continuous_learning.web.project_dialogs_stub import PROJECT_DIALOGS_STUB
@@ -140,7 +141,11 @@ def test_the_forms_disable_the_button_while_a_field_is_wrong():
 
 
 @needs_node
-def test_a_name_the_server_refuses_for_its_characters_is_written_under_the_name():
+@pytest.mark.parametrize(
+    ("code", "field"),
+    [("name_invalid", "np-name"), ("name_too_long", "np-name"), ("text_too_long", "np-description")],
+)
+def test_a_refusal_of_the_server_is_written_under_the_field_it_is_about(code, field):
     shown = dom_run(
         MODULE,
         PROJECT_DIALOGS_STUB
@@ -148,17 +153,17 @@ def test_a_name_the_server_refuses_for_its_characters_is_written_under_the_name(
         const answer = globalThis.fetch;
         globalThis.fetch = async (url, init = {}) =>
           init.method === "POST"
-            ? { ok: false, status: 422, json: async () => ({ code: "name_invalid", params: { found: "U+200B" } }), headers: new Headers() }
+            ? { ok: false, status: 422, json: async () => ({ code: "CODE", params: { found: "U+200B", length: 81, max: 80 } }), headers: new Headers() }
             : answer(url, init);
         const { dialog, name, create, boxes, general } = await openNew();
         type(name, "a\u200bb");
         boxes[0].checked = true;
         create.click();
         await new Promise((resolve) => setTimeout(resolve, 0));
-        return { under: dialog.querySelector("#np-name-error").textContent, line: general.textContent, focus: document.activeElement?.id };
-        """,
+        return { under: dialog.querySelector("#FIELD-error").textContent, line: general.textContent, focus: document.activeElement?.id };
+        """.replace("CODE", code).replace("FIELD", field),
     )
-    assert shown["under"] != "" and shown["focus"] == "np-name"
+    assert shown["under"] != "" and shown["focus"] == field
     assert shown["line"] == ""  # the line below the types stays empty
 
 

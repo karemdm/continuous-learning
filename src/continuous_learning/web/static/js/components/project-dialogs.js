@@ -142,14 +142,12 @@ function typeChosen(body, general) {
  */
 export function placeError(error, { name, description, general }) {
   const text = errorText(error);
-  const lengths = { name: name.input.value.trim().length, description: description?.input.value.trim().length };
-  if (["name_empty", "name_taken", "name_invalid"].includes(error.code)) {
+  if (["name_empty", "name_taken", "name_invalid", "name_too_long"].includes(error.code)) {
     setFieldError(name, text);
     name.input.focus();
-  } else if (error.code === "name_too_long") {
-    const field = description && error.params.length !== lengths.name ? description : name;
-    setFieldError(field, text);
-    field.input.focus();
+  } else if (error.code === "text_too_long" && description) {
+    setFieldError(description, text);
+    description.input.focus();
   } else {
     general.textContent = text;
   }

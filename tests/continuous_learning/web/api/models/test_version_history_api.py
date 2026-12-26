@@ -38,7 +38,7 @@ def test_a_note_is_kept_per_version_and_goes_with_it(client):
     response = client.put(f"{base}/models/1/note", json={"note": " baseline "})
     assert response.json() == {"number": 1, "note": "baseline"}
     assert client.get(f"/api/projects/{pid}/version-history").json()["notes"] == {"1": "baseline"}
-    assert client.put(f"{base}/models/1/note", json={"note": "x" * 301}).json()["code"] == "name_too_long"
+    assert client.put(f"{base}/models/1/note", json={"note": "x" * 301}).json()["code"] == "text_too_long"
     assert client.put(f"{base}/models/9/note", json={"note": "a"}).status_code == 404
     client.delete(f"{base}/models/1")
     assert client.get(f"/api/projects/{pid}/version-history").json()["notes"] == {}

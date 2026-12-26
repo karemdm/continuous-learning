@@ -327,7 +327,8 @@ class Templates:
 
         Raises:
             NameEmpty: if the name is empty.
-            NameTooLong: if the name or the description is too long.
+            NameTooLong: if the name is too long.
+            TextTooLong: if the description is too long.
             TemplateNameTaken: if another template has the name.
         """
         clean = clean_name(name)

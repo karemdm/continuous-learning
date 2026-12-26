@@ -11,6 +11,7 @@ from continuous_learning.core.errors_projects import (
     InvalidName,
     NameEmpty,
     NameTooLong,
+    TextTooLong,
     TypeExists,
     TypeNotFound,
     TypeRequired,
@@ -286,11 +287,11 @@ def clean_text(text: str, limit: int) -> str:
         The text without spaces at the ends.
 
     Raises:
-        NameTooLong: if it has more than ``limit`` characters.
+        TextTooLong: if it has more than ``limit`` characters.
     """
     clean = text.strip()
     if len(clean) > limit:
-        raise NameTooLong(len(clean), limit)
+        raise TextTooLong(len(clean), limit)
     return clean
 
 

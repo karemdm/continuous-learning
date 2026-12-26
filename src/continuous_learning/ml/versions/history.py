@@ -136,7 +136,7 @@ def write_note(project_dir: Path, number: int, text: str) -> str:
         The note kept, without spaces at the ends.
 
     Raises:
-        NameTooLong: if the note has more than ``NOTE_MAX`` characters.
+        TextTooLong: if the note has more than ``NOTE_MAX`` characters.
     """
     note = clean_text(text, NOTE_MAX)
     try:

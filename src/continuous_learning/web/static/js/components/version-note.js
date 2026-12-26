@@ -86,7 +86,7 @@ async function save(base, number, field, onSaved) {
     if (!(error instanceof ApiError)) {
       throw error;
     }
-    if (error.code !== "name_too_long") {
+    if (error.code !== "text_too_long") {
       report(error);
     }
     field.error.textContent = errorText(error);

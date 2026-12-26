@@ -158,7 +158,8 @@ class Projects:
             TypeRequired: if ``types`` is empty.
             TypeUnknown: if the app does not know an annotation type.
             NameEmpty: if the name is empty.
-            NameTooLong: if the name or the description is too long.
+            NameTooLong: if the name is too long.
+            TextTooLong: if the description is too long.
             NameTaken: if another project has the name.
             MultiLabelNeedsClassification: if ``multi_label`` is asked without the classification type.
         """
@@ -346,7 +347,8 @@ class Projects:
         Raises:
             ProjectNotFound: if there is no such project.
             NameEmpty: if the name is empty.
-            NameTooLong: if the name or the description is too long.
+            NameTooLong: if the name is too long.
+            TextTooLong: if the description is too long.
             NameTaken: if another project has the name.
         """
         clean = None if name is None else clean_name(name)
@@ -375,7 +377,7 @@ class Projects:
 
         Raises:
             ProjectNotFound: if there is no such project.
-            NameTooLong: if the text is too long.
+            TextTooLong: if the text is too long.
         """
         text = clean_text(instructions, INSTRUCTIONS_MAX)
         return self.update(project_id, lambda project: replace(project, instructions=text))

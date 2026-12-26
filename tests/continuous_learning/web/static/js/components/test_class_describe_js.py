@@ -48,7 +48,7 @@ def test_the_description_is_sent_to_the_class_and_a_refusal_keeps_the_dialog_ope
         const dialog = document.querySelector("dialog");
         const field = document.querySelector("#class-description");
         field.value = "too long";
-        refuse = "name_too_long";
+        refuse = "text_too_long";
         await press();
         const refused = [dialog.open, field.getAttribute("aria-invalid"), saved.length];
         refuse = null;

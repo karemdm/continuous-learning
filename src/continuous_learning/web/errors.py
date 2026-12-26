@@ -130,6 +130,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "invalid_request": HTTPStatus.UNPROCESSABLE_ENTITY,
     "name_empty": HTTPStatus.UNPROCESSABLE_ENTITY,
     "name_too_long": HTTPStatus.UNPROCESSABLE_ENTITY,
+    "text_too_long": HTTPStatus.UNPROCESSABLE_ENTITY,
     "name_invalid": HTTPStatus.UNPROCESSABLE_ENTITY,
     "invalid_color": HTTPStatus.UNPROCESSABLE_ENTITY,
     "invalid_class_order": HTTPStatus.UNPROCESSABLE_ENTITY,

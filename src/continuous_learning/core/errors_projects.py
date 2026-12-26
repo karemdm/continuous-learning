@@ -264,10 +264,17 @@ class NameEmpty(AppError):
 
 
 class NameTooLong(AppError):
-    """A name or description is longer than allowed."""
+    """A name is longer than allowed."""
 
     def __init__(self, length: int, maximum: int) -> None:
         super().__init__("name_too_long", {"length": length, "max": maximum})
+
+
+class TextTooLong(AppError):
+    """A free text (a description, the instructions, a note) is longer than allowed."""
+
+    def __init__(self, length: int, maximum: int) -> None:
+        super().__init__("text_too_long", {"length": length, "max": maximum})
 
 
 class InvalidName(AppError):
