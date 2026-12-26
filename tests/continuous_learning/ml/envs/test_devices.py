@@ -136,18 +136,56 @@ def test_the_default_ml_python_is_the_server_python():
     assert devices.default_ml_python() == PYTHON
 
 
-def test_warm_runs_the_probe_in_a_thread_and_a_later_get_reads_the_cache(monkeypatch):
-    calls = []
+class TorchProbes:
+    """A stand-in for ``run_probe`` whose torch is a given build; the full probe waits for ``release``."""
 
-    def fake(python, modules, timeout):
-        calls.append(modules)
-        return Probe(python=str(python), ok=True, devices=(devices.core_cpu(),))
+    def __init__(self, torch):
+        self.torch = torch
+        self.calls = []
+        self.started = threading.Event()
+        self.release = threading.Event()
 
+    def __call__(self, python, modules, timeout, quick=False):
+        self.calls.append(quick)
+        self.started.set()
+        if not quick:
+            self.release.wait(timeout=10)
+        return Probe(python=str(python), ok=True, torch=self.torch, devices=(devices.core_cpu(),))
+
+
+@pytest.mark.parametrize("torch", [None, "2.9.0+cpu"])
+def test_warm_answers_without_importing_torch_when_there_is_no_gpu_build_then_runs_the_full_probe(
+    monkeypatch, torch
+):
+    fake = TorchProbes(torch)
+    monkeypatch.setattr(devices, "run_probe", fake)
+    cached = DeviceProbe(PYTHON, ["numpy"])
+    thread = cached.warm()
+    assert fake.started.wait(timeout=10)  # the warm thread holds the lock first
+    quick = cached.get()  # no wait for the full probe
+    assert quick.ok is True and fake.calls[0] is True
+    fake.release.set()
+    thread.join(timeout=10)
+    assert fake.calls == [True, False]
+    assert cached.get() is not quick
+
+
+def test_warm_with_a_gpu_build_of_torch_waits_for_the_full_probe(monkeypatch):
+    fake = TorchProbes("2.9.0+cu126")
+    fake.release.set()
     monkeypatch.setattr(devices, "run_probe", fake)
     cached = DeviceProbe(PYTHON, ["numpy"])
     cached.warm().join(timeout=10)
-    assert cached.get().ok is True
-    assert calls == [("numpy",)]
+    assert fake.calls == [True, False]
+    assert cached.get() is cached.get()
+    assert fake.calls == [True, False]
+
+
+def test_only_a_missing_torch_or_a_cpu_build_make_the_quick_probe_whole():
+    assert devices.whole_without_torch(Probe(str(PYTHON), ok=True))
+    assert devices.whole_without_torch(Probe(str(PYTHON), ok=True, torch="2.9.0+cpu"))
+    assert not devices.whole_without_torch(Probe(str(PYTHON), ok=True, torch="2.9.0"))
+    assert not devices.whole_without_torch(Probe(str(PYTHON), ok=False))
 
 
 def probe_with(*items, ok=True):
