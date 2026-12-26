@@ -1,0 +1,1 @@
+- Cancel in the side card of Models > Train ends with its toast for a training started from the terminal or another tab too, and a later training is followed as the first one was.

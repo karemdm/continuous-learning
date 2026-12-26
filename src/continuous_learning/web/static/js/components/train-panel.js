@@ -87,8 +87,9 @@ function followChoice(s) {
  * @param {Function} ctx.reload - read the versions and the runs again.
  * @param {Function} ctx.openRuns - go to the Runs tab.
  * @returns {{element: HTMLElement, repaint: Function, adopt: Function}} the panel, a function that reads the examples
- *   again and draws it, and `adopt(job)`: follow a training job that was started before (the page was reloaded, or the
- *   person left Models and came back) so the card, the button and the versions behave as if it started here.
+ *   again and draws it, and `adopt(job)`: follow a training job that was started before or elsewhere (the page was
+ *   reloaded, the person came back to Models, the terminal queued it) so the card, the button and the versions behave
+ *   as if it started here.
  */
 export function createTrainPanel(ctx) {
   const s = createState(ctx);
@@ -115,7 +116,7 @@ export function createTrainPanel(ctx) {
   return {
     element: s.element,
     repaint: () => repaint(s),
-    adopt: (job) => (s.watched === null ? follow(s, job) : Promise.resolve()),
+    adopt: (job) => (s.queued || s.watched === job.id ? Promise.resolve() : follow(s, job)),
   };
 }
 
@@ -546,7 +547,8 @@ function offerFailure(s) {
 
 /**
  * Ask a running training to stop (it keeps the epochs it finished); the run read again says Stopping
- * (`cancel_requested`) until it ends.
+ * (`cancel_requested`) until it ends. A training started elsewhere (the terminal, another tab) is followed from
+ * here on, so its end gets the toast one started here gets.
  * @param {Object} s - the state of the panel.
  * @param {string} job - the job id of the run.
  */
@@ -555,6 +557,9 @@ async function cancel(s, job) {
     await cancelJob(job);
   } catch (cause) {
     /* the job may have ended in the meantime: the feed shows how */
+  }
+  if (!s.queued) {
+    follow(s, { id: job });
   }
   await s.feed.refresh();
 }
