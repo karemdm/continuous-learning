@@ -23,7 +23,7 @@ from continuous_learning.core.config import (
     parse_workspace,
 )
 from continuous_learning.core.errors import AppError
-from continuous_learning.core.errors_projects import ServerNotListening, WorkspaceInUse
+from continuous_learning.core.errors_projects import ServerNotListening, ServerOnOtherPort, WorkspaceInUse
 
 OK = 0
 FAILED = 1
@@ -248,6 +248,25 @@ def fail(error: ApiError | AppError, language: str, as_json: bool) -> int:
     return FAILED
 
 
+def held_refusal(error: WorkspaceInUse, port: int) -> AppError:
+    """Say why a command cannot use the workspace another instance holds.
+
+    Args:
+        error: the refusal of the workspace; its ``port`` is the one the holder serves the app on, if any.
+        port: the port the command asked.
+
+    Returns:
+        ``error`` itself when the holder serves nothing (another command), ``ServerOnOtherPort`` when it
+        serves on another port, else ``ServerNotListening`` (it serves on this port but does not answer).
+    """
+    served = error.params["port"]
+    if served is None:
+        return error
+    if served != port:
+        return ServerOnOtherPort(port, served)
+    return ServerNotListening(port, error.params["pid"], error.params["host"])
+
+
 def run_command(args: argparse.Namespace, action: Action, formatter: Formatter) -> int:
     """Connect to the API, run the action and print its result.
 
@@ -269,10 +288,9 @@ def run_command(args: argparse.Namespace, action: Action, formatter: Formatter) 
         with connect(settings) as transport:
             result = action(transport, args)
     except WorkspaceInUse as error:
-        if wait_for_server(settings):  # the app that holds the workspace was only starting
+        if error.params["port"] == settings.port and wait_for_server(settings):  # it was only starting
             return run_command(args, action, formatter)
-        held = ServerNotListening(settings.port, error.params["pid"], error.params["host"])
-        return fail(held, settings.language, args.json)
+        return fail(held_refusal(error, settings.port), settings.language, args.json)
     except (ApiError, AppError) as error:
         return fail(error, settings.language, args.json)
     print(json.dumps(result, indent=2) if args.json else formatter(result))

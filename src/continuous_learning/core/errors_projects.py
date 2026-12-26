@@ -84,8 +84,8 @@ class InvalidWorkspace(AppError):
 class WorkspaceInUse(AppError):
     """Another running instance holds the lock of the workspace."""
 
-    def __init__(self, path: Path, pid: int, host: str) -> None:
-        super().__init__("workspace_in_use", {"path": str(path), "pid": pid, "host": host})
+    def __init__(self, path: Path, pid: int, host: str, port: int | None = None) -> None:
+        super().__init__("workspace_in_use", {"path": str(path), "pid": pid, "host": host, "port": port})
 
 
 class PortInUse(AppError):
@@ -107,6 +107,13 @@ class ServerNotListening(AppError):
 
     def __init__(self, port: int, pid: object, host: object) -> None:
         super().__init__("server_not_listening", {"port": port, "pid": pid, "host": host})
+
+
+class ServerOnOtherPort(AppError):
+    """The instance that holds the workspace of a command serves the app on another port."""
+
+    def __init__(self, port: int, served: int) -> None:
+        super().__init__("server_on_other_port", {"port": port, "served": served})
 
 
 class ServerOtherWorkspace(AppError):

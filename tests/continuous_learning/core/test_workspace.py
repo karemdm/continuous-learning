@@ -62,8 +62,16 @@ def test_a_second_open_is_refused_while_the_first_is_open(tmp_path):
         with pytest.raises(WorkspaceInUse) as caught:
             Workspace.open(tmp_path)
     assert caught.value.code == "workspace_in_use"
-    assert caught.value.params["pid"] == os.getpid()
+    assert (caught.value.params["pid"], caught.value.params["port"]) == (os.getpid(), None)
     Workspace.open(tmp_path).close()  # free again after the close
+
+
+def test_a_server_writes_its_port_in_the_lock_and_a_second_open_is_told_it(tmp_path):
+    with Workspace.open(tmp_path, port=18400) as workspace:
+        assert ws.read_lock(workspace.lock_path).port == 18400
+        with pytest.raises(WorkspaceInUse) as caught:
+            Workspace.open(tmp_path)
+    assert caught.value.params["port"] == 18400
 
 
 def test_close_twice_and_close_keeps_a_foreign_lock(tmp_path):

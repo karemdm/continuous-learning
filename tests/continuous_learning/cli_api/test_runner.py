@@ -92,16 +92,32 @@ def test_run_command_prints_the_formatted_result_and_returns_0(tmp_path, monkeyp
     assert capsys.readouterr().out.strip() == "n=1"
 
 
-def test_a_port_where_nothing_answers_says_so_when_the_workspace_is_held(tmp_path, monkeypatch, capsys):
+def test_a_server_that_never_answers_on_its_port_is_waited_for_and_then_named(tmp_path, monkeypatch, capsys):
     home = tmp_path / "home"
     monkeypatch.setenv(ENV_HOME, str(home))
-    monkeypatch.setattr(runner, "wait_for_server", lambda settings: False)
+    waited = MagicMock(return_value=False)
+    monkeypatch.setattr(runner, "wait_for_server", waited)
     args = argparse.Namespace(json=True, port=18393)
-    with Workspace.open(home):  # another instance holds the workspace, and nothing listens on the port
+    with Workspace.open(home, port=18393):  # a server holds the workspace, and nothing listens on its port
         assert run_command(args, lambda transport, options: {}, str) == 1
     error = json.loads(capsys.readouterr().err)["error"]
     assert error["code"] == "server_not_listening" and error["params"]["port"] == 18393
-    assert "18393" in error["detail"] and "--port" in error["detail"]
+    assert "18393" in error["detail"] and waited.call_count == 1
+
+
+@pytest.mark.parametrize(("served", "code"), [(18395, "server_on_other_port"), (None, "workspace_in_use")])
+def test_a_workspace_held_elsewhere_is_refused_at_once(tmp_path, monkeypatch, capsys, served, code):
+    home = tmp_path / "home"
+    monkeypatch.setenv(ENV_HOME, str(home))
+    waited = MagicMock(return_value=True)
+    monkeypatch.setattr(runner, "wait_for_server", waited)
+    args = argparse.Namespace(json=True, port=18393)
+    with Workspace.open(home, port=served):  # a server on another port, or a command that serves nothing
+        assert run_command(args, lambda transport, options: {}, str) == 1
+    error = json.loads(capsys.readouterr().err)["error"]
+    assert error["code"] == code and not waited.called
+    if served:
+        assert error["params"] == {"port": 18393, "served": served} and "--port 18395" in error["detail"]
 
 
 def test_a_server_that_is_still_starting_is_waited_for_and_then_asked(tmp_path, monkeypatch, capsys):
@@ -109,7 +125,9 @@ def test_a_server_that_is_still_starting_is_waited_for_and_then_asked(tmp_path, 
     waited = MagicMock(return_value=True)
     monkeypatch.setattr(runner, "wait_for_server", waited)
     monkeypatch.setattr(
-        runner, "connect", MagicMock(side_effect=[WorkspaceInUse(tmp_path, 1, "host"), nullcontext("api")])
+        runner,
+        "connect",
+        MagicMock(side_effect=[WorkspaceInUse(tmp_path, 1, "host", 18394), nullcontext("api")]),
     )
     args = argparse.Namespace(json=False, port=18394)
     assert run_command(args, lambda transport, options: {"api": transport}, lambda result: result["api"]) == 0
