@@ -1,6 +1,7 @@
 import sys
 import threading
 from collections import Counter
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -312,6 +313,23 @@ def test_images_without_an_embedding_are_embedded_first_and_the_learning_follows
     )
     assert again.kind == LEARN  # everything has an embedding now: no second embedding job
     stack.scheduler.wait(again.id, WAIT)
+
+
+def test_two_learnings_asked_at_once_queue_one_embedding_then_one_learning(stack, at_once):
+    ids = stack.add_images(12)
+    for number, image_id in enumerate(ids[:6]):
+        stack.labels.set_class(stack.pid, image_id, stack.class_ids[number % 3], 0)
+    args = (stack.scheduler, stack.images, stack.labels, stack.components, stack.devices, stack.pid)
+    with stack.scheduler.hold():
+        embeds = at_once(stack.scheduler, partial(submit_learn, *args, component_id="fakenet", limits=FAST))
+    assert len(embeds) == 2 and embeds[0].id == embeds[1].id and embeds[0].kind == "ml_embed"
+    embedded = stack.scheduler.wait(embeds[0].id, WAIT)
+    stack.scheduler.wait(embedded.result["next_job"], WAIT)
+    with stack.scheduler.hold():  # everything has an embedding now: the learning itself
+        learns = at_once(stack.scheduler, partial(submit_learn, *args, component_id="fakenet", again=True))
+    assert len(learns) == 2 and learns[0].id == learns[1].id and learns[0].kind == LEARN
+    stack.scheduler.wait(learns[0].id, WAIT)
+    assert [job.kind for job in stack.scheduler.list(stack.pid)] == [LEARN, LEARN, "ml_embed"]
 
 
 def test_the_same_learning_is_not_queued_twice_while_it_waits_or_runs(stack):

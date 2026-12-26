@@ -401,10 +401,10 @@ def chain_learn(
         embedded: the result of the embed job (unused: the learning reads the cache).
 
     Returns:
-        The id of the queued job.
+        The id of the queued learning, or of the same learning already waiting or running.
     """
     del embedded
-    return scheduler.submit(LEARN, run, project_id, params, lane=LIGHT).id
+    return scheduler.submit_once(LEARN, run, project_id, params, lane=LIGHT).id
 
 
 def _learn_params(
@@ -506,9 +506,8 @@ def _embed_then_learn(
         The embedding job, or the one already under way for the same embedding and learning.
     """
     chained = {"learn_type": str(params["type"]), "learn_head": str(params["head"]), "step_of": LEARN}
-    twin = scheduler.find_active(
-        EMBED, project_id, {"extractor_fp": extractor.fingerprint, "views": extractor.views, **chained}
-    )
+    same = {"extractor_fp": extractor.fingerprint, "views": extractor.views, **chained}
+    twin = scheduler.find_active(EMBED, project_id, same)
     if twin is not None:  # its embedding is under way and queues the learning when it ends
         return twin
     after = partial(chain_learn, scheduler, project_id, params, run)
@@ -527,6 +526,7 @@ def _embed_then_learn(
         after=after,
         views=views,
         extra=chained,
+        same=same,
     )
 
 
@@ -612,7 +612,7 @@ def submit_learn(
     if origin == TRAIN_ORIGIN and not again:
         _refuse_same_support(images, labels, project_id, annotation_type, extractor, chosen.id, head)
     if not store.missing(images.active(project_id)):
-        return scheduler.submit(LEARN, run, project_id, params, lane=LIGHT)
+        return scheduler.submit_once(LEARN, run, project_id, params, lane=LIGHT)
     return _embed_then_learn(
         scheduler,
         images,

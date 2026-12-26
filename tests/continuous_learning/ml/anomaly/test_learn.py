@@ -3,6 +3,7 @@
 import json
 import sys
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 
 import numpy as np
@@ -181,28 +182,11 @@ def test_below_five_normal_images_the_bank_is_learned_but_nothing_is_suggested(k
     assert {reason for _, reason in order} == {"variety"}  # no threshold: farthest first only
 
 
-def test_a_learning_already_queued_is_followed_not_queued_twice(kit):
+def test_two_learnings_asked_at_once_queue_one_job_that_both_follow(kit, at_once):
     populate(kit, kept=0)
-    first = submit_learn(
-        kit.scheduler,
-        kit.images,
-        kit.labels,
-        kit.families,
-        kit.devices,
-        kit.components,
-        kit.pid,
-        params={"delay_ms": 200},
-    )
-    second = submit_learn(
-        kit.scheduler,
-        kit.images,
-        kit.labels,
-        kit.families,
-        kit.devices,
-        kit.components,
-        kit.pid,
-        params={"delay_ms": 200},
-    )
+    args = (kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.components, kit.pid)
+    with kit.scheduler.hold():
+        first, second = at_once(kit.scheduler, partial(submit_learn, *args, params={"delay_ms": 200}))
     assert first.id == second.id
     kit.scheduler.cancel(first.id)
     ended = kit.scheduler.wait(first.id, timeout=60)

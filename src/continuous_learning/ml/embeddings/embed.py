@@ -344,6 +344,7 @@ def submit_embed(
     after: After | None = None,
     views: int = 1,
     extra: Mapping[str, str | int] | None = None,
+    same: Mapping[str, object] | None = None,
 ) -> Job:
     """Queue the embedding of a project on the lane of its device.
 
@@ -363,9 +364,11 @@ def submit_embed(
         after: what to do when the embedding finished without a cancel (see ``run_embed``).
         views: 1, 4 or 8 rotated views averaged per image (see ``choose_extractor``).
         extra: more values for the ``params`` of the job (the learning that follows says so here).
+        same: the values that identify the work: a job waiting or running with equal ones is given back
+            instead of a new one (``Scheduler.submit_once``); None always queues a new job.
 
     Returns:
-        The queued job; its ``device`` is the resolved device.
+        The queued job (or the one given back); its ``device`` is the resolved device.
 
     Raises:
         ProjectNotFound: if the project does not exist.
@@ -412,4 +415,6 @@ def submit_embed(
                 "extra": dict(extra or {}),
             },
         )
-    return scheduler.submit(EMBED, run, project_id, params, lane=resolved, resume=resume)
+    if same is None:
+        return scheduler.submit(EMBED, run, project_id, params, lane=resolved, resume=resume)
+    return scheduler.submit_once(EMBED, run, project_id, params, lane=resolved, resume=resume, same=same)

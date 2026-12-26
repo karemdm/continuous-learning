@@ -576,9 +576,6 @@ def submit_learn(
     }
     if origin != TRAIN_ORIGIN:
         job_params["origin"] = origin
-    twin = scheduler.find_active(LEARN, project_id, job_params)
-    if twin is not None:
-        return twin
     resume = Resume(
         RESUME_LEARN,
         {
@@ -592,4 +589,4 @@ def submit_learn(
             "origin": origin,
         },
     )
-    return scheduler.submit(LEARN, run, project_id, job_params, lane=choice.device, resume=resume)
+    return scheduler.submit_once(LEARN, run, project_id, job_params, lane=choice.device, resume=resume)
