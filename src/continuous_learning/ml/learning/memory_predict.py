@@ -157,10 +157,10 @@ def chain_predict(
         embedded: the result of the embed job (unused: the prediction reads the cache).
 
     Returns:
-        The id of the queued job.
+        The id of the queued job, or of the same prediction already waiting or running.
     """
     del embedded
-    return scheduler.submit(PREDICT, run, project_id, params, lane=LIGHT).id
+    return scheduler.submit_once(PREDICT, run, project_id, params, lane=LIGHT).id
 
 
 def submit_memory_predict(
@@ -189,14 +189,16 @@ def submit_memory_predict(
 
     Returns:
         The queued ``ml_predict`` job or, when some images have no embedding, the ``ml_embed`` job that
-        queues it when it ends.
+        queues it when it ends; the same job already waiting or running when there is one.
     """
     extractor: dict[str, Any] = card["extractor"]
     run = partial(run_memory_predict, images, labels, project_id, annotation_type, card)
     params = {"type": annotation_type, "model": int(card["number"]), "family": str(card["family"])}
     store = EmbeddingStore(scheduler.workspace.root, str(extractor["fingerprint"]))
     if not store.missing(images.active(project_id)):
-        return scheduler.submit(PREDICT, run, project_id, params, lane=LIGHT)
+        return scheduler.submit_once(PREDICT, run, project_id, params, lane=LIGHT)
+    views = int(extractor.get("views", 1))
+    chained: dict[str, str | int] = {"step_of": PREDICT, "model": int(card["number"])}
     return submit_embed(
         scheduler,
         images,
@@ -208,6 +210,7 @@ def submit_memory_predict(
         device,
         size=extractor.get("size"),
         after=partial(chain_predict, scheduler, project_id, params, run),
-        views=int(extractor.get("views", 1)),
-        extra={"step_of": PREDICT},
+        views=views,
+        extra=chained,
+        same={"extractor_fp": str(extractor["fingerprint"]), "views": views, **chained},
     )

@@ -1,5 +1,7 @@
 """Tests of ml.learning.memory_predict."""
 
+from functools import partial
+
 import numpy as np
 import pytest
 from tests.continuous_learning.ml.learning.test_learn import CLASS_NAMES, FAST, WAIT, Stack
@@ -71,3 +73,22 @@ def test_the_reading_of_new_images_for_a_suggestion_is_a_step_of_the_suggestion(
     )
     kit.scheduler.wait(job.id, WAIT)
     assert (job.kind, job.params["step_of"]) == ("ml_embed", "ml_predict")
+
+
+def test_two_predictions_asked_at_once_queue_one_embedding_then_one_prediction(kit, at_once):
+    kit.populate(per_class=12, teach=4, references=2)
+    assert kit.learn().result["model"] == 1
+    write_current(kit.images.projects.path_of(kit.pid), "classification", 1)
+    kit.add_images(3)
+    ask = partial(
+        submit_predict, kit.scheduler, kit.images, kit.labels, None, kit.components, kit.devices, kit.pid
+    )
+    with kit.scheduler.hold():
+        embeds = at_once(kit.scheduler, partial(ask, limits=FAST))
+    assert len(embeds) == 2 and embeds[0].id == embeds[1].id and embeds[0].kind == "ml_embed"
+    embedded = kit.scheduler.wait(embeds[0].id, WAIT)
+    kit.scheduler.wait(embedded.result["next_job"], WAIT)
+    with kit.scheduler.hold():
+        predicts = at_once(kit.scheduler, ask)
+    assert len(predicts) == 2 and predicts[0].id == predicts[1].id and predicts[0].kind == "ml_predict"
+    kit.scheduler.wait(predicts[0].id, WAIT)
