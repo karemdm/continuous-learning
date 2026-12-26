@@ -6,11 +6,12 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from continuous_learning.core.storage import JsonObject, utc_now
+from continuous_learning.labeling.classes.review import LEVELS
 from continuous_learning.ml.core.finetune_choice import FINETUNE, WEIGHTS_FILE, Choice, data_fingerprint
 from continuous_learning.ml.core.finetune_data import LEVEL_RULE
 from continuous_learning.ml.core.split import Split
 from continuous_learning.ml.detection.card import licence_fields
-from continuous_learning.ml.embeddings.heads import LEVELS, finite_or_none
+from continuous_learning.ml.embeddings.heads import finite_or_none
 from continuous_learning.ml.versions.card_warnings import warning_fields
 
 

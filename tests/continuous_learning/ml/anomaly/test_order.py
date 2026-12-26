@@ -1,9 +1,10 @@
 import numpy as np
 import pytest
 
+from continuous_learning.labeling.classes.review import LIKELY, UNCERTAIN
 from continuous_learning.ml.anomaly import order
 from continuous_learning.ml.anomaly.anomaly import Threshold
-from continuous_learning.ml.embeddings.heads import DONT_KNOW_FROM, LIKELY, UNCERTAIN
+from continuous_learning.ml.embeddings.heads import DONT_KNOW_FROM
 from continuous_learning.ml.embeddings.ranking import LOOKS_NEW, UNSURE, VARIETY
 
 DIM = 8

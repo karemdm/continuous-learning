@@ -13,11 +13,12 @@ import numpy as np
 from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.images import Images
+from continuous_learning.labeling.classes.review import DONT_KNOW, LEVELS
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.detection.card import licence_fields
 from continuous_learning.ml.embeddings.embed import Extractor
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
-from continuous_learning.ml.embeddings.heads import DONT_KNOW, LEVELS, Model, Predictions
+from continuous_learning.ml.embeddings.heads import Model, Predictions
 from continuous_learning.ml.embeddings.multi_head import MultiModel
 from continuous_learning.ml.learning.memory_family import MEMORY, MemoryFamily
 from continuous_learning.ml.versions.models import HEAD_FILE

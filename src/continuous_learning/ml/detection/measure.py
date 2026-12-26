@@ -31,6 +31,7 @@ from continuous_learning.data.groups import kept_apart, load_groups
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.filters import ensure_box_type
 from continuous_learning.labeling.classes.label_index import LabelEntry
+from continuous_learning.labeling.classes.review import UNCERTAIN
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components, variant_parts
 from continuous_learning.ml.catalog.families import (
@@ -64,7 +65,6 @@ from continuous_learning.ml.detection.inputs import (
 )
 from continuous_learning.ml.detection.measured_boxes import scored_boxes, write_measured_boxes
 from continuous_learning.ml.detection.state import answers_from, predicted
-from continuous_learning.ml.embeddings.heads import UNCERTAIN
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe, resolve_device
 from continuous_learning.ml.measure.boxes import (
     REFERENCE,

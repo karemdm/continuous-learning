@@ -44,7 +44,7 @@ import numpy as np
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_ml import NotEnoughExamples
-from continuous_learning.core.job import Job
+from continuous_learning.core.job import CANCELLED, DONE, FAILED, RUNNING, Job
 from continuous_learning.core.job_entry import JobContext, Run
 from continuous_learning.core.phases import MEASURE, WRITE, announce
 from continuous_learning.core.scheduler import LIGHT, Scheduler
@@ -99,14 +99,10 @@ from continuous_learning.ml.versions.models import (
     write_head,
 )
 from continuous_learning.ml.versions.versions import (
-    CANCELLED,
-    DONE,
-    FAILED,
     LEARNING,
     MEASURING,
     MEMORY_RUN,
     READING,
-    RUNNING,
     TRAIN_ORIGIN,
     WRITING,
     RunLog,

@@ -46,7 +46,7 @@ from typing import Any
 from continuous_learning.core.download import DownloadCancelled
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_ml import NotEnoughNormal
-from continuous_learning.core.job import Job
+from continuous_learning.core.job import CANCELLED, DONE, FAILED, RUNNING, Job
 from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.phases import MEASURE, SUGGEST, WRITE, announce, download_progress
 from continuous_learning.core.restart import Resume
@@ -109,14 +109,10 @@ from continuous_learning.ml.versions.models import (
     write_card,
 )
 from continuous_learning.ml.versions.versions import (
-    CANCELLED,
-    DONE,
-    FAILED,
     LEARNING,
     MEASURING,
     MEMORY_RUN,
     READING,
-    RUNNING,
     TRAIN_ORIGIN,
     WRITING,
     RunLog,

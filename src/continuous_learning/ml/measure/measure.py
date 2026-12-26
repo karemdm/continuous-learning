@@ -28,7 +28,8 @@ from collections.abc import Sequence
 import numpy as np
 
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml.embeddings.heads import DONT_KNOW, LIKELY, LIKELY_MIN_ANSWERS, LIKELY_PRECISION
+from continuous_learning.labeling.classes.review import DONT_KNOW, LIKELY
+from continuous_learning.ml.embeddings.heads import LIKELY_MIN_ANSWERS, LIKELY_PRECISION
 from continuous_learning.ml.measure.primary import MACRO_F1
 
 MEASURED = "measured"

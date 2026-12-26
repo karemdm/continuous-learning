@@ -5,9 +5,9 @@ card, a training log written before ``seq`` existed gets its number, and nothing
 that left no trace.
 """
 
+from continuous_learning.core.job import DONE
 from continuous_learning.ml.versions.models import reserve_number, retired_highest, write_card
 from continuous_learning.ml.versions.versions import (
-    DONE,
     REBUILT_ORIGIN,
     RunLog,
     list_runs,

@@ -32,8 +32,9 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.groups import kept_apart, load_groups
 from continuous_learning.data.media.exclusions import excluded_in
 from continuous_learning.labeling.classes.label_index import BOX_REFERENCE, LIST_SEPARATOR, LabelEntry
+from continuous_learning.labeling.classes.review import LIKELY, UNCERTAIN
 from continuous_learning.ml.core.review_counts import held_back
-from continuous_learning.ml.embeddings.heads import LIKELY, MIN_CLASSES, MIN_PER_CLASS, UNCERTAIN, unit_rows
+from continuous_learning.ml.embeddings.heads import MIN_CLASSES, MIN_PER_CLASS, unit_rows
 from continuous_learning.ml.embeddings.multi_head import (
     DEFAULT,
     MultiModel,

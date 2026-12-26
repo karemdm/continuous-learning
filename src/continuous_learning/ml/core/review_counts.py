@@ -10,7 +10,7 @@ from collections.abc import Mapping
 
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.classes.label_index import LabelEntry
-from continuous_learning.ml.embeddings.heads import LIKELY, UNCERTAIN
+from continuous_learning.labeling.classes.review import LIKELY, UNCERTAIN
 
 
 def held_back(entry: LabelEntry | None) -> bool:

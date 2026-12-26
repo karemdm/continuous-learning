@@ -17,14 +17,14 @@ from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.groups import save_groups
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import CONFIRMED
-from continuous_learning.labeling.classes.review import review_counts
+from continuous_learning.labeling.classes.review import LEVELS, review_counts
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.embeddings.embed import choose_extractor
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.embeddings.head_fit import fit
-from continuous_learning.ml.embeddings.heads import HEADS, LEVELS
+from continuous_learning.ml.embeddings.heads import HEADS
 from continuous_learning.ml.embeddings.ranking import REASONS
 from continuous_learning.ml.envs.devices import DeviceProbe, best_device
 from continuous_learning.ml.learning import learn as learn_module

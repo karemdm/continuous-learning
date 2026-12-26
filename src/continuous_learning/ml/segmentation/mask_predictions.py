@@ -44,17 +44,13 @@ from continuous_learning.ml.segmentation.mask_matching import Mask, mask_iou_mat
 
 INSTANCES_FOLDER = "instances"
 REGIONS_FOLDER = "regions"
-DEFAULT_SCORE_THRESHOLD = 0.3
-DEFAULT_NMS_IOU = 0.5
 DEFAULT_REGION_THRESHOLD = 0.5
 MAX_REGION_VALUES = 1 << 26  # probabilities in one file (64 M, 128 MB as float16)
 BAND_VALUES = 1 << 22  # upsampled values held at a time by ``region_class_map`` (16 MB as float32)
 
 __all__ = [
     "BACKGROUND",
-    "DEFAULT_NMS_IOU",
     "DEFAULT_REGION_THRESHOLD",
-    "DEFAULT_SCORE_THRESHOLD",
     "INSTANCES_FOLDER",
     "REGIONS_FOLDER",
     "PredictedMask",

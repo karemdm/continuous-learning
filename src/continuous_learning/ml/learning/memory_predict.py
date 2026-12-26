@@ -19,14 +19,14 @@ from continuous_learning.core.phases import SUGGEST, announce
 from continuous_learning.core.scheduler import LIGHT, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
-from continuous_learning.labeling.classes.review import shown_level_counts
+from continuous_learning.labeling.classes.review import LIKELY, UNCERTAIN, shown_level_counts
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.core.finetune_data import open_entries, rejected_by_image, unlabelled
 from continuous_learning.ml.core.train_run import PREDICT
 from continuous_learning.ml.embeddings.embed import submit_embed
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
-from continuous_learning.ml.embeddings.heads import LIKELY, UNCERTAIN, Model
+from continuous_learning.ml.embeddings.heads import Model
 from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.learning.learn_answers import guess_of
 from continuous_learning.ml.versions.models import HEAD_FILE, read_support, version_dir

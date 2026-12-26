@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from continuous_learning.ml.embeddings.heads import DONT_KNOW, LIKELY, UNCERTAIN
+from continuous_learning.labeling.classes.review import DONT_KNOW, LIKELY, UNCERTAIN
 from continuous_learning.ml.embeddings.ranking import (
     AT_RANDOM,
     EXPLORE,

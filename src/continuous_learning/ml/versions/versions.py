@@ -36,6 +36,7 @@ from typing import Any
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_projects import DamagedFile
+from continuous_learning.core.job import CANCELLED, DONE, FAILED, INTERRUPTED, RUNNING
 from continuous_learning.core.storage import JsonObject, read_json, read_types, utc_now, write_json
 from continuous_learning.ml.versions.card_warnings import shown_warnings
 from continuous_learning.ml.versions.models import (
@@ -59,11 +60,6 @@ MEMORY_RUN = "memory"  # the kinds of a run
 FINETUNE_RUN = "finetune"
 TRAIN_ORIGIN = "train"  # a run started by a learning of this app
 REBUILT_ORIGIN = "rebuilt"  # a run rebuilt from the card of a version made before runs were kept
-INTERRUPTED = "interrupted"  # the error of a run left running when the app closed
-RUNNING = "running"  # the states of a run
-DONE = "done"
-CANCELLED = "cancelled"
-FAILED = "failed"
 READING = "reading"  # the steps of a learning, written in its run log as ``step``
 LEARNING = "learning"  # a learning from examples
 FINDING = "finding"  # a training of boxes, polygons or masks
