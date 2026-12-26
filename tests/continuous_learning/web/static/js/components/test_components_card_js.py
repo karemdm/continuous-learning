@@ -174,7 +174,7 @@ def test_each_component_row_names_the_families_that_use_it_sorted_by_name_and_un
 
 
 @needs_node
-def test_only_a_removable_component_has_remove_and_one_sharing_its_packages_says_with_which():
+def test_only_a_removable_component_has_remove_and_one_sharing_its_packages_says_it_stays():
     script = (
         SETUP
         + """
@@ -184,12 +184,13 @@ def test_only_a_removable_component_has_remove_and_one_sharing_its_packages_says
     const { page } = await load();
     return rows(page).map((row) => [row.dataset.extra,
       row.querySelector('[data-component="remove"]') !== null,
-      row.querySelector("[data-component-shared]")?.textContent ?? null]);
+      row.querySelector("[data-component-shared]")?.textContent ?? null,
+      [...row.querySelectorAll("details p")].some((p) => p.textContent === "ui.components.shared_names")]);
     """
     )
     assert dom_run(MODULE, script) == [
-        ["ml", False, "ui.components.shared"],
-        ["mobilesam", True, None],
+        ["ml", False, "ui.components.shared", True],  # the names go to the details, not into a removal order
+        ["mobilesam", True, None, False],
     ]
 
 
