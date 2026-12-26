@@ -1,0 +1,1 @@
+- `notes list --job N` without `--task` is refused (exit 2) instead of listing every note of the type.
