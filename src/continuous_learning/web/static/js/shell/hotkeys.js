@@ -236,7 +236,7 @@ function isAvailable(item) {
  * @returns {boolean} true when every key of the binding is taken by a shortcut of the page.
  */
 function isShadowed(item) {
-  if (item.match || item.codes.length === 0) {
+  if (item.match || item.codes.length === 0 || item.after !== null) {  // a sequence wins over the keys of the page
     return false;
   }
   return item.codes.every((code) => {
@@ -368,7 +368,9 @@ function onKeydown(event) {
   const sequence = Date.now() < armedUntil;
   armedUntil = 0;
   const all = [...scoped, ...bindings].filter(isAvailable);
-  const match = all.find((item) => (item.after === null || sequence) && matches(item, event));
+  // the key after g belongs to the sequence first (g o opens Overview even where O is a key of the page)
+  const second = sequence ? all.find((item) => item.after !== null && matches(item, event)) : undefined;
+  const match = second ?? all.find((item) => item.after === null && matches(item, event));
   if (match && !sequence && match.after === null && startsSequence(event)) {
     event.preventDefault();
     const held = { item: match, event, timer: 0 };

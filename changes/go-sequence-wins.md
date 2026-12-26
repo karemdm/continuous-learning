@@ -1,0 +1,1 @@
+- Shortcuts: g then a letter always runs the sequence, also where the letter alone is a key of the page (g o on the box screen of Label opens Overview), and the shortcuts list shows it.

@@ -34,6 +34,31 @@ console.log(JSON.stringify({{ seen, listed: listHotkeys().map((item) => item.lab
 
 
 @needs_node
+def test_a_page_key_with_the_same_letter_does_not_take_the_second_key_of_a_sequence():
+    url = STATIC_DIR.joinpath("js", "shell", "hotkeys.js").as_uri()
+    script = f"""
+let listener = null;
+globalThis.HTMLElement = class {{}};
+globalThis.document = {{ addEventListener: (name, fn) => {{ listener = fn; }}, querySelector: () => null }};
+const {{ initHotkeys, registerHotkey, registerScopedHotkeys, listHotkeys }} = await import("{url}");
+const seen = [];
+registerHotkey({{ after: "KeyG", codes: ["KeyO"], label: "g o", description: () => "Overview", handler: () => seen.push("overview") }});
+registerScopedHotkeys([{{ codes: ["KeyO"], label: "O", description: () => "Fill", handler: () => seen.push("fill") }}], new AbortController().signal);
+initHotkeys();
+const press = (code) => listener({{ code, key: "", target: null, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, defaultPrevented: false, preventDefault() {{}} }});
+press("KeyO");                  // O alone is the key of the page
+press("KeyG"); press("KeyO");   // g then o is the sequence
+console.log(JSON.stringify({{ seen, listed: listHotkeys().map((item) => item.label) }}));
+"""  # noqa: E501 (JavaScript lines)
+    done = subprocess.run(
+        [NODE, "--input-type=module", "-e", script], capture_output=True, text=True, check=True, timeout=60
+    )
+    result = json.loads(done.stdout)
+    assert result["seen"] == ["fill", "overview"]
+    assert sorted(result["listed"]) == ["O", "g o"]
+
+
+@needs_node
 def test_a_page_letter_shortcut_does_not_swallow_the_g_sequences():
     url = STATIC_DIR.joinpath("js", "shell", "hotkeys.js").as_uri()
     script = f"""
