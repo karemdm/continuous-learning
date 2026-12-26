@@ -99,7 +99,7 @@ function changeTable(answer) {
   const cells = head.map((text, index) => el("th", { scope: "col", class: index === 0 ? null : "num", text }));
   const each = oneClassEach(answer.groups);
   const note = el("th", { scope: "col", class: "group-note" }, el("span", { class: "sr-only", text: t("ui.evaluate.groups.note") }));
-  return el("div", { class: "table-frame" }, el("table", { class: "table groups-table" }, el("caption", { class: "sr-only", text: t("ui.models.compare.groups.caption", { metric: t(METRICS[answer.metric]) }) }), el("thead", {}, el("tr", {}, ...cells, note)), el("tbody", {}, ...answer.groups.map((row) => changeRow(row, answer, each)))));
+  return el("div", { class: "table-frame" }, el("table", { class: "table groups-table" }, el("caption", { class: "sr-only", text: t("ui.models.compare.groups.caption", { metric: t(each ? "ui.evaluate.recall" : METRICS[answer.metric]) }) }), el("thead", {}, el("tr", {}, ...cells, note)), el("tbody", {}, ...answer.groups.map((row) => changeRow(row, answer, each)))));
 }
 
 /**
@@ -122,7 +122,8 @@ function summaryLine(answer) {
  * @returns {Array<HTMLElement>} the line with n and the metric, the cut-offs, the table and the summary.
  */
 function drawCompareGroups(answer) {
-  const words = { count: answer.measured, shown: formatNumber(answer.measured), metric: t(METRICS[answer.metric]) };
+  const metric = oneClassEach(answer.groups) ? "ui.evaluate.recall" : METRICS[answer.metric];
+  const words = { count: answer.measured, shown: formatNumber(answer.measured), metric: t(metric) };
   const measured = el("p", { class: "muted", text: t("ui.models.compare.groups.measured", words) });
   if (answer.groups.length === 0) {
     return [measured, el("p", { class: "muted", text: t("ui.models.compare.groups.none") })];

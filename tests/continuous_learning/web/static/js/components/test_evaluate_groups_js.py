@@ -167,7 +167,7 @@ def test_a_table_of_one_class_groups_says_once_that_each_number_is_a_recall():
         const each = text([row("a", "recall"), row("b", "recall")]);
         const mixed = text([row("a", "recall"), row("ab")]);
         const count = (all, key) => all.split(key).length - 1;
-        return [count(each, "ui.evaluate.groups.one_class_all"), count(each, "ui.evaluate.groups.one_class"), count(mixed, "ui.evaluate.groups.one_class_all"), count(mixed, "ui.evaluate.groups.one_class")];
+        return [count(each, "ui.evaluate.groups.one_class_all"), count(each, "ui.evaluate.groups.one_class"), count(mixed, "ui.evaluate.groups.one_class_all"), count(mixed, "ui.evaluate.groups.one_class"), each.includes("ui.evaluate.recall"), mixed.includes("ui.evaluate.recall")];
         """,
     )
-    assert shown == [1, 1, 0, 1]  # the line alone, or the word in the cell of the one-class group
+    assert shown == [1, 1, 0, 1, True, False]  # the line and Recall, or the word in the one-class cell

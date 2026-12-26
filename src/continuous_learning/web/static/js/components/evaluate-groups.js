@@ -237,7 +237,7 @@ function groupRow(row, answer, noted, each) {
  */
 function groupTable(answer) {
   // every size is counted on all the images measured, so a size group shows its objects only
-  const head = ["ui.evaluate.groups.group", ...(answer.by === "size" ? [] : ["ui.evaluate.images"]), ...(answer.unit === "objects" ? ["ui.evaluate.groups.objects"] : []), METRICS[answer.metric]];
+  const head = ["ui.evaluate.groups.group", ...(answer.by === "size" ? [] : ["ui.evaluate.images"]), ...(answer.unit === "objects" ? ["ui.evaluate.groups.objects"] : []), oneClassEach(answer.groups) ? "ui.evaluate.recall" : METRICS[answer.metric]];
   const cells = head.map((key, index) => el("th", { scope: "col", class: index === 0 ? null : "num", text: t(key) }));
   const noted = answer.groups.some((row) => noteKey(row, answer.metric) !== null);
   const each = oneClassEach(answer.groups);
