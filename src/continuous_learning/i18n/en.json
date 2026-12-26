@@ -1451,7 +1451,7 @@
   "ui.label.keys.full": "Enter or leave full screen",
   "ui.label.keys.pan": "Hold to move the image",
   "ui.label.keys.flag": "Flag the image for review, or remove the flag",
-  "ui.label.keys.type": "Start typing a class name to search",
+  "ui.label.keys.type": "Other letters: start typing a class name to search",
   "ui.label.keys.type_letters": "Search the classes by typing a letter (A, C, D, M, U and X have their own keys)",
   "ui.label.nav": "Previous, next, zoom and undo",
   "ui.label.panel": "Panel of the image",
