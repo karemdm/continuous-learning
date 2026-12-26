@@ -181,3 +181,10 @@ def test_the_app_run_inside_the_command_prints_no_raw_error_lines(settings, caps
     finally:
         root.handlers[:] = held
     assert capsys.readouterr().err == ""
+
+
+def test_a_server_that_stops_answering_becomes_server_lost(quiet):
+    with pytest.raises(AppError) as info:
+        HttpTransport(quiet).call("GET", "/api/projects")
+    assert info.value.code == "server_lost"
+    assert info.value.params == {"port": quiet.port}

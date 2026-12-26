@@ -20,7 +20,7 @@ from continuous_learning.cli_api.runner import FAILED, OK, home_option, port_opt
 from continuous_learning.cli_api.transport import ApiError, HttpTransport, health_of
 from continuous_learning.core.config import Settings, load_settings
 from continuous_learning.core.errors import AppError
-from continuous_learning.core.errors_projects import ServerNotRunning, ServerOtherWorkspace
+from continuous_learning.core.errors_projects import ServerLost, ServerNotRunning, ServerOtherWorkspace
 from continuous_learning.core.workspace import workspace_key
 from continuous_learning.ml.core.runner import kill_tree
 
@@ -186,6 +186,9 @@ def run(args: argparse.Namespace) -> int:
         answer = HttpTransport(settings).call("POST", STOP_PATH)
     except ApiError as error:
         print(error.detail, file=sys.stderr)
+        return FAILED
+    except ServerLost as error:
+        print(error.translate(settings.language), file=sys.stderr)
         return FAILED
     if not (isinstance(answer, dict) and answer.get("stopping")):
         return say(CANNOT_STOP, settings, failed=True)

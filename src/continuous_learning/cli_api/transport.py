@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 
 from continuous_learning.core.config import Settings
 from continuous_learning.core.errors import Params
-from continuous_learning.core.errors_projects import ServerOtherWorkspace
+from continuous_learning.core.errors_projects import ServerLost, ServerOtherWorkspace
 from continuous_learning.core.logs import silent_logging
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import workspace_key
@@ -113,6 +113,7 @@ class Transport(Protocol):
 
         Raises:
             ApiError: if the API answers with an error status.
+            ServerLost: if the running server stops answering.
         """
 
 
@@ -155,6 +156,7 @@ class HttpTransport:
             settings: the host, the port and the language of the requests.
         """
         self.base = f"http://{settings.host}:{settings.port}"
+        self.port = settings.port
         self.language = settings.language
 
     def call(self, method: str, path: str, body: JsonValue = None) -> JsonValue:
@@ -170,6 +172,7 @@ class HttpTransport:
 
         Raises:
             ApiError: if the server answers with an error status.
+            ServerLost: if the server does not answer (it stopped, or the connection broke or timed out).
         """
         data = None if body is None else json.dumps(body).encode()
         request = urllib.request.Request(
@@ -183,6 +186,8 @@ class HttpTransport:
                 return reply_or_error(answer.status, answer.read())
         except urllib.error.HTTPError as error:
             return reply_or_error(error.code, error.read())
+        except OSError as error:  # refused, reset or timed out: the server went away
+            raise ServerLost(self.port) from error
 
 
 class InProcessTransport:

@@ -123,6 +123,13 @@ class ServerNotRunning(AppError):
         super().__init__("server_not_running", {"port": port})
 
 
+class ServerLost(AppError):
+    """The server a command was talking to stopped answering before the command ended."""
+
+    def __init__(self, port: int) -> None:
+        super().__init__("server_lost", {"port": port})
+
+
 class ProjectNotFound(AppError):
     """There is no project with the id."""
 
