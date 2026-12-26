@@ -474,7 +474,9 @@ def _is_label_name(name: str) -> bool:
 
 
 def count_label_files(root: Path, names_file: str | None) -> int:
-    """Count the ``.txt`` label files of a folder (the file of the class names, a README or a LICENSE left out).
+    """Count the ``.txt`` label files of a folder.
+
+    The file of the class names, a README or a LICENSE is left out.
 
     Args:
         root: the folder.
