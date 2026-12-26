@@ -1,1 +1,0 @@
-- The Curation map is made sooner: the clusters are made while the map layout runs.

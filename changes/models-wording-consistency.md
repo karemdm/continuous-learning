@@ -1,1 +1,0 @@
-- The fine-tuning family of DINOv2 is named like the other fine-tuning families, the segmentation memory family says "example masks" like the others, and the measure note of every type says the count "drops".

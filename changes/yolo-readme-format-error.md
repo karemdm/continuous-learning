@@ -1,1 +1,0 @@
-- A README.txt in a YOLO folder is no longer counted as a label file without an image, and the "cannot tell the format" message names every format a folder can be.

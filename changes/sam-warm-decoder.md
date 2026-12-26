@@ -1,1 +1,0 @@
-- Click-to-segment: the network of the clicks starts loading as soon as the tool gets an image ready, next to the encoder, so the first mask no longer waits for a second load after the image is prepared.

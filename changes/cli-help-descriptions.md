@@ -1,1 +1,0 @@
-- `serve`, `stop` and `bench` describe what they do in their `--help`, as the other commands do.

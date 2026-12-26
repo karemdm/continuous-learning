@@ -11,6 +11,41 @@ Until a release, each change is a fragment in [`changes/`](changes/README.md), o
 
 ## Unreleased
 
+## 0.5.10 - 2026-12-26
+
+- Overview: the next step asks to learn without naming a button the band does not show.
+- A mask file named with a drive or a colon in a label of an imported project is refused as damaged instead of being read from outside the project.
+- Evaluate says "kept to measure" once, in the title of its section.
+- The notes of "This run" in Models > Train share one text size and one gap.
+- The Labeled column of the Projects list fits on one line ("72 of 74 (97%)"); the full sentence, with the images kept to measure, is its tooltip.
+- The first paint of the page is already in the saved language and with the sidebar collapsed when it should be, instead of switching a moment later.
+- A command with no server on its port starts faster: the app it runs inside itself builds only the API routes the commands call (77 instead of 227), without the pages.
+- `serve`, `stop` and `bench` describe what they do in their `--help`, as the other commands do.
+- `projects list` marks a multi-label classification type as `classification (multi-label)`.
+- Moving images to the trash no longer shows more labeled images than images for a moment, the hint of the remove dialog is singular for one image, and the Trash dialog closes when its last image leaves.
+- In Evaluate, the line of a version with no Likely answer names its own level, and the line of the level a target reaches says "would be answered", so the two no longer seem to contradict each other.
+- Export: the dialog speaks of images in progress only when there are some, and offers what is kept to measure only when something is.
+- Data: the Import menu opens from the right edge of its button, so it stays inside the window.
+- Models > Train: a family whose license is not verified says it cannot be chosen, instead of repeating its chip.
+- The Curation map is made sooner: the clusters are made while the map layout runs.
+- The fine-tuning family of DINOv2 is named like the other fine-tuning families, the segmentation memory family says "example masks" like the others, and the measure note of every type says the count "drops".
+- Label: in a project with several classes per image, Accept answers the suggestion like the other answers: the classes are stored as accepted from the model, so the review counts of each round include them, and Undo puts the image back to review.
+- The third first-run step says to label a few images of each class, as many as the goal per class, instead of a fixed "about 30".
+- Evaluate and Compare by group: when every group holds one class, the table says once that each number is the recall of that class, and its column and line name Recall instead of the metric of the whole measure.
+- Overview: in a classification project where an image can have several classes, the first step says so instead of "Each image gets one class".
+- The Delete project dialog says the files, thumbnails and embeddings of the images go only when the project is deleted for good; while it goes to the trash, the images line is a plain count.
+- The Projects list shows a class name once when several annotation types of a project have it, and counts the distinct classes.
+- A README or LICENSE text file no longer makes a Pascal VOC or LabelMe folder read as YOLO, and Roboflow's README.*.txt files no longer count as YOLO label files.
+- A run that ended says in its card, in Train and in Runs, how long it ran, as the Activity list does.
+- Click-to-segment: the network of the clicks starts loading as soon as the tool gets an image ready, next to the encoder, so the first mask no longer waits for a second load after the image is prepared.
+- The Data, Label and Boxes pages no longer offer a Task select when the project has a single task: its jobs are listed directly.
+- Thumbnails that did not load while the Data page was in a background tab load when the tab is shown.
+- Models > Train: with a family that learns by example and no run yet, the side card says to start a learning instead of promising the charts of a training.
+- A README.txt in a YOLO folder is no longer counted as a label file without an image, and the "cannot tell the format" message names every format a folder can be.
+- Internal: the help of `export --format` lists every format, and `--task` and `--tag` say they need `--results`.
+- Internal: three tests follow the round-11 behaviour (COCO folder preview, box screen type key, curation bar without Label for detection).
+- Internal: wrap a docstring line that went over the line length.
+
 ## 0.5.9 - 2026-12-26
 
 - Clearer wording in Components (environment note) and Evaluate (no Likely answer); the threshold switch of Evaluate and the job time limit of App settings keep a fitting width.

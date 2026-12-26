@@ -1,1 +1,0 @@
-- Label: in a project with several classes per image, Accept answers the suggestion like the other answers: the classes are stored as accepted from the model, so the review counts of each round include them, and Undo puts the image back to review.

@@ -1,1 +1,0 @@
-- The Data, Label and Boxes pages no longer offer a Task select when the project has a single task: its jobs are listed directly.

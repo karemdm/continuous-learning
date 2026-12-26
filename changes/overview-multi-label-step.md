@@ -1,1 +1,0 @@
-- Overview: in a classification project where an image can have several classes, the first step says so instead of "Each image gets one class".
