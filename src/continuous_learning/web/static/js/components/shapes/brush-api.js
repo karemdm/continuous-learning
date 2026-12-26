@@ -9,6 +9,20 @@ import { begin, cancel, extend, fillHolesOfTarget, finish } from "./brush-stroke
 import { stepSize } from "./mask-pixels.js";
 
 /**
+ * Give the key of what the HUD says with the brush or the eraser: the tool and what it works on.
+ * @param {Object} s - the state of the brush.
+ * @param {Object|null} chosen - the selected shape.
+ * @returns {string} the text key.
+ */
+function hudKey(s, chosen) {
+  if (s.tool === "eraser") {
+    return chosen?.kind === "polygon" ? "ui.brush.hud.eraser_polygon"
+      : chosen?.kind === "mask" ? "ui.brush.hud.eraser_mask" : "ui.brush.hud.eraser";
+  }
+  return chosen?.kind === "mask" ? "ui.brush.hud.extend" : "ui.brush.hud.brush";
+}
+
+/**
  * Give what the HUD says with the brush or the eraser.
  * @param {Object} s - the state of the brush.
  * @param {boolean} focused - the canvas has the keyboard focus.
@@ -18,17 +32,16 @@ function brushHud(s, focused) {
   const chosen = s.host.selected();
   const item = s.host.currentClass();
   const digit = item ? s.host.digitOf(item.id) : null;
-  const eraser = chosen?.kind === "polygon" ? "ui.brush.hud.eraser_polygon" : "ui.brush.hud.eraser";
-  const key = s.tool === "eraser" ? eraser : chosen?.kind === "mask" ? "ui.brush.hud.extend" : "ui.brush.hud.brush";
-  // a mask that grows is named as in the Shapes list ("person #2"); the brush names the class and its key
-  const place = s.host.shapes().findIndex((shape) => shape.id === chosen?.id) + 1;
-  const name = key === "ui.brush.hud.extend" && place > 0
+  const key = hudKey(s, chosen);
+  // a selected mask is named as in the Shapes list ("person #2"); the brush alone names the class and its key
+  const place = chosen?.kind === "mask" ? s.host.shapes().findIndex((shape) => shape.id === chosen.id) + 1 : 0;
+  const name = place > 0
     ? `${s.host.classOf(chosen.class_id)?.name ?? chosen.class_id} ${t("ui.boxes.shapes.number", { number: place })}`
     : item ? (digit === null ? item.name : `${item.name} (${digit})`) : "";
   const penText = focused && (s.pen || s.byKeys) ? t(s.pen ? "ui.brush.pen_down" : "ui.brush.pen_up") : "";
-  const altText = s.tool === "brush" && !s.host.coarse() ? t("ui.brush.alt_hint") : "";
-  // the size is written once, next to its slider: the counter keeps the pen and the Alt hint
-  return { key, params: { name }, count: [penText, altText].filter(Boolean).join(" · ") };
+  const keyText = s.host.coarse() ? "" : t(s.tool === "brush" ? "ui.brush.alt_hint" : "ui.brush.eraser_hint");
+  // the size is written once, next to its slider: the counter keeps the pen and the keys of the tool
+  return { key, params: { name }, count: [penText, keyText].filter(Boolean).join(" · ") };
 }
 
 /**

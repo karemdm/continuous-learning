@@ -1,0 +1,1 @@
+- Label (segmentation): the brush and eraser line says what the tool works on ("Brush: paints on person #2", "Eraser: erases from every mask shown") instead of repeating the selected shape, and the eraser shows its key like the other tools.

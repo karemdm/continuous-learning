@@ -175,7 +175,7 @@ function classOfSelected(s, classId) {
   }
   commit(s, s.shapes.map((item) => (item.id === shape.id ? { ...item, class_id: classId } : item)), "class");
   if (s.brush.active()) {
-    say(s, shape.kind === "mask" ? "ui.brush.class.selected" : "ui.brush.class.brush", { name });
+    say(s, "ui.brush.class.brush", { name });
   }
   return true;
 }
