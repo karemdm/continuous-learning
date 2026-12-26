@@ -515,3 +515,13 @@ def test_view_of_a_sixteen_bit_picture_is_a_bright_png(client, pid, tmp_path):
     assert again.status_code == 304 and again.content == b""
     with Image.open(io.BytesIO(client.get(f"/api/images/{image_id}/thumb").content)) as thumb:
         assert np.asarray(thumb.convert("L")).max() > 200
+
+
+def test_a_malformed_range_is_the_error_contract(client, pid, folder):
+    import_done(client, pid, folder)
+    image_id = first_id(client, pid)
+    for header in ("bytes=a-b", "items=0-1", "bytes=5-1"):
+        response = client.get(f"/api/images/{image_id}/file", headers={"Range": header})
+        assert response.status_code == 422
+        assert response.json()["code"] == "invalid_request"
+    assert client.get(f"/api/images/{image_id}/file", headers={"Range": "bytes=0-3"}).status_code == 206
