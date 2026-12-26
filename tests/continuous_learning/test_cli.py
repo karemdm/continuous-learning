@@ -245,6 +245,14 @@ def test_serve_says_so_when_the_workspace_is_in_use(served, tmp_path, capsys):
     assert served == []
 
 
+def test_serve_names_the_address_of_the_app_of_the_data_folder_on_another_port(served, tmp_path, capsys):
+    with Workspace.open(tmp_path / "ws", port=18403):
+        assert main(["serve", "--port", "18404"]) == 1
+    err = capsys.readouterr().err
+    assert "this data folder on port 18403" in err and "http://127.0.0.1:18403" in err
+    assert served == []
+
+
 def test_serve_says_so_when_the_port_is_taken_and_creates_nothing(served, tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(cli, "port_in_use", lambda host, port: True)
     assert main(["serve", "--port", "8128"]) == 1

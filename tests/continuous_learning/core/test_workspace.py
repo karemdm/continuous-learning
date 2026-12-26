@@ -9,7 +9,7 @@ import pytest
 
 from continuous_learning.core import workspace as ws
 from continuous_learning.core.errors_projects import DamagedFile, UnsupportedFormatVersion, WorkspaceInUse
-from continuous_learning.core.workspace import LockInfo, Workspace, workspace_key
+from continuous_learning.core.workspace import LockInfo, Workspace, served_port, workspace_key
 
 
 def write_lock(root, pid, host=None, started=0.0):
@@ -72,6 +72,17 @@ def test_a_server_writes_its_port_in_the_lock_and_a_second_open_is_told_it(tmp_p
         with pytest.raises(WorkspaceInUse) as caught:
             Workspace.open(tmp_path)
     assert caught.value.params["port"] == 18400
+
+
+def test_served_port_names_only_the_port_of_a_live_server(tmp_path):
+    assert served_port(tmp_path) is None  # no lock
+    with Workspace.open(tmp_path, port=18401):
+        assert served_port(tmp_path) == 18401
+    with Workspace.open(tmp_path):
+        assert served_port(tmp_path) is None  # held by a process that serves nothing
+    gone = {"pid": 4_000_000, "host": socket.gethostname(), "started": 0.0, "port": 18402}
+    (tmp_path / "workspace.lock").write_text(json.dumps(gone), encoding="utf-8")
+    assert served_port(tmp_path) is None  # an orphan
 
 
 def test_close_twice_and_close_keeps_a_foreign_lock(tmp_path):

@@ -8,7 +8,7 @@ import pytest
 from continuous_learning.cli_api import stop_cmd
 from continuous_learning.cli_api.transport import ApiError
 from continuous_learning.core.config import ENV_HOME, ENV_LANGUAGE, ENV_PORT, load_settings
-from continuous_learning.core.workspace import workspace_key
+from continuous_learning.core.workspace import Workspace, workspace_key
 
 STOPS: list[tuple[str, str]] = []
 HEALTH: list[dict | None] = []
@@ -61,6 +61,16 @@ def test_nothing_answering_on_the_port_is_said(home, capsys):
     HEALTH[:] = [None]
     assert stop() == 1
     assert STOPS == [] and "8095" in capsys.readouterr().err
+
+
+def test_the_port_of_the_server_of_the_data_folder_is_named(home, capsys):
+    HEALTH[:] = [None]
+    with Workspace.open(home, port=18405):
+        assert stop(18406) == 1
+        assert stop(18405) == 1  # its own port, not answering yet: nothing to stop there
+    err = capsys.readouterr().err
+    assert "on port 18405, not on 18406" in err and "--port 18405" in err
+    assert "Nothing answers on port 18405" in err and STOPS == []
 
 
 def test_a_server_of_another_data_folder_is_left_running(home, capsys):

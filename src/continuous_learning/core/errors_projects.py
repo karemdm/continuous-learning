@@ -102,6 +102,13 @@ class AppAlreadyRunning(AppError):
         super().__init__("app_already_running", {"port": port, "url": url})
 
 
+class AppOpenOnOtherPort(AppError):
+    """The app of the data folder the server was asked to use already runs, on another port."""
+
+    def __init__(self, port: int, url: str) -> None:
+        super().__init__("app_open_on_other_port", {"port": port, "url": url})
+
+
 class ServerNotListening(AppError):
     """No server answers on the port a command was given, and the workspace is held by another instance."""
 
