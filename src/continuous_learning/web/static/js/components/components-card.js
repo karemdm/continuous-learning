@@ -277,7 +277,10 @@ function componentRow(item, { managed, catalogue, reload, signal, facts }) {
     remover.bind(button);
     remover.resume();
   }
-  const shared = managed && !removable && item.sharedWith.length > 0 ? el("span", { class: "muted", "data-component-shared": "", text: t("ui.components.shared", { names: formatList(item.sharedWith.map(componentName)) }) }) : null;
+  const shared = managed && !removable && item.sharedWith.length > 0 ? el("span", { class: "muted", "data-component-shared": "", text: t("ui.components.shared") }) : null;
+  if (shared) {
+    detail.append(el("p", { text: t("ui.components.shared_names", { names: formatList(item.sharedWith.map(componentName)) }) }));
+  }
   return el(
     "li",
     { class: "storage-row component-row", "data-extra": item.extra },
