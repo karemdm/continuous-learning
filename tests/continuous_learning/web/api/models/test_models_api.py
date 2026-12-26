@@ -247,7 +247,7 @@ def test_measuring_a_segmentation_version_again_is_a_job_that_replaces_its_measu
     assert again.status_code == 202 and again.json()["kind"] == "ml_measure"
     assert wait_for_job(client, again.json()["id"])["state"] == "done"
     assert client.get(f"{base}/models/1").json()["measured_again"]
-    assert client.post(f"{base}/models/9/measure", json={"device": "cpu"}).status_code == 404
+    assert client.post(f"{base}/models/9/measure").status_code == 404  # no body: the defaults
     assert client.post(f"{base}/models/1/measure", json={"model": 1}).status_code == 422  # the path names it
     assert client.get(f"{base}/models/0").status_code == 422  # versions count from 1
 

@@ -500,13 +500,13 @@ def measure_again(
     project_id: str,
     annotation_type: str,
     number: VersionNumber,
-    body: MeasureIn,
     scheduler: SchedulerDep,
     images: ImagesDep,
     labels: LabelsDep,
     families: FamiliesDep,
     components: ComponentsDep,
     devices: DevicesDep,
+    body: MeasureIn | None = None,
 ) -> JobOut:
     """Measure a version again on the reference images it has now (a new prediction run).
 
@@ -518,13 +518,13 @@ def measure_again(
         project_id: the project.
         annotation_type: the annotation type of boxes, polygons or masks.
         number: the version.
-        body: the device.
         scheduler: the job queue.
         images: the image store.
         labels: the label store.
         families: the family catalogue.
         components: the component catalogue.
         devices: the device probe.
+        body: the device; no body means ``auto``.
 
     Returns:
         202 with the queued ``ml_measure`` job; 404 ``model_not_found``; 409 ``model_not_predictable``; 422
@@ -532,6 +532,7 @@ def measure_again(
     """
     if annotation_type not in OBJECT_TYPES:
         raise TypeNotAvailable(annotation_type, ", ".join(sorted(OBJECT_TYPES)))
+    device = (body or MeasureIn()).device
     if annotation_type in SHAPE_TYPES:
         return job_out(
             measuring.submit_measure(
@@ -543,7 +544,7 @@ def measure_again(
                 project_id,
                 annotation_type,
                 number,
-                body.device,
+                device,
                 components=components,
             )
         )
@@ -556,7 +557,7 @@ def measure_again(
         project_id,
         annotation_type,
         number,
-        body.device,
+        device,
         components=components,
     )
     return job_out(job)
