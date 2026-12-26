@@ -66,6 +66,7 @@ export function buildTop(s) {
     onOpen: (index) => openAt(s, index),
   });
   q("#data-grid").append(s.grid.element);
+  q("#select-all").after(s.grid.jump);  // in the bar beside Select all, not on a row of its own above the grid
   s.outlines = createOutlines({ projectId: project.id, type: project.type, classes: s.classes, grid: s.grid.element });
   if (s.outlines.button) {
     q("#thumb-size").before(s.outlines.button);
