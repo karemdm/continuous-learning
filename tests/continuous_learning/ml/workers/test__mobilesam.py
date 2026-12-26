@@ -58,4 +58,4 @@ def test_a_batch_of_points_gives_low_resolution_logits_over_the_whole_image(adap
     features = adapter.encode(picture)
     coords = np.asarray([[10.0, 10.0], [50.0, 30.0]], dtype=np.float32)
     logits, scores = adapter.decode_points(features, (HEIGHT, WIDTH), coords)
-    assert logits.shape == (2, 3, mobile.LOW_RES, mobile.LOW_RES) and scores.shape == (2, 3)
+    assert logits.shape == (2, 3, adapter.low_res, adapter.low_res) and scores.shape == (2, 3)
