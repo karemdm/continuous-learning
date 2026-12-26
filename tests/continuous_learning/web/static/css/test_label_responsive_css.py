@@ -58,7 +58,8 @@ def test_from_900_px_the_classes_and_the_list_of_images_stay_beside_the_image():
     css = read_static("css", "label-responsive.css")
     block = css[css.index("@media (min-width: 900px) and (max-width: 1099px)") :]
     assert ".label-layout { grid-template-columns: minmax(0, 1fr) 17.5rem; }" in block
-    assert '.label-layout[data-queue="open"] { grid-template-columns: 10rem minmax(0, 1fr) 17.5rem; }' in block
+    queue_open = '.label-layout[data-queue="open"] { grid-template-columns: 10rem minmax(0, 1fr) 17.5rem; }'
+    assert queue_open in block
     filmstrip = "@media (max-width: 899px) {\n  .label-queue { grid-column: 1; grid-row: 2; }"
     assert filmstrip in css
     panel = read_static("css", "label-panel.css")
