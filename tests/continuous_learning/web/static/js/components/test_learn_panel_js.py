@@ -276,12 +276,14 @@ def test_the_header_learn_button_gives_the_reason_as_title_and_description():
         + """
         const { button, reason } = await panelOf();
         const ready = [button.title, reason.hidden];
+        const help = [(await panelOf({ projectId: "p3", multiLabel: true })).button.title];
         routes["/models"] = [200, { models: [], current: null, state: state({ can_learn: false, classes_ready: 1 }) }];
         const few = await panelOf({ projectId: "p2" });
-        return { ready, described: few.button.getAttribute("aria-describedby") === few.reason.id, title: few.button.title, reason: [few.reason.textContent, few.reason.title], disabled: few.button.disabled };
+        return { ready, help, described: few.button.getAttribute("aria-describedby") === few.reason.id, title: few.button.title, reason: [few.reason.textContent, few.reason.title], disabled: few.button.disabled };
         """,
     )
     assert shown["ready"] == ["ui.learn.help", True]
+    assert shown["help"] == ["ui.learn.help_multi"]  # one, several or none: multi-label only
     assert shown["described"] is True and shown["disabled"] is True
     assert shown["title"] == "ui.learn.reason.few" and shown["reason"] == ["ui.learn.reason.few"] * 2
 

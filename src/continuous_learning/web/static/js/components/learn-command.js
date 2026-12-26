@@ -16,6 +16,6 @@ import { showToast } from "../shell/toast.js";
  * @param {AbortSignal} signal - aborted when the person leaves the page.
  */
 export function registerLearnCommand(button, reason, act, signal) {
-  const handler = () => (button.disabled ? showToast(reason.textContent || t("ui.learn.help"), { kind: "info", plain: true }) : act());
+  const handler = () => (button.disabled ? showToast(reason.textContent || button.title, { kind: "info", plain: true }) : act());
   registerScopedHotkeys([{ id: "page.learn", label: "", description: () => t("ui.learn.card"), handler }], signal);
 }

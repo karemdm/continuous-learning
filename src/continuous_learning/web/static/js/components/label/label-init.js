@@ -360,6 +360,7 @@ export function buildPanels(s) {
   s.learn = createLearnPanel({
     projectId: s.project.id,
     type: s.project.type,
+    multiLabel: s.project.multi_label === true,
     fold: true,
     autoLearn: true,
     goalLine: true,  // the goal line of the header says how many Normal images to label
