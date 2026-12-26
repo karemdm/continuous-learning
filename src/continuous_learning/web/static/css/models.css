@@ -86,7 +86,8 @@
 }
 .train-side h2 { font-size: var(--text-lg); }
 .train-side .field > .segmented { align-self: flex-start; }  /* the device control is as wide as its choices */
-.side-label { margin-block: 1.33em; font-size: var(--text-base); color: var(--text-2); }  /* the margin of the browser for a heading of this size, kept now that it is an h3 */
+.side-label { margin: var(--space-3) 0 0; font-size: var(--text-base); color: var(--text-2); }  /* twice as far from what is above as from its own list (the grid gap) */
+.side-block > .side-label { margin: var(--space-2) 0 var(--space-3); }  /* in a block of its own: the list is not a grid item */
 .side-count { margin: 0 0 var(--space-2); font-weight: var(--weight-medium); }
 .side-note { font-size: var(--text-sm); }
 /* the footer of the Learn card: a 1 px rule, then the main action over the width of the column with the reason it may be
@@ -199,6 +200,10 @@
   .versions-table tbody td { block-size: 40px; padding-block: 0; white-space: nowrap; max-inline-size: 12rem; overflow: hidden; text-overflow: ellipsis; }  /* narrow enough that the "Current" column stays inside the frame at 1280 px */
   .versions-table tbody td:first-child { max-inline-size: none; overflow: visible; }
   .versions-table tbody td:first-child > .btn + .btn { margin-inline-start: var(--space-2); }
+  .versions-table tbody td:first-child > .btn:first-child { min-inline-size: 5ch; justify-content: flex-start; }  /* m9 and m10: the runs beside them line up */
+}
+@media (min-width: 1440px) {
+  .versions-table tbody td { max-inline-size: 22rem; }  /* a wide window has the room for the whole family name */
 }
 
 /* phone: a version is a card, one fill. Line 1: "m7" and the family (it wraps); line 2: the
