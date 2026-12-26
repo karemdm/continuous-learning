@@ -20,12 +20,12 @@ from continuous_learning.ml.versions.measured_set import as_measured
 from continuous_learning.ml.versions.models import version_card
 from continuous_learning.projects.project_models import ANOMALY, require_type
 from continuous_learning.web.api.deps import ImagesDep, LabelsDep, VersionNumber
-from continuous_learning.web.api.projects.projects_api import TYPE_PATH
+from continuous_learning.web.api.projects.projects_api import TYPE_PATH, Strict
 
 router = APIRouter(prefix="/api")
 
 
-class LikelyIn(BaseModel):
+class LikelyIn(Strict):
     """The Likely level chosen on the coverage curve."""
 
     level: float = Field(description="a level of the curve with enough answers")

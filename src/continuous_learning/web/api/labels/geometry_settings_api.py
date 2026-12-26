@@ -8,21 +8,20 @@ from dataclasses import asdict
 from typing import Annotated
 
 from fastapi import APIRouter, Body
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 from continuous_learning.labeling.checks.issues import Limits
 from continuous_learning.web.api.deps import CheckSettingsDep, ProjectsDep
 from continuous_learning.web.api.labels.geometry_issues_api import PIXELS_MAX, LimitsOut
+from continuous_learning.web.api.projects.projects_api import Strict
 
 router = APIRouter(prefix="/api")
 
 SETTINGS_PATH = "/projects/{project_id}/geometry-checks"
 
 
-class LimitsIn(BaseModel):
+class LimitsIn(Strict):
     """Body of ``PUT .../geometry-checks``: every threshold, in range."""
-
-    model_config = ConfigDict(extra="forbid")
 
     min_area: Annotated[float, Field(ge=0, le=1)]
     duplicate_iou: Annotated[float, Field(ge=0, le=1)]

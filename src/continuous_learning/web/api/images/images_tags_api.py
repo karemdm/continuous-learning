@@ -5,11 +5,12 @@ measures, so these routes are allowed while a job uses the project. See ``data/m
 """
 
 from fastapi import APIRouter
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 from continuous_learning.web.api.deps import ImagesDep, TagsDep
 from continuous_learning.web.api.images.images_schemas import REMOVE_MAX
 from continuous_learning.web.api.images.images_trash_api import IdsOut
+from continuous_learning.web.api.projects.projects_api import Strict
 
 router = APIRouter(prefix="/api")
 
@@ -29,19 +30,15 @@ class TagsOut(BaseModel):
     tags: list[TagOut]
 
 
-class TagIdsIn(BaseModel):
+class TagIdsIn(Strict):
     """Body of ``POST .../tags/add`` and ``.../tags/remove``: the images and the tag."""
-
-    model_config = ConfigDict(extra="forbid")
 
     ids: list[str] = Field(max_length=REMOVE_MAX)
     tag: str = Field(max_length=TEXT_MAX)
 
 
-class TagRenameIn(BaseModel):
+class TagRenameIn(Strict):
     """Body of ``PATCH .../tags``: the tag and its new name."""
-
-    model_config = ConfigDict(extra="forbid")
 
     tag: str = Field(max_length=TEXT_MAX)
     to: str = Field(max_length=TEXT_MAX)

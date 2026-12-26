@@ -9,13 +9,13 @@ while a job uses the project. See ``data/media/image_notes.py``.
 from typing import Literal
 
 from fastapi import APIRouter, status
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.data.media.image_notes import Note
 from continuous_learning.web.api.deps import CheckedTypeDep, ImagesDep, NotesDep, TasksDep
-from continuous_learning.web.api.projects.projects_api import TYPE_PATH
+from continuous_learning.web.api.projects.projects_api import TYPE_PATH, Strict
 
 router = APIRouter(prefix="/api")
 
@@ -23,20 +23,16 @@ BODY_MAX = 2000  # what a body may carry; the text itself is checked by ``note_t
 ID_MAX = 100
 
 
-class NoteIn(BaseModel):
+class NoteIn(Strict):
     """Body of ``POST .../notes``: the image, the text and the shape it is about (none: the whole image)."""
-
-    model_config = ConfigDict(extra="forbid")
 
     image: str = Field(max_length=ID_MAX)
     text: str = Field(max_length=BODY_MAX)
     shape: str | None = Field(default=None, max_length=ID_MAX)
 
 
-class ResolveIn(BaseModel):
+class ResolveIn(Strict):
     """Body of ``POST .../notes/{id}/resolve``: False opens the note again."""
-
-    model_config = ConfigDict(extra="forbid")
 
     resolved: bool = True
 

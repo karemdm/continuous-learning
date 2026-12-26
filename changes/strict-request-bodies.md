@@ -1,0 +1,1 @@
+- Every API request body now refuses a value of the wrong type (`true` or `"5"` for a number, `1` or `"yes"` for a yes or no) and an unknown field with 422 `invalid_request`, instead of converting or ignoring it.

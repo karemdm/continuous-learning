@@ -16,7 +16,7 @@ a job.
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query, Request
-from pydantic import BaseModel, Field, StrictBool, StrictInt
+from pydantic import BaseModel, Field
 
 from continuous_learning.core.app_settings import MAX_JOB_MINUTES, AppSettings
 from continuous_learning.ml.core import caches, cleanup
@@ -35,9 +35,9 @@ router = APIRouter(prefix="/api/storage")
 class StorageSettingsIn(Strict):
     """Body of ``PUT /api/storage/settings``."""
 
-    clear_weights_after_learning: StrictBool | None = None
+    clear_weights_after_learning: bool | None = None
     learning_pace: Literal["balanced", "fastest"] | None = None
-    job_max_minutes: StrictInt | None = Field(default=None, ge=0, le=MAX_JOB_MINUTES)
+    job_max_minutes: int | None = Field(default=None, ge=0, le=MAX_JOB_MINUTES)
 
 
 class StorageSettingsOut(BaseModel):

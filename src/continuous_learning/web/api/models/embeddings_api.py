@@ -14,12 +14,13 @@ from continuous_learning.ml.embeddings.embed import DEFAULT_COMPONENT, choose_ex
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.envs.devices import AUTO, resolve_device
 from continuous_learning.web.api.deps import ACCEPTED, ComponentsDep, DevicesDep, ImagesDep, SchedulerDep
+from continuous_learning.web.api.projects.projects_api import Strict
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
 router = APIRouter(prefix="/api")
 
 
-class EmbedIn(BaseModel):
+class EmbedIn(Strict):
     """Body of ``POST /api/projects/{id}/ml/embed``; everything has a default.
 
     ``consent`` must be true when the weights are not downloaded yet: the answer is then 409

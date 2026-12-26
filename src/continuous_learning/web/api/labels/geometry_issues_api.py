@@ -10,13 +10,13 @@ from dataclasses import asdict, replace
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel
 
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.data.media.geometry_shown import ShownIssue, shown_issues
 from continuous_learning.labeling.checks.issues import Limits
 from continuous_learning.web.api.deps import CheckSettingsDep, GeometryIgnoresDep, LabelsDep, TasksDep
-from continuous_learning.web.api.projects.projects_api import TYPE_PATH
+from continuous_learning.web.api.projects.projects_api import TYPE_PATH, Strict
 
 router = APIRouter(prefix="/api")
 
@@ -60,10 +60,8 @@ class GeometryIssuesOut(BaseModel):
     limit: int
 
 
-class IgnoreIn(BaseModel):
+class IgnoreIn(Strict):
     """Body of ``POST .../geometry-issues/ignore`` and ``.../unignore``: the object."""
-
-    model_config = ConfigDict(extra="forbid")
 
     image_id: str
     object_id: str
