@@ -22,7 +22,9 @@ URLS = {
         "icons": ("shell", "icons.js"),
     }.items()
 }
-WORDS = json.dumps({key: text for key, text in texts("en").items() if key.startswith("ui.next.")})
+WORDS = json.dumps(
+    {key: text for key, text in texts("en").items() if key.startswith(("ui.next.", "ui.learn.button"))}
+)
 
 SUMMARY = (
     """
@@ -54,10 +56,10 @@ const words = async () => {
     + """)).setLanguage("en", false);
   globalThis.fetch = real;
 };
-const mount = async ({ type = "classification", classes = 2, images = 10, labeled = 0, references = 0, suggestions = null, models = [], current = null } = {}) => {
+const mount = async ({ type = "classification", classes = 2, images = 10, labeled = 0, references = 0, suggestions = null, models = [], current = null, perClass = {} } = {}) => {
   answers = {
     "/tasks": { tasks: [{ id: 7, name: "Task 7", images, labeled, references }] },
-    "/labels/summary": { per_class: {}, reference: { total: references }, suggestions },
+    "/labels/summary": { per_class: perClass, reference: { total: references }, suggestions },
     "/models": { models, current },
     "/api/types": { types: [] },
   };
@@ -278,9 +280,16 @@ def test_every_image_labeled_with_no_version_points_to_models():
     """With all examples labeled and nothing to measure, Models is the primary next step."""
     shown = dom_run(
         MODULE,
-        SUMMARY + "const step = await mount({ images: 10, labeled: 10 });\nreturn [step.button, step.href];",
+        SUMMARY
+        + """
+        const boxes = await mount({ type: "detection", images: 10, labeled: 10 });
+        await words();
+        const classes = await mount({ images: 10, labeled: 10, perClass: { c0: 6, c1: 4 } });
+        return [boxes.button, boxes.href, classes.button];
+        """,
     )
-    assert shown == ["ui.next.done.action", "#/p/p1/models/train"]
+    # a type that learns from its button says its examples as Data and Label do
+    assert shown == ["ui.next.done.action", "#/p/p1/models/train", "Learn from 10 examples"]
     for lang in ("en", "pt"):
         words = texts(lang)
         assert words["ui.next.done.title"] == words["ui.next.ready.title"]

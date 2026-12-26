@@ -146,9 +146,24 @@ export function learnLabel(s, newest, state) {
     if (count === 0 && state.min_classes === 0) {  // a family that works from sentences: no count to show
       return t("ui.learn.button_prompts");
     }
+  }
+  return examplesLabel(s.type, state?.per_class ?? {}, s.normalId);
+}
+
+/**
+ * Name a first learning by what it learns from: the labeled examples, or for an anomaly type the images of its
+ * reserved Normal class (no count gives the plain words).
+ * @param {string} type - the annotation type.
+ * @param {Object<string, number>} perClass - the labeled images per class id.
+ * @param {string|null} normalId - the reserved Normal class of an anomaly type, or null.
+ * @returns {string} the label of the button.
+ */
+export function examplesLabel(type, perClass, normalId) {
+  if (type === ANOMALY) {
+    const count = normalId === null ? 0 : (perClass[normalId] ?? 0);
     return t("ui.learn.button_normal", { count, shown: formatNumber(count) });
   }
-  const examples = Object.values(state?.per_class ?? {}).reduce((total, count) => total + count, 0);
+  const examples = Object.values(perClass).reduce((total, count) => total + count, 0);
   return t("ui.learn.button", { count: examples, shown: formatNumber(examples) });
 }
 
