@@ -1,7 +1,7 @@
 /**
  * A simple lightbox: one image at its original size (fitted to the screen) with its name, size and dimensions,
  * previous and next buttons (and the arrow keys), a visible Close button, Esc, and the focus given back to the
- * grid when it closes.
+ * grid when it closes. A change of screen (the browser's Back) closes it too.
  *
  * The thumbnail shows at once and is replaced by the picture at the size of a screen (the original for a smaller one) once it
  * is decoded (a big image shows no blank stage and is never sent whole), so moving between images
@@ -160,7 +160,12 @@ export function openLightbox({ index, imageAt, total, loadMore, onClose, marks =
   new ResizeObserver(() => fitPicture(box)).observe(figure);  // a resized window keeps the picture in the area
   previous.addEventListener("click", () => move(box, -1));
   next.addEventListener("click", () => move(box, 1));
-  const close = closeAndClean(dialog, () => onClose(box.current));
+  const leave = new AbortController();
+  const close = closeAndClean(dialog, () => {
+    leave.abort();
+    onClose(box.current);
+  });
+  window.addEventListener("hashchange", close, { signal: leave.signal });  // Back must not leave it over the next screen
   closeX.addEventListener("click", close);
   closeText.addEventListener("click", close);
   toLabel.addEventListener("click", () => {
