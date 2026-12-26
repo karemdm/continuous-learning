@@ -1,0 +1,1 @@
+- The command palette names an import once instead of "Import: Import a folder".
