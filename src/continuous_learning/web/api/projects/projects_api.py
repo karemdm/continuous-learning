@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Request, Response, status
-from pydantic import BaseModel, ConfigDict, StrictBool, model_validator
+from pydantic import BaseModel, ConfigDict, model_validator
 
 from continuous_learning import __version__
 from continuous_learning.core.errors import texts
@@ -42,9 +42,13 @@ TYPE_PATH = "/projects/{project_id}/types/{annotation_type}"
 
 
 class Strict(BaseModel):
-    """Base of the request bodies: unknown fields are refused (``invalid_request``)."""
+    """Base of the JSON request bodies: an unknown field or a value of the wrong type is refused.
 
-    model_config = ConfigDict(extra="forbid")
+    The answer is 422 ``invalid_request``: ``true`` or ``"5"`` is not a number, ``1`` or ``"yes"`` is not a
+    yes or no, a number is not a text.
+    """
+
+    model_config = ConfigDict(extra="forbid", strict=True)
 
 
 class HealthOut(BaseModel):
@@ -116,7 +120,7 @@ class ProjectCreate(Strict):
     name: str
     description: str = ""
     types: list[str] | None = None
-    multi_label: StrictBool = False
+    multi_label: bool = False
     template: str | None = None
     classes_from: str | None = None
 

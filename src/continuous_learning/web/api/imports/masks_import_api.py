@@ -17,7 +17,7 @@ from continuous_learning.data.importing.segmentation.mask_import import submit_l
 from continuous_learning.labeling.classes.filters import ensure_shape_type
 from continuous_learning.web.api.deps import CheckedTypeDep, ImagesDep, LabelsDep, SchedulerDep
 from continuous_learning.web.api.imports.labeled_import_api import Purpose
-from continuous_learning.web.api.projects.projects_api import TYPE_PATH
+from continuous_learning.web.api.projects.projects_api import TYPE_PATH, Strict
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
 router = APIRouter(prefix="/api")
@@ -40,7 +40,7 @@ class PairedMasksOut(BaseModel):
     values: list[ValueOut]
 
 
-class ValueIn(BaseModel):
+class ValueIn(Strict):
     """A pixel value and the class it stands for."""
 
     value: int = Field(ge=0, le=VALUE_MAX)

@@ -7,10 +7,11 @@ allowed while a job uses the project. See ``data/media/saved_views.py``.
 from typing import Literal
 
 from fastapi import APIRouter
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 from continuous_learning.data.media.saved_views import View, add_view, list_views, remove_view, rename_view
 from continuous_learning.web.api.deps import ProjectsDep
+from continuous_learning.web.api.projects.projects_api import Strict
 
 router = APIRouter(prefix="/api")
 
@@ -22,10 +23,8 @@ Kind = Literal["all", "unlabeled", "labeled", "class", "reference", "level", "to
 Level = Literal["likely", "uncertain", "dont_know", "check"]
 
 
-class ViewFilter(BaseModel):
+class ViewFilter(Strict):
     """What a view filters the list of images by, as the Data page keeps it."""
-
-    model_config = ConfigDict(extra="forbid")
 
     kind: Kind = "all"
     class_ids: list[str] = Field(default_factory=list, max_length=CLASSES_MAX)
@@ -50,19 +49,15 @@ class ViewsOut(BaseModel):
     views: list[ViewOut]
 
 
-class ViewIn(BaseModel):
+class ViewIn(Strict):
     """Body of ``POST .../views``: the name and the filter."""
-
-    model_config = ConfigDict(extra="forbid")
 
     name: str = Field(max_length=TEXT_MAX)
     filter: ViewFilter
 
 
-class ViewRenameIn(BaseModel):
+class ViewRenameIn(Strict):
     """Body of ``PATCH .../views/{id}``: the new name."""
-
-    model_config = ConfigDict(extra="forbid")
 
     name: str = Field(max_length=TEXT_MAX)
 

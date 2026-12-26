@@ -52,6 +52,7 @@ from continuous_learning.web.api.deps import (
     SamHelpersDep,
     SchedulerDep,
 )
+from continuous_learning.web.api.projects.projects_api import Strict
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
 router = APIRouter(prefix="/api")
@@ -216,7 +217,7 @@ def sam_state(
     )
 
 
-class SamPrepareIn(BaseModel):
+class SamPrepareIn(Strict):
     """Body of ``POST /api/projects/{id}/ml/sam/prepare``: the image on screen first, then the next one."""
 
     image_ids: list[str] = Field(min_length=1, max_length=MAX_PREPARE)
@@ -239,7 +240,11 @@ class SamPrepareOut(BaseModel):
     encode_seconds: float | None
 
 
-class SamDecodeIn(BaseModel):
+# a JSON array arrives as a list: only the tuple around the numbers is read laxly, the numbers stay strict
+LAX_ARRAY = Field(strict=False)
+
+
+class SamDecodeIn(Strict):
     """Body of ``POST /api/projects/{id}/ml/sam/decode``; coordinates are relative to the image (0 to 1).
 
     ``points`` is ``[[x, y, label]]`` (label 1 adds, 0 removes); ``box`` is ``[x0, y0, x1, y1]``;
@@ -247,8 +252,10 @@ class SamDecodeIn(BaseModel):
     """
 
     image_id: str
-    points: list[tuple[float, float, int]] = Field(default_factory=list, max_length=MAX_POINTS)
-    box: tuple[float, float, float, float] | None = None
+    points: list[Annotated[tuple[float, float, int], LAX_ARRAY]] = Field(
+        default_factory=list, max_length=MAX_POINTS
+    )
+    box: Annotated[tuple[float, float, float, float], LAX_ARRAY] | None = None
     component: str = DEFAULT_COMPONENT
     device: str = AUTO
     multimask: bool | None = None
@@ -277,7 +284,7 @@ class SamDecodeOut(BaseModel):
     best: int | None
 
 
-class SamOutlineIn(BaseModel):
+class SamOutlineIn(Strict):
     """Body of ``POST /api/projects/{id}/ml/sam/outline``: a candidate mask.
 
     ``png`` is a PNG in base64 at the size of the image.

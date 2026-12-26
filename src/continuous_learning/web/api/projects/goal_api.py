@@ -8,7 +8,7 @@ saving it never touches a label and nothing waits for it.
 from datetime import UTC, datetime
 
 from fastapi import APIRouter
-from pydantic import BaseModel, Field, StrictInt
+from pydantic import BaseModel, Field
 
 from continuous_learning.labeling.classes.pace import pace_of, read_time, window_start
 from continuous_learning.projects.goals import MAX_PER_CLASS, MIN_PER_CLASS, read_goal, write_goal
@@ -19,9 +19,9 @@ router = APIRouter(prefix="/api")
 
 
 class GoalIn(Strict):
-    """Body of ``PUT .../goal``: the labeled images wanted per class (1 to 10000), a strict whole number."""
+    """Body of ``PUT .../goal``: the labeled images wanted per class (1 to 10000)."""
 
-    per_class: StrictInt = Field(ge=MIN_PER_CLASS, le=MAX_PER_CLASS)
+    per_class: int = Field(ge=MIN_PER_CLASS, le=MAX_PER_CLASS)
 
 
 class GoalOut(BaseModel):

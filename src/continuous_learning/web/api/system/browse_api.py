@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from continuous_learning.core.folder_browse import browse
 from continuous_learning.core.folder_create import create_folder
 from continuous_learning.web.api.deps import ProjectsDep
+from continuous_learning.web.api.projects.projects_api import Strict
 from continuous_learning.web.api.typed_path import OptionalTypedPath, TypedPath
 
 router = APIRouter(prefix="/api")
@@ -33,7 +34,7 @@ class BrowseOut(BaseModel):
     empty: bool
 
 
-class NewFolderIn(BaseModel):
+class NewFolderIn(Strict):
     """Body of ``POST /api/browse/folder``: the folder being browsed and the name of the new one."""
 
     parent: TypedPath

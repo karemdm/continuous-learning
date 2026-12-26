@@ -27,14 +27,14 @@ from continuous_learning.ml.core.finetune_data import open_entries
 from continuous_learning.ml.versions.models import version_card
 from continuous_learning.projects.project_models import ANOMALY, require_type
 from continuous_learning.web.api.deps import ImagesDep, LabelsDep, VersionNumber
-from continuous_learning.web.api.projects.projects_api import TYPE_PATH
+from continuous_learning.web.api.projects.projects_api import TYPE_PATH, Strict
 
 router = APIRouter(prefix="/api")
 
 Goal = Literal["defects", "false_alarms"]
 
 
-class ThresholdIn(BaseModel):
+class ThresholdIn(Strict):
     """The goal a threshold is chosen by."""
 
     goal: Goal = Field(

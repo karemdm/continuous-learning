@@ -7,33 +7,29 @@ measures, so these routes are allowed while a job uses the project. See ``data/m
 from typing import Annotated
 
 from fastapi import APIRouter, Query
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, Field
 
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.labeling.classes.filters import class_filter
 from continuous_learning.web.api.deps import ImagesDep, LabelsDep, MarksDep, NotesDep, TasksDep
 from continuous_learning.web.api.images.images_schemas import REMOVE_MAX
 from continuous_learning.web.api.images.images_trash_api import IdsOut
-from continuous_learning.web.api.projects.projects_api import TYPE_PATH
+from continuous_learning.web.api.projects.projects_api import TYPE_PATH, Strict
 
 router = APIRouter(prefix="/api")
 
 TEXT_MAX = 1000  # what a body may carry; the note itself is checked by ``flag_note`` (200 characters)
 
 
-class FlagIn(BaseModel):
+class FlagIn(Strict):
     """Body of ``POST .../flags/add``: the images and the note (empty for none)."""
-
-    model_config = ConfigDict(extra="forbid")
 
     ids: list[str] = Field(max_length=REMOVE_MAX)
     note: str = Field(default="", max_length=TEXT_MAX)
 
 
-class MarkIdsIn(BaseModel):
+class MarkIdsIn(Strict):
     """Body of ``POST .../flags/remove``, ``.../checked/add`` and ``.../checked/remove``: the images."""
-
-    model_config = ConfigDict(extra="forbid")
 
     ids: list[str] = Field(max_length=REMOVE_MAX)
 

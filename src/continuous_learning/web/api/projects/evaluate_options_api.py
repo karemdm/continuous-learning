@@ -6,7 +6,7 @@ and the comparison and the by-group views read it as they are asked.
 """
 
 from fastapi import APIRouter
-from pydantic import BaseModel, StrictBool
+from pydantic import BaseModel
 
 from continuous_learning.projects.evaluate_options import read_leave_out_difficult, write_leave_out_difficult
 from continuous_learning.web.api.deps import CheckedTypeDep, ImagesDep
@@ -16,9 +16,9 @@ router = APIRouter(prefix="/api")
 
 
 class EvaluateOptionsIn(Strict):
-    """Body of ``PUT .../evaluate-options``: ``leave_out_difficult``, a strict true or false."""
+    """Body of ``PUT .../evaluate-options``: ``leave_out_difficult``, true or false."""
 
-    leave_out_difficult: StrictBool
+    leave_out_difficult: bool
 
 
 class EvaluateOptionsOut(BaseModel):
