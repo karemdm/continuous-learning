@@ -1,0 +1,1 @@
+- Internal: the SAM 2.1, MobileSAM and SAM-HQ adapters share their options and the decode of one prompt.

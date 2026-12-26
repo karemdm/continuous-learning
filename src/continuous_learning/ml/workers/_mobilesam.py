@@ -21,26 +21,18 @@ MODEL_TYPE = "vit_t"
 EMBED_KEY = "image_embed"
 
 
-class MobileSamAdapter:
+class MobileSamAdapter(_sam_predict.PredictorAdapter):  # type: ignore[misc]  # a neighbour module, not on the path of mypy
     """The reference MobileSAM behind the same contract as ``Sam2Adapter``.
 
     Args:
         spec: the content of ``spec.json``.
     """
 
-    low_res = _sam_predict.LOW_RES
-
     def __init__(self, spec: dict[str, Any]) -> None:
+        super().__init__(spec)
         component: dict[str, Any] = spec.get("component") or {}
         self.model_type = str(component.get("model") or MODEL_TYPE)
-        self.weights = component.get("weights")
-        self.device = str(spec.get("device") or "cpu")
-        self.threads = int(spec.get("threads") or 0)
-        self.seed = int(spec.get("seed") or 0)
-        self.random_weights = bool((spec.get("test") or {}).get("random_weights"))
-        self.torch: Any = None
         self.package: Any = None
-        self.predictor: Any = None
 
     def load(self) -> None:
         """Build the network on the device.
@@ -91,34 +83,6 @@ class MobileSamAdapter:
         predictor.original_size = hw
         predictor.input_size = predictor.transform.get_preprocess_shape(hw[0], hw[1], _sam_predict.SIZE)
         predictor.is_image_set = True
-
-    def decode(
-        self,
-        features: dict[str, np.ndarray],
-        hw: tuple[int, int],
-        points: np.ndarray,
-        labels: np.ndarray,
-        box: np.ndarray | None,
-        multimask: bool,
-    ) -> tuple[np.ndarray, np.ndarray]:
-        """Decode a prompt on a cached embedding.
-
-        Args:
-            features: the embedding.
-            hw: image height and width.
-            points: ``(P, 2)`` pixels as ``(x, y)``.
-            labels: ``(P,)`` 1 inside, 0 outside.
-            box: ``(4,)`` pixels, or None.
-            multimask: three masks instead of one.
-
-        Returns:
-            Boolean masks ``(K, H, W)`` and their predicted IoU ``(K,)``.
-        """
-        self._set(features, hw)
-        found: tuple[np.ndarray, np.ndarray] = _sam_predict.predict_masks(
-            self.torch, self.predictor, points, labels, box, multimask
-        )
-        return found
 
     def decode_points(
         self, features: dict[str, np.ndarray], hw: tuple[int, int], coords: np.ndarray

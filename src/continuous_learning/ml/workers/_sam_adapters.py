@@ -20,7 +20,6 @@ from PIL import Image
 
 MOBILESAM = "mobilesam"
 SAMHQ = "samhq"
-LOW_RES = 256  # side of the mask logits of SAM 2.1 (a quarter of the input)
 ORIG_HW = "orig_hw"
 PRECISION = "precision"
 HALF = "f16"
@@ -165,25 +164,17 @@ class FakeAdapter:
         return np.asarray(found, dtype=np.float32).reshape(len(coords), FAKE_LOW, FAKE_LOW)
 
 
-class Sam2Adapter:
+class Sam2Adapter(_sam_predict.PredictorAdapter):  # type: ignore[misc]  # a neighbour module, not on the path of mypy
     """The reference SAM 2.1 (``sam2`` package) behind the same contract as ``FakeAdapter``.
 
     Args:
         spec: the content of ``spec.json``.
     """
 
-    low_res = LOW_RES
-
     def __init__(self, spec: dict[str, Any]) -> None:
+        super().__init__(spec)
         component: dict[str, Any] = spec.get("component") or {}
         self.config = str(component["model"])
-        self.weights = component.get("weights")
-        self.device = str(spec.get("device") or "cpu")
-        self.threads = int(spec.get("threads") or 0)
-        self.seed = int(spec.get("seed") or 0)
-        self.random_weights = bool((spec.get("test") or {}).get("random_weights"))
-        self.torch: Any = None
-        self.predictor: Any = None
 
     def load(self) -> None:
         """Build the network on the device.
@@ -241,34 +232,6 @@ class Sam2Adapter:
         }
         self.predictor._orig_hw = [hw]
         self.predictor._is_image_set = True
-
-    def decode(
-        self,
-        features: dict[str, np.ndarray],
-        hw: tuple[int, int],
-        points: np.ndarray,
-        labels: np.ndarray,
-        box: np.ndarray | None,
-        multimask: bool,
-    ) -> tuple[np.ndarray, np.ndarray]:
-        """Decode a prompt on a cached embedding.
-
-        Args:
-            features: the embedding.
-            hw: image height and width.
-            points: ``(P, 2)`` pixels as ``(x, y)``.
-            labels: ``(P,)`` 1 inside, 0 outside.
-            box: ``(4,)`` pixels, or None.
-            multimask: three masks instead of one.
-
-        Returns:
-            Boolean masks ``(K, H, W)`` and their predicted IoU ``(K,)``.
-        """
-        self._set(features, hw)
-        found: tuple[np.ndarray, np.ndarray] = _sam_predict.predict_masks(
-            self.torch, self.predictor, points, labels, box, multimask
-        )
-        return found
 
     def decode_points(
         self, features: dict[str, np.ndarray], hw: tuple[int, int], coords: np.ndarray
