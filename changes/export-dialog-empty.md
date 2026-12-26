@@ -1,1 +1,0 @@
-- Export: the dialog speaks of images in progress only when there are some, and offers what is kept to measure only when something is.

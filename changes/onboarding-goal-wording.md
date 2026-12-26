@@ -1,1 +1,0 @@
-- The third first-run step says to label a few images of each class, as many as the goal per class, instead of a fixed "about 30".

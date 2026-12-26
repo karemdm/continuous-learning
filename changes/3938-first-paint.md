@@ -1,1 +1,0 @@
-- The first paint of the page is already in the saved language and with the sidebar collapsed when it should be, instead of switching a moment later.

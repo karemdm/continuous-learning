@@ -1,1 +1,0 @@
-- Internal: wrap a docstring line that went over the line length.

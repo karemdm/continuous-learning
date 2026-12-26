@@ -1,1 +1,0 @@
-- In Evaluate, the line of a version with no Likely answer names its own level, and the line of the level a target reaches says "would be answered", so the two no longer seem to contradict each other.

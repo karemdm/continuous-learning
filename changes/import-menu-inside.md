@@ -1,1 +1,0 @@
-- Data: the Import menu opens from the right edge of its button, so it stays inside the window.

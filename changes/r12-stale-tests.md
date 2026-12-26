@@ -1,1 +1,0 @@
-- Internal: three tests follow the round-11 behaviour (COCO folder preview, box screen type key, curation bar without Label for detection).

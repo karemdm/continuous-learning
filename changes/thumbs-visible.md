@@ -1,1 +1,0 @@
-- Thumbnails that did not load while the Data page was in a background tab load when the tab is shown.

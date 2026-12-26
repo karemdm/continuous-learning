@@ -1,1 +1,0 @@
-- Moving images to the trash no longer shows more labeled images than images for a moment, the hint of the remove dialog is singular for one image, and the Trash dialog closes when its last image leaves.
