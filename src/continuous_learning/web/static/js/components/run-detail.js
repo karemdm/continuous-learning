@@ -124,6 +124,26 @@ export function warningNotes(warned) {
 }
 
 /**
+ * Say how long a run that ended ran, as the Activity list does.
+ * @param {{state: string, started?: string|null, finished?: string|null}} run - a run of the API.
+ * @returns {string} for example "12 min", or "" while the run has not ended or its times are unknown.
+ */
+export function ranFor(run) {
+  const seconds = (Date.parse(run.finished) - Date.parse(run.started)) / 1000;
+  return run.state === "done" && seconds >= 0 ? formatDuration(seconds) : "";
+}
+
+/**
+ * Give the "Duration" fact of a run that ended.
+ * @param {Object} run - a run of the API.
+ * @returns {Array<HTMLElement>} the term and its value, or none when `ranFor` has nothing to say.
+ */
+function durationFacts(run) {
+  const ran = ranFor(run);
+  return ran ? [el("dt", { text: t("ui.models.run.duration") }), el("dd", { text: ran })] : [];
+}
+
+/**
  * Say under the epochs why they are more than asked (a small project trains to a minimum of steps), or that a
  * running training may stop earlier.
  * @param {Object} run - a run (`state`, `params.epochs`).
@@ -297,7 +317,7 @@ function drawBoxRun(run, { family, onOpenModel = null, hasModel = () => true, ca
     const said = boxRunLine(card, localized(family?.name) || run.family);
     line = el("p", { class: "box-run-line" }, el("span", { text: said.learned }), " ", el("span", { text: said.measured }), said.reserve && dataHref ? el("a", { class: "btn-link box-run-reserve", href: dataHref, text: t("ui.models.boxrun.reserve") }) : null);
   }
-  const facts = el("dl", { class: "facts" }, el("dt", { text: t("ui.models.run.started") }), el("dd", { text: formatDate(run.started) }), ...(run.model ? [el("dt", { text: t("ui.models.run.version") }), el("dd", {}, onOpenModel && hasModel(run.model) ? el("button", { type: "button", class: "btn btn-link", text: t("ui.models.run.open_version", { model: run.model }), onclick: () => onOpenModel(run.model) }) : el("span", { text: hasModel(run.model) ? `m${run.model}` : t("ui.models.run.version_deleted", { model: run.model }) }))] : []));
+  const facts = el("dl", { class: "facts" }, el("dt", { text: t("ui.models.run.started") }), el("dd", { text: formatDate(run.started) }), ...durationFacts(run), ...(run.model ? [el("dt", { text: t("ui.models.run.version") }), el("dd", {}, onOpenModel && hasModel(run.model) ? el("button", { type: "button", class: "btn btn-link", text: t("ui.models.run.open_version", { model: run.model }), onclick: () => onOpenModel(run.model) }) : el("span", { text: hasModel(run.model) ? `m${run.model}` : t("ui.models.run.version_deleted", { model: run.model }) }))] : []));
   const rows = paramRows(run, family);
   const params = rows.length > 0 ? el("details", { class: "run-params" }, el("summary", { text: t("ui.models.run.params") }), el("dl", { class: "facts" }, ...rows.flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]))) : null;
   return el("section", { class: "run-card", "aria-label": name }, head, ...restartedNote(run), steps, counted, line, ...warningNotes(run.warned), facts, params);
@@ -334,7 +354,7 @@ export function drawRunDetail(run, options) {
   const split = run.split ?? {};
   const tiles = el("div", { class: "metrics" }, tile(t("ui.models.run.epoch"), total > 0 ? t("ui.models.run.epoch_of", { done: history.length, total }) : String(history.length), epochNote(run, total)), tile(t("ui.models.chart.loss"), last ? formatDecimal(last.loss) : "–"), tile(t(metric.best), bestRow ? formatDecimal(bestRow[metric.key]) : "–", bestRow ? t("ui.models.run.at_epoch", { epoch: best }) : ""), tile(t("ui.models.run.examples"), split.train !== undefined ? String(split.train + split.validation) : "–", split.train !== undefined ? t("ui.models.run.split", { train: split.train, validation: split.validation }) : ""));
   const rows = paramRows(run, family);
-  const facts = el("dl", { class: "facts" }, el("dt", { text: t("ui.models.run.started") }), el("dd", { text: formatDate(run.started) }), ...(run.model ? [el("dt", { text: t("ui.models.run.version") }), el("dd", {}, onOpenModel && hasModel(run.model) ? el("button", { type: "button", class: "btn btn-link", text: t("ui.models.run.open_version", { model: run.model }), onclick: () => onOpenModel(run.model) }) : el("span", { text: hasModel(run.model) ? `m${run.model}` : t("ui.models.run.version_deleted", { model: run.model }) }))] : []));
+  const facts = el("dl", { class: "facts" }, el("dt", { text: t("ui.models.run.started") }), el("dd", { text: formatDate(run.started) }), ...durationFacts(run), ...(run.model ? [el("dt", { text: t("ui.models.run.version") }), el("dd", {}, onOpenModel && hasModel(run.model) ? el("button", { type: "button", class: "btn btn-link", text: t("ui.models.run.open_version", { model: run.model }), onclick: () => onOpenModel(run.model) }) : el("span", { text: hasModel(run.model) ? `m${run.model}` : t("ui.models.run.version_deleted", { model: run.model }) }))] : []));
   const params = rows.length > 0 ? el("details", { class: "run-params" }, el("summary", { text: t("ui.models.run.params") }), el("dl", { class: "facts" }, ...rows.flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]))) : null;
   return el("section", { class: "run-card", "aria-label": name }, head, ...restartedNote(run), tiles, ...splitNote(run.split), drawCurves(run, best, view), ...warningNotes(run.warned), facts, params);
 }

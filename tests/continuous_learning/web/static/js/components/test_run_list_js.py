@@ -111,6 +111,21 @@ def test_a_running_run_whose_cancel_was_asked_says_stopping_from_the_list():
 
 
 @needs_node
+def test_the_card_of_a_run_that_ended_says_how_long_it_ran():
+    shown = dom_run(
+        MODULE,
+        HARNESS
+        + """
+        const times = { started: "2026-01-01T10:00:00+00:00", finished: "2026-01-01T10:12:00+00:00" };
+        const facts = async (extra) => (await tab([run("j1", extra)])).querySelector(".run-history-detail .facts").textContent;
+        return [await facts(times), await facts({ ...times, state: "running" })];
+        """,
+    )
+    assert "ui.models.run.duration12 min" in shown[0]
+    assert "ui.models.run.duration" not in shown[1]
+
+
+@needs_node
 def test_a_run_that_started_on_its_own_names_the_setting_and_a_manual_run_the_train_tab():
     shown = dom_run(
         MODULE,

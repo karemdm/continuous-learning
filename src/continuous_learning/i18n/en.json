@@ -1945,6 +1945,7 @@
   "ui.models.run.split": "{train} {train:teaches|teach} the model, {validation} {validation:is a checking example|are checking examples}",
   "ui.models.run.split_why": "The checking examples are kept apart while the model trains: after each epoch it is tried on them and the best epoch is kept. They are not the images kept to measure: those are never used while it trains.",
   "ui.models.run.started": "Started",
+  "ui.models.run.duration": "Duration",
   "ui.models.run.version": "Version made",
   "ui.models.run.open_version": "Open version m{model}",
   "ui.models.run.params": "Parameters used",
