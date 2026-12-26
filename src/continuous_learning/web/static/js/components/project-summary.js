@@ -35,8 +35,12 @@ import { sectionHref } from "../shell/current-project.js";
 import { modelsHref } from "../shell/routes.js";
 import { hasLabelWork, labelableImages, labeledSummary, progressFraction, progressSentence } from "../shell/progress.js";
 
-/** The steps whose sentence has a version for the types of boxes and of shapes (`ui.next.<step>.text_boxes`, `.text_shapes`). */
-const BOX_STEP_TEXTS = new Set(["classes", "label", "ready", "done"]);
+/** The steps whose sentence has a version of its own for each kind of type (`ui.next.<step>.text_<kind>`). */
+const KIND_STEP_TEXTS = {
+  boxes: new Set(["classes", "label", "ready", "done"]),
+  shapes: new Set(["classes", "label", "ready", "done"]),
+  multi: new Set(["classes"]),
+};
 
 export { labelableImages };
 
@@ -158,12 +162,28 @@ function resultLine(card) {
 }
 
 /**
+ * Tell which version of the sentences of the next step a project needs.
+ * @param {{type: string, multi_label: boolean}} project - the project, with the type worked on.
+ * @returns {string} "boxes", "shapes", "multi" (a classification where an image can have several classes) or "".
+ */
+function typeKind(project) {
+  if (BOX_TYPES.has(project.type)) {
+    return "boxes";
+  }
+  if (SHAPE_TYPES.has(project.type)) {
+    return "shapes";
+  }
+  return project.type === "classification" && project.multi_label ? "multi" : "";
+}
+
+/**
  * Draw the next step: a band with the title, one sentence and the buttons.
  * @param {HTMLElement} host - the element to fill.
  * @param {Object} data - what the band needs.
  * @param {Object} data.counts - the numbers (see `pickNextStep`), and `firstVersion`, the number of the first version
  *   (the sentence that asks to make the only version current names it).
- * @param {string} data.kind - "boxes" or "shapes" for a type whose sentences speak of boxes or regions and not of a class, else "".
+ * @param {string} data.kind - "boxes" or "shapes" for a type whose sentences speak of boxes or regions and not of a class,
+ *   "multi" for a classification where an image can have several classes, else "".
  * @param {string} data.projectId - the project (for the link to its versions).
  * @param {Object|null} data.newest - the card of the newest version (null when none): after a learning with no current
  *   version, the band says how good it is.
@@ -172,7 +192,7 @@ function resultLine(card) {
 function drawNextStep(host, { counts, kind, projectId, newest, onAddClasses }) {
   const step = pickNextStep(counts);
   const work = labelableImages(counts.images, counts.references);
-  const boxed = kind && BOX_STEP_TEXTS.has(step) ? `_${kind}` : step === "keep" && counts.references > 0 ? "_references" : "";
+  const boxed = kind && KIND_STEP_TEXTS[kind].has(step) ? `_${kind}` : step === "keep" && counts.references > 0 ? "_references" : "";
   const withImages = step === "classes" && counts.images > 0 ? "_images" : "";  // the images are there: the text ends at the classes
   const text = t(`ui.next.${step}.text${boxed}${withImages}`, {
     count: counts.images,
@@ -420,7 +440,7 @@ export async function mountProjectSummary({ nextStep, metrics, labels, progress,
   if (LEARN_TYPES.has(project.type)) {
     numbers.learnLabel = examplesLabel(project.type, counts, project.classes.find((item) => item.reserved)?.id ?? null);
   }
-  drawNextStep(nextStep, { counts: numbers, kind: BOX_TYPES.has(project.type) ? "boxes" : SHAPE_TYPES.has(project.type) ? "shapes" : "", projectId: project.id, newest: newestVersion(versions), onAddClasses });
+  drawNextStep(nextStep, { counts: numbers, kind: typeKind(project), projectId: project.id, newest: newestVersion(versions), onAddClasses });
   drawMetrics(metrics, numbers);
   if (labels) {
     drawLabels(labels, images > 0 ? waiting : null, project.id, images > 0 ? markRows(marks, project, labelsRow) : []);

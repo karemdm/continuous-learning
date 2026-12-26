@@ -56,7 +56,7 @@ const words = async () => {
     + """)).setLanguage("en", false);
   globalThis.fetch = real;
 };
-const mount = async ({ type = "classification", classes = 2, images = 10, labeled = 0, references = 0, suggestions = null, models = [], current = null, perClass = {} } = {}) => {
+const mount = async ({ type = "classification", classes = 2, images = 10, labeled = 0, references = 0, suggestions = null, models = [], current = null, perClass = {}, multi = false } = {}) => {
   answers = {
     "/tasks": { tasks: [{ id: 7, name: "Task 7", images, labeled, references }] },
     "/labels/summary": { per_class: perClass, reference: { total: references }, suggestions },
@@ -64,7 +64,7 @@ const mount = async ({ type = "classification", classes = 2, images = 10, labele
     "/api/types": { types: [] },
   };
   const places = Object.fromEntries(["nextStep", "metrics", "labels", "types", "tasks", "classes"].map((name) => [name, document.createElement("section")]));
-  const project = { id: "p1", name: "Cats", type, typeList: [{ id: type, labeled, classes: [] }], classes: Array.from({ length: classes }, (_, n) => ({ id: `c${n}`, name: `c${n}`, color: "#ff0000" })) };
+  const project = { id: "p1", name: "Cats", type, multi_label: multi, typeList: [{ id: type, labeled, classes: [] }], classes: Array.from({ length: classes }, (_, n) => ({ id: `c${n}`, name: `c${n}`, color: "#ff0000" })) };
   await mod.mountProjectSummary(places, project, { onAddClasses() {}, onTypeAdded() {} });
   const band = places.nextStep;
   const actions = band.querySelector(".next-step-actions");
@@ -111,6 +111,19 @@ def test_a_project_with_no_images_shows_no_labels_card_and_no_labeled_bar_and_th
     )
     assert shown["empty"] == ["ui.next.classes.text", False]
     assert shown["full"] == ["ui.next.classes.text_images", True]
+
+
+@needs_node
+def test_a_multi_label_project_says_an_image_can_get_several_classes():
+    shown = dom_run(
+        MODULE,
+        SUMMARY
+        + """
+        const steps = [await mount({ classes: 0, images: 0, multi: true }), await mount({ classes: 0, multi: true }), await mount({ multi: true })];
+        return steps.map((step) => step.text);
+        """,
+    )
+    assert shown == ["ui.next.classes.text_multi", "ui.next.classes.text_multi_images", "ui.next.label.text"]
 
 
 @needs_node

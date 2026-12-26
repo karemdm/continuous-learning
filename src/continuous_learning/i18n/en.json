@@ -2545,6 +2545,8 @@
   "ui.next.classes.text_boxes": "Each object you box gets a class. Add the classes of the objects to find, then bring in your images.",
   "ui.next.classes.text_shapes": "Each region you outline gets a class. Add the classes of the objects to find, then bring in your images.",
   "ui.next.classes.text_images": "Each image gets one class. Add the classes of this project.",
+  "ui.next.classes.text_multi": "An image can get several classes. Add the classes of this project, then bring in your images.",
+  "ui.next.classes.text_multi_images": "An image can get several classes. Add the classes of this project.",
   "ui.next.classes.text_boxes_images": "Each object you box gets a class. Add the classes of the objects to find.",
   "ui.next.classes.text_shapes_images": "Each region you outline gets a class. Add the classes of the objects to find.",
   "ui.next.images.title": "Import your images",
