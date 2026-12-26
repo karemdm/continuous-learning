@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 
 from continuous_learning.labeling.checks.issues import Limits
 from continuous_learning.web.api.deps import CheckSettingsDep, ProjectsDep
-from continuous_learning.web.api.labels.geometry_issues_api import PIXELS_MAX, LimitsOut
+from continuous_learning.web.api.labels.geometry_issues_api import ISLAND_COUNT_MAX, PIXELS_MAX, LimitsOut
 from continuous_learning.web.api.projects.projects_api import Strict
 
 router = APIRouter(prefix="/api")
@@ -26,7 +26,7 @@ class LimitsIn(Strict):
     min_area: Annotated[float, Field(ge=0, le=1)]
     duplicate_iou: Annotated[float, Field(ge=0, le=1)]
     island_pixels: Annotated[int, Field(ge=1, le=PIXELS_MAX)]
-    island_count: Annotated[int, Field(ge=1, le=100_000)]
+    island_count: Annotated[int, Field(ge=1, le=ISLAND_COUNT_MAX)]
 
 
 class CheckSettingsOut(BaseModel):
