@@ -85,7 +85,7 @@ export function niceMax(values) {
 function drawChart({ title, points, epochs, domain, tone, best = null }) {
   const layout = chartLayout(points, epochs, domain);
   const last = points[points.length - 1];
-  const summary = last ? t("ui.models.chart.summary", { title, epoch: last.epoch, value: formatDecimal(last.value, 3) }) : t("ui.models.chart.empty", { title });
+  const summary = last ? t("ui.models.chart.summary", { title, epoch: last.epoch, value: formatDecimal(last.value) }) : t("ui.models.chart.empty", { title });
   const root = svg("svg", { class: "chart", viewBox: `0 0 ${BOX.width} ${BOX.height}`, role: "img", "aria-label": summary, preserveAspectRatio: "xMidYMid meet" });
   for (const tick of layout.yTicks) {
     root.append(svg("line", { class: "chart-grid", x1: BOX.left, x2: BOX.width - BOX.right, y1: tick.y, y2: tick.y }));
@@ -104,7 +104,7 @@ function drawChart({ title, points, epochs, domain, tone, best = null }) {
   for (const point of layout.points) {
     root.append(svg("circle", { class: `chart-dot ${tone}`, cx: point.x.toFixed(1), cy: point.y.toFixed(1), r: point.epoch === best ? 5 : 3 }));
   }
-  const caption = el("figcaption", { class: "chart-title" }, el("span", { text: title }), last ? el("span", { class: "chart-last", text: formatDecimal(last.value, 3) }) : null);
+  const caption = el("figcaption", { class: "chart-title" }, el("span", { text: title }), last ? el("span", { class: "chart-last", text: formatDecimal(last.value) }) : null);
   return el("figure", { class: "chart-figure" }, caption, root);
 }
 
@@ -124,6 +124,6 @@ export function drawCurves(run, best, view = { open: false }) {
   const f1 = history.map((row) => ({ epoch: row.epoch, value: row[metric.key] }));
   const accuracy = history.some((row) => row.val_accuracy !== undefined);
   const charts = el("div", { class: "chart-row" }, drawChart({ title: t("ui.models.chart.loss"), points: loss, epochs, domain: [0, niceMax(loss.map((point) => point.value))], tone: "chart-line-loss" }), drawChart({ title: t(metric.title), points: f1, epochs, domain: [0, 1], tone: "chart-line-f1", best }));
-  const table = el("div", { class: "table-frame chart-table" }, el("table", { class: "table" }, el("thead", {}, el("tr", {}, el("th", { class: "num", text: t("ui.models.chart.epoch") }), el("th", { class: "num", text: t("ui.models.chart.loss") }), el("th", { class: "num", text: t(metric.title) }), accuracy ? el("th", { class: "num", text: t("ui.models.chart.accuracy") }) : null)), el("tbody", {}, ...history.map((row) => el("tr", {}, el("td", { class: "num", text: String(row.epoch) }), el("td", { class: "num", text: formatDecimal(row.loss, 3) }), el("td", { class: "num", text: formatDecimal(row[metric.key], 3) }), accuracy ? el("td", { class: "num", text: row.val_accuracy === undefined ? "–" : formatDecimal(row.val_accuracy, 3) }) : null)))));
+  const table = el("div", { class: "table-frame chart-table" }, el("table", { class: "table" }, el("thead", {}, el("tr", {}, el("th", { class: "num", text: t("ui.models.chart.epoch") }), el("th", { class: "num", text: t("ui.models.chart.loss") }), el("th", { class: "num", text: t(metric.title) }), accuracy ? el("th", { class: "num", text: t("ui.models.chart.accuracy") }) : null)), el("tbody", {}, ...history.map((row) => el("tr", {}, el("td", { class: "num", text: String(row.epoch) }), el("td", { class: "num", text: formatDecimal(row.loss) }), el("td", { class: "num", text: formatDecimal(row[metric.key]) }), accuracy ? el("td", { class: "num", text: row.val_accuracy === undefined ? "–" : formatDecimal(row.val_accuracy) }) : null)))));
   return el("div", { class: "curves" }, charts, history.length > 0 ? tableToggle(table, `${t("ui.models.chart.loss")}, ${t(metric.title)}`, view) : null, table);
 }
