@@ -158,7 +158,19 @@ export async function commitSet(s, image, next, how, moveOn = false) {
 }
 
 /**
- * Add a class to the classes of the image on screen, or take it out when the image has it.
+ * Give the classes the suggestion on screen offers for an image, when it offers some.
+ * @param {Object} s - the state of the editor.
+ * @param {Object} image - the image.
+ * @returns {string[]} the class ids of the suggested set (none without a suggestion of this image).
+ */
+function suggestedSet(s, image) {
+  const open = s.openSuggestion?.image_id === image.id ? s.openSuggestion : null;
+  return (open?.classes ?? []).map((row) => row.class_id).filter((id) => s.byId.has(id));
+}
+
+/**
+ * Add a class to the classes of the image on screen, or take it out when the image has it; an image with no label
+ * starts from the classes its suggestion offers.
  * @param {Object} s - the state of the editor.
  * @param {{id: string}} item - the class.
  * @param {"click"|"key"} how - with the pointer or with a key.
@@ -170,7 +182,7 @@ export function toggleClass(s, item, how) {
   }
   s.recent = pushRecent(s.project.id, item.id);
   s.picker.setRecent(s.recent);
-  const now = setOf(image) ?? [];
+  const now = setOf(image) ?? suggestedSet(s, image);
   const next = now.includes(item.id) ? now.filter((id) => id !== item.id) : [...now, item.id];
   commitSet(s, image, next, how);
 }
@@ -201,8 +213,7 @@ export function markNone(s, how) {
  */
 export function acceptSet(s) {
   const image = s.queue.current();
-  const classes = (s.openSuggestion?.classes ?? []).map((row) => row.class_id).filter((id) => s.byId.has(id));
-  commitSet(s, image, classes, "key", s.autoAdvance);
+  commitSet(s, image, suggestedSet(s, image), "key", s.autoAdvance);
 }
 
 /**

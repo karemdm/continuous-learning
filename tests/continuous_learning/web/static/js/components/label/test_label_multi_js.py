@@ -143,6 +143,26 @@ return { writes: writes(), none, accepted: s.queue.items[1].label.classes };
 
 
 @needs_node
+def test_a_class_key_on_a_suggested_image_changes_the_suggested_set():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+s.queue.at = 1;
+s.openSuggestion = { image_id: "i2", class_id: "c2", level: "likely", classes: [{ class_id: "c2", score: 0.9 }] };
+mod.toggleClass(s, classes[0], "key");
+await tick();
+s.queue.at = 0;
+mod.toggleClass(s, classes[0], "key");  // the suggestion is of another image: it starts empty
+await tick();
+return writes();
+""",
+    )
+
+    assert shown == [["i2", ["c2", "c1"], "key"], ["i1", ["c1"], "key"]]
+
+
+@needs_node
 def test_a_refused_set_goes_back_and_a_set_read_from_elsewhere_is_shown():
     shown = dom_run(
         MODULE,
