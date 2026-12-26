@@ -386,6 +386,17 @@ def test_read_types_gives_the_types_object_and_refuses_another_value(tmp_path):
         storage.read_types(path, 1)
 
 
+def test_write_type_sets_one_type_and_keeps_the_others(tmp_path):
+    path = tmp_path / "settings.json"
+    storage.write_type(path, 1, "detection", 3)
+    storage.write_type(path, 1, "classification", {"on": True})
+    storage.write_type(path, 1, "detection", 4)
+    assert storage.read_json(path, 1) == {
+        "format_version": 1,
+        "types": {"detection": 4, "classification": {"on": True}},
+    }
+
+
 def test_the_hash_of_a_file_bigger_than_a_chunk_is_the_hash_of_its_bytes(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "HASH_CHUNK", 4)
     path = tmp_path / "f.bin"

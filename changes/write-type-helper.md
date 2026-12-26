@@ -1,0 +1,1 @@
+- Internal: the files that keep one setting per annotation type are written by one helper.

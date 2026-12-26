@@ -12,7 +12,7 @@ A type that has no entry has ``DEFAULT_PER_CLASS``. The goal is a plan, never a 
 from pathlib import Path
 
 from continuous_learning.core.errors_projects import DamagedFile
-from continuous_learning.core.storage import read_types, write_json
+from continuous_learning.core.storage import read_types, write_type
 
 FORMAT_VERSION = 1
 GOAL_FILE = "goal.json"
@@ -73,7 +73,4 @@ def write_goal(project_dir: Path, annotation_type: str, per_class: int) -> None:
     """
     if not MIN_PER_CLASS <= per_class <= MAX_PER_CLASS:
         raise ValueError(f"per_class must be from {MIN_PER_CLASS} to {MAX_PER_CLASS}")
-    path = goal_path(project_dir)
-    types = dict(read_types(path, FORMAT_VERSION))
-    types[annotation_type] = {"per_class": per_class}
-    write_json(path, {"format_version": FORMAT_VERSION, "types": types})
+    write_type(goal_path(project_dir), FORMAT_VERSION, annotation_type, {"per_class": per_class})

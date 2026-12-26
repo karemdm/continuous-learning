@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from continuous_learning.core.errors_projects import DamagedFile
-from continuous_learning.core.storage import read_types, write_json
+from continuous_learning.core.storage import read_types, write_type
 from continuous_learning.ml.versions.models import models_dir
 
 FORMAT_VERSION = 1
@@ -91,7 +91,9 @@ def write_auto_learn(project_dir: Path, annotation_type: str, setting: AutoLearn
     """
     if not MIN_EVERY <= setting.every <= MAX_EVERY:
         raise ValueError(f"every must be from {MIN_EVERY} to {MAX_EVERY}")
-    path = auto_learn_path(project_dir)
-    types = dict(read_types(path, FORMAT_VERSION))
-    types[annotation_type] = {"enabled": setting.enabled, "every": setting.every}
-    write_json(path, {"format_version": FORMAT_VERSION, "types": types})
+    write_type(
+        auto_learn_path(project_dir),
+        FORMAT_VERSION,
+        annotation_type,
+        {"enabled": setting.enabled, "every": setting.every},
+    )
