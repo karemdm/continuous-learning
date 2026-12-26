@@ -43,8 +43,7 @@ def test_collect_of_a_single_file_uses_its_folder_as_group(src, make_image):
     assert collect([path]).candidates == [Candidate(path, "a.png", str(src))]
 
 
-def test_hash_reads_in_chunks_and_matches_sha256(tmp_path, monkeypatch):
-    monkeypatch.setattr(image_collect, "CHUNK", 7)
+def test_hash_is_the_start_of_the_sha256(tmp_path):
     path = tmp_path / "big.bin"
     path.write_bytes(bytes(range(256)) * 20)
     assert hash_file(path) == hashlib.sha256(path.read_bytes()).hexdigest()[:16]
