@@ -1,1 +1,0 @@
-- A name that is too long is refused as "The name has N characters; the most allowed is M."; a description, the instructions or a version note that is too long has its own refusal, `text_too_long`.

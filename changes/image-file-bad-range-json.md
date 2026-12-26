@@ -1,1 +1,0 @@
-- A malformed `Range` header on an image file is answered with the standard JSON error (`invalid_request`) instead of plain text.

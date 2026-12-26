@@ -1,1 +1,0 @@
-- In the terminal, the error of a job and the reason a project folder could not be read follow CONTINUOUS_LEARNING_LANGUAGE, as the refusals do.

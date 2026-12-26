@@ -1,1 +1,0 @@
-- Internal: the image viewer stops watching the size of its picture and marks when it closes.

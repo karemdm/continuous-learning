@@ -1,1 +1,0 @@
-- `serve --help` and `stop --help` name `CONTINUOUS_LEARNING_PORT` as the other source of the port, instead of "the settings", and every command describes `--home` the same way.

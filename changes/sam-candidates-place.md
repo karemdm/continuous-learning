@@ -1,1 +1,0 @@
-- Label: when a click-to-segment mask fills the image, the list of candidates goes beside the clicked points (or to the corner away from them) instead of over them.

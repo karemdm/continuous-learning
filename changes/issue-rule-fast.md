@@ -1,1 +1,0 @@
-- Internal: the rule that refuses issue numbers in comments reads the scripts with one pattern, in a fraction of the time.

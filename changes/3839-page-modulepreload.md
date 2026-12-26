@@ -1,1 +1,0 @@
-- A page of a project (Data, Label, Models, Overview, Evaluate) and Activity ask for all their modules at once when their address opens, instead of one level of imports at a time.

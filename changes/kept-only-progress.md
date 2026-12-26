@@ -1,1 +1,0 @@
-- Overview and Projects: a task or project whose images are all kept to measure says only that, not '0 of 0 labeled (0%)'.

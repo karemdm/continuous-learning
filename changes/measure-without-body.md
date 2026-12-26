@@ -1,1 +1,0 @@
-- Measuring a version again through the API no longer needs a request body; none means the default device.

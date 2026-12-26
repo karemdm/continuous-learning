@@ -1,1 +1,0 @@
-- Components: a component that others need says it stays installed for them; their names are in its details, with no request to remove them first.

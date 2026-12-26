@@ -1,1 +1,0 @@
-- "See mN" after a learning on Overview, Data or Label opens the card of mN in Models > Versions, also when another version is current.

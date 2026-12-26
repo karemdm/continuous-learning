@@ -1,1 +1,0 @@
-- Models, Train: while a training runs, the side card gives only its time left, not also the estimate made before the start.

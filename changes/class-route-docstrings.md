@@ -1,1 +1,0 @@
-- Internal: the request bodies of the class routes name their paths under the annotation type.

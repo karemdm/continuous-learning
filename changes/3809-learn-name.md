@@ -1,1 +1,0 @@
-- The learn card and its command are named "Learn", in step with the button ("Learn again" once a version exists).

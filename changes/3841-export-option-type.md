@@ -1,1 +1,0 @@
-- An export refuses an option its annotation type does not read (a layout for boxes, polygons and masks; a format for classes; the output of a training set but for polygons and masks), and the terminal names the option, instead of exporting without it.

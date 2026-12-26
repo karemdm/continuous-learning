@@ -1,1 +1,0 @@
-- Label: the geometry issues chip waits for its count instead of showing for a moment on a type with no problem.

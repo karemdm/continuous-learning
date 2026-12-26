@@ -1,1 +1,0 @@
-- Run charts and run tiles show scores with 2 decimals in the interface font, as the other tiles do.

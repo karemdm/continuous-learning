@@ -1,1 +1,0 @@
-- Data and Curation: a selection of a detection project no longer offers Set class, which always failed (boxes are drawn in Label).

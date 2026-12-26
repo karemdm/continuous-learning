@@ -1,1 +1,0 @@
-- Internal: the project model test expects the multi-label refusal for a project without classification.

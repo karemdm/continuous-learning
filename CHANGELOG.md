@@ -11,6 +11,104 @@ Until a release, each change is a fragment in [`changes/`](changes/README.md), o
 
 ## Unreleased
 
+## 0.5.9 - 2026-12-26
+
+- Clearer wording in Components (environment note) and Evaluate (no Likely answer); the threshold switch of Evaluate and the job time limit of App settings keep a fitting width.
+- Overview: the counts of the card Labels line up in one column, and a task's "Show images" keeps its place when the task has nothing left to label.
+- CLI: the end of a detection or segmentation training says how many images it was measured on, instead of printing the raw count object.
+- Curation: a project with a single task no longer shows the Scope choice, whose two options showed the same images.
+- Curation: the embed and health lines say the images are queued when no job runs before theirs, and how many jobs they wait for otherwise, instead of always waiting for another job.
+- The export dialogs write a refusal that is not about the folder (nothing to export, no result to export) at the foot of the dialog, and no longer mark the folder as wrong.
+- An export refuses an option its annotation type does not read (a layout for boxes, polygons and masks; a format for classes; the output of a training set but for polygons and masks), and the terminal names the option, instead of exporting without it.
+- A page of a project (Data, Label, Models, Overview, Evaluate) and Activity ask for all their modules at once when their address opens, instead of one level of imports at a time.
+- The learn card and its command are named "Learn", in step with the button ("Learn again" once a version exists).
+- Run charts and run tiles show scores with 2 decimals in the interface font, as the other tiles do.
+- The Export menu names the training set "Training set (in three parts)" without repeating the word.
+- Evaluate tables show the note column only when a row has a note.
+- The next step of Overview shows "Next step" as a small label above the step title instead of "Next step: Review ...".
+- Overview says the images kept to measure once, and a task or job made only of them has no Label button.
+- The first screen shows the grey shape of a page from the first paint, and the page asks for the modules of the shell at once instead of one level of imports at a time.
+- Evaluate and Compare by group (anomaly): a group of Normal images only says it has no defect image to rank, and a group of defect images only says under its name that it is ranked against every Normal image, without the mark of a much worse group.
+- Activity and the terminal name the steps of the import of a project (checking the file, restoring the project) instead of showing nothing or the raw step name.
+- Data and Curation: a selection of a detection project no longer offers Set class, which always failed (boxes are drawn in Label).
+- A file upload whose body cannot be read is answered as a request that is not valid, as a broken JSON body already was, instead of an unexpected error.
+- Data and Label: the "+ Class" filter button is hidden while the annotation type has no class, instead of opening an empty list.
+- In the terminal, the error of a job and the reason a project folder could not be read follow CONTINUOUS_LEARNING_LANGUAGE, as the refusals do.
+- CLI: export refuses --scope, --layout, --reference (and --format, except with --training-set) with --training-set, --results, --run-on or --model, instead of ignoring them.
+- `import boxes` and `import shapes` no longer offer a `--type` that accepts only one value; `import labeled` and `import csv` list the types they take (classification, anomaly).
+- The commands that run the app inside themselves (no server on the port) start faster: they no longer prepare the pages and routes of the web interface.
+- `serve` and `bench` refused because the data folder is in use print only the message, without a raw log line holding the path.
+- `notes list --job N` without `--task` is refused (exit 2) instead of listing every note of the type.
+- `continuous-learning projects delete ID` moves a project to the trash from the terminal; `trash restore` brings it back.
+- A command whose server stops answering while it runs says so in one line instead of printing a Python traceback.
+- `serve --help` and `stop --help` name `CONTINUOUS_LEARNING_PORT` as the other source of the port, instead of "the settings", and every command describes `--home` the same way.
+- Components: a component that others need says it stays installed for them; their names are in its details, with no request to remove them first.
+- Delete dialogs (project, task) no longer list "0 images" and the project one no longer repeats the final option above its checkbox.
+- Export: a format that cannot write the labels of the type (mask PNG for boxes, Pascal VOC for polygons and masks) is refused with a message about the export, no longer about an import source.
+- Label: the geometry issues chip waits for its count instead of showing for a moment on a type with no problem.
+- Label: the geometry issues count of segmentation splits each mask file once and keeps it while the file is unchanged, so the count after a save comes in a fraction of the time.
+- Shortcuts: g then a letter always runs the sequence, also where the letter alone is a key of the page (g o on the box screen of Label opens Overview), and the shortcuts list shows it.
+- `--home` (and CONTINUOUS_LEARNING_HOME) naming a file is refused with the usual message about the data folder instead of an error trace.
+- A malformed `Range` header on an image file is answered with the standard JSON error (`invalid_request`) instead of plain text.
+- Import: choosing the folder of a COCO or CVAT export reads its annotations.json or annotations.xml, for boxes and shapes, instead of finding nothing.
+- `jobs list --kind` refuses an unknown kind and lists the valid ones, instead of answering "No jobs."
+- Overview and Projects: a task or project whose images are all kept to measure says only that, not '0 of 0 labeled (0%)'.
+- Label: the "Learn again on its own" line of the header no longer sits a little lower than the goal beside it.
+- Label opened on a task or a job whose images are all kept to measure names that task or job, and says how to find those images in Data.
+- Label (segmentation): the brush and eraser line says what the tool works on ("Brush: paints on person #2", "Eraser: erases from every mask shown") instead of repeating the selected shape, and the eraser shows its key like the other tools.
+- Label (detection, segmentation, anomaly): an empty To label points to the suggestions waiting for review before offering the images kept to measure.
+- Label: with no image on screen, Zoom in is disabled and the zoom keys do nothing.
+- Label: the shortcuts list shows T (next annotation type) only when the project has more than one type.
+- `learn --help` says that `--again` only matters when learning from the examples: a training always runs.
+- `learn --help` says `--variant` defaults to the variant the family names for the device, not its smallest.
+- Data: the image viewer closes when the screen changes, for example with the browser's Back button.
+- A command whose data folder is held by the app served on another port says at once which port to give with `--port`, instead of waiting 30 s; a folder held by another command is refused at once too.
+- Measuring a version again through the API no longer needs a request body; none means the default device.
+- Creating a project with several classes per image but without the classification type says that classification is needed, instead of that the type may have been removed.
+- Label: in a project with several classes per image, Accept Likely (and an accept through the API) gives each image every class of its suggested set, not only the first.
+- Label: in a project with several classes per image, a class key on an image with a suggestion adds the class to the suggested classes or takes it out, instead of labeling the image with that class alone.
+- Label: in a project with several classes per image, Reject rejects every class of the suggested set (the toast names them, Info lists each one, Undo gives the suggestion back whole), not only the first.
+- A name that is too long is refused as "The name has N characters; the most allowed is M."; a description, the instructions or a version note that is too long has its own refusal, `text_too_long`.
+- The command line says when the data folder is held by the app of another machine that shares it, instead of waiting for a server that is still starting.
+- The command palette names an import once instead of "Import: Import a folder".
+- Label: the hint of a polygon being drawn is shorter (the keys of Close and Remove last are in their tooltips), so it keeps to its room and the image no longer shrinks at the first point.
+- A device probe that failed (for example timed out on a busy machine) is asked again after 30 seconds instead of leaving the workers unavailable until a refresh; a failed renewal keeps the good answer.
+- Data: in Portuguese the summary of a finished export no longer nests parentheses around the format of a training set.
+- The first visit to Models, Evaluate or Components on a new data folder no longer waits for torch to load when torch is missing or is a CPU build.
+- Models, Compare: a screen reader announces only the verdict when a comparison comes in, not the whole result with its tables.
+- Models, Runs: a run that made no version is announced without a version ("Run 11: Canceled").
+- Models, Train: the address of a choice of family no longer repeats the tab (`?tab=train`).
+- Models, Train: while a training runs, the side card gives only its time left, not also the estimate made before the start.
+- Data: Export > Results on a type with no version says to learn first instead of letting the export start and fail.
+- Label: when a click-to-segment mask fills the image, the list of candidates goes beside the clicked points (or to the corner away from them) instead of over them.
+- Label: click-to-segment says a slow mask or one that covers almost the whole image in the hint under the image, so the image no longer moves under the pointer right after a click.
+- "See mN" after a learning on Overview, Data or Label opens the card of mN in Models > Versions, also when another version is current.
+- CLI: `serve` and `stop` on another port than the app of the data folder name the port it answers on.
+- Label: a small selected box keeps only its corner handles, and they shrink with the box, so its middle still moves it; the handles of a selected suggestion follow the zoom and get the same hit area as those of a drawn box.
+- A static file is kept for a year only when its address has the exact build parameter, not any query that ends in v=.
+- Train: once a version exists, a fine-tuning family says what learning again creates and replaces and its button reads "Learn again", as the memory families and the learn button of Data.
+- Import: choosing one part of a YOLO images folder (images/train) finds its labels in labels/train, as choosing labels/train already did.
+- Importing boxes or shapes from the `labels` folder of a YOLO dataset, or one of its splits (`labels/train2017`), reads the images of the mirrored `images` folder and the class names of the dataset folder.
+- Internal: the boxes and shapes sent to the label routes share one model for their id, class, source and flags.
+- Internal: the SAM 2.1, MobileSAM and SAM-HQ adapters share their options and the decode of one prompt.
+- Internal: the mask checks of the geometry scan have one entry point, the sizes of the parts of a mask.
+- Internal: the image viewer stops watching the size of its picture and marks when it closes.
+- Internal: the static files are matched before the API routes, so a module of the page is answered about three times faster.
+- Internal: the request bodies of the class routes name their paths under the annotation type.
+- Internal: a curation test line fits the line limit.
+- Internal: the Docker build stage pins setuptools and setuptools-scm (`build-constraints.txt`, within the ranges of pyproject.toml).
+- Internal: the template header test accepts a JSON data block, which never runs.
+- Internal: the inline script check of the templates accepts only a real `src` or JSON `type` attribute.
+- Internal: the rule that refuses issue numbers in comments reads the scripts with one pattern, in a fraction of the time.
+- Internal: the project model test expects the multi-label refusal for a project without classification.
+- Internal: the NumPy stand-ins of the semantic and instance fine-tuning share one module for their colour means.
+- Internal: the family card test checks the word for masks in each language.
+- Internal: the U-Net and SegFormer engines read their shared settings and input side in the base engine.
+- Internal: an unused parameter of the shape import and two dead `noqa` comments are gone.
+- Internal: the files that keep one setting per annotation type are written by one helper.
+- CI: the Docker image workflow moves `:latest` only when the published tag is the highest release.
+- CI: the image workflow moves `latest` only when the tag is the highest published release, ignoring tags that never got a release.
+
 ## 0.5.8 - 2026-12-26
 
 - Activity: an empty list says what is empty: no job yet under All, nothing running under Running and queued.

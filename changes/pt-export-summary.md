@@ -1,1 +1,0 @@
-- Data: in Portuguese the summary of a finished export no longer nests parentheses around the format of a training set.
