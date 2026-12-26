@@ -152,3 +152,26 @@ def test_a_server_that_cannot_be_reached_is_named_and_try_again_loads_the_broken
     )
     assert shown["said"].startswith("Could not reach the app.")
     assert shown["broken"] == 0
+
+
+@needs_node
+def test_a_tab_that_becomes_visible_loads_again_the_thumbnails_that_did_not_load():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const grid = make("classification");
+        await grid.reload();
+        const [failed, loaded] = grid.element.querySelectorAll(".thumb-img");
+        Object.assign(failed, { complete: true, naturalWidth: 0 });
+        Object.assign(loaded, { complete: true, naturalWidth: 100 });
+        failed.closest(".thumb").classList.add("is-broken");
+        loaded.setAttribute("src", "/kept");
+        failed.setAttribute("src", "/again");
+        Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+        document.dispatchEvent(new Event("visibilitychange"));
+        return { broken: failed.closest(".thumb").classList.contains("is-broken"), kept: loaded.getAttribute("src"),
+          heard: heard.some(([type, , , signal]) => type === "visibilitychange" && signal) };
+        """,
+    )
+    assert shown == {"broken": False, "kept": "/kept", "heard": True}
