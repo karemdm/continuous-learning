@@ -185,11 +185,11 @@ def test_the_overview_reads_the_versions_and_opens_models_with_the_models_icon()
     )
     english = texts("en")
     assert shown["several"] == [
-        f"{english['ui.next.title']}: {english['ui.next.versions.title']}",
+        english["ui.next.versions.title"],
         "#/p/p1/models/versions",
     ]
     assert "m4" in shown["one"][0] and shown["one"][1] == "#/p/p1/models/versions"
-    assert shown["current"] == f"{english['ui.next.title']}: {english['ui.next.current.title']}"
+    assert shown["current"] == english["ui.next.current.title"]
     assert shown["icon"] == [True, True]
     for language in ("en", "pt"):
         words = texts(language)

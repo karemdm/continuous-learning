@@ -1,0 +1,1 @@
+- The next step of Overview shows "Next step" as a small label above the step title instead of "Next step: Review ...".
