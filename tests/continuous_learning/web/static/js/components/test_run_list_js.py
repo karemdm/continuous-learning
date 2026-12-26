@@ -158,6 +158,22 @@ def test_the_name_of_a_run_opens_its_card():
 
 
 @needs_node
+def test_a_click_anywhere_on_a_row_opens_its_card_and_marks_the_row_for_the_eye_only():
+    shown = dom_run(
+        MODULE,
+        HARNESS
+        + """
+        const element = await tab([run("j2", { seq: 2 }), run("j1")]);
+        element.querySelectorAll("tbody tr")[1].querySelector(".run-col-family").click();
+        const rows = element.querySelectorAll("tbody tr");
+        return [rows.map((row) => row.className), rows.map((row) => row.getAttribute("aria-selected")),
+          element.querySelectorAll("tbody .run-name").map((name) => name.getAttribute("aria-current"))];
+        """,
+    )
+    assert shown == [["", "is-open"], [None, None], [None, "true"]]
+
+
+@needs_node
 def test_a_card_is_named_by_the_number_of_its_run_and_says_a_restart_by_the_state_of_the_run():
     """The card shows no job id; the restart note promises a version only while the run goes on."""
     shown = dom_run(

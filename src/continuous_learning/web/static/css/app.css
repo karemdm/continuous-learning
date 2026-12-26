@@ -440,7 +440,7 @@ span.chip, .badge {
 .table th, .table td { padding: var(--space-1_5) var(--space-3); text-align: start; vertical-align: middle; border-block-end: 1px solid var(--border); }
 .table thead th { position: sticky; inset-block-start: 0; z-index: 1; padding-block: var(--space-1); background: var(--surface-2); color: var(--text-2); font-size: var(--text-sm); font-weight: var(--weight-medium); }
 .table tbody tr:hover > * { background: var(--surface-2); }
-.table tbody tr[aria-selected="true"] > * { background: var(--brand-soft); }
+.table tbody tr.is-open > * { background: var(--brand-soft); }
 .table .num { text-align: end; font-variant-numeric: tabular-nums; }
 .table-frame { overflow: auto; border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); }
 

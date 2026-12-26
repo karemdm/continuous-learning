@@ -342,7 +342,8 @@ function tableRow(s, columns, runs, run, index) {
     version: el("td", { class: "run-col-nowrap" }, versionCell(s.ctx, run)),
     started: el("td", { class: "hide-medium run-col-nowrap", text: formatDay(run.origin === "rebuilt" ? run.finished : run.started ?? run.queued) }),
   };
-  return el("tr", { "aria-selected": run.job === s.selected ? "true" : "false" }, ...columns.map(([key]) => cells[key]));
+  // the row opens its card on a click outside its buttons; the name button (with aria-current) is the one of the keyboard
+  return el("tr", { class: run.job === s.selected ? "is-open" : null, onclick: (event) => event.target.closest("button, a") === null && showCard(s, run.job) }, ...columns.map(([key]) => cells[key]));
 }
 
 /**
@@ -458,7 +459,7 @@ function showCard(s, job) {
 function open(s, job) {
   select(s, job);
   s.detail.querySelector(".run-card-title")?.focus();
-  s.table.querySelector('tr[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+  s.table.querySelector('tr.is-open')?.scrollIntoView({ block: "nearest" });
 }
 
 /**
