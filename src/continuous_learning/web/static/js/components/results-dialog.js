@@ -83,11 +83,17 @@ async function start(s) {
  * @param {string[]} [options.selected] - the image ids selected in the grid.
  * @param {Object|null} [options.task] - only the images of this task (as the API gave it).
  * @param {Function} options.onStarted - called with the queued job after the dialog closed.
+ * @param {boolean} [options.hasModel] - false when no version of the type is current: the model has no answer
+ *   yet, so the dialog says to learn first and offers no folder and no start.
  */
-export function openResultsDialog({ project, selected = [], task = null, onStarted }) {
+export function openResultsDialog({ project, selected = [], task = null, onStarted, hasModel = true }) {
   const s = { project, selected, task, onStarted, scope: selected.length > 0 ? "selected" : "all" };
-  s.folder = createFolderField("results-folder", s.project.id);
   const intro = task ? t("ui.export.results.intro_task", { name: task.name }) : t("ui.export.results.intro", { name: project.name });
+  if (!hasModel) {
+    openDialog({ title: t("ui.export.results.title"), body: el("div", { class: "form" }, el("p", { text: intro }), el("p", { class: "muted", text: t("ui.review.learn_first") })) });
+    return;
+  }
+  s.folder = createFolderField("results-folder", s.project.id);
   const written = el("details", { class: "export-written" }, el("summary", { text: t("ui.export.written") }), el("p", { class: "muted", text: t(writtenKey(project.type)) }), el("p", { class: "muted", text: t("ui.export.results.kept") }));
   const body = el("div", { class: "form" }, el("p", { text: intro }), scopeBlock(s), s.folder.element, written);
   openDialog({ title: t("ui.export.results.title"), body, initialFocus: "#results-folder", actions: [{ label: t("ui.export.start"), kind: "primary", onClick: () => start(s) }] });

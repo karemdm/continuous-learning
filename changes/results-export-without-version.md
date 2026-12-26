@@ -1,0 +1,1 @@
+- Data: Export > Results on a type with no version says to learn first instead of letting the export start and fail.

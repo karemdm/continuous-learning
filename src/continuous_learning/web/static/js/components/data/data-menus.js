@@ -76,7 +76,7 @@ function exportItem(s, label, layout) {
  */
 function exportItems(s) {
   const trainingSet = { label: t("ui.export.menu.training_set"), icon: "download", onSelect: () => openTrainingSetDialog({ project: s.project, onStarted: (job) => startExport(s, job) }) };
-  const results = { label: t("ui.export.menu.results"), icon: "download", onSelect: () => openResultsDialog({ project: s.project, selected: s.grid?.selectedIds() ?? [], onStarted: (job) => startExport(s, job) }) };
+  const results = { label: t("ui.export.menu.results"), icon: "download", onSelect: () => openResultsDialog({ project: s.project, selected: s.grid?.selectedIds() ?? [], onStarted: (job) => startExport(s, job), hasModel: s.currentModel !== null }) };
   if (!BOX_TYPES.has(s.project.type) && !SHAPE_TYPES.has(s.project.type)) {
     return [exportItem(s, "ui.export.menu.folders", "folders"), exportItem(s, "ui.export.menu.csv", "csv"), trainingSet, results];
   }
