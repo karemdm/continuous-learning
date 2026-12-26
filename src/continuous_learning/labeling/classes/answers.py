@@ -28,7 +28,7 @@ from continuous_learning.labeling.classes.records import (
     LabelRecord,
     changed_guess,
     stamp_of,
-    with_history,
+    with_removed,
 )
 from continuous_learning.labeling.classes.review import (
     ACCEPT,
@@ -192,7 +192,7 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
                     rev=current.rev + 1,
                     image_classes=(),
                     updated=updated,
-                    history=with_history(current, HUMAN, UNDO, stamp),
+                    history=with_removed(current, (), HUMAN, UNDO, stamp),
                 )
             elif via == REJECT and current.rejected_suggestions:
                 back = dict(current.rejected_suggestions[-1])
@@ -312,7 +312,8 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
             stamp: the time of the write.
 
         Returns:
-            The label with the class, its provenance and ``from``.
+            The label with the class, its provenance and ``from``; an accepted suggestion of a project with
+            several classes per image gives every class of its set (``classes``), each with the same ``from``.
 
         Raises:
             NoSuggestion: if the suggestion is "Don't know" (no class to accept or correct).
@@ -339,10 +340,14 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
                 raise InvalidRequest("class_id")
             find(project, op.class_id, annotation_type)
             class_id, source, via = op.class_id, CORRECTED, None
+        chosen = [class_id]
+        if op.action == ACCEPT and annotation_type == CLASSIFICATION and project.multi_label:
+            several = [item.get("class") for item in guess.get("classes", []) if isinstance(item, dict)]
+            chosen = list(dict.fromkeys(str(name) for name in several if name)) or chosen
         return replace(
             current,
             rev=current.rev + 1,
-            image_classes=(ClassLabel(class_id, source, stamp, via, origin),),
+            image_classes=tuple(ClassLabel(name, source, stamp, via, origin) for name in chosen),
             updated=stamp_of(source, stamp, op.action),
             reference=self._after_label(current.reference, via, stamp),
         )

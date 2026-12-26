@@ -102,6 +102,31 @@ def test_one_class_of_a_multi_label_suggestion_is_rejected_and_undo_gives_the_se
     )
 
 
+def test_accepting_a_multi_label_suggestion_gives_every_class_of_its_set_and_undo_takes_them_all(
+    projects, classes, labels
+):
+    pid = projects.create("Scenes", multi_label=True).id
+    for name in ("Sky", "Tree", "Car"):
+        classes.add(pid, name)
+    first, second = fake_images(projects, pid, 2)
+    sets = [{"class": "c001", "score": 0.9}, {"class": "c002", "score": 0.8}]
+    for image in (first, second):
+        labels.suggest_many(pid, [(image, {**guess("c001"), "classes": sets})])
+    batch = labels.review(pid, first, 0, [ReviewOp("s1", "accept")], batch=True)
+    assert [(item.class_id, item.source) for item in batch.image_classes] == [
+        ("c001", ACCEPTED_BATCH),
+        ("c002", ACCEPTED_BATCH),
+    ]
+    assert all(item.origin["class"] == "c001" for item in batch.image_classes)
+    one = labels.review(pid, second, 0, [ReviewOp("s1", "accept")])
+    assert [(item.class_id, item.source) for item in one.image_classes] == [
+        ("c001", CONFIRMED),
+        ("c002", CONFIRMED),
+    ]
+    undone = labels.undo_review(pid, first, batch.rev)
+    assert undone.image_classes == () and [item["class"] for item in undone.history] == ["c001", "c002"]
+
+
 def test_a_class_is_rejected_alone_only_with_several_classes_per_image(labels, pid, ids):
     labels.suggest_many(pid, [(ids[0], guess("c002"))])
     with pytest.raises(InvalidRequest):

@@ -1,0 +1,1 @@
+- Label: in a project with several classes per image, Accept Likely (and an accept through the API) gives each image every class of its suggested set, not only the first.
