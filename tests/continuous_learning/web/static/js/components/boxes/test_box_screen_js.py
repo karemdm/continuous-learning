@@ -53,7 +53,7 @@ const hotkeys = await import("""
     + """);
 const make = (over = {}) => new Proxy({
   shaped: false, say: (key) => key, signal: new AbortController().signal,
-  canvas: { element: document.createElement("div") }, ...over,
+  canvas: { element: document.createElement("div") }, notes: { keyText: () => "ui.notes.key" }, ...over,
 }, { get: (target, key) => (key in target ? target[key] : quiet()) });
 """
 )

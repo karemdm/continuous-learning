@@ -32,7 +32,7 @@ const makeScreen = (over = {}) => ({
   tabs: { current: () => "classes", show: (name) => calls.push(`tab:${name}`) },
   picker: { focusSearch: (seed) => calls.push(`search:${seed}`) },
   flag: { focus: () => calls.push("flag") },
-  notes: { open: () => calls.push("notes") },
+  notes: { open: () => calls.push("notes"), keyText: () => "ui.notes.key_image" },
   check: { screen: { labeled: () => { calls.push("confirm"); return false; } }, saving: new Set() },
   ...over,
 });

@@ -1,0 +1,1 @@
+- Training a segmentation or detection model no longer fails with an unexpected error when the job is shown.
