@@ -18,11 +18,9 @@ import numpy as np
 from _common import ONNX_OPSET
 from _torch_engine import TorchEngine
 
-STRIDE = 32  # the input side of a U-Net is a multiple of this
 ENCODER_FACTOR = 0.2
 WEIGHT_DECAY = 1e-4
 DEFAULT_MODEL = "resnet18.a1_in1k"
-DEFAULT_SIZE = 256
 
 
 def encoder_name(model: str) -> str:
@@ -37,18 +35,6 @@ def encoder_name(model: str) -> str:
     return "tu-" + model.split(".")[0]
 
 
-def snap(side: int) -> int:
-    """Round an input side to a multiple of ``STRIDE``, at least one.
-
-    Args:
-        side: the wanted side in pixels.
-
-    Returns:
-        The nearest multiple of ``STRIDE``, never below ``STRIDE``.
-    """
-    return max(STRIDE, round(side / STRIDE) * STRIDE)
-
-
 class UnetEngine(TorchEngine):  # type: ignore[misc,unused-ignore]  # a sibling module is Any to mypy
     """The U-Net, its optimiser and its files.
 
@@ -60,25 +46,11 @@ class UnetEngine(TorchEngine):  # type: ignore[misc,unused-ignore]  # a sibling 
     mirror = True
 
     def __init__(self, spec: dict[str, Any]) -> None:
+        super().__init__(spec)
         component: dict[str, Any] = (spec.get("component") or {}).get("dino") or {}
-        params: dict[str, Any] = spec.get("params") or {}
         self.model_name = str(component.get("model", DEFAULT_MODEL))
-        self.weights = component.get("weights")
-        self.mean = [float(value) for value in component.get("mean", [0.485, 0.456, 0.406])]
-        self.std = [float(value) for value in component.get("std", [0.229, 0.224, 0.225])]
-        self.interpolation = str(component.get("interpolation", "bilinear"))
-        self.size = snap(int(params.get("tile_size") or params.get("resolution") or DEFAULT_SIZE))
-        self.learning_rate = float(params.get("learning_rate", 0.0005))
-        self.device = str(spec.get("device") or "cpu")
-        self.threads = int(spec.get("threads") or 0)
-        self.seed = int(spec.get("seed") or params.get("seed") or 0)
         self.random_weights = bool((spec.get("test") or {}).get("random_weights"))
-        self.epochs = 1
-        self.net: Any = None
-        self.optimiser: Any = None
-        self.schedule: Any = None
         self.loss_dice: Any = None
-        self.classes: list[str] = []
 
     def build(self, classes: list[str], pretrained: bool, start: Path | None = None) -> None:
         """Build the network for the classes, with the encoder weights or from an earlier version.

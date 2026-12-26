@@ -11,14 +11,48 @@ from typing import Any
 
 WEIGHTS_FILE = "model.safetensors"
 CHECK_SIZE = 64
+STRIDE = 32  # the input side is a multiple of this (the last stage of the encoders is at 1/32)
+DEFAULT_SIZE = 256
+
+
+def snap(side: int) -> int:
+    """Round an input side to a multiple of ``STRIDE``, at least one.
+
+    Args:
+        side: the wanted side in pixels.
+
+    Returns:
+        The nearest multiple of ``STRIDE``, never below ``STRIDE``.
+    """
+    return max(STRIDE, round(side / STRIDE) * STRIDE)
 
 
 class TorchEngine:
-    """The methods of an engine over one network (``net``) with a learning rate schedule (``schedule``)."""
+    """The methods of an engine over one network (``net``) with a learning rate schedule (``schedule``).
 
-    epochs: int
-    net: Any
-    schedule: Any
+    Args:
+        spec: the spec of the job (``component.dino``: ``weights``, ``mean``, ``std``, ``interpolation``;
+            ``params``: ``tile_size`` or ``resolution``, ``learning_rate``, ``seed``; ``device``, ``threads``,
+            ``seed``).
+    """
+
+    def __init__(self, spec: dict[str, Any]) -> None:
+        component: dict[str, Any] = (spec.get("component") or {}).get("dino") or {}
+        params: dict[str, Any] = spec.get("params") or {}
+        self.weights = component.get("weights")
+        self.mean = [float(value) for value in component.get("mean", [0.485, 0.456, 0.406])]
+        self.std = [float(value) for value in component.get("std", [0.229, 0.224, 0.225])]
+        self.interpolation = str(component.get("interpolation", "bilinear"))
+        self.size = snap(int(params.get("tile_size") or params.get("resolution") or DEFAULT_SIZE))
+        self.learning_rate = float(params.get("learning_rate", 0.0005))
+        self.device = str(spec.get("device") or "cpu")
+        self.threads = int(spec.get("threads") or 0)
+        self.seed = int(spec.get("seed") or params.get("seed") or 0)
+        self.epochs = 1
+        self.net: Any = None
+        self.optimiser: Any = None
+        self.schedule: Any = None
+        self.classes: list[str] = []
 
     def plan(self, epochs: int) -> None:
         """Set the epochs of the cosine schedule, before ``build``.

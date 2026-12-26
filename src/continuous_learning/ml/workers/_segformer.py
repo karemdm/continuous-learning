@@ -26,10 +26,8 @@ import numpy as np
 from _common import ONNX_OPSET
 from _torch_engine import WEIGHTS_FILE, TorchEngine
 
-STRIDE = 32  # the input side is a multiple of this (the last stage of the encoder is at 1/32)
 ENCODER_FACTOR = 0.2
 WEIGHT_DECAY = 1e-2
-DEFAULT_SIZE = 256
 PICKLE_FILE = "pytorch_model.bin"
 DICE_EPS = 1.0
 TINY_CONFIG: dict[str, Any] = {  # a very small network with random weights, for the tests
@@ -38,18 +36,6 @@ TINY_CONFIG: dict[str, Any] = {  # a very small network with random weights, for
     "depths": [1, 1, 1, 1],
     "decoder_hidden_size": 16,
 }
-
-
-def snap(side: int) -> int:
-    """Round an input side to a multiple of ``STRIDE``, at least one.
-
-    Args:
-        side: the wanted side in pixels.
-
-    Returns:
-        The nearest multiple of ``STRIDE``, never below ``STRIDE``.
-    """
-    return max(STRIDE, round(side / STRIDE) * STRIDE)
 
 
 def link_or_copy(source: Path, target: Path) -> None:
@@ -96,25 +82,11 @@ class SegformerEngine(TorchEngine):  # type: ignore[misc,unused-ignore]  # a sib
     mirror = True
 
     def __init__(self, spec: dict[str, Any]) -> None:
+        super().__init__(spec)
         component: dict[str, Any] = (spec.get("component") or {}).get("dino") or {}
-        params: dict[str, Any] = spec.get("params") or {}
         test: dict[str, Any] = spec.get("test") or {}
         self.config: dict[str, Any] = dict(TINY_CONFIG if test.get("tiny") else component.get("config") or {})
-        self.weights = component.get("weights")
-        self.mean = [float(value) for value in component.get("mean", [0.485, 0.456, 0.406])]
-        self.std = [float(value) for value in component.get("std", [0.229, 0.224, 0.225])]
-        self.interpolation = str(component.get("interpolation", "bilinear"))
-        self.size = snap(int(params.get("tile_size") or params.get("resolution") or DEFAULT_SIZE))
-        self.learning_rate = float(params.get("learning_rate", 0.0005))
-        self.device = str(spec.get("device") or "cpu")
-        self.threads = int(spec.get("threads") or 0)
-        self.seed = int(spec.get("seed") or params.get("seed") or 0)
         self.random_weights = bool(test.get("random_weights") or test.get("tiny"))
-        self.epochs = 1
-        self.net: Any = None
-        self.optimiser: Any = None
-        self.schedule: Any = None
-        self.classes: list[str] = []
 
     def build(self, classes: list[str], pretrained: bool, start: Path | None = None) -> None:
         """Build the network for the classes, from the checkpoint or from an earlier version.
