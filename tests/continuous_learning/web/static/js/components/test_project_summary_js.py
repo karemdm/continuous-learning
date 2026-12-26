@@ -239,7 +239,12 @@ def test_the_images_kept_to_measure_are_said_once_on_the_overview_when_the_next_
         return [count(ready.text), count(ready.tasks.textContent), count(ready.metrics), count(only.tasks.textContent)];
         """,
     )
-    assert shown == [0, 0, 1, 1]  # the banner and the task row leave it to the labeled tile; a task of only those says it
+    assert shown == [
+        0,
+        0,
+        1,
+        1,
+    ]  # the banner and the task row leave it to the labeled tile; a task of only those says it
 
 
 @needs_node
