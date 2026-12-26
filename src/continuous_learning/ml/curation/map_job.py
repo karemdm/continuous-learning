@@ -4,7 +4,9 @@ PCA to 50 dimensions (``projection.py``) feeds the clusters, by the method chose
 (``clustering.py``: k-means in ``clusters.py``, or HDBSCAN and Ward in ``ml/workers/curation_cluster.py``,
 which fall back to k-means with k chosen by silhouette when scikit-learn is missing) and, in a worker of the
 ML Python, UMAP (``ml/workers/curation_umap.py``, cosine metric, a fixed seed). Without UMAP there,
-or the worker fails, the PCA layout is stored instead and the map says ``pca``. The result is written to
+or the worker fails, the PCA layout is stored instead and the map says ``pca``. When the stored map already
+has a UMAP layout of the same embedded images, its coordinates are kept and only the clusters are made again
+(a change of the clustering method does not change the layout). The result is written to
 ``<project>/curation/map-<extractor_fp>.npz`` (``map_store.py``). At least ``MIN_POINTS`` embedded images are
 needed. The job runs in the light lane and follows one already active.
 """
@@ -25,7 +27,14 @@ from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.core.runner import run_worker
 from continuous_learning.ml.curation.clustering import NEEDS_SKLEARN, Choice, min_cluster_size, read_choice
 from continuous_learning.ml.curation.clusters import cluster, join_noise
-from continuous_learning.ml.curation.map_store import MIN_POINTS, StoredMap, embedded_points, write_map
+from continuous_learning.ml.curation.map_store import (
+    MIN_POINTS,
+    Points,
+    StoredMap,
+    embedded_points,
+    read_map,
+    write_map,
+)
 from continuous_learning.ml.curation.projection import layout_2d, pca
 from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.paths import WORKERS_DIR
@@ -136,6 +145,44 @@ def cluster_points(
     return cluster(reduced), Choice(), fallback
 
 
+def kept_layout(project_dir: Path, points: Points) -> np.ndarray | None:
+    """Give the UMAP coordinates of the stored map when they were made for the same embedded images.
+
+    Args:
+        project_dir: the project folder.
+        points: the embedded images the map is made of now.
+
+    Returns:
+        float32 ``(n, 2)`` in the order of ``points.ids``, or None when UMAP has to run (no map, a PCA map,
+        other images or another extractor).
+    """
+    stored = read_map(project_dir, points.extractor_fp)
+    if stored is None or stored.method != "umap" or stored.key != points.key or stored.ids != points.ids:
+        return None
+    return stored.xy
+
+
+def umap_layout(python: Path, folder: Path, context: JobContext) -> tuple[np.ndarray | None, str | None]:
+    """Run UMAP in the ML Python on the reduced vectors saved in ``folder``.
+
+    Args:
+        python: the ML Python.
+        folder: the run folder (it holds ``vectors.npy``).
+        context: the job context.
+
+    Returns:
+        The coordinates in the box -1 to 1 and None, or None and why UMAP was not used (``cancelled`` when the
+        job was cancelled).
+    """
+    try:
+        outcome = run_worker(python, umap_spec(context.job_id, folder), folder, context)
+        if outcome.cancelled:
+            return None, "cancelled"
+        return scale_to_box(np.load(folder / "coords.npy", allow_pickle=False)), None
+    except (AppError, OSError, ValueError) as error:
+        return None, getattr(error, "code", type(error).__name__)  # UMAP missing or failed
+
+
 def run_map(images: Images, devices: DeviceProbe, project_id: str, context: JobContext) -> JsonObject:
     """Make the map of a project.
 
@@ -165,13 +212,13 @@ def run_map(images: Images, devices: DeviceProbe, project_id: str, context: JobC
     clusters, used, cluster_fallback = cluster_points(reduced, chosen, devices.python, folder, context)
     if clusters is None:
         return {"status": "cancelled"}
-    try:
-        outcome = run_worker(devices.python, umap_spec(context.job_id, folder), folder, context)
-        if outcome.cancelled:
-            return {"status": "cancelled"}
-        xy, method = scale_to_box(np.load(folder / "coords.npy", allow_pickle=False)), "umap"
-    except (AppError, OSError, ValueError) as error:
-        fallback = getattr(error, "code", type(error).__name__)  # UMAP missing or failed: keep the PCA layout
+    coords = kept_layout(images.projects.path_of(project_id), points)
+    if coords is None:
+        coords, fallback = umap_layout(devices.python, folder, context)
+    if fallback == "cancelled":
+        return {"status": "cancelled"}
+    if coords is not None:
+        xy, method = coords, "umap"
     write_map(
         images.projects.path_of(project_id),
         points.extractor_fp,
