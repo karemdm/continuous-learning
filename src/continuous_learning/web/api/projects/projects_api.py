@@ -151,7 +151,7 @@ class ProjectCreate(Strict):
 
 
 class ProjectPatch(Strict):
-    """Body of ``PATCH /api/projects/{id}``; omitted fields stay as they are."""
+    """Body of ``PATCH /api/projects/{id}``: omitted fields stay."""
 
     name: str | None = None
     description: str | None = None
@@ -159,14 +159,14 @@ class ProjectPatch(Strict):
 
 
 class ClassCreate(Strict):
-    """Body of ``POST /api/projects/{id}/classes``; no colour takes the next palette colour."""
+    """Body of ``POST /api/projects/{id}/types/{type}/classes``; no colour takes the next palette colour."""
 
     name: str
     color: str | None = None
 
 
 class ClassPatch(Strict):
-    """Body of ``PATCH /api/projects/{id}/classes/{class_id}``; omitted fields stay as they are."""
+    """Body of ``PATCH /api/projects/{id}/types/{type}/classes/{class_id}``: omitted fields stay."""
 
     name: str | None = None
     color: str | None = None
@@ -174,7 +174,7 @@ class ClassPatch(Strict):
 
 
 class ClassOrder(Strict):
-    """Body of ``PUT /api/projects/{id}/classes/order``: every class id once, in the new order."""
+    """Body of ``PUT /api/projects/{id}/types/{type}/classes/order``: every class id once, in order."""
 
     order: list[str]
 
