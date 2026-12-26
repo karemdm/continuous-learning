@@ -54,6 +54,24 @@ def test_the_viewer_keeps_the_arrow_keys_for_its_text_boxes():
 
 
 @needs_node
+def test_a_change_of_screen_closes_the_viewer_and_stops_listening():
+    seen = dom_run(
+        MODULE,
+        """
+        const listeners = [];
+        window.addEventListener = (type, fn, options) => listeners.push({ type, fn, options });
+        """
+        + VIEWER
+        + """
+        const change = listeners.find((item) => item.type === "hashchange");
+        change.fn();
+        return { open: dialog.open, inBody: document.body.contains(dialog), stopped: change.options.signal.aborted };
+        """,
+    )
+    assert seen == {"open": False, "inBody": False, "stopped": True}
+
+
+@needs_node
 def test_the_picture_takes_its_final_size_before_the_original_loads_and_a_small_one_is_enlarged_only_so_far():
     seen = dom_run(
         MODULE,
