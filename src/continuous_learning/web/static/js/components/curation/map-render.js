@@ -299,7 +299,52 @@ function drawRegions(ctx, m, palette) {
 }
 
 /**
- * Draw the points.
+ * Trace many dots as one path, so a single fill or stroke draws them all.
+ * @param {CanvasRenderingContext2D} ctx - the canvas context.
+ * @param {Array<[number, number]>} spots - the centres in canvas pixels.
+ * @param {number} radius - the radius of every dot.
+ */
+function traceDots(ctx, spots, radius) {
+  ctx.beginPath();
+  for (const [x, y] of spots) {
+    ctx.moveTo(x + radius, y);
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+  }
+}
+
+/**
+ * Sort the points on the canvas by how they are drawn: one group per colour and style (the hollow groups first, so
+ * the filled dots stay on top), and the selected ones apart for their ring. Points off the canvas are left out.
+ * @param {Object} m - the map state.
+ * @param {{colors: string[], hollow: boolean[]}} paint - the colours.
+ * @param {number} margin - how far off the canvas a point still counts, in px.
+ * @returns {{groups: Array<Object>, rings: Array<[number, number]>}} the groups (`color`, `hollow`, `spots`) and
+ *   the centres of the selected points.
+ */
+export function dotGroups(m, paint, margin) {
+  const groups = new Map();
+  const rings = [];
+  for (let i = 0; i < m.data.ids.length; i += 1) {
+    const [x, y] = toScreen(m.view, m.size, m.data.x[i], m.data.y[i]);
+    if (x < -margin || y < -margin || x > m.size.width + margin || y > m.size.height + margin) {
+      continue;
+    }
+    const hollow = Boolean(paint.hollow[i]);
+    const key = `${hollow ? "o" : "f"}${paint.colors[i]}`;
+    if (!groups.has(key)) {
+      groups.set(key, { color: paint.colors[i], hollow, spots: [] });
+    }
+    groups.get(key).spots.push([x, y]);
+    if (m.selected.has(m.data.ids[i])) {
+      rings.push([x, y]);
+    }
+  }
+  const sorted = [...groups.values()].sort((a, b) => Number(b.hollow) - Number(a.hollow));
+  return { groups: sorted, rings };
+}
+
+/**
+ * Draw the points: one path per colour and style, and one for the rings of the selected points.
  * @param {CanvasRenderingContext2D} ctx - the canvas context.
  * @param {Object} m - the map state.
  * @param {{colors: string[], hollow: boolean[]}} paint - the colours.
@@ -307,27 +352,21 @@ function drawRegions(ctx, m, palette) {
  */
 function drawPoints(ctx, m, paint, palette) {
   const dot = dotRadius(m.data.ids.length);
-  for (let i = 0; i < m.data.ids.length; i += 1) {
-    const [x, y] = toScreen(m.view, m.size, m.data.x[i], m.data.y[i]);
-    ctx.beginPath();
-    ctx.arc(x, y, dot, 0, Math.PI * 2);
-    if (paint.hollow[i]) {
-      ctx.strokeStyle = paint.colors[i];
-      ctx.lineWidth = 1.6;
-      ctx.fillStyle = palette.surface;
-      ctx.fill();
-      ctx.stroke();
-    } else {
-      ctx.fillStyle = paint.colors[i];
-      ctx.fill();
-    }
-    if (m.selected.has(m.data.ids[i])) {
-      ctx.beginPath();
-      ctx.arc(x, y, dot + RING_GAP, 0, Math.PI * 2);
-      ctx.strokeStyle = palette.text;
-      ctx.lineWidth = 1.6;
+  const { groups, rings } = dotGroups(m, paint, dot + RING_GAP + 2);
+  ctx.lineWidth = 1.6;
+  for (const group of groups) {
+    traceDots(ctx, group.spots, dot);
+    ctx.fillStyle = group.hollow ? palette.surface : group.color;
+    ctx.fill();
+    if (group.hollow) {
+      ctx.strokeStyle = group.color;
       ctx.stroke();
     }
+  }
+  if (rings.length > 0) {
+    traceDots(ctx, rings, dot + RING_GAP);
+    ctx.strokeStyle = palette.text;
+    ctx.stroke();
   }
 }
 
