@@ -82,7 +82,7 @@ export function colorPoints(data, mode, classes, palette) {
   for (let i = 0; i < data.ids.length; i += 1) {
     const measure = data.role[i] === "measure";
     let color = palette.muted;
-    let key = t("ui.curation.map.none");
+    let key = t(mode === "group" ? "ui.curation.map.no_copies" : "ui.curation.map.none");
     if (mode === "class" && data.label[i]) {
       const found = classes.find((item) => item.id === data.label[i]);
       color = found?.color ?? palette.brand;
