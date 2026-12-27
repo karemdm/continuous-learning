@@ -1,0 +1,1 @@
+- Internal: the consent test of learn expects the consent only when torch and timm are both installed.
