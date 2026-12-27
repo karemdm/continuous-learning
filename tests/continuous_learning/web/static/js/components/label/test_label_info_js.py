@@ -111,3 +111,25 @@ def test_the_info_of_a_suggested_set_or_none_of_these_shows_the_set_and_no_secon
     )
     terms = ["ui.learn.info.suggestion", "ui.learn.info.model"]
     assert shown == [[terms, "Sky, Tree"], [terms, "None of these"]]
+
+
+@needs_node
+def test_the_info_of_a_labeled_set_lists_every_class_it_has():
+    shown = dom_run(
+        MODULE,
+        FACTS
+        + """
+        const info = mod.createLabelInfo();
+        const chip = (name) => { const el = document.createElement("span"); el.textContent = name; return el; };
+        const read = (extra) => {
+          info.update(facts(extra));
+          const terms = [...info.element.querySelectorAll("dt")].map((term) => term.textContent);
+          return [terms[3], info.element.querySelectorAll("dd")[3].textContent];
+        };
+        return [read({ set: [chip("Sky"), chip("Tree")] }), read({})];
+        """,
+    )
+    assert shown == [
+        ["ui.label.info.classes", "SkyTree"],
+        ["ui.label.info.class", "ui.label.queue.unlabeled"],
+    ]
