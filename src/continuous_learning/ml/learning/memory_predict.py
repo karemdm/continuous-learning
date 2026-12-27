@@ -6,9 +6,14 @@ on such a version embeds the images that have no embedding yet (``ml_embed`` fir
 card), then runs the stored head on the images nobody labelled that the version has not answered, adds those
 answers to the version and, while it is current, writes them as suggestions. The labels, the examples and the
 measure of the version do not change.
+
+A version of a project with several classes per image keeps a head of one sigmoid per class instead
+(``multi_head.MultiModel``): each new image gets the classes that reach their thresholds, with the Likely
+level of the card, as when the version learned (``learn_multi.guess_of``).
 """
 
 from functools import partial
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -27,8 +32,11 @@ from continuous_learning.ml.core.train_run import PREDICT
 from continuous_learning.ml.embeddings.embed import submit_embed
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.embeddings.heads import Model
+from continuous_learning.ml.embeddings.multi_head import MultiModel, is_multi_head, multi_from_arrays
 from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.learning.learn_answers import guess_of
+from continuous_learning.ml.learning.learn_multi import guess_of as multi_guess
+from continuous_learning.ml.learning.learn_multi import none_rejected
 from continuous_learning.ml.versions.models import HEAD_FILE, read_support, version_dir
 from continuous_learning.ml.versions.versions import read_answers, write_answers, writes_suggestions
 
@@ -84,6 +92,41 @@ def support_rows(model: Model, store: EmbeddingStore, examples: list[str]) -> li
     return [ids[int(row)] for row in nearest]
 
 
+def head_answers(
+    model: Model | MultiModel,
+    store: EmbeddingStore,
+    version: tuple[Path, int],
+    ids: list[str],
+    vectors: np.ndarray,
+    run: str,
+) -> dict[str, JsonObject]:
+    """Answer some images with the head a version kept.
+
+    Args:
+        model: the head (``model_from_head``; ``multi_head.multi_from_arrays`` for several classes per image).
+        store: the embeddings of the extractor of the version (the nearest examples a suggestion shows).
+        version: the project folder and the number of the version.
+        ids: the images.
+        vectors: ``(len(ids), dim)`` their embeddings.
+        run: the id of the job.
+
+    Returns:
+        Image id to its suggestion, as the version wrote them when it learned.
+    """
+    project_dir, number = version
+    if isinstance(model, MultiModel):
+        probability = model.probabilities(vectors)
+        return {
+            image_id: multi_guess(model, probability[row], number, run) for row, image_id in enumerate(ids)
+        }
+    predictions = model.predict(vectors)
+    rows = support_rows(model, store, read_support(project_dir, number) or [])
+    classes = [model.classes[int(index)] for index in model.y]
+    return {
+        image_id: guess_of(row, predictions, rows, classes, number, run) for row, image_id in enumerate(ids)
+    }
+
+
 def run_memory_predict(
     images: Images,
     labels: Labels,
@@ -109,27 +152,24 @@ def run_memory_predict(
     project_dir = images.projects.path_of(project_id)
     number = int(card["number"])
     with np.load(version_dir(project_dir, number) / HEAD_FILE, allow_pickle=False) as arrays:
-        model = model_from_head(arrays)
+        model: Model | MultiModel = (
+            multi_from_arrays(arrays, card["head"]) if is_multi_head(arrays) else model_from_head(arrays)
+        )
     store = EmbeddingStore(images.projects.workspace.root, str(card["extractor"]["fingerprint"]))
     entries = open_entries(labels, project_id, annotation_type)
     answered = read_answers(project_dir, number) or {}
     ids, vectors = store.load([image_id for image_id in unlabelled(entries) if image_id not in answered])
-    answers: dict[str, JsonObject] = {}
-    if ids:
-        predictions = model.predict(vectors)
-        rows = support_rows(model, store, read_support(project_dir, number) or [])
-        classes = [model.classes[int(index)] for index in model.y]
-        answers = {
-            image_id: guess_of(row, predictions, rows, classes, number, context.job_id)
-            for row, image_id in enumerate(ids)
-        }
+    answers = head_answers(model, store, (project_dir, number), ids, vectors, context.job_id) if ids else {}
+    if answers:
         write_answers(project_dir, number, {**answered, **answers})
     current = writes_suggestions(project_dir, annotation_type, number)
     written = 0
     if current and answers:
         announce(context, SUGGEST)
         written = labels.suggest_many(project_id, iter(answers.items()), annotation_type=annotation_type)
-    levels = shown_level_counts(answers, rejected_by_image(entries))
+    multi = isinstance(model, MultiModel)
+    none = none_rejected(labels, project_id, annotation_type, answers) if multi else set()
+    levels = shown_level_counts(answers, rejected_by_image(entries), none)
     return {
         "cancelled": False,
         "model": number,

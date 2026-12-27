@@ -4,9 +4,11 @@ from functools import partial
 
 import numpy as np
 import pytest
-from tests.continuous_learning.ml.learning.test_learn import CLASS_NAMES, FAST, WAIT, Stack
+from tests.continuous_learning.ml.learning.test_learn import CLASS_NAMES, DIM, FAST, WAIT, Stack
+from tests.continuous_learning.ml.learning.test_learn_multi import populate, several  # noqa: F401  (a fixture)
 
 from continuous_learning.core.workspace import Workspace
+from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.embeddings.heads import head_arrays
 from continuous_learning.ml.learning.finetune import submit_predict
 from continuous_learning.ml.learning.memory_predict import model_from_head
@@ -61,6 +63,28 @@ def test_images_added_after_a_version_of_examples_get_its_suggestions_without_a_
         assert (suggestion["model"], suggestion["class"]) == (1, kit.class_ids[int(kind)])
         assert suggestion["near"] and all(near["image"] for near in suggestion["near"])
     assert predict(kit).result["predicted"] == 0  # answered already: nothing to do again
+
+
+def test_a_version_of_several_classes_per_image_suggests_a_set_of_classes_for_new_images(several):  # noqa: F811
+    populate(several, per_kind=30, teach=8, keep=14)
+    assert several.learn().result["model"] == 1
+    project = several.images.projects.path_of(several.pid)
+    write_current(project, "classification", 1)
+    both, neither = several.add_images(2)
+    centres = np.random.default_rng(7).normal(size=(4, DIM))  # the centres of populate: Sky, Tree, Car, none
+    rows = np.stack([centres[0] + centres[1], centres[3]])
+    vectors = (rows / np.linalg.norm(rows, axis=1, keepdims=True)).astype(np.float32)
+    store = EmbeddingStore(several.scheduler.workspace.root, several.extractor.fingerprint)
+    store.add([both, neither], vectors)
+    done = predict(several)
+    assert done.state == "done", (done.error_code, done.error_params)
+    result = done.result
+    assert result["predicted"] == result["suggested"] == sum(result["levels"].values()) >= 2
+    answers = read_answers(project, 1)
+    assert {item["class"] for item in answers[both]["classes"]} == set(several.class_ids[:2])
+    assert answers[neither]["classes"] == []  # none of these
+    suggestion = several.labels.get(several.pid, both).suggestions[0]
+    assert (suggestion["model"], len(suggestion["classes"])) == (1, 2)
 
 
 def test_the_reading_of_new_images_for_a_suggestion_is_a_step_of_the_suggestion(kit):
