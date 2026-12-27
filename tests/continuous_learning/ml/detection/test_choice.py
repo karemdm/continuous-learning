@@ -5,10 +5,11 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from tests.continuous_learning.ml.detection.conftest import matching_choice
 
 from continuous_learning.core.errors_ml import WeightsConsentRequired
 from continuous_learning.ml.catalog.components import Components, variant_parts
-from continuous_learning.ml.catalog.families import Families, resolve_params
+from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.detection import choice as detect_choice
 from continuous_learning.ml.detection import detect, inputs
 from continuous_learning.ml.detection.box_predictions import (
@@ -22,14 +23,6 @@ def test_only_detectors_that_train_in_a_worker_are_detectors():
     assert not detect_choice.is_detector(families.get("fake-memory"))
     assert not detect_choice.is_detector(families.get("cls-finetune-timm"))
     assert json.dumps(detect.to_suggest({"a": None})) == '["a"]'
-
-
-def matching_choice(params=None):
-    """The choice of a det-matching-ntt training on the CPU, without probing the ML Python."""
-    family = Families().get("det-matching-ntt")
-    variant = family.variants[0]
-    values = resolve_params(family, params or {}, "cpu")
-    return detect.DetectChoice(family, variant, "cpu", values, variant_parts(Components(), variant))
 
 
 def test_a_matching_worker_gets_both_networks_and_its_cache_folders(tmp_path, monkeypatch):
