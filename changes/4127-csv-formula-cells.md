@@ -1,0 +1,1 @@
+- CSV exports write a class name, tag or file name that starts with =, +, - or @ with a leading ' so a spreadsheet shows it as text; the CSV import removes that mark again.

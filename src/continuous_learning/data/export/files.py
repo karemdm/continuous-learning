@@ -9,6 +9,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from continuous_learning.core.csv_cells import to_sheet
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_data import (
     ExportFolderNotEmpty,
@@ -245,7 +246,8 @@ def write_csv(
 
     Args:
         path: the file to create.
-        rows: the data rows (the header is written first).
+        rows: the data rows (the header is written first); a cell that starts as a formula is marked as text
+            (``to_sheet``).
         with_reference: True to add the columns of the class kept to measure (id and name).
         with_tags: True to add the column of the tags (after the reference columns, when there are).
     """
@@ -257,7 +259,7 @@ def write_csv(
     with path.open("x", encoding="utf-8-sig", newline="") as handle:
         writer = csv.writer(handle)
         writer.writerow(header)
-        writer.writerows(rows)
+        writer.writerows([to_sheet(cell) for cell in row] for row in rows)
 
 
 def _collect(

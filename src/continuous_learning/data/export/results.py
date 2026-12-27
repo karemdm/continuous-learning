@@ -28,6 +28,7 @@ from functools import partial
 from pathlib import Path
 from typing import Literal
 
+from continuous_learning.core.csv_cells import to_sheet
 from continuous_learning.core.disk_space import require_free_space
 from continuous_learning.core.errors_data import ExportFolderNotEmpty, NoResultsToExport
 from continuous_learning.core.job import Job
@@ -235,6 +236,21 @@ def answers_of(labels: Labels, plan: ResultPlan, context: JobContext) -> list[Js
     return found
 
 
+def csv_cell(value: object) -> object:
+    """Give a cell of ``results.csv``.
+
+    Args:
+        value: the value of the answer.
+
+    Returns:
+        An empty text for None, a text marked as text when it starts as a formula (``to_sheet``), else the
+        value.
+    """
+    if value is None:
+        return ""
+    return to_sheet(value) if isinstance(value, str) else value
+
+
 def csv_text(rows: Sequence[JsonObject], objects: bool) -> str:
     """Write ``results.csv``.
 
@@ -255,7 +271,7 @@ def csv_text(rows: Sequence[JsonObject], objects: bool) -> str:
     writer.writerow(header)
     for row in rows:
         cells = object_cells(row) if objects else row
-        writer.writerow(["" if cells.get(name) is None else cells.get(name) for name in header])
+        writer.writerow([csv_cell(cells.get(name)) for name in header])
     return "﻿" + buffer.getvalue()
 
 

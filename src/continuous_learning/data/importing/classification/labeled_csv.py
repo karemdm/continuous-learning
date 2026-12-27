@@ -35,6 +35,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from continuous_learning.core.csv_cells import from_sheet
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_data import (
     ColumnMissing,
@@ -360,7 +361,7 @@ def scan_csv(
                 if not any(cell.strip() for cell in row):
                     continue
                 rows += 1
-                cell = row[file_at].strip() if file_at < len(row) else ""
+                cell = _cell(row, file_at)
                 if not cell:
                     continue
                 target = resolve_path(cell, path.parent)
@@ -397,16 +398,16 @@ def _reference_at(columns: Sequence[str]) -> int | None:
 
 
 def _cell(row: list[str], position: int | None) -> str:
-    """Read a cell of a row, trimmed.
+    """Read a cell of a row, trimmed and without the mark of text an export put before a formula.
 
     Args:
         row: the cells of the row.
         position: the column, or None when the CSV does not have it.
 
     Returns:
-        The text, or an empty text when the column is missing or the row is shorter.
+        The text (``from_sheet``), or an empty text when the column is missing or the row is shorter.
     """
-    return row[position].strip() if position is not None and position < len(row) else ""
+    return from_sheet(row[position].strip()) if position is not None and position < len(row) else ""
 
 
 def split_classes(cell: str) -> tuple[str, ...] | None:
