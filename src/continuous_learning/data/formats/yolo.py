@@ -35,6 +35,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from continuous_learning.core.errors_data import BoxFileNotReadable
+from continuous_learning.core.folder_walk import walk_folder
 from continuous_learning.data.formats.box_scan import (
     IMAGE_FILE_MAX,
     INVALID,
@@ -358,7 +359,7 @@ def scan_yolo(root: Path, polygons_as_boxes: bool = False, images_folder: Path |
     unreadable: list[str] = []
     background: list[ImageBoxes] = []
     labels_seen = count_label_files(root, names_file)
-    for folder, subfolders, files in os.walk(images_root):
+    for folder, subfolders, files in walk_folder(images_root):
         subfolders[:] = sorted(name for name in subfolders if not name.startswith("."))
         for file_name in sorted(files):
             image = Path(folder) / file_name
@@ -488,7 +489,7 @@ def count_label_files(root: Path, names_file: str | None) -> int:
     """
     names = names_file and Path(names_file).name
     count = 0
-    for _, subfolders, files in os.walk(root):
+    for _, subfolders, files in walk_folder(root):
         subfolders[:] = [name for name in subfolders if not name.startswith(".")]
         count += sum(1 for name in files if is_label_name(name) and name != names)
     return count
@@ -513,7 +514,7 @@ def scan_yolo_shapes(root: Path, images_folder: Path | None = None) -> ShapeScan
     background: list[ImageShapes] = []
     unreadable: list[str] = []
     labels_seen = count_label_files(root, names_file)
-    for folder, subfolders, files in os.walk(images_root):
+    for folder, subfolders, files in walk_folder(images_root):
         subfolders[:] = sorted(name for name in subfolders if not name.startswith("."))
         for file_name in sorted(files):
             image = Path(folder) / file_name

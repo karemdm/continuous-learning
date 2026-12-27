@@ -1,13 +1,13 @@
 """Planning the import of a box dataset: what the files hold, a preview of it and the plan to apply."""
 
 import math
-import os
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from continuous_learning.core.errors_data import BoxFormatUnknown, FileNotFound, FileNotReadable
+from continuous_learning.core.folder_walk import walk_folder
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.system_folders import absolute_path
 from continuous_learning.data.formats.box_scan import UNLISTED_IMAGE, BoxScan, ImageBoxes
@@ -286,7 +286,7 @@ def _folder_format(folder: Path) -> str:
         when an ``.xml`` file is, else ``labelme`` when a ``.json`` file is, else ``yolo``.
     """
     kinds: set[str] = set()
-    for _, subfolders, files in os.walk(folder):
+    for _, subfolders, files in walk_folder(folder):
         subfolders[:] = [name for name in subfolders if not name.startswith(".")]
         if any(is_label_name(name) for name in files):
             return YOLO

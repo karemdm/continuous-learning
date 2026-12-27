@@ -33,7 +33,6 @@ layout and the rules of an export are told in ``shapes.py``.
 
 import io
 import json
-import os
 from collections.abc import Sequence
 from pathlib import Path, PurePosixPath
 
@@ -41,6 +40,7 @@ import numpy as np
 from PIL import Image
 
 from continuous_learning.core.errors_labels import ShapeInvalid
+from continuous_learning.core.folder_walk import walk_folder
 from continuous_learning.data.formats.box_scan import image_size
 from continuous_learning.data.formats.shape_scan import (
     INSTANCE,
@@ -97,7 +97,7 @@ def _files(root: Path) -> list[Path]:
     """
     found: list[Path] = []
     wanted = set(EXTENSIONS) | MASK_EXTENSIONS
-    for folder, subfolders, files in os.walk(root):
+    for folder, subfolders, files in walk_folder(root):
         subfolders[:] = sorted(name for name in subfolders if not name.startswith("."))
         for name in sorted(files):
             if not name.startswith("._") and Path(name).suffix.lower() in wanted:
