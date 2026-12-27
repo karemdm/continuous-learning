@@ -1,0 +1,1 @@
+- The annotation type switcher of the top bar follows a change of language on Data and Label.

@@ -191,6 +191,21 @@ def test_the_type_switcher_is_drawn_again_when_the_types_of_the_project_change()
     assert read_again == 1
 
 
+def test_the_type_switcher_follows_the_language_on_data_which_is_not_drawn_again():
+    # Data and Label translate themselves; the switcher of the top bar kept the old words until a reload
+    read_again = main_run(
+        """
+        await boot("#/p/p0001/data");
+        const types = () => calls.filter((call) => call.url === "/api/projects/p0001/types").length;
+        const before = types();
+        document.dispatchEvent(new CustomEvent("cl:language"));
+        await settle();
+        return types() - before;
+        """
+    )
+    assert read_again == 1
+
+
 def test_an_unreachable_app_is_not_shown_as_a_missing_project():
     # any failure to read the project said "Project not found", with no way to try again
     offline, retried, missing, sections = main_run(

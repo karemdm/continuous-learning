@@ -427,6 +427,8 @@ async function boot() {
     // these pages are drawn by scripts from the data, so they are drawn again (Models keeps its tab and its run); Data and Label follow the language themselves
     if (["projects", "activity", "not-found", "offline"].includes(route.kind) || (route.kind === "project" && ["overview", "settings", "models", "evaluate"].includes(route.section))) {
       renderRoute(false);
+    } else if (route.kind === "project") {
+      drawTypeSwitcher(route.projectId, () => renderRoute(false));  // Data and Label keep their page: the switcher of the top bar is drawn again
     }
   });
   let screenPath = screenOf(window.location.hash);
