@@ -92,6 +92,15 @@ def test_the_fields_are_checked(client, pid, ids):
     assert client.patch(f"{url}/r99", json={"name": "x"}).status_code == 404
 
 
+def test_a_region_takes_more_images_than_one_action_call_takes(client, pid, ids):
+    url = f"/api/projects/{pid}/curation/regions"
+    many = ids + [f"gone{number}" for number in range(10_001)]  # an image no longer listed drops out
+    saved = client.post(url, json={"ids": many, "shape": LASSO})
+    assert saved.status_code == 201 and saved.json()["ids"] == ids
+    changed = client.patch(f"{url}/{saved.json()['id']}", json={"ids": many, "shape": LASSO})
+    assert changed.status_code == 200 and changed.json()["ids"] == ids
+
+
 def test_a_region_knows_whether_it_was_drawn_on_the_layout_of_now(client, pid, ids):
     vectors = np.eye(5, dtype=np.float32)
     EmbeddingStore(client.app.state.workspace.root, "fp1").add(ids, vectors)

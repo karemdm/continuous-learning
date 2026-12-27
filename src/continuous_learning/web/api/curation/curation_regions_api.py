@@ -27,16 +27,18 @@ from continuous_learning.ml.curation.regions import (
 from continuous_learning.ml.curation.selection import selected_ids
 from continuous_learning.projects.project_models import default_type
 from continuous_learning.web.api.deps import ImagesDep, TasksDep
-from continuous_learning.web.api.images.images_schemas import REMOVE_MAX
 from continuous_learning.web.api.projects.projects_api import Strict
 
 router = APIRouter(prefix="/api")
 
 
 class RegionIn(Strict):
-    """Body of ``POST .../curation/regions``: what it holds (ids or a cluster), its outline and its look."""
+    """Body of ``POST .../curation/regions``: what it holds (ids or a cluster), its outline and its look.
 
-    ids: list[str] | None = Field(default=None, max_length=REMOVE_MAX)
+    A region keeps its images whole, so ``ids`` has no count limit of its own (the body limit holds it).
+    """
+
+    ids: list[str] | None = None
     cluster: int | None = Field(default=None, ge=0)
     task: int | None = Field(default=None, ge=1)
     name: str | None = None
@@ -52,7 +54,7 @@ class RegionPatch(Strict):
     name: str | None = None
     color: str | None = None
     shape: dict[str, Any] | None = None
-    ids: list[str] | None = Field(default=None, max_length=REMOVE_MAX)
+    ids: list[str] | None = None
     layout: str | None = None
     tag: str | None = None
 

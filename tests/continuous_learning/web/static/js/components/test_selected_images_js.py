@@ -11,11 +11,13 @@ def test_ids_go_to_the_server_in_pieces_the_api_takes_and_every_answer_is_gather
         const ids = Array.from({ length: 25_000 }, (_, at) => `i${at}`);
         const sizes = [];
         const done = await mod.sendInPieces(ids, async (piece) => { sizes.push(piece.length); return piece.slice(0, 1); });
-        return { sizes, done, none: await mod.sendInPieces([], async (piece) => piece) };
+        const answers = await mod.answersInPieces(ids, async (piece) => ({ size: piece.length }));
+        return { sizes, done, answers, none: await mod.sendInPieces([], async (piece) => piece) };
         """,
     )
     assert shown["sizes"] == [10_000, 10_000, 5_000]
     assert shown["done"] == ["i0", "i10000", "i20000"]
+    assert shown["answers"] == [{"size": 10_000}, {"size": 10_000}, {"size": 5_000}]
     assert shown["none"] == []
 
 

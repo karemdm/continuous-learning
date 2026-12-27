@@ -41,7 +41,8 @@ def test_the_selection_gives_a_page_and_what_it_holds_with_the_references_blind(
     data = client.post(url, json={"ids": ids[:4], "limit": 2}).json()
     assert data["total"] == 4 and len(data["items"]) == 2 and set(data["ids"]) == set(ids[:4])
     summary = data["summary"]
-    assert (summary["taught"], summary["measure"], summary["unlabeled"], summary["classes"]) == (2, 1, 1, 1)
+    assert (summary["taught"], summary["measure"], summary["unlabeled"]) == (2, 1, 1)
+    assert summary["classes"] == ["c001"]
     assert data["items"][0]["image_state"] == "active"
     assert client.post(url, json={"ids": ids, "cluster": 0}).status_code == 422
     assert client.post(url, json={}).status_code == 422

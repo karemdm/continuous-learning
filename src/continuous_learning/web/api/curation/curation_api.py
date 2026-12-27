@@ -46,7 +46,7 @@ from continuous_learning.web.api.deps import (
     SchedulerDep,
     TasksDep,
 )
-from continuous_learning.web.api.images.images_schemas import IDS_QUERY_MAX, REMOVE_MAX
+from continuous_learning.web.api.images.images_schemas import IDS_QUERY_MAX
 from continuous_learning.web.api.images.images_views import parse_ids
 from continuous_learning.web.api.projects.projects_api import Strict
 from continuous_learning.web.api.system.jobs_api import JobOut, job_out
@@ -162,7 +162,7 @@ class MapOut(BaseModel):
 class CurationHealthOut(BaseModel):
     """Answer of ``GET .../curation/health``: the images that are unusable or odd, by issue and by tile.
 
-    ``ids`` and ``ids_complete`` come only when asked for, with a tile.
+    ``ids`` comes only when asked for, with a tile.
     """
 
     ready: bool
@@ -175,7 +175,6 @@ class CurationHealthOut(BaseModel):
     rows: list[dict[str, Any]]
     rows_total: int
     ids: list[str] | None = None
-    ids_complete: bool | None = None
 
 
 class FindingsOut(BaseModel):
@@ -388,19 +387,19 @@ def curation_health(
         tile: the tile whose rows to list, a page at a time.
         offset: the first row of the page.
         limit: the rows of the page.
-        ids: also give the ids of every row of the tile (what the action routes accept at most).
+        ids: also give the ids of every row of the tile.
 
     Returns:
         ``ready``, ``measured``, ``total``, the ``thresholds``, and in the scope ``counts`` by issue,
-        ``tiles``, the page ``rows`` of ``tile`` and ``rows_total``; with ``ids`` and a ``tile``, ``ids`` and
-        ``ids_complete`` (false when the tile holds more than the action routes accept); see
-        ``ml/curation/health_report.py``. 404 ``project_not_found`` or ``task_not_found``.
+        ``tiles``, the page ``rows`` of ``tile`` and ``rows_total``; with ``ids`` and a ``tile``, ``ids``
+        (every row of the tile); see ``ml/curation/health_report.py``. 404 ``project_not_found`` or
+        ``task_not_found``.
     """
     if task is not None:
         tasks.get(project_id, task)
     limits = Thresholds(min_side, max_aspect, min_contrast, dark, bright, min_sharpness)
     found = build_health(
-        images, tasks, project_id, limits, task, (tile, offset, limit), REMOVE_MAX if ids and tile else None
+        images, tasks, project_id, limits, task, (tile, offset, limit), ids and tile is not None
     )
     return CurationHealthOut.model_validate(found)
 

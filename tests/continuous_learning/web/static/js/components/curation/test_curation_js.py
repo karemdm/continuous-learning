@@ -155,8 +155,8 @@ def test_the_selection_line_names_only_the_parts_above_zero_each_with_its_plural
         f"globalThis.fetch = async () => ({{ ok: true, status: 200, json: async () => ({json.dumps(words)}) }});\n"
         f"await (await import({I18N_URL})).setLanguage('pt', false);\n"
         + """
-        const none = { count: 2, taught: 0, measure: 1, unlabeled: 1, classes: 0 };
-        const some = { count: 3, taught: 2, measure: 1, unlabeled: 0, classes: 1 };
+        const none = { count: 2, taught: 0, measure: 1, unlabeled: 1, classes: [] };
+        const some = { count: 3, taught: 2, measure: 1, unlabeled: 0, classes: ["c1"] };
         return [mod.selectedText(none), mod.selectedText(some)];
         """,
     )

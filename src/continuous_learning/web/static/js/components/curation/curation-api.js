@@ -1,11 +1,15 @@
 /**
  * The calls of Curation to the server (`/api/projects/{id}/curation/...`), one function each, so the screens never
- * build a path. Every call is quiet: the screen shows its own message when a part cannot be read.
+ * build a path. Every call is quiet: the screen shows its own message when a part cannot be read. A call that
+ * takes a list of images sends it in the pieces the API takes and answers once for the whole list.
  * @module components/curation/curation-api
  */
 
 import { readSetting, writeSetting } from "../../shell/store.js";
 import { ApiError, api } from "../../shell/api.js";
+import { answersInPieces, sendInPieces } from "../selected-images.js";
+
+const SUMMARY_COUNTS = ["count", "taught", "measure", "unlabeled", "suggested"];
 
 /**
  * Read a part of Curation, or null when the server cannot say.
@@ -28,8 +32,7 @@ async function readPart(path) {
  * @param {number|null} task - the task of the scope, or null for all.
  * @param {string|null} [tile] - the tile whose rows to read, or null for none.
  * @param {number} [offset] - the first row of the page.
- * @param {boolean} [withIds] - also read the ids of every row of the tile (`ids`, and `ids_complete`: false when
- *   the tile holds more than the action routes accept).
+ * @param {boolean} [withIds] - also read the ids of every row of the tile (`ids`).
  * @returns {Promise<Object|null>} the answer, or null when it cannot be read.
  */
 export function readHealth(projectId, limits, task, tile = null, offset = 0, withIds = false) {
@@ -185,15 +188,34 @@ export function startHealth(projectId) {
 }
 
 /**
+ * Join the summaries of the pieces of a selection into the summary of the whole selection.
+ * @param {Object[]} summaries - the summary of each piece.
+ * @returns {Object} the summary: the counts added up, the classes and the images per task of every piece.
+ */
+function joinSummaries(summaries) {
+  const joined = { ...Object.fromEntries(SUMMARY_COUNTS.map((key) => [key, 0])), classes: [], tasks: {} };
+  for (const summary of summaries) {
+    SUMMARY_COUNTS.forEach((key) => { joined[key] += summary[key]; });
+    joined.classes.push(...summary.classes);
+    Object.entries(summary.tasks).forEach(([task, count]) => { joined.tasks[task] = (joined.tasks[task] ?? 0) + count; });
+  }
+  joined.classes = [...new Set(joined.classes)];
+  return joined;
+}
+
+/**
  * Read what a list of images holds (the summary of a selection) without loading its images.
  * @param {string} projectId - the project.
  * @param {string} type - the annotation type.
  * @param {string[]} ids - the images.
  * @param {number|null} task - the task of the scope (the images of other tasks are left out), or null for all.
- * @returns {Promise<Object>} the answer: `summary` and the ids that are still active and in the scope.
+ * @returns {Promise<{summary: Object, ids: string[]}>} the summary and the ids that are still active and in the
+ *   scope.
  */
-export function readSelection(projectId, type, ids, task) {
-  return api(`/api/projects/${projectId}/curation/selection`, { method: "POST", body: { ids, type, task, limit: 1 }, quiet: true });
+export async function readSelection(projectId, type, ids, task) {
+  const path = `/api/projects/${projectId}/curation/selection`;
+  const answers = await answersInPieces(ids, (piece) => api(path, { method: "POST", body: { ids: piece, type, task, limit: 1 }, quiet: true }));
+  return { summary: joinSummaries(answers.map((answer) => answer.summary)), ids: answers.flatMap((answer) => answer.ids) };
 }
 
 /**
@@ -203,8 +225,9 @@ export function readSelection(projectId, type, ids, task) {
  * @param {string} reason - `duplicate`, `blurry`, `unusable`, `off_topic` or `other`.
  * @returns {Promise<{ids: string[]}>} the images excluded now.
  */
-export function excludeImages(projectId, ids, reason) {
-  return api(`/api/projects/${projectId}/images/exclude`, { method: "POST", body: { ids, reason }, quiet: true });
+export async function excludeImages(projectId, ids, reason) {
+  const path = `/api/projects/${projectId}/images/exclude`;
+  return { ids: await sendInPieces(ids, async (piece) => (await api(path, { method: "POST", body: { ids: piece, reason }, quiet: true })).ids) };
 }
 
 /**
@@ -214,9 +237,12 @@ export function excludeImages(projectId, ids, reason) {
  * @param {number|null} [task] - with no ids, the task whose excluded images come back (null: every task).
  * @returns {Promise<{ids: string[]}>} the images that are active again.
  */
-export function restoreImages(projectId, ids, task = null) {
-  const body = ids !== null ? { ids } : task === null ? {} : { task };
-  return api(`/api/projects/${projectId}/images/restore`, { method: "POST", body, quiet: true });
+export async function restoreImages(projectId, ids, task = null) {
+  const path = `/api/projects/${projectId}/images/restore`;
+  if (ids === null) {
+    return api(path, { method: "POST", body: task === null ? {} : { task }, quiet: true });
+  }
+  return { ids: await sendInPieces(ids, async (piece) => (await api(path, { method: "POST", body: { ids: piece }, quiet: true })).ids) };
 }
 
 /**
@@ -224,10 +250,13 @@ export function restoreImages(projectId, ids, task = null) {
  * @param {string} projectId - the project.
  * @param {string} type - the annotation type.
  * @param {string[]} ids - the images.
- * @returns {Promise<{queued: number, skipped: string[]}>} how many were queued and the ids that had no suggestion.
+ * @returns {Promise<{queued: number, skipped: string[]}>} how many images the queue holds now and the ids that had no
+ *   suggestion.
  */
-export function sendToReview(projectId, type, ids) {
-  return api(`/api/projects/${projectId}/curation/review`, { method: "POST", body: { ids, type }, quiet: true });
+export async function sendToReview(projectId, type, ids) {
+  const path = `/api/projects/${projectId}/curation/review`;
+  const answers = await answersInPieces(ids, (piece) => api(path, { method: "POST", body: { ids: piece, type }, quiet: true }));
+  return { queued: answers.at(-1).queued, skipped: answers.flatMap((answer) => answer.skipped) };
 }
 
 /**
@@ -237,10 +266,16 @@ export function sendToReview(projectId, type, ids) {
  * @param {string[]} ids - the images.
  * @param {string} role - `teach` or `measure`.
  * @param {boolean} confirm - false only asks, true makes the change.
- * @returns {Promise<Object>} the answer of `curation/role`.
+ * @returns {Promise<Object>} the answer of `curation/role` for every image: `changes` and `leaving_measure` added
+ *   up, the `versions` and the `failed` images of every piece.
  */
-export function switchRole(projectId, type, ids, role, confirm) {
-  return api(`/api/projects/${projectId}/curation/role`, { method: "POST", body: { ids, type, role, confirm }, quiet: true });
+export async function switchRole(projectId, type, ids, role, confirm) {
+  const path = `/api/projects/${projectId}/curation/role`;
+  const answers = await answersInPieces(ids, (piece) => api(path, { method: "POST", body: { ids: piece, type, role, confirm }, quiet: true }));
+  const joined = { ...answers[0], versions: [...new Set(answers.flatMap((answer) => answer.versions))] };
+  joined.changes = answers.reduce((sum, answer) => sum + answer.changes, 0);
+  joined.leaving_measure = answers.reduce((sum, answer) => sum + answer.leaving_measure, 0);
+  return confirm ? { ...joined, failed: answers.flatMap((answer) => answer.failed ?? []) } : joined;
 }
 
 /**

@@ -1,3 +1,4 @@
+# ruff: noqa: E501 (lines of JavaScript)
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node
 
@@ -104,6 +105,7 @@ def test_the_actions_post_their_ids_to_the_right_paths():
     shown = dom_run(
         MODULE,
         PAGE
+        + PIECES
         + """
         await mod.startHealth("p1");
         await mod.readSelection("p1", "detection", ["a", "b"], 2);
@@ -165,3 +167,77 @@ def test_the_number_of_picks_asked_for_is_kept_per_project_and_type():
         """,
     )
     assert shown == {"before": None, "after": 30, "other": None}
+
+
+PIECES = """
+const sent = [];
+globalThis.fetch = async (url, init = {}) => {
+  const sentBody = init.body ? JSON.parse(init.body) : null;
+  requests.push({ url: String(url), method: init.method ?? "GET", body: sentBody });
+  const body = { ids: [], ...sentBody };
+  const path = String(url).split("/").slice(4).join("/");
+  sent.push([path, body.ids.length, body.confirm]);
+  const first = body.ids[0];
+  const answers = {
+    "curation/selection": { ids: body.ids, summary: { count: body.ids.length, taught: 1, measure: 0, unlabeled: 0,
+      suggested: 2, classes: ["c1", first === "i0" ? "c2" : "c1"], tasks: { 1: body.ids.length } } },
+    "images/exclude": { ids: body.ids.slice(0, 1) },
+    "images/restore": { ids: body.ids.slice(0, 1) },
+    "curation/review": { queued: sent.length, skipped: [first] },
+    "curation/role": { applied: body.confirm, role: body.role, changes: 3, versions: [1, 2], leaving_measure: 1,
+      ...(body.confirm ? { failed: [{ id: first, reason: "gone" }] } : {}) },
+  };
+  return { ok: true, status: 200, json: async () => answers[path] ?? {}, headers: new Headers() };
+};
+const ids = Array.from({ length: 10_001 }, (_, at) => `i${at}`);
+"""
+
+
+@needs_node
+def test_a_list_of_images_goes_in_pieces_and_comes_back_as_one_answer():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + PIECES
+        + """
+        const selection = await mod.readSelection("p1", "classification", ids, null);
+        return {
+          selection: { ...selection, ids: selection.ids.length },
+          excluded: await mod.excludeImages("p1", ids, "other"),
+          restored: await mod.restoreImages("p1", ids),
+          review: await mod.sendToReview("p1", "classification", ids),
+          asked: await mod.switchRole("p1", "classification", ids, "measure", false),
+          made: await mod.switchRole("p1", "classification", ids, "measure", true),
+          sent,
+        };
+        """,
+    )
+    assert shown["selection"] == {
+        "summary": {
+            "count": 10_001,
+            "taught": 2,
+            "measure": 0,
+            "unlabeled": 0,
+            "suggested": 4,
+            "classes": ["c1", "c2"],
+            "tasks": {"1": 10_001},
+        },
+        "ids": 10_001,
+    }
+    assert shown["excluded"] == {"ids": ["i0", "i10000"]} and shown["restored"] == {"ids": ["i0", "i10000"]}
+    assert shown["review"] == {
+        "queued": 8,
+        "skipped": ["i0", "i10000"],
+    }  # the size of the queue after the last
+    assert shown["asked"] == {
+        "applied": False,
+        "role": "measure",
+        "changes": 6,
+        "versions": [1, 2],
+        "leaving_measure": 2,
+    }
+    assert shown["made"]["changes"] == 6 and shown["made"]["failed"] == [
+        {"id": "i0", "reason": "gone"},
+        {"id": "i10000", "reason": "gone"},
+    ]
+    assert {size for _, size, _ in shown["sent"]} == {10_000, 1}  # never more than the API takes in one call
