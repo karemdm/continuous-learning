@@ -15,6 +15,7 @@ from continuous_learning.labeling.classes.review import (
     is_held_back,
     is_pending,
     rejected_classes,
+    rejects_none,
     review_counts,
     review_rank,
     shown_level_counts,
@@ -155,14 +156,17 @@ def test_every_class_rejected_gives_dont_know_with_no_class():
     assert apply_rejections(old, ("c001",))["class"] is None
 
 
-def test_the_rejected_classes_drop_the_label_boxes_and_repeats_and_keep_the_newest():
+def test_the_rejected_classes_drop_the_label_boxes_none_of_these_and_repeats_and_keep_the_newest():
+    none = {"kind": "class", "class": "c003", "classes": []}  # a rejected "none of these" rejects no class
     items = [
         {"class": "c001"},
         {"class": "c002"},
         {"class": "c001"},
         {"kind": "box", "class": "c004"},
+        none,
         {"x": 1},
     ]
+    assert rejects_none(none) and not rejects_none({"class": "c003", "classes": [{"class": "c003"}]})
     assert rejected_classes(items) == ("c002", "c001")
     assert rejected_classes(items, label_class="c001") == ("c002",)
     many = [{"class": f"c{number:03d}"} for number in range(REJECTED_MAX + 3)]

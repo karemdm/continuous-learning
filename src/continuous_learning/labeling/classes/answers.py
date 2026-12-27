@@ -40,6 +40,7 @@ from continuous_learning.labeling.classes.review import (
     UNDO,
     ReviewOp,
     apply_rejections,
+    rejects_none,
 )
 from continuous_learning.labeling.shapes.answers import ShapeAnswers
 from continuous_learning.labeling.shapes.mask_review import (
@@ -280,6 +281,7 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
             touched = False
             for item in current.rejected_suggestions:
                 same = item.get("class") == class_id and item.get("kind", SUGGESTION_KIND) in kinds
+                same = same and not rejects_none(item)  # a rejected "none of these" rejects no class
                 if same and restore and item.get("forgotten_at") is not None:
                     item = {key: value for key, value in item.items() if key != "forgotten_at"}
                     touched = True
@@ -378,6 +380,7 @@ def _rejected(
     Without ``class_id`` the whole suggestion goes to ``rejected_suggestions`` and the image is to label
     again; with several classes per image every class of the suggested set is rejected, one rejection each
     (``TOGETHER`` says how many), so the next learning offers none of them and Info forgets them one by one.
+    A suggested "none of these" (an empty set) rejects no class (``review.rejects_none``).
     With ``class_id`` (several classes per image) only that class of the suggested set is rejected: the
     suggestion stays, without the class (``review.apply_rejections``). Each rejection keeps the suggestion as
     it was (its class under ``SUGGESTED``), so Undo gives it back whole.
