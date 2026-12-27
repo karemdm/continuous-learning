@@ -151,7 +151,13 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
             return changed
 
     def undo_review(
-        self, project_id: str, image_id: str, rev: int, *, annotation_type: str = CLASSIFICATION
+        self,
+        project_id: str,
+        image_id: str,
+        rev: int,
+        *,
+        annotation_type: str = CLASSIFICATION,
+        answer: str | None = None,
     ) -> LabelRecord:
         """Take back the last review write of an image: it is pending review again.
 
@@ -165,6 +171,9 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
             image_id: the image id.
             rev: the revision of the label in the annotation type that the client saw.
             annotation_type: the annotation type; its label is the class of the whole image, boxes or masks.
+            answer: for a class of the whole image, the answer to take back (``accept``, ``correct`` or
+                ``reject``) when the client knows it: an answer stays undoable after the writes made on the
+                image after it were undone (each one is a write of its own). None takes back the last write.
 
         Returns:
             The label as written, with the next revision.
@@ -175,7 +184,8 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
             TypeNotAvailable: if the label of the annotation type is neither a class, boxes nor masks.
             ImageNotFound: if the project does not list the image.
             LabelConflict: if ``rev`` is not the current revision.
-            NothingToUndo: if the last write of the image is not a review.
+            NothingToUndo: if the last write of the image (or ``answer``) is not a review the label can take
+                back.
             DamagedFile: if the label file cannot be read.
             WriteFailed: if the file stays locked by another program.
             DiskFull: if the disk has no space left.
@@ -189,7 +199,7 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
             ensure_image_class_type(annotation_type)
             self._ensure_image(project_id, image_id)
             stored, current = self._checked(project_id, image_id, annotation_type, rev)
-            via = (current.updated or {}).get("via")
+            via = (current.updated or {}).get("via") if answer is None else answer
             item = current.class_label
             stamp = utc_now()
             updated: JsonObject = stamp_of(HUMAN, stamp, UNDO)
@@ -204,7 +214,7 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
                     history=with_removed(current, (), HUMAN, UNDO, stamp),
                     none_answer=None,
                 )
-            elif via == REJECT and current.rejected_suggestions:
+            elif via == REJECT and current.rejected_suggestions and item is None and not current.complete:
                 back = dict(current.rejected_suggestions[-1])
                 back.pop("rejected_at", None)
                 count = int(back.pop(TOGETHER, 1))  # a whole multi-label suggestion: one rejection per class

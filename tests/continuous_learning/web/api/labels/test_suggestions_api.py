@@ -247,6 +247,11 @@ def test_an_answer_to_a_suggestion_a_new_version_replaced_is_refused_and_writes_
     assert undone.status_code == 200 and undone.json()["class_id"] is None
     plain = review(client, project, ids[10], 0, "reject")  # an older client sends no run: not checked
     assert plain.status_code == 200
+    other = f"/api/projects/{project}/{TYPE}/suggestions/{ids[10]}/undo"
+    assert client.post(other, json={"rev": 1, "answer": "keep"}).status_code == 422
+    wrong = client.post(other, json={"rev": 1, "answer": "accept"})  # the answer named was not given
+    assert wrong.status_code == 409 and wrong.json()["code"] == "nothing_to_undo"
+    assert client.post(other, json={"rev": 1, "answer": "reject"}).json()["suggestions"][0]["class"]
     assert client.post(f"{url}/accept", json={"rev": 2, "run": second["id"]}).status_code == 200
     assert review(client, project, ids[11], 0, "accept", run="").status_code == 422
 

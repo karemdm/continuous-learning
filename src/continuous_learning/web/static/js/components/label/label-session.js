@@ -327,16 +327,19 @@ async function answerSuggestion(state, imageId, action, classId, run) {
 }
 
 /**
- * Take back the answer to a suggestion: the image is pending review again.
+ * Take back the answer to a suggestion: the image is pending review again. The answer is named, so it is taken back
+ * even when later changes of the image were undone before it (each of them is a write of its own).
  * @param {SessionState} state - the session.
  * @param {string} imageId - the image id.
+ * @param {"accept"|"correct"|"reject"} action - the answer to take back.
  * @returns {Promise<Object>} the outcome, as `answerSuggestion`.
  */
-async function undoAnswer(state, imageId) {
+async function undoAnswer(state, imageId, action) {
   const { base, known } = state;
   try {
     const before = known.get(imageId) ?? (await loadLabel(state, imageId));
-    const label = fromApi(await api(`${base}/suggestions/${imageId}/undo`, { method: "POST", body: { rev: before.rev }, quiet: true }));
+    const body = { rev: before.rev, answer: action };
+    const label = fromApi(await api(`${base}/suggestions/${imageId}/undo`, { method: "POST", body, quiet: true }));
     known.set(imageId, label);
     return { status: "ok", label, before: before.classId };
   } catch (error) {
@@ -405,7 +408,7 @@ async function undoLast(state) {
     }
     return { ...back, imageId: last.imageId, classes: last.setBefore };
   }
-  const outcome = last.review ? await undoAnswer(state, last.imageId) : await writeLabel(state, last.imageId, last.before, false);
+  const outcome = last.review ? await undoAnswer(state, last.imageId, last.action) : await writeLabel(state, last.imageId, last.before, false);
   if (outcome.status === "ok") {
     state.redoStack.push(last);
   }
