@@ -2114,7 +2114,7 @@
   "ui.models.card.validation_note_epoch": "{n} {n:image|images}, best at epoch {epoch}.",
   "ui.models.card.own_examples": "Examples answered right by the others",
   "ui.models.measure.n": "n {n}",
-  "ui.models.measure.interval": "95% interval {low}–{high}",
+  "ui.models.measure.interval": "95% interval {low}\u2060–\u2060{high}",
   "ui.models.measure.none": "Not measured: there were no images kept to measure.",
   "ui.models.measure.not_enough": "Not enough data to measure: {n} {n:image|images} kept to measure, and each class needs at least {floor}.",
   "ui.models.measure.box_n": "{images} {images:image|images}, {boxes} {boxes:box|boxes}",
