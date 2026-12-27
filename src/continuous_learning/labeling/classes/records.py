@@ -206,6 +206,9 @@ class LabelRecord:
             marked an image with no class as "none of these" (several classes per image).
         absent: class ids a person marked "not here" on the image (annotation types of boxes).
         history: the classes the image had before, oldest first, each with who replaced it and when.
+        none_answer: how a "none of these" answered the suggestion of the image, as a class keeps it:
+            ``{source, from}`` (``confirmed``, ``corrected`` or ``accepted_batch``, and the suggestion as
+            ``ClassLabel.origin``); None when it answered none. Kept only while the image is "none of these".
     """
 
     image_id: str
@@ -220,6 +223,7 @@ class LabelRecord:
     complete: bool = False
     absent: tuple[str, ...] = ()
     history: tuple[JsonObject, ...] = ()
+    none_answer: JsonObject | None = None
 
     @property
     def state(self) -> str:
@@ -318,8 +322,8 @@ class LabelRecord:
 
         Returns:
             ``rev``, ``state``, ``image_classes``, ``objects``, ``suggestions``, ``rejected_suggestions`` and,
-            when there are, ``updated`` (after the first change), ``reference``, ``complete``, ``absent`` and
-            ``history``.
+            when there are, ``updated`` (after the first change), ``reference``, ``complete``, ``absent``,
+            ``history`` and ``none_answer`` (while the image is "none of these").
         """
         data: JsonObject = {
             "rev": self.rev,
@@ -339,6 +343,8 @@ class LabelRecord:
             data["absent"] = list(self.absent)
         if self.history:
             data["history"] = list(self.history)
+        if self.none_answer is not None and self.complete and not self.image_classes:
+            data["none_answer"] = dict(self.none_answer)
         return data
 
     def to_json(self) -> JsonObject:
@@ -368,6 +374,7 @@ class LabelRecord:
         """
         updated = data.get("updated")
         reference = data.get("reference")
+        none_answer = data.get("none_answer")
         record = cls(
             image_id=image_id,
             rev=int(data["rev"]),
@@ -381,6 +388,7 @@ class LabelRecord:
             complete=bool(data.get("complete", False)),
             absent=tuple(str(item) for item in data.get("absent", [])),
             history=tuple(dict(item) for item in data.get("history", [])),
+            none_answer=None if none_answer is None else dict(none_answer),
         )
         if any(item.source not in LABEL_SOURCES for item in record.image_classes):
             raise ValueError("a label has a source that cannot be a label")

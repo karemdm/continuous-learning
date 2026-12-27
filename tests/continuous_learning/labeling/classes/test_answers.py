@@ -110,8 +110,12 @@ def test_accepting_a_suggested_none_of_these_labels_the_image_with_no_class_and_
     labels.suggest_many(pid, [(first, {**guess("c001"), "classes": []})])
     accepted = labels.review(pid, first, 0, [ReviewOp("s1", "accept")])
     assert (accepted.image_classes, accepted.complete, accepted.state) == ((), True, "labeled")
+    origin = {"model": 1, "run": "j0001", "level": "likely", "class": "c001"}
+    assert accepted.none_answer == {"source": CONFIRMED, "from": origin}
+    assert labels.reviewed_origins(pid, "classification") == [(CONFIRMED, origin)]
     undone = labels.undo_review(pid, first, accepted.rev)
     assert (undone.image_classes, undone.complete, undone.state) == ((), False, "unlabeled")
+    assert (undone.none_answer, labels.reviewed_origins(pid, "classification")) == (None, [])
 
 
 def test_rejecting_a_suggested_none_of_these_rejects_no_class_and_undo_gives_it_back(

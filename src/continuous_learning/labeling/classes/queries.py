@@ -687,7 +687,8 @@ class LabelQueries(BoxLabels):
         """Give the origin of every label a person made from a suggestion, one by one (the review of a round).
 
         Only the index is scanned; a label file is read only for the images whose label is ``confirmed`` or
-        ``corrected`` (an ``accepted_batch`` label is not a one-by-one answer and is left out).
+        ``corrected``, or "none of these", which keeps its answer in ``none_answer`` (an ``accepted_batch``
+        label is not a one-by-one answer and is left out).
 
         Args:
             project_id: the project id.
@@ -705,13 +706,20 @@ class LabelQueries(BoxLabels):
         """
         entries = self._active_entries(project_id, annotation_type)
         ensure_image_class_type(annotation_type)
-        ids = [image_id for image_id, entry in entries.items() if entry.source in (CONFIRMED, CORRECTED)]
+        reviewed = (CONFIRMED, CORRECTED)
+        ids = [
+            image_id
+            for image_id, entry in entries.items()
+            if entry.source in reviewed or (entry.complete and entry.class_id is None)
+        ]
         found: list[tuple[str, JsonObject]] = []
         for image_id in ids:
             record = self._peek(project_id, image_id, annotation_type)
             item = record.class_label if record is not None else None
             if item is not None and item.origin is not None:
                 found.append((item.source, item.origin))
+            elif record is not None and record.none_answer and record.none_answer.get("source") in reviewed:
+                found.append((str(record.none_answer["source"]), dict(record.none_answer["from"])))
         return found
 
     def evaluation_stamps(self, project_id: str, annotation_type: str) -> dict[str, tuple[int, int]]:
