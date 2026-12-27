@@ -70,4 +70,9 @@ def test_every_tab_of_the_app_settings_but_general_is_named_in_the_breadcrumb():
     )
     app = ["ui.nav.app_settings", None]
     linked = ["ui.nav.app_settings", "#/settings"]
-    assert crumbs == [[app], [app], [linked, ["ui.settings.section.storage", None]], [linked, ["ui.trash.title", None]]]
+    assert crumbs == [
+        [app],
+        [app],
+        [linked, ["ui.settings.section.storage", None]],
+        [linked, ["ui.trash.title", None]],
+    ]
