@@ -500,3 +500,23 @@ def test_the_panel_of_models_uses_the_versions_the_page_read_instead_of_reading_
         """,
     )
     assert shown == [0, 0, 1]
+
+
+@needs_node
+def test_learn_button_says_loading_until_the_versions_are_read():
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        await english();
+        routes["/models"] = [200, { models: [card(1)], current: null, state: state() }];
+        const made = mod.createLearnPanel({ projectId: "p1", type: "classification", signal: new AbortController().signal });
+        document.body.append(made.button, made.card);
+        const button = made.button.querySelector(".learn-button");
+        const before = [label(button), button.disabled];
+        await settle();
+        return [before, label(button)];
+        """,
+    )
+    assert shown[0] == ["Loading…", True]
+    assert shown[1] == "Learn again"
