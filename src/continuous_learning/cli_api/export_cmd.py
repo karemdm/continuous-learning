@@ -6,7 +6,12 @@ from pathlib import Path
 
 from continuous_learning.cli_api.jobs import job_text, wait_for_job
 from continuous_learning.cli_api.results_cmd import export_results, results_text
-from continuous_learning.cli_api.runner import add_no_wait_option, project_options, run_command
+from continuous_learning.cli_api.runner import (
+    add_no_wait_option,
+    id_segment,
+    project_options,
+    run_command,
+)
 from continuous_learning.cli_api.transport import Transport
 from continuous_learning.data.export.held_back import LEFT_OUT_KEY
 
@@ -110,12 +115,15 @@ def export_project(transport: Transport, args: argparse.Namespace) -> object:
         return export_results(transport, args)
     if args.model is not None:
         kind = args.type or first_type(transport, args.project)
-        route = f"/api/projects/{args.project}/types/{kind}/models/{args.model}/export"
+        base = f"/api/projects/{id_segment(args.project)}/types/{id_segment(kind)}"
+        route = f"{base}/models/{args.model}/export"
         job = transport.call("POST", route, {"folder": folder})
     elif args.training_set:
-        job = transport.call("POST", f"/api/projects/{args.project}/export/training-set", training_body(args))
+        job = transport.call(
+            "POST", f"/api/projects/{id_segment(args.project)}/export/training-set", training_body(args)
+        )
     else:
-        job = transport.call("POST", f"/api/projects/{args.project}/export", dataset_body(args))
+        job = transport.call("POST", f"/api/projects/{id_segment(args.project)}/export", dataset_body(args))
     return job if args.no_wait else wait_for_job(transport, job)
 
 
@@ -129,7 +137,7 @@ def first_type(transport: Transport, project_id: str) -> str:
     Returns:
         The id of the type.
     """
-    project = transport.call("GET", f"/api/projects/{project_id}")
+    project = transport.call("GET", f"/api/projects/{id_segment(project_id)}")
     assert isinstance(project, dict)
     return str(project["types"][0])
 

@@ -7,6 +7,7 @@ from continuous_learning.cli_api.jobs import job_text, wait_for_job
 from continuous_learning.cli_api.runner import (
     add_no_wait_option,
     common_options,
+    id_segment,
     project_options,
     run_command,
 )
@@ -72,7 +73,7 @@ def start_archive(transport: Transport, args: argparse.Namespace) -> object:
             "weights": args.weights,
             "confirmed": args.confirm,
         }
-        job = transport.call("POST", f"/api/projects/{args.project}/archive", body)
+        job = transport.call("POST", f"/api/projects/{id_segment(args.project)}/archive", body)
     else:
         job = transport.call("POST", "/api/archives/import", {"path": str(args.file.resolve())})
     return job if args.no_wait else wait_for_job(transport, job)

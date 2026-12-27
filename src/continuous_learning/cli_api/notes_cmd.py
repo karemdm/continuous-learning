@@ -9,6 +9,7 @@ from continuous_learning.cli_api.runner import (
     add_type_option,
     columns_text,
     common_options,
+    id_segment,
     project_options,
     run_command,
 )
@@ -59,7 +60,10 @@ def list_notes(transport: Transport, args: argparse.Namespace) -> object:
         query["task"] = args.task
     if args.job is not None:
         query["job"] = args.job
-    return transport.call("GET", f"/api/projects/{args.project}/types/{args.type}/notes?{urlencode(query)}")
+    return transport.call(
+        "GET",
+        f"/api/projects/{id_segment(args.project)}/types/{id_segment(args.type)}/notes?{urlencode(query)}",
+    )
 
 
 def note_cells(note: dict[str, Any]) -> tuple[str, ...]:

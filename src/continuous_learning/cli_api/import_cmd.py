@@ -9,6 +9,7 @@ from continuous_learning.cli_api.jobs import imported_nothing, job_text, wait_fo
 from continuous_learning.cli_api.runner import (
     add_no_wait_option,
     common_options,
+    id_segment,
     project_options,
     run_command,
 )
@@ -196,7 +197,7 @@ def start_import(transport: Transport, args: argparse.Namespace) -> object:
         FolderHasNoImage: if the import of a folder (``images``, ``labeled``) ended with nothing to report (no
             image, no duplicate, no refused or ignored file).
     """
-    base = f"/api/projects/{args.project}"
+    base = f"/api/projects/{id_segment(args.project)}"
     body = body_of(args)
     route = KINDS[args.kind]
     if args.kind != "images":
