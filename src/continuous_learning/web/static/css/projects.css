@@ -491,9 +491,9 @@ th[aria-sort="ascending"] .th-sort, th[aria-sort="descending"] .th-sort { color:
 
 /* ---------- Overview: the card "Labels" (a person's labels and the model suggestions, never added together) ---------- */
 
-.labels-card { max-inline-size: 40rem; padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.labels-card { padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
 /* one grid for every row (subgrid): the counts and the links of all the rows line up */
-.labels-list { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto auto; gap: var(--space-1_5) var(--space-2); margin: 0 0 var(--space-2); }
+.labels-list { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto auto; gap: var(--space-1_5) var(--space-2); margin: 0 0 var(--space-2); max-inline-size: 40rem; }
 .labels-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
 .labels-row dd, .labels-sub dd { margin: 0; }
 .labels-name { display: contents; font-weight: var(--weight-medium); }
