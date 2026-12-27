@@ -113,8 +113,9 @@ def test_a_task_with_nothing_to_label_keeps_a_hidden_label_so_its_menu_lines_up(
     )
     assert shown["kinds"] == ["btn btn-ghost btn-sm", "btn btn-secondary btn-sm is-placeholder", "menu"]
     assert shown["hidden"] == "true" and shown["buttons"] == 0  # nothing to click, nothing read aloud
-    assert ".tasks-table .col-actions .is-placeholder { visibility: hidden; }" in read_static("css", "data.css")
-    assert ".progress-kept:only-child { font-size: inherit; color: inherit; }" in read_static("css", "data.css")
+    css = read_static("css", "data.css")
+    assert ".tasks-table .col-actions .is-placeholder { visibility: hidden; }" in css
+    assert ".progress-kept:only-child { font-size: inherit; color: inherit; }" in css
 
 
 @needs_node

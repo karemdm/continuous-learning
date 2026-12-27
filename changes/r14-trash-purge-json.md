@@ -1,0 +1,1 @@
+- `trash purge <id> --json` prints the deleted copy instead of `null`.
