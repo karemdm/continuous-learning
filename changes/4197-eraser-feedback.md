@@ -1,1 +1,0 @@
-- Segmentation in Label: the brush and the eraser work over the suggestions shown (a press there no longer selects the suggestion), and an eraser stroke that erases nothing says why: suggestions are fixed with Correct, or no mask was under the stroke.

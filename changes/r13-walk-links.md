@@ -1,1 +1,0 @@
-- Internal: a folder import no longer walks into a symbolic link or a junction to another folder, so a junction that points back to its own folder is not followed until the path is too long.

@@ -1,1 +1,0 @@
-- Map options no longer repeat under the clustering help that HDBSCAN and Ward need Install UMAP layout; their options already say it.

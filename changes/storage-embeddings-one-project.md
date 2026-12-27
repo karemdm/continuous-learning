@@ -1,1 +1,0 @@
-- App settings, Storage: when one project holds the whole embeddings cache, its line no longer repeats the total and Clear all.

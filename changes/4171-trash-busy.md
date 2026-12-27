@@ -1,1 +1,0 @@
-- Settings: the Trash page shows its list without waiting for the storage report, which counts every cache.

@@ -1,1 +1,0 @@
-- Label: in Suggestions to review, None of these, a class picked with several classes per image, and a class picked over a Don't know suggestion now say so with Undo, like Accept and Correct.

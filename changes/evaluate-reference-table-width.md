@@ -1,1 +1,0 @@
-- Evaluate: the table of the images kept to measure is as wide as the rest of the page.

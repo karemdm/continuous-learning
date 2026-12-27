@@ -1,1 +1,0 @@
-- Internal: one copy of the anomaly parts helpers of the web API tests.

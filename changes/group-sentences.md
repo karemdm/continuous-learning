@@ -1,1 +1,0 @@
-- Compare by group says a group changed when the difference of the two versions is clearly away from zero, as it is judged; Evaluate by group no longer compares a group of every measured image with a rest.

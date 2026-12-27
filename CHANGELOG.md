@@ -11,6 +11,58 @@ Until a release, each change is a fragment in [`changes/`](changes/README.md), o
 
 ## Unreleased
 
+## 0.5.12 - 2026-12-27
+
+- Label: in Suggestions to review, None of these, a class picked with several classes per image, and a class picked over a Don't know suggestion now say so with Undo, like Accept and Correct.
+- Segmentation in Label: the brush and the eraser work over the suggestions shown (a press there no longer selects the suggestion), and an eraser stroke that erases nothing says why: suggestions are fixed with Correct, or no mask was under the stroke.
+- Labels: a start without the saved label index reads the label files several at a time, much faster on a large project.
+- Ctrl+Z on Label goes back answer by answer on the same image: an answer to a suggestion is taken back even after the later changes of that image were undone.
+- The goal line of Label and Models > Train names the classes under the goal (the first three, then how many more) and links to Overview, where the goal is set.
+- The Curation selection line names only the parts above zero, each with its own plural, and the classes only when a taught image is selected.
+- The map colored by Copies names the images without a copy "No copies", not "No class".
+- Settings: the Trash page shows its list without waiting for the storage report, which counts every cache.
+- Map options no longer repeat under the clustering help that HDBSCAN and Ward need Install UMAP layout; their options already say it.
+- The terminal names a step alone until it counted something, instead of "0 of N".
+- The import of a project archive refuses a file name that ends with a dot or a space, and checks the image index, the image trash and the model cards whatever the case of their names.
+- Data: a fast scroll of a large grid no longer leaves tiles blank or slow to show; the thumbnails are asked for once the scroll stops.
+- CSV exports write a class name, tag or file name that starts with =, +, - or @ with a leading ' so a spreadsheet shows it as text; the CSV import removes that mark again.
+- The progress of `archive export` and of the Activity panel names the step of an export, as it does for an import.
+- The command line import now says how many boxes or shapes it refused (a polygon in a box import, a box in a shape import).
+- The command line box import can read YOLO-seg polygons as boxes (--polygons-as-boxes), as the import dialog can.
+- In Data, the selection bar no longer offers Use as examples when no image of the project is kept to measure.
+- Evaluate: when no image kept to measure gets a Likely answer, the sentence reads like the other Likely sentences, without a repeated Don't know count in brackets.
+- Evaluate: the table of the images kept to measure is as wide as the rest of the page.
+- A fine-tuned class version made while no version is current writes its suggestions, as every other family does, so Label shows the suggestions of the version it names.
+- Compare by group says a group changed when the difference of the two versions is clearly away from zero, as it is judged; Evaluate by group no longer compares a group of every measured image with a rest.
+- Label Info lists every class of an image that can have several, and says None of these instead of not labeled yet.
+- Label: while the list is read again (a segment, Back, a reload) the position says Loading until its image opens, never "No image in this list" for an instant
+- The report of an import of class folders now names the files it left out because they are not images.
+- Importing class folders laid out under train, val and test no longer takes those split folders as the classes: the class folders under them are suggested.
+- Curation: while the map job runs, Map options show the clustering asked for and say the map is being updated; an open panel follows the new map.
+- Export to ONNX is not offered for a version of several classes per image, whose export failed; asking for it says why.
+- Suggest on a current version of a project with several classes per image gives the new images a set of classes instead of failing.
+- An image labeled "None of these" over a suggestion leaves Suggestions to review and counts as labeled.
+- Overview: the Labels card is as wide as the other cards; its list keeps a readable width.
+- The import of a project archive refuses a file name that is a Windows device name (CON, NUL, COM1 and the like, with or without an extension).
+- `archive export` takes the folder as optional (the current folder by default) and refuses a `.zip` name with a clear message.
+- Label: None of these in Suggestions to review says "Labeled with none of the classes." instead of "Corrected to None of these."
+- The card of a cancelled or failed run no longer shows an empty measure tile.
+- Click-to-segment answers a click quickly while the next image is prepared: the decoder and the encoder share the threads of the processor instead of each taking all of them.
+- Label: in the sample of Accept the likely, Mark the others as right turns off once every card is marked.
+- App settings, Storage: when one project holds the whole embeddings cache, its line no longer repeats the total and Clear all.
+- The ML extras accept torch 2.16.
+- `versions` writes the Created date as the local date and minute, like `jobs list` and `trash list`.
+- Internal: one copy of the project helpers of the versions API tests.
+- Internal: one copy of the anomaly parts helpers of the web API tests.
+- Internal: the docstrings of the answers to class suggestions say they also take masks, and that a correction naming the suggested class is an accept.
+- Internal: the archive package text no longer says the reader comes later.
+- Internal: the tests of a fine-tuned version expect its suggestions in the live loop, the images kept to measure included, as for every other training.
+- Internal: the Label screens read the labels summary once per refresh, and an Undo no longer reads the counts twice.
+- Internal: the consent test of learn expects the consent only when torch and timm are both installed.
+- Internal: the first read of the labels for an export or a training set opens the label files on 8 threads.
+- Internal: a folder import no longer walks into a symbolic link or a junction to another folder, so a junction that points back to its own folder is not followed until the path is too long.
+- Internal: the SegGPT worker test reads the support folder name from the shared region module.
+
 ## 0.5.11 - 2026-12-27
 
 - Evaluate: the tiles of masks, anomaly and classification draw the interval bar the tiles of boxes draw.
