@@ -1,10 +1,13 @@
 # ruff: noqa: E501 (lines of JavaScript)
+import json
+
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node
 
 from continuous_learning.core.errors import texts
 
 MODULE = ("components", "curation", "curation.js")
+I18N_URL = json.dumps(STATIC_DIR.joinpath("js", "shell", "i18n.js").as_uri())
 
 SETUP = """
 window.addEventListener = () => {};
@@ -137,3 +140,27 @@ def test_coming_back_from_label_opens_the_tab_on_the_check_and_the_scope_it_was_
     )
     assert shown["fresh"] is False and shown["restored"] is True
     assert shown["kept"] is None  # the tab took it
+
+
+@needs_node
+def test_the_selection_line_names_only_the_parts_above_zero_each_with_its_plural():
+    # "2 selecionadas: 0 ensinam, 1 reservadas para medir, 1 sem rótulo; 0 classes entre as que ensinam"
+    words = {
+        key: text
+        for key, text in texts("pt").items()
+        if key.startswith(("ui.curation.selected_", "ui.curation.class_count"))
+    }
+    shown = dom_run(
+        MODULE,
+        f"globalThis.fetch = async () => ({{ ok: true, status: 200, json: async () => ({json.dumps(words)}) }});\n"
+        f"await (await import({I18N_URL})).setLanguage('pt', false);\n"
+        + """
+        const none = { count: 2, taught: 0, measure: 1, unlabeled: 1, classes: 0 };
+        const some = { count: 3, taught: 2, measure: 1, unlabeled: 0, classes: 1 };
+        return [mod.selectedText(none), mod.selectedText(some)];
+        """,
+    )
+    assert shown == [
+        "2 selecionadas: 1 reservada para medir, 1 sem rótulo",
+        "3 selecionadas: 2 ensinam, 1 reservada para medir; 1 classe entre as que ensinam",
+    ]
