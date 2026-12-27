@@ -2,10 +2,16 @@
 
 import argparse
 from typing import Any
-from urllib.parse import quote, urlencode
+from urllib.parse import urlencode
 
 from continuous_learning.cli_api.jobs import STATE_WORDS, job_text, kind_name, progress_line, wait_for_job
-from continuous_learning.cli_api.runner import columns_text, common_options, run_command
+from continuous_learning.cli_api.runner import (
+    columns_text,
+    common_options,
+    id_segment,
+    local_time,
+    run_command,
+)
 from continuous_learning.cli_api.transport import Transport
 from continuous_learning.core.errors import texts
 
@@ -114,7 +120,7 @@ def cancel_job(transport: Transport, args: argparse.Namespace) -> object:
         ``{"job": ...}``: the job after the request (wrapped, so a job cancelled on request is not a failure
         of the command).
     """
-    return {"job": transport.call("POST", f"/api/jobs/{quote(args.job, safe='')}/cancel")}
+    return {"job": transport.call("POST", f"/api/jobs/{id_segment(args.job)}/cancel")}
 
 
 def wait_job(transport: Transport, args: argparse.Namespace) -> object:
@@ -127,7 +133,7 @@ def wait_job(transport: Transport, args: argparse.Namespace) -> object:
     Returns:
         The job as it ended.
     """
-    return wait_for_job(transport, {"id": quote(args.job, safe="")})
+    return wait_for_job(transport, {"id": id_segment(args.job)})
 
 
 def clear_jobs(transport: Transport, args: argparse.Namespace) -> object:
@@ -155,7 +161,7 @@ def job_cells(job: dict[str, Any]) -> tuple[str, ...]:
     """
     state = STATE_WORDS.get(job["state"], job["state"])
     activity = progress_line(job) if job["state"] == "running" else kind_name(job["kind"], job.get("params"))
-    return job["id"], job.get("project") or "-", state, job["created"], activity
+    return job["id"], job.get("project") or "-", state, local_time(job["created"]), activity
 
 
 def list_text(result: object) -> str:

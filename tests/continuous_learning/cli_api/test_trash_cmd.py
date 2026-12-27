@@ -4,6 +4,7 @@ import pytest
 
 from continuous_learning.cli import build_parser, main
 from continuous_learning.cli_api import trash_cmd
+from continuous_learning.cli_api.runner import local_time
 from continuous_learning.cli_api.transport import ApiError
 from continuous_learning.cli_api.trash_cmd import (
     list_text,
@@ -69,7 +70,7 @@ def test_the_texts():
     item = {"id": COPY, "project_id": "p0002", "name": "Flowers", "deleted_at": "2026-12-15T10:00:00Z"}
     lines = list_text({"projects": [item]}).splitlines()
     assert lines[0].split() == ["ID", "Project", "Name", "Deleted"]
-    assert lines[1].split() == [COPY, "p0002", "Flowers", "2026-12-15T10:00:00Z"]
+    assert lines[1].split() == [COPY, "p0002", "Flowers", *local_time("2026-12-15T10:00:00Z").split()]
     assert list_text({"projects": []}) == "The trash is empty."
     assert restore_text({"id": "p0002", "name": "Flowers"}) == "Restored p0002  Flowers"
     assert purge_text(None) == "Deleted for good." and purge_text({"kind": "trash"}) == "Trash emptied."

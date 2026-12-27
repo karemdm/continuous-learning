@@ -15,6 +15,7 @@ from continuous_learning.cli_api.jobs_cmd import (
     list_text,
     wait_job,
 )
+from continuous_learning.cli_api.runner import local_time
 from continuous_learning.data.importing.jobs import IMPORT_IMAGES
 from continuous_learning.ml.core.train_run import TRAIN
 from continuous_learning.ml.curation.map_job import MAP_JOB
@@ -76,10 +77,11 @@ def test_every_kind_the_app_queues_can_be_listed():
 
 def test_each_job_is_one_line_and_a_cut_list_says_how_many_more():
     result = {"jobs": [job("j0002", "running"), job("j0001", "failed", project=None)], "total": 5}
+    when = local_time("2026-12-15T10:00:00+00:00")
     assert list_text(result).splitlines() == [
-        "ID     Project  State    Created                    Activity",
-        "j0002  p0001    running  2026-12-15T10:00:00+00:00  Importing images: 3 of 9",
-        "j0001  -        failed   2026-12-15T10:00:00+00:00  Importing images",
+        "ID     Project  State    Created           Activity",
+        f"j0002  p0001    running  {when}  Importing images: 3 of 9",
+        f"j0001  -        failed   {when}  Importing images",
         "... and 3 more (use --limit)",
     ]
     assert list_text({"jobs": [], "total": 0}) == "No jobs."
