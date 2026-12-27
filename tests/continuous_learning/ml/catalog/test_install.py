@@ -139,7 +139,7 @@ def matching():
 
 def test_the_requirements_of_an_extra_come_from_the_table():
     assert extra_requirements("onnx") == ["onnx>=1.17", "onnxruntime>=1.17"]
-    assert extra_requirements("sam")[0] == "torch>=2.8,<2.16" and len(extra_requirements("sam")) == 5
+    assert extra_requirements("sam")[0] == "torch>=2.8,<2.17" and len(extra_requirements("sam")) == 5
     assert extra_requirements("none") == []
 
 
@@ -447,23 +447,23 @@ PYTHON = Path("ml-python")
 
 
 def test_torch_comes_from_the_torch_index_alone_and_the_rest_from_the_default_index():
-    commands = install.pip_commands(PYTHON, ["--cache-dir", "c"], CUDA, ["torch>=2.8,<2.16", "timm>=1.0.20"])
+    commands = install.pip_commands(PYTHON, ["--cache-dir", "c"], CUDA, ["torch>=2.8,<2.17", "timm>=1.0.20"])
     first, second = commands
     assert first[first.index("--index-url") + 1] == CUDA
-    assert "torch>=2.8,<2.16" in first and "torchvision>=0.23,<0.30" in first and "timm>=1.0.20" not in first
+    assert "torch>=2.8,<2.17" in first and "torchvision>=0.23,<0.30" in first and "timm>=1.0.20" not in first
     assert second[-1:] == ["timm>=1.0.20"] and "--index-url" not in second
     assert all("--extra-index-url" not in command for command in commands)
     assert all("--cache-dir" in command for command in commands)
 
 
 def test_a_torchvision_pin_of_the_extra_is_kept_and_not_doubled():
-    reqs = ["torch>=2.8,<2.16", "torchvision>=0.23,<0.30", "scipy>=1.11"]
+    reqs = ["torch>=2.8,<2.17", "torchvision>=0.23,<0.30", "scipy>=1.11"]
     first, second = install.pip_commands(PYTHON, [], CUDA, reqs)
     assert first[-2:] == reqs[:2] and second[-1:] == ["scipy>=1.11"]
 
 
 def test_an_extra_that_is_only_torch_is_one_command():
-    (only,) = install.pip_commands(PYTHON, [], CUDA, ["torch>=2.8,<2.16"])
+    (only,) = install.pip_commands(PYTHON, [], CUDA, ["torch>=2.8,<2.17"])
     assert "--index-url" in only
 
 
