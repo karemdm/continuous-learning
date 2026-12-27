@@ -85,7 +85,7 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
             ops: the answers; exactly one (the class of an image), or for boxes one or more of the same action
                 on different suggested boxes (one write, one undo).
             batch: True for the batch action: ``accept`` writes ``accepted_batch`` (the only way to it).
-            annotation_type: the annotation type; its label is the class of the whole image or a set of boxes.
+            annotation_type: the annotation type; its label is the class of the whole image, boxes or masks.
             run: the run of the suggestion the screen showed; when given and the stored suggestion comes from
                 another run (a newer version replaced it), nothing is written. None skips the check (older
                 clients).
@@ -97,11 +97,12 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
         Raises:
             ProjectNotFound: if there is no such project.
             TypeNotFound: if the project does not have the annotation type.
-            TypeNotAvailable: if the label of the annotation type is neither a class nor a set of boxes.
+            TypeNotAvailable: if the label of the annotation type is neither a class, boxes nor masks.
             ImageNotFound: if the project does not list the image.
             InvalidRequest: if there is not exactly one answer, the action is unknown, ``correct`` names no
-                class or the suggested one, or ``batch`` is used for anything but ``accept``, or a ``bbox``
-                comes with a class of the whole image.
+                class, ``batch`` is used for anything but ``accept``, a ``bbox`` comes with a class of the
+                whole image or ``use_as_example`` with anything but boxes. A ``correct`` that names the
+                suggested class is an ``accept``.
             AbsentHasBoxes: if a box would get a class marked "not here" on the image.
             NoSuggestion: if the image has no live suggestion with that id (a person labelled it, or none), or
                 the answer is ``accept``, ``correct`` or ``reject`` on a "Don't know" (the model offers no
@@ -163,7 +164,7 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
             project_id: the project id.
             image_id: the image id.
             rev: the revision of the label in the annotation type that the client saw.
-            annotation_type: the annotation type; its label is the class of the whole image or a set of boxes.
+            annotation_type: the annotation type; its label is the class of the whole image, boxes or masks.
 
         Returns:
             The label as written, with the next revision.
@@ -171,7 +172,7 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
         Raises:
             ProjectNotFound: if there is no such project.
             TypeNotFound: if the project does not have the annotation type.
-            TypeNotAvailable: if the label of the annotation type is neither a class nor a set of boxes.
+            TypeNotAvailable: if the label of the annotation type is neither a class, boxes nor masks.
             ImageNotFound: if the project does not list the image.
             LabelConflict: if ``rev`` is not the current revision.
             NothingToUndo: if the last write of the image is not a review.
@@ -247,8 +248,8 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
             class_id: the class whose rejections are forgotten; None for the rejections of a suggested "none
                 of these" (several classes per image), so the next suggestion may offer it again.
             restore: True to give back the rejections forgotten last (the Undo of the toast).
-            annotation_type: the annotation type; its label must be the class of the whole image or a set of
-                boxes.
+            annotation_type: the annotation type; its label must be the class of the whole image, boxes or
+                masks.
 
         Returns:
             The label as written, with the next revision.
@@ -256,8 +257,8 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
         Raises:
             ProjectNotFound: if there is no such project.
             TypeNotFound: if the project does not have the annotation type.
-            TypeNotAvailable: if the label of the annotation type is neither a class of the whole image nor
-                boxes.
+            TypeNotAvailable: if the label of the annotation type is neither a class of the whole image, boxes
+                nor masks.
             ImageNotFound: if the project does not list the image.
             NothingToUndo: if the image has no such rejection to forget (or to give back).
             LabelConflict: if ``rev`` is not the current revision.
