@@ -151,3 +151,11 @@ def test_an_image_that_kept_its_own_label_is_not_counted_as_taught_by_the_import
     labels = purpose_run(stack, pid, found.scan, "teach_all").result["labels"]
     assert (labels["kept"], labels["set"], labels["to_label"]) == (2, 0, 2)
     assert labels["taught"] == 0  # nothing the import set teaches: they still teach their own class
+
+
+def test_the_result_names_the_files_that_are_not_images(stack, pid, tmp_path, dataset):
+    root = dataset.build(tmp_path / "src", {"Crack": 2, "Free": 2})
+    (root / "labels.csv").write_text("x", encoding="utf-8")
+    ended = purpose_run(stack, pid, scan_folder(check_folder(str(root)), ROOT, 1).scan, "teach_all")
+    assert ended.result["counts"]["ignored"] == 1
+    assert ended.result["ignored"] == ["labels.csv"] and ended.result["ignored_omitted"] == 0

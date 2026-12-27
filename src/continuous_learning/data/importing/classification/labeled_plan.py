@@ -63,6 +63,7 @@ class Scan:
         sets: in a project with several classes per image, the class names of the candidates whose cell
             holds several (joined by ``;``; ``keys`` has the first) or ``NONE_NAME`` (an empty set: "none of
             these"; ``keys`` has None), by position.
+        ignored_names: the names of the first files left out (``Collected.ignored_names``).
     """
 
     candidates: list[Candidate]
@@ -72,6 +73,7 @@ class Scan:
     measure: frozenset[int] = frozenset()
     tags: dict[int, tuple[str, ...]] = field(default_factory=dict)
     sets: dict[int, tuple[str, ...]] = field(default_factory=dict)
+    ignored_names: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -193,6 +195,7 @@ class LabeledPlan:
         sets: in a project with several classes per image, every class of the candidates the CSV gave
             several or none ("none of these": an empty set, ``class_ids`` then has ``NONE_NAME``), by
             position.
+        ignored_names: the names of the first non-image files left out.
     """
 
     candidates: list[Candidate]
@@ -211,6 +214,7 @@ class LabeledPlan:
     measure: frozenset[int] = frozenset()
     tags: dict[int, tuple[str, ...]] = field(default_factory=dict)
     sets: dict[int, tuple[str, ...]] = field(default_factory=dict)
+    ignored_names: tuple[str, ...] = ()
 
 
 @dataclass
@@ -479,6 +483,7 @@ def build_plan(
         frozenset(measure),
         tags,
         sets,
+        scan.ignored_names,
     )
 
 

@@ -235,7 +235,15 @@ def scan_folder(
     measure = _kept_to_measure([relative[item.group] for item in found.candidates], export)
     tags = _tags_of(found.candidates, export)
     sets = _sets_of(found.candidates, export) if several else {}
-    scan = Scan(found.candidates, keys, found.ignored, measure=measure, tags=tags, sets=sets)
+    scan = Scan(
+        found.candidates,
+        keys,
+        found.ignored,
+        measure=measure,
+        tags=tags,
+        sets=sets,
+        ignored_names=found.ignored_names,
+    )
     return FolderScan(scan, anchor, level or 1, levels, suggested, export)
 
 
