@@ -11,6 +11,66 @@ Until a release, each change is a fragment in [`changes/`](changes/README.md), o
 
 ## Unreleased
 
+## 0.5.11 - 2026-12-27
+
+- Evaluate: the tiles of masks, anomaly and classification draw the interval bar the tiles of boxes draw.
+- Data > Curation: the Regions panel takes the name of the new language when the language changes.
+- Evaluate: the Likely level card draws no empty chart when no level answers enough images Likely.
+- Several classes per image: the version card counts Likely and Uncertain as Label shows them after rejected classes and a rejected "None of these", and counts those rejections.
+- Label on a phone: in a classification or anomaly project the panel under the image (Classes, Info, Notes and Go to the next image) can be reached again; it no longer stays under the image or the class buttons.
+- Several classes per image: Label > Info shows the suggested set or "None of these" (no "Second option"), lists a rejected "None of these" with Forget and in the history, and the next suggestion says "You rejected “None of these” before."
+- Label: the bottom bar of a detection or segmentation project keeps one row at a 1280 px window; Complete no longer drops onto a second row.
+- Several classes per image: the saved label index is read again where an older version counted a rejected "None of these" as a rejection of a class, so the image list and filters follow the new rule.
+- Several classes per image: after a person rejects a suggested "None of these", the next learning no longer suggests "None of these" again for that image; it offers its best class, at most Uncertain.
+- Data > Curation: the map legend draws the images kept to measure as a ring, as the map does, and names them also when the map is coloured by task or copies.
+- Data > Curation: the cluster buttons make one even list, each as wide as the column with its text starting at the left.
+- Data > Curation: the role under each picture of a group (Taught, Kept to measure) is no longer cut in Portuguese.
+- Several classes per image: "None of these" accepted from a suggestion, or chosen over one, now counts in the round review as accepted (or corrected when the suggestion named classes).
+- The image grid stops reading the thumbnails of the rows a fast scroll has already passed, so the thumbnails on screen show sooner.
+- Evaluate: the page of a type with no version yet shows the bar chart of the Evaluate section instead of the layers icon.
+- Models > Versions: the measure column head starts in upper case (Macro-F1, Micro-F1) and the details of a version no longer repeat its Created date.
+- Deleting a task or a job no longer lists its image count a second time under the text that already says it.
+- Several classes per image: rejecting a suggested "None of these" no longer rejects the most probable class; the next learning can still offer it, and Info lists no rejection to forget.
+- Evaluate: the class names over the columns of the confusion matrix stand upright, so ten classes of long names fit without a sideways scroll; on a phone the class of each row stays in view while the matrix scrolls.
+- The field of a flag is its reason, apart from the notes that stay open until resolved.
+- The plan of a task of one image reads "One job with the image".
+- Models > Train: Choose another network lines up with the sentence above it.
+- The command-line help names the value of each option in one short word (`--type TYPE`, `--task-name NAME`, `--job-size N`) instead of TYPES or TASK_NAME.
+- Label and Data: no Job select when the task in view has a single job (both choices showed the same images).
+- Evaluate: the tiles of boxes and masks say their 95% interval as the other tiles do, without writing the value twice.
+- The command line exports polygons and masks as mask PNG per class, and `--output` chooses separate objects or the class of each pixel for the export of a project too.
+- Accepting a "None of these" suggestion in a project with several classes per image now labels the image "none of these" instead of giving it the most probable class.
+- Settings: the Labeled cell of Annotation types reads "70 of 70 (100%)" on one line, as in the Projects list; the whole sentence is its tooltip.
+- Evaluate: the numbers of the confusion matrix line up at the end of their cells, under their class names.
+- Detection and segmentation fine-tune versions keep their epochs: Versions shows their loss and checking-score charts and the best checking score in the measure of the type.
+- Settings > Classes of a multi-label classification project no longer advise a "normal" or "other" class: an image can have none of the classes.
+- In a project with several classes per image, classes chosen with a key or a click over a suggestion now count in the round review as corrected (or accepted when they are the suggested set).
+- Fix: a malformed id (such as `x/y`) in any command line option that names a project now gets the usual "does not exist" answer.
+- Evaluate and Models: every type says "Version mN, measured on N images kept to measure", the precision-recall table opens with the same button as the other charts, a compare sentence says "from a to b", the class note of Compare is inset, and a lone image AUROC is a tile
+- Evaluate and Models: the 95% interval of a tile never breaks at its dash on a phone
+- Label: the Note button sits on the line of the file name
+- Label on a phone: the pinned image of classes ends above the docked classes, so undo, redo and remove are never under them
+- The Projects list fits a 1024 px window: below 1400 px the Updated date wraps instead of pushing the row menu out of view.
+- The command line answers "This project does not exist" for any malformed project, trash or job id (for example one with a slash), and `trash list` and `jobs list` show times as local date and minute (`--json` keeps ISO).
+- The Projects list marks a multi-label project in its type tag, as the command line does, and the Overview of a project with no classes says so once.
+- Importing back a YOLO-seg, masks or class masks export of this app no longer fails to tell its format: the export's manifest.json is not taken for a LabelMe file.
+- `continuous-learning import shapes` finds the format of the source from the path, as `import boxes` does; `--format` is only needed when the folder shows more than one.
+- The sentence that explains a task (under the task field when moving images, and in Tasks) calls it a group of images, not a batch added together.
+- Internal: the metric tiles are defined once, in projects.css; models.css no longer redefines them.
+- Internal: a test pins the per-class recall of instance masks as its own number next to the AP50 of the COCO API.
+- Internal: the ml core, embeddings and search tests share one copy of their fakes and helpers, in their conftest.
+- Internal: the ml/workers tests share one copy of the worker loader, the ML Python probe, the image maker and the `run.py` runner, in their conftest.
+- Internal: the anomaly, detection and segmentation tests share one copy of their kits and helpers in a conftest.
+- Internal: the helper that unwraps the answer of a batch of one image lives with the tests that use it.
+- Internal: the app a command runs inside itself adds its routes in the order of the whole app, so each path reaches the same route.
+- Internal: the test helpers and fixtures that were copied across the data tests live once, in the nearest conftest.py.
+- Internal: the label tests share their helpers and fixtures from one conftest instead of copying them in each file.
+- Internal: remove an unused constant of the measure by group and an export no module imports.
+- Internal: wrap three lines that went over the line length.
+- Internal: keep one blank line between the constants of two test conftests.
+- Internal: keep one blank line between top-level statements in the ml worker tests.
+- Internal: example archives refuse a colon in any path part, and the SAM-HQ weights load with weights_only.
+
 ## 0.5.10 - 2026-12-26
 
 - Overview: the next step asks to learn without naming a button the band does not show.

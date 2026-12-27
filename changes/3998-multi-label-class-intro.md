@@ -1,1 +1,0 @@
-- Settings > Classes of a multi-label classification project no longer advise a "normal" or "other" class: an image can have none of the classes.

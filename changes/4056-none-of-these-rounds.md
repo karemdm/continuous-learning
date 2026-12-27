@@ -1,1 +1,0 @@
-- Several classes per image: "None of these" accepted from a suggestion, or chosen over one, now counts in the round review as accepted (or corrected when the suggestion named classes).

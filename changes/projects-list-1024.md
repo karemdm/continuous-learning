@@ -1,1 +1,0 @@
-- The Projects list fits a 1024 px window: below 1400 px the Updated date wraps instead of pushing the row menu out of view.

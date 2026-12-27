@@ -1,1 +1,0 @@
-- Evaluate: the page of a type with no version yet shows the bar chart of the Evaluate section instead of the layers icon.

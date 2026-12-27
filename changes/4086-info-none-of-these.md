@@ -1,1 +1,0 @@
-- Several classes per image: Label > Info shows the suggested set or "None of these" (no "Second option"), lists a rejected "None of these" with Forget and in the history, and the next suggestion says "You rejected “None of these” before."

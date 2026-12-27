@@ -1,1 +1,0 @@
-- Internal: the anomaly, detection and segmentation tests share one copy of their kits and helpers in a conftest.

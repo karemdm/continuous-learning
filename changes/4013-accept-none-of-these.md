@@ -1,1 +1,0 @@
-- Accepting a "None of these" suggestion in a project with several classes per image now labels the image "none of these" instead of giving it the most probable class.

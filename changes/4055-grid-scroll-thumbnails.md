@@ -1,1 +1,0 @@
-- The image grid stops reading the thumbnails of the rows a fast scroll has already passed, so the thumbnails on screen show sooner.
