@@ -70,5 +70,19 @@ def test_a_short_phone_window_lets_the_picker_and_the_image_scroll_with_the_page
     # at 200% zoom (683x400) the pinned image and the fixed class picker left no image in view
     css = read_static("css", "label-responsive.css")
     short = css[css.index("@media (max-width: 767px) and (max-height: 520px)") :]
-    assert '.label-app[data-kind="classes"] .label-stage { position: static; }' in short
+    assert '.label-app[data-kind="classes"] .label-stage { position: static;' in short
+    assert "grid-template-rows: auto auto auto 40dvh auto auto auto; block-size: auto; }" in short
     assert '.label-app[data-kind="classes"] .label-picker-host { position: static;' in short
+
+
+def test_on_a_phone_the_pinned_image_and_its_tools_end_above_the_docked_classes():
+    # at 375 x 667 undo, redo and remove sat under the classes docked above the bottom bar
+    css = read_static("css", "label-responsive.css")
+    short = css.index("@media (max-width: 767px) and (max-height")
+    phone = css[css.index("@media (max-width: 767px)") : short]
+    stage = phone[phone.index('.label-app[data-kind="classes"] .label-stage {\n') :]
+    assert "grid-template-rows: auto auto auto minmax(8rem, 1fr) auto auto auto;" in stage
+    assert "- var(--dock-block-size, 30dvh) -" in stage[: stage.index("}")]
+    wire = read_static("js", "components", "label", "label-wire.js")
+    assert 'app.style.setProperty("--dock-block-size", `${dock.offsetHeight}px`)' in wire
+    assert "trackDock(s);" in wire

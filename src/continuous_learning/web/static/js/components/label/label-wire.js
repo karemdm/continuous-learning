@@ -179,12 +179,26 @@ export function wireEvents(s) {
 }
 
 /**
+ * Keep the height of the classes in `--dock-block-size` of the screen: on a phone they are docked above the bottom
+ * bar, and the stylesheet sizes the image so that the pinned image and its tools end above them.
+ * @param {Object} s - the state of the screen.
+ */
+function trackDock(s) {
+  const app = q(s, "#label-app");
+  const dock = q(s, "#label-picker-host");
+  const observer = new ResizeObserver(() => app.style.setProperty("--dock-block-size", `${dock.offsetHeight}px`));
+  observer.observe(dock);
+  s.signal.addEventListener("abort", () => observer.disconnect(), { once: true });
+}
+
+/**
  * Show the screen: the page is made visible, the workspace flag set and the first state drawn.
  * @param {Object} s - the state of the screen.
  */
 export function showScreen(s) {
   q(s, "#label-app").hidden = false;
   q(s, "#label-app").dataset.kind = "classes";  // on a phone the stylesheet docks the classes above the bottom bar
+  trackDock(s);
   document.body.dataset.workspace = "label";  // the stylesheet makes the page as tall as the window while it is set
   setFullKey(q(s, "#label-full"), false);  // a letter starts the search of a class here, not F
   s.signal.addEventListener("abort", () => delete document.body.dataset.workspace, { once: true });
