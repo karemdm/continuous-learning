@@ -213,8 +213,17 @@ def test_serve_refuses_all_interfaces_outside_the_container(served, monkeypatch,
     with pytest.raises(SystemExit) as exit_info:
         main(["serve", "--host", "0.0.0.0"])
     assert exit_info.value.code == 2
-    assert "CONTINUOUS_LEARNING_CONTAINER=1" in capsys.readouterr().err
+    error = capsys.readouterr().err
+    assert "CONTINUOUS_LEARNING_CONTAINER=1" in error
+    assert "usage: continuous-learning serve" in error
     assert served == []
+
+
+def test_a_wrong_option_shows_the_usage_of_the_command_that_failed(capsys):
+    with pytest.raises(SystemExit) as exit_info:
+        main(["archive", "export", "--no-images"])
+    assert exit_info.value.code == 2
+    assert "usage: continuous-learning archive export" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("host", ["192.168.0.10", "::", "localhost"])

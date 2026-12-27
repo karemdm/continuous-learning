@@ -193,3 +193,10 @@ def test_only_the_kinds_of_classes_choose_a_type(tmp_path):
             parser.parse_args(["import", kind, "--project", "p1", "--format", "coco", "--type", "x", "f"])
     with pytest.raises(SystemExit):
         parser.parse_args(["import", "csv", "--project", "p1", "--type", "detection", str(tmp_path)])
+
+
+def test_job_size_that_is_not_a_number_gets_the_message_of_the_other_numbers(capsys, tmp_path):
+    with pytest.raises(SystemExit) as exit_info:
+        main(["import", "images", "--project", "p0001", str(tmp_path), "--job-size", "x"])
+    assert exit_info.value.code == 2
+    assert "argument --job-size: a whole number of 1 or more" in capsys.readouterr().err

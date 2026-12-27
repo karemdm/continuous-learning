@@ -8,6 +8,7 @@ from continuous_learning.cli_api.runner import (
     add_no_wait_option,
     add_type_option,
     id_segment,
+    positive_number,
     project_options,
     resolve_type,
     run_command,
@@ -82,23 +83,6 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     add_device_option(measure)
     for sub in (learn, measure):
         add_no_wait_option(sub)
-
-
-def positive_number(value: str) -> int:
-    """Validate ``--epochs``.
-
-    Args:
-        value: the text of the number.
-
-    Returns:
-        The number.
-
-    Raises:
-        argparse.ArgumentTypeError: if it is not a whole number of 1 or more.
-    """
-    if not value.isdigit() or int(value) < 1:
-        raise argparse.ArgumentTypeError("a whole number of 1 or more")
-    return int(value)
 
 
 def family_of(transport: Transport, annotation_type: str, family_id: str) -> dict[str, object]:

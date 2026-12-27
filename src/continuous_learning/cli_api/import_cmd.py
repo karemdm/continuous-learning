@@ -10,6 +10,7 @@ from continuous_learning.cli_api.runner import (
     add_no_wait_option,
     common_options,
     id_segment,
+    positive_number,
     project_options,
     run_command,
 )
@@ -73,7 +74,11 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             "--task-name", default=None, metavar="NAME", help="name of the new task (default: Task <n>)"
         )
         sub.add_argument(
-            "--job-size", type=int, default=None, metavar="N", help="images per job (default: one job)"
+            "--job-size",
+            type=positive_number,
+            default=None,
+            metavar="N",
+            help="images per job (default: one job)",
         )
         add_no_wait_option(sub)
         if kind == "csv":

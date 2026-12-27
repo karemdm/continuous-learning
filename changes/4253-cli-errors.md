@@ -1,0 +1,1 @@
+- A wrong option of a command now shows the usage of that command, `projects delete --json` prints the id, and `--job-size` with a bad value gives the same message as the other numbers.

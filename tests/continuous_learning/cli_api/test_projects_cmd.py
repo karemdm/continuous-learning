@@ -113,3 +113,10 @@ def test_delete_moves_the_project_to_the_trash_where_it_can_be_restored(capsys):
 def test_deleting_an_unknown_project_is_refused(capsys):
     assert main(["projects", "delete", "p9999", "--json"]) == 1
     assert json.loads(capsys.readouterr().err)["error"]["code"] == "project_not_found"
+
+
+def test_delete_with_json_prints_the_id_and_that_it_was_trashed(capsys):
+    assert main(["projects", "create", "Demo", "--json"]) == 0
+    project = json.loads(capsys.readouterr().out)["id"]
+    assert main(["projects", "delete", project, "--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == {"id": project, "trashed": True}

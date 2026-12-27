@@ -76,6 +76,32 @@ NON_COMMERCIAL_STEP = {
     " --download para aceitá-la e baixá-los.",
 }
 
+
+class CommandParser(argparse.ArgumentParser):
+    """A parser whose own usage and name head the error of a wrong option.
+
+    argparse reports an option no sub-parser knows from the root parser, with its usage and name; here each
+    parser (also the sub-parsers it creates) refuses what it does not know itself.
+    """
+
+    def parse_known_args(  # type: ignore[override]
+        self, args: Sequence[str] | None = None, namespace: argparse.Namespace | None = None
+    ) -> tuple[argparse.Namespace, list[str]]:
+        """Parse the options, refusing the ones this parser does not know.
+
+        Args:
+            args: the arguments; None reads ``sys.argv``.
+            namespace: where to put them; None makes a new one.
+
+        Returns:
+            The parsed options and no unknown ones: they end the run through ``error``.
+        """
+        parsed, unknown = super().parse_known_args(args, namespace)
+        if unknown:
+            self.error(f"unrecognized arguments: {' '.join(unknown)}")
+        return parsed, []
+
+
 Action = Callable[[Transport, argparse.Namespace], object]
 Formatter = Callable[[object], str]
 
@@ -96,6 +122,23 @@ def port_option(value: str) -> int:
         return parse_port(value, "--port")
     except AppError as error:
         raise argparse.ArgumentTypeError(error.translate()) from error
+
+
+def positive_number(value: str) -> int:
+    """Validate an option that is a whole number of 1 or more (``--epochs``).
+
+    Args:
+        value: the text of the number.
+
+    Returns:
+        The number.
+
+    Raises:
+        argparse.ArgumentTypeError: if it is not a whole number of 1 or more.
+    """
+    if not value.isdigit() or int(value) < 1:
+        raise argparse.ArgumentTypeError("a whole number of 1 or more")
+    return int(value)
 
 
 def home_option(value: str) -> Path:
