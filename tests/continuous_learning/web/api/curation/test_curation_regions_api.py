@@ -14,11 +14,6 @@ LASSO = {"kind": "lasso", "points": [[-1, -1], [1, -1], [0, 1]]}
 
 
 @pytest.fixture
-def pid(client):
-    return client.post("/api/projects", json={"name": "Flowers"}).json()["id"]
-
-
-@pytest.fixture
 def ids(client, pid, tmp_path, make_image):
     folder = tmp_path / "photos"
     for number in range(5):

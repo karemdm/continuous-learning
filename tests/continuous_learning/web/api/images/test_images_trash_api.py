@@ -8,13 +8,6 @@ WAIT = 10
 
 
 @pytest.fixture
-def pid(client):
-    project = client.post("/api/projects", json={"name": "Flowers"}).json()["id"]
-    client.post(f"/api/projects/{project}/types/classification/classes", json={"name": "Rose"})
-    return project
-
-
-@pytest.fixture
 def ids(client, pid, tmp_path, make_image):
     folder = tmp_path / "photos"
     for number in range(4):

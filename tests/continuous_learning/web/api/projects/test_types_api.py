@@ -4,8 +4,6 @@ from continuous_learning.core.storage import write_json
 from continuous_learning.labeling.classes import filters as labels_module
 from continuous_learning.ml.versions.models import card_path
 
-WAIT = 10
-
 
 @pytest.fixture
 def with_detection(monkeypatch):
@@ -17,16 +15,6 @@ def with_detection(monkeypatch):
 @pytest.fixture
 def pid(client):
     return client.post("/api/projects", json={"name": "Tiles"}).json()["id"]
-
-
-@pytest.fixture
-def ids(client, pid, tmp_path, make_image):
-    folder = tmp_path / "photos"
-    for number in range(3):
-        make_image(folder / f"{number}.jpg", seed=number, size=(80, 60))
-    queued = client.post(f"/api/projects/{pid}/images/import-folder", json={"path": str(folder)}).json()
-    client.app.state.scheduler.wait(queued["id"], WAIT)
-    return [item["id"] for item in client.get(f"/api/projects/{pid}/images").json()["items"]]
 
 
 def test_the_catalogue_lists_the_types_that_can_be_added(client):

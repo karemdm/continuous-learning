@@ -5,11 +5,6 @@ from tests.continuous_learning.web.conftest import wait_for_job
 
 
 @pytest.fixture
-def pid(client):
-    return client.post("/api/projects", json={"name": "Flowers"}).json()["id"]
-
-
-@pytest.fixture
 def out(tmp_path):
     folder = tmp_path / "out"
     folder.mkdir()

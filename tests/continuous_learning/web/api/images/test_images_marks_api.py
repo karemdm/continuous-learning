@@ -4,8 +4,6 @@ import pytest
 
 from continuous_learning.data.media.image_marks import NOTE_MAX
 
-WAIT = 10
-
 
 @pytest.fixture
 def pid(client):
@@ -13,16 +11,6 @@ def pid(client):
     client.post(f"/api/projects/{project}/types/classification/classes", json={"name": "Rose"})
     client.post(f"/api/projects/{project}/types/classification/classes", json={"name": "Tulip"})
     return project
-
-
-@pytest.fixture
-def ids(client, pid, tmp_path, make_image):
-    folder = tmp_path / "photos"
-    for number in range(3):
-        make_image(folder / f"{number}.jpg", seed=number, size=(80, 60))
-    queued = client.post(f"/api/projects/{pid}/images/import-folder", json={"path": str(folder)}).json()
-    client.app.state.scheduler.wait(queued["id"], WAIT)
-    return [item["id"] for item in client.get(f"/api/projects/{pid}/images").json()["items"]]
 
 
 def label(client, pid, image_id, class_id="c001"):
