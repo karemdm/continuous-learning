@@ -184,9 +184,8 @@ export async function showTrash(page, signal) {
 async function drawTrash(body) {
   const reload = () => drawTrash(body);
   let trash;
-  let storage;
   try {
-    [trash, storage] = await Promise.all([api("/api/trash", { quiet: true }), api("/api/storage", { quiet: true })]);
+    trash = await api("/api/trash", { quiet: true });
   } catch (failure) {
     if (!(failure instanceof ApiError)) {
       throw failure;
@@ -195,11 +194,11 @@ async function drawTrash(body) {
     body.append(el("p", { class: "field-error", role: "alert", text: errorText(failure) }), el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.retry"), onclick: reload }));
     return;
   }
-  const busy = Boolean(storage.busy);
+  const busy = Boolean(trash.busy);
   const count = trash.projects.length;
   clear(body);
   if (busy) {
-    body.append(el("p", { class: "notice-note", role: "status", text: t("ui.trash.busy", { reason: reasonText(storage.busy) }) }));
+    body.append(el("p", { class: "notice-note", role: "status", text: t("ui.trash.busy", { reason: reasonText(trash.busy) }) }));
   }
   paintTrashCount(body.closest(".view-page"), count);
   const summary = count === 0 ? t("ui.trash.none") : t(count === 1 ? "ui.trash.count.one" : "ui.trash.count.other", { count });
