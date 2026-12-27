@@ -1,0 +1,1 @@
+- Internal: the tests of a fine-tuned version expect its suggestions in the live loop, the images kept to measure included, as for every other training.

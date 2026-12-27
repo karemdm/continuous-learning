@@ -61,7 +61,7 @@ def test_a_training_makes_a_version_with_its_card_weights_answers_and_history(tr
     # the card counts the suggestions Label shows: the 30 images kept to measure are left out
     assert card["suggested"]["n"] == 36 - 30 and card["env"]["torch"] == "fake"
     unlabelled = next(image for image in ids if image not in train_kit.labels.support(train_kit.pid))
-    assert train_kit.labels.get(train_kit.pid, unlabelled).suggestions == ()  # never written automatically
+    assert train_kit.labels.get(train_kit.pid, unlabelled).suggestions[0]["model"] == 1  # the live loop
     run = list_runs(project)[0]
     assert (run["job"], run["state"], run["model"], len(run["history"])) == (job.id, "done", 1, 3)
     assert not (train_kit.scheduler.workspace.root / "runs" / job.id).exists()
