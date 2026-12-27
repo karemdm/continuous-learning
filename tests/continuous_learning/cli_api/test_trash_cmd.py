@@ -33,7 +33,8 @@ def test_each_action_asks_its_route():
     transport = FakeTransport({"projects": []})
     list_trash(transport, build_parser().parse_args(["trash", "list"]))
     restore_copy(transport, build_parser().parse_args(["trash", "restore", COPY]))
-    purge_copy(transport, build_parser().parse_args(["trash", "purge", COPY]))
+    purged = purge_copy(transport, build_parser().parse_args(["trash", "purge", COPY]))
+    assert purged == {"id": COPY, "purged": True}
     purge_copy(transport, build_parser().parse_args(["trash", "purge", "--all"]))
     restore_copy(transport, build_parser().parse_args(["trash", "restore", COPY, "--name", "Flowers (2)"]))
     assert transport.calls == [
@@ -73,7 +74,8 @@ def test_the_texts():
     assert lines[1].split() == [COPY, "p0002", "Flowers", *local_time("2026-12-15T10:00:00Z").split()]
     assert list_text({"projects": []}) == "The trash is empty."
     assert restore_text({"id": "p0002", "name": "Flowers"}) == "Restored p0002  Flowers"
-    assert purge_text(None) == "Deleted for good." and purge_text({"kind": "trash"}) == "Trash emptied."
+    assert purge_text({"id": COPY, "purged": True}) == "Deleted for good."
+    assert purge_text({"kind": "trash"}) == "Trash emptied."
 
 
 @pytest.mark.parametrize(

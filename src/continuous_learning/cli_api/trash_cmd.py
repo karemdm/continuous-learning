@@ -103,11 +103,13 @@ def purge_copy(transport: Transport, args: argparse.Namespace) -> object:
         args: the parsed options (``copy``, ``all``).
 
     Returns:
-        The answer of the API (none for one copy).
+        The answer of the API for the whole trash; ``{"id": ..., "purged": true}`` for one copy, whose
+        route answers no body.
     """
     if args.all:
         return transport.call("POST", "/api/storage/trash/clear", {})
-    return transport.call("DELETE", f"/api/trash/{id_segment(args.copy)}")
+    transport.call("DELETE", f"/api/trash/{id_segment(args.copy)}")
+    return {"id": args.copy, "purged": True}
 
 
 def list_text(result: object) -> str:
@@ -152,7 +154,8 @@ def purge_text(result: object) -> str:
     Returns:
         One sentence.
     """
-    return "Trash emptied." if isinstance(result, dict) else "Deleted for good."
+    assert isinstance(result, dict)
+    return "Deleted for good." if result.get("purged") else "Trash emptied."
 
 
 def run(args: argparse.Namespace) -> int:
