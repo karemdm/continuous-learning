@@ -1,0 +1,1 @@
+- Internal: the first read of the labels for an export or a training set opens the label files on 8 threads.
