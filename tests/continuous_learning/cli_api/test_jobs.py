@@ -159,6 +159,12 @@ def test_the_end_of_a_learning_or_a_training_names_its_version_and_measure():
     }
     trained = job("j10", "done", {"model": 4, "measure": boxes}, kind="ml_train")
     assert job_text(trained).endswith("(job j10): version m4 made, mAP50 0.50 on 40 images kept to measure")
+    multi = {"status": "measured", "primary": "macro_f1", "multi_label": True, "n": 64, "micro_f1": 0.996}
+    multi["macro_f1"] = 0.99
+    several = job("j11", "done", {"model": 1, "measure": multi}, kind="learn_and_suggest")
+    assert job_text(several).endswith(
+        "(job j11): version m1 made, micro-F1 1.00 on 64 images kept to measure"
+    )
     unmeasured = job(
         "j8", "done", {"model": 2, "measure": {"status": "not_measured"}}, kind="learn_and_suggest"
     )

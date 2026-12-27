@@ -1,0 +1,1 @@
+- The CLI learn of a multi-label project ends with its micro-F1, as versions does.
