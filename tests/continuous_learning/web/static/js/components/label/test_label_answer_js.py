@@ -300,6 +300,29 @@ return {
 
 
 @needs_node
+def test_a_class_over_a_dont_know_in_the_review_says_so_with_undo():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+s.filter = { kind: "review" };
+s.summary.review = { total: 1, levels: {} };
+s.queue.remove = (id) => ({ index: s.queue.indexOfId(id), wasCurrent: false });
+s.outcome = { status: "ok", label: { class_id: "c2", source: "human", rev: 1 } };
+s.openSuggestion = suggest({ level: "dont_know" });
+s.queue.items[0].suggestion = s.openSuggestion;
+mod.assign(s, classes[1], "key");
+await tick();
+const undo = toasts.querySelectorAll(".toast button").map((b) => b.textContent);
+return { toasts: toastTexts(), left: s.answered.has("i1"), undo };
+""",
+    )
+
+    assert shown["toasts"] == ["ui.review.corrected"] and shown["left"]
+    assert "ui.label.undo" in shown["undo"]
+
+
+@needs_node
 def test_accept_and_reject_on_a_dont_know_send_nothing_and_say_how_to_give_a_class():
     shown = dom_run(
         MODULE,
