@@ -1,0 +1,1 @@
+- Label: the bottom bar of a detection or segmentation project keeps one row at a 1280 px window; Complete no longer drops onto a second row.
