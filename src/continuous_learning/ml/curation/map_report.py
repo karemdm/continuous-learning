@@ -137,6 +137,25 @@ def cluster_members(images: Images, project_id: str, annotation_type: str, clust
     return {item for item, number in zip(ids, clusters, strict=False) if int(number) == cluster_number}
 
 
+def no_map_reason(images: Images, project_id: str, points: Points | None) -> str:
+    """Tell why a project has no map yet.
+
+    The project itself counts, not only its embedded images: clearing the embeddings cache keeps the groups of
+    the project, so a project of many images may have none embedded and must be offered the embedding again.
+
+    Args:
+        images: the image store.
+        project_id: the project.
+        points: its embedded images, None before the first embed.
+
+    Returns:
+        ``too_few`` when the project has fewer images than a map needs, else ``not_embedded``.
+    """
+    if points is not None and len(images.active(project_id)) < MIN_POINTS:
+        return TOO_FEW
+    return NOT_EMBEDDED
+
+
 def build_map(
     images: Images,
     labels: Labels,
@@ -189,7 +208,7 @@ def build_map(
     wanted = read_choice(images.projects.path_of(project_id))
     points = embedded_points(images, project_id)
     if points is None or len(points.ids) < MIN_POINTS:
-        answer["reason"] = NOT_EMBEDDED if points is None else TOO_FEW
+        answer["reason"] = no_map_reason(images, project_id, points)
         return answer
     stored = read_map(images.projects.path_of(project_id), points.extractor_fp)
     fresh = stored is not None and stored.key == points.key

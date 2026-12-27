@@ -1,3 +1,4 @@
+import shutil
 from types import SimpleNamespace
 
 import numpy as np
@@ -6,7 +7,7 @@ from continuous_learning.data.groups import save_groups
 from continuous_learning.ml.curation.clustering import Choice, write_choice
 from continuous_learning.ml.curation.map_report import build_map, cluster_members, cluster_summaries
 from continuous_learning.ml.curation.map_store import StoredMap, map_key, write_map
-from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
+from continuous_learning.ml.embeddings.embeddings import EMBEDDINGS_FOLDER, EmbeddingStore
 
 
 def world(tmp_path, count=24):
@@ -48,6 +49,14 @@ def test_without_embeddings_or_with_few_images_the_map_says_why(tmp_path):
     assert build_map(images, labels, tasks, "p1", "classification")["reason"] == "too_few"
     (folder / "groups.json").unlink()
     assert build_map(images, labels, tasks, "p1", "classification")["reason"] == "not_embedded"
+
+
+def test_a_cleared_embeddings_cache_offers_the_embedding_again_not_too_few(tmp_path):
+    # the groups stay: a 24-image project with no vector read "the map needs at least 20 images"
+    images, labels, tasks, ids, folder = world(tmp_path)
+    shutil.rmtree(tmp_path / "ws" / EMBEDDINGS_FOLDER)
+    answer = build_map(images, labels, tasks, "p1", "classification")
+    assert (answer["reason"], answer["ready"]) == ("not_embedded", False)
 
 
 def test_the_instant_pca_layout_has_columns_roles_groups_and_blind_references(tmp_path):
