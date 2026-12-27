@@ -71,6 +71,24 @@ def test_the_sections_show_one_at_a_time_and_a_bare_settings_address_opens_gener
 
 
 @needs_node
+def test_a_tab_tells_the_shell_the_address_it_wrote():
+    # the address is replaced without a hashchange: the breadcrumb and the title kept the tab opened first
+    heard = dom_run(
+        ("components", "settings-sections.js"),
+        PAGE
+        + """
+        const root = page();
+        const addresses = [];
+        document.addEventListener(mod.TAB_EVENT, () => addresses.push(location.hash));
+        root.querySelector('[data-settings-tab="storage"]').click();
+        root.querySelector('[data-settings-tab="general"]').click();
+        return addresses;
+        """,
+    )
+    assert heard == ["#/settings/storage", "#/settings"]
+
+
+@needs_node
 def test_a_section_opened_from_its_tab_is_told_to_read_its_numbers_again():
     result = dom_run(
         ("components", "settings-sections.js"),

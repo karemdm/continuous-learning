@@ -31,10 +31,10 @@ import { initSidebar, updateSidebar } from "./shell/sidebar.js";
 import { showHelp } from "./shell/help-dialog.js";
 import { showPalette } from "./shell/palette.js";
 import { showKeymap } from "./shell/keymap-settings.js";
-import { loadWhenShown, showSettingsSections } from "./components/settings-sections.js";
+import { TAB_EVENT, loadWhenShown, showSettingsSections } from "./components/settings-sections.js";
 import { showShortcuts } from "./shell/shortcuts-dialog.js";
 import { applyTheme, currentTheme, initTheme } from "./shell/theme.js";
-import { drawBreadcrumb, drawTypeSwitcher, initTopbar, syncMenu } from "./shell/topbar.js";
+import { drawBreadcrumb, drawTypeSwitcher, initTopbar, settingsTabName, syncMenu } from "./shell/topbar.js";
 import { dismissActionToasts, showToast } from "./shell/toast.js";
 import { initTooltips } from "./shell/tooltip.js";
 
@@ -141,10 +141,8 @@ function bindSettings(page) {
  */
 function settingsTitle(tab) {
   const app = t("ui.nav.app_settings");
-  if (tab === null || tab === "general") {
-    return app;
-  }
-  return `${t(tab === "trash" ? "ui.trash.title" : `ui.settings.section.${tab}`)} · ${app}`;
+  const name = settingsTabName(tab);
+  return name === "" ? app : `${name} · ${app}`;
 }
 
 /**
@@ -420,6 +418,10 @@ async function boot() {
   initHotkeys();
   document.addEventListener("cl:theme", syncControls);
   document.addEventListener("cl:project", drawChrome);
+  document.addEventListener(TAB_EVENT, () => {
+    route = parseHash(window.location.hash);  // a tab of the app settings replaced the address without a hashchange
+    drawChrome();
+  });
   document.addEventListener("cl:types", (event) => drawTypeSwitcher(event.detail.projectId, () => renderRoute(false)));
   document.addEventListener("cl:language", () => {
     syncControls();

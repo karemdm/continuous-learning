@@ -18,18 +18,29 @@ import { showToast } from "./toast.js";
 import { chosenType, loadTypes } from "./types.js";
 
 /**
+ * Name a tab of the application settings, as its button in the settings menu reads.
+ * @param {string|null} tab - the tab of the settings route (see `parseHash`); null is General.
+ * @returns {string} the name, empty for General (the page itself).
+ */
+export function settingsTabName(tab) {
+  if (tab === null || tab === "general") {
+    return "";
+  }
+  return t(tab === "trash" ? "ui.trash.title" : `ui.settings.section.${tab}`);
+}
+
+/**
  * Tell the crumbs of the breadcrumb.
- * @param {{kind: string, projectId: string|null, section: string|null}} route - the route (see `parseHash`).
+ * @param {{kind: string, projectId: string|null, section: string|null, tab?: string|null}} route - the route (see `parseHash`).
  * @param {string} name - the name of the current project (empty outside a project).
  * @returns {Array<{text: string, href: string|null}>} the crumbs, the last one without an address.
  */
 function crumbsFor(route, name) {
   const projects = { text: t("area.projects"), href: "#/projects" };
-  if (route.kind === "settings" && route.tab === "trash") {
-    return [{ text: t("ui.nav.app_settings"), href: "#/settings" }, { text: t("ui.trash.title"), href: null }];
-  }
   if (route.kind === "settings") {
-    return [{ text: t("ui.nav.app_settings"), href: null }];
+    const tab = settingsTabName(route.tab);
+    const app = { text: t("ui.nav.app_settings"), href: tab === "" ? null : "#/settings" };
+    return tab === "" ? [app] : [app, { text: tab, href: null }];
   }
   if (route.kind === "activity") {
     return [{ text: t("ui.activity.label"), href: null }];
