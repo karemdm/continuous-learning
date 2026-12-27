@@ -191,7 +191,7 @@
 
 /* ---------- the stage: name, current label, tool rail + image, tools ---------- */
 
-.label-stage-head { display: flex; align-items: baseline; gap: var(--space-3); min-inline-size: 0; }
+.label-stage-head { display: flex; align-items: center; gap: var(--space-3); min-inline-size: 0; }
 /* the name line and the state strip: two rows, one row on a stage of 1000 px and more. A phone keeps its
    grid of the stage (the wrapper is not a box there) */
 .label-stage-top { display: contents; }
