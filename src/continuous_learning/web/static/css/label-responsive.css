@@ -128,7 +128,10 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3); }
   .label-app:not([data-head="open"]) .review-statuses:has(> .is-all[aria-pressed="true"]) { display: none; }
   /* classes of the whole image: the class buttons are a strip fixed above the bottom bar, so one image and its
      classes fit the screen; the bar of the image keeps one row (a pinch zooms, Fit goes back) */
-  .label-app[data-kind="classes"] { --picture-min: 40dvh; padding-block-end: 8rem; }
+  /* the end of the page clears the docked classes (30dvh at most), and the panel under the image (Classes, Info,
+     Notes and Go to the next image) slides over the sticky image, as the queue does, so it is always in reach */
+  .label-app[data-kind="classes"] { --picture-min: 40dvh; padding-block-end: calc(30dvh + var(--space-4)); }
+  .label-app[data-kind="classes"] .label-classes { position: relative; z-index: 6; }
   .label-app[data-kind="classes"] .label-stage { grid-template-rows: auto auto auto 40dvh auto auto auto; }
   .label-app[data-kind="classes"] .label-picker-host {
     position: fixed; inset-inline: 0; inset-block-end: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px)); z-index: 20;
