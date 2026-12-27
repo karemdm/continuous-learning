@@ -119,6 +119,7 @@
 .run-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); min-inline-size: 0; }
 .run-title h2 { font-size: var(--text-lg); overflow-wrap: anywhere; }
 .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: var(--space-3); }
+.run-card .metrics:has(> .metric:only-child) { grid-template-columns: minmax(0, 22rem); }  /* one number (image AUROC) is a tile, not a band across the page */
 .metric { display: grid; gap: var(--space-0_5); align-content: start; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); min-inline-size: 0; }
 .metric-label { color: var(--text-2); font-size: var(--text-sm); font-weight: var(--weight-medium); }
 .metric-value { font-size: var(--text-2xl); font-weight: var(--weight-strong); line-height: 1.33; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -283,7 +284,7 @@
 .difference-tick { fill: var(--text-2); font-size: 11px; font-variant-numeric: tabular-nums; }
 .compare-table { inline-size: 100%; }
 .compare-table .table { font-size: 13px; font-variant-numeric: tabular-nums; }
-.compare-caption { caption-side: bottom; padding-block-start: var(--space-2); color: var(--text-2); font-size: var(--text-sm); text-align: start; }
+.compare-caption { caption-side: bottom; padding: var(--space-2) var(--space-3); color: var(--text-2); font-size: var(--text-sm); text-align: start; }
 .compare-cell-difference { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .compare-short { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--text-2); }
 .compare-group th { background: var(--surface-2); font-weight: var(--weight-medium); text-align: start; }
@@ -445,11 +446,11 @@
 @media (min-width: 1200px) { .box-classes { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } }
 .box-classes-table { display: grid; gap: var(--space-2); min-inline-size: 0; }
 .pr-figure { margin: 0; display: grid; gap: var(--space-2); max-inline-size: 22rem; }
+.pr-figure > .chart-table-toggle { justify-self: start; }
 .pr-svg { inline-size: 100%; block-size: auto; }
 .pr-line { stroke: var(--brand); stroke-width: 2; }
 .pr-point { fill: var(--surface); stroke: var(--text); stroke-width: 2; }
 .pr-point-label { fill: var(--text); font-size: 11px; }
-.pr-table summary { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .box-caption details { transition: none; } }
 .box-classes-table td { white-space: nowrap; }
 .box-classes-table .table-frame { overflow-x: auto; }

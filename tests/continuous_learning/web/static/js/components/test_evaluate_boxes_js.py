@@ -125,3 +125,24 @@ def test_a_box_version_that_learned_from_all_the_images_kept_to_measure_says_why
             "{shown}" in words["ui.evaluate.all_left_out.other"]
             and "{model}" in words["ui.evaluate.model_left_out"]
         )
+
+
+@needs_node
+def test_the_table_of_the_precision_recall_curve_opens_with_the_button_every_chart_uses():
+    shown = dom_run(
+        MODULE,
+        """
+        const estimate = { value: 0.5, low: 0.4, high: 0.6 };
+        const curve = { recall: [0, 0.5, 1], precision: [1, 0.5, 0] };
+        const measure = {
+          status: "measured", floor: 5, n: { images: 20, instances: 40 }, map50: estimate, map50_95: estimate, recall: estimate,
+          precision: estimate, complete: { images: 20, of: 20 }, classes: [], curve,
+        };
+        const figure = mod.drawBoxMeasure({ measure }, [], { reference: 20, dataHref: "#/data" }).querySelector(".pr-figure");
+        const toggle = figure.querySelector(".chart-table-toggle");
+        const before = figure.querySelector(".chart-table").hidden;
+        toggle.click();
+        return { before, after: figure.querySelector(".chart-table").hidden, details: figure.querySelectorAll("details").length };
+        """,
+    )
+    assert shown == {"before": True, "after": False, "details": 0}

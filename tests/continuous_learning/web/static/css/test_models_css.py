@@ -142,3 +142,11 @@ def test_the_notes_of_this_run_share_one_size_and_one_gap():
 def test_the_sticky_footer_of_the_run_card_cancels_the_padding_of_the_card():
     css = read_static("css", "models.css")
     assert "inset-block-end: calc(-1 * var(--space-4)); z-index: 1;" in css
+
+
+def test_a_lone_version_number_is_a_tile_and_the_class_note_of_compare_is_inset():
+    # the image AUROC of an anomaly version stretched across the page; the note touched the table border
+    css = read_static("css", "models.css")
+    assert ".run-card .metrics:has(> .metric:only-child) { grid-template-columns: minmax(0, 22rem); }" in css
+    assert ".compare-caption { caption-side: bottom; padding: var(--space-2) var(--space-3);" in css
+    assert ".pr-figure > .chart-table-toggle { justify-self: start; }" in css
