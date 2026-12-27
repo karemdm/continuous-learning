@@ -5,10 +5,11 @@ The image encoder is heavy and runs as an ``ml_sam_encode`` job on the lane of i
 encoder (``SamHelpers.encode``), so the network loads once for the images opened one after the other
 instead of once per image. Each click only runs the prompt encoder and the mask decoder on the cached
 embedding: that is light, and it must answer at once, so it does not queue and has its own warm decoder,
-never waiting behind an image being encoded. A worker of the ``sam21`` component starts in ``serve`` mode
-(``<ml_python> run.py spec.json``, stdin kept open) when it is first needed; each click or image is one
-request line on its stdin and one ``reply`` line on its stdout (``workers/sam.py``). The masks travel as PNG
-files in the run folder, read back and removed at once.
+never waiting behind an image being encoded. On the processor the two share the threads
+(``helper_threads``), so a click does not fight the encoder of the next image for the cores. A worker of
+the ``sam21`` component starts in ``serve`` mode (``<ml_python> run.py spec.json``, stdin kept open) when
+it is first needed; each click or image is one request line on its stdin and one ``reply`` line on its
+stdout (``workers/sam.py``). The masks travel as PNG files in the run folder, read back and removed at once.
 
 The decoder starts loading as soon as the view gets an image ready (``warm``), in the background and next to
 the encoder, so the first click does not wait for a network to load.
@@ -64,6 +65,7 @@ PHASE_ENCODE = "encode"
 REAP_EVERY = 30.0  # seconds between two looks for idle workers
 STOP_GRACE = 5.0  # seconds a worker has to end after ``stop`` before its tree is stopped
 MULTIMASK_PROMPTS = 2  # up to this many prompts the decoder gives three candidates, then one
+DECODER_THREADS = 2  # the light decoder on the processor; the encoder of the next image keeps the rest
 
 
 @dataclass(frozen=True)
@@ -414,6 +416,23 @@ class SamHelper:
         shutil.rmtree(self.folder, ignore_errors=True)
 
 
+def helper_threads(threads: int, role: str) -> int:
+    """Share the threads of the processor between the warm decoder and encoder, which run side by side.
+
+    Args:
+        threads: the threads a worker on the processor gets (``cpu_threads``), 0 on another device.
+        role: ``decoder`` or ``encoder``.
+
+    Returns:
+        ``DECODER_THREADS`` for the decoder and the rest for the encoder (at least 1 each); 0 stays 0.
+    """
+    if threads == 0:
+        return 0
+    if role == DECODER:
+        return min(DECODER_THREADS, threads)
+    return max(1, threads - DECODER_THREADS)
+
+
 class SamHelpers:
     """The warm workers of the server, at most one decoder and one encoder per component, variant and device.
 
@@ -472,6 +491,7 @@ class SamHelpers:
                 shutil.rmtree(self.root / "runs" / tag, ignore_errors=True)
                 spec = build_spec(HELPER_JOB, choice, device, weights, [], self.test)
                 spec["op"] = SERVE
+                spec["threads"] = helper_threads(spec["threads"], role)
                 found = SamHelper(python, self.root / "runs" / tag, spec, self.clock)
                 self.helpers[key] = found
                 self._watch()
