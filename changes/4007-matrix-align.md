@@ -1,1 +1,0 @@
-- Evaluate: the numbers of the confusion matrix line up at the end of their cells, under their class names.

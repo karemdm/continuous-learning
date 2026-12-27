@@ -1,1 +1,0 @@
-- Importing back a YOLO-seg, masks or class masks export of this app no longer fails to tell its format: the export's manifest.json is not taken for a LabelMe file.

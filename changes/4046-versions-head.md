@@ -1,1 +1,0 @@
-- Models > Versions: the measure column head starts in upper case (Macro-F1, Micro-F1) and the details of a version no longer repeat its Created date.

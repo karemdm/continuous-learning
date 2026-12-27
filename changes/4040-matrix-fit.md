@@ -1,1 +1,0 @@
-- Evaluate: the class names over the columns of the confusion matrix stand upright, so ten classes of long names fit without a sideways scroll; on a phone the class of each row stays in view while the matrix scrolls.

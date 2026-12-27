@@ -1,1 +1,0 @@
-- Evaluate: the tiles of masks, anomaly and classification draw the interval bar the tiles of boxes draw.

@@ -1,1 +1,0 @@
-- Evaluate: the tiles of boxes and masks say their 95% interval as the other tiles do, without writing the value twice.

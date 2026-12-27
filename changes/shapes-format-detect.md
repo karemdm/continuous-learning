@@ -1,1 +1,0 @@
-- `continuous-learning import shapes` finds the format of the source from the path, as `import boxes` does; `--format` is only needed when the folder shows more than one.

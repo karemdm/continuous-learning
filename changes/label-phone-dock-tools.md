@@ -1,1 +1,0 @@
-- Label on a phone: the pinned image of classes ends above the docked classes, so undo, redo and remove are never under them

@@ -1,1 +1,0 @@
-- The command line exports polygons and masks as mask PNG per class, and `--output` chooses separate objects or the class of each pixel for the export of a project too.

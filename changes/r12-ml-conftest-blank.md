@@ -1,1 +1,0 @@
-- Internal: keep one blank line between the constants of two test conftests.

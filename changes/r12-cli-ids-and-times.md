@@ -1,1 +1,0 @@
-- The command line answers "This project does not exist" for any malformed project, trash or job id (for example one with a slash), and `trash list` and `jobs list` show times as local date and minute (`--json` keeps ISO).

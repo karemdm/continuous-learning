@@ -1,1 +1,0 @@
-- Internal: the app a command runs inside itself adds its routes in the order of the whole app, so each path reaches the same route.

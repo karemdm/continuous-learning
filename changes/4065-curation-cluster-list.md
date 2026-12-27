@@ -1,1 +1,0 @@
-- Data > Curation: the cluster buttons make one even list, each as wide as the column with its text starting at the left.
