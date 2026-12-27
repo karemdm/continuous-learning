@@ -26,7 +26,14 @@ from continuous_learning.cli_api import (
     trash_cmd,
     versions_cmd,
 )
-from continuous_learning.cli_api.runner import DEVICE_HELP, HOME_HELP, PORT_DEFAULT, home_option, port_option
+from continuous_learning.cli_api.runner import (
+    DEVICE_HELP,
+    HOME_HELP,
+    PORT_DEFAULT,
+    CommandParser,
+    home_option,
+    port_option,
+)
 from continuous_learning.cli_api.transport import build_app, health_of
 from continuous_learning.core.config import DEFAULT_HOST, ENV_CONTAINER, ENV_HOME, TRUE_TEXTS, load_settings
 from continuous_learning.core.errors import AppError
@@ -72,7 +79,9 @@ def build_parser() -> argparse.ArgumentParser:
         description="Teach a model with a few labeled images, then review its suggestions",
     )
     parser.add_argument("--version", action="version", version=f"continuous-learning {__version__}")
-    commands = parser.add_subparsers(dest="command", metavar="command")
+    commands: argparse._SubParsersAction[argparse.ArgumentParser] = parser.add_subparsers(
+        dest="command", metavar="command", parser_class=CommandParser
+    )
     serve = commands.add_parser(
         "serve",
         help="run the local web server (127.0.0.1 by default)",
@@ -82,6 +91,7 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--port", type=port_option, default=None, help=f"port to listen on ({PORT_DEFAULT})")
     serve.add_argument(
         "--host",
+        type=host_option,
         choices=BIND_HOSTS,
         default=DEFAULT_HOST,
         help=(
@@ -134,6 +144,23 @@ def build_parser() -> argparse.ArgumentParser:
     trash_cmd.add_parser(commands)
     archive_cmd.add_parser(commands)
     return parser
+
+
+def host_option(value: str) -> str:
+    """Validate ``--host``: the all-interfaces address only inside the Docker image.
+
+    Args:
+        value: the address.
+
+    Returns:
+        The address, unchanged.
+
+    Raises:
+        argparse.ArgumentTypeError: if it is the all-interfaces address and the server is not in a container.
+    """
+    if value == ALL_INTERFACES and not in_container():
+        raise argparse.ArgumentTypeError(OPEN_HOST_REFUSED)
+    return value
 
 
 def count_argument(value: str) -> int:
@@ -366,8 +393,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     apply_home(args)
     if args.command == "serve":
-        if args.host == ALL_INTERFACES and not in_container():
-            parser.error(OPEN_HOST_REFUSED)
         with silent_logging():  # a refused start prints its message, never the raw log line of the error
             return serve(args.port, args.open_browser, args.log_level, args.host)
     if args.command == "bench":

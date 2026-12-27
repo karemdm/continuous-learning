@@ -97,16 +97,18 @@ def delete_project(transport: Transport, args: argparse.Namespace) -> object:
         args: the parsed options (``project``).
 
     Returns:
-        The answer of ``DELETE /api/projects/{id}``: none.
+        ``{"id": ..., "trashed": true}``; the route itself answers no body.
     """
-    return transport.call("DELETE", f"/api/projects/{id_segment(args.project)}")
+    project = id_segment(args.project)
+    transport.call("DELETE", f"/api/projects/{project}")
+    return {"id": project, "trashed": True}
 
 
 def delete_text(result: object) -> str:
     """Write what was done.
 
     Args:
-        result: the answer of the API (none).
+        result: what ``delete_project`` returned (unused).
 
     Returns:
         One sentence, with the command that undoes it.
