@@ -112,9 +112,11 @@ def test_the_size_cards_share_the_row_and_a_parameter_check_uses_the_width_of_th
     assert ".param-field-check { grid-column: 1 / -1; align-self: end; }" in css
 
 
-def test_the_family_column_reads_whole_and_the_short_start_counts_the_examples_once():
+def test_the_family_column_takes_the_room_left_and_the_short_start_counts_the_examples_once():
     css = read_static("css", "models.css")
-    assert ".run-history-table td.run-col-family { max-inline-size: 22rem;" in css
+    # a cap of 22rem made the runs table scroll sideways at 1024, 1280 and 1920 px
+    assert ".run-history-table td.run-col-family { inline-size: 100%; max-inline-size: 0;" in css
+    assert "@media (max-width: 1279px) { .hide-medium { display: none; } }" in css
     assert ".train-layout.is-brief .side-count { display: none; }" in css
 
 
