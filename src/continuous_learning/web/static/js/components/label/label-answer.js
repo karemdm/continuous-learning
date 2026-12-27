@@ -163,13 +163,14 @@ export async function rejectClass(s, classId) {
 }
 
 /**
- * Give the classes the suggestion on screen offers: its set with several classes per image, else its class.
+ * Give the classes the suggestion on screen offers: its set with several classes per image (empty for "None of
+ * these"), else its class.
  * @param {Object} s - the state of the editor.
  * @returns {string[]} the class ids (none for a "Don't know").
  */
 function offeredClasses(s) {
-  const set = s.multi ? (s.openSuggestion.classes ?? []).map((row) => row.class_id) : [];
-  return set.length > 0 ? set : [s.openSuggestion.class_id].filter(Boolean);
+  const set = s.openSuggestion.classes;
+  return s.multi && Array.isArray(set) ? set.map((row) => row.class_id) : [s.openSuggestion.class_id].filter(Boolean);
 }
 
 /**
@@ -196,7 +197,8 @@ function queueLabel(s, label) {
 function sayAnswered(s, action, classId, held, shown = []) {
   const names = shown.filter((id) => s.byId.has(id)).map((id) => s.byId.get(id).name);
   const one = classId ? (s.byId.get(classId)?.name ?? classId) : "";
-  const name = action === "accept" && s.multi && names.length > 0 ? formatList(names) : one;
+  const set = names.length > 0 ? formatList(names) : t("ui.label.none_of_these");
+  const name = action === "accept" && s.multi ? set : one;
   const refused = names.length > 0 ? t("ui.review.rejected_class", { name: formatList(names) }) : t("ui.review.rejected");
   const said = { accept: t("ui.review.accepted", { name }), correct: t("ui.review.corrected", { name }), reject: refused }[action];
   const text = held && action !== "reject" ? `${said} ${t("ui.review.left_measure")}` : said;
@@ -243,7 +245,7 @@ async function answer(s, image, action, classId) {
     return;
   }
   if (outcome.status === "ok") {
-    if (!removed && outcome.label.classId !== null) {
+    if (!removed && (outcome.label.classId !== null || outcome.label.complete)) {
       s.queue.setLabel(image.id, queueLabel(s, outcome.label));
     }
     sayAnswered(s, action, classId, held, shown);
