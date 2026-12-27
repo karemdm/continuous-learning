@@ -1,0 +1,1 @@
+- Data > Curation: the Regions panel takes the name of the new language when the language changes.

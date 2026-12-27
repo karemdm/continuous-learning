@@ -23,7 +23,7 @@ const NARROW = "(max-width: 767px)";
  * @returns {{element: HTMLElement, paint: Function}} the panel and the function that draws it.
  */
 export function createRegionsPanel(s, hooks) {
-  const element = el("section", { class: "cur-regions", "aria-label": t("ui.curation.region.title") });
+  const element = el("section", { class: "cur-regions" });
   return { element, paint: () => paintPanel(s, hooks, element) };
 }
 
@@ -35,6 +35,7 @@ export function createRegionsPanel(s, hooks) {
  */
 function paintPanel(s, hooks, element) {
   const m = s.map.m;
+  element.setAttribute("aria-label", t("ui.curation.region.title"));  // written again with the language
   const parts = [el("h3", { class: "cur-panel-title", text: t("ui.curation.region.title") }), el("p", { class: "muted", text: t(window.matchMedia(NARROW).matches ? "ui.curation.region.help_phone" : "ui.curation.region.help") }), el("p", { class: "muted", text: t("ui.curation.region.tag_hint") })];
   if (m.draft !== null && s.draftIds.length > 0) {
     parts.push(draftBar(s, hooks));
