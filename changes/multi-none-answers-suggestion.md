@@ -1,0 +1,1 @@
+- An image labeled "None of these" over a suggestion leaves Suggestions to review and counts as labeled.

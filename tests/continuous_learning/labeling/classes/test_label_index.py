@@ -288,3 +288,14 @@ def test_a_row_with_rejected_classes_saved_by_format_version_1_is_read_again(tmp
     for version, kept in ((1, {B}), (2, {A, B})):
         cache.write_text(json.dumps({"format_version": version, "rows": rows}), encoding="utf-8")
         assert set(load_cache(cache)) == kept
+
+
+def test_a_row_of_a_none_of_these_with_its_answered_suggestion_saved_before_version_3_is_read_again(tmp_path):
+    cache = tmp_path / "cache.json"
+    rows = {
+        A: encode_row(LabelEntry(A, 1, None, None, suggested="c001", level="likely", complete=True), (1, 2)),
+        B: encode_row(LabelEntry(B, 1, None, None, complete=True), (1, 2)),  # a "none of these" with no guess
+    }
+    for version, kept in ((1, {B}), (2, {B}), (3, {A, B})):
+        cache.write_text(json.dumps({"format_version": version, "rows": rows}), encoding="utf-8")
+        assert set(load_cache(cache)) == kept

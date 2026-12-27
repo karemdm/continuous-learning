@@ -290,14 +290,17 @@ class LabelRecord:
         Returns:
             The entry: revision, class id and provenance of the class (None when the image has no class), the
             number of objects, the class of the reference with whether a person has seen the image, the class
-            and level of the guess of a model (the first of ``suggestions``), the boxes per class, the
+            and level of the guess of a model (the first of ``suggestions``; none once a "none of these"
+            answered it), the boxes per class, the
             ``complete`` mark, the classes marked absent, the classes a person rejected as its suggestion,
             the classes of the objects of the reference, the other classes of an image that has several and
             the boxes that are not examples.
         """
         item = self.class_label
         reference = self.reference
-        guess = self.suggestions[0] if self.suggestions else {}
+        # "none of these" (several classes per image) answers the suggestion as a class would
+        answered = self.annotation_type == CLASSIFICATION and self.complete and item is None
+        guess = self.suggestions[0] if self.suggestions and not answered else {}
         return LabelEntry(
             self.image_id,
             self.rev,

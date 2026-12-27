@@ -13,8 +13,9 @@ row carries the ``(mtime_ns, size)`` stamp of the label file it describes, and o
 files whose stamp changed (or that are new) are read again; rows of files that no longer exist are dropped,
 and so is a row of a reference of objects that an older version saved without the classes of the reference
 (its file is read again), as is a row with objects that an older version saved without the objects that are
-not examples, and a row with rejected classes saved by format version 1 (which read a rejected "none of
-these" as a rejection of its most probable class). Deleting the cache only makes the next start slower.
+not examples, a row with rejected classes saved by format version 1 (which read a rejected "none of
+these" as a rejection of its most probable class) and a row of a "none of these" that kept the suggestion it
+answered (versions 1 and 2). Deleting the cache only makes the next start slower.
 It is saved after a scan that read files, every ``SAVE_EVERY`` writes (or a ``SAVE_SHARE`` of its rows, when
 that is more) and when the server stops, never on each write (rewriting 50,000 rows for each click would cost
 more than the label itself, and an import of 100,000 labels would rewrite the whole file 200 times).
@@ -33,10 +34,13 @@ from continuous_learning.core.storage import JsonObject, Stamp, write_json
 
 LOGGER = logging.getLogger(__name__)
 
-INDEX_VERSION = 2
+INDEX_VERSION = 3
 # Version 1 counted a rejected "none of these" as a rejection of a class: its rows with rejected classes are
 # read again from their files.
 OLDER_VERSION = 1
+# Versions 1 and 2 kept the suggestion of an image a "none of these" answered: its rows (marked complete, no
+# class, a suggestion) are read again from their files.
+NONE_VERSION = 2
 LABEL_SUFFIX = ".json"
 SAVE_EVERY = 500  # writes between two saves of the cache file, at least
 SAVE_SHARE = 4  # or a quarter of its rows, so a large import rewrites the file a bounded number of times
@@ -352,21 +356,37 @@ def load_cache(cache_file: Path) -> dict[str, tuple[LabelEntry | None, Stamp]]:
     Returns:
         The rows by image id; empty when the file is missing, damaged or of another version. A row an older
         version wrote without a cell this version needs is left out, so its file is read again, and so is a
-        row with rejected classes of ``OLDER_VERSION``.
+        row an older version saved differently (``stale``).
     """
     try:
         data = json.loads(cache_file.read_text(encoding="utf-8"))
         version = data["format_version"]
-        if version not in (OLDER_VERSION, INDEX_VERSION):
+        if version not in (OLDER_VERSION, NONE_VERSION, INDEX_VERSION):
             return {}
         rows = {key: decode_row(key, text) for key, text in data["rows"].items()}
     except (OSError, KeyError, TypeError, ValueError, AttributeError):
         return {}
-    return {
-        key: row
-        for key, row in rows.items()
-        if row is not None and not (version == OLDER_VERSION and row[0] is not None and row[0].rejected)
-    }
+    return {key: row for key, row in rows.items() if row is not None and not stale(row[0], version)}
+
+
+def stale(entry: LabelEntry | None, version: int) -> bool:
+    """Tell whether a saved row must be read again from its file, as an older version saved it differently.
+
+    Args:
+        entry: the entry of the row (None for a damaged file).
+        version: the format version of the saved index.
+
+    Returns:
+        True for a row with rejected classes of ``OLDER_VERSION``, and for a row marked complete with no class
+        and a suggestion saved before ``INDEX_VERSION`` (a "none of these" whose answered suggestion it kept).
+    """
+    if entry is None:
+        return False
+    if version == OLDER_VERSION and entry.rejected:
+        return True
+    guess = entry.suggested is not None or entry.level is not None
+    none_with_guess = entry.complete and entry.class_id is None and guess
+    return version < INDEX_VERSION and none_with_guess
 
 
 def save_cache(index: LabelIndex, cache_file: Path) -> None:
