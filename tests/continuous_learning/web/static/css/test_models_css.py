@@ -157,3 +157,9 @@ def test_the_interval_of_a_tile_never_breaks_at_its_dash():
     for language in ("en", "pt"):
         words = (STATIC_DIR.parent.parent / "i18n" / f"{language}.json").read_text(encoding="utf-8")
         assert re.search(r'"ui\.models\.measure\.interval": "[^"]*\{low\}\\u2060–\\u2060\{high\}"', words)
+
+
+def test_the_table_of_the_images_kept_to_measure_is_as_wide_as_the_measure_below_it():
+    css = read_static("css", "models.css")
+    rule = css.split(".eval-reference {")[1].split("}")[0]
+    assert "max-inline-size" not in rule
