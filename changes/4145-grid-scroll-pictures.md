@@ -1,0 +1,1 @@
+- Data: a fast scroll of a large grid no longer leaves tiles blank or slow to show; the thumbnails are asked for once the scroll stops.

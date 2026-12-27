@@ -162,13 +162,17 @@ def test_a_page_that_failed_waits_for_try_again_instead_of_being_asked_at_every_
 
 
 @needs_node
-def test_the_boxes_that_leave_the_screen_stop_reading_their_pictures():
+def test_the_pictures_are_asked_once_the_boxes_stay_and_those_that_leave_stop_reading():
     shown = dom_run(
         MODULE,
         SETUP
         + """
+        const clock = fakeClock();
         await mod.loadPage(s, 0);
         const pictures = () => [...s.list.querySelectorAll(".thumb-img")];
+        await clock.advance(99);
+        const waiting = pictures().filter((p) => !p.hasAttribute("src") && p.dataset.src).length;
+        await clock.advance(1);
         const first = pictures();
         const rect = (top) => ({ left: 0, top, right: 400, bottom: top + 25000, width: 400, height: 25000, x: 0, y: 0 });
         list.rect = rect(-500);  // five rows up: the first rows leave, the others stay
@@ -180,12 +184,21 @@ def test_the_boxes_that_leave_the_screen_stop_reading_their_pictures():
           kept: kept.length, keptWithSource: kept.filter((p) => p.hasAttribute("src")).length,
         };
         const second = pictures();
+        const fresh = second.filter((p) => !first.includes(p));
+        const freshWaiting = fresh.filter((p) => !p.hasAttribute("src")).length;
+        mod.showPictures(s);
+        const freshShown = fresh.filter((p) => p.getAttribute("src") === `/api/images/${p.closest(".thumb").dataset.id}/thumb`).length;
         list.rect = rect(-20000);  // far down: no box drawn before stays
         mod.draw(s);
         const drawnFrom = s.drawn.from;
-        return { ...counts, farWithSource: second.filter((p) => p.hasAttribute("src")).length, drawnFrom };
+        return {
+          ...counts, waiting, fresh: fresh.length, freshWaiting, freshShown, drawnFrom,
+          farWithSource: second.filter((p) => p.hasAttribute("src")).length,
+        };
         """,
     )
+    assert shown["waiting"] > 0  # no picture is asked while the boxes drawn may still change
+    assert shown["fresh"] > 0 and shown["freshWaiting"] == shown["fresh"] == shown["freshShown"]
     assert shown["first"] > shown["gone"] > 0 and shown["goneWithSource"] == 0
     assert shown["kept"] > 0 and shown["keptWithSource"] == shown["kept"]
     assert shown["farWithSource"] == 0

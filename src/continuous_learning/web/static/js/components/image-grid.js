@@ -91,7 +91,7 @@ export function createImageGrid({ projectId, scope = {}, classes = [], signal, o
  */
 function createState(projectId, scope, classes, signal, onChange, onOpen) {
   const s = { projectId, scope, signal, onChange, onOpen, classes: new Map(classes.map((item) => [item.id, item])), selected: new Set() };
-  Object.assign(s, { images: [], pages: new Map(), loaded: 0, total: 0, drawn: { from: 0, to: 0 }, frame: 0, scroller: null });
+  Object.assign(s, { images: [], pages: new Map(), loaded: 0, total: 0, drawn: { from: 0, to: 0 }, frame: 0, pictureTimer: 0, scroller: null });
   Object.assign(s, { filter: ALL, generation: 0, activeIndex: 0, anchor: 0, newSince: null, unreachable: false, changed: () => changed(s) });
   s.list = el("ul", { class: "grid", role: "listbox", "aria-multiselectable": "true", "aria-label": t("ui.data.grid.label") });
   s.status = el("p", { class: "muted grid-status", role: "status" });
@@ -109,7 +109,7 @@ function createState(projectId, scope, classes, signal, onChange, onOpen) {
 function showAgain(s) {
   schedule(s);
   for (const picture of s.list.querySelectorAll(".thumb-img")) {
-    if (picture.complete && picture.naturalWidth === 0) {
+    if (picture.hasAttribute("src") && picture.complete && picture.naturalWidth === 0) {
       picture.closest(".thumb")?.classList.remove("is-broken");
       picture.src = picture.getAttribute("src");
     }
