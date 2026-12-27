@@ -1,0 +1,1 @@
+- The command line box import can read YOLO-seg polygons as boxes (--polygons-as-boxes), as the import dialog can.

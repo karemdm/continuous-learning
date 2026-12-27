@@ -82,6 +82,11 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             sub.add_argument(
                 "--format", default=None, help="coco, yolo, cvat, voc or labelme (default: detect)"
             )
+            sub.add_argument(
+                "--polygons-as-boxes",
+                action="store_true",
+                help="read each YOLO-seg polygon as the smallest box around it (else polygons are refused)",
+            )
         if kind == "shapes":
             sub.add_argument(
                 "--format",
@@ -156,8 +161,9 @@ def body_of(args: argparse.Namespace) -> dict[str, object]:
             body[name] = value
     if getattr(args, "delimiter", None) is not None:
         body["delimiter"] = DELIMITERS[args.delimiter]
-    if getattr(args, "strip_prefix", False):
-        body["strip_prefix"] = True
+    for flag in ("strip_prefix", "polygons_as_boxes"):
+        if getattr(args, flag, False):
+            body[flag] = True
     if getattr(args, "images_folder", None) is not None:
         body["images_folder"] = str(args.images_folder.resolve())
     return body

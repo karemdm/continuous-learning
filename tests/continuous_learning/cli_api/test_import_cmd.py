@@ -174,6 +174,15 @@ def test_import_a_csv_with_its_columns(capsys, dataset, tmp_path):
     assert json.loads(capsys.readouterr().out)["state"] == "done"
 
 
+def test_polygons_are_read_as_boxes_only_when_asked(tmp_path):
+    parser = build_parser()
+    asked = parser.parse_args(["import", "boxes", "--project", "p1", "--polygons-as-boxes", str(tmp_path)])
+    assert body_of(asked)["polygons_as_boxes"] is True
+    assert "polygons_as_boxes" not in body_of(parser.parse_args(["import", "boxes", "--project", "p1", "f"]))
+    with pytest.raises(SystemExit):
+        parser.parse_args(["import", "shapes", "--project", "p1", "--polygons-as-boxes", "f"])
+
+
 def test_only_the_kinds_of_classes_choose_a_type(tmp_path):
     parser = build_parser()
     parsed = parser.parse_args(["import", "labeled", "--project", "p1", "--type", "anomaly", str(tmp_path)])
