@@ -422,6 +422,38 @@ return { two, one: byId("label-current").querySelectorAll(".suggest-drop").lengt
 
 
 @needs_node
+def test_a_suggestion_after_a_rejected_none_of_these_says_so_and_info_gets_the_set_and_the_rejection():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+s.multi = true;
+s.project = { id: "p4", type: "classification", multi_label: true };
+s.cache = { rejected: [{ class_id: "c1", kind: "none", model: 1, at: "2026-12-01T10:00:00Z" }] };
+const top = [{ class_id: "c1", score: 0.4 }, { class_id: "c2", score: 0.3 }];
+s.openSuggestion = { image_id: "i1", class_id: "c1", level: "uncertain", top, near: [], classes: [top[0]],
+  rejected_none: true };
+mod.paintCurrent(s);
+const facts = calls.filter((call) => call[0] === "info.update").at(-1)[1];
+const note = byId("label-current").querySelector(".suggest-note")?.textContent;
+s.cache.rejected[0].forgotten_at = "2026-12-02T10:00:00Z";
+mod.paintCurrent(s);
+const after = byId("label-current").querySelector(".suggest-note");
+return { note, set: facts.suggestion.set.map((item) => item.name), second: facts.suggestion.second,
+  rejected: facts.rejected.map((row) => [row.item.id, row.item.name, row.model]), after: after === null };
+""",
+    )
+
+    assert shown == {
+        "note": "ui.learn.rejected_none",
+        "set": ["Snow"],
+        "second": None,
+        "rejected": [[None, "ui.label.none_of_these", 1]],
+        "after": True,
+    }
+
+
+@needs_node
 def test_paint_queue_says_loading_while_the_list_is_read_and_empty_only_once_it_is_read():
     said = dom_run(
         MODULE,

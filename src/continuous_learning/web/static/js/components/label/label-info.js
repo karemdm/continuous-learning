@@ -11,7 +11,7 @@ import { el } from "../../shell/dom.js";
 import { formatDate, formatDay, formatNumber } from "../../shell/format.js";
 import { classChip, classSwatch } from "../class-chip.js";
 import { t } from "../../shell/i18n.js";
-import { DONT_KNOW, personChip, suggestionChip } from "../provenance-chip.js";
+import { DONT_KNOW, personChip, setSuggestionChip, suggestionChip } from "../provenance-chip.js";
 
 /** The one sentence of why, by side and level (the keys are written out so a text is never left unused). */
 const WHY = {
@@ -131,7 +131,7 @@ function rejectedRow(s, item) {
   const name = item.count > 1 ? t("ui.label.rejected.count", { name: item.item.name, count: formatNumber(item.count) }) : item.item.name;
   const when = [item.model ? t("ui.label.rejected.from", { model: item.model }) : null, item.at ? formatDay(item.at) : null].filter(Boolean).join(" · ");
   const forget = onForget
-    ? el("button", { type: "button", class: "btn btn-ghost btn-sm info-forget", "data-class": item.item.id, "aria-label": t("ui.label.rejected.forget_label", { name: item.item.name }), title: t("ui.label.rejected.forget_title"), text: t("ui.label.rejected.forget"), onclick: () => onForget(item.item.id) })
+    ? el("button", { type: "button", class: "btn btn-ghost btn-sm info-forget", "data-class": item.item.id ?? "", "aria-label": t("ui.label.rejected.forget_label", { name: item.item.name }), title: t("ui.label.rejected.forget_title"), text: t("ui.label.rejected.forget"), onclick: () => onForget(item.item.id) })
     : null;
   return el("li", { class: "info-rejected-row" }, el("span", { class: "info-rejected-class" }, classSwatch(item.item), el("span", { text: name })), el("span", { class: "muted", text: when }), forget);
 }
@@ -192,12 +192,17 @@ function nearItem(example) {
 }
 
 /**
- * Add the suggestion of a model: the class and the level, the second option and the strip "Looks like these".
+ * Add the suggestion of a model: the class (or the set) and the level, the second option and the strip "Looks like
+ * these".
  * @param {Object} s - the state of the panel.
- * @param {Object} suggestion - `{item, level, anomaly, second, model, near: [{imageId, item}]}`.
+ * @param {Object} suggestion - `{item, level, anomaly, second, model, near: [{imageId, item}]}`; with several classes
+ *   per image `set` is the suggested classes (a "None of these" stand-in for an empty set) and `second` is null.
  */
 function paintSuggestion(s, suggestion) {
-  row(s, "ui.learn.info.suggestion", suggestionChip(suggestion.item, suggestion.level, "", [], suggestion.anomaly === true));
+  const chip = suggestion.set
+    ? setSuggestionChip(suggestion.set, suggestion.level)
+    : suggestionChip(suggestion.item, suggestion.level, "", [], suggestion.anomaly === true);
+  row(s, "ui.learn.info.suggestion", chip);
   if (suggestion.second && suggestion.level !== DONT_KNOW) {
     row(s, "ui.learn.info.second", classChip(suggestion.second));
   }

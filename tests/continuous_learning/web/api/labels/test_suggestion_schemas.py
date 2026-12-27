@@ -19,8 +19,9 @@ def test_a_review_needs_at_least_one_answer_and_a_revision():
         ReviewSet(rev=-1, ops=[ReviewOpIn(id="s1", action="reject")])
 
 
-def test_forgetting_a_rejection_names_the_class():
+def test_forgetting_a_rejection_names_the_class_or_none_for_none_of_these():
     assert not ForgetIn(rev=0, class_id="c001").restore
+    assert ForgetIn(rev=0).class_id is None
     with pytest.raises(ValidationError):
         ForgetIn(rev=0, class_id="")
 

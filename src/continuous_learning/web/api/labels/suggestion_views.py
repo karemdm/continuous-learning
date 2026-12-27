@@ -15,7 +15,7 @@ from continuous_learning.labeling.classes.constants import (
     SHAPE_TYPES,
 )
 from continuous_learning.labeling.classes.records import LabelRecord
-from continuous_learning.labeling.classes.review import rejected_classes
+from continuous_learning.labeling.classes.review import rejected_classes, rejected_none
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.learning.likely import likely_calibration
 from continuous_learning.web.api.deps import LabelsDep, TasksDep
@@ -129,6 +129,7 @@ def suggestion_out(
         classes=None
         if "classes" not in guess
         else [TopOut(class_id=item["class"], score=item["score"]) for item in guess["classes"]],
+        rejected_none=bool(guess.get("rejected_none")) and rejected_none(record.rejected_suggestions),
     )
 
 

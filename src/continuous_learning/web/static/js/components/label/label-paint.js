@@ -15,9 +15,8 @@ import { saveErrorNodes } from "./label-save-error.js";
 import { positionText, queueTitle } from "./label-queue.js";
 import { historyLines } from "./label-history.js";
 import { canFinishJob, createScopeStrip, finishJob } from "./label-scope.js";
-import { classSwatch } from "../class-chip.js";
 import { noneChip } from "../class-set.js";
-import { DONT_KNOW, personChip, rejectedNote, suggestionChip, suggestionText } from "../provenance-chip.js";
+import { DONT_KNOW, personChip, rejectedNote, setSuggestionChip, suggestionChip } from "../provenance-chip.js";
 import { emptyList } from "../review/review-empty.js";
 import { accept, otherSide, reject, rejectClass, sendToLabel } from "./label-answer.js";
 import { isChecking, paintCheck, showCheckEnd } from "./label-check.js";
@@ -129,6 +128,7 @@ export function paintCurrent(s) {
   q(s, "#label-redo").disabled = !s.session.canRedo();
   const guess = image && !labeled && s.openSuggestion?.image_id === image.id && !hiddenHeld(s, image) ? s.openSuggestion : null;
   const guessed = guess && guess.level !== DONT_KNOW ? (s.byId.get(guess.class_id) ?? null) : null;
+  const several = Boolean(guess && s.multi && Array.isArray(guess.classes));
   if (guess) {
     s.outline.show(guess.level);
   } else {
@@ -159,14 +159,15 @@ export function paintCurrent(s) {
     hasReference: Boolean(image.reference),
     history: historyLines(s.session.cached(image.id), s.byId),
     rejected: (s.session.cached(image.id)?.rejected ?? [])
-      .filter((row) => !row.forgotten_at && s.byId.has(row.class_id))
-      .map((row) => ({ item: s.byId.get(row.class_id), model: row.model, at: row.at })),
+      .filter((row) => !row.forgotten_at && (row.kind === "none" || s.byId.has(row.class_id)))
+      .map((row) => ({ item: row.kind === "none" ? noneItem() : s.byId.get(row.class_id), model: row.model, at: row.at })),
     suggestion: guess
       ? {
           item: guessed,
           level: guess.level,
           anomaly: s.project.type === ANOMALY,
-          second: s.byId.get(guess.top[1]?.class_id) ?? null,
+          set: several ? setItems(s, guess) : null,
+          second: several ? null : (s.byId.get(guess.top[1]?.class_id) ?? null),
           model: guess.model,
           near: guess.near.filter((example) => s.byId.has(example.class_id)).map((example) => ({ imageId: example.image_id, item: s.byId.get(example.class_id) })),
         }
@@ -223,15 +224,22 @@ function setChips(s, image, source) {
  * @returns {HTMLElement} the chip.
  */
 function strip(s, guess, guessed) {
-  const several = s.multi && Array.isArray(guess.classes);
-  const shown = several ? setItems(s, guess) : [guessed];
-  const chip = suggestionChip(shown[0], guess.level, "", rejectedItems(s, guess), s.project.type === ANOMALY);
-  if (several) {
-    showSet(chip, shown, guess.level);
-  } else if (rejectedItems(s, guess).length > 0) {
+  const rejected = rejectedItems(s, guess);
+  const chip = s.multi && Array.isArray(guess.classes)
+    ? setSuggestionChip(setItems(s, guess), guess.level, rejected)
+    : suggestionChip(guessed, guess.level, "", rejected, s.project.type === ANOMALY);
+  if (rejected.length > 0 || rejectedNone(s, guess)) {
     chip.setAttribute("aria-describedby", "label-suggest-note");
   }
   return chip;
+}
+
+/**
+ * Give the stand-in of "None of these" where a class would show: its name and a swatch with no class colour.
+ * @returns {{id: null, name: string, color: string}} the item.
+ */
+function noneItem() {
+  return { id: null, name: t("ui.label.none_of_these"), color: NONE_SWATCH };
 }
 
 /**
@@ -242,22 +250,7 @@ function strip(s, guess, guessed) {
  */
 function setItems(s, guess) {
   const items = guess.classes.map((row) => s.byId.get(row.class_id)).filter(Boolean);
-  return items.length > 0 ? items : [{ name: t("ui.label.none_of_these"), color: NONE_SWATCH }];
-}
-
-/**
- * Turn the chip of a suggestion into the chip of a set: one level, the swatch and name of every class.
- * @param {HTMLElement} chip - the chip built for the first class.
- * @param {Array<Object>} shown - the classes of the set.
- * @param {string} level - the level of the suggestion.
- */
-function showSet(chip, shown, level) {
-  const names = shown.map((item) => item.name).join(", ");
-  chip.querySelector(".suggest-name").before(...shown.slice(1).map((item) => classSwatch(item)));
-  chip.querySelector(".suggest-name").textContent = names;
-  const said = suggestionText({ name: names }, level);
-  chip.title = said;
-  chip.setAttribute("aria-label", said);
+  return items.length > 0 ? items : [noneItem()];
 }
 
 /**
@@ -293,8 +286,20 @@ function setDrops(s, guess) {
  */
 function rejectedItems(s, guess) {
   const label = s.session.cached(s.queue.current()?.id);
-  const forgotten = new Set((label?.rejected ?? []).filter((row) => row.forgotten_at).map((row) => row.class_id));
+  const forgotten = new Set((label?.rejected ?? []).filter((row) => row.forgotten_at && row.kind !== "none").map((row) => row.class_id));
   return (guess.rejected ?? []).filter((id) => !forgotten.has(id)).map((id) => s.byId.get(id)).filter(Boolean);
+}
+
+/**
+ * Tell whether the suggestion offers a class because the person rejected "None of these" on the image (and did not
+ * forget it since).
+ * @param {Object} s - the state of the editor.
+ * @param {Object} guess - the suggestion.
+ * @returns {boolean} true when the rejection still stands.
+ */
+function rejectedNone(s, guess) {
+  const rows = (s.session.cached(s.queue.current()?.id)?.rejected ?? []).filter((row) => row.kind === "none");
+  return guess.rejected_none === true && (rows.length === 0 || rows.some((row) => !row.forgotten_at));
 }
 
 /**
@@ -305,7 +310,8 @@ function rejectedItems(s, guess) {
  * @returns {HTMLElement|null} the line, or null when nothing was rejected there.
  */
 function rejectedLine(s, guess, guessed) {
-  const text = rejectedNote(rejectedItems(s, guess), guessed === null && !guess.class_id);
+  const said = [rejectedNone(s, guess) ? t("ui.learn.rejected_none") : "", rejectedNote(rejectedItems(s, guess), guessed === null && !guess.class_id)];
+  const text = said.filter(Boolean).join(" ");
   return text ? el("p", { class: "suggest-note", id: "label-suggest-note", title: text }, el("span", { "aria-hidden": "true" }, icon("x_circle")), el("span", { text })) : null;
 }
 

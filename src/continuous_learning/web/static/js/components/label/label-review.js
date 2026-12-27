@@ -67,7 +67,7 @@ export function showWaitingSuggestions(s) {
 /**
  * Forget the rejections of a class on the image on screen (Info > Rejected > Forget), with Undo.
  * @param {Object} s - the state of the editor.
- * @param {string} classId - the class.
+ * @param {string|null} classId - the class; null for a rejected "None of these".
  * @returns {Promise<void>} resolves when the API has answered.
  */
 export async function forget(s, classId) {
@@ -76,7 +76,7 @@ export async function forget(s, classId) {
     return;
   }
   const rows = (s.session.cached(image.id)?.rejected ?? []).filter((row) => !row.forgotten_at);
-  const index = rows.findIndex((row) => row.class_id === classId);
+  const index = rows.findIndex((row) => (classId === null ? row.kind === "none" : row.kind !== "none" && row.class_id === classId));
   const outcome = await s.session.forget(image.id, classId);
   if (s.signal.aborted || s.queue.current()?.id !== image.id) {
     return;
@@ -99,7 +99,7 @@ export async function forget(s, classId) {
 /**
  * Undo of the toast of `forget`: the rejections are back, and the image on screen shows them again.
  * @param {Object} s - the state of the screen.
- * @param {string} classId - the class whose rejections were forgotten.
+ * @param {string|null} classId - the class whose rejections were forgotten (null: "None of these").
  * @param {Object} image - the image.
  */
 async function undoForget(s, classId, image) {

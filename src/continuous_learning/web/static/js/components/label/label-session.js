@@ -348,7 +348,7 @@ async function undoAnswer(state, imageId) {
  * Forget the rejections of a class on an image, or give them back (`restore`, the Undo of the toast).
  * @param {SessionState} state - the session.
  * @param {string} imageId - the image id.
- * @param {string} classId - the class.
+ * @param {string|null} classId - the class; null for a rejected "None of these".
  * @param {boolean} restore - true to give them back.
  * @returns {Promise<Object>} `{status: "ok", label}`, `{status: "conflict", current}` or `{status: "error", error}`.
  */
@@ -514,7 +514,7 @@ export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, o
     /**
      * Forget the rejections of a class on an image (Info > Rejected), or give them back.
      * @param {string} imageId - the image id.
-     * @param {string} classId - the class.
+     * @param {string|null} classId - the class; null for a rejected "None of these".
      * @param {boolean} [restore] - true for the Undo.
      * @returns {Promise<Object>} the outcome (see `forgetRejections`).
      */

@@ -1678,6 +1678,7 @@
   "ui.learn.rejected_single": "Você rejeitou {name} antes.",
   "ui.learn.rejected_several": "Você rejeitou {names} e {last} antes.",
   "ui.learn.rejected_every": "Você rejeitou todas as classes que o modelo podia oferecer.",
+  "ui.learn.rejected_none": "Você rejeitou “Nenhuma destas” antes.",
   "ui.learn.filter.suggested": "Sugeridas:",
   "ui.learn.info.suggestion": "Sugestão",
   "ui.learn.info.second": "Segunda opção",

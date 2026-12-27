@@ -9,6 +9,7 @@ from continuous_learning.labeling.classes.review import ReviewCounts, rejects_no
 from continuous_learning.labeling.classes.summaries import BulkReport, LabelSummary, ReferenceSummary
 from continuous_learning.ml.measure.measure import FLOOR_PER_CLASS
 from continuous_learning.web.api.labels.labels_schemas import (
+    NONE_KIND,
     SHAPED_KINDS,
     BulkFailureOut,
     BulkOut,
@@ -72,13 +73,12 @@ def label_out(record: LabelRecord) -> LabelOut:
                 model=item.get("model"),
                 at=item.get("rejected_at"),
                 forgotten_at=item.get("forgotten_at"),
-                kind=str(item.get("kind", "class")),
+                kind=NONE_KIND if rejects_none(item) else str(item.get("kind", "class")),
                 bbox=[float(value) for value in item["bbox"]] if item.get("kind") in SHAPED_KINDS else None,
             )
             for item in record.rejected_suggestions
             if item.get("kind", "class") in ("class", "box", *SHAPED_KINDS)
             and isinstance(item.get("class"), str)
-            and not rejects_none(item)
         ],
     )
 
