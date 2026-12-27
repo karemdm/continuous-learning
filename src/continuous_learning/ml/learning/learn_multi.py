@@ -18,7 +18,8 @@ It follows the same steps as one class per image (``learn.py``), with a head of 
    filters of one class per image keep working. Its level is Likely when every class is far enough from its
    threshold, else Uncertain; how far is chosen for each version on answers its thresholds did not see, the
    images kept to measure first, so that the Likely sets are right as often as Likely answers of one class
-   per image (``ml/embeddings/multi_levels.py``).
+   per image (``ml/embeddings/multi_levels.py``). The card counts the levels as Label shows them: after
+   the classes a person rejected on an image and a rejected "none of these" (``review.shown_level_counts``).
 """
 
 from collections import Counter
@@ -32,7 +33,8 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.groups import kept_apart, load_groups
 from continuous_learning.data.media.exclusions import excluded_in
 from continuous_learning.labeling.classes.label_index import BOX_REFERENCE, LIST_SEPARATOR, LabelEntry
-from continuous_learning.labeling.classes.review import LIKELY, UNCERTAIN
+from continuous_learning.labeling.classes.review import LIKELY, UNCERTAIN, rejected_none, shown_level_counts
+from continuous_learning.ml.core.finetune_data import rejected_by_image
 from continuous_learning.ml.core.review_counts import held_back
 from continuous_learning.ml.embeddings.heads import MIN_CLASSES, MIN_PER_CLASS, unit_rows
 from continuous_learning.ml.embeddings.multi_head import (
@@ -235,21 +237,48 @@ def multi_guesses(run: LearnRun, model: MultiModel) -> None:
     """Reserve the number of the version and suggest classes for every image nobody labelled.
 
     Args:
-        run: the state; it gets the number, the suggestions and the levels a person will see.
+        run: the state; it gets the number, the suggestions, the levels a person will see and the rejections.
         model: the head.
     """
     run.log.write(step=WRITING)
     announce(run.context, WRITE)
     run.number = reserve_number(run.project_dir)
-    run.rejections = 0
     probability = model.probabilities(run.targets) if run.ids else np.zeros((0, len(model.classes)))
     run.guesses = [
         (image_id, guess_of(model, probability[row], run.number, run.context.job_id))
         for row, image_id in enumerate(run.ids)
     ]
-    shown = [guess for image_id, guess in run.guesses if not held_back(run.entries.get(image_id))]
+    # the levels a person will see: after the rejections (the same count as the Label list), and without the
+    # images kept to measure, whose suggestions Label hides
+    shown = {image_id: guess for image_id, guess in run.guesses if not held_back(run.entries.get(image_id))}
+    rejected = rejected_by_image(run.entries)
+    none = none_rejected(run, shown)
     run.shown = len(shown)
-    run.levels = dict(Counter(str(guess["level"]) for guess in shown))
+    run.rejections = len(shown.keys() & (rejected.keys() | none))
+    run.levels = dict(shown_level_counts(shown, rejected, none))
+
+
+def none_rejected(run: LearnRun, shown: dict[str, JsonObject]) -> set[str]:
+    """Find the images whose suggested "none of these" a person rejected, to count them as Label shows them.
+
+    The index does not keep such a rejection, so the label files of the images suggested "none of these" are
+    read (only those: any other suggestion is never changed by it).
+
+    Args:
+        run: the state, with the entries of the images.
+        shown: image id to the suggestion of each image a person will see.
+
+    Returns:
+        The ids of those images where a rejected "none of these" still stands (``review.rejected_none``).
+    """
+    return {
+        image_id
+        for image_id, guess in shown.items()
+        if guess["classes"] == []
+        and rejected_none(
+            run.labels.get(run.project_id, image_id, annotation_type=run.annotation_type).rejected_suggestions
+        )
+    }
 
 
 def write_multi(run: LearnRun, model: MultiModel) -> JsonObject:

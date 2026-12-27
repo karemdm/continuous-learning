@@ -271,24 +271,29 @@ def skip_none(shown: dict[str, Any]) -> dict[str, Any]:
 
 
 def shown_level_counts(
-    guesses: Mapping[str, dict[str, Any]], rejected: Mapping[str, Collection[str]]
+    guesses: Mapping[str, dict[str, Any]],
+    rejected: Mapping[str, Collection[str]],
+    none_rejected: Collection[str] = (),
 ) -> Counter[str]:
     """Count the levels of the suggestions as Label will show them, after the rejections.
 
     The one place that counts levels for a version card, Runs and a job result, so they never differ from
-    the Label list (which stores ``apply_rejections`` of each guess).
+    the Label list (which stores ``apply_rejections`` of each guess, then ``skip_none`` where a person
+    rejected a suggested "none of these").
 
     Args:
         guesses: image id to the suggestion as the model made it.
         rejected: image id to the classes a person rejected there (an image without one is not masked).
+        none_rejected: the images where a person rejected a suggested "none of these" (``rejected_none``).
 
     Returns:
         How many images have each level.
     """
-    return Counter(
-        str(apply_rejections(guess, rejected.get(image_id, ()))["level"])
-        for image_id, guess in guesses.items()
-    )
+    levels: Counter[str] = Counter()
+    for image_id, guess in guesses.items():
+        shown = apply_rejections(guess, rejected.get(image_id, ()))
+        levels[str((skip_none(shown) if image_id in none_rejected else shown)["level"])] += 1
+    return levels
 
 
 def has_suggestion(entry: LabelEntry | None) -> bool:

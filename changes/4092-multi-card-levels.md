@@ -1,0 +1,1 @@
+- Several classes per image: the version card counts Likely and Uncertain as Label shows them after rejected classes and a rejected "None of these", and counts those rejections.
