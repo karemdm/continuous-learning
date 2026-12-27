@@ -68,8 +68,12 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             description=f"Import {text}. Nothing is deleted and a label that differs is kept.",
         )
         sub.add_argument("path", type=Path, help=paths[kind])
-        sub.add_argument("--task-name", default=None, help="name of the new task (default: Task <n>)")
-        sub.add_argument("--job-size", type=int, default=None, help="images per job (default: one job)")
+        sub.add_argument(
+            "--task-name", default=None, metavar="NAME", help="name of the new task (default: Task <n>)"
+        )
+        sub.add_argument(
+            "--job-size", type=int, default=None, metavar="N", help="images per job (default: one job)"
+        )
         add_no_wait_option(sub)
         if kind == "csv":
             add_csv_options(sub)
@@ -82,7 +86,9 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
                 "--format", required=True, choices=SHAPE_FORMATS, help="the format of the source"
             )
         if kind in ("boxes", "shapes"):
-            sub.add_argument("--images-folder", type=Path, default=None, help="the folder of the images")
+            sub.add_argument(
+                "--images-folder", type=Path, default=None, metavar="FOLDER", help="the folder of the images"
+            )
         if kind != "images":
             sub.add_argument(
                 "--purpose",
@@ -105,9 +111,14 @@ def add_csv_options(sub: argparse.ArgumentParser) -> None:
     Args:
         sub: the parser of ``import csv``.
     """
-    sub.add_argument("--file-column", default=None, help="the column of the file names (default: file)")
     sub.add_argument(
-        "--class-column", default=None, help="the column of the classes (default: class_name or class)"
+        "--file-column", default=None, metavar="COLUMN", help="the column of the file names (default: file)"
+    )
+    sub.add_argument(
+        "--class-column",
+        default=None,
+        metavar="COLUMN",
+        help="the column of the classes (default: class_name or class)",
     )
     sub.add_argument(
         "--delimiter",

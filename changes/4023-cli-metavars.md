@@ -1,0 +1,1 @@
+- The command-line help names the value of each option in one short word (`--type TYPE`, `--task-name NAME`, `--job-size N`) instead of TYPES or TASK_NAME.

@@ -49,6 +49,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     listing.add_argument(
         "--limit",
         type=limit_argument,
+        metavar="N",
         default=DEFAULT_LIMIT,
         help=f"at most this many, from 1 to {MAX_LIMIT} (default: {DEFAULT_LIMIT})",
     )

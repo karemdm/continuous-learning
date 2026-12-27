@@ -38,6 +38,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     create.add_argument(
         "--type",
         dest="types",
+        metavar="TYPE",
         action="append",
         default=None,
         help="annotation type: classification, detection, segmentation or anomaly (repeat for several;"
