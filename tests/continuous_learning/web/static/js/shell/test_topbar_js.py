@@ -49,3 +49,25 @@ def test_the_help_button_is_named_help_in_the_page_and_the_texts_exist(client):
         texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
         assert all(texts[f"ui.help.screen.{screen}.{part}"] for screen in screens for part in ("what", "do"))
         assert all(texts[f"ui.help.loop.{step}"] for step in steps)
+
+
+@needs_node
+def test_every_tab_of_the_app_settings_but_general_is_named_in_the_breadcrumb():
+    # only Trash had its crumb: Storage, Shortcuts... read "App settings" while the title named the tab
+    crumbs = dom_run(
+        ("shell", "topbar.js"),
+        """
+        const nav = document.createElement("nav");
+        nav.setAttribute("id", "breadcrumb");
+        nav.append(document.createElement("ol"));
+        document.body.append(nav);
+        const crumbs = (tab) => {
+          mod.drawBreadcrumb({ kind: "settings", tab }, "");
+          return [...nav.querySelectorAll(".crumb-text")].map((crumb) => [crumb.textContent, crumb.getAttribute("href")]);
+        };
+        return [null, "general", "storage", "trash"].map(crumbs);
+        """,
+    )
+    app = ["ui.nav.app_settings", None]
+    linked = ["ui.nav.app_settings", "#/settings"]
+    assert crumbs == [[app], [app], [linked, ["ui.settings.section.storage", None]], [linked, ["ui.trash.title", None]]]

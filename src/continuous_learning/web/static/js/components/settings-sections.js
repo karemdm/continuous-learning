@@ -15,6 +15,9 @@ const SECTION_KEY = "settings_section";
 /** The event a panel gets when the person opens it from its tab. */
 export const SHOWN_EVENT = "cl:shown";
 
+/** The event `document` gets when a tab changes the address: the shell draws the breadcrumb and the title again. */
+export const TAB_EVENT = "cl:settings-tab";
+
 /** The keys that move between the tabs, and how far. */
 const MOVES = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
 
@@ -80,6 +83,7 @@ function choose(page, name) {
   writeSetting(SECTION_KEY, name);
   showSection(page, name);
   window.history.replaceState(null, "", name === "general" ? "#/settings" : `#/settings/${name}`);  // reload and a shared link open this tab
+  document.dispatchEvent(new CustomEvent(TAB_EVENT));
 }
 
 /**
