@@ -1,0 +1,1 @@
+- The plan of a task of one image reads "One job with the image".
