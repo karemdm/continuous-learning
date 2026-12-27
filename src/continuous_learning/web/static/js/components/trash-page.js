@@ -97,7 +97,7 @@ function trashRow(item, busy, reload) {
 }
 
 /**
- * Build the Empty the trash button.
+ * Build the Empty the trash button (not drawn for one project, where Delete for good does the same).
  * @param {number} count - how many projects the trash holds.
  * @param {boolean} busy - whether a job runs.
  * @param {Function} reload - read the list again.
@@ -113,7 +113,7 @@ function emptyButton(count, busy, reload) {
     onclick: () =>
       confirmDelete({
         title: t("ui.trash.confirm.all_title"),
-        what: t(count === 1 ? "ui.trash.confirm.all_what.one" : "ui.trash.confirm.all_what.other", { count }),
+        what: t("ui.trash.confirm.all_what", { count }),
         label: t("ui.trash.empty"),
         send: () => api("/api/storage/trash/clear", { method: "POST", body: {}, quiet: true }),
         done: t("ui.trash.emptied"),
@@ -203,7 +203,7 @@ async function drawTrash(body) {
   paintTrashCount(body.closest(".view-page"), count);
   const summary = count === 0 ? t("ui.trash.none") : t(count === 1 ? "ui.trash.count.one" : "ui.trash.count.other", { count });
   body.append(
-    el("div", { class: "storage-head" }, el("p", { class: count === 0 ? "storage-empty" : "storage-total", text: summary }), emptyButton(count, busy, reload)),
+    el("div", { class: "storage-head" }, el("p", { class: count === 0 ? "storage-empty" : "storage-total", text: summary }), ...(count === 1 ? [] : [emptyButton(count, busy, reload)])),
     el("ul", { class: "storage-list" }, ...trash.projects.map((item) => trashRow(item, busy, reload))),
   );
 }
