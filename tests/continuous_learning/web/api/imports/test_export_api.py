@@ -273,6 +273,22 @@ def test_export_of_polygons_and_masks_writes_the_output_chosen(
 
 
 @pytest.mark.parametrize(
+    ("annotation_format", "output"), [("mask_classes", "semantic"), ("coco", "instance")]
+)
+def test_with_no_output_a_format_writes_the_one_it_can(
+    client, shapes_pid, tmp_path, annotation_format, output
+):
+    response = post(client, shapes_pid, tmp_path / "out", type="segmentation", format=annotation_format)
+    assert response.status_code == 202, response.text
+    assert response.json()["params"]["output"] == output
+
+
+def test_an_output_is_refused_for_boxes(client, boxes_pid, tmp_path):
+    refused = post(client, boxes_pid, tmp_path / "out", type="detection", output="instance")
+    assert (refused.status_code, refused.json()["code"]) == (422, "export_option_type")
+
+
+@pytest.mark.parametrize(
     ("output", "annotation_format"), [("semantic", "coco"), ("instance", "mask_classes")]
 )
 def test_a_format_that_does_not_write_the_output_is_refused(

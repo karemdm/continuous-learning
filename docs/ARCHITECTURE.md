@@ -1514,7 +1514,7 @@ the route.
 | `notes list --project ID [--type T] [--state open\|resolved\|all] [--task N [--job N]]` | `GET .../types/{type}/notes` (open ones by default) |
 | `jobs list [--project ID] [--state S]... [--kind K]... [--limit N]`, `jobs cancel JOB`, `jobs wait JOB`, `jobs clear [--project ID]` | `GET /jobs`, `POST /jobs/{id}/cancel`, `GET /jobs/{id}` until it ends, `DELETE /jobs` |
 | `trash list`, `trash restore ID [--name NAME]`, `trash purge ID\|--all` | `GET /trash`, `POST /trash/{id}/restore`, `DELETE /trash/{id}`, `POST /storage/trash/clear` |
-| `export --project ID FOLDER [--scope] [--layout] [--format] [--reference]` | `POST /projects/{id}/export` (a new or empty folder; nothing is overwritten) |
+| `export --project ID FOLDER [--scope] [--layout] [--format] [--output] [--reference]` | `POST /projects/{id}/export` (a new or empty folder; nothing is overwritten) |
 | `export --project ID FOLDER --training-set [--type T] [--format] [--output]` | `POST /projects/{id}/export/training-set` (train, val and test with the default split) |
 | `export --project ID FOLDER --results [--type T] [--task N] [--tag TAG] [--run-on IMAGES]` | `POST /projects/{id}/export/results` (the answers; `--run-on` first imports IMAGES into a new task and answers it with `.../predict`, or a learn round for a version of the memory family and for anomaly, whose new version writes the answers for the export while the current version stays current) |
 | `export --project ID FOLDER --model N [--type T]` | `POST .../types/{type}/models/{n}/export` (ONNX; the type defaults to the first of the project) |
