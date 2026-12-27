@@ -1,0 +1,1 @@
+- Data > Curation: the map legend draws the images kept to measure as a ring, as the map does, and names them also when the map is coloured by task or copies.

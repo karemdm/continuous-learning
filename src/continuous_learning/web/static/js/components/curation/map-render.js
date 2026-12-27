@@ -71,7 +71,9 @@ function hashOf(text) {
  * @param {string} mode - `class`, `task`, `role` or `group`.
  * @param {Array<{id: string, name: string, color: string}>} classes - the classes of the project.
  * @param {Object} palette - the colours of the tokens.
- * @returns {{colors: string[], hollow: boolean[], legend: Array<{text: string, color: string}>}} what to draw.
+ * @returns {{colors: string[], hollow: boolean[], legend: Array<{text: string, color: string, hollow: boolean}>}} what
+ *   to draw. An entry is hollow when all its points are kept to measure (drawn as rings); when rings share an entry
+ *   with filled dots (by task or copies), one more hollow entry names them.
  */
 export function colorPoints(data, mode, classes, palette) {
   const legend = new Map();
@@ -99,9 +101,17 @@ export function colorPoints(data, mode, classes, palette) {
     }
     colors.push(color);
     hollow.push(measure);
-    legend.set(key, color);
+    const entry = legend.get(key) ?? { text: key, color, hollow: measure, rings: false };
+    entry.hollow &&= measure;
+    entry.rings ||= measure;
+    legend.set(key, entry);
   }
-  return { colors, hollow, legend: [...legend.entries()].map(([text, color]) => ({ text, color })) };
+  const entries = [...legend.values()];
+  const measureText = t("ui.curation.role.measure");
+  if (entries.some((entry) => entry.rings && !entry.hollow) && !legend.has(measureText)) {
+    entries.push({ text: measureText, color: palette.muted, hollow: true, rings: true });
+  }
+  return { colors, hollow, legend: entries.map(({ text, color, hollow: ring }) => ({ text, color, hollow: ring })) };
 }
 
 /**

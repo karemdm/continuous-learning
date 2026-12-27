@@ -343,11 +343,11 @@ async function update(m, start = () => startMap(m.project.id)) {
 }
 
 /**
- * Draw the legend of the colours.
+ * Draw the legend of the colours: a dot per colour, a ring for the images kept to measure.
  * @param {Object} m - the map state.
  */
 function paintLegend(m) {
-  m.legendList.replaceChildren(...m.legend.map((item) => el("li", {}, el("span", { class: "cur-swatch", style: `background:${item.color}` }), el("span", { text: item.text }))));
+  m.legendList.replaceChildren(...m.legend.map((item) => el("li", {}, el("span", { class: item.hollow ? "cur-swatch is-hollow" : "cur-swatch", style: `--swatch:${item.color}` }), el("span", { text: item.text }))));
 }
 
 /**
