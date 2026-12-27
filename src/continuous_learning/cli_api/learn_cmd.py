@@ -9,6 +9,7 @@ from continuous_learning.cli_api.runner import (
     add_type_option,
     id_segment,
     project_options,
+    resolve_type,
     run_command,
 )
 from continuous_learning.cli_api.transport import Transport
@@ -167,6 +168,7 @@ def start_learn(transport: Transport, args: argparse.Namespace) -> object:
     Raises:
         FamilyNotTrainable: if ``--epochs`` is given and the round learns from the examples, with no training.
     """
+    resolve_type(transport, args)
     body: dict[str, object] = {"consent": args.download}
     if args.device:
         body["device"] = args.device

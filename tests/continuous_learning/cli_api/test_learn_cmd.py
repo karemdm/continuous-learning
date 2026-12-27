@@ -33,6 +33,8 @@ class FakeTransport:
         self.calls = []
 
     def call(self, method, path, body=None):
+        if path == "/api/projects/p0001":
+            return {"types": ["classification", "detection"]}
         if method == "GET":
             return {"families": FAMILIES[path.rpartition("=")[2]]}
         self.calls.append((method, path, body))

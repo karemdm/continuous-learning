@@ -20,11 +20,12 @@ from continuous_learning.cli_api.runner import (
     id_segment,
     local_time,
     port_option,
+    resolve_type,
     run_command,
 )
 from continuous_learning.cli_api.transport import ApiError
 from continuous_learning.core.config import ENV_HOME, ENV_PORT
-from continuous_learning.core.errors_projects import WorkspaceInUse
+from continuous_learning.core.errors_projects import TypeChoiceNeeded, WorkspaceInUse
 from continuous_learning.core.workspace import Workspace
 
 
@@ -48,13 +49,43 @@ def test_inherited_common_options_leave_out_what_was_not_given():
     assert vars(args) == {"port": 8126}
 
 
-def test_the_shared_options_default_to_classification_the_servers_device_and_waiting():
+def test_the_shared_options_leave_the_type_to_the_project_the_device_to_the_server_and_wait():
     parser = argparse.ArgumentParser()
     for add in (add_type_option, add_device_option, add_no_wait_option):
         add(parser)
-    assert vars(parser.parse_args([])) == {"type": "classification", "device": None, "no_wait": False}
+    assert vars(parser.parse_args([])) == {"type": None, "device": None, "no_wait": False}
     given = parser.parse_args(["--type", "anomaly", "--device", "cpu", "--no-wait"])
     assert vars(given) == {"type": "anomaly", "device": "cpu", "no_wait": True}
+
+
+class ProjectOf:
+    def __init__(self, types):
+        self.types = types
+
+    def call(self, method, path, body=None):
+        assert (method, path) == ("GET", "/api/projects/p1")
+        return {"types": self.types}
+
+
+@pytest.mark.parametrize(
+    ("given", "types", "expected"),
+    [
+        ("detection", ["classification"], "detection"),
+        (None, ["anomaly"], "anomaly"),
+        (None, ["segmentation", "classification"], "classification"),
+    ],
+)
+def test_the_type_is_the_one_given_else_the_only_one_of_the_project_else_classification(
+    given, types, expected
+):
+    args = argparse.Namespace(project="p1", type=given)
+    assert resolve_type(ProjectOf(types), args) == expected
+    assert args.type == expected
+
+
+def test_several_types_with_no_classification_ask_to_name_one():
+    with pytest.raises(TypeChoiceNeeded):
+        resolve_type(ProjectOf(["segmentation", "detection"]), argparse.Namespace(project="p1", type=None))
 
 
 def test_home_option_gives_an_absolute_folder_and_refuses_an_empty_one(tmp_path):
