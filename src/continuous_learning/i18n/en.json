@@ -190,6 +190,7 @@
   "error.family_not_exportable": "Model {model} was learned with {family}, which has no export to ONNX (it finds by example, derives from another version or does not export its network): learning again with it would not change that. To export, learn with a fine-tuning family that exports (for boxes D-FINE, DEIMv2 or RF-DETR).",
   "error.model_not_exportable": "Model {model} was learned before versions kept their head: learn again to export the new version.",
   "error.export_check_failed": "The exported file of model {model} does not give the same answers as the model, so it was not written to the folder. Export again; if it happens again, the network does not convert well to ONNX.",
+  "error.multi_label_not_exportable": "Model {model} gives several classes per image: its head of one yes/no answer per class has no ONNX export.",
   "error.anomaly_not_exportable": "Model {model} of the anomaly type keeps a bank of Normal patches, not a model with a head: it has no ONNX export.",
   "error.models_not_comparable": "Versions m{a} and m{b} cannot be compared: {reason}.",
   "error.export_not_installed": "Exporting to ONNX needs components that are not installed ({missing}). The export window offers to install them. Nothing else is affected.",

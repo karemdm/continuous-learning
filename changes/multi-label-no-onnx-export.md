@@ -1,0 +1,1 @@
+- Export to ONNX is not offered for a version of several classes per image, whose export failed; asking for it says why.

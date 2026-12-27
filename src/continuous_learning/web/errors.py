@@ -190,6 +190,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "model_not_exportable": HTTPStatus.CONFLICT,
     "family_not_exportable": HTTPStatus.CONFLICT,
     "anomaly_not_exportable": HTTPStatus.CONFLICT,
+    "multi_label_not_exportable": HTTPStatus.CONFLICT,
     "models_not_comparable": HTTPStatus.CONFLICT,
     "export_not_installed": HTTPStatus.CONFLICT,
     "install_consent_required": HTTPStatus.CONFLICT,

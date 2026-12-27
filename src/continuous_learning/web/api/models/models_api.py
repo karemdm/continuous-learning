@@ -580,7 +580,8 @@ def export_model(
     A fine-tuned version, a memory version with its head and a version of regions with a dense head or a
     fine-tuned network (``sem-finetune-*``) export; a version whose family has no network of its own (by
     example, matching, derived) answers 409 ``family_not_exportable``, one learned before its head or network
-    was kept 409 ``model_not_exportable`` (an anomaly version ``anomaly_not_exportable``).
+    was kept 409 ``model_not_exportable`` (an anomaly version ``anomaly_not_exportable``, one of several
+    classes per image ``multi_label_not_exportable``).
 
     Args:
         project_id: the project.

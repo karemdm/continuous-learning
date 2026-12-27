@@ -14,6 +14,7 @@ from continuous_learning.core.errors_ml import (
     FamilyNotExportable,
     MlPythonUnavailable,
     ModelNotExportable,
+    MultiLabelNotExportable,
     WeightsConsentRequired,
 )
 from continuous_learning.ml.catalog.components import Components
@@ -574,6 +575,7 @@ def test_a_file_that_does_not_give_the_answers_of_the_model_is_never_delivered(
         ("classification", {"number": 1, "approach": "finetune", "component": {"id": "c"}}, True),
         ("classification", {"number": 1, "approach": "memory"}, False),
         ("classification", {"number": 1, "approach": "memory", "head": True}, True),
+        ("classification", {"number": 1, "approach": "memory", "head": True, "multi_label": True}, False),
         ("anomaly", {"number": 1, "approach": "bank", "artefact": {"kind": "bank", "files": ["b"]}}, False),
     ],
     ids=[
@@ -586,6 +588,7 @@ def test_a_file_that_does_not_give_the_answers_of_the_model_is_never_delivered(
         "fine-tuned-classes",
         "memory-without-head",
         "memory-with-head",
+        "several-classes-per-image",
         "anomaly",
     ],
 )
@@ -594,3 +597,10 @@ def test_the_card_says_whether_a_version_exports(tmp_path, annotation_type, card
         (version_dir(tmp_path, 1) / HEAD_FILE).parent.mkdir(parents=True)
         (version_dir(tmp_path, 1) / HEAD_FILE).write_bytes(b"")
     assert me.is_exportable(Families(), Components(), tmp_path, annotation_type, card) is offered
+
+
+def test_a_version_of_several_classes_per_image_says_it_has_no_export(tmp_path):
+    card = {"number": 2, "approach": "memory", "multi_label": True}
+    with pytest.raises(MultiLabelNotExportable) as raised:
+        me.export_choices(Families(), Components(), tmp_path, "classification", card)
+    assert raised.value.params == {"model": 2} and "ONNX" in raised.value.translate("pt")
