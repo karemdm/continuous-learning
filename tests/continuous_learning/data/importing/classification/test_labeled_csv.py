@@ -246,3 +246,10 @@ def test_an_export_lists_the_images_with_several_classes_or_none_and_leaves_the_
 def test_a_relative_csv_is_refused():
     with pytest.raises(FolderNotAbsolute):
         labeled_csv.check_csv("labels.csv")
+
+
+def test_a_cell_an_export_marked_as_text_gives_back_its_name_and_tags(photos):
+    text = "file,class_name,tags\npics/0.jpg,'=Crack,'@night;-dusk\npics/1.jpg,'quoted,\n"
+    found = scan_csv(write_csv(photos / "labels.csv", text), None, None)
+    assert found.scan.keys == ["=Crack", "'quoted"]
+    assert found.scan.tags == {0: ("@night", "-dusk")}

@@ -15,7 +15,7 @@ from continuous_learning.core.errors_data import (
     FolderNotAbsolute,
     FolderNotFound,
 )
-from continuous_learning.data.export.files import _copy_file, check_export_folder
+from continuous_learning.data.export.files import _copy_file, check_export_folder, write_csv
 from continuous_learning.data.export.upright import ORIENTATION_TAG
 
 
@@ -93,3 +93,9 @@ def test_a_picture_with_an_exif_turn_is_exported_upright_and_a_mask_as_is(tmp_pa
 def test_a_relative_export_folder_is_refused(tmp_path):
     with pytest.raises(FolderNotAbsolute):
         check_export_folder("relative-export", tmp_path / "workspace")
+
+
+def test_write_csv_marks_a_cell_that_starts_as_a_formula(tmp_path):
+    write_csv(tmp_path / "labels.csv", [["x", "images/x.jpg", "c001", "=1+1", "human"]])
+    text = (tmp_path / "labels.csv").read_text(encoding="utf-8-sig")
+    assert text.splitlines()[1] == "x,images/x.jpg,c001,'=1+1,human"

@@ -178,3 +178,8 @@ def test_csv_text_has_a_bom_and_empty_cells():
     text = csv_text([{"image_id": "x", "file": "x.jpg", "answer": "", "level": "", "score": 0.0}], False)
     assert text.startswith("﻿image_id,file,answer,level,score,version\n")
     assert text.endswith("x,x.jpg,,,0.0,\n")
+
+
+def test_csv_text_marks_a_file_name_and_an_answer_that_start_as_a_formula():
+    row = {"image_id": "x", "file": "+x.jpg", "answer": "=1+1", "level": "", "score": -0.5}
+    assert csv_text([row], False).endswith("x,'+x.jpg,'=1+1,,-0.5,\n")
