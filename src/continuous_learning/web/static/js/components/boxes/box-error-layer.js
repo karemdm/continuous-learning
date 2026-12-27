@@ -4,7 +4,7 @@
  * badly fitted are drawn dashed, the boxes of the person the model missed are drawn solid, and every one carries a
  * badge with an icon and a word (never colour alone). Nothing here writes a label, a suggestion or a threshold, and an
  * image still kept to measure stays blind (the server answers `available: false` for it).
- * @module components/box-error-layer
+ * @module components/boxes/box-error-layer
  */
 
 import { api } from "../../shell/api.js";

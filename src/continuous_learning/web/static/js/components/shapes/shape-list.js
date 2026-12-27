@@ -16,7 +16,7 @@
  *
  * Under the rows, three check boxes (Occluded, Truncated, Difficult) belong to the selected box or polygon, and a row
  * shows the flags that are on as one-letter marks after its size (`object-flags.js`).
- * @module components/shape-list
+ * @module components/shapes/shape-list
  */
 
 import { el } from "../../shell/dom.js";

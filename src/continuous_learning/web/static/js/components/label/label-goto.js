@@ -2,7 +2,7 @@
  * The image navigation of the Label bottom bar: First, Previous, the position field ("3 / 15"), Next and Last.
  * Typing a number in the field and pressing Enter opens that image and gives the keys back to the image; Esc or
  * leaving the field puts the current position back. Shared by the screen of classification and the screen of boxes and shapes.
- * @module components/label-goto
+ * @module components/label/label-goto
  */
 
 import { formatNumber } from "../../shell/format.js";

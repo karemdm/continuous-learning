@@ -3,7 +3,7 @@
  * "Check labels" and its choice, whether the images kept to measure are shown, and the image open with its
  * position. Back, Forward, a reload and the Label link of the sidebar open the same place again; when the image
  * left the list, the one now at its position opens. The classes are kept by their own key (`class`).
- * @module components/label-place
+ * @module components/label/label-place
  */
 
 import { CHECKING } from "../../shell/image-filter.js";

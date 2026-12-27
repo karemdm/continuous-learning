@@ -9,7 +9,7 @@
  * `rev` it sends is always the last one the server gave. When another tab changed the image first the server
  * answers 409 with what is there now and `onConflict` lets the page ask which one to keep. Undo and redo are new
  * saves of an earlier state, so they follow the same rules.
- * @module components/box-session
+ * @module components/boxes/box-session
  */
 
 import { ApiError, api } from "../../shell/api.js";

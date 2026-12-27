@@ -13,7 +13,7 @@
  *
  * Shift+A accepts the Likely boxes of the image after one question ("Accept the 3 boxes as they are? They stay as
  * reviewed but are not used as examples."); it has no button, since Mark complete accepts the Likely rest too.
- * @module components/box-threshold
+ * @module components/boxes/box-threshold
  */
 
 import { el } from "../../shell/dom.js";

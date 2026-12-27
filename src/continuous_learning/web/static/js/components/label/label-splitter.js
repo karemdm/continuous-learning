@@ -2,7 +2,7 @@
  * The splitter between the image and the side panel of the Label workspace: drag it, or focus it and use the arrow
  * keys, to make the panel wider or narrower. The width is kept in the browser. On narrower screens the panel is not
  * beside the image, so the splitter is hidden there (by CSS).
- * @module components/label-splitter
+ * @module components/label/label-splitter
  */
 
 import { t } from "../../shell/i18n.js";

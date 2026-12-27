@@ -3,7 +3,7 @@
  * offer to show the suggestions of a newer version with its Show button (Shift+N), or, in "Suggestions to review",
  * that their version no longer exists, with Clear suggestions. It changes in place: nothing below it moves and focus
  * is not taken.
- * @module components/review-source
+ * @module components/review/review-source
  */
 
 import { el } from "../../shell/dom.js";

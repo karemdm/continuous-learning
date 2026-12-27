@@ -1,7 +1,7 @@
 /**
  * The review scope that the Label screens (classes, boxes) and the Data page share: the summary of the three buckets
  * (to label, to review, labeled) of a scope and the filter of a segment of the review.
- * @module components/review-scope
+ * @module components/review/review-scope
  */
 
 import { api } from "../../shell/api.js";

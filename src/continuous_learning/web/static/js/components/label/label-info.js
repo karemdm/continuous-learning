@@ -4,7 +4,7 @@
  * class it had before, with who replaced it, when and how). The screen gives it texts already formatted, so it only
  * draws. A screen may add the flag of the image (`label-flags.js`) and its tags (`label-tags.js`), the tags drawn
  * again only when another image comes on screen.
- * @module components/label-info
+ * @module components/label/label-info
  */
 
 import { el } from "../../shell/dom.js";

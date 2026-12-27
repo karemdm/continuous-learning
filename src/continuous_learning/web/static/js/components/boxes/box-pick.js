@@ -5,7 +5,7 @@
  * from anywhere inside it), and a click that does not move goes on to the next box under the pointer, smallest
  * first and round again (a repeated click walks every box at that point). With the Box tool a click on a box selects
  * it too (`boxToolClick`). Pure functions: no DOM.
- * @module components/box-pick
+ * @module components/boxes/box-pick
  */
 
 /**

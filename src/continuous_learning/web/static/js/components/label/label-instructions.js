@@ -2,7 +2,7 @@
  * The **Instructions** button of the Label header: it shows the labeling instructions of the project (written in
  * Settings) in a dialog. The dialog opens by itself the first time a person opens Label on the project, and again
  * after the instructions change. Without instructions the button stays hidden.
- * @module components/label-instructions
+ * @module components/label/label-instructions
  */
 
 import { openDialog } from "../../shell/dialog.js";

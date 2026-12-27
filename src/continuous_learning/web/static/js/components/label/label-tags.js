@@ -5,7 +5,7 @@
  *
  * A change of tags is written into the images of the queue already read. The queue keeps its images in place even
  * when one no longer matches the tag filter (as after a label), so the strip never jumps under the person's eyes.
- * @module components/label-tags
+ * @module components/label/label-tags
  */
 
 import { el } from "../../shell/dom.js";

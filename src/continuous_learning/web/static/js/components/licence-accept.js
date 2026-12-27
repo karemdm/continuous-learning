@@ -3,6 +3,7 @@
  * weights of DEIMv2), added to the consent dialog of a download: what the licence allows, a link to its text, and a
  * check box the person ticks before the download can start. The browser remembers the acceptance for the component, so
  * the next size of the same family says the licence was accepted instead of asking again. Other licences add nothing.
+ * @module components/licence-accept
  */
 import { el } from "../shell/dom.js";
 import { licenceName } from "../shell/families.js";

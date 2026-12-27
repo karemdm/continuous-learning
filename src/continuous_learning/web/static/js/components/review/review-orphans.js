@@ -2,7 +2,7 @@
  * The suggestions whose version no longer exists (`suggestions.orphaned` of the summary): the line of the model in
  * "Suggestions to review" says so and offers **Clear suggestions**, which asks first and then removes the pending
  * suggestions of the type (`POST .../suggestions/clear`). Labels never change.
- * @module components/review-orphans
+ * @module components/review/review-orphans
  */
 
 import { ApiError, api, errorText } from "../../shell/api.js";

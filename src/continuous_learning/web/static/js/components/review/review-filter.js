@@ -17,7 +17,7 @@
  *
  * The segments are a radiogroup (arrow keys move, Home and End jump); a change of the counts is announced politely.
  * It only draws and reports: the page reads the counts (`GET .../labels/summary`, block `suggestions`) and the list.
- * @module components/review-filter
+ * @module components/review/review-filter
  */
 
 import { el } from "../../shell/dom.js";

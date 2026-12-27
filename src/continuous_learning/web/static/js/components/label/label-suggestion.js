@@ -5,7 +5,7 @@
  * A suggestion is a guess of a model, never a label: over the image it is a dashed outline in the colour of its
  * level, so it cannot be taken for a label a person made. The chip with the class and the level in words (never a
  * percentage) is shown once, in the answer bar under the name of the image, not again over the image. Only an action of the person (accept, or a class key) turns it into a label.
- * @module components/label-suggestion
+ * @module components/label/label-suggestion
  */
 
 import { api } from "../../shell/api.js";

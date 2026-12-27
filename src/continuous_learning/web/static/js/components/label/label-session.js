@@ -8,7 +8,7 @@
  * writes before it did. Each write sends the `rev` it saw; when someone else changed the label in the meantime
  * (another tab) the API answers 409 and the outcome is `conflict` with the label that is there now, so the page can
  * ask what to do. The page draws the change at once (optimistic) and corrects itself from the outcome.
- * @module components/label-session
+ * @module components/label/label-session
  */
 
 import { ApiError, api } from "../../shell/api.js";
