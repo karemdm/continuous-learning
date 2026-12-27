@@ -1,0 +1,1 @@
+- Internal: the docstrings of the answers to class suggestions say they also take masks, and that a correction naming the suggested class is an accept.
