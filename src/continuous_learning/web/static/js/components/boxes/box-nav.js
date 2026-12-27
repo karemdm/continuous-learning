@@ -15,7 +15,7 @@ import { readIssues } from "../geometry-strip.js";
 import { isChecking, openNear, showCheckEnd } from "../label/label-check.js";
 import { TOOLS } from "../label/label-tools.js";
 import { emptyList } from "../review/review-empty.js";
-import { UNDO_TOAST_MS } from "../label/label-config.js";
+import { ANSWER_TOASTS, UNDO_TOAST_MS } from "../label/label-config.js";
 import { nextOpacity } from "./box-editor.js";
 import { dropPendingCopies } from "./box-copy.js";
 import { chooseReview, refreshSummary, showAllClasses } from "./box-data.js";
@@ -28,7 +28,7 @@ const PRELOAD_AHEAD = 2;
 const PHONE = "(max-width: 767px)";
 /** The title of the empty state of each list (To label: when suggestions wait for review). */
 const EMPTY_TITLES = { to_label: "ui.boxes.empty.held.title", review: "ui.boxes.empty.title.review", labeled: "ui.boxes.empty.title.labeled", status: "ui.boxes.empty.title.status" };
-const IMAGE_TOAST_GROUPS = ["review-answer", "review-notice", "complete-pending"];  // toasts that belong to the image they were raised on
+const IMAGE_TOAST_GROUPS = [ANSWER_TOASTS, "review-notice", "complete-pending"];  // toasts that belong to the image they were raised on
 
 /** The buttons of the bar under the image: a click on one gives the keys back to the image. */
 const BAR_BUTTONS = "#label-first, #label-prev, #label-next, #label-last, #label-zoom-in, #label-zoom-out, #label-fit, #label-undo, #label-redo, #label-clear, #label-complete";

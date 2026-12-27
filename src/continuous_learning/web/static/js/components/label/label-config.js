@@ -27,4 +27,7 @@ export const CLICK_PX = 4;
 export const DENSE_FROM = 3;
 
 /** How long a toast that offers Undo stays on screen. */
-export const UNDO_TOAST_MS = 5000;
+export const UNDO_TOAST_MS = 6000;
+
+/** The group of the messages of the answers, with Undo: one at a time, closed when a change is taken back. */
+export const ANSWER_TOASTS = "review-answer";

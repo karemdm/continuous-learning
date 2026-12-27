@@ -13,7 +13,8 @@ import { pushRecent } from "../../shell/recent-classes.js";
 import { showToast } from "../../shell/toast.js";
 import { CLASSIFICATION } from "../../shell/types.js";
 import { adaptNone, labelClasses } from "../class-set.js";
-import { ANSWER_TOASTS, undoOf } from "./label-answer.js";
+import { undoOf } from "./label-answer.js";
+import { ANSWER_TOASTS, UNDO_TOAST_MS } from "./label-config.js";
 import { sameSet, setOfLabel } from "./label-session.js";
 import { advance, goTo, openAt, showImage } from "./label-nav.js";
 import { paintCurrent, showEnd } from "./label-paint.js";
@@ -119,7 +120,7 @@ function leaveReview(s, image) {
 function sayLeft(s, imageId, classes) {
   const names = classes.map((id) => s.byId.get(id)?.name ?? id);
   const text = names.length > 0 ? t("ui.review.corrected", { name: formatList(names) }) : t("ui.review.labeled_none");
-  showToast(text, { kind: "ok", plain: true, group: ANSWER_TOASTS, actionLabel: t("ui.label.undo"), onAction: () => undoOf(s, imageId), timeout: 6000 });
+  showToast(text, { kind: "ok", plain: true, group: ANSWER_TOASTS, actionLabel: t("ui.label.undo"), onAction: () => undoOf(s, imageId), timeout: UNDO_TOAST_MS });
 }
 
 /**
