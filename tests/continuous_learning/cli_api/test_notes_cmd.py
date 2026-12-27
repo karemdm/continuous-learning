@@ -28,7 +28,20 @@ def test_the_open_notes_of_a_type_are_asked_by_default():
 
 
 def test_a_task_and_a_job_narrow_the_list():
-    argv = ["notes", "list", "--project", "p1", "--state", "all", "--task", "2", "--job", "3"]
+    argv = [
+        "notes",
+        "list",
+        "--project",
+        "p1",
+        "--type",
+        "classification",
+        "--state",
+        "all",
+        "--task",
+        "2",
+        "--job",
+        "3",
+    ]
     transport = FakeTransport()
     list_notes(transport, build_parser().parse_args(argv))
     assert transport.calls[0][1] == "/api/projects/p1/types/classification/notes?state=all&task=2&job=3"

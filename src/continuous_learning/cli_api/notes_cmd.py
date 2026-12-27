@@ -11,6 +11,7 @@ from continuous_learning.cli_api.runner import (
     common_options,
     id_segment,
     project_options,
+    resolve_type,
     run_command,
 )
 from continuous_learning.cli_api.transport import Transport
@@ -60,10 +61,8 @@ def list_notes(transport: Transport, args: argparse.Namespace) -> object:
         query["task"] = args.task
     if args.job is not None:
         query["job"] = args.job
-    return transport.call(
-        "GET",
-        f"/api/projects/{id_segment(args.project)}/types/{id_segment(args.type)}/notes?{urlencode(query)}",
-    )
+    base = f"/api/projects/{id_segment(args.project)}/types/{id_segment(resolve_type(transport, args))}"
+    return transport.call("GET", f"{base}/notes?{urlencode(query)}")
 
 
 def note_cells(note: dict[str, Any]) -> tuple[str, ...]:

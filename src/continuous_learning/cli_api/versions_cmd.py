@@ -13,6 +13,7 @@ from continuous_learning.cli_api.runner import (
     id_segment,
     local_time,
     project_options,
+    resolve_type,
     run_command,
 )
 from continuous_learning.cli_api.transport import Transport
@@ -63,7 +64,7 @@ def make_current(transport: Transport, args: argparse.Namespace) -> object:
         The job when there is one and it ended (as queued with ``--no-wait``), else the answer of
         ``POST /api/projects/{id}/types/{type}/models/{n}/current``.
     """
-    base = f"/api/projects/{id_segment(args.project)}/types/{id_segment(args.type)}"
+    base = f"/api/projects/{id_segment(args.project)}/types/{id_segment(resolve_type(transport, args))}"
     path = f"{base}/models/{args.current}/current"
     answer = transport.call("POST", path, {})
     job = answer.get("job") if isinstance(answer, dict) else None
@@ -83,9 +84,8 @@ def start_suggest(transport: Transport, args: argparse.Namespace) -> object:
         The job when it ended, or as queued with ``--no-wait``.
     """
     body: dict[str, object] = {"device": args.device} if args.device else {}
-    job = transport.call(
-        "POST", f"/api/projects/{id_segment(args.project)}/types/{id_segment(args.type)}/predict", body
-    )
+    base = f"/api/projects/{id_segment(args.project)}/types/{id_segment(resolve_type(transport, args))}"
+    job = transport.call("POST", f"{base}/predict", body)
     return job if args.no_wait else wait_for_job(transport, job)
 
 
@@ -99,9 +99,8 @@ def list_versions(transport: Transport, args: argparse.Namespace) -> object:
     Returns:
         The answer of ``GET /api/projects/{id}/types/{type}/models``.
     """
-    return transport.call(
-        "GET", f"/api/projects/{id_segment(args.project)}/types/{id_segment(args.type)}/models"
-    )
+    base = f"/api/projects/{id_segment(args.project)}/types/{id_segment(resolve_type(transport, args))}"
+    return transport.call("GET", f"{base}/models")
 
 
 def estimate_text(estimate: dict[str, Any] | float) -> str:

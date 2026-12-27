@@ -97,7 +97,9 @@ class JobTransport:
 
 
 def test_current_makes_a_version_current_and_follows_the_job_that_writes_its_suggestions():
-    args = build_parser().parse_args(["versions", "--project", "p1", "--current", "2"])
+    args = build_parser().parse_args(
+        ["versions", "--project", "p1", "--type", "classification", "--current", "2"]
+    )
     job = {"id": "j1", "kind": "ml_apply_model", "state": "queued"}
     transport = JobTransport(job)
     result = make_current(transport, args)
@@ -106,19 +108,25 @@ def test_current_makes_a_version_current_and_follows_the_job_that_writes_its_sug
     assert (
         make_current(
             JobTransport(job),
-            build_parser().parse_args(["versions", "--project", "p1", "--current", "2", "--no-wait"]),
+            build_parser().parse_args(
+                ["versions", "--project", "p1", "--type", "classification", "--current", "2", "--no-wait"]
+            ),
         )
         == job
     )
 
 
 def test_current_without_a_job_says_which_version_is_current():
-    args = build_parser().parse_args(["versions", "--project", "p1", "--current", "2"])
+    args = build_parser().parse_args(
+        ["versions", "--project", "p1", "--type", "classification", "--current", "2"]
+    )
     assert current_text(make_current(JobTransport(None), args)) == "m2 is current."
 
 
 def test_suggest_runs_the_current_version_on_the_unlabeled_images():
-    args = build_parser().parse_args(["suggest", "--project", "p1", "--device", "cpu"])
+    args = build_parser().parse_args(
+        ["suggest", "--project", "p1", "--type", "classification", "--device", "cpu"]
+    )
     job = {"id": "j7", "kind": "ml_predict", "state": "queued"}
     transport = JobTransport(job)
     assert start_suggest(transport, args)["state"] == "done"

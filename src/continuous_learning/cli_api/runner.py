@@ -30,12 +30,13 @@ from continuous_learning.core.errors_projects import (
     ServerNotListening,
     ServerOnOtherHost,
     ServerOnOtherPort,
+    TypeChoiceNeeded,
     WorkspaceInUse,
 )
 
 OK = 0
 FAILED = 1
-DEFAULT_TYPE = "classification"
+DEFAULT_TYPE = "classification"  # the type kept when a project has several and --type is not given
 DEVICE_HELP = "auto, cpu, mps or cuda:N (default: auto)"
 PORT_DEFAULT = f"default: {DEFAULT_PORT} or {ENV_PORT}"  # the --port of every command
 HOME_HELP = f"data folder (default: ~/.continuous-learning or {ENV_HOME})"  # the --home of every command
@@ -158,12 +159,42 @@ def project_options(inherited: bool = False) -> list[argparse.ArgumentParser]:
 
 
 def add_type_option(parser: argparse.ArgumentParser) -> None:
-    """Add ``--type``, the annotation type a command works on (classification unless told otherwise).
+    """Add ``--type``, the annotation type a command works on (see `resolve_type` for the default).
 
     Args:
         parser: the parser of the command.
     """
-    parser.add_argument("--type", default=DEFAULT_TYPE, help=f"annotation type (default: {DEFAULT_TYPE})")
+    parser.add_argument(
+        "--type",
+        default=None,
+        help=f"annotation type (default: the only one of the project, else {DEFAULT_TYPE})",
+    )
+
+
+def resolve_type(transport: Transport, args: argparse.Namespace) -> str:
+    """Give the annotation type a command works on, and keep it in ``args.type``.
+
+    Args:
+        transport: the connection to the API.
+        args: the parsed options (``project`` and ``type``, None when it was not given).
+
+    Returns:
+        ``--type`` when it was given; else the only type of the project, or classification when the project
+        has several and one of them is classification.
+
+    Raises:
+        TypeChoiceNeeded: if the project has several types, none of them classification.
+    """
+    if args.type is None:
+        project = transport.call("GET", f"/api/projects/{id_segment(args.project)}")
+        types = [str(item) for item in project.get("types", [])] if isinstance(project, dict) else []
+        if len(types) == 1:
+            args.type = types[0]
+        elif DEFAULT_TYPE in types or not types:
+            args.type = DEFAULT_TYPE
+        else:
+            raise TypeChoiceNeeded(", ".join(types))
+    return str(args.type)
 
 
 def add_device_option(parser: argparse.ArgumentParser) -> None:
