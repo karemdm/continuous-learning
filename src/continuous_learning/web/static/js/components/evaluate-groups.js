@@ -279,7 +279,8 @@ export function drawGroups(answer, projectId, measure = null) {
   const overlap = answer.by === "tag" ? el("p", { class: "muted", text: t("ui.evaluate.groups.overlap") }) : null;
   const worse = answer.groups.filter((row) => row.much_worse).map((row) => worseLine(row, answer, projectId));
   const anyMeasured = answer.groups.some((row) => row.status === "measured");
-  const calm = worse.length === 0 && anyMeasured ? el("p", { class: "muted", text: t("ui.evaluate.groups.none_worse") }) : null;
+  const whole = answer.groups.length === 1 && answer.groups[0].images === answer.measured;  // no rest to compare with
+  const calm = worse.length === 0 && anyMeasured ? el("p", { class: "muted", text: t(whole ? "ui.evaluate.groups.one_group" : "ui.evaluate.groups.none_worse") }) : null;
   const short = anyMeasured ? null : shortLine(answer.groups);
   return [measured, oneClassLine(answer.groups), cuts, groupTable(answer), overlap, ...worse, calm, short].filter(Boolean);
 }

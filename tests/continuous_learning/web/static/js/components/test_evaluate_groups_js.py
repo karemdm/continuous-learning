@@ -171,3 +171,17 @@ def test_a_table_of_one_class_groups_says_once_that_each_number_is_a_recall():
         """,
     )
     assert shown == [1, 1, 0, 1, True, False]  # the line and Recall, or the word in the one-class cell
+
+
+@needs_node
+def test_a_single_group_of_every_measured_image_says_there_is_no_rest_to_compare_it_with():
+    shown = dom_run(
+        MODULE,
+        """
+        const row = (group, images) => ({ group, n: 24, images, status: "measured", much_worse: false, map50: { value: 0.7, low: 0.5, high: 0.9 } });
+        const text = (groups) => mod.drawGroups({ by: "batch", metric: "map50", unit: "objects", measured: 20, floor: 10, groups }, "p1").map((node) => node.textContent).join("|");
+        const lines = [text([row("images", 20)]), text([row("a", 12), row("b", 8)])];
+        return lines.map((line) => [line.includes("ui.evaluate.groups.one_group"), line.includes("ui.evaluate.groups.none_worse")]);
+        """,
+    )
+    assert shown == [[True, False], [False, True]]
