@@ -1,9 +1,14 @@
 """``continuous-learning trash``: list the deleted projects, restore one, or delete one or all for good."""
 
 import argparse
-from urllib.parse import quote
 
-from continuous_learning.cli_api.runner import columns_text, common_options, run_command
+from continuous_learning.cli_api.runner import (
+    columns_text,
+    common_options,
+    id_segment,
+    local_time,
+    run_command,
+)
 from continuous_learning.cli_api.transport import ApiError, Transport
 from continuous_learning.core.config import load_settings
 
@@ -86,7 +91,7 @@ def restore_copy(transport: Transport, args: argparse.Namespace) -> object:
     """
     body = {} if args.name is None else {"name": args.name}
     try:
-        return transport.call("POST", f"/api/trash/{quote(args.copy, safe='')}/restore", body)
+        return transport.call("POST", f"/api/trash/{id_segment(args.copy)}/restore", body)
     except ApiError as error:
         if error.code != "name_taken" or args.name is not None:
             raise
@@ -106,7 +111,7 @@ def purge_copy(transport: Transport, args: argparse.Namespace) -> object:
     """
     if args.all:
         return transport.call("POST", "/api/storage/trash/clear", {})
-    return transport.call("DELETE", f"/api/trash/{quote(args.copy, safe='')}")
+    return transport.call("DELETE", f"/api/trash/{id_segment(args.copy)}")
 
 
 def list_text(result: object) -> str:
@@ -116,10 +121,14 @@ def list_text(result: object) -> str:
         result: the answer of ``GET /api/trash``.
 
     Returns:
-        A header and one line per copy in columns; ``The trash is empty.`` when there is none.
+        A header and one line per copy in columns, the deletion time local; ``The trash is empty.`` when
+        there is none.
     """
     assert isinstance(result, dict)
-    rows = [(item["id"], item["project_id"], item["name"], item["deleted_at"]) for item in result["projects"]]
+    rows = [
+        (item["id"], item["project_id"], item["name"], local_time(item["deleted_at"]))
+        for item in result["projects"]
+    ]
     if not rows:
         return "The trash is empty."
     return columns_text([HEADER, *rows])

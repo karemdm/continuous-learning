@@ -2,7 +2,9 @@ import argparse
 import json
 import socket
 from contextlib import nullcontext
+from datetime import UTC, datetime
 from unittest.mock import MagicMock
+from urllib.parse import unquote
 
 import pytest
 
@@ -15,6 +17,8 @@ from continuous_learning.cli_api.runner import (
     common_options,
     fail,
     home_option,
+    id_segment,
+    local_time,
     port_option,
     run_command,
 )
@@ -161,6 +165,18 @@ def test_columns_are_padded_but_the_last_one():
     assert columns_text([("ID", "Name", "Types"), ("p1", "A long name", "x")]) == (
         "ID  Name         Types\np1  A long name  x"
     )
+
+
+def test_an_id_with_a_slash_stays_one_path_segment_and_a_plain_id_is_unchanged():
+    assert id_segment("p0001") == "p0001"
+    assert unquote(id_segment("../x/y")) == "..%2Fx%2Fy"
+
+
+def test_a_time_is_the_local_date_and_minute_and_anything_else_stays():
+    expected = datetime(2026, 12, 15, 10, 30, tzinfo=UTC).astimezone().strftime("%Y-%m-%d %H:%M")
+    assert local_time("2026-12-15T10:30:45Z") == local_time("2026-12-15T10:30:45+00:00") == expected
+    assert local_time("2026-12-15T10:30:45") == expected
+    assert local_time("-") == "-"
 
 
 def test_a_workspace_held_by_another_machine_is_named_and_not_waited_for(tmp_path, monkeypatch, capsys):

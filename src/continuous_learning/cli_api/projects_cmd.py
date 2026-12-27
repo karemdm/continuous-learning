@@ -2,9 +2,8 @@
 
 import argparse
 from typing import Any
-from urllib.parse import quote
 
-from continuous_learning.cli_api.runner import columns_text, common_options, run_command
+from continuous_learning.cli_api.runner import columns_text, common_options, id_segment, run_command
 from continuous_learning.cli_api.transport import Transport
 from continuous_learning.core.config import chosen_language
 from continuous_learning.core.errors import message
@@ -100,7 +99,7 @@ def delete_project(transport: Transport, args: argparse.Namespace) -> object:
     Returns:
         The answer of ``DELETE /api/projects/{id}``: none.
     """
-    return transport.call("DELETE", f"/api/projects/{quote(args.project, safe='')}")
+    return transport.call("DELETE", f"/api/projects/{id_segment(args.project)}")
 
 
 def delete_text(result: object) -> str:

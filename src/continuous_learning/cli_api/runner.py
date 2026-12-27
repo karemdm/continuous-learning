@@ -11,7 +11,9 @@ import socket
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import replace
+from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import quote
 
 from continuous_learning.cli_api.jobs import job_failed
 from continuous_learning.cli_api.transport import ApiError, Transport, connect, wait_for_server
@@ -183,6 +185,37 @@ def add_no_wait_option(parser: argparse.ArgumentParser, when: str = "") -> None:
     """
     text = "queue the job and print it, do not follow it"
     parser.add_argument("--no-wait", action="store_true", help=f"{text} ({when})" if when else text)
+
+
+def id_segment(value: str) -> str:
+    """Write an id typed by the user as one segment of an API path.
+
+    Args:
+        value: the id as typed; a malformed one (with a ``/``, a space) may hold any character.
+
+    Returns:
+        The id escaped twice: the server unescapes a path once before it picks the route, so an id with a
+        ``/`` still reaches the route and gets the same answer as any unknown id.
+    """
+    return quote(quote(value, safe=""), safe="")
+
+
+def local_time(stamp: str) -> str:
+    """Write a time the API gives in ISO 8601 as the local date and minute.
+
+    Args:
+        stamp: an ISO 8601 time, in UTC with a ``Z`` or an offset (the API's own); naive means UTC too.
+
+    Returns:
+        ``YYYY-MM-DD HH:MM`` in the time zone of this machine; ``stamp`` as it is when it is not a time.
+    """
+    try:
+        moment = datetime.fromisoformat(stamp)
+    except ValueError:
+        return stamp
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=UTC)
+    return moment.astimezone().strftime("%Y-%m-%d %H:%M")
 
 
 def columns_text(rows: Sequence[tuple[str, ...]]) -> str:
