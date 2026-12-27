@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from tests.conftest import answer_of
 
 from continuous_learning.core.errors_ml import (
     DerivedSourceMissing,
@@ -24,7 +25,7 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import HUMAN
 from continuous_learning.labeling.classes.review import ReviewOp
-from continuous_learning.labeling.classes.summaries import ObjectImport, answer_of
+from continuous_learning.labeling.classes.summaries import ObjectImport
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components, variant_parts
 from continuous_learning.ml.catalog.families import Families, resolve_params

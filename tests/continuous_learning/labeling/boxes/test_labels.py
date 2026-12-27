@@ -3,6 +3,7 @@
 import json
 
 import pytest
+from tests.conftest import answer_of
 from tests.continuous_learning.labeling.conftest import box, image_id
 
 from continuous_learning.core.errors_data import ImageNotFound
@@ -17,7 +18,7 @@ from continuous_learning.labeling.classes import store as store_module
 from continuous_learning.labeling.classes.constants import (
     ACCEPTED_BATCH,
 )
-from continuous_learning.labeling.classes.summaries import ObjectImport, answer_of
+from continuous_learning.labeling.classes.summaries import ObjectImport
 
 
 def test_complete_and_absent_are_stored_in_the_block_and_counted(labels, boxes_project):

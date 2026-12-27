@@ -3,6 +3,7 @@ from collections import Counter
 from unittest.mock import Mock
 
 import pytest
+from tests.conftest import answer_of
 from tests.continuous_learning.labeling.conftest import block_mask, image_id
 
 from continuous_learning.core.errors import AppError
@@ -17,7 +18,6 @@ from continuous_learning.labeling.classes.summaries import (
     LabelSummary,
     ObjectImport,
     ReferenceSummary,
-    answer_of,
     is_image_id,
     is_labeled,
     is_settled,

@@ -1,7 +1,9 @@
 """Tests of model_groups_api."""
 
+from tests.conftest import answer_of
+
 from continuous_learning.labeling.boxes.boxes import BoxInput
-from continuous_learning.labeling.classes.summaries import ClassImport, ObjectImport, answer_of
+from continuous_learning.labeling.classes.summaries import ClassImport, ObjectImport
 from continuous_learning.ml.anomaly.compare_anomaly import write_reference_scores
 from continuous_learning.ml.anomaly.learn_state import normal_class
 from continuous_learning.ml.detection.measured_boxes import write_measured_boxes

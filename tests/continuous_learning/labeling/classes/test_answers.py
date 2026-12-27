@@ -1,6 +1,7 @@
 """Tests of labeling.classes.answers."""
 
 import pytest
+from tests.conftest import answer_of
 from tests.continuous_learning.labeling.conftest import (
     block_mask,
     box,
@@ -17,7 +18,7 @@ from continuous_learning.core.errors_ml import NoSuggestion, NothingToUndo, Sugg
 from continuous_learning.core.errors_projects import ClassNotFound, TypeNotFound
 from continuous_learning.labeling.classes.constants import ACCEPTED_BATCH, CONFIRMED, CORRECTED
 from continuous_learning.labeling.classes.review import ReviewOp
-from continuous_learning.labeling.classes.summaries import ObjectImport, answer_of
+from continuous_learning.labeling.classes.summaries import ObjectImport
 from continuous_learning.labeling.shapes.geometry import polygon_to_mask
 from continuous_learning.labeling.shapes.shapes import POLYGON, ShapeInput, polygon_of
 

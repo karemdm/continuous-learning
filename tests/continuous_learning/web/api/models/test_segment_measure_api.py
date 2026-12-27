@@ -1,8 +1,8 @@
-from tests.conftest import write_image
+from tests.conftest import answer_of, write_image
 from tests.continuous_learning.web.api.models.test_models_api import TRIANGLE
 from tests.continuous_learning.web.conftest import wait_for_job
 
-from continuous_learning.labeling.classes.summaries import ObjectImport, answer_of
+from continuous_learning.labeling.classes.summaries import ObjectImport
 from continuous_learning.labeling.shapes.shapes import POLYGON, ShapeInput
 from continuous_learning.projects.image_records import Candidate
 

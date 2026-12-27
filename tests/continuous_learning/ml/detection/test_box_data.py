@@ -1,12 +1,13 @@
 import json
 
 import pytest
+from tests.conftest import answer_of
 
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import ACCEPTED_BATCH, HUMAN
-from continuous_learning.labeling.classes.summaries import ObjectImport, answer_of
+from continuous_learning.labeling.classes.summaries import ObjectImport
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.detection.box_data import (
     NO_CLASS,

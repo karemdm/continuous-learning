@@ -1,10 +1,10 @@
 """Summaries of the labels: bulk and import reports, counts, and the role of an image in the evaluation."""
 
 from collections import Counter
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
 
-from continuous_learning.core.errors import AppError, Params
+from continuous_learning.core.errors import Params
 from continuous_learning.labeling.classes.constants import ROLE_REFERENCE, ROLE_SUPPORT, ROLE_UNLABELED
 from continuous_learning.labeling.classes.label_index import (
     BOX_REFERENCE,
@@ -253,21 +253,3 @@ def reference_summary(entries: Collection[LabelEntry], class_ids: Iterable[str])
         paired=len(paired),
         agree=sum(1 for entry in paired if entry.class_id == entry.reference),
     )
-
-
-def answer_of(answers: Mapping[str, ImportedBoxes | AppError]) -> ImportedBoxes:
-    """Give the answer of an import of objects for one image (a batch of one), raising its error.
-
-    Args:
-        answers: the answers of the batch, one image.
-
-    Returns:
-        What was done to the image.
-
-    Raises:
-        AppError: why the image failed.
-    """
-    (answer,) = answers.values()
-    if isinstance(answer, AppError):
-        raise answer
-    return answer

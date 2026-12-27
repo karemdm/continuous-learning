@@ -3,10 +3,11 @@
 from dataclasses import replace
 
 import pytest
+from tests.conftest import answer_of
 from tests.continuous_learning.web.conftest import wait_for_job
 
 from continuous_learning.labeling.boxes.boxes import BoxInput
-from continuous_learning.labeling.classes.summaries import ClassImport, ObjectImport, answer_of
+from continuous_learning.labeling.classes.summaries import ClassImport, ObjectImport
 from continuous_learning.ml.anomaly.compare_anomaly import write_reference_scores
 from continuous_learning.ml.anomaly.learn_state import normal_class
 from continuous_learning.ml.measure import compare_boxes_cache
