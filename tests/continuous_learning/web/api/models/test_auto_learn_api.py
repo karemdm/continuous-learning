@@ -3,11 +3,6 @@ import pytest
 TYPE = "types/classification"
 
 
-@pytest.fixture
-def pid(client):
-    return client.post("/api/projects", json={"name": "Flowers"}).json()["id"]
-
-
 def url(pid, kind="classification"):
     return f"/api/projects/{pid}/types/{kind}/auto-learn"
 
