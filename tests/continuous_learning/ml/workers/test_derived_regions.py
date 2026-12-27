@@ -1,29 +1,12 @@
-import importlib.util
 import io
 import json
-import sys
 from pathlib import Path
 
 import numpy as np
+from tests.continuous_learning.ml.workers.conftest import load_worker
 
 from continuous_learning.ml.catalog.families import Families, resolve_params
-from continuous_learning.ml.core.runner import RUN_SCRIPT
 from continuous_learning.ml.workers._protocol import Session
-
-WORKERS = Path(RUN_SCRIPT).parent
-
-
-def load_worker(name):
-    """Import a worker the way run.py does: its neighbours are on the path."""
-    sys.path.insert(0, str(WORKERS))
-    try:
-        spec = importlib.util.spec_from_file_location(f"{name}_under_test", WORKERS / f"{name}.py")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-    finally:
-        sys.path.remove(str(WORKERS))
-    return module
-
 
 worker = load_worker("derived_regions")
 CLASS_MAP = {"c001": "s1", "c002": "s2"}

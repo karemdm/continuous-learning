@@ -1,29 +1,10 @@
 """The images of the fine-tuning worker: decoded once, and the random training views made from them."""
 
-import importlib.util
-import sys
-
 import numpy as np
 from PIL import Image
+from tests.continuous_learning.ml.workers.conftest import load_worker
 
-from continuous_learning.ml.core.runner import RUN_SCRIPT
-
-WORKERS = RUN_SCRIPT.parent
-
-
-def load_views():
-    """Import the module the way run.py does: its neighbours are on the path."""
-    sys.path.insert(0, str(WORKERS))
-    try:
-        spec = importlib.util.spec_from_file_location("cls_views_under_test", WORKERS / "_cls_views.py")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-    finally:
-        sys.path.remove(str(WORKERS))
-    return module
-
-
-views = load_views()
+views = load_worker("_cls_views")
 
 
 class Session:

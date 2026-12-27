@@ -8,14 +8,18 @@ the model code is downloaded on demand, so the tests that build the real network
 ``CL_DEIMV2_CODE`` (a folder the app downloaded) or skip.
 """
 
+import importlib.util
 import json
 import os
 import struct
+import subprocess
 import sys
+from functools import cache
 from pathlib import Path
 
 import numpy as np
 import pytest
+from PIL import Image
 
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.core.runner import RUN_SCRIPT
@@ -31,6 +35,69 @@ try:
     import _spm  # noqa: F401
 finally:
     sys.path.remove(WORKERS)
+
+
+def load_worker(name: str):
+    """Import the worker (or helper module) ``name`` the way run.py does: its neighbours are on the path."""
+    sys.path.insert(0, WORKERS)
+    try:
+        spec = importlib.util.spec_from_file_location(f"{name}_under_test", Path(WORKERS) / f"{name}.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    finally:
+        sys.path.remove(WORKERS)
+    return module
+
+
+def ml_python() -> str:
+    return os.environ.get("CONTINUOUS_LEARNING_ML_PYTHON") or sys.executable
+
+
+@cache
+def has_modules(python: str, modules: str) -> bool:
+    """Whether ``python`` can ``import <modules>`` (a comma separated list)."""
+    try:
+        found = subprocess.run(
+            [python, "-c", f"import {modules}"], capture_output=True, timeout=300, check=False
+        )
+    except OSError:
+        return False
+    return found.returncode == 0
+
+
+def has_torch(python: str) -> bool:
+    return has_modules(python, "torch, timm")
+
+
+@pytest.fixture
+def python():
+    found = ml_python()
+    if not has_torch(found):
+        pytest.skip("the ML Python has no torch or timm")
+    return found
+
+
+def images(folder, count, start=0, group=None):
+    """``count`` random 40 x 40 PNGs in ``folder``, as the image items of a worker spec."""
+    items = []
+    for number in range(start, start + count):
+        pixels = np.random.default_rng(number).integers(0, 255, (40, 40, 3), dtype=np.uint8)
+        path = folder / f"i{number}.png"
+        Image.fromarray(pixels).save(path)
+        items.append({"id": f"i{number}", "path": str(path), "group": group or f"g{number}"})
+    return items
+
+
+def run(python, folder, data):
+    """Run ``run.py`` on the spec ``data`` in ``folder``: the exit code and the lines it printed."""
+    path = folder / f"{data['op']}.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    done = subprocess.run(
+        [python, "-u", str(RUN_SCRIPT), str(path)], cwd=folder, capture_output=True, text=True, timeout=900
+    )
+    lines = [json.loads(line) for line in done.stdout.splitlines() if line.strip()]
+    return done.returncode, lines
+
 
 # (piece, score, type): control 3, unknown 2, normal 1, byte 6; "▁" is the space of SentencePiece
 PIECES = [

@@ -1,30 +1,12 @@
 """LoRA of the fine-tuning worker: the update starts at zero, trains alone and folds into a plain layer."""
 
-import importlib.util
-import sys
-
 import pytest
-
-from continuous_learning.ml.core.runner import RUN_SCRIPT
+from tests.continuous_learning.ml.workers.conftest import load_worker
 
 torch = pytest.importorskip("torch")
 
-WORKERS = RUN_SCRIPT.parent
 
-
-def load_lora():
-    """Import the module the way run.py does: its neighbours are on the path."""
-    sys.path.insert(0, str(WORKERS))
-    try:
-        spec = importlib.util.spec_from_file_location("lora_under_test", WORKERS / "_lora.py")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-    finally:
-        sys.path.remove(str(WORKERS))
-    return module
-
-
-lora = load_lora()
+lora = load_worker("_lora")
 
 
 class Attention(torch.nn.Module):

@@ -2,43 +2,28 @@
 (marked ``ml``): random weights on a few small images, and the pretrained encoder when its weights file is in
 the cache."""
 
-import importlib.util
 import io
 import json
 import os
-import sys
 from functools import partial
 from pathlib import Path
 
 import numpy as np
 import pytest
 from PIL import Image
+from tests.continuous_learning.ml.workers.conftest import load_worker
 
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
-from continuous_learning.ml.core.runner import RUN_SCRIPT
 from continuous_learning.ml.segmentation.mask_predictions import read_regions
 from continuous_learning.ml.workers._protocol import Session
 
-WORKERS = Path(RUN_SCRIPT).parent
 FAKE = {"test": {"fake": True}}
 FAST = {"epochs": 3, "batch_size": 2, "patience": 0, "resolution": 32}
 CLASSES = ["c001", "c002"]
 
 
-def load_worker():
-    """Import the worker the way run.py does: its neighbours are on the path."""
-    sys.path.insert(0, str(WORKERS))
-    try:
-        spec = importlib.util.spec_from_file_location("sem_finetune_under_test", WORKERS / "sem_finetune.py")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-    finally:
-        sys.path.remove(str(WORKERS))
-    return module
-
-
-worker = load_worker()
+worker = load_worker("sem_finetune")
 
 
 def picture(path: Path, shade: int) -> dict:

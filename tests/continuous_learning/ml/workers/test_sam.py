@@ -1,59 +1,30 @@
 """The contract of the ``sam21`` worker through ``run.py``: the fake network always; the real SAM 2.1 (random
 weights, and the real smallest weights downloaded into a temporary home) when the ML Python has ``sam2``."""
 
-import importlib.util
 import json
 import os
 import subprocess
 import sys
-from functools import cache
 from pathlib import Path
 
 import numpy as np
 import pytest
 from PIL import Image
+from tests.continuous_learning.ml.workers.conftest import has_modules, load_worker, ml_python
 
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.weights import ensure_weights
 from continuous_learning.ml.core.runner import RUN_SCRIPT
 from continuous_learning.ml.segmentation.sam_cache import SamCache
 
-WORKERS = Path(RUN_SCRIPT).parent
 FAKE = {"fake": True}
 
 
-def load_worker():
-    """Import the worker module the way run.py does: its neighbours are on the path."""
-    sys.path.insert(0, str(WORKERS))
-    try:
-        spec = importlib.util.spec_from_file_location("sam_worker_under_test", WORKERS / "sam.py")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-    finally:
-        sys.path.remove(str(WORKERS))
-    return module
-
-
-sam = load_worker()
-
-
-def ml_python():
-    return os.environ.get("CONTINUOUS_LEARNING_ML_PYTHON") or sys.executable
-
-
-@cache
-def has_module(python, module):
-    try:
-        found = subprocess.run(
-            [python, "-c", f"import torch, {module}"], capture_output=True, timeout=300, check=False
-        )
-    except OSError:
-        return False
-    return found.returncode == 0
+sam = load_worker("sam")
 
 
 def has_sam2(python):
-    return has_module(python, "sam2")
+    return has_modules(python, "torch, sam2")
 
 
 def write_spec(tmp_path, op, inputs, test, weights=None, params=None, cancel=False):

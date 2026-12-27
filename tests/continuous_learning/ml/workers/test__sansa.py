@@ -3,34 +3,16 @@
 Marked ``ml``: skipped when the Python of the tests lacks torch or sam2. The tiny SAM 2 with random weights
 stands in for Large."""
 
-import importlib.util
-import sys
-from pathlib import Path
-
 import numpy as np
 import pytest
-
-from continuous_learning.ml.core.runner import RUN_SCRIPT
+from tests.continuous_learning.ml.workers.conftest import load_worker
 
 torch = pytest.importorskip("torch")
 pytest.importorskip("sam2")
 pytestmark = pytest.mark.ml
 
-WORKERS = Path(RUN_SCRIPT).parent
 
-
-def load_module():
-    sys.path.insert(0, str(WORKERS))
-    try:
-        spec = importlib.util.spec_from_file_location("sansa_under_test", WORKERS / "_sansa.py")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-    finally:
-        sys.path.remove(str(WORKERS))
-    return module
-
-
-sansa = load_module()
+sansa = load_worker("_sansa")
 
 
 @pytest.fixture(scope="module")

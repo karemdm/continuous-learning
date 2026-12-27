@@ -1,30 +1,9 @@
 """The NumPy stand-in for Mask R-CNN: learning the colour of a class, finding it, saving and loading it."""
 
-import importlib.util
-import sys
-
 import numpy as np
+from tests.continuous_learning.ml.workers.conftest import load_worker
 
-from continuous_learning.ml.core.runner import RUN_SCRIPT
-
-WORKERS = RUN_SCRIPT.parent
-
-
-def load_module():
-    """Import the module the way run.py does: its neighbours are on the path."""
-    sys.path.insert(0, str(WORKERS))
-    try:
-        spec = importlib.util.spec_from_file_location(
-            "maskrcnn_fake_under_test", WORKERS / "_maskrcnn_fake.py"
-        )
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-    finally:
-        sys.path.remove(str(WORKERS))
-    return module
-
-
-fake = load_module()
+fake = load_worker("_maskrcnn_fake")
 
 
 def red_square() -> tuple[np.ndarray, np.ndarray]:

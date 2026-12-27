@@ -2,18 +2,16 @@
 at 64 px, so a patch grid of 4 x 4. Marked ``ml``: skipped when the Python of the tests lacks torch or timm.
 """
 
-import importlib.util
 import io
 import json
-import sys
 from pathlib import Path
 
 import numpy as np
 import pytest
 from PIL import Image
+from tests.continuous_learning.ml.workers.conftest import load_worker
 
 from continuous_learning.ml.catalog.families import Families
-from continuous_learning.ml.core.runner import RUN_SCRIPT
 from continuous_learning.ml.segmentation.mask_predictions import read_regions
 from continuous_learning.ml.workers._protocol import Session
 
@@ -21,26 +19,11 @@ pytest.importorskip("torch")
 pytest.importorskip("timm")
 pytestmark = pytest.mark.ml
 
-WORKERS = Path(RUN_SCRIPT).parent
 TEST = {"test": {"random_weights": True}}
 SMALL = {"resolution": 64}
 
 
-def load_worker():
-    """Import the worker the way run.py does: its neighbours are on the path."""
-    sys.path.insert(0, str(WORKERS))
-    try:
-        spec = importlib.util.spec_from_file_location(
-            "insid3_regions_under_test", WORKERS / "insid3_regions.py"
-        )
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-    finally:
-        sys.path.remove(str(WORKERS))
-    return module
-
-
-worker = load_worker()
+worker = load_worker("insid3_regions")
 
 
 def picture(path, value):

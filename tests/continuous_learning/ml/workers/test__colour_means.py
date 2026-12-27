@@ -1,28 +1,9 @@
 """The mean colours the NumPy stand-ins share: starting, saving, loading and the state."""
 
-import importlib.util
-import sys
-
 import numpy as np
+from tests.continuous_learning.ml.workers.conftest import load_worker
 
-from continuous_learning.ml.core.runner import RUN_SCRIPT
-
-WORKERS = RUN_SCRIPT.parent
-
-
-def load_module():
-    """Import the module the way run.py does: its neighbours are on the path."""
-    sys.path.insert(0, str(WORKERS))
-    try:
-        spec = importlib.util.spec_from_file_location("colour_means_under_test", WORKERS / "_colour_means.py")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-    finally:
-        sys.path.remove(str(WORKERS))
-    return module
-
-
-means = load_module()
+means = load_worker("_colour_means")
 
 
 def test_build_starts_one_row_per_class_and_the_background_at_zero():

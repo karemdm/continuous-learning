@@ -1,29 +1,10 @@
 """The networks behind the SAM worker: the fake network, the choice of the real one, the embedding files."""
 
-import importlib.util
-import sys
-
 import numpy as np
 import pytest
+from tests.continuous_learning.ml.workers.conftest import load_worker
 
-from continuous_learning.ml.core.runner import RUN_SCRIPT
-
-WORKERS = RUN_SCRIPT.parent
-
-
-def load_adapters():
-    """Import the module the way run.py does: its neighbours are on the path."""
-    sys.path.insert(0, str(WORKERS))
-    try:
-        spec = importlib.util.spec_from_file_location("sam_adapters_under_test", WORKERS / "_sam_adapters.py")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-    finally:
-        sys.path.remove(str(WORKERS))
-    return module
-
-
-adapters = load_adapters()
+adapters = load_worker("_sam_adapters")
 
 
 def test_the_fake_network_decodes_a_batch_of_point_prompts_to_one_mask_each():
