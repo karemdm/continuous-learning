@@ -1,26 +1,17 @@
 """Tests of web.api.learn_api."""
 
 import json
-from dataclasses import replace
-from pathlib import Path
 
-import numpy as np
 import pytest
-from PIL import Image
-from tests.continuous_learning.web.conftest import wait_for_job
+from tests.continuous_learning.web.conftest import ANOMALY_TYPE, label_anomaly, wait_for_job
 
 from continuous_learning.ml.anomaly.learn_state import NEED_NORMAL, NEED_NORMAL_FOR_SUGGESTIONS
 from continuous_learning.ml.catalog.components import Components
-from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.envs.devices import Device, Probe
 from continuous_learning.ml.versions.models import card_path, write_card
 from continuous_learning.ml.versions.versions import write_current
 
 TYPE = "types/classification"
-
-ANOMALY_TYPE = "types/anomaly"
-
-FAKE_ANOMALY = Path(__file__).parents[3] / "ml" / "fake_anomaly.py"
 
 
 class WithoutTimm:
@@ -325,57 +316,6 @@ def test_each_version_says_whether_it_exports_to_onnx(client):
     write_card(folder, 2, {"type": "classification", "family": "fake-memory", "support": {"n": 0}})
     models = client.get(f"/api/projects/{pid}/{TYPE}/models").json()["models"]
     assert {card["number"]: card["exportable"] for card in models} == {1: True, 2: False}  # 2 kept no head
-
-
-def anomaly_families():
-    """The in-tree catalogue where ``ano-anomalydino`` runs the fake anomaly worker on the fake component."""
-    families = Families()
-    real = families.families["ano-anomalydino"]
-    families.families[real.id] = replace(
-        real,
-        worker=FAKE_ANOMALY,
-        requires=(),
-        components=("fakenet",),
-        variants=({"id": "tiny", "label": "Tiny", "default_for": ["cpu"]},),
-    )
-    return families
-
-
-def write_part(path, seed, defect=False):
-    rng = np.random.default_rng(seed)
-    pixels = np.full((32, 32, 3), 120.0) + rng.normal(0, 4, size=(32, 32, 3))
-    if defect:
-        pixels[8:24, 8:24] = (240, 20, 20)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(np.clip(pixels, 0, 255).astype(np.uint8)).save(path)
-
-
-@pytest.fixture
-def parts(client, tmp_path, fake_components):
-    """An anomaly project: ten Normal views in five parts, three defects and four images nobody labelled."""
-    client.app.state.components = fake_components
-    client.app.state.families = anomaly_families()
-    pid = client.post("/api/projects", json={"name": "Parts"}).json()["id"]
-    classes = client.post(f"/api/projects/{pid}/types", json={"type": "anomaly"}).json()["classes"]
-    for number in range(10):
-        write_part(tmp_path / "parts" / f"p{number // 2}" / f"n{number}.png", number)
-    for number in range(3):
-        write_part(tmp_path / "parts" / f"d{number}" / f"d{number}.png", 100 + number, defect=True)
-    for number in range(4):
-        write_part(tmp_path / "parts" / f"u{number}" / f"u{number}.png", 200 + number, defect=number % 2 == 1)
-    job = client.post(
-        f"/api/projects/{pid}/images/import-folder", json={"path": str(tmp_path / "parts")}
-    ).json()
-    assert wait_for_job(client, job["id"])["state"] == "done"
-    by_name = {item["name"]: item["id"] for item in client.get(f"/api/projects/{pid}/images").json()["items"]}
-    return pid, by_name, classes[0]["id"], classes[1]["id"]
-
-
-def label_anomaly(client, pid, image_ids, class_id):
-    done = client.post(
-        f"/api/projects/{pid}/{ANOMALY_TYPE}/labels/bulk", json={"image_ids": image_ids, "class_id": class_id}
-    )
-    assert done.status_code == 200 and done.json()["failed"] == []
 
 
 def test_the_anomaly_models_say_how_many_normal_images_are_missing(client, parts):
