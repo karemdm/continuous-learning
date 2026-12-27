@@ -21,11 +21,10 @@ import { tabKey } from "../data/data-state.js";
 import { startBatchLabel } from "../batch-label.js";
 import { barItem, barMenu, selectionNotes, sheetMenu } from "./curation-bar-menus.js";
 import { excludeImages, readSelection, restoreImages, sendToReview, switchRole } from "./curation-api.js";
-import { addTag, readTagNames } from "./map-api.js";
 import { reasonLabel } from "./curation-text.js";
+import { askTag } from "./regions-actions.js";
 
 const REASONS = ["duplicate", "blurry", "unusable", "off_topic", "other"];
-const TAG_MAX = 40;
 const NO_NOTES = { teach: null, measure: null, review: null };  // before the bar knows what the images hold
 
 /**
@@ -149,54 +148,6 @@ function labelNow(s, hooks) {
 }
 
 /**
- * Ask for the name of a new tag and put it on the images.
- * @param {Object} s - the state of the tab.
- * @param {string[]} ids - the images.
- */
-function askTag(s, ids) {
-  const input = el("input", { type: "text", class: "input", maxlength: String(TAG_MAX), "aria-label": t("ui.curation.region.tag_name") });
-  const failure = el("p", { class: "field-error", role: "alert" });
-  openDialog({
-    title: t("ui.curation.bar.create_tag"),
-    body: el("div", { class: "form" }, el("p", { text: t("ui.curation.region.tag_body", { count: ids.length }) }), el("label", {}, el("span", { text: t("ui.curation.region.tag_name") }), input), failure),
-    initialFocus: "input",
-    actions: [{ label: t("ui.curation.region.tag_make"), kind: "primary", onClick: () => applyTag(s, ids, input.value, failure) }],
-  });
-}
-
-/**
- * Put a new tag on the images, refusing an empty name or one another tag already has.
- * @param {Object} s - the state of the tab.
- * @param {string[]} ids - the images.
- * @param {string} name - the tag name asked.
- * @param {HTMLElement} failure - where a refusal is written.
- * @returns {Promise<boolean|undefined>} false keeps the dialog open after a refusal.
- */
-async function applyTag(s, ids, name, failure) {
-  const wanted = name.trim();
-  if (wanted === "") {
-    failure.textContent = t("ui.curation.bar.tag_empty");
-    return false;
-  }
-  try {
-    const names = await readTagNames(s.project.id);
-    if (names.some((existing) => existing.toLowerCase() === wanted.toLowerCase())) {
-      failure.textContent = t("ui.curation.region.tag_exists");
-      return false;
-    }
-    const answer = await addTag(s.project.id, ids, wanted);
-    showToast(t("ui.curation.region.tag_done", { count: answer.ids.length, name: wanted }), { kind: "ok" });
-  } catch (error) {
-    if (!(error instanceof ApiError)) {
-      throw error;
-    }
-    failure.textContent = errorText(error);
-    return false;
-  }
-  return undefined;
-}
-
-/**
  * Read what the images the bar acts on hold (the whole selection is known already; a part ticked in the grid is
  * read), to say which items change nothing.
  * @param {Object} s - the state of the tab.
@@ -254,6 +205,15 @@ function roleItems(s, hooks, notes) {
 }
 
 /**
+ * Ask for the name of a new tag and put it on the selected images.
+ * @param {Object} s - the state of the tab.
+ * @param {string[]} ids - the images.
+ */
+function tagSelection(s, ids) {
+  askTag(s, ids, { title: t("ui.curation.bar.create_tag"), body: t("ui.curation.bar.tag_body", { count: ids.length }), label: t("ui.curation.bar.create_tag") });
+}
+
+/**
  * Give the items of the More menu.
  * @param {Object} s - the state of the tab.
  * @param {Object} hooks - the hooks of the bar.
@@ -265,7 +225,7 @@ function moreItems(s, hooks, notes) {
     { icon: "queue", text: t("ui.curation.send_review"), help: t("ui.curation.bar.review_help"), note: notes.review, onSelect: () => reviewNow(s, hooks.ids()) },
     { icon: "image", text: t("ui.curation.show_images"), help: t("ui.curation.bar.open_images_help"), onSelect: () => showInImages(s, hooks.ids()) },
     { icon: "bookmark", text: t("ui.curation.bar.save_region"), help: t("ui.curation.bar.save_region_help"), onSelect: () => hooks.saveRegion() },
-    { icon: "tag", text: t("ui.curation.bar.create_tag"), help: t("ui.curation.bar.create_tag_help"), onSelect: () => askTag(s, hooks.ids()) },
+    { icon: "tag", text: t("ui.curation.bar.create_tag"), help: t("ui.curation.bar.create_tag_help"), onSelect: () => tagSelection(s, hooks.ids()) },
   ];
 }
 

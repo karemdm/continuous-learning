@@ -6,16 +6,16 @@
  */
 
 import { ApiError, attempt, errorText } from "../../shell/api.js";
-import { openDialog } from "../../shell/dialog.js";
+import { confirmOnEnter, openDialog } from "../../shell/dialog.js";
 import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
 import { showToast } from "../../shell/toast.js";
-import { addTag, changeRegion, deleteRegion, readTagNames, restoreRegion, saveRegion } from "./map-api.js";
+import { TAG_MAX, addTag, listTags, sameTag } from "../image-tags.js";
+import { changeRegion, deleteRegion, restoreRegion, saveRegion } from "./map-api.js";
 import { pointsInside } from "./map-geometry.js";
 import { readPalette } from "./map-render.js";
 import { hullShape, shapeOfEditing } from "./regions-edit.js";
 
-const TAG_MAX = 40;
 const UNDO_MS = 8000;
 
 /**
@@ -81,6 +81,7 @@ export async function saveSelection(s, done) {
 export function renameRegion(s, region, done) {
   const input = el("input", { type: "text", class: "input", value: region.name, maxlength: "60", "aria-label": t("ui.curation.region.name") });
   const failure = el("p", { class: "field-error", role: "alert" });
+  input.addEventListener("keydown", confirmOnEnter);
   openDialog({
     title: t("ui.curation.region.rename_title"),
     body: el("div", { class: "form" }, el("label", {}, el("span", { text: t("ui.curation.region.name") }), input), failure),
@@ -206,42 +207,44 @@ async function undoDelete(s, gone, done) {
 }
 
 /**
- * Ask for the name of a tag and put it on the images of a region.
+ * Ask for the name of a new tag and put it on images (the selection, or the images of a region). Enter confirms.
  * @param {Object} s - the state of the tab.
- * @param {Object} region - the region.
- * @param {Function} done - read the regions again once the tag is made.
+ * @param {string[]} ids - the images.
+ * @param {{title: string, body: string, label: string, name?: string}} words - the title, the line above the field
+ *   and the button of the dialog (already translated), and the name proposed.
+ * @param {Function} [tagged] - called with the name once the tag is on (it may be async).
  */
-export function makeTag(s, region, done) {
-  const input = el("input", { type: "text", class: "input", value: region.name.slice(0, TAG_MAX), maxlength: String(TAG_MAX), "aria-label": t("ui.curation.region.tag_name") });
+export function askTag(s, ids, words, tagged) {
+  const input = el("input", { type: "text", class: "input", value: (words.name ?? "").slice(0, TAG_MAX), maxlength: String(TAG_MAX), "aria-label": t("ui.curation.region.tag_name") });
   const failure = el("p", { class: "field-error", role: "alert" });
+  input.addEventListener("keydown", confirmOnEnter);
   openDialog({
-    title: t("ui.curation.region.tag_title"),
-    body: el("div", { class: "form" }, el("p", { text: t("ui.curation.region.tag_body", { count: region.ids.length }) }), el("label", {}, el("span", { text: t("ui.curation.region.tag_name") }), input), failure),
+    title: words.title,
+    body: el("div", { class: "form" }, el("p", { text: words.body }), el("label", {}, el("span", { text: t("ui.curation.region.tag_name") }), input), failure),
     initialFocus: "input",
-    actions: [{ label: t("ui.curation.region.tag_make"), kind: "primary", onClick: () => applyTag(s, region, input.value, failure, done) }],
+    actions: [{ label: words.label, kind: "primary", onClick: () => applyTag(s, ids, input.value, failure, tagged) }],
   });
 }
 
 /**
- * Put the tag on the images, refusing a name another tag already has.
+ * Put the tag on the images, refusing a name another tag already has (the server refuses an empty one).
  * @param {Object} s - the state of the tab.
- * @param {Object} region - the region.
+ * @param {string[]} ids - the images.
  * @param {string} name - the tag name asked.
  * @param {HTMLElement} failure - where a refusal is written.
- * @param {Function} done - read the regions again (the row then says "Tag: name").
+ * @param {Function} [tagged] - called with the name once the tag is on.
  * @returns {Promise<boolean|undefined>} false keeps the dialog open after a refusal.
  */
-async function applyTag(s, region, name, failure, done) {
+async function applyTag(s, ids, name, failure, tagged) {
   const wanted = name.trim();
   try {
-    const names = await readTagNames(s.project.id);
-    if (names.some((existing) => existing.toLowerCase() === wanted.toLowerCase())) {
+    if ((await listTags(s.project.id)).some((tag) => sameTag(tag.name, wanted))) {
       failure.textContent = t("ui.curation.region.tag_exists");
       return false;
     }
-    const answer = await addTag(s.project.id, region.ids, wanted);
-    await changeRegion(s.project.id, region.id, { tag: wanted });
-    showToast(t("ui.curation.region.tag_done", { count: answer.ids.length, name: wanted }), { kind: "ok" });
+    const added = await addTag(s.project.id, ids, wanted);
+    await tagged?.(wanted);
+    showToast(t("ui.curation.region.tag_done", { count: added.length, name: wanted }), { kind: "ok" });
   } catch (error) {
     if (!(error instanceof ApiError)) {
       throw error;
@@ -249,6 +252,19 @@ async function applyTag(s, region, name, failure, done) {
     failure.textContent = errorText(error);
     return false;
   }
-  done();
   return undefined;
+}
+
+/**
+ * Ask for the name of a tag and put it on the images of a region, which then names its tag.
+ * @param {Object} s - the state of the tab.
+ * @param {Object} region - the region.
+ * @param {Function} done - read the regions again once the tag is made (the row then says "Tag: name").
+ */
+export function makeTag(s, region, done) {
+  const words = { title: t("ui.curation.region.tag_title"), body: t("ui.curation.region.tag_body", { count: region.ids.length }), label: t("ui.curation.region.tag_make"), name: region.name };
+  askTag(s, region.ids, words, async (name) => {
+    await changeRegion(s.project.id, region.id, { tag: name });
+    done();
+  });
 }

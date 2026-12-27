@@ -8,6 +8,7 @@
 
 import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
+import { guarded } from "../../shell/in-flight.js";
 import { createMenu } from "../menu.js";
 import { applyEdit, defaultRegionName, makeTag, recolorRegion, redrawRegion, removeRegion, renameRegion, saveDraft } from "./regions-actions.js";
 import { startEditing } from "./regions-edit.js";
@@ -70,12 +71,19 @@ function excludedOf(s) {
  */
 function draftBar(s, hooks) {
   const name = el("input", { type: "text", class: "input", maxlength: "60", value: defaultRegionName(s), "aria-label": t("ui.curation.region.name") });
+  const save = () => guarded(name, () => saveDraft(s, name.value, hooks.done));  // Enter or a double click saves once
+  name.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      save();
+    }
+  });
   return el(
     "div",
     { class: "cur-draft" },
     el("p", { text: t("ui.curation.region.draft", { count: s.draftIds.length }) }),
     name,
-    el("button", { type: "button", class: "btn btn-primary btn-sm", text: t("ui.curation.region.save"), onclick: () => saveDraft(s, name.value, hooks.done) }),
+    el("button", { type: "button", class: "btn btn-primary btn-sm", text: t("ui.curation.region.save"), onclick: save }),
     el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.curation.region.discard"), onclick: () => discard(s, hooks) }),
   );
 }

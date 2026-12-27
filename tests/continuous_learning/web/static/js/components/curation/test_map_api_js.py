@@ -107,28 +107,6 @@ def test_region_calls_use_the_region_address_with_the_right_verbs():
 
 
 @needs_node
-def test_tag_names_are_read_as_a_plain_list_and_adding_a_tag_posts_the_images():
-    shown = dom_run(
-        MODULE,
-        PAGE
-        + """
-        reply.data = { tags: [{ name: "cats" }, { name: "dogs" }] };
-        const names = await mod.readTagNames("p1");
-        reply.data = { ids: ["a", "b"] };
-        const added = await mod.addTag("p1", ["a", "b"], "cats");
-        return { names, added, last: last() };
-        """,
-    )
-    assert shown["names"] == ["cats", "dogs"]
-    assert shown["added"] == {"ids": ["a", "b"]}
-    assert shown["last"] == {
-        "url": "/api/projects/p1/tags/add",
-        "method": "POST",
-        "body": {"ids": ["a", "b"], "tag": "cats"},
-    }
-
-
-@needs_node
 def test_a_refusal_is_thrown_without_a_toast_because_the_calls_are_quiet():
     shown = dom_run(
         MODULE,

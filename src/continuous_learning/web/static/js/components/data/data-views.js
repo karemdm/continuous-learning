@@ -8,7 +8,7 @@
  */
 
 import { ApiError, api, errorText } from "../../shell/api.js";
-import { openDialog } from "../../shell/dialog.js";
+import { confirmOnEnter, openDialog } from "../../shell/dialog.js";
 import { el } from "../../shell/dom.js";
 import { ALL, withClassIds, statusSegment } from "../../shell/image-filter.js";
 import { t } from "../../shell/i18n.js";
@@ -253,12 +253,7 @@ function askName(s, view) {
   const input = el("input", { type: "text", class: "input", value: view?.name ?? "", maxlength: String(VIEW_NAME_MAX), "aria-label": t("ui.views.name") });
   const failure = el("p", { class: "field-error", role: "alert" });
   const body = el("div", { class: "form" }, el("label", {}, el("span", { text: t("ui.views.name") }), input), failure);
-  input.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      body.closest("dialog").querySelector(".dialog-foot .btn-primary").click();
-    }
-  });
+  input.addEventListener("keydown", confirmOnEnter);
   openDialog({
     title: view ? t("ui.views.rename_title") : t("ui.views.save_title"),
     body,
