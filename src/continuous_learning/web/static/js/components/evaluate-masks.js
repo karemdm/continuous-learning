@@ -1,6 +1,6 @@
 /**
  * The measure of a version of polygons and masks in Evaluate: where the reference comes from and its n, the tiles
- * of the primary numbers with their interval (mask mAP50 for separate objects, mIoU for the class of each pixel),
+ * of the primary numbers with their interval written and drawn (mask mAP50 for separate objects, mIoU for the class of each pixel),
  * the table per class, and the worst images first. A worst image opens its viewer; for the class of each pixel the
  * viewer can lay the difference of the predicted regions and the reference over the image: a two-tone hatch (the
  * suggestion colour next to its black companion) where only the model has a region, the same in the reference colour
@@ -19,6 +19,7 @@ import { boxRange, completeWord, referenceLeft } from "./evaluate-boxes.js";
 import { classChip, classOf } from "./class-chip.js";
 import { glossNote } from "./evaluate-gloss.js";
 import { intervalHow } from "./evaluate-measure.js";
+import { intervalBar } from "./interval-bar.js";
 import { similarNote } from "./version-card.js";
 
 /** The worst images listed at first. */
@@ -124,7 +125,7 @@ function colourOf(name) {
  * @returns {HTMLElement} the tile.
  */
 function tile(label, estimate, note, main) {
-  return el("li", { class: `metric box-tile${main ? " box-tile-main" : ""}` }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-value", text: formatDecimal(estimate.value) }), el("span", { class: "metric-range", text: t("ui.models.measure.interval", { low: formatDecimal(estimate.low), high: formatDecimal(estimate.high) }) }), el("span", { class: "metric-note muted", text: note }));
+  return el("li", { class: `metric box-tile${main ? " box-tile-main" : ""}` }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-value", text: formatDecimal(estimate.value) }), el("span", { class: "metric-range", text: t("ui.models.measure.interval", { low: formatDecimal(estimate.low), high: formatDecimal(estimate.high) }) }), intervalBar(estimate), el("span", { class: "metric-note muted", text: note }));
 }
 
 /**

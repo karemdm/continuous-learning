@@ -13,6 +13,7 @@ import { cellText, confusionRows, measureN, measureStatus, noMeasureText, rangeT
 import { classChip, classOf, classSwatch } from "./class-chip.js";
 import { drawAnomalyMeasure } from "./evaluate-anomaly.js";
 import { glossNote } from "./evaluate-gloss.js";
+import { intervalBar } from "./interval-bar.js";
 import { drawMultiMeasure } from "./evaluate-multi.js";
 import { reserveLink } from "./reserve-link.js";
 import { hiddenHead } from "./table-head.js";
@@ -220,7 +221,7 @@ export function drawMeasure(card, classes, view, redraw) {
     return drawAnomalyMeasure(card, [intervalHow(measure), similarNote(measure)]);
   }
   const n = t("ui.models.measure.n", { n: formatNumber(measure.n) });
-  const tile = (label, key) => el("div", { class: "metric" }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-value", text: formatDecimal(measure[key].value) }), el("span", { class: "metric-range", text: t("ui.models.measure.interval", { low: formatDecimal(measure[key].low), high: formatDecimal(measure[key].high) }) }), el("span", { class: "metric-note muted", text: n }));
+  const tile = (label, key) => el("div", { class: "metric" }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-value", text: formatDecimal(measure[key].value) }), el("span", { class: "metric-range", text: t("ui.models.measure.interval", { low: formatDecimal(measure[key].low), high: formatDecimal(measure[key].high) }) }), intervalBar(measure[key]), el("span", { class: "metric-note muted", text: n }));
   const likely = measure.likely;
   const target = card.likely_level?.source === "target" ? card.likely_level.target : (likely?.target ?? 0.9);
   const sentence = likely && likely.n > 0 ? likelyText(likely, measure.dont_know?.n ?? 0, target) : null;

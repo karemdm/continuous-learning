@@ -29,12 +29,13 @@ def test_an_anomaly_measure_is_drawn_before_any_score_of_a_classification_is_rea
         const share = { hits: 6, n: 12, value: 0.5, low: 0.2, high: 0.8 };
         const measure = { status: "measured", n: 30, auroc: { value: 0.9, low: 0.8, high: 0.95 }, at_threshold: { defects_found: share, normal_flagged: share } };
         const drawn = mod.drawMeasure({ measure }, [], { mode: "count" }, () => {});  // no macro_f1 in an anomaly measure
-        return [drawn.querySelectorAll(".metric-label").map((label) => label.textContent), drawn.querySelector("details.anomaly-rank") !== null];
+        return [drawn.querySelectorAll(".metric-label").map((label) => label.textContent), drawn.querySelector("details.anomaly-rank") !== null, drawn.querySelectorAll(".metric .interval-bar").length];
         """,
     )
     assert shown == [
         ["ui.evaluate.anomaly.found", "ui.evaluate.anomaly.flagged", "ui.models.compare.auroc"],
         True,
+        3,
     ]
 
 
@@ -137,10 +138,11 @@ def test_a_measured_classification_draws_the_confusion_matrix_and_its_toggle_cha
         const buttons = drawn.querySelectorAll(".segmented button");
         const pressed = buttons.map((button) => button.getAttribute("aria-pressed"));
         buttons[1].click();
-        return [drawn.querySelectorAll("td.matrix-cell").length, pressed, view.mode, redrawn];
+        const bars = drawn.querySelectorAll(".metric .interval-bar").length;
+        return [drawn.querySelectorAll("td.matrix-cell").length, pressed, view.mode, redrawn, bars];
         """,
     )
-    assert shown == [4, ["true", "false"], "rows", 1]
+    assert shown == [4, ["true", "false"], "rows", 1, 3]
 
 
 @needs_node

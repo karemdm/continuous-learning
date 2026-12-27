@@ -1,6 +1,6 @@
 /**
  * The measure of an anomaly version in Evaluate, led by what its threshold catches on the images kept to measure:
- * the defect images it finds and the Normal images it flags, each with its 95% interval. How well its scores rank
+ * the defect images it finds and the Normal images it flags, each with its 95% interval written and drawn. How well its scores rank
  * the images (the image AUROC) is a detail below, since a version can rank well and still miss most defects at its
  * threshold.
  * @module components/evaluate-anomaly
@@ -9,6 +9,7 @@
 import { el } from "../shell/dom.js";
 import { formatDecimal, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
+import { intervalBar } from "./interval-bar.js";
 
 /** Below this share of defect images found at the threshold, the version is said to miss most defects. */
 const MISSES_MOST = 0.5;
@@ -43,7 +44,7 @@ export function missesMost(measure) {
  * @returns {HTMLElement} the tile.
  */
 function shareTile(label, found, total) {
-  return el("div", { class: "metric" }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-value", text: formatNumber(found.hits) }), el("span", { class: "metric-note muted", text: total }), el("span", { class: "metric-range", text: shareRange(found) }));
+  return el("div", { class: "metric" }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-value", text: formatNumber(found.hits) }), el("span", { class: "metric-note muted", text: total }), el("span", { class: "metric-range", text: shareRange(found) }), typeof found.value === "number" ? intervalBar(found) : null);
 }
 
 /**
@@ -54,7 +55,7 @@ function shareTile(label, found, total) {
  */
 function rankDetails(measure, notes) {
   const auroc = measure.auroc;
-  const tile = el("div", { class: "metric" }, el("span", { class: "metric-label", text: t("ui.models.compare.auroc") }), el("span", { class: "metric-value", text: formatDecimal(auroc.value) }), el("span", { class: "metric-range", text: t("ui.models.measure.interval", { low: formatDecimal(auroc.low), high: formatDecimal(auroc.high) }) }), el("span", { class: "metric-note muted", text: t("ui.models.measure.n", { n: formatNumber(measure.n) }) }));
+  const tile = el("div", { class: "metric" }, el("span", { class: "metric-label", text: t("ui.models.compare.auroc") }), el("span", { class: "metric-value", text: formatDecimal(auroc.value) }), el("span", { class: "metric-range", text: t("ui.models.measure.interval", { low: formatDecimal(auroc.low), high: formatDecimal(auroc.high) }) }), intervalBar(auroc), el("span", { class: "metric-note muted", text: t("ui.models.measure.n", { n: formatNumber(measure.n) }) }));
   return el("details", { class: "anomaly-rank" }, el("summary", { text: t("ui.evaluate.anomaly.rank") }), el("p", { class: "muted", text: t("ui.evaluate.anomaly.rank_gloss") }), el("div", { class: "metrics" }, tile), ...notes);
 }
 
