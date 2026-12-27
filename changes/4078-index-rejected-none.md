@@ -1,0 +1,1 @@
+- Several classes per image: the saved label index is read again where an older version counted a rejected "None of these" as a rejection of a class, so the image list and filters follow the new rule.

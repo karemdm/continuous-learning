@@ -13,7 +13,8 @@ row carries the ``(mtime_ns, size)`` stamp of the label file it describes, and o
 files whose stamp changed (or that are new) are read again; rows of files that no longer exist are dropped,
 and so is a row of a reference of objects that an older version saved without the classes of the reference
 (its file is read again), as is a row with objects that an older version saved without the objects that are
-not examples. Deleting the cache only makes the next start slower.
+not examples, and a row with rejected classes saved by format version 1 (which read a rejected "none of
+these" as a rejection of its most probable class). Deleting the cache only makes the next start slower.
 It is saved after a scan that read files, every ``SAVE_EVERY`` writes (or a ``SAVE_SHARE`` of its rows, when
 that is more) and when the server stops, never on each write (rewriting 50,000 rows for each click would cost
 more than the label itself, and an import of 100,000 labels would rewrite the whole file 200 times).
@@ -32,7 +33,10 @@ from continuous_learning.core.storage import JsonObject, Stamp, write_json
 
 LOGGER = logging.getLogger(__name__)
 
-INDEX_VERSION = 1
+INDEX_VERSION = 2
+# Version 1 counted a rejected "none of these" as a rejection of a class: its rows with rejected classes are
+# read again from their files.
+OLDER_VERSION = 1
 LABEL_SUFFIX = ".json"
 SAVE_EVERY = 500  # writes between two saves of the cache file, at least
 SAVE_SHARE = 4  # or a quarter of its rows, so a large import rewrites the file a bounded number of times
@@ -347,16 +351,22 @@ def load_cache(cache_file: Path) -> dict[str, tuple[LabelEntry | None, Stamp]]:
 
     Returns:
         The rows by image id; empty when the file is missing, damaged or of another version. A row an older
-        version wrote without a cell this version needs is left out, so its file is read again.
+        version wrote without a cell this version needs is left out, so its file is read again, and so is a
+        row with rejected classes of ``OLDER_VERSION``.
     """
     try:
         data = json.loads(cache_file.read_text(encoding="utf-8"))
-        if data["format_version"] != INDEX_VERSION:
+        version = data["format_version"]
+        if version not in (OLDER_VERSION, INDEX_VERSION):
             return {}
         rows = {key: decode_row(key, text) for key, text in data["rows"].items()}
     except (OSError, KeyError, TypeError, ValueError, AttributeError):
         return {}
-    return {key: row for key, row in rows.items() if row is not None}
+    return {
+        key: row
+        for key, row in rows.items()
+        if row is not None and not (version == OLDER_VERSION and row[0] is not None and row[0].rejected)
+    }
 
 
 def save_cache(index: LabelIndex, cache_file: Path) -> None:
