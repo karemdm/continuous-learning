@@ -1,1 +1,0 @@
-- The map colored by Copies names the images without a copy "No copies", not "No class".

@@ -1,1 +1,0 @@
-- Overview: the Labels card is as wide as the other cards; its list keeps a readable width.

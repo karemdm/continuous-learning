@@ -1,1 +1,0 @@
-- Internal: the archive package text no longer says the reader comes later.

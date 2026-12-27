@@ -1,1 +1,0 @@
-- Internal: one copy of the project helpers of the versions API tests.

@@ -1,1 +1,0 @@
-- The card of a cancelled or failed run no longer shows an empty measure tile.

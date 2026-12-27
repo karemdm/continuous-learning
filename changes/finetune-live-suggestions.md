@@ -1,1 +1,0 @@
-- A fine-tuned class version made while no version is current writes its suggestions, as every other family does, so Label shows the suggestions of the version it names.

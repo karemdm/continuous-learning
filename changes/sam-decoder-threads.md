@@ -1,1 +1,0 @@
-- Click-to-segment answers a click quickly while the next image is prepared: the decoder and the encoder share the threads of the processor instead of each taking all of them.

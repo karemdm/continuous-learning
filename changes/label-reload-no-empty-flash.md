@@ -1,1 +1,0 @@
-- Label: while the list is read again (a segment, Back, a reload) the position says Loading until its image opens, never "No image in this list" for an instant

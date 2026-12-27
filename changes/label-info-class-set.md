@@ -1,1 +1,0 @@
-- Label Info lists every class of an image that can have several, and says None of these instead of not labeled yet.

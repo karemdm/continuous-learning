@@ -1,1 +1,0 @@
-- Curation: while the map job runs, Map options show the clustering asked for and say the map is being updated; an open panel follows the new map.

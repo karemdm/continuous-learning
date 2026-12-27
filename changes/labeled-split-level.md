@@ -1,1 +1,0 @@
-- Importing class folders laid out under train, val and test no longer takes those split folders as the classes: the class folders under them are suggested.

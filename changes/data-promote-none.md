@@ -1,1 +1,0 @@
-- In Data, the selection bar no longer offers Use as examples when no image of the project is kept to measure.
