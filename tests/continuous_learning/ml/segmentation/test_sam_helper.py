@@ -15,11 +15,14 @@ from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.core.runner import RUN_SCRIPT
 from continuous_learning.ml.segmentation.sam import build_spec, choose
 from continuous_learning.ml.segmentation.sam_helper import (
+    DECODER,
+    ENCODER,
     SERVE,
     Candidate,
     SamHelper,
     SamHelpers,
     best_index,
+    helper_threads,
     multimask_for,
     read_candidates,
 )
@@ -258,3 +261,11 @@ def test_shutdown_stops_every_worker_within_one_deadline(tmp_path):
     assert time.monotonic() - began < 4  # one shared deadline, not a grace of 5 s for each worker
     assert all(process.poll() is not None for process in processes) and helpers.running() == 0
     assert not any(helper.folder.exists() for helper in stubborn)
+
+
+def test_the_warm_decoder_and_encoder_share_the_threads_of_the_processor():
+    # a click must not fight the encoder of the next image for the cores
+    assert helper_threads(11, DECODER) == 2 and helper_threads(11, ENCODER) == 9
+    assert helper_threads(2, DECODER) == 2 and helper_threads(2, ENCODER) == 1
+    assert helper_threads(1, DECODER) == 1 and helper_threads(1, ENCODER) == 1
+    assert helper_threads(0, DECODER) == 0 and helper_threads(0, ENCODER) == 0  # another device sets none
