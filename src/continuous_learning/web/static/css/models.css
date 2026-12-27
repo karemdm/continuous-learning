@@ -524,16 +524,17 @@
 .run-history-table tr.is-open:hover td { background: var(--brand-soft); }
 .run-history-table .run-name { min-block-size: var(--hit-min); }
 .run-history-table tbody tr, .versions-table tbody tr { cursor: pointer; }  /* a click on the row opens its card */
-/* a row is one 40 px line: the family ends in an ellipsis (its tooltip has the whole text), the others do not wrap */
+/* a row is one 40 px line: the family takes the room the others leave and ends in an ellipsis (its tooltip has the
+   whole text), the others do not wrap; the table never scrolls sideways */
 .run-history-table td { block-size: 40px; padding-block: 0; white-space: nowrap; }
-.run-history-table td.run-col-family { max-inline-size: 22rem; overflow: hidden; text-overflow: ellipsis; }
+.run-history-table td.run-col-family { inline-size: 100%; max-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
 /* links in a table are brand colour; the underline comes with hover and focus (the table reads as plain text, not as blue noise) */
 .run-history-table .btn-link, .versions-table .btn-link { text-decoration: none; }
 .run-history-table .btn-link:hover, .run-history-table .btn-link:focus-visible, .versions-table .btn-link:hover, .versions-table .btn-link:focus-visible { text-decoration: underline; }
 .segmented > button:disabled { color: var(--muted); cursor: not-allowed; opacity: 0.6; }
 .run-rebuilt { margin-inline-start: var(--space-1); }
 .hide-medium { display: table-cell; }
-@media (max-width: 1023px) { .hide-medium { display: none; } }
+@media (max-width: 1279px) { .hide-medium { display: none; } }  /* Examples and Started: the family keeps room for its name */
 .run-history-cards { display: none; list-style: none; margin: 0; padding: 0; }
 .run-history-card { display: grid; gap: var(--space-0_5); inline-size: 100%; min-block-size: 56px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); text-align: start; cursor: pointer; }
 .run-history-card[aria-expanded="true"] { border-color: var(--brand); background: var(--brand-soft); }
