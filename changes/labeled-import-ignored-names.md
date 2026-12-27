@@ -1,0 +1,1 @@
+- The report of an import of class folders now names the files it left out because they are not images.

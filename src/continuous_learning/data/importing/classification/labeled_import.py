@@ -354,6 +354,7 @@ def run_import_labeled(
         plan.detect_masks,
         partial(place_in_task, project_id, target),
     )
+    report.ignored_names = plan.ignored_names
     tally, conflicts, stopped, used = _label_all(images, labels, project_id, plan, report.resolved, context)
     _put_tags(images, project_id, plan, report.resolved)
     report.cancelled = report.cancelled or stopped
