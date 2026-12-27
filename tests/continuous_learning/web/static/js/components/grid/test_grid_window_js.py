@@ -159,3 +159,34 @@ def test_a_page_that_failed_waits_for_try_again_instead_of_being_asked_at_every_
     assert shown["failed"] == ["failed", True]  # the server could not be reached
     assert shown["afterScroll"] == 1  # drawing again (a scroll, a resize) does not ask the failed page again
     assert shown["again"] == "done" and shown["images"] == 120  # Try again asks it
+
+
+@needs_node
+def test_the_boxes_that_leave_the_screen_stop_reading_their_pictures():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        await mod.loadPage(s, 0);
+        const pictures = () => [...s.list.querySelectorAll(".thumb-img")];
+        const first = pictures();
+        const rect = (top) => ({ left: 0, top, right: 400, bottom: top + 25000, width: 400, height: 25000, x: 0, y: 0 });
+        list.rect = rect(-500);  // five rows up: the first rows leave, the others stay
+        mod.draw(s);
+        const kept = first.filter((picture) => picture.isConnected);
+        const gone = first.filter((picture) => !picture.isConnected);
+        const counts = {
+          first: first.length, gone: gone.length, goneWithSource: gone.filter((p) => p.hasAttribute("src")).length,
+          kept: kept.length, keptWithSource: kept.filter((p) => p.hasAttribute("src")).length,
+        };
+        const second = pictures();
+        list.rect = rect(-20000);  // far down: no box drawn before stays
+        mod.draw(s);
+        const drawnFrom = s.drawn.from;
+        return { ...counts, farWithSource: second.filter((p) => p.hasAttribute("src")).length, drawnFrom };
+        """,
+    )
+    assert shown["first"] > shown["gone"] > 0 and shown["goneWithSource"] == 0
+    assert shown["kept"] > 0 and shown["keptWithSource"] == shown["kept"]
+    assert shown["farWithSource"] == 0
+    assert shown["drawnFrom"] > shown["first"]  # the boxes of the new place are drawn instead
