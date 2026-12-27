@@ -216,6 +216,7 @@ a.crumb-text:hover { color: var(--text); text-decoration: underline; }
 /* the Activity page: the chips and the project on one line, the rows as a wide table, the pager under them */
 .activity-toolbar { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-3); margin-block-end: var(--space-4); }
 .activity-page-filters { display: flex; flex-wrap: wrap; gap: var(--space-1_5); }
+.activity-toolbar-end { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-3); }
 .activity-project-pick { display: grid; gap: var(--space-1); min-inline-size: min(18rem, 100%); }
 .activity-page-card { padding: 0; overflow: hidden; }
 .activity-page-list { max-block-size: none; overflow: visible; }

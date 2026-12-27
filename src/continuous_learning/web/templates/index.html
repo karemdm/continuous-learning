@@ -556,10 +556,14 @@
   <div class="activity-toolbar">
     <div class="chips activity-page-filters" id="activity-page-filters" role="group"
          aria-label="{{ t['ui.activity.filter.label'] }}" data-i18n-aria-label="ui.activity.filter.label"></div>
-    <label class="activity-project-pick">
-      <span class="field-label" data-i18n="ui.activity.page.project">{{ t["ui.activity.page.project"] }}</span>
-      <select class="input" id="activity-page-project"></select>
-    </label>
+    <div class="activity-toolbar-end">
+      <label class="activity-project-pick">
+        <span class="field-label" data-i18n="ui.activity.page.project">{{ t["ui.activity.page.project"] }}</span>
+        <select class="input" id="activity-page-project"></select>
+      </label>
+      <button type="button" class="btn btn-secondary" id="activity-page-clear"
+              data-i18n="ui.activity.page.clear">{{ t["ui.activity.page.clear"] }}</button>
+    </div>
   </div>
   <section class="card activity-page-card">
     <ul class="activity-list activity-page-list" id="activity-page-list" aria-live="polite"></ul>

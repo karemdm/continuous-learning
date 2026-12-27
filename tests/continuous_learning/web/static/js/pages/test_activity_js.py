@@ -18,17 +18,19 @@ const words = {
   "ui.activity.page.all_projects": "All projects", "ui.pager.range": "{first}-{last} of {total}",
   "ui.pager.first": "First", "ui.pager.previous": "Previous", "ui.pager.next": "Next", "ui.pager.last": "Last",
   "ui.activity.page.versions_pick": "Pick a project", "ui.activity.versions.made": "m{model} made",
-  "ui.activity.versions.none": "no history",
+  "ui.activity.versions.none": "no history", "ui.activity.page.cleared.other": "{count} cleared",
 };
 const calls = [];
 let total = 60;
 let projectOfJob = "p0002";
 let projectsList = [{ id: "p0002", name: "Boards", types: ["detection"] }, { id: "p0001", name: "Apples", types: ["classification"] }];
-globalThis.fetch = async (path) => {
+globalThis.fetch = async (path, init = {}) => {
   const url = String(path);
-  calls.push(url);
+  calls.push(init.method === "DELETE" ? `DELETE ${url}` : url);
   let data = words;
-  if (url.startsWith("/api/jobs")) {
+  if (init.method === "DELETE") {
+    data = { removed: ["j1", "j2"] };
+  } else if (url.startsWith("/api/jobs")) {
     const offset = Number(new URL(url, "http://x").searchParams.get("offset"));
     const count = Math.max(0, Math.min(25, total - offset));
     data = { jobs: Array.from({ length: count }, (_, n) => ({ id: `j${offset + n}`, kind: "ml_train", project: projectOfJob, state: "done", params: {} })), total };
@@ -48,7 +50,10 @@ await i18n.setLanguage("en", false);
 const root = document.createElement("div");
 document.body.append(root);
 const make = (tag, id) => { const node = document.createElement(tag); node.setAttribute("id", id); root.append(node); return node; };
-for (const [tag, id] of [["div", "activity-page-filters"], ["select", "activity-page-project"], ["ul", "activity-page-list"]]) make(tag, id);
+for (const [tag, id] of [["div", "activity-page-filters"], ["select", "activity-page-project"], ["ul", "activity-page-list"], ["button", "activity-page-clear"]]) make(tag, id);
+const region = document.createElement("div");
+region.id = "toasts";
+document.body.append(region);
 const card = document.createElement("section");
 card.setAttribute("class", "activity-page-card");
 root.append(card);
@@ -226,3 +231,30 @@ def test_running_and_waiting_jobs_have_a_bar_and_cancel_on_the_page_and_ended_on
     )
     assert shown["parts"] == [[1, 1], [0, 1], [0, 0]]  # a bar only for a running job with a total
     assert shown["posted"] == ["/api/jobs/j1/cancel"]
+
+
+@needs_node
+def test_clear_finished_jobs_asks_the_api_for_the_chosen_project_and_hides_on_running_and_versions():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        window.location.hash = "#/activity?project=p0002&page=2";
+        mod.showActivityPage(root);
+        await settle();
+        const clear = $("activity-page-clear");
+        const visible = [];
+        for (const name of ["all", "active", "versions", "failed"]) {
+          chip(name).click();
+          await settle();
+          visible.push(!clear.hidden);
+        }
+        calls.length = 0;
+        clear.click();
+        await settle();
+        return { visible, deleted: calls.filter((call) => call.startsWith("DELETE")), toast: document.body.textContent.includes("2 cleared") };
+        """,
+    )
+    assert shown["visible"] == [True, False, False, True]
+    assert shown["deleted"] == ["DELETE /api/jobs?project=p0002"]
+    assert shown["toast"] is True

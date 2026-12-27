@@ -2,7 +2,8 @@
  * The Activity page (`#/activity`): every job of the queue and its history, a page at a time, with the chips of the
  * top-bar panel (All, Running, Done, Failed or canceled, Versions) and a project filter. The rows are the ones of the
  * panel (`shell/activity.js`): what and which step, the project, the state and time, and a link to where each job shows;
- * a job that runs or waits also has its progress bar, the time left and Cancel, as in the panel.
+ * a job that runs or waits also has its progress bar, the time left and Cancel, as in the panel. Clear finished jobs
+ * takes the done, failed and canceled ones of the chosen project out of the history (`DELETE /api/jobs`).
  *
  * The jobs come from `GET /api/jobs` with `limit`, `offset`, `state` and `project`, so a long history is read one page
  * at a time; the page is read again every few seconds while it is visible. The chip Versions lists the history of the
@@ -18,10 +19,12 @@ import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { createPager } from "../shell/pager.js";
 import { readQuery } from "../shell/routes.js";
+import { showToast } from "../shell/toast.js";
 
 /** The rows of one page. */
 export const PAGE_SIZE = 25;
 const EVERY_MS = 3000;
+const CLEARABLE = ["all", "done", "failed"];  // the chips whose rows can be finished jobs
 
 /**
  * Read the chip, the project and the page from the address.
@@ -174,6 +177,18 @@ export function emptyText(choice) {
 }
 
 /**
+ * Clear the finished jobs of the chosen project (of every project when none is chosen), as `jobs clear` does.
+ * @param {Object} s - the state of the page.
+ * @returns {Promise<void>} resolves when the list is drawn again.
+ */
+async function clearFinished(s) {
+  const query = s.choice.project ? `?${new URLSearchParams({ project: s.choice.project })}` : "";
+  const { removed } = await api(`/api/jobs${query}`, { method: "DELETE" });
+  showToast(t(removed.length === 1 ? "ui.activity.page.cleared.one" : "ui.activity.page.cleared.other", { count: removed.length }), { kind: "ok" });
+  choose(s, {});
+}
+
+/**
  * Draw the chips, marking the chosen one, and the list.
  * @param {Object} s - the state of the page.
  * @param {boolean} [quiet=false] - a refresh of the poll.
@@ -184,6 +199,7 @@ function drawList(s, quiet = false) {
     chip.setAttribute("aria-pressed", String(chip.dataset.activityFilter === s.choice.show));
   }
   s.list.dataset.showing = s.choice.show;
+  s.clear.hidden = !CLEARABLE.includes(s.choice.show);
   return s.choice.show === "versions" ? drawVersions(s) : drawJobs(s, quiet);
 }
 
@@ -234,6 +250,7 @@ export function showActivityPage(root) {
     chips: root.querySelector("#activity-page-filters"),
     select: root.querySelector("#activity-page-project"),
     list: root.querySelector("#activity-page-list"),
+    clear: root.querySelector("#activity-page-clear"),
     lastPage: 1,
   };
   s.pager = createPager({
@@ -243,6 +260,7 @@ export function showActivityPage(root) {
   });
   root.querySelector(".activity-page-card").append(s.pager.element);
   s.chips.replaceChildren(...Object.keys(FILTERS).map((name) => el("button", { type: "button", class: "chip", "data-activity-filter": name, text: t(FILTER_TEXTS[name]), onclick: () => choose(s, { show: name }) })));
+  s.clear.addEventListener("click", () => clearFinished(s));
   s.select.addEventListener("change", () => choose(s, { project: s.select.value }));
   fillProjects(s);
   showMessage(s, "ui.loading");
