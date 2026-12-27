@@ -19,7 +19,6 @@ from continuous_learning.core.errors_projects import (
     TypeRequired,
     TypeUnknown,
 )
-from continuous_learning.core.workspace import Workspace
 from continuous_learning.projects.project_models import (
     DESCRIPTION_MAX,
     KNOWN_TYPES,
@@ -33,18 +32,6 @@ from continuous_learning.projects.project_models import (
     next_object_id,
     require_type,
 )
-from continuous_learning.projects.projects import Projects
-
-
-@pytest.fixture
-def workspace(tmp_path):
-    with Workspace.open(tmp_path / "ws") as opened:
-        yield opened
-
-
-@pytest.fixture
-def projects(workspace):
-    return Projects(workspace)
 
 
 def test_the_next_object_id_follows_the_largest_number_and_skips_other_ids():

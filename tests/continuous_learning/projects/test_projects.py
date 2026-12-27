@@ -23,17 +23,6 @@ from continuous_learning.projects.project_models import INSTRUCTIONS_MAX
 from continuous_learning.projects.projects import Projects
 
 
-@pytest.fixture
-def workspace(tmp_path):
-    with Workspace.open(tmp_path / "ws") as opened:
-        yield opened
-
-
-@pytest.fixture
-def projects(workspace):
-    return Projects(workspace)
-
-
 def deny(source, target):
     raise PermissionError
 

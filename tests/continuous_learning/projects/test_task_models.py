@@ -14,12 +14,10 @@ from continuous_learning.core.errors_jobs import (
 )
 from continuous_learning.core.errors_projects import InvalidName
 from continuous_learning.core.storage import write_json
-from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.image_records import ImageRecord
-from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.task_models import (
     Task,
     check_job_size,
@@ -58,17 +56,6 @@ def fake_images(projects, project_id, first, last):
 
 def ids_of(first, last):
     return [image_id(n) for n in range(first, last + 1)]
-
-
-@pytest.fixture
-def workspace(tmp_path):
-    with Workspace.open(tmp_path / "ws") as opened:
-        yield opened
-
-
-@pytest.fixture
-def projects(workspace):
-    return Projects(workspace)
 
 
 @pytest.fixture

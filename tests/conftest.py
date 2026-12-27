@@ -117,6 +117,19 @@ def released_workspace(tmp_path):
     return target
 
 
+@pytest.fixture
+def workspace(tmp_path):
+    """Open an empty workspace in a temporary folder."""
+    with Workspace.open(tmp_path / "ws") as opened:
+        yield opened
+
+
+@pytest.fixture
+def projects(workspace):
+    """The projects of the ``workspace`` fixture."""
+    return Projects(workspace)
+
+
 FAKE_BACKBONE = Path(__file__).parent / "continuous_learning" / "ml" / "fake_backbone.py"
 
 

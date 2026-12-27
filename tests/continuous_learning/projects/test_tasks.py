@@ -48,17 +48,6 @@ def ids_of(first, last):
 
 
 @pytest.fixture
-def workspace(tmp_path):
-    with Workspace.open(tmp_path / "ws") as opened:
-        yield opened
-
-
-@pytest.fixture
-def projects(workspace):
-    return Projects(workspace)
-
-
-@pytest.fixture
 def images(projects):
     return Images(projects)
 
