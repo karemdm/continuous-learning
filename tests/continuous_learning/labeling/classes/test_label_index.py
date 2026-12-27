@@ -277,3 +277,14 @@ def test_a_row_of_a_reference_of_objects_from_an_older_version_is_read_again(tmp
     assert set(load_cache(cache)) == {B}
     again, read = scan(folder, cache, reader, is_id)
     assert read == 1 and again.entries[A].class_id == "c001"
+
+
+def test_a_row_with_rejected_classes_saved_by_format_version_1_is_read_again(tmp_path):
+    cache = tmp_path / "cache.json"
+    rows = {
+        A: encode_row(LabelEntry(A, 2, None, None, rejected=("c001",)), (1, 2)),  # maybe a "none of these"
+        B: encode_row(LabelEntry(B, 1, "c002", "human"), (1, 2)),
+    }
+    for version, kept in ((1, {B}), (2, {A, B})):
+        cache.write_text(json.dumps({"format_version": version, "rows": rows}), encoding="utf-8")
+        assert set(load_cache(cache)) == kept
