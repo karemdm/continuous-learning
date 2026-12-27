@@ -15,7 +15,7 @@ import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { requestFilter } from "../shell/image-filter.js";
 import { sectionHref, setCurrentProject } from "../shell/current-project.js";
-import { ANOMALY, BOX_TYPES, SHAPE_TYPES, typePath } from "../shell/types.js";
+import { ANOMALY, BOX_TYPES, CLASSIFICATION, SHAPE_TYPES, typePath } from "../shell/types.js";
 import { describeClass } from "./class-describe.js";
 import { listenToDrag } from "./class-drag.js";
 import { chooseClassToMoveTo, moveWords } from "./class-move.js";
@@ -27,16 +27,21 @@ const NAME_CODES = ["name_empty", "name_taken", "name_too_long"];
 
 /**
  * Give the key of the sentence that opens the classes of a type: the kinds of object to find for boxes and regions,
- * and what to tell apart (with a "normal" or "other" class) for the rest.
- * @param {string} type - the annotation type.
+ * the classes an image may have several of, or none (multi-label), and what to tell apart (with a "normal" or
+ * "other" class) for the rest.
+ * @param {{type: string, typeList?: Array<{id: string, multi_label?: boolean}>}} project - the project, with the
+ *   annotation type shown and its types (see `withTypes`).
  * @returns {string} the text key.
  */
-function introKey(type) {
+function introKey({ type, typeList = [] }) {
   if (SHAPE_TYPES.has(type)) {
     return "ui.project.classes.intro_shapes";
   }
   if (type === ANOMALY) {
     return "ui.project.classes.intro_anomaly";
+  }
+  if (type === CLASSIFICATION && typeList.find((item) => item.id === type)?.multi_label) {
+    return "ui.project.classes.intro_multi";
   }
   return BOX_TYPES.has(type) ? "ui.project.classes.intro_boxes" : "ui.project.classes.intro";
 }
@@ -59,7 +64,7 @@ export function mountClassPanel(root, project, onChange = ignoreChange) {
   paintColorButton(s);
   root.replaceChildren(
     el("div", { class: "section-head" }, el("h2", { class: "section-title", text: t("ui.project.classes.title") }), s.count),
-    el("p", { class: "muted prose", text: t(introKey(project.type)) }),
+    el("p", { class: "muted prose", text: t(introKey(project)) }),
     buildForm(s),
     s.empty,
     s.next,

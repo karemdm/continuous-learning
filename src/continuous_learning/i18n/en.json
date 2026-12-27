@@ -464,6 +464,7 @@
   "ui.project.classes.intro_shapes": "Classes are the kinds of object the model learns to outline. Every region you draw gets one of them; the rest of the image is background.",
   "ui.project.classes.intro_anomaly": "Normal is built in: the model learns what it looks like. Add a class for each kind of defect you want to name.",
   "ui.project.classes.intro": "Classes are what the model learns to tell apart. Include a “normal” or “other” class too.",
+  "ui.project.classes.intro_multi": "Classes are what the model learns to find in an image. An image can have several of them, or none: no “normal” or “other” class is needed.",
   "ui.project.no_description": "No description.",
   "ui.project.general": "General",
   "ui.project.danger.title": "Danger zone",

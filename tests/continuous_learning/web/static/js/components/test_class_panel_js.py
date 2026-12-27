@@ -87,6 +87,25 @@ def test_the_classes_of_boxes_have_their_own_intro():
 
 
 @needs_node
+def test_a_multi_label_project_needs_no_normal_or_other_class():
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        const root = document.createElement("div");
+        document.body.append(root);
+        const typeList = [{ id: "classification", multi_label: true }];
+        mod.mountClassPanel(root, { id: "p1", type: "classification", typeList, classes: [] });
+        return root.querySelector(".prose").textContent;
+        """,
+    )
+    assert shown == "ui.project.classes.intro_multi"
+    for language in ("en", "pt"):
+        words = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        assert "“normal”" in words["ui.project.classes.intro_multi"]  # said as not needed
+
+
+@needs_node
 def test_the_panel_points_to_importing_images_once_it_has_classes_and_the_project_no_image():
     shown = dom_run(
         MODULE,
