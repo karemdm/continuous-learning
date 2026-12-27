@@ -1,0 +1,1 @@
+- The sentence that explains a task (under the task field when moving images, and in Tasks) calls it a group of images, not a batch added together.
