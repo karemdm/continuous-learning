@@ -126,6 +126,16 @@ function cellFor(s, index) {
 }
 
 /**
+ * Take a box out of the list and stop reading its picture. A fast scroll passes thousands of boxes; without this the
+ * browser would still read the pictures of the boxes already gone, and those on screen would wait behind them.
+ * @param {HTMLElement} cell - the list item.
+ */
+function dropCell(cell) {
+  cell.querySelector(".thumb-img")?.removeAttribute("src");
+  cell.remove();
+}
+
+/**
  * Put in the list the boxes of the positions `from` to `to`, keeping the boxes already drawn (their pictures and the
  * focus stay).
  * @param {Object} s - the state of the grid.
@@ -139,13 +149,14 @@ function swapCells(s, from, to) {
     for (let index = from; index < to; index += 1) {
       cells.push(cellFor(s, index));
     }
-    s.list.replaceChildren(...cells);
+    [...s.list.children].forEach(dropCell);
+    s.list.append(...cells);
   } else {
     for (; drawn.from < from; drawn.from += 1) {
-      s.list.firstElementChild.remove();
+      dropCell(s.list.firstElementChild);
     }
     for (; drawn.to > to; drawn.to -= 1) {
-      s.list.lastElementChild.remove();
+      dropCell(s.list.lastElementChild);
     }
     const before = [];
     for (let index = from; index < drawn.from; index += 1) {
