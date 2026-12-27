@@ -100,7 +100,7 @@ async function draw(card) {
   clear(body);
   const templates = answer?.templates ?? [];
   if (templates.length === 0) {
-    body.append(el("p", { class: "muted", text: t("ui.settings.templates_empty") }));
+    body.append(el("p", { class: "storage-empty", text: t("ui.settings.templates_empty") }));  // as the other empty lines of the app settings
     return;
   }
   const list = el("ul", { class: "storage-list" });
