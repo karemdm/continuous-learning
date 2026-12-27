@@ -1,6 +1,7 @@
 """Routes of the trash of deleted projects (``ml/core/project_trash.py``).
 
-``GET /api/trash`` lists the deleted projects with their name and the date they were deleted (no size);
+``GET /api/trash`` lists the deleted projects with their name and the date they were deleted (no size) and
+names the active jobs that keep the trash from being emptied;
 ``POST /api/trash/{copy_id}/restore`` puts one back in the list; ``DELETE /api/trash/{copy_id}`` deletes one
 for good, with the store files no project lists any more. Emptying the whole trash is the ``trash`` kind of
 ``POST /api/storage/{kind}/clear``.
@@ -9,7 +10,7 @@ for good, with the store files no project lists any more. Emptying the whole tra
 from fastapi import APIRouter, Request, Response, status
 from pydantic import BaseModel
 
-from continuous_learning.ml.core import project_trash
+from continuous_learning.ml.core import cleanup, project_trash
 from continuous_learning.web.api.deps import ImagesDep, SchedulerDep, workspace_root
 from continuous_learning.web.api.projects.projects_api import Strict
 
@@ -32,9 +33,14 @@ class TrashedOut(BaseModel):
 
 
 class TrashOut(BaseModel):
-    """Answer of ``GET /api/trash``: the deleted projects, the last deleted first."""
+    """Answer of ``GET /api/trash``: the deleted projects, the last deleted first, and ``busy``.
+
+    ``busy`` is the kinds of the queued or running jobs, which keep the trash from being emptied (None when no
+    job is active).
+    """
 
     projects: list[TrashedOut]
+    busy: str | None
 
 
 class RestoredOut(BaseModel):
@@ -45,17 +51,22 @@ class RestoredOut(BaseModel):
 
 
 @router.get("")
-def list_trash(request: Request) -> TrashOut:
-    """List the deleted projects, the last deleted first.
+def list_trash(request: Request, scheduler: SchedulerDep) -> TrashOut:
+    """List the deleted projects, the last deleted first, and say whether a job keeps them from being deleted.
 
     Args:
         request: the request.
+        scheduler: the job queue.
 
     Returns:
-        ``{"projects": [{"id", "project_id", "name", "deleted_at"}]}``.
+        ``{"projects": [{"id", "project_id", "name", "deleted_at"}], "busy"}``; ``busy`` is the
+        ``cleanup.busy_reason`` (None when no job is active).
     """
     trashed = project_trash.list_trash(workspace_root(request))
-    return TrashOut(projects=[TrashedOut.model_validate(item.to_json()) for item in trashed])
+    return TrashOut(
+        projects=[TrashedOut.model_validate(item.to_json()) for item in trashed],
+        busy=cleanup.busy_reason(scheduler),
+    )
 
 
 @router.post("/{copy_id}/restore")

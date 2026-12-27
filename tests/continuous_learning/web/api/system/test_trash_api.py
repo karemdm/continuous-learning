@@ -1,5 +1,7 @@
 """Routes of the trash of deleted projects."""
 
+import threading
+
 from tests.continuous_learning.web.conftest import wait_for_job
 
 
@@ -13,6 +15,9 @@ def project_with_images(client, tmp_path, make_image, name, seeds):
     return project
 
 
+WAIT = 60
+
+
 def store_files(client):
     root = client.app.state.workspace.root
     return sorted(path.name for path in (root / "store").rglob("*") if path.is_file())
@@ -22,7 +27,7 @@ def test_list_restore_and_delete_for_good(client, tmp_path, make_image):
     keep = project_with_images(client, tmp_path, make_image, "Keep", [1])
     gone = project_with_images(client, tmp_path, make_image, "Gone", [1, 2])
     assert len(store_files(client)) == 2
-    assert client.get("/api/trash").json() == {"projects": []}
+    assert client.get("/api/trash").json() == {"projects": [], "busy": None}
     assert client.delete(f"/api/projects/{gone}").status_code == 204
     listed = client.get("/api/trash").json()["projects"]
     assert [(item["project_id"], item["name"]) for item in listed] == [(gone, "Gone")]
@@ -33,7 +38,7 @@ def test_list_restore_and_delete_for_good(client, tmp_path, make_image):
     client.delete(f"/api/projects/{gone}")
     copy = client.get("/api/trash").json()["projects"][0]["id"]
     assert client.delete(f"/api/trash/{copy}").status_code == 204
-    assert client.get("/api/trash").json() == {"projects": []}
+    assert client.get("/api/trash").json() == {"projects": [], "busy": None}
     assert len(store_files(client)) == 1  # the image Keep lists stays
     assert len(client.app.state.images.load(keep)) == 1
 
@@ -43,7 +48,7 @@ def test_empty_the_trash_frees_the_store_and_unknown_copies_are_404(client, tmp_
         client.delete(f"/api/projects/{project_with_images(client, tmp_path, make_image, name, [3])}")
     assert client.get("/api/storage").json()["caches"]["trash"] is True
     assert client.post("/api/storage/trash/clear").json()["kind"] == "trash"
-    assert client.get("/api/trash").json() == {"projects": []} and store_files(client) == []
+    assert client.get("/api/trash").json() == {"projects": [], "busy": None} and store_files(client) == []
     assert client.get("/api/storage").json()["caches"]["trash"] is False
     missing = client.post("/api/trash/p0009-20260101T000000000000/restore")
     assert missing.status_code == 404 and missing.json()["code"] == "trash_copy_not_found"
@@ -76,3 +81,16 @@ def test_the_trash_routes_have_a_response_model(client):
     for path, method in [("/api/trash", "get"), ("/api/trash/{copy_id}/restore", "post")]:
         answer = paths[path][method]["responses"]["200"]["content"]["application/json"]
         assert "$ref" in answer["schema"]
+
+
+def test_the_list_names_the_jobs_that_keep_the_trash_from_being_emptied(client):
+    project = client.post("/api/projects", json={"name": "Busy"}).json()["id"]
+    release = threading.Event()
+    scheduler = client.app.state.scheduler
+    job = scheduler.submit("ml_embed", lambda _context: release.wait(WAIT) and {}, project, {})
+    try:
+        assert client.get("/api/trash").json() == {"projects": [], "busy": "ml_embed"}
+    finally:
+        release.set()
+        wait_for_job(client, job.id)
+    assert client.get("/api/trash").json()["busy"] is None

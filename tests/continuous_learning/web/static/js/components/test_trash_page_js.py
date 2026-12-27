@@ -9,8 +9,9 @@ const asked = [];
 globalThis.fetch = async (url, init = {}) => {
   const path = String(url);
   asked.push([init.method ?? "GET", path]);
-  const body = path === "/api/trash" ? { projects: [{ id: "p 1", name: "Parts", deleted_at: "2026-01-01T00:00:00Z", bytes: 2048 }] }
-    : path === "/api/storage" ? { busy: BUSY ? "learning" : null } : { name: "Parts" };
+  const body = path === "/api/trash"
+    ? { projects: [{ id: "p 1", name: "Parts", deleted_at: "2026-01-01T00:00:00Z", bytes: 2048 }], busy: BUSY ? "learning" : null }
+    : { name: "Parts" };
   return { ok: true, status: 200, headers: new Headers(), json: async () => body };
 };
 const region = document.createElement("div");
@@ -53,7 +54,7 @@ def test_the_page_lists_restores_deletes_and_empties_through_the_api():
         """,
     )
     read, texts = shown["listed"]
-    assert read == [["GET", "/api/trash"], ["GET", "/api/storage"]]
+    assert read == [["GET", "/api/trash"]]  # the list says itself whether a job keeps it
     assert not any("2048" in text or "KB" in text or "kB" in text for text in texts)  # no size on this page
     assert shown["tab"] == ["1", False]  # the Trash tab says how many projects it holds
     assert shown["restored"] == [["POST", "/api/trash/p%201/restore"]]
