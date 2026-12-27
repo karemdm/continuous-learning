@@ -483,6 +483,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "model_not_exportable",
         "family_not_exportable",
         "anomaly_not_exportable",
+        "multi_label_not_exportable",
         "export_check_failed",
         "models_not_comparable",
         "errors_not_available",

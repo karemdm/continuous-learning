@@ -77,6 +77,7 @@ from continuous_learning.core.errors_ml import (
     FamilyNotFound,
     MlPythonUnavailable,
     ModelNotExportable,
+    MultiLabelNotExportable,
 )
 from continuous_learning.core.job import Job
 from continuous_learning.core.job_entry import JobContext
@@ -649,6 +650,7 @@ def export_choices(
 
     Raises:
         AnomalyNotExportable: if the type is anomaly.
+        MultiLabelNotExportable: if the version gives several classes per image.
         FamilyNotExportable: if the family has no network of its own to export or does not export.
         ModelNotExportable: if the version did not keep what its family exports.
         FamilyNotFound: if the family of a detector or of a version of regions left the catalogue.
@@ -656,6 +658,8 @@ def export_choices(
     number = int(card["number"])
     if annotation_type == ANOMALY:
         raise AnomalyNotExportable(number)
+    if card.get("multi_label"):
+        raise MultiLabelNotExportable(number)
     regions = region_choice(families, components, card) if annotation_type in SHAPE_TYPES else None
     finetuned = card.get("approach") == FINETUNE
     if regions is None and not finetuned:
@@ -684,6 +688,7 @@ def is_exportable(
         export_choices(families, components, project_dir, annotation_type, card)
     except (
         AnomalyNotExportable,
+        MultiLabelNotExportable,
         FamilyNotExportable,
         ModelNotExportable,
         FamilyNotFound,
@@ -727,6 +732,8 @@ def submit_model_export(
         TypeNotFound: if the project does not have the annotation type.
         ModelNotFound: if the version does not exist.
         AnomalyNotExportable: if the type is anomaly (a bank of Normal patches has no ONNX export).
+        MultiLabelNotExportable: if the version gives several classes per image (a head of one sigmoid per
+            class has no ONNX export).
         FamilyNotExportable: if the family of the version has no network of its own to export (a detector
             or segmenter by example, matching or derived) or does not export.
         ModelNotExportable: if the version is a memory one learned before its head was kept, or a version

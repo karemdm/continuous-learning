@@ -419,6 +419,13 @@ class AnomalyNotExportable(AppError):
         super().__init__("anomaly_not_exportable", {"model": model})
 
 
+class MultiLabelNotExportable(AppError):
+    """A version of several classes per image keeps one sigmoid per class, a head the ONNX export lacks."""
+
+    def __init__(self, model: int) -> None:
+        super().__init__("multi_label_not_exportable", {"model": model})
+
+
 class ModelsNotComparable(AppError):
     """Two versions cannot be compared (no answers kept, another type, no common reference image)."""
 
