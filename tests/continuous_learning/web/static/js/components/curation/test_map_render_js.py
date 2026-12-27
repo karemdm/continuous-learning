@@ -113,6 +113,19 @@ def test_a_class_map_names_the_images_kept_to_measure_instead_of_saying_they_hav
     )
     legend = node_json(MODULE, "colorPoints", expression)
     assert [item["text"] for item in legend] == ["Rose", "ui.curation.role.measure", "ui.curation.map.none"]
+    assert [item["hollow"] for item in legend] == [False, True, False]
+
+
+@needs_node
+def test_a_task_map_adds_one_ring_to_the_legend_for_the_images_kept_to_measure():
+    data = "{ids: ['a', 'b'], label: ['c1', null], role: ['taught', 'measure'], task: [1, 1], group: [0, 0]}"
+    palette = "{muted: '#999', brand: '#00f', classes: ['#0f0']}"
+    expression = f"colorPoints({data}, 'task', [], {palette}).legend"
+    legend = node_json(MODULE, "colorPoints", expression)
+    assert [(item["text"], item["hollow"]) for item in legend] == [
+        ("ui.curation.map.task", False),
+        ("ui.curation.role.measure", True),
+    ]
 
 
 @needs_node

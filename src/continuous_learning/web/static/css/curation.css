@@ -159,7 +159,9 @@
 .cur-tip img { display: block; inline-size: 100%; aspect-ratio: 1; object-fit: cover; background: var(--canvas); }
 .cur-legend { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); }
 .cur-legend li { display: inline-flex; align-items: center; gap: var(--space-1); }
-.cur-swatch { inline-size: 0.75rem; block-size: 0.75rem; border-radius: 50%; border: 1px solid var(--border-strong); }
+.cur-swatch { inline-size: 0.75rem; block-size: 0.75rem; border-radius: 50%; border: 1px solid var(--border-strong); background: var(--swatch); }
+/* kept to measure: a ring as on the map (surface inside, the colour around) */
+.cur-swatch.is-hollow { border: 2px solid var(--swatch); background: var(--surface); }
 /* one even list: one column beside the map and on a phone, two under a wide map; the text starts at the left edge */
 .cur-clusters { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .cur-clusters .btn { inline-size: 100%; justify-content: flex-start; text-align: start; }
