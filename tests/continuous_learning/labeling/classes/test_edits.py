@@ -78,6 +78,9 @@ def test_none_of_these_chosen_over_a_suggestion_answers_it_and_is_counted_in_the
     assert over_none.none_answer == {"source": CONFIRMED, "from": origin}
     found = labels.reviewed_origins(several, "classification")
     assert sorted(found, key=lambda item: item[0]) == [(CONFIRMED, origin), (CORRECTED, origin)]
+    counts = labels.review_summary(several)  # answered: both leave the review for the labeled images
+    assert (counts.to_review, counts.labeled, counts.check) == (0, 2, 0)
+    assert labels.summary(several).labeled == 2
     labels.set_classes(several, first, ["c002"], over_a_set.rev)  # a class later: the answer goes
     assert "none_answer" not in json.loads(labels.path_of(several, first).read_text(encoding="utf-8"))
     assert labels.reviewed_origins(several, "classification") == [(CONFIRMED, origin)]
