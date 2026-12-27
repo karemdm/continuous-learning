@@ -97,7 +97,7 @@ def build_health(
     limits: Thresholds,
     task: int | None = None,
     page: tuple[str | None, int, int] = (None, 0, PAGE),
-    ids_max: int | None = None,
+    with_ids: bool = False,
 ) -> JsonObject:
     """Find the images with a health issue at some thresholds.
 
@@ -108,14 +108,14 @@ def build_health(
         limits: the thresholds.
         task: the scope: only the images of this task are counted and listed; None for the whole project.
         page: the tile whose rows to give (None gives none), the offset and the number of rows.
-        ids_max: also give the ids of every row of the tile, at most this many (None gives none).
+        with_ids: also give the ids of every row of the tile.
 
     Returns:
         ``ready`` (the job ran), ``measured`` and ``total`` images of the project, the ``thresholds``, and in
         the scope ``counts`` by issue, ``tiles`` (the images of each tile, each once), ``rows`` (the page of
         the tile: ``id``, ``name``, ``task``, ``image_state``, ``measures`` and ``issue``, the first issue
-        that found it) and ``rows_total``; with ``ids_max``, ``ids`` (the ids of every row of the tile, in
-        order, at most ``ids_max``) and ``ids_complete`` (false when the tile holds more).
+        that found it) and ``rows_total``; with ``with_ids``, ``ids`` (the ids of every row of the tile, in
+        order).
 
     Raises:
         ProjectNotFound: if there is no such project.
@@ -165,9 +165,8 @@ def build_health(
         "rows": rows[offset : offset + limit],
         "rows_total": len(rows),
     }
-    if ids_max is not None:
-        answer["ids"] = [row["id"] for row in rows[:ids_max]]
-        answer["ids_complete"] = len(rows) <= ids_max
+    if with_ids:
+        answer["ids"] = [row["id"] for row in rows]
     return answer
 
 

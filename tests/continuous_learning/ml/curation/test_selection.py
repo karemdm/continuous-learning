@@ -57,7 +57,7 @@ def test_the_summary_counts_roles_classes_and_tasks_and_a_reference_stays_blind(
     page = [("a", entry("A")), ("b", entry("B")), ("c", entry(None)), ("d", entry("A")), ("e", None)]
     summary = summarize(page, {"d"}, {"a": 1, "b": 1, "c": 2, "d": 2})
     assert (summary["count"], summary["taught"], summary["measure"], summary["unlabeled"]) == (5, 2, 1, 2)
-    assert summary["classes"] == 2 and summary["tasks"] == {"1": 2, "2": 2}
+    assert summary["classes"] == ["A", "B"] and summary["tasks"] == {"1": 2, "2": 2}
     assert role_of(entry("A"), {"a"}, "a") == "measure" and role_of(None, set(), "x") == "unlabeled"
 
 

@@ -37,15 +37,25 @@ export function idPieces(ids) {
 }
 
 /**
+ * Send ids to a route piece by piece, one piece after the other, and keep every answer.
+ * @param {string[]} ids - the ids.
+ * @param {Function} send - called with one piece of ids; resolves with the answer of the route.
+ * @returns {Promise<Array<*>>} the answers, in order (one for no ids).
+ */
+export async function answersInPieces(ids, send) {
+  const answers = [];
+  for (const piece of idPieces(ids)) {
+    answers.push(await send(piece));
+  }
+  return answers;
+}
+
+/**
  * Send ids to a route piece by piece and gather the ids each answer gives back.
  * @param {string[]} ids - the ids.
  * @param {Function} send - called with one piece of ids; resolves with the ids the answer lists.
  * @returns {Promise<string[]>} the ids of every answer, in order.
  */
 export async function sendInPieces(ids, send) {
-  const done = [];
-  for (const piece of idPieces(ids)) {
-    done.push(...(await send(piece)));
-  }
-  return done;
+  return (await answersInPieces(ids, send)).flat();
 }

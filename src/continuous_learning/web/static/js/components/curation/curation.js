@@ -491,8 +491,8 @@ function paintSummary(s) {
 
 /**
  * Say what is selected: the parts above zero, then the classes among the taught images when there are some.
- * @param {{count: number, taught: number, measure: number, unlabeled: number, classes: number}} summary - the
- *   selection, as `/curation/summary` gives it.
+ * @param {{count: number, taught: number, measure: number, unlabeled: number, classes: string[]}} summary - the
+ *   selection, as `/curation/selection` gives it.
  * @returns {string} for example "2 selected: 1 kept to measure, 1 unlabeled".
  */
 export function selectedText(summary) {
@@ -500,7 +500,8 @@ export function selectedText(summary) {
     .filter(([role]) => summary[role] > 0)
     .map(([role, key]) => t(key, { count: summary[role], shown: formatNumber(summary[role]) }));
   const text = t("ui.curation.selected_summary", { count: summary.count, shown: formatNumber(summary.count), parts: parts.join(", ") });
-  return summary.classes > 0 ? `${text}; ${t("ui.curation.class_count", { count: summary.classes, shown: formatNumber(summary.classes) })}` : text;
+  const classes = summary.classes.length;
+  return classes > 0 ? `${text}; ${t("ui.curation.class_count", { count: classes, shown: formatNumber(classes) })}` : text;
 }
 
 /**

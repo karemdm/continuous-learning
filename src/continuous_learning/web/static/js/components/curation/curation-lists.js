@@ -348,7 +348,7 @@ function healthList(s, listed, check, act) {
 
 /**
  * Select every image of a health tile under the current limits, not only the rows read so far: the server gives
- * their ids (at most what the action routes accept, said on the button then).
+ * their ids.
  * @param {Object} s - the state of the tab.
  * @param {string} check - the tile.
  * @param {Object} act - the actions of the tab (`select`).
@@ -359,9 +359,6 @@ async function selectAllHealth(s, check, act) {
   if (answer === null || !Array.isArray(answer.ids)) {
     showToast(t("ui.curation.unavailable"), { kind: "error" });
     return;
-  }
-  if (!answer.ids_complete) {
-    showToast(t("ui.curation.select_all_capped", { count: answer.ids.length, number: formatNumber(answer.ids.length) }), { kind: "warn" });
   }
   act.select(answer.ids);
 }

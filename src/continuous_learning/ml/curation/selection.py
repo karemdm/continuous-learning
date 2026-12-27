@@ -115,9 +115,9 @@ def summarize(
         member: the task of each image.
 
     Returns:
-        ``count``, ``taught``, ``measure``, ``unlabeled``, ``classes`` (how many classes the taught images
-        have; an image kept to measure never gives its class), ``suggested`` (how many wait for an answer to a
-        suggestion, the ones Send to review queues) and ``tasks`` (images per task id).
+        ``count``, ``taught``, ``measure``, ``unlabeled``, ``classes`` (the sorted ids of the classes the
+        taught images have; an image kept to measure never gives its class), ``suggested`` (how many wait
+        for an answer to a suggestion, the ones Send to review queues) and ``tasks`` (images per task id).
     """
     roles = Counter(role_of(entry, measure, image_id) for image_id, entry in page)
     classes = {
@@ -131,7 +131,7 @@ def summarize(
         "taught": roles["taught"],
         "measure": roles["measure"],
         "unlabeled": roles["unlabeled"],
-        "classes": len(classes),
+        "classes": sorted(classes),
         "suggested": sum(1 for _, entry in page if is_pending(entry)),
         "tasks": dict(per_task),
     }

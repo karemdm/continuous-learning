@@ -176,16 +176,12 @@ def test_a_health_tile_selects_every_image_under_its_limits_from_the_server_not_
         PAGE
         + """
         const asked = [];
-        let complete = true;
         globalThis.fetch = async (url) => {
           const query = new URL(String(url), "http://x").searchParams;
           asked.push([query.get("tile"), query.get("ids"), query.get("limit")]);
-          const json = async () => ({ rows: [], rows_total: 367, ids: ["a", "b", "c"], ids_complete: complete });
+          const json = async () => ({ rows: [], rows_total: 367, ids: ["a", "b", "c"] });
           return { ok: true, status: 200, json, headers: new Headers() };
         };
-        const region = document.createElement("div");
-        region.id = "toasts";
-        document.body.append(region);
         const health = { ready: true, counts: { blurry: 367 } };
         const rows = [{ id: "a", name: "a.png", task: 1, issue: "blurry", measures: { sharpness: 4.25 } }];
         const healthList = { tile: "blurry", health, rows, total: 367, failed: false };
@@ -193,18 +189,12 @@ def test_a_health_tile_selects_every_image_under_its_limits_from_the_server_not_
         const all = body.querySelector(".cur-rows").parentNode.children[0];
         all.click();
         await tick();
-        complete = false;
-        all.click();
-        await tick();
-        return { label: all.textContent, asked, calls, toast: region.textContent };
+        return { label: all.textContent, asked, calls };
         """,
     )
     assert shown["label"] == "ui.curation.select_all"
-    assert shown["asked"] == [["blurry", "true", "1"], ["blurry", "true", "1"]]
-    assert shown["calls"][-2:] == [["select", ["a", "b", "c"]], ["select", ["a", "b", "c"]]]
-    assert (
-        "ui.curation.select_all_capped" in shown["toast"]
-    )  # said only when the tile holds more than one action takes
+    assert shown["asked"] == [["blurry", "true", "1"]]
+    assert shown["calls"][-1] == ["select", ["a", "b", "c"]]
 
 
 @needs_node
