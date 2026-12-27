@@ -1,0 +1,1 @@
+- The Curation selection line names only the parts above zero, each with its own plural, and the classes only when a taught image is selected.

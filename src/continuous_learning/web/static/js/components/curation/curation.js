@@ -37,6 +37,8 @@ import { saveSelection } from "./regions-actions.js";
 import { createCurationSearch, leaveSearch } from "./curation-search.js";
 
 const LIMIT_DEBOUNCE_MS = 350;
+/** The parts of the selection line, by role, in their order. */
+const SELECTED_PARTS = { taught: "ui.curation.selected_part.taught", measure: "ui.curation.selected_part.measure", unlabeled: "ui.curation.selected_part.unlabeled" };
 
 /**
  * Create the tab.
@@ -484,8 +486,21 @@ function paintSummary(s) {
     s.summaryLine.replaceChildren(...emptySelection(s, (check) => setCheck(s, check)), left ? el("span", { text: left }) : "");
     return;
   }
-  const classes = t("ui.curation.class_count", { count: summary.classes, shown: formatNumber(summary.classes) });
-  s.summaryLine.textContent = `${t("ui.curation.selected_summary", { count: summary.count, shown: formatNumber(summary.count), taught: summary.taught, measure: summary.measure, unlabeled: summary.unlabeled, classes })}${left ? `. ${left}` : ""}`;
+  s.summaryLine.textContent = `${selectedText(summary)}${left ? `. ${left}` : ""}`;
+}
+
+/**
+ * Say what is selected: the parts above zero, then the classes among the taught images when there are some.
+ * @param {{count: number, taught: number, measure: number, unlabeled: number, classes: number}} summary - the
+ *   selection, as `/curation/summary` gives it.
+ * @returns {string} for example "2 selected: 1 kept to measure, 1 unlabeled".
+ */
+export function selectedText(summary) {
+  const parts = Object.entries(SELECTED_PARTS)
+    .filter(([role]) => summary[role] > 0)
+    .map(([role, key]) => t(key, { count: summary[role], shown: formatNumber(summary[role]) }));
+  const text = t("ui.curation.selected_summary", { count: summary.count, shown: formatNumber(summary.count), parts: parts.join(", ") });
+  return summary.classes > 0 ? `${text}; ${t("ui.curation.class_count", { count: summary.classes, shown: formatNumber(summary.classes) })}` : text;
 }
 
 /**
