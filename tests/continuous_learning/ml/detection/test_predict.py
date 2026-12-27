@@ -6,6 +6,7 @@ from functools import partial
 from pathlib import Path
 
 import pytest
+from tests.conftest import answer_of
 
 from continuous_learning.core.errors_ml import (
     ModelNotCurrent,
@@ -16,7 +17,7 @@ from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import HUMAN
-from continuous_learning.labeling.classes.summaries import ObjectImport, answer_of
+from continuous_learning.labeling.classes.summaries import ObjectImport
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.families import Families, resolve_params
 from continuous_learning.ml.core.runner import Limits

@@ -1,0 +1,1 @@
+- Internal: the helper that unwraps the answer of a batch of one image lives with the tests that use it.

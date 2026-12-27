@@ -2,11 +2,11 @@
 
 import threading
 
-from tests.conftest import finetune_families, write_colour_image, write_fake_component
+from tests.conftest import answer_of, finetune_families, write_colour_image, write_fake_component
 from tests.continuous_learning.web.conftest import wait_for_job
 
 from continuous_learning.labeling.boxes.boxes import BoxInput
-from continuous_learning.labeling.classes.summaries import ClassImport, ObjectImport, answer_of
+from continuous_learning.labeling.classes.summaries import ClassImport, ObjectImport
 from continuous_learning.labeling.shapes.shapes import POLYGON, ShapeInput
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.detection import measure as detect_measure

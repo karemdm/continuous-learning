@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from tests.conftest import answer_of
 from tests.continuous_learning.ml.core.test_resume import OLD, keep_run_folders, wait_for_files
 
 from continuous_learning.core.errors_ml import (
@@ -16,7 +17,7 @@ from continuous_learning.core.errors_ml import (
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
-from continuous_learning.labeling.classes.summaries import ObjectImport, answer_of
+from continuous_learning.labeling.classes.summaries import ObjectImport
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, ShapeInput
 from continuous_learning.ml.catalog.families import Families

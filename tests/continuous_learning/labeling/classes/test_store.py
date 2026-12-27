@@ -6,6 +6,7 @@ from functools import partial
 
 import numpy as np
 import pytest
+from tests.conftest import answer_of
 from tests.continuous_learning.labeling.conftest import (
     block_mask,
     box,
@@ -34,7 +35,7 @@ from continuous_learning.labeling.classes import store as store_module
 from continuous_learning.labeling.classes.label_index import SAVE_EVERY
 from continuous_learning.labeling.classes.records import LabelFile, LabelRecord
 from continuous_learning.labeling.classes.review import ReviewOp
-from continuous_learning.labeling.classes.summaries import ClassImport, ObjectImport, answer_of, is_image_id
+from continuous_learning.labeling.classes.summaries import ClassImport, ObjectImport, is_image_id
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.mask_pixels import mask_name
 from continuous_learning.labeling.shapes.shapes import MASK, ShapeInput

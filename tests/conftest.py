@@ -7,6 +7,7 @@ import subprocess
 import sys
 import threading
 import zipfile
+from collections.abc import Mapping
 from dataclasses import replace
 from datetime import UTC, datetime
 from functools import cache, partial
@@ -17,11 +18,12 @@ import numpy as np
 import pytest
 from PIL import Image
 
+from continuous_learning.core.errors import AppError
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.examples import Examples
 from continuous_learning.data.media.images import Images
-from continuous_learning.labeling.classes.summaries import ClassImport
+from continuous_learning.labeling.classes.summaries import ClassImport, ImportedBoxes
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
@@ -665,3 +667,21 @@ def idle_queue(tmp_path):
     """A job queue that is never started: what is submitted stays queued."""
     with Workspace.open(tmp_path / "idle-queue") as workspace:
         yield Scheduler(workspace)
+
+
+def answer_of(answers: Mapping[str, ImportedBoxes | AppError]) -> ImportedBoxes:
+    """Give the answer of an import of objects for one image (a batch of one), raising its error.
+
+    Args:
+        answers: the answers of the batch, one image.
+
+    Returns:
+        What was done to the image.
+
+    Raises:
+        AppError: why the image failed.
+    """
+    (answer,) = answers.values()
+    if isinstance(answer, AppError):
+        raise answer
+    return answer

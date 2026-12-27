@@ -1,11 +1,12 @@
 """Tests of labeling.shapes.imports."""
 
 import pytest
+from tests.conftest import answer_of
 from tests.continuous_learning.labeling.conftest import block_mask, image_id, mask_files_of
 
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_projects import ClassNotFound
-from continuous_learning.labeling.classes.summaries import ObjectImport, answer_of
+from continuous_learning.labeling.classes.summaries import ObjectImport
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, ShapeInput
 
 SEGMENTATION = "segmentation"

@@ -8,12 +8,13 @@ cannot infer the level before "Show suggestion" on that one image. The one-image
 """
 
 import pytest
+from tests.conftest import answer_of
 
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.boxes import BoxInput
-from continuous_learning.labeling.classes.summaries import ClassImport, ObjectImport, answer_of
+from continuous_learning.labeling.classes.summaries import ClassImport, ObjectImport
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.image_records import ImageRecord

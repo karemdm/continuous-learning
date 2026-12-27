@@ -1,9 +1,10 @@
 """Tests of model_errors_api."""
 
+from tests.conftest import answer_of
 from tests.continuous_learning.web.conftest import wait_for_job
 
 from continuous_learning.labeling.boxes.boxes import BoxInput
-from continuous_learning.labeling.classes.summaries import ObjectImport, answer_of
+from continuous_learning.labeling.classes.summaries import ObjectImport
 from continuous_learning.projects.image_records import Candidate
 
 BOXES = "/types/detection"
