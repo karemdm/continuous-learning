@@ -17,6 +17,7 @@ from continuous_learning.labeling.classes.constants import FORMAT_VERSION, HUMAN
 from continuous_learning.labeling.classes.filters import file_masks
 from continuous_learning.labeling.classes.label_index import (
     LABEL_SUFFIX,
+    READ_THREADS,
     LabelEntry,
     LabelIndex,
     save_cache,
@@ -668,10 +669,10 @@ class LabelStore:
         """Give the labels of the images marked complete, reading only the files not seen in their state.
 
         The index tells which images are wanted and the stamp of their files, under the lock. The files are
-        read after the lock is released. Each label is kept with the stamp it was read or written with, so a
-        file is read again only after another program changed it; a write of this process keeps its label
-        itself. A write meanwhile gives the old or the new label (the file is replaced atomically), and the
-        label read then is not kept.
+        read on ``READ_THREADS`` threads after the lock is released (the time goes into opening them). Each
+        label is kept with the stamp it was read or written with, so a file is read again only after another
+        program changed it; a write of this process keeps its label itself. A write meanwhile gives the old or
+        the new label (the file is replaced atomically), and the label read then is not kept.
 
         Args:
             project_id: the project id.
@@ -693,10 +694,9 @@ class LabelStore:
                 if (entry := index.entries.get(image_id)) is not None
                 and (entry.started if started else entry.complete)
             ]
-        return [
-            (image_id, self._stamped_record(project_id, annotation_type, image_id, stamp))
-            for image_id, stamp in wanted
-        ]
+        with ThreadPoolExecutor(READ_THREADS, thread_name_prefix="label-read") as pool:
+            records = pool.map(lambda item: self._stamped_record(project_id, annotation_type, *item), wanted)
+            return list(zip([image_id for image_id, _ in wanted], records, strict=True))
 
     def _stamped_record(
         self, project_id: str, annotation_type: str, image_id: str, stamp: Stamp
