@@ -1,0 +1,1 @@
+- Curation: after the embeddings of a project are cleared, the map offers Embed the images again instead of saying it needs at least 20 images.
