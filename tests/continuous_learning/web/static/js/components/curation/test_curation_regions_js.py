@@ -3,6 +3,7 @@ import json
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node
 
+from continuous_learning.core.errors import texts
 from continuous_learning.web.pages import STATIC_DIR
 
 MODULE = ("components", "curation", "curation-regions.js")
@@ -52,6 +53,35 @@ def test_the_regions_panel_draws_no_empty_part_and_says_so_when_there_is_no_regi
     assert found["texts"][0] == "ui.curation.region.title"
     assert found["texts"][-1] == "ui.curation.region.none"
     assert found["kids"] == 4
+
+
+@needs_node
+def test_the_name_of_the_panel_follows_the_language():
+    title = "ui.curation.region.title"
+    books = {lang: {title: texts(lang)[title]} for lang in ("en", "pt")}
+    found = dom_run(
+        MODULE,
+        SETUP
+        + "const books = "
+        + json.dumps(books)
+        + """;
+        globalThis.fetch = async (url) => ({ ok: true, status: 200,
+          json: async () => books[String(url).includes("pt") ? "pt" : "en"] });
+        const i18n = await import("""
+        + json.dumps(STATIC_DIR.joinpath("js", "shell", "i18n.js").as_uri())
+        + """);
+        await i18n.setLanguage("pt", false);
+        const m = { draft: null, editing: null, chosenRegions: new Set() };
+        const s = { regions: [], draftIds: [], map: { m } };
+        const made = mod.createRegionsPanel(s, {});
+        made.paint();
+        const before = made.element.getAttribute("aria-label");
+        await i18n.setLanguage("en", false);
+        made.paint();  // what the tab does on a change of language
+        return [before, made.element.getAttribute("aria-label")];
+        """,
+    )
+    assert found == [texts("pt")["ui.curation.region.title"], texts("en")["ui.curation.region.title"]]
 
 
 @needs_node
