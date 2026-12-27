@@ -8,7 +8,6 @@ is marked ``ml`` and skipped when that Python lacks torch or timm.
 """
 
 import json
-import os
 import signal
 import subprocess
 import sys
@@ -17,27 +16,13 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from tests.continuous_learning.ml.workers.conftest import has_torch, ml_python
 
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.core.runner import RUN_SCRIPT
 from continuous_learning.ml.embeddings.head_fit import fit
 from continuous_learning.ml.embeddings.heads import head_arrays
 from continuous_learning.ml.workers import _embedding
-
-
-def ml_python():
-    return os.environ.get("CONTINUOUS_LEARNING_ML_PYTHON") or sys.executable
-
-
-@cache
-def has_torch(python):
-    try:
-        found = subprocess.run(
-            [python, "-c", "import torch, timm"], capture_output=True, timeout=300, check=False
-        )
-    except OSError:
-        return False
-    return found.returncode == 0
 
 
 @cache

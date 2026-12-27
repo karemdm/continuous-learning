@@ -1,37 +1,22 @@
 """The worker of ``sem-matching-gfsam`` and ``sem-matching-matcher`` with the fake networks (NumPy only)."""
 
-import importlib.util
 import io
 import json
-import sys
 from pathlib import Path
 
 import numpy as np
 import pytest
 from PIL import Image
+from tests.continuous_learning.ml.workers.conftest import load_worker
 
 from continuous_learning.ml.catalog.families import Families
-from continuous_learning.ml.core.runner import RUN_SCRIPT
 from continuous_learning.ml.segmentation.mask_predictions import read_regions
 from continuous_learning.ml.workers._protocol import Session
 
-WORKERS = Path(RUN_SCRIPT).parent
 FAKE = {"test": {"fake": True}}
 FAST = {"max_points": 16, "shots": 2}
 MATCHER = {**FAKE, "family": "sem-matching-matcher"}
 MATCHER_FAST = {"shots": 2, "merge": 4}
-
-
-def load_worker(name):
-    """Import a worker the way run.py does: its neighbours are on the path."""
-    sys.path.insert(0, str(WORKERS))
-    try:
-        spec = importlib.util.spec_from_file_location(f"{name}_under_test", WORKERS / f"{name}.py")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-    finally:
-        sys.path.remove(str(WORKERS))
-    return module
 
 
 worker = load_worker("sam_matching_regions")

@@ -8,36 +8,20 @@ and an export that either writes the ONNX file or fails with a clear message whe
 """
 
 import json
-import os
 import subprocess
 import sys
-from functools import cache
 from pathlib import Path
 
 import numpy as np
 import pytest
 from PIL import Image
+from tests.continuous_learning.ml.workers.conftest import has_modules, ml_python
 
 from continuous_learning.ml.core.runner import RUN_SCRIPT
 from continuous_learning.ml.workers import _protocol
 
 FINETUNE = Path(RUN_SCRIPT).parent / "finetune.py"
 FAKE = Path(__file__).resolve().parents[1] / "fake_trainer.py"
-
-
-def ml_python():
-    return os.environ.get("CONTINUOUS_LEARNING_ML_PYTHON") or sys.executable
-
-
-@cache
-def has(python, modules):
-    try:
-        found = subprocess.run(
-            [python, "-c", f"import {modules}"], capture_output=True, timeout=300, check=False
-        )
-    except OSError:
-        return False
-    return found.returncode == 0
 
 
 def images(folder, count=12):
@@ -112,7 +96,7 @@ def worker(request):
     if kind == "fake":
         return sys.executable, path, model, size
     python = ml_python()
-    if not has(python, "torch, timm"):
+    if not has_modules(python, "torch, timm"):
         pytest.skip("the ML Python has no torch or timm")
     return python, path, model, size
 
@@ -158,7 +142,7 @@ def test_fit_reports_each_epoch_keeps_weights_and_scores_then_predict_and_export
 @pytest.mark.slow
 def test_lora_trains_the_updates_and_saves_a_plain_network_that_predicts_the_same(tmp_path):
     python = ml_python()
-    if not has(python, "torch, timm"):
+    if not has_modules(python, "torch, timm"):
         pytest.skip("the ML Python has no torch or timm")
     items = images(tmp_path)
     inputs = {
@@ -192,7 +176,7 @@ def test_lora_trains_the_updates_and_saves_a_plain_network_that_predicts_the_sam
 @pytest.mark.slow
 def test_a_stop_request_ends_the_training_and_keeps_the_best_epoch_so_far(tmp_path):
     python = ml_python()
-    if not has(python, "torch, timm"):
+    if not has_modules(python, "torch, timm"):
         pytest.skip("the ML Python has no torch or timm")
     items = images(tmp_path)
     inputs = {
@@ -225,7 +209,7 @@ def test_a_stop_request_ends_the_training_and_keeps_the_best_epoch_so_far(tmp_pa
 
 @pytest.mark.gpu
 def test_on_a_gpu_fine_tuning_trains_and_its_weights_answer_the_same_on_the_cpu(cuda_python, tmp_path):
-    if not has(cuda_python, "torch, timm"):
+    if not has_modules(cuda_python, "torch, timm"):
         pytest.skip("the ML Python has no torch or timm")
     items = images(tmp_path)
     inputs = {

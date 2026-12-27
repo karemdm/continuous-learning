@@ -1,28 +1,9 @@
 """The guided regions of the matching workers: boxes, no region and the join with the automatic ones."""
 
-import importlib.util
-import sys
-
 import numpy as np
+from tests.continuous_learning.ml.workers.conftest import load_worker
 
-from continuous_learning.ml.core.runner import RUN_SCRIPT
-
-WORKERS = RUN_SCRIPT.parent
-
-
-def load_module():
-    """Import the module the way run.py does: its neighbours are on the path."""
-    sys.path.insert(0, str(WORKERS))
-    try:
-        spec = importlib.util.spec_from_file_location("det_guided_under_test", WORKERS / "_det_guided.py")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-    finally:
-        sys.path.remove(str(WORKERS))
-    return module
-
-
-guided = load_module()
+guided = load_worker("_det_guided")
 
 
 def regions(count: int, dim: int = 3) -> dict:

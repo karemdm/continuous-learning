@@ -3,15 +3,11 @@
 """
 
 import json
-import os
-import subprocess
-import sys
-from functools import cache
 from pathlib import Path
 
 import numpy as np
 import pytest
-from PIL import Image
+from tests.continuous_learning.ml.workers.conftest import has_modules, images, ml_python, run
 
 from continuous_learning.ml.core.runner import RUN_SCRIPT
 from continuous_learning.ml.workers import _protocol
@@ -20,34 +16,12 @@ WORKER = Path(RUN_SCRIPT).parent / "winclip.py"
 pytestmark = [pytest.mark.ml, pytest.mark.slow]
 
 
-def ml_python():
-    return os.environ.get("CONTINUOUS_LEARNING_ML_PYTHON") or sys.executable
-
-
-@cache
-def has_torch(python):
-    found = subprocess.run(
-        [python, "-c", "import torch, open_clip"], capture_output=True, timeout=300, check=False
-    )
-    return found.returncode == 0
-
-
 @pytest.fixture
 def python():
     found = ml_python()
-    if not has_torch(found):
+    if not has_modules(found, "torch, open_clip"):
         pytest.skip("the ML Python has no torch or open_clip")
     return found
-
-
-def images(folder, count, start=0, group=None):
-    items = []
-    for number in range(start, start + count):
-        pixels = np.random.default_rng(number).integers(0, 255, (40, 40, 3), dtype=np.uint8)
-        path = folder / f"i{number}.png"
-        Image.fromarray(pixels).save(path)
-        items.append({"id": f"i{number}", "path": str(path), "group": group or f"g{number}"})
-    return items
 
 
 def spec(op, inputs, shots=2):
@@ -67,16 +41,6 @@ def spec(op, inputs, shots=2):
         "out_dir": "out",
         "test": {"random_weights": True},
     }
-
-
-def run(python, folder, data):
-    path = folder / f"{data['op']}.json"
-    path.write_text(json.dumps(data), encoding="utf-8")
-    done = subprocess.run(
-        [python, "-u", str(RUN_SCRIPT), str(path)], cwd=folder, capture_output=True, text=True, timeout=900
-    )
-    lines = [json.loads(line) for line in done.stdout.splitlines() if line.strip()]
-    return done.returncode, lines
 
 
 def test_fit_keeps_the_windows_of_the_shots_and_scores_every_normal_image(python, tmp_path):

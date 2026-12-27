@@ -1,35 +1,15 @@
 """The ResNet the PaDiM and PatchCore workers share (needs ``torch`` and ``timm``; skipped otherwise)."""
 
-import importlib.util
-import sys
-
 import numpy as np
 import pytest
-
-from continuous_learning.ml.core.runner import RUN_SCRIPT
-
-WORKERS = RUN_SCRIPT.parent
-
-
-def load_module():
-    """Import the module the way run.py does: its neighbours are on the path."""
-    sys.path.insert(0, str(WORKERS))
-    try:
-        spec = importlib.util.spec_from_file_location(
-            "resnet_patches_under_test", WORKERS / "_resnet_patches.py"
-        )
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-    finally:
-        sys.path.remove(str(WORKERS))
-    return module
+from tests.continuous_learning.ml.workers.conftest import load_worker
 
 
 @pytest.fixture(scope="module")
 def patches():
     pytest.importorskip("torch")
     pytest.importorskip("timm")
-    return load_module()
+    return load_worker("_resnet_patches")
 
 
 def family(patches, **component):
