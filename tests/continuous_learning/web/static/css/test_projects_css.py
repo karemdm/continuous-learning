@@ -91,10 +91,12 @@ def test_the_description_in_settings_keeps_the_line_breaks_that_were_typed():
     assert "#project-facts dd { white-space: pre-line; }" in read_static("css", "projects.css")
 
 
-def test_the_progress_of_the_projects_table_wraps_only_below_a_wide_screen():
+def test_the_progress_and_the_date_of_the_projects_table_wrap_only_below_a_wide_screen():
     css = read_static("css", "projects.css")
     assert ".projects-table td { white-space: nowrap; }" in css
-    assert "@media (max-width: 1399px) { .projects-table td.cell-labeled { white-space: normal;" in css
+    narrow = css.split("@media (max-width: 1399px) {", 1)[1].split("\n}", 1)[0]
+    assert ".projects-table td.cell-labeled { white-space: normal;" in narrow
+    assert ".projects-table td.cell-updated { white-space: normal; }" in narrow
 
 
 def test_the_annotation_types_table_stacks_into_cards_on_a_phone_with_the_column_title_of_each_value():
