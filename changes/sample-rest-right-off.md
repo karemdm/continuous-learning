@@ -1,0 +1,1 @@
+- Label: in the sample of Accept the likely, Mark the others as right turns off once every card is marked.

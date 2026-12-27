@@ -213,6 +213,7 @@ function mark(s, place, right, card) {
     button.setAttribute("aria-pressed", String((button.dataset.right === "true") === right));
   }
   card.dataset.mark = right ? "right" : "wrong";
+  s.rest.disabled = s.marks.size === s.cards.length;  // nothing left to mark right at once
   paintWeight(s);
   window.clearTimeout(s.boundTimer);
   s.boundTimer = window.setTimeout(() => paintVerdict(s), 120);
@@ -293,11 +294,11 @@ async function drawSample(s) {
     s.cards = drawn.map((item, place) => cardOf(s, item, place));
     const grid = el("ul", { class: "batch-grid" }, ...s.cards);
     grid.addEventListener("keydown", (event) => onSampleKey(s, event));
-    const rest = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.boxbatch.rest_right"), onclick: () => markRest(s) });
+    s.rest = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.boxbatch.rest_right"), onclick: () => markRest(s) });
     s.sampleHost.replaceChildren(
       el("p", { class: "muted", text: drawn.length === 0 ? t(`${s.own}sample_empty`) : `${t(`${s.own}sample_note`, { count: drawn.length })} ${t("ui.boxbatch.keys")}` }),
       grid,
-      ...(drawn.length === 0 ? [] : [rest]),
+      ...(drawn.length === 0 ? [] : [s.rest]),
     );
     s.cards[0]?.focus();
     await paintVerdict(s);
