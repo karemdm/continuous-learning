@@ -20,8 +20,10 @@ from continuous_learning.labeling.classes.review import (
     ReviewCounts,
     apply_rejections,
     rejected_classes,
+    rejected_none,
     review_counts,
     side_rejections,
+    skip_none,
 )
 from continuous_learning.labeling.classes.store import LabelStore
 from continuous_learning.projects.classes import find
@@ -100,6 +102,7 @@ class ClassSuggestions(LabelStore):
         for the whole batch. The classes a person rejected on an image (and that still exist) are taken out
         of its guess (``review.apply_rejections``): the next class is offered, at most Uncertain. In the
         anomaly type a rejected defect class rejects every defect class there (``review.side_rejections``).
+        With several classes per image a rejected "none of these" is not offered again (``review.skip_none``).
 
         Args:
             project_id: the project id.
@@ -135,6 +138,8 @@ class ClassSuggestions(LabelStore):
                 if current.class_label is not None:
                     continue
                 shown = apply_rejections(guess, _standing_rejections(project, current, annotation_type))
+                if rejected_none(current.rejected_suggestions):
+                    shown = skip_none(shown)
                 changed = replace(
                     current, suggestions=({"id": SUGGESTION_ID, "kind": SUGGESTION_KIND, **shown},)
                 )
