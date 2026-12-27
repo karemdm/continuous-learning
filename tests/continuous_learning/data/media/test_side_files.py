@@ -3,10 +3,8 @@ import json
 import pytest
 
 from continuous_learning.core.errors_projects import DamagedFile, UnsupportedFormatVersion
-from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media import side_files as side_files_module
 from continuous_learning.data.media.side_files import SideFile, SideFormat, read_value, refuse_unreadable
-from continuous_learning.projects.projects import Projects
 
 
 def test_a_missing_or_readable_file_may_be_replaced(tmp_path):
@@ -42,12 +40,6 @@ def _forget(value, gone):
 
 
 FORMAT = SideFormat("items.json", 1, _parse, _dump, dict, dict, _forget)
-
-
-@pytest.fixture
-def projects(tmp_path):
-    with Workspace.open(tmp_path / "ws") as workspace:
-        yield Projects(workspace)
 
 
 def test_a_side_file_is_written_read_back_and_removed_when_empty(projects):

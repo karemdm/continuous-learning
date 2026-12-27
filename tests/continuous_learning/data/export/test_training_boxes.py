@@ -6,10 +6,9 @@ import random
 from pathlib import Path
 
 import pytest
+from tests.continuous_learning.data.export.conftest import files_of
 
 from continuous_learning.core.errors_data import TrainingSetFormat
-from continuous_learning.core.scheduler import Scheduler
-from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.export.split import SplitOptions
 from continuous_learning.data.export.training_boxes import under_part
 from continuous_learning.data.export.training_set import plan_training_set, submit_training_export
@@ -17,29 +16,12 @@ from continuous_learning.data.importing.classification.labeled_names import NEW
 from continuous_learning.data.importing.classification.labeled_plan import ClassChoice
 from continuous_learning.data.importing.detection.box_import import submit_import_boxes
 from continuous_learning.data.importing.detection.box_plan import scan_boxes
-from continuous_learning.data.media.images import Images
-from continuous_learning.labeling.labels import Labels
-from continuous_learning.projects.classes import Classes
-from continuous_learning.projects.projects import Projects
 
 WAIT = 20
 DETECTION = "detection"
 NAMES = ["Crack", "Free"]
 SIZE = (97, 53)
 COUNT = 12
-
-
-@pytest.fixture
-def stack(tmp_path):
-    with Workspace.open(tmp_path / "ws") as workspace:
-        projects = Projects(workspace)
-        images = Images(projects)
-        labels = Labels(projects, images)
-        classes = Classes(projects, labels.count_class)
-        scheduler = Scheduler(workspace)
-        scheduler.start()
-        yield projects, images, labels, classes, scheduler
-        scheduler.shutdown()
 
 
 def boxes_for(number):
@@ -102,12 +84,6 @@ def export(stack, pid, out, annotation_format, seed=5):
     done = scheduler.wait(job.id, WAIT)
     assert done.state == "done", (done.error_code, done.error_params)
     return done.result
-
-
-def files_of(root):
-    return {
-        path.relative_to(root).as_posix(): path.read_bytes() for path in root.rglob("*") if path.is_file()
-    }
 
 
 def close(first, second):

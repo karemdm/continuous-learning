@@ -3,11 +3,9 @@
 import json
 
 import numpy as np
-import pytest
 from PIL import Image
+from tests.continuous_learning.data.conftest import corners
 
-from continuous_learning.core.scheduler import Scheduler
-from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.export.split import TEST, SplitOptions
 from continuous_learning.data.export.training_masks import MASK_OUTPUTS
 from continuous_learning.data.export.training_set import plan_training_set, submit_training_export
@@ -15,33 +13,12 @@ from continuous_learning.data.importing.classification.labeled_names import NEW
 from continuous_learning.data.importing.classification.labeled_plan import ClassChoice
 from continuous_learning.data.importing.segmentation.shape_import import submit_import_shapes
 from continuous_learning.data.importing.segmentation.shape_plan import scan_shapes
-from continuous_learning.data.media.images import Images
-from continuous_learning.labeling.labels import Labels
-from continuous_learning.projects.classes import Classes
-from continuous_learning.projects.projects import Projects
 
 WAIT = 30
 SEGMENTATION = "segmentation"
 WIDTH, HEIGHT = 60, 40
 PLACES = {"A": (2, 2, 18, 18), "B": (32, 12, 52, 34)}
 COUNT = 12
-
-
-@pytest.fixture
-def stack(tmp_path):
-    with Workspace.open(tmp_path / "ws") as workspace:
-        projects = Projects(workspace)
-        images = Images(projects)
-        labels = Labels(projects, images)
-        classes = Classes(projects, labels.count_class)
-        scheduler = Scheduler(workspace)
-        scheduler.start()
-        yield projects, images, labels, classes, scheduler
-        scheduler.shutdown()
-
-
-def corners(x0, y0, x1, y1):
-    return [x0, y0, x1, y0, x1, y1, x0, y1]
 
 
 def kinds(number):

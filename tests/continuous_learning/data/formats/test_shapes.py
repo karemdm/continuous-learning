@@ -13,11 +13,10 @@ import pytest
 from PIL import Image
 from pycocotools import mask as coco_mask
 from pycocotools.coco import COCO
+from tests.continuous_learning.data.conftest import HEIGHT, WIDTH, corners, rect_mask
 
 from continuous_learning.core.errors_data import ExportFormatType
 from continuous_learning.core.errors_projects import DamagedFile
-from continuous_learning.core.scheduler import Scheduler
-from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.export.dataset_export import submit_export
 from continuous_learning.data.export.plan import ExportOptions, plan_export
 from continuous_learning.data.formats import coco as coco_format
@@ -40,18 +39,13 @@ from continuous_learning.data.importing.classification.labeled_names import NEW
 from continuous_learning.data.importing.classification.labeled_plan import ClassChoice
 from continuous_learning.data.importing.segmentation.shape_import import submit_import_shapes
 from continuous_learning.data.importing.segmentation.shape_plan import scan_shapes
-from continuous_learning.data.media.images import Images
-from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.geometry import polygon_to_mask, rasterize
 from continuous_learning.labeling.shapes.mask_files import resolve
 from continuous_learning.labeling.shapes.mask_pixels import decode_png, encode_png, iou, rle_encode
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, polygon_of
-from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.project_models import ProjectClass
-from continuous_learning.projects.projects import Projects
 
 WAIT = 30
-WIDTH, HEIGHT = 60, 40
 SEGMENTATION = "segmentation"
 CLASSES = [
     ProjectClass("c001", "Cell", "#ff0000", SEGMENTATION),
@@ -60,13 +54,6 @@ CLASSES = [
 SQUARE = ((0.1, 0.2), (0.5, 0.2), (0.5, 0.6), (0.1, 0.6))
 HOLE = ((0.2, 0.3), (0.4, 0.3), (0.4, 0.5), (0.2, 0.5))
 
-
-def rect_mask(x0, y0, x1, y1):
-    mask = np.zeros((HEIGHT, WIDTH), dtype=bool)
-    mask[y0:y1, x0:x1] = True
-    return mask
-
-
 SQUARE_PIXELS = rect_mask(6, 8, 30, 24) & ~rect_mask(12, 12, 24, 20)  # SQUARE without HOLE
 
 
@@ -74,10 +61,6 @@ def ring_mask():
     mask = rect_mask(44, 4, 58, 36)
     mask[10:30, 48:54] = False
     return mask
-
-
-def corners(x0, y0, x1, y1):
-    return [x0, y0, x1, y0, x1, y1, x0, y1]
 
 
 def decoded(rle):
@@ -239,20 +222,6 @@ def test_yolo_writes_a_short_outline_of_a_mask_unless_exact(tmp_path):
 
 
 # ---------- the job, and the round trip through the import ----------
-
-
-@pytest.fixture
-def stack(tmp_path):
-    with Workspace.open(tmp_path / "ws") as workspace:
-        projects = Projects(workspace)
-        images = Images(projects)
-        labels = Labels(projects, images)
-        images.add_removal_listener(labels.discard)
-        classes = Classes(projects, labels.count_class)
-        scheduler = Scheduler(workspace)
-        scheduler.start()
-        yield projects, images, labels, classes, scheduler
-        scheduler.shutdown()
 
 
 @pytest.fixture

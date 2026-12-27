@@ -7,6 +7,7 @@ import json
 import numpy as np
 import pytest
 from PIL import Image
+from tests.continuous_learning.data.export.conftest import files_of
 
 from continuous_learning.core.errors_data import (
     ExportFolderNotEmpty,
@@ -14,8 +15,6 @@ from continuous_learning.core.errors_data import (
     NothingToExport,
     TrainingSetFormat,
 )
-from continuous_learning.core.scheduler import Scheduler
-from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.export.split import TEST, SplitOptions
 from continuous_learning.data.export.training_manifest import part_of
 from continuous_learning.data.export.training_set import (
@@ -31,26 +30,9 @@ from continuous_learning.data.importing.classification.labeled_names import NEW
 from continuous_learning.data.importing.classification.labeled_plan import ClassChoice
 from continuous_learning.data.importing.reference_split import TEACH_SOME
 from continuous_learning.data.media.image_collect import check_folder
-from continuous_learning.data.media.images import Images
-from continuous_learning.labeling.labels import Labels
-from continuous_learning.projects.classes import Classes
-from continuous_learning.projects.projects import Projects
 
 WAIT = 20
 CLASSIFICATION = "classification"
-
-
-@pytest.fixture
-def stack(tmp_path):
-    with Workspace.open(tmp_path / "ws") as workspace:
-        projects = Projects(workspace)
-        images = Images(projects)
-        labels = Labels(projects, images)
-        classes = Classes(projects, labels.count_class)
-        scheduler = Scheduler(workspace)
-        scheduler.start()
-        yield projects, images, labels, classes, scheduler
-        scheduler.shutdown()
 
 
 def import_folders(stack, root, name="Tiles", per_class=None):
@@ -73,12 +55,6 @@ def export(stack, pid, out, options):
     done = scheduler.wait(job.id, WAIT)
     assert done.state == "done", (done.error_code, done.error_params)
     return done.result
-
-
-def files_of(root):
-    return {
-        path.relative_to(root).as_posix(): path.read_bytes() for path in root.rglob("*") if path.is_file()
-    }
 
 
 def test_each_part_is_a_folder_of_class_folders_with_a_manifest(stack, tmp_path, dataset):

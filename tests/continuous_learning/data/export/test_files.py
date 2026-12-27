@@ -15,15 +15,8 @@ from continuous_learning.core.errors_data import (
     FolderNotAbsolute,
     FolderNotFound,
 )
-from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.export.files import _copy_file, check_export_folder
 from continuous_learning.data.export.upright import ORIENTATION_TAG
-
-
-@pytest.fixture
-def workspace(tmp_path):
-    with Workspace.open(tmp_path / "ws") as opened:
-        yield opened
 
 
 def test_the_export_folder_must_be_new_or_empty_and_outside_the_workspace(tmp_path, workspace):
