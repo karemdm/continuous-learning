@@ -121,4 +121,7 @@ def test_each_type_counts_out_of_its_own_images_kept_to_measure():
         return host.querySelectorAll("tbody tr").map((row) => [row.querySelectorAll("td")[1].textContent, bar(row)]);
         """,
     )
-    assert shown == [["ui.projects.labeled_cell", "30"], ["ui.projects.labeled_cell", "36"]]  # Detection: 0 of 36, not 0 of 30
+    assert shown == [
+        ["ui.projects.labeled_cell", "30"],
+        ["ui.projects.labeled_cell", "36"],
+    ]  # Detection: 0 of 36, not 0 of 30

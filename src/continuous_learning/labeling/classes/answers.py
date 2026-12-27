@@ -153,10 +153,10 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
     ) -> LabelRecord:
         """Take back the last review write of an image: it is pending review again.
 
-        An accepted or corrected label is removed (it goes to the history, as any replaced class), and so is an
-        accepted "none of these"; a rejected suggestion comes back. For boxes, the box an answer added goes and
-        its suggestion comes back. The reference of an image that left the measure stays seen (the measure
-        cannot be given back).
+        An accepted or corrected label is removed (it goes to the history, as any replaced class), and so is
+        an accepted "none of these"; a rejected suggestion comes back. For boxes, the box an answer added goes
+        and its suggestion comes back. The reference of an image that left the measure stays seen (the
+        measure cannot be given back).
 
         Args:
             project_id: the project id.
