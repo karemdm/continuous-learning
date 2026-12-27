@@ -36,8 +36,12 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     add_type_option(listing)
     listing.add_argument("--state", choices=STATES, default="open", help="which notes (default: open)")
-    listing.add_argument("--task", type=int, default=None, help="only the images of this task (its id)")
-    listing.add_argument("--job", type=int, default=None, help="with --task, only the images of this job")
+    listing.add_argument(
+        "--task", type=int, default=None, metavar="N", help="only the images of this task (its id)"
+    )
+    listing.add_argument(
+        "--job", type=int, default=None, metavar="N", help="with --task, only the images of this job"
+    )
 
 
 def list_notes(transport: Transport, args: argparse.Namespace) -> object:

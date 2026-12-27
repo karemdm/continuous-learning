@@ -325,6 +325,17 @@ def test_every_command_has_a_description_in_its_help():
     assert not missing, f"commands with no description in --help: {missing}"
 
 
+def test_every_option_value_has_a_short_name_in_its_help():
+    long_names = [
+        f"{name} {action.option_strings[-1]}"
+        for name, sub in leaf_parsers(build_parser())
+        for action in sub._actions
+        if action.option_strings and action.nargs != 0 and action.metavar is None and action.choices is None
+        if "_" in action.dest or action.dest != action.option_strings[-1].lstrip("-")
+    ]
+    assert not long_names, f"options shown as TASK_NAME or TYPES instead of NAME or TYPE: {long_names}"
+
+
 def test_bench_measures_with_the_fake_backbone(tmp_path, monkeypatch, capsys, fake_components):
     monkeypatch.setenv("CONTINUOUS_LEARNING_HOME", str(tmp_path / "ws"))
     monkeypatch.delenv("CONTINUOUS_LEARNING_ML_PYTHON", raising=False)
