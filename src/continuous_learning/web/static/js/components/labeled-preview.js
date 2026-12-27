@@ -347,6 +347,34 @@ function paintSettings(s) {
 }
 
 /**
+ * Say what a folder holds: its images (and masks) by folder name, then the files with no class at the level and the
+ * other files, each only when there are some.
+ * @param {Object} data - the preview of the folder.
+ * @returns {string} the line.
+ */
+function folderFacts(data) {
+  const key = data.total_masks > 0 ? "ui.labeled.facts.folder" : "ui.labeled.facts.plain";
+  const parts = [t(key, { count: data.groups.length, images: data.total_images, masks: data.total_masks })];
+  if (data.unclassified > 0) {
+    parts.push(t("ui.labeled.facts.unclassified", { count: data.unclassified }));
+  }
+  if (data.ignored > 0) {
+    parts.push(t("ui.labeled.facts.ignored", { count: data.ignored }));
+  }
+  return parts.join(" ");
+}
+
+/**
+ * Say what a CSV holds: the rows read and their images by class, then the rows without a class when there are some.
+ * @param {Object} data - the preview of the CSV.
+ * @returns {string} the line.
+ */
+function csvFacts(data) {
+  const line = t("ui.labeled.facts.csv", { count: data.groups.length, images: data.total_images, rows: data.rows });
+  return data.unclassified > 0 ? `${line} ${t("ui.labeled.facts.csv_unclassified", { count: data.unclassified })}` : line;
+}
+
+/**
  * Draw the numbers, the prefix note, the missing files and the table.
  * @param {Object} s - the state of the dialog (`createPreviewState`).
  * @param {boolean} [keepSettings=false] - do not rebuild the controls of a folder (the one that changed keeps its focus).
@@ -360,10 +388,7 @@ function paint(s, keepSettings = false) {
   if (!keepSettings || state.kind === "csv") {
     paintSettings(s);
   }
-  const folderFacts = data.total_masks > 0 ? "ui.labeled.facts.folder" : "ui.labeled.facts.plain";
-  s.facts.textContent = state.kind === "folder"
-    ? t(folderFacts, { count: data.groups.length, images: formatNumber(data.total_images), masks: formatNumber(data.total_masks), unclassified: formatNumber(data.unclassified), ignored: formatNumber(data.ignored) })
-    : t("ui.labeled.facts.csv", { count: data.groups.length, images: formatNumber(data.total_images), rows: formatNumber(data.rows), unclassified: formatNumber(data.unclassified) });
+  s.facts.textContent = state.kind === "folder" ? folderFacts(data) : csvFacts(data);
   if (data.kept_to_measure > 0) {
     s.facts.textContent += ` ${t("ui.labeled.kept_to_measure", { count: data.kept_to_measure })}`;
   }

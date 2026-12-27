@@ -183,15 +183,38 @@ function paintNotes(s) {
 }
 
 /**
+ * Say what a source of boxes holds: the images found and their boxes by class name, then the images with no box
+ * when there are some.
+ * @param {Object} data - the preview.
+ * @returns {string} the line.
+ */
+function boxFacts(data) {
+  const line = t("ui.boximport.facts", { count: data.groups.length, images: data.images, boxes: data.boxes });
+  return data.without_boxes > 0 ? `${line} ${t("ui.boximport.facts_without", { count: data.without_boxes })}` : line;
+}
+
+/**
+ * Say what a source of shapes holds: the images found and their masks and polygons (those there are) by class name,
+ * then the images with no shape when there are some.
+ * @param {Object} data - the preview.
+ * @returns {string} the line.
+ */
+function shapeFacts(data) {
+  const masks = t("ui.shapeimport.count_masks", { count: data.masks });
+  const polygons = t("ui.shapeimport.count_polygons", { count: data.polygons });
+  const both = t("ui.shapeimport.count_both", { masks, polygons });
+  const shapes = data.masks > 0 && data.polygons > 0 ? both : data.masks > 0 ? masks : polygons;
+  const line = t("ui.shapeimport.facts", { count: data.groups.length, images: data.images, shapes });
+  return data.without_shapes > 0 ? `${line} ${t("ui.shapeimport.facts_without", { count: data.without_shapes })}` : line;
+}
+
+/**
  * Draw the numbers, the notes, the prefix note, the missing images and the table.
  * @param {Object} s - the state of the dialog (`createPreviewState`).
  */
 function paint(s) {
   const data = s.current;
-  s.facts.textContent =
-    s.kind === "shapes"
-      ? t("ui.shapeimport.facts", { images: formatNumber(data.images), withShapes: formatNumber(data.with_shapes), withoutShapes: formatNumber(data.without_shapes), masks: t("ui.shapeimport.count_masks", { count: data.masks }), polygons: t("ui.shapeimport.count_polygons", { count: data.polygons }), count: data.groups.length })
-      : t("ui.boximport.facts", { images: formatNumber(data.images), withBoxes: formatNumber(data.with_boxes), withoutBoxes: formatNumber(data.without_boxes), boxes: formatNumber(data.boxes), count: data.groups.length });
+  s.facts.textContent = s.kind === "shapes" ? shapeFacts(data) : boxFacts(data);
   paintNotes(s);
   if (s.polygonsField) {
     s.polygonsField.hidden = !(data.polygons > 0);  // the option is only for a folder that has polygons
