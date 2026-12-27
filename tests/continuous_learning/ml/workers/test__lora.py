@@ -5,7 +5,6 @@ from tests.continuous_learning.ml.workers.conftest import load_worker
 
 torch = pytest.importorskip("torch")
 
-
 lora = load_worker("_lora")
 
 

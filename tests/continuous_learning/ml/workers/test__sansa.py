@@ -11,7 +11,6 @@ torch = pytest.importorskip("torch")
 pytest.importorskip("sam2")
 pytestmark = pytest.mark.ml
 
-
 sansa = load_worker("_sansa")
 
 

@@ -16,7 +16,6 @@ from continuous_learning.ml.workers._protocol import Session
 FAKE = {"test": {"fake": True}}
 FAST = {"points_per_side": 8}
 
-
 worker = load_worker("det_matching")
 
 

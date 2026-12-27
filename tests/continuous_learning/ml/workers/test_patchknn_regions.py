@@ -21,7 +21,6 @@ pytestmark = pytest.mark.ml
 TEST = {"test": {"random_weights": True}}
 SMALL = {"resolution": 56}
 
-
 worker = load_worker("patchknn_regions")
 
 

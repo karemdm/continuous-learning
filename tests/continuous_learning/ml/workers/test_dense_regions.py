@@ -24,7 +24,6 @@ TEST = {"test": {"random_weights": True}}
 SMALL = {"resolution": 56}
 OLD = 1_000_000_000  # a modification time no file written by the test has
 
-
 worker = load_worker("dense_regions")
 
 

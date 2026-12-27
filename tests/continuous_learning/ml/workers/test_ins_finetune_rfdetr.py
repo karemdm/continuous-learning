@@ -20,7 +20,6 @@ FAKE = {"test": {"fake": True}}
 FAST = {"epochs": 3, "batch_size": 2, "patience": 0}
 WIDTH, HEIGHT = 32, 24
 
-
 worker = load_worker("ins_finetune_rfdetr")
 
 

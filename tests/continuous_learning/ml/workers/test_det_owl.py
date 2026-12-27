@@ -20,7 +20,6 @@ RED = (250, 40, 40)
 BLUE = (40, 40, 250)
 WEIGHTS_ENV = "CL_OWLV2_WEIGHTS"  # the pinned model.safetensors of owlv2:base, for the test with real weights
 
-
 worker = load_worker("det_owl")
 
 

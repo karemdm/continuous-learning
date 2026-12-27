@@ -21,7 +21,6 @@ WORKERS = Path(RUN_SCRIPT).parent
 FAKE = {"test": {"fake": True}}
 FAST = {"epochs": 3, "batch_size": 2, "patience": 0}
 
-
 worker = load_worker("det_finetune")
 
 

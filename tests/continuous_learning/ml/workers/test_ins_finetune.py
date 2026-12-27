@@ -21,7 +21,6 @@ FAST = {"epochs": 3, "batch_size": 2, "patience": 0}
 CLASSES = ["c001", "c002"]
 SIZE = (48, 32)
 
-
 worker = load_worker("ins_finetune")
 
 

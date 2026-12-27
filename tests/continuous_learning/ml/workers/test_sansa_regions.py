@@ -26,7 +26,6 @@ WORKERS = Path(RUN_SCRIPT).parent
 FAKE = {"test": {"fake_network": True}}
 TINY = {"test": {"random_weights": True}}
 
-
 worker = load_worker("sansa_regions")
 
 

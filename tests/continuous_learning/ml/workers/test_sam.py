@@ -19,7 +19,6 @@ from continuous_learning.ml.segmentation.sam_cache import SamCache
 
 FAKE = {"fake": True}
 
-
 sam = load_worker("sam")
 
 

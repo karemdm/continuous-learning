@@ -22,7 +22,6 @@ pytestmark = pytest.mark.ml
 TEST = {"test": {"random_weights": True}}
 SMALL = {"resolution": 64}
 
-
 worker = load_worker("insid3_regions")
 
 
