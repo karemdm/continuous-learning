@@ -124,7 +124,7 @@ function colourOf(name) {
  * @returns {HTMLElement} the tile.
  */
 function tile(label, estimate, note, main) {
-  return el("li", { class: `metric box-tile${main ? " box-tile-main" : ""}` }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-value", text: formatDecimal(estimate.value) }), el("span", { class: "metric-range", text: boxRange(estimate) }), el("span", { class: "metric-note muted", text: note }));
+  return el("li", { class: `metric box-tile${main ? " box-tile-main" : ""}` }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-value", text: formatDecimal(estimate.value) }), el("span", { class: "metric-range", text: t("ui.models.measure.interval", { low: formatDecimal(estimate.low), high: formatDecimal(estimate.high) }) }), el("span", { class: "metric-note muted", text: note }));
 }
 
 /**

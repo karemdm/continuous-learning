@@ -80,10 +80,11 @@ def test_the_table_per_class_of_a_segmentation_version_has_no_words_of_boxes():
         SETUP
         + """
         const drawn = mod.drawMaskMeasure({ number: 2, measure: MEASURE }, CLASSES, { base: "/api/b", dataHref: "#/data", reference: 10 });
-        return drawn.querySelectorAll("caption").map((caption) => caption.textContent);
+        const ranges = drawn.querySelectorAll(".box-tile .metric-range").map((range) => range.textContent);
+        return [drawn.querySelectorAll("caption").map((caption) => caption.textContent), [...new Set(ranges)]];
         """,
     )
-    assert captions == ["ui.evaluate.mask.classes_caption_masks"]
+    assert captions == [["ui.evaluate.mask.classes_caption_masks"], ["ui.models.measure.interval"]]
 
 
 @needs_node

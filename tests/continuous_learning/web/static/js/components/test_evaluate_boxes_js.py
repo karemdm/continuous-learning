@@ -66,6 +66,7 @@ def test_evaluate_and_compare_use_one_metric_face_and_see_errors_opens_the_error
         return {
           faces: [faces(drawn), faces(verdict)], mono: verdict.querySelectorAll(".mono").length,
           see: see.map((button) => button.textContent), opened, plain: plain.querySelectorAll("tbody button").length,
+          ranges: [...new Set(drawn.querySelectorAll(".box-tile .metric-range").map((range) => range.textContent))],
           entry: drawn.querySelectorAll(".errors-entry").length, gloss: drawn.textContent.includes("ui.evaluate.box.gloss"), image: verdict.querySelectorAll("[role=img]").length > 0,
           note: verdict.querySelectorAll(".chip.chip-note").length > 0, warn: verdict.querySelectorAll(".chip-warn").length,
         };
@@ -74,6 +75,7 @@ def test_evaluate_and_compare_use_one_metric_face_and_see_errors_opens_the_error
     assert shown["faces"] == [["metric-value"], ["metric-value"]] and shown["mono"] == 0
     assert shown["see"] == ["ui.evaluate.errors.see"] and shown["opened"] == ["c1"] and shown["plain"] == 0
     assert shown["entry"] == 0 and shown["gloss"] is True
+    assert shown["ranges"] == ["ui.models.measure.interval"]  # the value once, then its interval
     assert shown["image"] is True and shown["note"] is True and shown["warn"] == 0
 
 
