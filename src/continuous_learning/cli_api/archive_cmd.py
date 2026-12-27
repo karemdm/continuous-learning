@@ -14,6 +14,24 @@ from continuous_learning.cli_api.runner import (
 from continuous_learning.cli_api.transport import Transport
 
 
+def folder_argument(text: str) -> Path:
+    """Read the folder of an export, refusing a ``.zip`` name since the archive is named after the project.
+
+    Args:
+        text: the argument as typed.
+
+    Returns:
+        The folder.
+
+    Raises:
+        argparse.ArgumentTypeError: if it names a ``.zip`` that is not a folder.
+    """
+    folder = Path(text)
+    if folder.suffix.lower() == ".zip" and not folder.is_dir():
+        raise argparse.ArgumentTypeError(f"'{text}' is a file name; give the folder that will hold the .zip")
+    return folder
+
+
 def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     """Add ``archive`` with its ``export`` and ``import`` actions.
 
@@ -30,10 +48,16 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "export",
         parents=project_options(True),
         help="write a project, with its labels and versions, to one .zip",
-        description="Write a project into one .zip in a folder that exists, outside the data folder, under a"
-        " free name made from the project name. Nothing is overwritten.",
+        description="Write a project into one .zip in a folder that exists (the current one by default),"
+        " outside the data folder, under a free name made from the project name. Nothing is overwritten.",
     )
-    export.add_argument("folder", type=Path, help="the folder that holds the .zip")
+    export.add_argument(
+        "folder",
+        nargs="?",
+        type=folder_argument,
+        default=Path(),
+        help="the folder that holds the .zip (default: the current folder)",
+    )
     export.add_argument("--images", action="store_true", help="also add the original images and masks")
     export.add_argument(
         "--weights",
