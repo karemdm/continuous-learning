@@ -42,7 +42,7 @@ const MEMORY_FIELDS = ["head", "no_orientation", "symmetries"];
 
 /** The texts of the side column for each unit of the examples: a title, the empty sentence, the count and the button. */
 const EXAMPLE_WORDS = { title: "ui.models.train.examples", none: "ui.models.train.no_examples", count: "ui.models.train.example_count", start: "ui.models.train.start" };
-const BOX_WORDS = { title: "ui.models.train.boxes", none: "ui.models.train.no_boxes", none_open: "ui.models.train.no_boxes_complete", count: "ui.models.train.box_count", start: "ui.models.train.start_boxes" };
+const BOX_WORDS = { title: "ui.models.train.boxes", none: "ui.models.train.no_boxes", none_open: "ui.models.train.no_boxes_complete", count: "ui.models.train.box_count", trained: "ui.models.train.box_trained", start: "ui.models.train.start_boxes" };
 const OBJECT_WORDS = { title: "ui.models.train.objects", none: "ui.models.train.no_objects", none_open: "ui.models.train.no_objects_complete", count: "ui.models.train.object_count", start: "ui.models.train.start_objects" };
 
 /**
@@ -364,7 +364,10 @@ function paint(s) {
   const total = boxes ? perClass : state.support;  // an image of a multi-label set counts once, not once per class
   const words = shapes ? OBJECT_WORDS : boxes ? BOX_WORDS : EXAMPLE_WORDS;
   paintExamples(s, state, words, boxes, total);
-  s.brief.text.textContent = briefText({ family, variant: s.picker.choice().variant, families: s.ctx.families, examples: t(words.count, { count: total, shown: formatNumber(total), images: formatNumber(state.support) }), recommended: (family?.recommended_for ?? []).includes(deviceKind(s.device, s.auto)) });
+  const trained = paintMinimum(s, state.unit === BOXES_UNIT ? family : null, state.per_class, total);  // masks name no minimum here
+  // the brief names what the run learns from, as the button does: without the boxes of the classes left out
+  const examples = trained < total ? t(words.trained, { count: trained, shown: formatNumber(trained) }) : t(words.count, { count: total, shown: formatNumber(total), images: formatNumber(state.support) });
+  s.brief.text.textContent = briefText({ family, variant: s.picker.choice().variant, families: s.ctx.families, examples, recommended: (family?.recommended_for ?? []).includes(deviceKind(s.device, s.auto)) });
   s.brief.text.title = briefHelp({ family, variant: s.picker.choice().variant, families: s.ctx.families });
   const chosen = boxes ? null : latestChoice(s.ctx.info().models);
   s.likely.show(chosen?.model ?? null, chosen?.choice);
@@ -389,7 +392,6 @@ function paint(s) {
   learn.button.hidden = fine(s);
   start.disabled = blocked || total === 0;  // nothing to learn from: no weights question, the card says why
   start.title = total === 0 ? noExamples(s, words) : "";
-  const trained = paintMinimum(s, state.unit === BOXES_UNIT ? family : null, state.per_class, total);  // masks name no minimum here
   start.querySelector("span").textContent = startText(s, family, words, trained);
   drawPace(s, boxes ? state.support : total);
   s.boxAuto?.update(boxes && fine(s) ? state.auto ?? null : null);

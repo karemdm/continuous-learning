@@ -3310,6 +3310,8 @@
   "ui.models.licence.text.penalty_images": "imagens de penalidade:",
   "ui.models.train.box_count.one": "{shown} caixa em {images} {images:imagem|imagens}",
   "ui.models.train.box_count.other": "{shown} caixas em {images} {images:imagem|imagens}",
+  "ui.models.train.box_trained.one": "{shown} caixa das classes que treina",
+  "ui.models.train.box_trained.other": "{shown} caixas das classes que treina",
   "ui.models.train.again_images.one": "{count} imagem rotulada desde a m{model}.",
   "ui.models.train.again_images.other": "{count} imagens rotuladas desde a m{model}.",
   "ui.models.train.start_boxes.one": "Aprender com {shown} caixa",
