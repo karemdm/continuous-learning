@@ -89,18 +89,19 @@ def answered_suggestion(current: LabelRecord, class_ids: Sequence[str]) -> tuple
 
     A set chosen over a suggestion the person could see (the image has no label yet, and the suggestion is
     neither "Don't know" nor hidden for the measure) answers it: ``confirmed`` when it is the suggested set,
-    ``corrected`` otherwise, with the suggestion as origin, as an answer through the review gives.
+    ``corrected`` otherwise, with the suggestion as origin, as an answer through the review gives. "None of
+    these" is the empty set: it confirms a suggested "none of these" and corrects a suggested set.
 
     Args:
         current: the label before the change.
-        class_ids: the classes the person chose, each once ("none of these" has none and answers nothing).
+        class_ids: the classes the person chose, each once (none for "none of these").
 
     Returns:
         ``(source, origin)``: ``(human, None)`` when the set answers no suggestion.
     """
     guess = current.suggestions[0] if current.suggestions else None
     unlabeled = not current.image_classes and not current.complete
-    if not class_ids or not unlabeled or guess is None or current.reference_hidden():
+    if not unlabeled or guess is None or current.reference_hidden():
         return HUMAN, None
     suggested = str(guess.get("class") or "")
     if guess.get("level") == DONT_KNOW or not suggested:
@@ -195,7 +196,8 @@ class ClassEdits(LabelStore):
         """Set every class of an image in a project with several classes per image.
 
         No class means "none of these": the image is labelled (``complete``) with none of the classes. A set
-        chosen over the suggestion of an image with no label answers it (see ``answered_suggestion``).
+        chosen over the suggestion of an image with no label answers it (see ``answered_suggestion``); a
+        "none of these" keeps that provenance in ``none_answer``.
 
         Args:
             project_id: the project id.
@@ -233,11 +235,13 @@ class ClassEdits(LabelStore):
             if before == chosen and current.complete == (not chosen):
                 return current  # the same set: no change, no write
             stamp = utc_now()
+            source, origin = answered_suggestion(current, chosen)
             changed = replace(
                 current,
                 rev=current.rev + 1,
                 image_classes=chosen_classes(current, chosen, stamp),
                 complete=not chosen,
+                none_answer=None if chosen or origin is None else {"source": source, "from": origin},
                 updated=stamp_of(HUMAN, stamp, how),
                 reference=self._after_label(current.reference, None, stamp),
                 history=with_removed(current, chosen, HUMAN, how, stamp),

@@ -1,8 +1,9 @@
 """The review of each round: how many suggestions a person accepted as they were.
 
 A round is one learning (the number of the version that wrote the suggestions). Every label a person made
-from a suggestion one by one keeps where it came from (``model``), so for each round the labels are either
-*accepted* (``confirmed``: the class was kept) or *corrected* (another class was chosen). The fraction
+from a suggestion one by one keeps where it came from (``model``; "none of these" too, with several classes
+per image), so for each round the labels are either *accepted* (``confirmed``: the class was kept) or
+*corrected* (another class was chosen). The fraction
 accepted without edit is ``accepted / (accepted + corrected)``. A batch accept (``accepted_batch``) and a
 rejection are not one-by-one answers and are not counted. The numbers are counts, never a score of the
 model, and they never decide anything.

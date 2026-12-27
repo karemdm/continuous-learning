@@ -29,6 +29,8 @@ polygons or masks needs no migration::
   each with who replaced it and when (``{"class", "source", "at", "via"?, "replaced_at", "replaced_by",
   "replaced_via"?}``), so a changed label can always be traced. It keeps the last ``HISTORY_MAX`` items. The
   released versions read only the keys they know, so a format 1 file with a history stays readable by them.
+- ``none_answer`` (several classes per image, only while the image is "none of these" and that answered a
+  suggestion): ``{"source", "from"}``, the provenance a class keeps, so the review of a round counts it.
 - ``state``: ``labeled`` when there is a class or an object, else ``unlabeled``. A cleared label keeps its
   file (and its ``rev``), so a ``rev`` is never reused.
 

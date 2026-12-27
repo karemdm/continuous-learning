@@ -201,6 +201,7 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
                     complete=False,
                     updated=updated,
                     history=with_removed(current, (), HUMAN, UNDO, stamp),
+                    none_answer=None,
                 )
             elif via == REJECT and current.rejected_suggestions:
                 back = dict(current.rejected_suggestions[-1])
@@ -324,7 +325,7 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
         Returns:
             The label with the class, its provenance and ``from``; an accepted suggestion of a project with
             several classes per image gives every class of its set (``classes``), each with the same ``from``,
-            and an empty set is "none of these" (``complete``, no class).
+            and an empty set is "none of these" (``complete``, no class, the provenance in ``none_answer``).
 
         Raises:
             NoSuggestion: if the suggestion is "Don't know" (no class to accept or correct).
@@ -364,6 +365,7 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
             complete=not chosen,
             updated=stamp_of(source, stamp, op.action),
             reference=self._after_label(current.reference, via, stamp),
+            none_answer=None if chosen else {"source": source, "from": origin},
         )
 
 

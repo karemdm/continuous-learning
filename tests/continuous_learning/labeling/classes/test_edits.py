@@ -41,7 +41,7 @@ def test_several_classes_are_set_as_a_set_and_none_of_them_is_a_label(labels, se
     assert kept.image_classes[0] == record.image_classes[1]  # a class it keeps keeps its provenance
     assert [item["class"] for item in kept.history] == ["c001"]
     none = labels.set_classes(several, first, [], 2)
-    assert (none.image_classes, none.complete, none.state) == ((), True, "labeled")
+    assert (none.image_classes, none.complete, none.state, none.none_answer) == ((), True, "labeled", None)
     assert labels.summary(several).labeled == 1
     cleared = labels.clear(several, first, 3)
     assert (cleared.complete, cleared.state) == (False, "unlabeled")
@@ -64,6 +64,23 @@ def test_a_set_chosen_over_a_suggestion_answers_it_and_is_counted_in_the_review(
     assert [item.source for item in later.image_classes] == [CORRECTED, CORRECTED]
     found = labels.reviewed_origins(several, "classification")
     assert sorted(source for source, _ in found) == [CONFIRMED, CORRECTED, CORRECTED]
+
+
+def test_none_of_these_chosen_over_a_suggestion_answers_it_and_is_counted_in_the_review(labels, several):
+    first, second = image_id(1), image_id(2)
+    offered = [{"class": "c001", "score": 0.9}]
+    guess = {"class": "c001", "score": 0.9, "level": "likely", "model": 2, "run": "j1", "classes": offered}
+    labels.suggest_many(several, [(first, guess), (second, {**guess, "classes": []})])
+    over_a_set = labels.set_classes(several, first, [], 0)
+    origin = {"model": 2, "run": "j1", "level": "likely", "class": "c001"}
+    assert over_a_set.none_answer == {"source": CORRECTED, "from": origin}
+    over_none = labels.set_classes(several, second, [], 0)
+    assert over_none.none_answer == {"source": CONFIRMED, "from": origin}
+    found = labels.reviewed_origins(several, "classification")
+    assert sorted(found, key=lambda item: item[0]) == [(CONFIRMED, origin), (CORRECTED, origin)]
+    labels.set_classes(several, first, ["c002"], over_a_set.rev)  # a class later: the answer goes
+    assert "none_answer" not in json.loads(labels.path_of(several, first).read_text(encoding="utf-8"))
+    assert labels.reviewed_origins(several, "classification") == [(CONFIRMED, origin)]
 
 
 def test_a_set_chosen_while_the_suggestion_is_hidden_for_the_measure_is_a_persons(labels, several):
