@@ -43,6 +43,8 @@ PROJECT_FILE_NAME = PROJECT_PREFIX + "project.json"
 # A drive or a stream (``:``), a backslash, and a part that ends with a dot or a space: ``.``, ``..`` and a
 # name Windows would write without them (``card.json.`` becomes ``card.json``)
 _UNSAFE_PART = re.compile(r"[:\\]|[. ]$")
+# A Windows device name, with or without an extension, in any case: Windows opens the device, not a file
+_DEVICE_PART = re.compile(r"(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?$", re.IGNORECASE)
 # Largest manifest read, in bytes: about 150 bytes per listed file, room for hundreds of thousands of files,
 # while a tiny archive whose manifest inflates to gigabytes is refused before it is read.
 MANIFEST_MAX = 64 * 1024 * 1024
@@ -89,12 +91,12 @@ def safe_name(name: str) -> bool:
 
     Returns:
         False for an absolute name, an empty part, ``.`` or ``..``, a drive or a backslash, or a part that
-        ends with a dot or a space.
+        ends with a dot or a space, or a Windows device name (``CON``, ``NUL.txt``, ``com1``).
     """
     if not name or name.startswith("/"):
         return False
     parts = name.split("/")
-    return all(part and not _UNSAFE_PART.search(part) for part in parts)
+    return all(part and not _UNSAFE_PART.search(part) and not _DEVICE_PART.match(part) for part in parts)
 
 
 def entry_of(item: object, path: Path) -> ArchiveEntry:
