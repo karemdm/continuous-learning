@@ -62,9 +62,18 @@ class SuggestionOut(BaseModel):
 
 
 class AcceptSet(Strict):
-    """Body of ``POST .../suggestions/{image_id}/undo``: the revision the client saw."""
+    """The revision of the label the client saw."""
 
     rev: int
+
+
+class UndoIn(AcceptSet):
+    """Body of ``POST .../suggestions/{image_id}/undo``: the revision the client saw and the answer to undo.
+
+    ``answer`` counts for a class of the whole image only; without it, the last write of the image is undone.
+    """
+
+    answer: Literal["accept", "correct", "reject"] | None = None
 
 
 class AcceptIn(AcceptSet):

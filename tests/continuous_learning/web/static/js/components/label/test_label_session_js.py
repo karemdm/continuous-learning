@@ -92,15 +92,17 @@ def test_redo_makes_again_what_undo_took_back_until_a_new_change():
         const after = [session.canUndo(), session.canRedo(), session.cached("a").classId];
         await session.answer("b", "correct", "c2", "r1");
         await session.undo();
+        const undoBody = sent.at(-1)[2];
         const answered = await session.redo();
         await session.undo();
         await session.write("a", "c3");
-        return { before, after, redone: [redone.imageId, redone.classId], answered: [answered.review, sent.at(-3)[1], sent.at(-3)[2].ops],
+        return { before, after, undoBody, redone: [redone.imageId, redone.classId], answered: [answered.review, sent.at(-3)[1], sent.at(-3)[2].ops],
           forgot: session.canRedo(), none: await session.redo() };
         """,
     )
     assert shown["before"] == [False, True]
     assert shown["redone"] == ["a", "c1"]
+    assert shown["undoBody"]["answer"] == "correct"  # the answer is named: undone even after later undos
     assert shown["after"] == [True, False, "c1"]
     assert shown["answered"] == [
         True,

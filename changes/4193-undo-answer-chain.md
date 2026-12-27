@@ -1,0 +1,1 @@
+- Ctrl+Z on Label goes back answer by answer on the same image: an answer to a suggestion is taken back even after the later changes of that image were undone.

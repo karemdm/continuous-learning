@@ -47,7 +47,6 @@ from continuous_learning.web.api.labels.own_checks import check_own_label
 from continuous_learning.web.api.labels.suggestion_schemas import (
     AcceptIn,
     AcceptLikelyIn,
-    AcceptSet,
     BoxBoundOut,
     BoxSampleItem,
     BoxSampleOut,
@@ -58,6 +57,7 @@ from continuous_learning.web.api.labels.suggestion_schemas import (
     MaskSampleOut,
     ReviewSet,
     SuggestionOut,
+    UndoIn,
     UndoLikelyIn,
     UndoLikelyOut,
 )
@@ -402,7 +402,7 @@ def review_suggestion(
 
 @router.post(TYPE_PATH + "/suggestions/{image_id}/undo", dependencies=[AfterLabelWrite])
 def undo_review(
-    project_id: str, annotation_type: str, image_id: str, body: AcceptSet, labels: LabelsDep
+    project_id: str, annotation_type: str, image_id: str, body: UndoIn, labels: LabelsDep
 ) -> LabelOut:
     """Take back the last review of an image: the label it made is removed, or the rejected guess comes back.
 
@@ -410,14 +410,18 @@ def undo_review(
         project_id: the project.
         annotation_type: the annotation type.
         image_id: the image.
-        body: the revision the client saw.
+        body: the revision the client saw and, for a class of the whole image, the answer it takes back
+            (without it, the last write of the image must be that review).
         labels: the label store.
 
     Returns:
         The label with its new ``rev`` (the image is pending review again); 409 ``nothing_to_undo`` when the
         last write of the image is not a review, 409 ``label_conflict`` when ``rev`` is old.
     """
-    return label_out(labels.undo_review(project_id, image_id, body.rev, annotation_type=annotation_type))
+    undone = labels.undo_review(
+        project_id, image_id, body.rev, annotation_type=annotation_type, answer=body.answer
+    )
+    return label_out(undone)
 
 
 @router.post(TYPE_PATH + "/suggestions/{image_id}/forget")

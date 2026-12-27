@@ -267,6 +267,38 @@ def test_undo_makes_the_image_pending_again(labels, pid, ids):
         labels.undo_review(pid, ids[0], 0)
 
 
+def test_a_named_answer_is_undone_after_the_later_writes_of_the_image_were_undone(labels, pid, ids):
+    labels.suggest_many(pid, [(ids[0], guess("c002"))])
+    rejected = labels.review(pid, ids[0], 0, [ReviewOp("s1", "reject")])
+    labelled = labels.set_class(pid, ids[0], "c001", rejected.rev)
+    with pytest.raises(NothingToUndo):  # the class given after the reject is still there
+        labels.undo_review(pid, ids[0], labelled.rev, answer="reject")
+    cleared = labels.clear(pid, ids[0], labelled.rev)  # the undo of that class
+    with pytest.raises(NothingToUndo):  # the last write is not the review
+        labels.undo_review(pid, ids[0], cleared.rev)
+    back = labels.undo_review(pid, ids[0], cleared.rev, answer="reject")
+    assert back.rejected_suggestions == () and back.suggestions[0]["class"] == "c002"
+    with pytest.raises(NothingToUndo):  # nothing was accepted
+        labels.undo_review(pid, ids[0], back.rev, answer="accept")
+
+
+def test_a_rejected_class_and_then_an_accepted_set_are_undone_one_after_the_other(projects, classes, labels):
+    pid = projects.create("Scenes", multi_label=True).id
+    for name in ("Sky", "Tree", "Car"):
+        classes.add(pid, name)
+    first = fake_images(projects, pid, 1)[0]
+    sets = [{"class": "c001", "score": 0.9}, {"class": "c002", "score": 0.8}]
+    labels.suggest_many(pid, [(first, {**guess("c001"), "classes": sets})])
+    rejected = labels.review(pid, first, 0, [ReviewOp("s1", "reject", "c002")])
+    accepted = labels.review(pid, first, rejected.rev, [ReviewOp("s1", "accept")])
+    assert [item.class_id for item in accepted.image_classes] == ["c001"]
+    undone = labels.undo_review(pid, first, accepted.rev, answer="accept")
+    assert undone.image_classes == () and undone.suggestions[0]["rejected"] == ["c002"]
+    back = labels.undo_review(pid, first, undone.rev, answer="reject")
+    assert [item["class"] for item in back.suggestions[0]["classes"]] == ["c001", "c002"]
+    assert back.rejected_suggestions == () and back.image_classes == ()
+
+
 LIKELY_BOX = {"class": "c002", "bbox": [0.1, 0.1, 0.5, 0.5], "score": 0.9, "level": "likely"}
 
 UNSURE_BOX = {"class": "c003", "bbox": [0.5, 0.5, 0.4, 0.4], "score": 0.4, "level": "uncertain"}
