@@ -464,6 +464,7 @@
   "ui.project.classes.intro_shapes": "Classes são os tipos de objeto que o modelo aprende a contornar. Cada região que você desenha recebe uma delas; o resto da imagem é fundo.",
   "ui.project.classes.intro_anomaly": "O Normal já vem incluído: o modelo aprende como ele é. Adicione uma classe para cada tipo de defeito que você quer nomear.",
   "ui.project.classes.intro": "Classes são o que o modelo aprende a distinguir. Inclua também uma classe “normal” ou “outra”.",
+  "ui.project.classes.intro_multi": "Classes são o que o modelo aprende a achar numa imagem. Uma imagem pode ter várias delas, ou nenhuma: não é preciso uma classe “normal” ou “outra”.",
   "ui.project.no_description": "Sem descrição.",
   "ui.project.general": "Geral",
   "ui.project.danger.title": "Zona de perigo",
