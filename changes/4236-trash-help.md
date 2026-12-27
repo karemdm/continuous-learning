@@ -1,0 +1,1 @@
+- Internal: the help of the ID of `trash restore` and `trash purge` is written once and names the two columns of `trash list`; the command line section of ARCHITECTURE.md says which type a command uses without `--type`.
