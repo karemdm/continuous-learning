@@ -34,7 +34,8 @@ never enters the support or a head. The next suggestion of that image skips the 
 (``apply_rejections``): the next class of its ``top`` is offered, the margin comes from the next two scores
 and the level is at most Uncertain (a model that was wrong here has not earned Likely here); when every class
 of ``top`` was rejected the image is "Don't know" with no class. The measure never sees the mask: it reads the
-answers of the model, not the suggestions.
+answers of the model, not the suggestions. Rejecting a suggested "none of these" (several classes per image)
+says "this image has a class" and rejects no class (``rejects_none``).
 
 In the anomaly type a rejection is about the side: rejecting a defect class says "not abnormal here", so every
 defect class counts as rejected on that image (``side_rejections``) and the next version suggests Normal, at
@@ -130,12 +131,27 @@ class ReviewCounts:
     check: int = 0
 
 
+def rejects_none(item: dict[str, Any]) -> bool:
+    """Tell whether a rejection is of a suggested "none of these" (an empty set, several classes per image).
+
+    Such a rejection rejects no class: its ``class`` (the most probable one, which the model did not offer)
+    is kept only so that Undo gives the suggestion back.
+
+    Args:
+        item: one of the ``rejected_suggestions`` of a label.
+
+    Returns:
+        True for the rejection of a suggestion of a class of the whole image whose set is empty.
+    """
+    return item.get("kind", "class") == "class" and item.get("classes") == []
+
+
 def rejected_classes(items: Iterable[dict[str, Any]], label_class: str | None = None) -> tuple[str, ...]:
     """Give the classes a person rejected on an image, for the index and the next suggestion.
 
     Args:
         items: the ``rejected_suggestions`` of the label, oldest first (a rejected box is not a class of the
-            image and is left out, and so is a rejection a person forgot).
+            image and is left out, and so are a rejected "none of these" and a rejection a person forgot).
         label_class: the class the image has now; a rejection of it is dropped (the person chose it later).
 
     Returns:
@@ -145,6 +161,8 @@ def rejected_classes(items: Iterable[dict[str, Any]], label_class: str | None = 
     for item in items:
         name = item.get("class")
         if item.get("kind", "class") != "class" or not isinstance(name, str) or name == label_class:
+            continue
+        if rejects_none(item):
             continue
         if item.get("forgotten_at") is not None:  # a person took the rejection back (Info > Forget)
             continue

@@ -1,0 +1,1 @@
+- Several classes per image: rejecting a suggested "None of these" no longer rejects the most probable class; the next learning can still offer it, and Info lists no rejection to forget.

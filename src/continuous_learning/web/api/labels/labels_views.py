@@ -5,7 +5,7 @@ from dataclasses import asdict
 from continuous_learning.labeling.boxes.status import StatusCounts, box_status
 from continuous_learning.labeling.classes.constants import OBJECT_TYPES
 from continuous_learning.labeling.classes.records import ClassLabel, LabelRecord
-from continuous_learning.labeling.classes.review import ReviewCounts
+from continuous_learning.labeling.classes.review import ReviewCounts, rejects_none
 from continuous_learning.labeling.classes.summaries import BulkReport, LabelSummary, ReferenceSummary
 from continuous_learning.ml.measure.measure import FLOOR_PER_CLASS
 from continuous_learning.web.api.labels.labels_schemas import (
@@ -78,6 +78,7 @@ def label_out(record: LabelRecord) -> LabelOut:
             for item in record.rejected_suggestions
             if item.get("kind", "class") in ("class", "box", *SHAPED_KINDS)
             and isinstance(item.get("class"), str)
+            and not rejects_none(item)
         ],
     )
 
