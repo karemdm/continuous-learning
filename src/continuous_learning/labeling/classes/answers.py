@@ -153,9 +153,10 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
     ) -> LabelRecord:
         """Take back the last review write of an image: it is pending review again.
 
-        An accepted or corrected label is removed (it goes to the history, as any replaced class); a rejected
-        suggestion comes back. For boxes, the box an answer added goes and its suggestion comes back. The
-        reference of an image that left the measure stays seen (the measure cannot be given back).
+        An accepted or corrected label is removed (it goes to the history, as any replaced class), and so is an
+        accepted "none of these"; a rejected suggestion comes back. For boxes, the box an answer added goes and
+        its suggestion comes back. The reference of an image that left the measure stays seen (the measure
+        cannot be given back).
 
         Args:
             project_id: the project id.
@@ -190,11 +191,13 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
             item = current.class_label
             stamp = utc_now()
             updated: JsonObject = stamp_of(HUMAN, stamp, UNDO)
-            if via in (ACCEPT, CORRECT) and item is not None and item.origin is not None:
+            accepted_none = via == ACCEPT and current.complete and item is None  # "none of these" accepted
+            if accepted_none or (via in (ACCEPT, CORRECT) and item is not None and item.origin is not None):
                 changed = replace(
                     current,
                     rev=current.rev + 1,
                     image_classes=(),
+                    complete=False,
                     updated=updated,
                     history=with_removed(current, (), HUMAN, UNDO, stamp),
                 )
@@ -318,7 +321,8 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
 
         Returns:
             The label with the class, its provenance and ``from``; an accepted suggestion of a project with
-            several classes per image gives every class of its set (``classes``), each with the same ``from``.
+            several classes per image gives every class of its set (``classes``), each with the same ``from``,
+            and an empty set is "none of these" (``complete``, no class).
 
         Raises:
             NoSuggestion: if the suggestion is "Don't know" (no class to accept or correct).
@@ -346,13 +350,16 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
             find(project, op.class_id, annotation_type)
             class_id, source, via = op.class_id, CORRECTED, None
         chosen = [class_id]
-        if op.action == ACCEPT and annotation_type == CLASSIFICATION and project.multi_label:
-            several = [item.get("class") for item in guess.get("classes", []) if isinstance(item, dict)]
-            chosen = list(dict.fromkeys(str(name) for name in several if name)) or chosen
+        rows = guess.get("classes")  # the suggested set; empty for "none of these"
+        several = annotation_type == CLASSIFICATION and project.multi_label
+        if op.action == ACCEPT and several and isinstance(rows, list):
+            names = (item.get("class") for item in rows if isinstance(item, dict))
+            chosen = list(dict.fromkeys(str(name) for name in names if name))
         return replace(
             current,
             rev=current.rev + 1,
             image_classes=tuple(ClassLabel(name, source, stamp, via, origin) for name in chosen),
+            complete=not chosen,
             updated=stamp_of(source, stamp, op.action),
             reference=self._after_label(current.reference, via, stamp),
         )

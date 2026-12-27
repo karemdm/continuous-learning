@@ -99,6 +99,20 @@ def test_accepting_a_multi_label_suggestion_gives_every_class_of_its_set_and_und
     assert undone.image_classes == () and [item["class"] for item in undone.history] == ["c001", "c002"]
 
 
+def test_accepting_a_suggested_none_of_these_labels_the_image_with_no_class_and_undo_takes_it_back(
+    projects, classes, labels
+):
+    pid = projects.create("Scenes", multi_label=True).id
+    for name in ("Sky", "Tree"):
+        classes.add(pid, name)
+    (first,) = fake_images(projects, pid, 1)
+    labels.suggest_many(pid, [(first, {**guess("c001"), "classes": []})])
+    accepted = labels.review(pid, first, 0, [ReviewOp("s1", "accept")])
+    assert (accepted.image_classes, accepted.complete, accepted.state) == ((), True, "labeled")
+    undone = labels.undo_review(pid, first, accepted.rev)
+    assert (undone.image_classes, undone.complete, undone.state) == ((), False, "unlabeled")
+
+
 def test_rejecting_a_whole_multi_label_suggestion_rejects_each_class_and_undo_gives_it_back(
     projects, classes, labels
 ):

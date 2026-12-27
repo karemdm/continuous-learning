@@ -179,6 +179,27 @@ return { drawn, after };
 
 
 @needs_node
+def test_accepting_a_suggested_none_of_these_labels_the_image_with_no_class():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+s.multi = true;
+s.project = { id: "p1", type: "classification", multi_label: true };
+s.openSuggestion = suggest({ classes: [] });
+s.outcome = { status: "ok", label: { classId: null, classes: [], complete: true, source: null, rev: 3 } };
+mod.accept(s);
+await tick();
+await tick();
+return { label: s.queue.items[0].label, labeled: s.summary.labeled, counts: s.summary.per_class };
+""",
+    )
+
+    assert shown["label"] == {"class_id": None, "classes": [], "source": "human", "rev": 3}
+    assert (shown["labeled"], shown["counts"]) == (1, {})
+
+
+@needs_node
 def test_an_answer_is_sent_before_the_next_image_opens():
     shown = dom_run(
         MODULE,
