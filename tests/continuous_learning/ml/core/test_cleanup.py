@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from tests.continuous_learning.ml.catalog.test_weights import PAYLOAD, catalogue
+from tests.continuous_learning.ml.catalog.conftest import PAYLOAD, catalogue
 from tests.continuous_learning.ml.core.conftest import queue
 
 from continuous_learning.core.errors_projects import CacheBusy, ProjectNotFound

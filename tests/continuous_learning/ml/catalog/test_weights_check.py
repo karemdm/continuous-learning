@@ -3,7 +3,7 @@
 import hashlib
 import os
 
-from tests.continuous_learning.ml.catalog.test_weights import PAYLOAD, catalogue, hub  # noqa: F401
+from tests.continuous_learning.ml.catalog.conftest import PAYLOAD, catalogue
 
 from continuous_learning.ml.catalog.weights import ensure_weights
 from continuous_learning.ml.catalog.weights_check import VERIFIED_FILE, file_sha256, is_intact, read_records
@@ -40,7 +40,7 @@ def test_a_changed_file_is_hashed_again_and_a_missing_one_is_not_intact(tmp_path
     assert read_records(tmp_path) == {}
 
 
-def test_a_damaged_cached_file_of_the_same_size_is_downloaded_again(tmp_path, component_kit, hub):  # noqa: F811
+def test_a_damaged_cached_file_of_the_same_size_is_downloaded_again(tmp_path, component_kit, hub):
     component, variant = catalogue(tmp_path, component_kit)
     root = tmp_path / "ws"
     path = ensure_weights(root, component, variant, True, lambda *_: None, lambda: False, hub)
