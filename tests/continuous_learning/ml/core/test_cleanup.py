@@ -1,12 +1,12 @@
 """Clearing the caches: only what can be rebuilt goes, and nothing while a job runs."""
 
 import json
-from contextlib import nullcontext
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 from tests.continuous_learning.ml.catalog.test_weights import PAYLOAD, catalogue
+from tests.continuous_learning.ml.core.conftest import queue
 
 from continuous_learning.core.errors_projects import CacheBusy, ProjectNotFound
 from continuous_learning.core.scheduler import Scheduler
@@ -34,12 +34,6 @@ IMAGES_NONE = SimpleNamespace(projects=SimpleNamespace(list_projects=lambda: [])
 def unit(count, dim=8):
     vectors = np.random.default_rng(0).standard_normal((count, dim)).astype(np.float32)
     return vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
-
-
-def queue(*states):
-    return SimpleNamespace(
-        list=lambda *_: [SimpleNamespace(kind=kind, state=state) for kind, state in states], hold=nullcontext
-    )
 
 
 def card(project_dir, number, **fields):

@@ -2,6 +2,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from tests.continuous_learning.ml.search.conftest import backbone
 
 from continuous_learning.core.errors_ml import ComponentNotFound
 from continuous_learning.ml.catalog.components import Components
@@ -23,10 +24,6 @@ def world(tmp_path, ids):
         projects=SimpleNamespace(workspace=SimpleNamespace(root=root)),
         active=lambda _project: dict.fromkeys(ids),
     )
-
-
-def backbone(name="pe"):
-    return choose_backbone(Components(), default_towers(), name, None, "cpu")
 
 
 def test_the_cosine_ranks_the_stored_vectors_and_a_projection_is_applied_before_it():

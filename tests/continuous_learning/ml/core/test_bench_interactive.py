@@ -1,6 +1,4 @@
 import json
-import sys
-from pathlib import Path
 
 import pytest
 from PIL import Image
@@ -17,14 +15,8 @@ from continuous_learning.ml.core.bench_interactive import (
     run_interactive_bench,
 )
 from continuous_learning.ml.core.runner import Limits, Outcome
-from continuous_learning.ml.envs.devices import DeviceProbe
 
 FAST = Limits(heartbeat=20.0, cancel_grace=5.0, exit_grace=5.0, poll=0.02)
-
-
-@pytest.fixture
-def devices():
-    return DeviceProbe(Path(sys.executable), [])
 
 
 def sam_catalogue(folder, name="sam21"):

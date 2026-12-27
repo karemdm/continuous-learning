@@ -1,8 +1,8 @@
-import json
 from contextlib import nullcontext
 from types import SimpleNamespace
 
 import pytest
+from tests.continuous_learning.ml.core.conftest import card
 
 from continuous_learning.core.app_settings import AppSettings
 from continuous_learning.ml.catalog.families import Families
@@ -11,12 +11,6 @@ from continuous_learning.ml.core.auto_clear import clear_after_learning
 FAMILIES = Families()
 IDLE = SimpleNamespace(list=lambda *_: [], hold=nullcontext)
 BUSY = SimpleNamespace(list=lambda *_: [SimpleNamespace(kind="ml_embed", state="running")], hold=nullcontext)
-
-
-def card(folder, number, **fields):
-    models = folder / "models" / f"m{number}"
-    models.mkdir(parents=True)
-    (models / "card.json").write_text(json.dumps({"format_version": 1, "number": number, **fields}))
 
 
 @pytest.fixture

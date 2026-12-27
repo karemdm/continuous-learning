@@ -1,7 +1,5 @@
 import json
 import os
-import sys
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -24,14 +22,8 @@ from continuous_learning.ml.core.bench import (
 )
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.detection.choice import DetectChoice
-from continuous_learning.ml.envs.devices import DeviceProbe
 
 FAST = Limits(heartbeat=20.0, cancel_grace=5.0, exit_grace=5.0, poll=0.02)
-
-
-@pytest.fixture
-def devices():
-    return DeviceProbe(Path(sys.executable), [])
 
 
 def test_bench_on_generated_images_measures_and_records(tmp_path, fake_components, devices):
