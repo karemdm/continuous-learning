@@ -569,6 +569,11 @@ export function createLabelSession({ projectId, type = CLASSIFICATION, onSave, o
     },
     canUndo: () => undoStack.length > 0,
     /**
+     * Name the image of the change Undo would take back next.
+     * @returns {string|null} the image id, or null for nothing or a change of several images (a batch, a check).
+     */
+    lastImageId: () => undoStack.at(-1)?.imageId ?? null,
+    /**
      * Make again the last change an undo took back (waits for the writes before it).
      * @returns {Promise<Object|null>} the outcome (see `redoLast`), or null when there is nothing to redo.
      */

@@ -7,7 +7,7 @@ import { errorText } from "../../shell/api.js";
 import { formatList } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { pushRecent } from "../../shell/recent-classes.js";
-import { showToast } from "../../shell/toast.js";
+import { dismissToastGroups, showToast } from "../../shell/toast.js";
 import { ANOMALY } from "../../shell/types.js";
 import { openConflict } from "../conflict-dialog.js";
 import { DONT_KNOW } from "../provenance-chip.js";
@@ -19,6 +19,9 @@ import { applySet, commitSet, setRedrawn, takeSet, toggleClass } from "./label-m
 import { hiddenHeld, isHeld, paintCurrent, showEnd } from "./label-paint.js";
 import { batchUndone, refreshSummary, scheduleSummary, shiftReview } from "./label-review.js";
 import { q } from "./label-state.js";
+
+/** The group of the messages that say what a change did, with Undo: one at a time, closed by any undo. */
+export const ANSWER_TOASTS = "review-answer";
 
 /**
  * Tell whether Enter or A can accept the suggestion on screen: it names a class, and nobody labeled the image.
@@ -158,7 +161,7 @@ export async function rejectClass(s, classId) {
     await loadSuggestion(s, image);
   }
   const name = s.byId.get(classId)?.name ?? classId;
-  showToast(t("ui.review.rejected_one", { name }), { kind: "ok", plain: true, group: "review-answer", actionLabel: t("ui.label.undo"), onAction: () => undo(s), timeout: 6000 });
+  showToast(t("ui.review.rejected_one", { name }), { kind: "ok", plain: true, group: ANSWER_TOASTS, actionLabel: t("ui.label.undo"), onAction: () => undoOf(s, image.id), timeout: 6000 });
   scheduleSummary(s);
 }
 
@@ -188,13 +191,14 @@ function queueLabel(s, label) {
 /**
  * Say what an answer did, with Undo (U or Ctrl+Z).
  * @param {Object} s - the state of the editor.
+ * @param {string} imageId - the image answered.
  * @param {"accept"|"correct"|"reject"} action - the answer.
  * @param {string|null} classId - the class it gave, or null for a reject.
  * @param {boolean} held - true when the image was kept to measure (it left the measure).
  * @param {string[]} [shown] - the classes the suggestion offered (all of them are given by an accept with several
  *   classes per image; the next learning skips them here after a reject).
  */
-function sayAnswered(s, action, classId, held, shown = []) {
+function sayAnswered(s, imageId, action, classId, held, shown = []) {
   const names = shown.filter((id) => s.byId.has(id)).map((id) => s.byId.get(id).name);
   const one = classId ? (s.byId.get(classId)?.name ?? classId) : "";
   const set = names.length > 0 ? formatList(names) : t("ui.label.none_of_these");
@@ -202,7 +206,7 @@ function sayAnswered(s, action, classId, held, shown = []) {
   const refused = names.length > 0 ? t("ui.review.rejected_class", { name: formatList(names) }) : t("ui.review.rejected");
   const said = { accept: t("ui.review.accepted", { name }), correct: t("ui.review.corrected", { name }), reject: refused }[action];
   const text = held && action !== "reject" ? `${said} ${t("ui.review.left_measure")}` : said;
-  showToast(text, { kind: "ok", plain: true, group: "review-answer", actionLabel: t("ui.label.undo"), onAction: () => undo(s), timeout: 6000 });
+  showToast(text, { kind: "ok", plain: true, group: ANSWER_TOASTS, actionLabel: t("ui.label.undo"), onAction: () => undoOf(s, imageId), timeout: 6000 });
 }
 
 /**
@@ -248,7 +252,7 @@ async function answer(s, image, action, classId) {
     if (!removed && (outcome.label.classId !== null || outcome.label.complete)) {
       s.queue.setLabel(image.id, queueLabel(s, outcome.label));
     }
-    sayAnswered(s, action, classId, held, shown);
+    sayAnswered(s, image.id, action, classId, held, shown);
     scheduleSummary(s);
     return;
   }
@@ -342,7 +346,7 @@ async function commit(s, image, classId, moveOn = false, source = "human", how =
       s.queue.setLabel(image.id, { ...item, rev: outcome.label.rev, source: outcome.label.source ?? item.source });
     }
     if (before !== null && classId !== null && outcome.before !== null && outcome.before !== classId) {
-      sayChanged(s, outcome.before, classId);  // a class a person had given was replaced: say it, with Undo
+      sayChanged(s, image.id, outcome.before, classId);  // a class a person had given was replaced: say it, with Undo
     }
     paintCurrent(s);
     if (classId !== null) {
@@ -423,7 +427,7 @@ export function assign(s, item, how = "click") {
     }
     s.session.write(image.id, item.id, "human", how).then((outcome) => {
       if (outcome.status === "ok" && !s.signal.aborted) {
-        sayAnswered(s, "correct", item.id, false);  // the image left the review: Undo as after an answer
+        sayAnswered(s, image.id, "correct", item.id, false);  // the image left the review: Undo as after an answer
       } else if (removed && !s.signal.aborted) {
         s.queue.select(s.queue.restore({ ...image, label: null }, removed.index));
         refreshSummary(s);
@@ -447,11 +451,12 @@ function nameOf(s, classId) {
 /**
  * Say that this screen replaced a class a person had given, with Undo.
  * @param {Object} s - the state of the editor.
+ * @param {string} imageId - the image.
  * @param {string} from - the class it had.
  * @param {string} to - the class it has now.
  */
-function sayChanged(s, from, to) {
-  showToast(t("ui.label.changed", { from: nameOf(s, from), to: nameOf(s, to) }), { kind: "info", actionLabel: t("ui.label.undo"), onAction: () => undo(s), timeout: 6000 });
+function sayChanged(s, imageId, from, to) {
+  showToast(t("ui.label.changed", { from: nameOf(s, from), to: nameOf(s, to) }), { kind: "info", group: ANSWER_TOASTS, actionLabel: t("ui.label.undo"), onAction: () => undoOf(s, imageId), timeout: 6000 });
 }
 
 /**
@@ -508,10 +513,24 @@ export function clearLabel(s) {
 }
 
 /**
- * Undo the last change made on this screen and show the image it touched.
+ * The Undo of the message of a change: takes it back while it is still the last change. A message stays a few
+ * seconds; once its change was undone another way or a newer change came, its Undo leaves the others alone.
+ * @param {Object} s - the state of the editor.
+ * @param {string} imageId - the image the message is about.
+ */
+export function undoOf(s, imageId) {
+  if (s.session.lastImageId() === imageId) {
+    undo(s);
+  }
+}
+
+/**
+ * Undo the last change made on this screen and show the image it touched. The messages of the changes close: what
+ * they offer to take back is no longer the last change.
  * @param {Object} s - the state of the editor.
  */
 export async function undo(s) {
+  dismissToastGroups([ANSWER_TOASTS]);
   const outcome = await s.session.undo();
   if (s.signal.aborted) {
     return;
