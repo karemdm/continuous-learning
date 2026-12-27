@@ -40,6 +40,9 @@ def test_progress_line_shows_state_phase_and_counts():
         ": 3 of 40 batches"
     )
     assert progress_line(job("j1", "queued")) == "Embedding the images: waiting"
+    assert progress_line(job("j1", "running", kind="import_images", total=128, phase="labels")) == (
+        "Importing images: Adding the labels"
+    )
     assert progress_line(job("j1", "running", kind="new_kind")) == "New kind"
 
 
