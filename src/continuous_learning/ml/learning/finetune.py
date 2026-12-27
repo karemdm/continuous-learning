@@ -20,7 +20,8 @@ results. NumPy only here.
    and no *Likely* with too few answers); every other answer is *Uncertain*.
 6. **Version**: ``models/m<N>/`` gets the weights, the answers and the card (family, variant, parameters,
    data fingerprint, split, history per epoch, best epoch, validation metrics, the measure on the reference
-   labels with intervals, timing). Suggestions are not written: a person makes a version current.
+   labels with intervals, timing). In the live loop (no current version) it writes its suggestions on the
+   images nobody labelled, as every family does; with a current version a person makes it current first.
 
 **Predict** (``submit_predict``): only the current version (``ml/versions/versions.py``) runs again on the
 images nobody labelled and writes their suggestions; a cancel keeps what was there.
@@ -255,7 +256,7 @@ def measure_version(run: ClassifyRun) -> None:
 
 
 def write_version(run: ClassifyRun) -> JsonObject:
-    """Write the weights, the answers and the card of the version, and close the run log.
+    """Write the weights, the answers, the card and (in the live loop) the suggestions, and close the run log.
 
     Args:
         run: the state, after the version was measured; it gets ``target`` and ``levels``.
@@ -294,6 +295,10 @@ def write_version(run: ClassifyRun) -> JsonObject:
     )
     card["lineage"] = version_lineage(run.python, [(run.choice.component, run.choice.component_variant)])
     write_card(run.project_dir, run.number, card, list(run.support), check_ids(run.entries), run.entries)
+    if writes_suggestions(run.project_dir, run.annotation_type, run.number):  # the live loop: no current one
+        announce(run.context, SUGGEST)
+        pairs = iter(run.answers.items())
+        run.labels.suggest_many(run.project_id, pairs, annotation_type=run.annotation_type)
     shutil.rmtree(run.folder, ignore_errors=True)
     run.log.write(state="done", finished=utc_now(), model=run.number)
     return train_result(

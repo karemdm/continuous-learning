@@ -135,6 +135,16 @@ def test_two_predictions_asked_at_once_queue_one_job_that_both_follow(train_kit,
     train_kit.scheduler.wait(jobs[0].id, WAIT)
 
 
+def test_a_training_in_the_live_loop_writes_its_suggestions_and_a_pinned_current_keeps_them(train_kit):
+    ids, _ = train_kit.populate(per_class=12, teach=6, references=0)
+    first = train_kit.scheduler.wait(train(train_kit).id, WAIT)
+    guess = train_kit.labels.get(train_kit.pid, ids[-1]).suggestions[0]
+    assert (guess["model"], guess["run"]) == (1, first.id)
+    write_current(train_kit.images.projects.path_of(train_kit.pid), "classification", 1)
+    train_kit.scheduler.wait(train(train_kit, params={"epochs": 2}).id, WAIT)
+    assert train_kit.labels.get(train_kit.pid, ids[-1]).suggestions[0]["model"] == 1
+
+
 def test_only_the_current_version_predicts_and_writes_suggestions(train_kit):
     ids, truth = train_kit.populate(per_class=12, teach=6, references=0)
     train_kit.scheduler.wait(train(train_kit).id, WAIT)
