@@ -114,6 +114,22 @@ def test_a_project_with_no_images_shows_no_labels_card_and_no_labeled_bar_and_th
 
 
 @needs_node
+def test_a_project_with_no_classes_says_so_once_and_has_no_classes_tile_or_count():
+    shown = dom_run(
+        MODULE,
+        SUMMARY
+        + """
+        const none = await mount({ classes: 0 });
+        const some = await mount({ classes: 2 });
+        return { none: [none.metrics.includes("ui.next.stat.classes"), none.all], some: [some.metrics.includes("ui.next.stat.classes"), some.all] };
+        """,
+    )
+    assert shown["none"][0] is False and shown["some"][0] is True
+    assert shown["none"][1].count("ui.project.classes.empty_overview") == 1
+    assert "ui.project.classes.empty_overview" not in shown["some"][1]
+
+
+@needs_node
 def test_a_multi_label_project_says_an_image_can_get_several_classes():
     shown = dom_run(
         MODULE,

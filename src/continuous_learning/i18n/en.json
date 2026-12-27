@@ -280,6 +280,7 @@
   "ui.projects.view.tiles": "Tiles",
   "ui.projects.col.name": "Name",
   "ui.projects.col.type": "Type",
+  "ui.projects.multi_label": "multi-label",
   "ui.projects.col.classes": "Classes",
   "ui.projects.col.images": "Images",
   "ui.projects.col.labeled": "Labeled",

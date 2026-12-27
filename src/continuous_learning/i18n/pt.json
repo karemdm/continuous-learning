@@ -280,6 +280,7 @@
   "ui.projects.view.tiles": "Blocos",
   "ui.projects.col.name": "Nome",
   "ui.projects.col.type": "Tipo",
+  "ui.projects.multi_label": "vários rótulos",
   "ui.projects.col.classes": "Classes",
   "ui.projects.col.images": "Imagens",
   "ui.projects.col.labeled": "Rotuladas",

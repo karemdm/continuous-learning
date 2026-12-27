@@ -12,6 +12,7 @@ import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { labelableImages, labeledShort, labeledSummary } from "../shell/progress.js";
 import { projectHref } from "../shell/routes.js";
+import { CLASSIFICATION } from "../shell/types.js";
 import { classSwatch } from "./class-chip.js";
 import { createMenu } from "./menu.js";
 import { projectCover } from "./project-cover.js";
@@ -136,6 +137,18 @@ function swatches(project) {
 }
 
 /**
+ * Name an annotation type of a project as the list shows it: a classification type whose images may have several
+ * classes says so, as the command line does.
+ * @param {Object} project - the project, with `multi_label`.
+ * @param {Object} type - one of its types, with its `id`.
+ * @returns {string} for example "Classification" or "Classification (multi-label)".
+ */
+function typeName(project, type) {
+  const name = t(`ui.type.${type.id}.chip`);
+  return type.id === CLASSIFICATION && project.multi_label === true ? `${name} (${t("ui.projects.multi_label")})` : name;
+}
+
+/**
  * Build the tags of the annotation types of a project: the colour and the icon of each type, and its name (the
  * type is never told by colour alone).
  * @param {Object} project - the project with its `typeList`.
@@ -143,7 +156,7 @@ function swatches(project) {
  */
 function typeTags(project) {
   return project.typeList.map((type) =>
-    el("span", { class: "type-tag", "data-type": type.id }, icon(TYPE_ICONS[type.id] ?? "layers"), el("span", { text: t(`ui.type.${type.id}.chip`) })),
+    el("span", { class: "type-tag", "data-type": type.id }, icon(TYPE_ICONS[type.id] ?? "layers"), el("span", { text: typeName(project, type) })),
   );
 }
 
@@ -167,7 +180,7 @@ export function projectRow(project, actions) {
   const summary = el(
     "span",
     { class: "project-row-summary" },
-    `${project.typeList.map((type) => t(`ui.type.${type.id}.chip`)).join(", ")} · ${t("ui.project.classes.count", { count })}`,
+    `${project.typeList.map((type) => typeName(project, type)).join(", ")} · ${t("ui.project.classes.count", { count })}`,
     el("br"),
     `${tileMeta(project)} · ${formatDate(project.updated)}`,
   );

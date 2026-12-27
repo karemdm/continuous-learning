@@ -237,7 +237,8 @@ function labeledMetric(counts, work) {
 }
 
 /**
- * Draw the numbers of the project (three, and the complete images for a type of boxes).
+ * Draw the numbers of the project (the images, the labeled ones, the classes and, for a type of boxes, the complete
+ * images; a project with no images or no classes leaves its tile out).
  * @param {HTMLElement} host - the `dl` to fill.
  * @param {Object} counts - `images`, `labeled`, `references`, `classes`, `tasks` and `complete` (null for a type
  *   without boxes). The labeled tile counts against the images a person can label, as Label, Data and the jobs do.
@@ -248,7 +249,7 @@ function drawMetrics(host, counts) {
   host.replaceChildren(
     metric(t("ui.next.stat.images"), formatNumber(counts.images)),
     ...(counts.images > 0 ? [labeledMetric(counts, work)] : []),  // no bar of 0 / 0 for a project with no images
-    metric(t("ui.next.stat.classes"), formatNumber(counts.classes)),
+    ...(counts.classes > 0 ? [metric(t("ui.next.stat.classes"), formatNumber(counts.classes))] : []),  // "No classes yet" says it once
     ...(counts.complete === null ? [] : [metric(t("ui.next.stat.complete"), formatNumber(counts.complete), null, t("ui.next.stat.complete_hint"))]),
   );
 }
@@ -344,7 +345,7 @@ function drawClasses(host, { classes, counts }) {
       "div",
       { class: "section-head" },
       el("h2", { class: "section-title", text: t("ui.project.classes.title") }),
-      el("span", { class: "count", text: formatNumber(classes.length) }),
+      classes.length > 0 ? el("span", { class: "count", text: formatNumber(classes.length) }) : null,
       el("a", { class: "btn btn-link section-head-end", href: sectionHref("settings") }, t("ui.project.manage_classes")),
     ),
     classes.length === 0
