@@ -1,0 +1,1 @@
+- The CLI says when a small project runs more epochs than asked, as the Models screen does.

@@ -3,8 +3,9 @@
 import sys
 import time
 from typing import Any
+from urllib.parse import quote
 
-from continuous_learning.cli_api.transport import POLL_SECONDS, Transport
+from continuous_learning.cli_api.transport import POLL_SECONDS, ApiError, Transport
 from continuous_learning.core.config import chosen_language
 from continuous_learning.core.errors import message, texts
 
@@ -63,10 +64,45 @@ def progress_line(job: dict[str, Any]) -> str:
     return f"{name}: {', '.join(parts)}" if parts else name
 
 
+TRAINING = ("ml_train", "train")  # the kind of a training job and the phase of its epochs
+
+
+def extended_line(transport: Transport, job: dict[str, Any]) -> str:
+    """Say that a training runs more epochs than asked, as the Models screen does.
+
+    A small project makes few optimiser steps per epoch, so a fine-tune of boxes or regions runs the epochs
+    that reach its minimum of steps; its run log has them before the first epoch.
+
+    Args:
+        transport: the connection to the API.
+        job: a running ``ml_train`` job in the phase of its epochs.
+
+    Returns:
+        For example ``3 epochs asked; a small project runs 60 epochs to train enough``; "" when the epochs
+        asked are run, or when the run cannot be read.
+    """
+    project = quote(str(job.get("project")), safe="")
+    kind = quote(str((job.get("params") or {}).get("type", "")), safe="")
+    path = f"/api/projects/{project}/types/{kind}/runs/{job['id']}"
+    try:
+        run = transport.call("GET", path)
+    except ApiError:
+        return ""
+    if not isinstance(run, dict):
+        return ""
+    asked = int((run.get("params") or {}).get("epochs") or 0)
+    epochs = int(run.get("epochs") or 0)
+    if asked <= 0 or epochs <= asked:
+        return ""
+    unit = "epoch" if asked == 1 else "epochs"
+    return f"{asked} {unit} asked; a small project runs {epochs} epochs to train enough"
+
+
 def wait_for_job(transport: Transport, job: dict[str, Any]) -> dict[str, Any]:
     """Poll a job until it ends, writing each change of its progress to stderr.
 
-    A job that queues a next one when it ends (the embedding before a learning) is followed too.
+    A job that queues a next one when it ends (the embedding before a learning) is followed too. A training
+    that runs more epochs than asked says so once, when its epochs begin.
 
     Args:
         transport: the connection to the API.
@@ -77,6 +113,7 @@ def wait_for_job(transport: Transport, job: dict[str, Any]) -> dict[str, Any]:
         is not written here: ``job_text`` writes it once, with the counts.
     """
     shown = ""
+    told = False  # the epochs of a training were compared with the ones asked
     while True:
         job = transport.call("GET", f"/api/jobs/{job['id']}")
         assert isinstance(job, dict)
@@ -85,6 +122,11 @@ def wait_for_job(transport: Transport, job: dict[str, Any]) -> dict[str, Any]:
         if line != shown and (job["state"] not in FINISHED or following):  # the last end is the final line
             print(line, file=sys.stderr)
             shown = line
+        if not told and job["state"] == "running" and (job["kind"], job["progress"].get("phase")) == TRAINING:
+            told = True
+            extended = extended_line(transport, job)
+            if extended:
+                print(extended, file=sys.stderr)
         if job["state"] in FINISHED:
             break
         time.sleep(POLL_SECONDS)

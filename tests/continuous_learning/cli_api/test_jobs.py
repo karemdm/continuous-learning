@@ -1,11 +1,13 @@
 from continuous_learning.cli_api import jobs
 from continuous_learning.cli_api.jobs import (
+    extended_line,
     imported_nothing,
     job_failed,
     job_text,
     progress_line,
     wait_for_job,
 )
+from continuous_learning.cli_api.transport import ApiError
 from continuous_learning.core.config import ENV_LANGUAGE
 
 
@@ -60,6 +62,36 @@ def test_a_job_is_followed_until_it_ends_and_its_chain_too(monkeypatch, capsys):
     err = capsys.readouterr().err.splitlines()
     # the last end is the final line
     assert err == ["Embedding the images: 1 of 2", "Embedding the images: done"]
+
+
+def test_a_training_that_runs_more_epochs_than_asked_says_so_once(monkeypatch, capsys):
+    monkeypatch.setattr(jobs, "POLL_SECONDS", 0)
+    train = {"kind": "ml_train", "phase": "train", "unit": "batches"}
+    running = [job("j1", "running", done=n, total=1860, **train) | {"project": "p1"} for n in (1, 2)]
+    for row in running:
+        row["params"] = {"type": "detection"}
+    run = {"params": {"epochs": 3}, "epochs": 60}
+    api = Script([running[0], run, running[1], job("j1", "done", kind="ml_train")])
+    wait_for_job(api, {"id": "j1"})
+    err = capsys.readouterr().err.splitlines()
+    assert err[1] == "3 epochs asked; a small project runs 60 epochs to train enough" and len(err) == 3
+
+
+def test_a_training_that_runs_the_epochs_asked_or_cannot_be_read_says_nothing_more():
+    running = job("j1", "running", kind="ml_train", phase="train") | {
+        "project": "p1",
+        "params": {"type": "x"},
+    }
+    assert extended_line(Script([{"params": {"epochs": 1}, "epochs": 1}]), running) == ""
+
+    class Lost:
+        def call(self, method, path, body=None):
+            raise ApiError(404, "run_not_found", "no run")
+
+    assert extended_line(Lost(), running) == ""
+    assert extended_line(Script([{"params": {"epochs": 1}, "epochs": 30}]), running).startswith(
+        "1 epoch asked;"
+    )
 
 
 def test_the_end_of_an_import_or_an_export_is_one_line_with_its_counts(monkeypatch, capsys):
