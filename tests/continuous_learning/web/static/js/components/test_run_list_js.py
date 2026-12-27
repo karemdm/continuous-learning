@@ -157,7 +157,7 @@ def test_a_running_detection_by_example_says_how_many_images_are_done_and_the_ti
         MODULE,
         HARNESS
         + """
-        const going = { state: "running", type: "detection", step: "finding", progress: { done: 1, total: 13, phase: "predict" }, eta_seconds: 1800 };
+        const going = { state: "running", type: "detection", family: "det-match", step: "finding", progress: { done: 1, total: 13, phase: "predict" }, eta_seconds: 1800 };
         const progress = async (extra) => (await tab([run("j1", { ...going, ...extra })])).querySelector(".run-history-detail .box-run-progress");
         const counted = await progress({});
         const idle = await progress({ progress: null });

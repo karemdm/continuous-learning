@@ -33,7 +33,7 @@ import { createLearnPanel } from "./learn-panel.js";
 import { createModelPicker } from "./model-picker.js";
 import { reserveHref, reserveLink } from "./reserve-link.js";
 import { runReason } from "./run-cells.js";
-import { drawRunDetail, stepStatus } from "./run-detail.js";
+import { drawRunDetail, isBoxRun, stepStatus } from "./run-detail.js";
 import { briefHelp, briefText, createTrainBrief, startsBrief } from "./train-brief.js";
 import { placeChoice, saveLastRun, saveTrainChoice, startParams, startQuery } from "./train-choice.js";
 
@@ -443,12 +443,13 @@ function emptyRun(s) {
  * @param {Object} run - the running run (`history`, `epochs`, `params`, `started`, `step`).
  * @param {number} now - the time now in milliseconds.
  * @param {boolean} canKeep - the run offers "Stop and keep the best epoch".
+ * @param {Object|null} [family] - the family of the run: a fine-tuning names no step (its card has none).
  * @returns {{status: string, hint: string}} the status line and the hint ("" before the first epoch and once the last
  *   one is done).
  */
-export function workingWords(run, now, canKeep) {
+export function workingWords(run, now, canKeep, family = null) {
   const history = run.history ?? [];
-  if (typeof run.step === "string" && history.length === 0) {
+  if (typeof run.step === "string" && history.length === 0 && isBoxRun(run, family)) {
     return { status: stepStatus(run), hint: "" };
   }
   if (history.length === 0) {
@@ -501,7 +502,7 @@ function paintWorking(s, found) {
   const family = s.ctx.families.find((item) => item.id === found.family);
   const keeping = s.keptJob === found.job;
   s.workingKeep.hidden = !(history.length > 0 && family?.functionality === CLASSIFICATION && runsAsTraining(family));
-  const words = workingWords(found, Date.now(), !s.workingKeep.hidden);
+  const words = workingWords(found, Date.now(), !s.workingKeep.hidden, family);
   s.workingText.textContent = words.status;
   s.workingHint.textContent = stopping ? "" : words.hint;
   s.workingHint.hidden = s.workingHint.textContent === "";

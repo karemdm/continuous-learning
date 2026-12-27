@@ -362,6 +362,7 @@ def test_a_running_training_says_the_time_left_why_it_runs_more_epochs_and_how_t
           plain: mod.workingWords(run(10, 10), now, false),
           keep: mod.workingWords(run(10, 10), now, true).hint,
           first: mod.workingWords({ started, params: { epochs: 10 }, history: [] }, now, true),
+          tuning: mod.workingWords({ started, step: "finding", history: [] }, now, false, { approach: "finetune" }),
           last: mod.workingWords(run(2, 2), now, true),
         };
         """,
@@ -374,7 +375,7 @@ def test_a_running_training_says_the_time_left_why_it_runs_more_epochs_and_how_t
         shown["plain"]["hint"] == "ui.models.train.sooner" and "working_asked" not in shown["plain"]["status"]
     )
     assert shown["keep"] == "ui.models.train.sooner_keep"
-    assert shown["first"] == {"status": "ui.models.run.preparing", "hint": ""}
+    assert shown["first"] == shown["tuning"] == {"status": "ui.models.run.preparing", "hint": ""}
     assert shown["last"] == {"status": "ui.models.run.finishing", "hint": ""}
 
 
@@ -386,12 +387,13 @@ def test_the_train_screen_shows_progress_and_cancel_beside_the_button_and_says_w
         SETUP
         + """
         const run = (more) => ({ job: "j1", kind: "finetune", family: "cls-ft", variant: "s", state: "running", params: { epochs: 10 }, history: [], ...more });
-        const working = async (more) => {
-          const { actions, working, start } = await panelOf({ runs: [run(more)] });
+        const working = async (more, families) => {
+          const { actions, working, start } = await panelOf({ runs: [run(more)], families });
           return [working.hidden, actions.children.indexOf(working) < actions.children.indexOf(start), working.textContent];
         };
         const epochs = await working({ history: [{ epoch: 1 }, { epoch: 2 }], epochs: 10 });
-        const step = await working({ step: "features" });
+        const byExample = { ...family("det-match", "matching", "detection"), operations: { fit: { where: "worker" } } };
+        const step = await working({ family: "det-match", step: "features" }, [family("cls-ft", "finetune"), byExample]);
         const preparing = await working({});
         const runs = [run({ state: "cancelled", started: true })];
         routes["/api/jobs/j1"] = [200, { id: "j1", state: "cancelled", started: true }];
