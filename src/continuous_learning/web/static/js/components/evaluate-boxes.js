@@ -16,6 +16,7 @@ import { leftOutText, measureStatus, noMeasureText } from "../shell/measure.js";
 import { classChip, classOf } from "./class-chip.js";
 import { glossNote } from "./evaluate-gloss.js";
 import { intervalHow } from "./evaluate-measure.js";
+import { tableToggle } from "./learning-curve.js";
 import { similarNote } from "./version-card.js";
 
 /** The size of the interval bar of a tile. */
@@ -198,8 +199,8 @@ function drawCurve(measure) {
     root.append(svg("circle", { class: "pr-point", cx: drawing.point.x, cy: drawing.point.y, r: 5 }), label);
   }
   const rows = measure.curve.recall.filter((_, index) => index % 10 === 0).map((recall, index) => el("tr", {}, el("td", { class: "num", text: formatDecimal(recall) }), el("td", { class: "num", text: formatDecimal(measure.curve.precision[index * 10]) })));
-  const table = el("details", { class: "pr-table" }, el("summary", { text: t("ui.models.chart.table") }), el("div", { class: "table-frame" }, el("table", { class: "table" }, el("thead", {}, el("tr", {}, el("th", { scope: "col", class: "num", text: t("ui.evaluate.box.recall") }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.box.precision") }))), el("tbody", {}, ...rows))));
-  const figure = el("figure", { class: "pr-figure" }, root, said ? el("p", { class: "muted", text: said }) : null, table);
+  const table = el("div", { class: "table-frame chart-table" }, el("table", { class: "table" }, el("thead", {}, el("tr", {}, el("th", { scope: "col", class: "num", text: t("ui.evaluate.box.recall") }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.box.precision") }))), el("tbody", {}, ...rows)));
+  const figure = el("figure", { class: "pr-figure" }, root, said ? el("p", { class: "muted", text: said }) : null, tableToggle(table, t("ui.evaluate.box.curve")), table);
   const wide = typeof window === "undefined" || window.matchMedia?.("(min-width: 768px)").matches !== false;
   return el("details", { class: "pr-disclosure", open: wide }, el("summary", { class: "chart-title", text: t("ui.evaluate.box.curve") }), figure);
 }

@@ -1,0 +1,1 @@
+- Evaluate and Models: every type says "Version mN, measured on N images kept to measure", the precision-recall table opens with the same button as the other charts, a compare sentence says "from a to b", the class note of Compare is inset, and a lone image AUROC is a tile
