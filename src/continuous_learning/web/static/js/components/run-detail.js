@@ -11,7 +11,7 @@
  */
 
 import { el } from "../shell/dom.js";
-import { bestEpoch, localized, nameWithSize, secondsLeft } from "../shell/families.js";
+import { FINETUNE, bestEpoch, localized, nameWithSize, secondsLeft } from "../shell/families.js";
 import { formatDate, formatDecimal, formatDuration, formatNumber } from "../shell/format.js";
 import { hasText, t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
@@ -171,18 +171,20 @@ export function tile(label, value, note = "", help = "") {
 }
 
 /**
- * Tell whether a run goes by steps instead of epochs (a learning by example). A detection run of a family that is
- * not a fine-tuning is one before its first step too, so its card never shows the Epoch and Loss tiles; a
- * fine-tuning of detection has epochs, a loss and curves like the other types.
+ * Tell whether a run goes by steps instead of epochs (a learning by example). A fine-tuning family never does: the core
+ * writes the steps of every training of boxes or shapes (and calls each of them `kind: finetune`), yet a fine-tuning
+ * has epochs, a loss and curves like the other types. A detection run of another family is one before its first step
+ * too, so its card never shows the Epoch and Loss tiles.
  * @param {Object} run - a run of `GET .../runs`.
  * @param {Object|null} [family] - the family of the run.
- * @returns {boolean} true when its log has a `step`, or it is a detection run without epochs and not a fine-tuning.
+ * @returns {boolean} false for a fine-tuning family; else true when its log has a `step`, or it is a detection run
+ *   without epochs.
  */
 export function isBoxRun(run, family = null) {
-  if (typeof run.step === "string") {
-    return true;
+  if (family?.approach === FINETUNE) {
+    return false;
   }
-  return run.type === DETECTION && family?.approach !== "finetune" && (run.history ?? []).length === 0;
+  return typeof run.step === "string" || (run.type === DETECTION && (run.history ?? []).length === 0);
 }
 
 /**
@@ -343,7 +345,7 @@ export function drawRunDetail(run, options) {
   const { family, now, view, onOpenModel = null, hasModel = () => true } = options;
   const history = run.history ?? [];
   const total = Number(run.epochs ?? run.params?.epochs ?? 0);
-  const metric = metricOf(history, run.type);
+  const metric = metricOf(history, run.type, family);
   const best = bestEpoch(history, metric.key);
   const last = history[history.length - 1];
   const left = run.state === "running" ? secondsLeft(run, now) : null;

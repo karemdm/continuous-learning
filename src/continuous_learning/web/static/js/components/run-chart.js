@@ -9,7 +9,7 @@
 import { el, svg } from "../shell/dom.js";
 import { formatDecimal } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
-import { SEGMENTATION } from "../shell/types.js";
+import { DETECTION, SEGMENTATION } from "../shell/types.js";
 import { tableToggle } from "./learning-curve.js";
 
 /** The validation measure each kind of run writes per epoch, the first one a run has is the one it is judged by. */
@@ -46,17 +46,35 @@ export function chartLayout(points, epochs, domain, box = BOX) {
 }
 
 /**
+ * Give the measure of a run before its first epoch: mAP50 for boxes, mIoU or mask AP50 for shapes (as its family makes
+ * regions or objects), the macro-F1 for classes.
+ * @param {string} type - the annotation type of the run.
+ * @param {Object|null} family - the family of the run (`produces`).
+ * @returns {{key: string, title: string, best: string}} an entry of `METRICS`.
+ */
+function firstMetric(type, family) {
+  if (type === DETECTION) {
+    return METRICS[2];
+  }
+  if (type === SEGMENTATION) {
+    return (family?.produces ?? []).includes("region_probs") ? METRICS[0] : METRICS[1];
+  }
+  return METRICS[3];
+}
+
+/**
  * Find the measure a run is judged by: mIoU for regions (U-Net), mask AP50 for objects, mAP50 for boxes, the
- * macro-F1 for the classification runs (and for a run with no epoch yet). RF-DETR writes `val_map50` for boxes and
- * for masks alike, so a segmentation run names it mask AP50.
+ * macro-F1 for the classification runs. RF-DETR writes `val_map50` for boxes and for masks alike, so a segmentation
+ * run names it mask AP50. A run with no epoch yet is named by its type (and, for shapes, by what its family makes).
  * @param {Array<Object>} history - the epochs of the run.
  * @param {string} [type] - the annotation type of the run.
+ * @param {Object|null} [family] - the family of the run (`produces`), for a segmentation run with no epoch yet.
  * @returns {{key: string, title: string, best: string}} the field of the epoch, and the text keys of the name of
  *   the measure and of "best" for it.
  */
-export function metricOf(history, type = "") {
+export function metricOf(history, type = "", family = null) {
   const rows = history ?? [];
-  const found = METRICS.find((metric) => rows.some((row) => row[metric.key] !== undefined)) ?? METRICS[METRICS.length - 1];
+  const found = METRICS.find((metric) => rows.some((row) => row[metric.key] !== undefined)) ?? firstMetric(type, family);
   return type === SEGMENTATION && found.key === "val_map50" ? { key: found.key, title: METRICS[1].title, best: METRICS[1].best } : found;
 }
 

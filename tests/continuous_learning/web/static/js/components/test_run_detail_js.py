@@ -18,16 +18,17 @@ def test_a_detection_run_names_its_steps_and_where_it_stopped():
         " boxSteps({state: 'done', step: 'writing'}).every((item) => item.state === 'done'),"
         " boxSteps({state: 'cancelled', step: 'finding'}).map((item) => item.state),"
         " isBoxRun({step: 'reading'}), isBoxRun({history: []}),"
+        " isBoxRun({type: 'segmentation', step: 'writing', history: [{epoch: 1}]}, {approach: 'finetune'}),"
         " boxRunLine({number: 1, measure: {status: 'none'}}, 'F').reserve,"
         " boxRunLine({number: 1, measure: {status: 'measured', n: {images: 3},"
         " map50: {value: 0.4, low: 0.3, high: 0.5}}}, 'F').reserve]"
     )
-    running, done, cancelled, box, epochs, reserve, measured = node_json(
+    running, done, cancelled, box, epochs, tuning, reserve, measured = node_json(
         ("components", "run-detail.js"), names, expression
     )
     assert running == ["done", "done", "current", "pending"] and done is True
     assert cancelled == ["done", "stopped", "pending", "pending"]
-    assert (box, epochs, reserve, measured) == (True, False, True, False)
+    assert (box, epochs, tuning, reserve, measured) == (True, False, False, True, False)
 
 
 DRAW = """

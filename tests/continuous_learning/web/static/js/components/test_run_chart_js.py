@@ -31,6 +31,17 @@ def test_the_map50_of_a_segmentation_run_is_named_mask_ap50():
 
 
 @needs_node
+def test_a_run_with_no_epoch_yet_is_named_by_the_measure_of_its_type():
+    expression = (
+        "[metricOf([], 'detection').key, metricOf([], 'segmentation', {produces: ['region_probs']}).key,"
+        " metricOf([], 'segmentation', {produces: ['instance_masks']}).title,"
+        " metricOf([], 'classification').key]"
+    )
+    keys = node_json(("components", "run-chart.js"), "metricOf", expression)
+    assert keys == ["val_map50", "val_miou", "ui.models.chart.mask_ap", "val_macro_f1"]
+
+
+@needs_node
 def test_the_chart_follows_the_measure_of_the_run_and_the_best_epoch_is_of_that_measure():
     names = "metricOf"
     expression = (
