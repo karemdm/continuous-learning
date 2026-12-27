@@ -1406,8 +1406,6 @@
   "ui.label.progress.unlabeled.zero": "Nenhuma imagem falta rotular",
   "ui.label.progress.unlabeled.one": "{count} imagem ainda sem rótulo",
   "ui.label.progress.unlabeled.other": "{count} imagens ainda sem rótulo",
-  "ui.label.progress.more.one": "+{count} classe",
-  "ui.label.progress.more.other": "+{count} classes",
   "ui.label.class.assign": "Rotular como {name}",
   "ui.label.class.replace": "Trocar o rótulo para {name}",
   "ui.label.class.current": "{name} é o rótulo atual",
