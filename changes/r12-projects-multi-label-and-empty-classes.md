@@ -1,0 +1,1 @@
+- The Projects list marks a multi-label project in its type tag, as the command line does, and the Overview of a project with no classes says so once.

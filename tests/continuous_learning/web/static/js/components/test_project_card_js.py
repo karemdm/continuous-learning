@@ -229,3 +229,16 @@ def test_a_class_name_two_types_share_is_listed_once_in_the_row_and_the_tile():
     )
     assert shown["row"] == shown["tile"] == ["blowhole", "break", "rock"]
     assert shown["total"] == "3"
+
+
+@needs_node
+def test_a_multi_label_project_says_so_in_its_type_tag_and_a_single_label_one_does_not():
+    shown = dom_run(
+        MODULE,
+        CARD
+        + """
+        const tag = (data) => mod.projectRow(data, actions).querySelector(".type-tag").textContent;
+        return [tag(project), tag({ ...project, multi_label: true })];
+        """,
+    )
+    assert shown == ["ui.type.classification.chip", "ui.type.classification.chip (ui.projects.multi_label)"]
