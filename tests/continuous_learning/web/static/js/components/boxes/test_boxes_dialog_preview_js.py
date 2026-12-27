@@ -66,7 +66,8 @@ def test_the_preview_dialog_shows_the_found_boxes_the_missing_images_and_two_but
     assert shown["title"] == "ui.boximport.preview_title"
     assert shown["wide"] is True
     assert shown["buttons"] == ["ui.labeled.back", "ui.labeled.apply"]
-    assert shown["facts"] == "ui.boximport.facts ui.boximport.facts_without"  # one of the two images has no box
+    # one of the two images has no box
+    assert shown["facts"] == "ui.boximport.facts ui.boximport.facts_without"
     assert shown["missing"] == "lost.jpg"
     assert shown["applyOff"] is False
     assert shown["prefix"] is True
