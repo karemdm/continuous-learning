@@ -1,5 +1,8 @@
 import json
+import os
+import threading
 from dataclasses import replace
+from functools import partial
 
 import pytest
 
@@ -7,6 +10,7 @@ from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.labeling.classes import label_index
 from continuous_learning.labeling.classes.label_index import (
     BOX_REFERENCE,
+    READ_THREADS,
     SAVE_EVERY,
     SAVE_SHARE,
     SEPARATOR,
@@ -32,6 +36,11 @@ def reader(path):
     if data.get("broken"):
         raise DamagedFile(path)
     return LabelEntry(path.stem, data["rev"], data.get("class"), data.get("source"))
+
+
+def noting_reader(threads, path):
+    threads.add(threading.current_thread().name)
+    return reader(path)
 
 
 def write(folder, image_id, **data):
@@ -143,6 +152,20 @@ def test_scan_reads_files_skips_strangers_and_lists_damaged_ones(tmp_path):
     assert read == 2
     assert list(index.entries) == [A] and index.entries[A].class_id == "c001"
     assert index.damaged == {B} and set(index.stamps) == {A, B}
+
+
+def test_scan_reads_the_files_on_several_threads_and_keeps_the_order_of_the_folder(tmp_path):
+    folder = tmp_path / "labels"
+    ids = [f"{number:016x}" for number in range(3 * READ_THREADS)]
+    for image_id in ids:
+        write(folder, image_id, **{"class": "c001"})
+    write(folder, ids[5], broken=True)
+    threads = set()
+    index, read = scan(folder, tmp_path / "cache.json", partial(noting_reader, threads), is_id)
+    assert read == len(ids) and index.damaged == {ids[5]}
+    listed = [item.name.removesuffix(".json") for item in os.scandir(folder)]
+    assert list(index.entries) == [image_id for image_id in listed if image_id != ids[5]]
+    assert all(name.startswith("label-index") for name in threads)
 
 
 def test_scan_without_a_folder_is_empty(tmp_path):
