@@ -9,7 +9,7 @@ import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { labelableImages, labeledSummary } from "../shell/progress.js";
+import { labelableImages, labeledShort, labeledSummary } from "../shell/progress.js";
 import { showToast } from "../shell/toast.js";
 import { CLASSIFICATION } from "../shell/types.js";
 import { progressBar } from "./task-list.js";
@@ -88,7 +88,7 @@ function typeRow(item, images, { onChange, onMultiLabel }) {
     {},
     el("th", { scope: "row" }, el("span", { text: name }), item.id === CLASSIFICATION ? multiLabelCheck(item, onMultiLabel) : null),
     el("td", { class: "num", "data-label": t("ui.projects.col.classes"), text: formatNumber(item.classes.length) }),
-    el("td", { class: "num", "data-label": t("ui.projects.col.labeled"), text: labeledSummary(images, item.labeled, kept) }),
+    el("td", { class: "num", "data-label": t("ui.projects.col.labeled"), title: labeledSummary(images, item.labeled, kept), text: labeledShort(images, item.labeled, kept) }),
     el("td", { "data-label": t("ui.project.col.progress") }, progressBar(item.labeled, labelableImages(images, kept), name)),
     el(
       "td",

@@ -81,11 +81,12 @@ def test_settings_says_the_labeled_images_in_the_words_of_the_other_screens():
         const host = document.createElement("section");
         const project = { type: "classification", typeList: [{ id: "classification", classes: [{}], labeled: 30, references: 30 }] };
         mod.drawTypes(host, { project, images: 60, catalogue: [], onAdd: () => {}, onChange: () => {} });
-        return host.querySelectorAll("tbody td")[1].textContent;
+        const cell = host.querySelectorAll("tbody td")[1];
+        return [cell.textContent, cell.getAttribute("title")];
         """,
     )
-    # "30 of 30 labeled (100%) · 30 kept to measure"
-    assert shown == "ui.label.progress.text · ui.data.count.references"
+    # "30 of 30 (100%)" on one line, "30 of 30 labeled (100%) · 30 kept to measure" as its tooltip
+    assert shown == ["ui.projects.labeled_cell", "ui.label.progress.text · ui.data.count.references"]
 
 
 @needs_node
@@ -120,5 +121,4 @@ def test_each_type_counts_out_of_its_own_images_kept_to_measure():
         return host.querySelectorAll("tbody tr").map((row) => [row.querySelectorAll("td")[1].textContent, bar(row)]);
         """,
     )
-    kept = "ui.label.progress.text · ui.data.count.references"
-    assert shown == [[kept, "30"], ["ui.label.progress.text", "36"]]  # Detection: 0 of 36, not 0 of 30
+    assert shown == [["ui.projects.labeled_cell", "30"], ["ui.projects.labeled_cell", "36"]]  # Detection: 0 of 36, not 0 of 30

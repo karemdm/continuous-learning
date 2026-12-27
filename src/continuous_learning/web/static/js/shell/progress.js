@@ -66,3 +66,19 @@ export function labeledSummary(images, labeled, references) {
   const sentence = progressSentence(labeled, total);
   return references > 0 ? `${sentence} · ${kept}` : sentence;
 }
+
+/**
+ * Say the progress of labelling in a cell of a Labeled column, on one line: "72 of 74 (97%)" (the column already says
+ * "labeled"; `labeledSummary` gives the whole sentence for its tooltip).
+ * @param {number} images - all the images.
+ * @param {number} labeled - images a person labeled.
+ * @param {number} references - images that keep a reference label.
+ * @returns {string} the short count, or the whole sentence when no image is left to label.
+ */
+export function labeledShort(images, labeled, references) {
+  const total = labelableImages(images, references);
+  if (total === 0) {
+    return labeledSummary(images, labeled, references);
+  }
+  return t("ui.projects.labeled_cell", { labeled: formatNumber(labeled), total: formatNumber(total), percent: formatPercent(progressFraction(labeled, total)) });
+}

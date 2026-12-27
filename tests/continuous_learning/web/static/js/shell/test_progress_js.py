@@ -15,3 +15,9 @@ def test_the_labeled_images_count_against_the_work_and_the_ones_kept_to_measure_
         "ui.label.progress.text",
         "ui.data.count.references",  # every image kept to measure: no "0 of 0 labeled (0%)"
     ]
+
+
+@needs_node
+def test_a_labeled_cell_is_the_short_count_unless_nothing_is_left_to_label():
+    expression = "[labeledShort(132, 20, 40), labeledShort(36, 0, 36)]"
+    assert node_json(("shell", "progress.js"), "labeledShort", expression) == ["ui.projects.labeled_cell", "ui.data.count.references"]

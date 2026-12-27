@@ -1,0 +1,1 @@
+- Settings: the Labeled cell of Annotation types reads "70 of 70 (100%)" on one line, as in the Projects list; the whole sentence is its tooltip.
