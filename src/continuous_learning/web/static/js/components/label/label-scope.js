@@ -6,7 +6,7 @@
  * (`#/p/<id>/label/<task>/<job>`); the header has the Task and Job selects to change it, and the choice is kept per
  * project so Label opens where the person left it. With a job, the queue lists only its images (the `task` and `job` parameters of the images list), and
  * the progress counts only its images, so the person sees the job reach "all labeled".
- * @module components/label-scope
+ * @module components/label/label-scope
  */
 
 import { api, errorText } from "../../shell/api.js";

@@ -13,7 +13,7 @@
  * pixels of the suggestion tinted over the image, the words say masks, and there is no "Also use as examples" (masks
  * and regions never teach this way). It also serves the types of a class of the whole image (`whole`): the sample
  * shows the images with their suggested class, and there is no "Also use as examples" either.
- * @module components/box-batch
+ * @module components/boxes/box-batch
  */
 
 import { api, codeText, errorText } from "../../shell/api.js";

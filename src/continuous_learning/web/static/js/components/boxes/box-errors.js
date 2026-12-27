@@ -5,7 +5,7 @@
  * colour alone. The score slider only looks: the saved threshold does not change, and nothing here makes an example,
  * a label or a threshold. Keys: J/K or the arrows go to the previous and next image, 1 to 5 toggle the kinds, H
  * held hides the boxes.
- * @module components/box-errors
+ * @module components/boxes/box-errors
  */
 
 import { api, errorText } from "../../shell/api.js";

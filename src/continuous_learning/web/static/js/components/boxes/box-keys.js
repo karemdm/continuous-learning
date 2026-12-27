@@ -6,7 +6,7 @@
  * `corrected`); only with nothing to answer does Enter with the Box tool add a box in the middle of the view.
  * "Mark complete" says that nothing else is on the image, which a suggestion nobody answered contradicts: it waits until
  * every suggestion of the image is accepted or rejected.
- * @module components/box-keys
+ * @module components/boxes/box-keys
  */
 
 /**

@@ -2,7 +2,7 @@
  * The history of the label of an image, as lines for the Info tab: each class the image had, what replaced it
  * (another class or nothing), when, and how (clicked, with a key, a suggestion accepted or corrected, in a batch,
  * imported, undone). It reads the `history` the label API returns (oldest first) and gives the lines newest first.
- * @module components/label-history
+ * @module components/label/label-history
  */
 
 import { formatDate } from "../../shell/format.js";

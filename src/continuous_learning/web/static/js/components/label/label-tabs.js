@@ -3,7 +3,7 @@
  * `Model` when there are shapes and a model to show. A tab is listed only when it has something to show. It is a
  * real tab list: the arrow keys, Home and End move between tabs, and the panel of the chosen tab is the only one
  * that is visible.
- * @module components/label-tabs
+ * @module components/label/label-tabs
  */
 
 import { el } from "../../shell/dom.js";

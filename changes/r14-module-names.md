@@ -1,0 +1,1 @@
+- Internal: every interface module names its own path in its `@module` tag, checked by a rule.

@@ -3,7 +3,7 @@
  * first", and in "Suggestions to review" of an anomaly type "Most different first", explained in words (never a
  * number) in the popover of the "?" beside it; when the version shown kept no
  * order yet, the popover also says that the order is ready after the next learning, and the "?" is marked.
- * @module components/review-order
+ * @module components/review/review-order
  */
 
 import { el } from "../../shell/dom.js";

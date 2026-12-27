@@ -4,7 +4,7 @@
  * Resolve, the resolved ones under "Show resolved" with Open again), a box to write a new one, and the open notes of
  * the other images of the job, each opening its image. The Note button beside the name of the image (and Shift + T)
  * opens the tab with the focus in the box. A note never changes a label nor what a model learns.
- * @module components/label-notes
+ * @module components/label/label-notes
  */
 
 import { ApiError, api, errorText } from "../../shell/api.js";

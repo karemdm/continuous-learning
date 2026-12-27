@@ -15,7 +15,7 @@
  *
  * In the most useful order ("Most useful first") each image the order ranked carries its reason as an icon in a
  * corner, with the word in its title and in its accessible name: Unsure, Looks new or Adds variety (never a number).
- * @module components/label-queue
+ * @module components/label/label-queue
  */
 
 import { api } from "../../shell/api.js";

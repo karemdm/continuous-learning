@@ -3,7 +3,7 @@
  * one button that helps (spec 2.3), never a stale image or a bare "No images". The sentence depends on why the list is
  * empty: no model yet, a level with none, only images kept to measure left (and none to label), everything reviewed, nothing labeled yet
  * or everything labeled.
- * @module components/review-empty
+ * @module components/review/review-empty
  */
 
 import { formatList, formatNumber } from "../../shell/format.js";

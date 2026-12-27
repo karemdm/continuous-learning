@@ -3,7 +3,7 @@
  * the classes is visible at a glance) and, unless `legend` is off, the biggest classes with their counts. The
  * workspace header uses it as one line (text and bar) and leaves the counts to the class list. It is redrawn from the
  * `/labels/summary` numbers whenever they change.
- * @module components/label-progress
+ * @module components/label/label-progress
  */
 
 import { el } from "../../shell/dom.js";

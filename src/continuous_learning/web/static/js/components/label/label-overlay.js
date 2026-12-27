@@ -5,7 +5,7 @@
  * **Show labels** check turns the drawing on and off (on at first, remembered in the browser). Suggestions are
  * never drawn, and an image kept to measure never shows a label it holds for the measure. Nothing here changes a
  * label: editing stays in Label.
- * @module components/label-overlay
+ * @module components/label/label-overlay
  */
 
 import { api } from "../../shell/api.js";

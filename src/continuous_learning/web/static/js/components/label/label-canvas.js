@@ -9,7 +9,7 @@
  * today; the others are empty containers a later tool fills (an SVG for shapes, a canvas for masks) in image
  * coordinates, so zoom and pan move every layer together and nothing is ever painted into the picture. A view-only
  * filter (brightness, contrast, gamma) applies to the image layer alone.
- * @module components/label-canvas
+ * @module components/label/label-canvas
  */
 
 import { el } from "../../shell/dom.js";

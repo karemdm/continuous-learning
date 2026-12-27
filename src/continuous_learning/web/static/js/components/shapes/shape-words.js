@@ -3,7 +3,7 @@
  * list read their texts through `wordsFor`, which gives the `ui.shapes.*` text of a `ui.boxes.*` key (and the
  * `ui.shapes.draw.*` text of a `ui.draw.*` key of the phone's draw mode) in a segmentation type ("Delete shape"
  * instead of "Delete box") and the box text everywhere else.
- * @module components/shape-words
+ * @module components/shapes/shape-words
  */
 
 import { hasText, t } from "../../shell/i18n.js";

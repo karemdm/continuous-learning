@@ -6,7 +6,7 @@
  * with Mark complete, every shortcut, dialogs and messages. The same button, `F` or Esc leaves; an Esc that closes a
  * dialog or cancels a drawing does only that. Where the browser refuses full screen, the page still hides its bars.
  * It is not offered on a phone or a touch screen, where Draw mode already gives the whole screen.
- * @module components/label-fullscreen
+ * @module components/label/label-fullscreen
  */
 
 import { t } from "../../shell/i18n.js";

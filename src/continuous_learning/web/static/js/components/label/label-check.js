@@ -12,7 +12,7 @@
  * The screen gives what differs (`buildCheck(s, screen)`): how it shows an image and its empty state, how it goes
  * back to a review segment, how it reads its counts again, whether an image is labeled, the name a check is said
  * with, and the help and the hint of the bar.
- * @module components/label-check
+ * @module components/label/label-check
  */
 
 import { ApiError, api, errorText } from "../../shell/api.js";

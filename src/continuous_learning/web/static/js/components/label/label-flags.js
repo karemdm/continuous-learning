@@ -3,7 +3,7 @@
  * above the image, and in the Info tab the flag row (an optional one-line note and Flag; with the image flagged,
  * the note and when it was flagged, and Unflag). Shift + M flags the image, or takes the flag off, at once. A flag is a "look at this
  * again"; it never changes a label nor what a model learns or how it is measured.
- * @module components/label-flags
+ * @module components/label/label-flags
  */
 
 import { el } from "../../shell/dom.js";

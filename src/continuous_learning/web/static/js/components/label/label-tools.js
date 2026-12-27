@@ -4,7 +4,7 @@
  * images, the image adjustments). Only what exists is listed: classification has one tool, detection has Select
  * and move (V), Box (B) and Pan (hold Space), the segmentation types have Select, Polygon (P), Brush (R), Eraser (E)
  * Click-to-segment (S) and Pan (docs/UX.md 4.1), with no ghost buttons.
- * @module components/label-tools
+ * @module components/label/label-tools
  */
 
 import { el } from "../../shell/dom.js";

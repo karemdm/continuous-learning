@@ -3,7 +3,7 @@
  * every object in its class colour, a box with its outline, a polygon with the fill
  * of the Label screen (`--fill-region`), its outline and its holes cut out, a mask from the pixels of its stored PNG.
  * Nothing here changes a label.
- * @module components/shape-overlay
+ * @module components/shapes/shape-overlay
  */
 
 import { el } from "../../shell/dom.js";

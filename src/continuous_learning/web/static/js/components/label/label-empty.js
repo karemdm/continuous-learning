@@ -1,5 +1,8 @@
-// The empty state that takes the place of the Label screen (no classes yet, no images yet, all kept).
-// It is written again when the language changes, from the keys it was shown with, until the person leaves the page.
+/**
+ * The empty state that takes the place of the Label screen (no classes yet, no images yet, all kept).
+ * It is written again when the language changes, from the keys it was shown with, until the person leaves the page.
+ * @module components/label/label-empty
+ */
 
 import { sectionHref } from "../../shell/current-project.js";
 import { t } from "../../shell/i18n.js";
