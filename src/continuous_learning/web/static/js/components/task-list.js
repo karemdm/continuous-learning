@@ -296,6 +296,19 @@ function jobRows(s, task) {
 }
 
 /**
+ * Build the Label button of a task row; a task with nothing to label (only images kept to measure) gets a hidden copy
+ * of it instead, so its menu stays in the column of the menus of the other rows.
+ * @param {Object} task - the task as the API gave it.
+ * @returns {HTMLElement} the button, or its hidden copy.
+ */
+function taskLabelButton(task) {
+  if (!hasLabelWork(task.images, task.references ?? 0)) {
+    return el("span", { class: "btn btn-secondary btn-sm is-placeholder", "aria-hidden": "true" }, icon("tag"), t("ui.project.tasks.label"));
+  }
+  return el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-label": t("ui.project.tasks.label_named", { name: task.name }), onclick: () => labelJob(task.id, null) }, icon("tag"), t("ui.project.tasks.label"));
+}
+
+/**
  * Build the row of one task.
  * @param {Object} s - the state of the panel.
  * @param {Object} task - the task as the API gave it.
@@ -338,7 +351,7 @@ function taskRow(s, task) {
       "td",
       { class: "col-actions" },
       el("button", { type: "button", class: "btn btn-ghost btn-sm", "aria-label": t("ui.tasks.show_named", { name: task.name }), text: t("ui.tasks.show"), onclick: () => s.onShow(task, null) }),
-      hasLabelWork(task.images, task.references ?? 0) ? el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-label": t("ui.project.tasks.label_named", { name: task.name }), onclick: () => labelJob(task.id, null) }, icon("tag"), t("ui.project.tasks.label")) : null,
+      taskLabelButton(task),
       menu,
     ),
   );

@@ -1,0 +1,1 @@
+- Data > Tasks: a task kept only to measure keeps its ⋯ menu in line with the other rows and says its count at the size of the others.

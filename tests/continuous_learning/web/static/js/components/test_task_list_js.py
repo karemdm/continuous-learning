@@ -100,6 +100,24 @@ def test_the_images_kept_to_measure_are_said_apart_and_a_task_made_of_them_is_no
 
 
 @needs_node
+def test_a_task_with_nothing_to_label_keeps_a_hidden_label_so_its_menu_lines_up():
+    # without the Label button the menu of such a task sat in the Label column of the other rows
+    shown = dom_run(
+        MODULE,
+        SETUP.replace("labeled: 4, created", "labeled: 0, references: 10, created")
+        + """
+        const actions = list.element.querySelector(".task-row .col-actions");
+        return { kinds: actions.children.map((child) => child.className), hidden: actions.querySelector(".is-placeholder").getAttribute("aria-hidden"),
+          buttons: actions.querySelectorAll("button").filter((b) => b.textContent.includes("ui.project.tasks.label")).length };
+        """,
+    )
+    assert shown["kinds"] == ["btn btn-ghost btn-sm", "btn btn-secondary btn-sm is-placeholder", "menu"]
+    assert shown["hidden"] == "true" and shown["buttons"] == 0  # nothing to click, nothing read aloud
+    assert ".tasks-table .col-actions .is-placeholder { visibility: hidden; }" in read_static("css", "data.css")
+    assert ".progress-kept:only-child { font-size: inherit; color: inherit; }" in read_static("css", "data.css")
+
+
+@needs_node
 def test_deleting_a_task_or_a_job_sends_the_confirmed_count_and_renaming_sends_the_name():
     shown = dom_run(
         MODULE,

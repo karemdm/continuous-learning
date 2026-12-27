@@ -557,6 +557,8 @@
 .tasks-table .cell-progress .mini-bar { inline-size: 7rem; }
 .tasks-table .progress-text { min-inline-size: 7rem; margin-inline-start: var(--space-2); text-align: start; }
 .progress-kept { display: block; font-size: var(--text-sm); color: var(--muted); }
+.progress-kept:only-child { font-size: inherit; color: inherit; }  /* a task kept only to measure says just that, as a count */
+.tasks-table .col-actions .is-placeholder { visibility: hidden; }  /* the hidden Label of a task with nothing to label */
 @media (max-width: 1099px) and (min-width: 768px) {  /* the table fits its frame: no sideways scroll hides the actions */
   .tasks-table .cell-progress .mini-bar { inline-size: 4rem; }
   .tasks-table .progress-text { min-inline-size: 5rem; }
