@@ -1483,6 +1483,7 @@
   "ui.label.info.size": "Tamanho",
   "ui.label.info.position": "Posição",
   "ui.label.info.class": "Classe",
+  "ui.label.info.classes": "Classes",
   "ui.data.filter.reference": "Reservadas para medir",
   "ui.data.filter.reference_count": "{name} ({count})",
   "ui.data.reference.badge": "Reservada",

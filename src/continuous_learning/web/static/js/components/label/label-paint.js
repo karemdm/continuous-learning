@@ -152,6 +152,7 @@ export function paintCurrent(s) {
     size: t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }),
     position: positionText(s.filter, s.queue.index(), s.queue.state().total),
     item: item ?? null,
+    set: s.multi && labeled ? setChips(s, image, source) : null,
     source,
     via: cached?.via ?? null,
     how,

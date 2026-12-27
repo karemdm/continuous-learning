@@ -57,6 +57,19 @@ function row(s, key, ...value) {
 }
 
 /**
+ * Give the term and the value of the class row: the classes of an image that can have several ("None of these" for
+ * none), else its class, else that it has no label yet.
+ * @param {{item: Object|null, set?: HTMLElement[]|null, source?: string, via?: string|null}} facts - the facts shown.
+ * @returns {Array} the key of the term, then the nodes or the text of the value.
+ */
+function classRow(facts) {
+  if (facts.set) {
+    return ["ui.label.info.classes", ...facts.set];
+  }
+  return ["ui.label.info.class", facts.item ? personChip(facts.item, { source: facts.source, via: facts.via }) : t("ui.label.queue.unlabeled")];
+}
+
+/**
  * Empty every section of the panel.
  * @param {Object} s - the state of the panel.
  */
@@ -91,7 +104,7 @@ function paint(s) {
   if (facts.boxes !== undefined) {
     row(s, facts.term ?? "ui.boxes.info.boxes", facts.boxes);
   } else {
-    row(s, "ui.label.info.class", facts.item ? personChip(facts.item, { source: facts.source, via: facts.via }) : t("ui.label.queue.unlabeled"));
+    row(s, ...classRow(facts));
   }
   if (facts.copied) {
     row(s, "ui.boxes.copy.info_term", facts.copied);
@@ -228,7 +241,8 @@ function paintSuggestion(s, suggestion) {
  * @param {{name: string, size: string, position: string, item: {name: string, color: string}|null, how: string,
  *   source?: string, via?: string|null,
  *   hasReference: boolean, suggestion?: Object|null, boxes?: string}|null} next - the facts, or null when no image is on
- *   screen. `boxes` (the number of boxes, as text) replaces the class row on a screen of boxes.
+ *   screen. `boxes` (the number of boxes, as text) replaces the class row on a screen of boxes, and `set` (the chips of
+ *   the classes of a labeled image that can have several) replaces its value.
  *   `hasReference` only says that the dataset gave the image a label; the answer itself never reaches this screen.
  *   `suggestion` is the guess of a model for an image nobody labeled (see `paintSuggestion`).
  *   `copied` is the sentence that says boxes were copied onto the image from the previous one (and are not saved yet).

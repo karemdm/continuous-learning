@@ -1483,6 +1483,7 @@
   "ui.label.info.size": "Size",
   "ui.label.info.position": "Position",
   "ui.label.info.class": "Class",
+  "ui.label.info.classes": "Classes",
   "ui.data.filter.reference": "Kept to measure",
   "ui.data.filter.reference_count": "{name} ({count})",
   "ui.data.reference.badge": "Kept",
