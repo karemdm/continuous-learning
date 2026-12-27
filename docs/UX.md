@@ -840,21 +840,21 @@ version shown kept no such order, the **?** is outlined and the popover says so.
   aligned to the right, link; "To label" leaves the marker empty; the link goes under the name at 375 px) and the
   card has no legend, because the markers of the rows are the legend.
 - **Flags and checks** (built in Data, Label, Overview and Evaluate): a **flag** (pt **Marcar para revisar**,
-  shown as **Marcada**; en **Flag**, **Flagged**) says "look at this image again", with an optional one-line note
+  shown as **Marcada**; en **Flag**, **Flagged**) says "look at this image again", with an optional one-line reason
   (200 characters at most); **Checked** (pt **Conferida**) says a second look confirmed the label of the type worked
   on, and a change to that label clears it. Neither ever changes what a model learns or how it is measured. In Data a
   flagged tile shows a small warm badge with a flag and "Flagged" under the tags chip (the flag alone on S tiles;
-  the note in its tooltip, "Flagged: box cut off"). The row of the class filter ends with three chips, **Flagged
+  the reason in its tooltip, "Flagged: box cut off"). The row of the class filter ends with three chips, **Flagged
   (n)**, **Checked (n)** and **Not checked (n)** (counts of the type worked on; Checked and Not checked take each
   other's place, Flagged adds to them); they count in "Filters (n)", compose (AND) with the other filters and are
   cleared by **Show everything**; an empty result offers **Clear the flagged and checked filter**. On a boxes or
   masks type a fourth chip, **Geometry issues (n)** with a warning icon, keeps the images with an object that fails a
   geometry check and was not ignored (see **Geometry checks** below; `geometry_issues=true`); its empty result offers
   **Clear the Geometry issues filter**. The selection bar
-  has **Flag** (icon only on phones) before Remove: a dialog with what a flag is, the note box (filled with the note
-  the selected images share) and **Flag**, with **Unflag n** when some of them are flagged; Enter in the note flags.
-  The viewer shows, above the tags, the note box with **Flag**, or "Flagged: note" with **Unflag**. A change shows on
-  every tile already loaded at once and the counts follow.
+  has **Flag** (icon only on phones) before Remove: a dialog with what a flag is, the reason box (filled with the
+  reason the selected images share) and **Flag**, with **Unflag n** when some of them are flagged; Enter in the reason
+  flags. The viewer shows, above the tags, the reason box with **Flag**, or "Flagged: reason" with **Unflag**. A
+  change shows on every tile already loaded at once and the counts follow.
   On Label (classes, anomaly, boxes and masks) a flagged image shows the same warm badge, "Flagged", beside its name
   above the image (the note in its tooltip). The Info tab has a **Flag** section under the facts: the note box with
   **Flag**, or "Flagged 13 Dec 2026, 22:10: note" with **Unflag**; the facts gain a **Checked** row with its time

@@ -1,0 +1,1 @@
+- The field of a flag is its reason, apart from the notes that stay open until resolved.
