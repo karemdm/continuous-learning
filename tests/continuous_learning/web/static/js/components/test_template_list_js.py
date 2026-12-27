@@ -46,10 +46,11 @@ def test_with_no_template_saved_the_card_says_the_list_is_empty():
         + """
         routes["GET /api/templates"] = { templates: [] };
         await mod.showTemplates(card);
-        return [rows().length, holder.textContent];
+        return [rows().length, holder.textContent, holder.firstElementChild.className];
         """
     )
-    assert dom_run(MODULE, code) == [0, "ui.settings.templates_empty"]
+    # the empty line of every app settings card: not a second muted paragraph glued to the help
+    assert dom_run(MODULE, code) == [0, "ui.settings.templates_empty", "storage-empty"]
 
 
 @needs_node
