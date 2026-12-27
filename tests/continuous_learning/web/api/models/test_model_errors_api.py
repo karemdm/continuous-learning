@@ -1,40 +1,7 @@
 """Tests of model_errors_api."""
 
-from tests.conftest import answer_of
+from tests.continuous_learning.web.api.models.conftest import BOXES, boxes_project
 from tests.continuous_learning.web.conftest import wait_for_job
-
-from continuous_learning.labeling.boxes.boxes import BoxInput
-from continuous_learning.labeling.classes.summaries import ObjectImport
-from continuous_learning.projects.image_records import Candidate
-
-BOXES = "/types/detection"
-
-SHAPES = ([0.1, 0.1, 0.3, 0.3], [0.55, 0.5, 0.35, 0.4])
-
-
-def boxes_project(client, tmp_path, make_image):
-    """A detection project: 8 images with a box of each class (complete), 12 with reference boxes, 2 alone."""
-    state = client.app.state
-    pid = client.post("/api/projects", json={"name": "Boxes", "types": ["detection"]}).json()["id"]
-    classes = [state.classes.add(pid, name, annotation_type="detection").id for name in ("Scratch", "Dent")]
-    paths = [make_image(tmp_path / "src" / f"{n}.jpg", seed=n, size=(80, 60)) for n in range(22)]
-    state.images.ingest(
-        pid, [Candidate(path, path.name, "src") for path in paths], lambda *_: None, lambda: False
-    )
-    names = {record.name: image_id for image_id, record in state.images.load(pid).items()}
-    ids = [names[f"{n}.jpg"] for n in range(22)]
-    boxes = [{"class_id": class_id, "bbox": bbox} for class_id, bbox in zip(classes, SHAPES, strict=True)]
-    for image_id in ids[:8]:
-        body = {"rev": 0, "boxes": boxes, "complete": True}
-        assert client.put(f"/api/projects/{pid}{BOXES}/labels/{image_id}/boxes", json=body).status_code == 200
-    for image_id in ids[8:20]:
-        inputs = [BoxInput(None, item["class_id"], item["bbox"]) for item in boxes]
-        answer_of(
-            state.labels.import_box_reference_batch(
-                pid, [ObjectImport(image_id, tuple(inputs), True)], "measure_all"
-            )
-        )
-    return pid, ids
 
 
 def test_the_errors_layer_of_label_compares_the_answer_with_the_boxes_drawn(client, tmp_path, make_image):

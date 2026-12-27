@@ -1,39 +1,13 @@
 from concurrent.futures import ThreadPoolExecutor
 
+from tests.continuous_learning.web.api.models.conftest import project
 from tests.continuous_learning.web.conftest import wait_for_job
 
-from continuous_learning.labeling.classes.summaries import ClassImport
 from continuous_learning.ml.embeddings.unknown_report import ignored_ids
-from continuous_learning.projects.image_records import Candidate
 
 PARALLEL = 16
 TYPE = "/types/classification"
 COLOURS = ((200, 40, 40), (40, 40, 200))
-
-
-def project(client, tmp_path, fake_families, fake_components, make_colour):
-    """Two classes of coloured images: 6 taught and 10 reference images each, 2 left alone."""
-    state = client.app.state
-    state.families, state.components = fake_families, fake_components
-    pid = client.post("/api/projects", json={"name": "P"}).json()["id"]
-    classes = [state.classes.add(pid, name).id for name in ("Red", "Blue")]
-    paths = [
-        make_colour(tmp_path / "src" / f"{kind}-{n}.png", kind, kind * 100 + n)
-        for kind in (0, 1)
-        for n in range(18)
-    ]
-    state.images.ingest(
-        pid, [Candidate(path, path.name, "src") for path in paths], lambda *_: None, lambda: False
-    )
-    names = {record.name: image_id for image_id, record in state.images.load(pid).items()}
-    for path in paths:
-        kind, number = (int(part) for part in path.stem.split("-"))
-        image_id = names[path.name]
-        if number < 6:
-            state.labels.set_class(pid, image_id, classes[kind], 0)
-        elif number < 16:
-            state.labels.import_references(pid, [ClassImport(image_id, classes[kind])], "measure_some")
-    return pid
 
 
 def train(client, pid, **body):
