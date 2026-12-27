@@ -1,4 +1,3 @@
-import importlib
 import json
 import logging
 import socket
@@ -23,20 +22,23 @@ from continuous_learning.cli_api.transport import (
 from continuous_learning.core.config import Settings
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.web.app import API_PACKAGE, API_ROUTERS, create_app
+from continuous_learning.web.app import API_ROUTERS, create_app
 
 # what the commands call (cli_api/*_cmd.py), with an id in place of each value
 COMMAND_CALLS = [
     ("GET", "/api/health"),
     ("GET", "/api/projects"),
     ("POST", "/api/projects"),
+    ("GET", "/api/projects/p"),
     ("GET", "/api/projects/p/types/t"),
     ("DELETE", "/api/projects/p"),
     ("POST", "/api/projects/p/images/import-folder"),
     ("POST", "/api/projects/p/labeled-import/folder/preview"),
+    ("POST", "/api/projects/p/labeled-import/folder"),
     ("POST", "/api/projects/p/labeled-import/csv"),
     ("POST", "/api/projects/p/labeled-import/boxes"),
     ("POST", "/api/projects/p/labeled-import/shapes/preview"),
+    ("POST", "/api/projects/p/labeled-import/shapes"),
     ("GET", "/api/projects/p/types/t/notes"),
     ("POST", "/api/projects/p/types/t/learn"),
     ("POST", "/api/projects/p/types/t/train"),
@@ -231,16 +233,23 @@ def test_a_server_that_stops_answering_becomes_server_lost(quiet):
     assert info.value.params == {"port": quiet.port}
 
 
-def routes_of(names):
-    return [
-        route for name in names for route in importlib.import_module(f"{API_PACKAGE}.{name}").router.routes
-    ]
+def router_of(app, method, path):
+    # the router of a ``web/api`` module that answers the path first (inside it, its routes keep their order)
+    scope = {"type": "http", "method": method, "path": path, "root_path": ""}
+    route = next(route for route in app.routes if route.matches(dict(scope))[0] is Match.FULL)
+    return route.original_router
+
+
+@pytest.fixture(scope="module")
+def apps(tmp_path_factory):
+    settings = Settings(workspace=tmp_path_factory.mktemp("home"))
+    return create_app(settings, routers=COMMAND_ROUTERS), create_app(settings)
 
 
 @pytest.mark.parametrize(("method", "path"), COMMAND_CALLS)
-def test_the_app_of_a_command_has_every_route_the_commands_call(method, path):
-    scope = {"type": "http", "method": method, "path": path, "root_path": ""}
-    assert any(route.matches(dict(scope))[0] is Match.FULL for route in routes_of(COMMAND_ROUTERS))
+def test_the_app_of_a_command_matches_each_call_to_the_route_of_the_whole_app(apps, method, path):
+    command, whole = apps
+    assert router_of(command, method, path) is router_of(whole, method, path)
 
 
 def test_the_app_of_a_command_reads_only_routes_of_the_whole_app():
