@@ -239,7 +239,8 @@ class ImageIndex:
 
         Args:
             name: the name as the annotation file gives it (``a.jpg`` or ``sub/a.jpg``; ``\`` counts as
-                ``/``). An absolute path or one with ``..`` is only matched by its file name.
+                ``/``). An absolute path, one on a drive (``D:a.jpg``, which Windows reads from the current
+                folder of that drive) or one with ``..`` is only matched by its file name.
 
         Returns:
             The file, or None when none (or more than one, by file name alone) matches.
@@ -247,13 +248,14 @@ class ImageIndex:
         parts = [part for part in name.replace("\\", "/").split("/") if part not in ("", ".")]
         if not parts:
             return None
-        if not Path(name).is_absolute() and ".." not in parts:
+        path = Path(name)
+        if not path.is_absolute() and not path.drive and ".." not in parts:
             for root in self.roots:
                 for base in (root, root / "images"):
                     target = base.joinpath(*parts)
                     if self._exact(target):
                         return target
-        return self._unique(parts[-1])
+        return self._unique(Path(parts[-1]).name)
 
     def is_ambiguous(self, name: str) -> bool:
         """Tell whether a name found no file only because more than one file has its file name.
@@ -267,7 +269,7 @@ class ImageIndex:
         parts = [part for part in name.replace("\\", "/").split("/") if part not in ("", ".")]
         if not parts or self.find(name) is not None:
             return False
-        return len(self._matches(parts[-1])) > 1
+        return len(self._matches(Path(parts[-1]).name)) > 1
 
     def _exact(self, target: Path) -> bool:
         """Tell whether a file exists under exactly the name it is given, case included.

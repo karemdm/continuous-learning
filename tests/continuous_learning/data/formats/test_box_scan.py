@@ -1,5 +1,7 @@
 """Tests of ``data/formats/box_scan.py``."""
 
+from pathlib import Path
+
 from continuous_learning.data.formats.box_scan import ImageIndex, annotation_roots, image_size, relative_box
 
 
@@ -49,6 +51,17 @@ def test_an_image_is_never_looked_for_outside_the_roots(tmp_path, make_image):
     index = ImageIndex([root])
     assert index.find("../outside/secret.jpg") is None
     assert index.find(str(outside)) is None
+
+
+def test_a_name_on_a_drive_is_matched_only_by_its_file_name(tmp_path, make_image, monkeypatch):
+    root = tmp_path / "root"
+    inside = make_image(root / "sub" / "secret.jpg", seed=1)
+    asked: list[Path] = []
+    is_file = Path.is_file
+    monkeypatch.setattr(Path, "is_file", lambda path: asked.append(path) or is_file(path))
+    index = ImageIndex([root])
+    assert index.find("Z:sub/secret.jpg") == inside
+    assert all(path.is_relative_to(root) for path in asked)
 
 
 def test_a_name_with_other_case_gives_the_file_as_it_is_on_disk(tmp_path, make_image):

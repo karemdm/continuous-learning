@@ -1,0 +1,1 @@
+- An image name on a drive (`D:a.jpg`) in a COCO, CVAT XML, Pascal VOC or LabelMe file is matched only by its file name, so an import never reads an image outside the chosen folder.
