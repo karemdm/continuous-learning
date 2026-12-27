@@ -7,6 +7,7 @@ from continuous_learning.cli_api.runner import (
     add_device_option,
     add_no_wait_option,
     add_type_option,
+    id_segment,
     project_options,
     run_command,
 )
@@ -176,7 +177,9 @@ def start_learn(transport: Transport, args: argparse.Namespace) -> object:
         body["params"] = {"epochs": args.epochs}
     if args.again and route == "learn":
         body["again"] = True
-    job = transport.call("POST", f"/api/projects/{args.project}/types/{args.type}/{route}", body)
+    job = transport.call(
+        "POST", f"/api/projects/{id_segment(args.project)}/types/{id_segment(args.type)}/{route}", body
+    )
     return job if args.no_wait else wait_for_job(transport, job)
 
 
@@ -194,7 +197,7 @@ def measure_type(transport: Transport, project_id: str) -> str:
     Raises:
         TypeChoiceNeeded: if the project has several types of boxes or shapes.
     """
-    project = transport.call("GET", f"/api/projects/{project_id}")
+    project = transport.call("GET", f"/api/projects/{id_segment(project_id)}")
     types = [str(item) for item in project.get("types", [])] if isinstance(project, dict) else []
     measured = [item for item in types if item in OBJECT_TYPES]
     if len(measured) > 1:
@@ -214,7 +217,8 @@ def start_measure(transport: Transport, args: argparse.Namespace) -> object:
     """
     body: dict[str, object] = {"device": args.device} if args.device else {}
     kind = args.type or measure_type(transport, args.project)
-    path = f"/api/projects/{args.project}/types/{kind}/models/{args.model}/measure"
+    base = f"/api/projects/{id_segment(args.project)}/types/{id_segment(kind)}"
+    path = f"{base}/models/{args.model}/measure"
     job = transport.call("POST", path, body)
     return job if args.no_wait else wait_for_job(transport, job)
 

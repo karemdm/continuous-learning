@@ -14,6 +14,7 @@ import sys
 from typing import Any
 
 from continuous_learning.cli_api.jobs import job_failed, wait_for_job
+from continuous_learning.cli_api.runner import id_segment
 from continuous_learning.cli_api.transport import ApiError, Transport
 
 ANOMALY = "anomaly"
@@ -49,7 +50,7 @@ def import_task(transport: Transport, args: argparse.Namespace) -> dict[str, Any
         The import job when it ended (its result has the ``task``).
     """
     body = {"path": str(args.run_on.resolve()), "task_name": args.run_on.name or "Run"}
-    job = transport.call("POST", f"/api/projects/{args.project}/images/import-folder", body)
+    job = transport.call("POST", f"/api/projects/{id_segment(args.project)}/images/import-folder", body)
     assert isinstance(job, dict)
     return wait_for_job(transport, job)
 
@@ -143,7 +144,7 @@ def type_path(args: argparse.Namespace) -> str:
     Returns:
         ``/api/projects/{project}/types/{type}``.
     """
-    return f"/api/projects/{args.project}/types/{args.type}"
+    return f"/api/projects/{id_segment(args.project)}/types/{id_segment(args.type)}"
 
 
 def export_results(transport: Transport, args: argparse.Namespace) -> object:
@@ -168,7 +169,9 @@ def export_results(transport: Transport, args: argparse.Namespace) -> object:
         if job_failed(answered):
             return answered if restore is None else put_back(transport, args, restore, answered)
     try:
-        job = transport.call("POST", f"/api/projects/{args.project}/export/results", results_body(args, task))
+        job = transport.call(
+            "POST", f"/api/projects/{id_segment(args.project)}/export/results", results_body(args, task)
+        )
         assert isinstance(job, dict)
         return job if args.no_wait and restore is None else wait_for_job(transport, job)
     finally:

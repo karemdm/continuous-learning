@@ -3,11 +3,14 @@ import logging
 import runpy
 import subprocess
 import sys
+from urllib.parse import unquote
 
 import pytest
 
 from continuous_learning import __version__, cli
 from continuous_learning.cli import build_parser, main
+from continuous_learning.cli_api import runner
+from continuous_learning.cli_api.transport import ApiError
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.ml.core import bench, bench_interactive
 
@@ -437,3 +440,54 @@ def test_serve_rejects_an_unknown_log_level(served):
     with pytest.raises(SystemExit):
         main(["serve", "--log-level", "loud"])
     assert served == []
+
+
+class UnknownProject:
+    """A connection that records the paths and answers as the API does for a project that does not exist."""
+
+    def __init__(self, paths):
+        self.paths = paths
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def call(self, method, path, body=None):
+        self.paths.append(path)
+        raise ApiError(404, "project_not_found", "This project does not exist.")
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["projects", "delete", "{id}"],
+        ["learn", "--project", "{id}"],
+        ["measure", "--project", "{id}", "--model", "1"],
+        ["versions", "--project", "{id}"],
+        ["versions", "--project", "{id}", "--current", "1"],
+        ["suggest", "--project", "{id}"],
+        ["notes", "list", "--project", "{id}"],
+        ["export", "--project", "{id}", "out"],
+        ["export", "--project", "{id}", "--training-set", "out"],
+        ["export", "--project", "{id}", "--model", "1", "out"],
+        ["export", "--project", "{id}", "--results", "out"],
+        ["archive", "export", "--project", "{id}", "out"],
+        ["import", "images", "--project", "{id}", "."],
+        ["trash", "restore", "{id}"],
+        ["trash", "purge", "{id}"],
+        ["jobs", "cancel", "{id}"],
+    ],
+)
+@pytest.mark.parametrize("malformed", ["x/y", "../x"])
+def test_a_malformed_id_gets_the_answer_of_an_unknown_one_from_every_command(
+    argv, malformed, monkeypatch, capsys
+):
+    paths: list[str] = []
+    monkeypatch.setattr(runner, "connect", lambda settings: UnknownProject(paths))
+    command = [word.replace("{id}", malformed) for word in argv]
+    assert main([*command, "--port", "8128"]) == 1
+    assert "This project does not exist." in capsys.readouterr().err
+    assert paths
+    assert all(malformed not in unquote(path) for path in paths)
