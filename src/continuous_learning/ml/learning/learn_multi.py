@@ -23,6 +23,7 @@ It follows the same steps as one class per image (``learn.py``), with a head of 
 """
 
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import replace
 
 import numpy as np
@@ -34,6 +35,7 @@ from continuous_learning.data.groups import kept_apart, load_groups
 from continuous_learning.data.media.exclusions import excluded_in
 from continuous_learning.labeling.classes.label_index import BOX_REFERENCE, LIST_SEPARATOR, LabelEntry
 from continuous_learning.labeling.classes.review import LIKELY, UNCERTAIN, rejected_none, shown_level_counts
+from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.core.finetune_data import rejected_by_image
 from continuous_learning.ml.core.review_counts import held_back
 from continuous_learning.ml.embeddings.heads import MIN_CLASSES, MIN_PER_CLASS, unit_rows
@@ -252,20 +254,24 @@ def multi_guesses(run: LearnRun, model: MultiModel) -> None:
     # images kept to measure, whose suggestions Label hides
     shown = {image_id: guess for image_id, guess in run.guesses if not held_back(run.entries.get(image_id))}
     rejected = rejected_by_image(run.entries)
-    none = none_rejected(run, shown)
+    none = none_rejected(run.labels, run.project_id, run.annotation_type, shown)
     run.shown = len(shown)
     run.rejections = len(shown.keys() & (rejected.keys() | none))
     run.levels = dict(shown_level_counts(shown, rejected, none))
 
 
-def none_rejected(run: LearnRun, shown: dict[str, JsonObject]) -> set[str]:
+def none_rejected(
+    labels: Labels, project_id: str, annotation_type: str, shown: Mapping[str, JsonObject]
+) -> set[str]:
     """Find the images whose suggested "none of these" a person rejected, to count them as Label shows them.
 
     The index does not keep such a rejection, so the label files of the images suggested "none of these" are
     read (only those: any other suggestion is never changed by it).
 
     Args:
-        run: the state, with the entries of the images.
+        labels: the label store.
+        project_id: the project.
+        annotation_type: the annotation type.
         shown: image id to the suggestion of each image a person will see.
 
     Returns:
@@ -276,7 +282,7 @@ def none_rejected(run: LearnRun, shown: dict[str, JsonObject]) -> set[str]:
         for image_id, guess in shown.items()
         if guess["classes"] == []
         and rejected_none(
-            run.labels.get(run.project_id, image_id, annotation_type=run.annotation_type).rejected_suggestions
+            labels.get(project_id, image_id, annotation_type=annotation_type).rejected_suggestions
         )
     }
 

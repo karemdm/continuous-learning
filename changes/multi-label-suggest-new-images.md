@@ -1,0 +1,1 @@
+- Suggest on a current version of a project with several classes per image gives the new images a set of classes instead of failing.

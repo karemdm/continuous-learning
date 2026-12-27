@@ -12,7 +12,7 @@ NumPy only, like ``heads.py``. Each class is a yes/no question on the embedding 
   head fitted without it), else it is ``DEFAULT_THRESHOLD``.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -113,6 +113,43 @@ def sigmoid(scores: np.ndarray) -> np.ndarray:
         The same shape, from 0 to 1.
     """
     return np.asarray(0.5 * (1.0 + np.tanh(0.5 * scores)))
+
+
+def is_multi_head(arrays: Mapping[str, np.ndarray]) -> bool:
+    """Tell whether a kept head is one of several classes per image (``MultiModel.arrays``).
+
+    Args:
+        arrays: the content of ``head.npz`` by name.
+
+    Returns:
+        True for a head of one sigmoid per class.
+    """
+    return "kind" in arrays and str(arrays["kind"]) == MULTI_HEAD
+
+
+def multi_from_arrays(arrays: Mapping[str, np.ndarray], head: JsonObject) -> MultiModel:
+    """Rebuild the head a version kept so it answers again, with the levels of its card.
+
+    Args:
+        arrays: the content of ``head.npz`` (``MultiModel.arrays``).
+        head: the ``head`` of the card (``MultiModel.describe``): where each threshold was chosen and the
+            sureness from which a suggestion is Likely.
+
+    Returns:
+        The model.
+    """
+    classes = tuple(str(name) for name in arrays["classes"])
+    kept = head.get("thresholds") or {}
+    likely = dict(head.get("likely") or {})
+    return MultiModel(
+        classes=classes,
+        weights=np.asarray(arrays["weights"], dtype=np.float64),
+        bias=np.asarray(arrays["bias"], dtype=np.float64),
+        thresholds=np.asarray(arrays["thresholds"], dtype=np.float64),
+        threshold_source=tuple(str((kept.get(name) or {}).get("source", DEFAULT)) for name in classes),
+        likely_from=None if likely.get("from") is None else float(likely["from"]),
+        likely=likely,
+    )
 
 
 def targets_of(labels: Sequence[Sequence[str]], classes: Sequence[str]) -> np.ndarray:
