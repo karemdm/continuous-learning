@@ -1,0 +1,1 @@
+- The command line import now says how many boxes or shapes it refused (a polygon in a box import, a box in a shape import).
