@@ -47,7 +47,8 @@ def test_a_version_says_which_likely_level_it_used_and_why_it_kept_its_own():
         " usedText(4, {target: null, level: null}, 'classification', {status: 'too_few_examples', min_support: 30}),"
         " usedText(4, {target: null, level: null}, 'classification', {status: 'too_few_examples'}),"
         " usedText(4, {target: null, level: null}, 'classification', {status: 'unreachable'}),"
-        " usedText(4, {target: null, level: 0.4}, 'classification', {status: 'calibrated'})]",
+        " usedText(4, {target: null, level: 0.4}, 'classification', {status: 'calibrated'}),"
+        " usedText(4, {source: 'own', target: null, level: null}, 'anomaly')]",
     )
     assert found == [
         "ui.likely.used_target",
@@ -60,6 +61,7 @@ def test_a_version_says_which_likely_level_it_used_and_why_it_kept_its_own():
         "ui.likely.none_few_plain",
         "ui.likely.none_unreachable",
         "ui.likely.used_own",
+        "",  # no level and no reason here: the card already says there is no Likely
     ]
     for language in ("en", "pt"):
         words = texts(language)

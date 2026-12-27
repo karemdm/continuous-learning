@@ -96,7 +96,8 @@ const OWN_REASONS = { unreachable: "ui.likely.used_unreachable", not_enough_data
  * @param {{status?: string, min_support?: number, examples?: number, checking?: boolean}|null} [own] - how the version
  *   calibrated its own level (`head.likely`, with the examples it set it on; `checking` for the checking examples of
  *   a fine-tune): a version with no level says why.
- * @returns {string} the sentence, or "" for a version made before the level was kept.
+ * @returns {string} the sentence, or "" for a version made before the level was kept and for one with no level and
+ *   no reason given here.
  */
 export function usedText(model, used, type, own = null) {
   if (!used) {
@@ -108,7 +109,10 @@ export function usedText(model, used, type, own = null) {
       return t("ui.likely.none_few_plain", { model, n: own.examples ?? 0 });  // a version made before the minimum was kept
     }
     const key = none === NO_LEVEL.too_few_examples && own.checking ? "ui.likely.none_few_checking" : none;
-    return key ? t(key, { model, min: own.min_support, n: own.examples ?? 0 }) : t("ui.likely.used_own", { model });
+    if (key) {
+      return t(key, { model, min: own.min_support, n: own.examples ?? 0 });
+    }
+    return used.level === null ? "" : t("ui.likely.used_own", { model });  // no level: its card says why there is none
   }
   const words = { model, from: used.from_model, target: targetPercent(used.target) };
   const apart = used.cross_fitted;
