@@ -258,6 +258,8 @@ def test_a_yolo_seg_folder_with_no_labelled_image_is_refused_not_imported_empty(
         (["a.json"], "labelme"),
         (["a.png", "classes.txt"], "masks"),
         (["instances.json"], "masks"),
+        (["a.txt", "a.jpg", "manifest.json"], "yolo"),
+        (["a.png", "instances.json", "manifest.json"], "masks"),
         (["a.txt", "a.json"], None),
         (["a.xml"], None),
         ([], None),
