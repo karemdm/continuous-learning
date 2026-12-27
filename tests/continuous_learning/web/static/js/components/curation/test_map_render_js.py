@@ -129,6 +129,14 @@ def test_a_task_map_adds_one_ring_to_the_legend_for_the_images_kept_to_measure()
 
 
 @needs_node
+def test_a_copies_map_names_the_images_without_copies_not_without_a_class():
+    data = "{ids: ['a','b'], label: ['c', 'c'], role: ['taught', 'taught'], task: [1, 1], group: ['g', null]}"
+    palette = "{muted: '#999', brand: '#00f', classes: ['#0f0']}"
+    legend = node_json(MODULE, "colorPoints", f"colorPoints({data}, 'group', [], {palette}).legend")
+    assert [item["text"] for item in legend] == ["ui.curation.map.copies", "ui.curation.map.no_copies"]
+
+
+@needs_node
 def test_the_points_are_drawn_one_path_per_colour_and_points_off_the_canvas_are_skipped():
     shown = dom_run(
         MODULE,

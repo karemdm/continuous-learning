@@ -3805,6 +3805,7 @@
   "ui.curation.map.none": "No class",
   "ui.curation.map.task": "Task {id}",
   "ui.curation.map.copies": "Has copies",
+  "ui.curation.map.no_copies": "No copies",
   "ui.curation.map.tool_click": "Select",
   "ui.curation.map.tool_box": "Box",
   "ui.curation.map.tool_lasso": "Lasso",
