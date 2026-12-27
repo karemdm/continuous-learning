@@ -2469,7 +2469,7 @@
   "ui.tasks.field.job_size": "Imagens por job",
   "ui.tasks.field.job_size_hint": "Vazio faz um job só, com todas as imagens. Não dá para mudar depois que a task é criada.",
   "ui.tasks.field.job_size_placeholder": "Vazio: um job só",
-  "ui.tasks.plan.single.one": "Um job com a {count} imagem.",
+  "ui.tasks.plan.single.one": "Um job com a imagem.",
   "ui.tasks.plan.single.other": "Um job com todas as {count} imagens.",
   "ui.tasks.plan.jobs.one": "{count} job de até {size} {size:imagem|imagens}.",
   "ui.tasks.plan.jobs.other": "{count} jobs de até {size} {size:imagem|imagens}.",

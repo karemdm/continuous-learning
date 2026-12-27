@@ -2469,7 +2469,7 @@
   "ui.tasks.field.job_size": "Images per job",
   "ui.tasks.field.job_size_hint": "Empty makes one job with all the images. It cannot be changed after the task is created.",
   "ui.tasks.field.job_size_placeholder": "Empty: one job",
-  "ui.tasks.plan.single.one": "One job with the {count} image.",
+  "ui.tasks.plan.single.one": "One job with the image.",
   "ui.tasks.plan.single.other": "One job with all {count} images.",
   "ui.tasks.plan.jobs.one": "{count} job of up to {size} {size:image|images}.",
   "ui.tasks.plan.jobs.other": "{count} jobs of up to {size} {size:image|images}.",
