@@ -1,5 +1,5 @@
 import pytest
-from tests.continuous_learning.ml.measure.test_coverage import ranked
+from tests.continuous_learning.ml.measure.conftest import ranked
 
 from continuous_learning.core.errors_ml import CoverageNotAvailable, LikelyLevelNotOnCurve
 from continuous_learning.ml.measure import likely_choice as lc

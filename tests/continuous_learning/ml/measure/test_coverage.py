@@ -1,16 +1,8 @@
 import numpy as np
+from tests.continuous_learning.ml.measure.conftest import ranked
 
 from continuous_learning.ml.embeddings.heads import LIKELY_MIN_ANSWERS
 from continuous_learning.ml.measure import coverage as cov
-
-
-def ranked(count=200, seed=1):
-    """Confidence tells the truth most of the time: the higher the score, the likelier a right answer."""
-    rng = np.random.default_rng(seed)
-    scores = rng.uniform(0, 1, count)
-    right = rng.uniform(0, 1, count) < 0.5 + 0.5 * scores
-    groups = [f"g{n}" for n in range(count)]
-    return scores, right, groups
 
 
 def test_the_coverage_never_falls_as_the_level_goes_down():
