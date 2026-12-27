@@ -3,7 +3,6 @@
 import os
 import shutil
 import sys
-import time
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -11,6 +10,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from tests.continuous_learning.ml.core.conftest import OLD, WAIT, keep_run_folders, wait_for_files
 
 from continuous_learning.core.job import Job
 from continuous_learning.core.scheduler import Scheduler
@@ -36,10 +36,8 @@ from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.image_records import Candidate
 from continuous_learning.projects.projects import Projects
 
-WAIT = 60
 SEGMENTATION = "segmentation"
 TRIANGLE = [[0.5, 0.5], [0.9, 0.5], [0.7, 0.9]]
-OLD = 1_000_000_000  # a modification time no file written by the test has
 SLOW = {"delay_ms": 80}  # the fake worker waits this long after each image, so a test can stop it halfway
 
 
@@ -137,22 +135,6 @@ def kits(tmp_path, make_image):
     yield open_kit
     for kit in opened:
         kit.close()
-
-
-def wait_for_files(folder: Path, count: int) -> None:
-    deadline = time.monotonic() + WAIT
-    while time.monotonic() < deadline:
-        if folder.is_dir() and len(list(folder.glob("*.npz"))) >= count:
-            return
-        time.sleep(0.01)
-    raise AssertionError(f"{folder} never had {count} files")
-
-
-def keep_run_folders(real, path, *args, **kwargs):
-    """``shutil.rmtree`` that leaves the run folders, so the test can look at what the worker wrote."""
-    if Path(path).parent.name == "runs":
-        return None
-    return real(path, *args, **kwargs)
 
 
 def without_job(answers):

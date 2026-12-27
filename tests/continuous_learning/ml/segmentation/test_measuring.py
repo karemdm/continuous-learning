@@ -5,7 +5,7 @@ import shutil
 from functools import partial
 
 import pytest
-from tests.continuous_learning.ml.core.test_resume import OLD, keep_run_folders, wait_for_files
+from tests.continuous_learning.ml.core.conftest import OLD, keep_run_folders, wait_for_files
 from tests.continuous_learning.ml.segmentation.conftest import FAST, SEGMENTATION, WAIT, SegmentKit
 
 from continuous_learning.core.errors_ml import (
