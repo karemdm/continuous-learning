@@ -78,7 +78,10 @@ def test_a_server_that_does_not_answer_fails_without_keeping_anything(tmp_path, 
     assert not example_root(tmp_path / "ws", example).exists()
 
 
-@pytest.mark.parametrize("name", ["top/processed/../../x/a.jpg", "/abs/a.jpg", "top\\processed\\x\\a.jpg"])
+@pytest.mark.parametrize(
+    "name",
+    ["top/processed/../../x/a.jpg", "/abs/a.jpg", "top\\processed\\x\\a.jpg", "top/processed/c:x/a.jpg"],
+)
 def test_an_archive_with_an_entry_that_leaves_the_folder_is_refused(tmp_path, example_kit, name):
     example = example_kit.build(bad=name).get("tiles")
     with pytest.raises(ExampleInvalid):

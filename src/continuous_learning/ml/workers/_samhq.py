@@ -52,7 +52,9 @@ class SamHqAdapter(_sam_predict.PredictorAdapter):  # type: ignore[misc]  # a ne
         # the package loads a checkpoint without a map location, which fails on a machine without CUDA
         network = package.sam_model_registry[self.config](checkpoint=None)
         if not self.random_weights and found is not None:
-            outcome = network.load_state_dict(self.torch.load(found, map_location="cpu"), strict=False)
+            outcome = network.load_state_dict(
+                self.torch.load(found, map_location="cpu", weights_only=True), strict=False
+            )
             if outcome.missing_keys:
                 raise ValueError(f"weights do not fit the network: {len(outcome.missing_keys)} keys missing")
         network.to(device=self.device)
