@@ -1,0 +1,1 @@
+- Deleting a task or a job no longer lists its image count a second time under the text that already says it.

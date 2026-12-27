@@ -181,7 +181,7 @@ async function sendDelete(state) {
  * refusal of the server (a job of the queue using the project, for example) inside the dialog.
  * @param {Object} options - what to show.
  * @param {string} options.title - the title.
- * @param {Array<Node>} options.intro - the paragraphs before the counts.
+ * @param {Array<Node>} options.intro - the paragraphs before the counts (then "They hold:" when there are some).
  * @param {Object} options.impact - the counts.
  * @param {Array<Node>} options.notes - the paragraphs after the counts.
  * @param {string} options.url - the DELETE route, without the query.
@@ -192,7 +192,9 @@ async function sendDelete(state) {
 function openDeleteDialog({ title, intro, impact, notes, url, label, done, toast }) {
   const error = el("p", { class: "field-error", role: "alert", text: busyText(impact) });
   const trash = el("p", { class: "muted", text: t("ui.delete.trash_note") });  // nothing goes for good until then
-  const body = el("div", { class: "form" }, ...intro, impactList(impact, true), trash, ...notes, error);
+  const list = impactList({ ...impact, images: 0 }, true);  // no images line: the text above counts them
+  const hold = el("p", { text: t("ui.delete.impact.hold", { count: impact.images }), hidden: list.hidden });
+  const body = el("div", { class: "form" }, ...intro, hold, list, trash, ...notes, error);
   const state = { url, impact, toast, done, error };
   const dialog = openDialog({ title, body, actions: [{ label, kind: "danger", onClick: () => sendDelete(state) }] });
   if (impact.busy) {  // refused up front, with the reason in words: the person is not asked to confirm in vain
