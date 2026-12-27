@@ -18,7 +18,7 @@ import { embedBlock } from "./curation-embed.js";
 import { installUmap, readMap, setClustering, startMap } from "./map-api.js";
 import { homeView } from "./map-geometry.js";
 import { renderMap } from "./map-render.js";
-import { buildToolbar, buildZoomControls, clustersShown, mapKeyDown, mapKeyUp, syncToolbar } from "./map-toolbar.js";
+import { buildToolbar, buildZoomControls, clustersShown, mapKeyDown, mapKeyUp, refreshOptions, syncToolbar } from "./map-toolbar.js";
 import { tipPlace, wireTools } from "./map-tools.js";
 
 const NARROW = "(max-width: 767px)";  // a phone: Select only
@@ -132,7 +132,7 @@ function paintTexts(m) {
     return;
   }
   m.language = currentLanguage();
-  buildToolbar(m, { install: () => askInstall(m), recompute: () => update(m), cluster: (choice) => update(m, () => setClustering(m.project.id, choice)) });
+  buildToolbar(m, { install: () => askInstall(m), recompute: () => update(m), cluster: (choice) => update(m, () => setClustering(m.project.id, choice), choice) });
   const zoom = buildZoomControls(m);
   m.zoom.replaceWith(zoom);
   m.zoom = zoom;
@@ -320,14 +320,21 @@ async function runInstall(m, failure) {
 }
 
 /**
- * Run the map job (it uses UMAP when installed) and read the map again.
+ * Run the map job (it uses UMAP when installed) and read the map again. While it runs, the Map options show the
+ * clustering asked for and say that the map is being updated.
  * @param {Object} m - the map state.
  * @param {Function} [start] - queues the job (by default the map job as it is; a new clustering method queues it too).
+ * @param {{method: string, k: number|null}|null} [choice] - the clustering asked for, or null for the map as it is.
  * @returns {Promise<void>} resolves when drawn.
  */
-async function update(m, start = () => startMap(m.project.id)) {
+async function update(m, start = () => startMap(m.project.id), choice = null) {
   try {
     const job = await start();
+    m.updating = true;
+    if (choice !== null && m.data?.clustering) {
+      m.data.clustering = { ...m.data.clustering, chosen: choice };
+    }
+    refreshOptions(m);
     showToast(t("ui.curation.map.updating"));
     await pollJob(job.id, () => {}, m.signal);
   } catch (error) {
@@ -336,9 +343,13 @@ async function update(m, start = () => startMap(m.project.id)) {
     }
     showToast(errorText(error), { kind: "error" });
     return;
+  } finally {
+    m.updating = false;
+    refreshOptions(m);
   }
   if (!m.signal.aborted) {
     await load(m);
+    refreshOptions(m);
   }
 }
 

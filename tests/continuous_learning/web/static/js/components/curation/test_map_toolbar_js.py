@@ -108,6 +108,33 @@ def test_map_options_hold_the_layout_and_recompute_and_install_and_run_what_is_c
 
 
 @needs_node
+def test_an_open_map_options_panel_follows_the_map_job():
+    found = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const m = make();
+        const group = m.toolbar.querySelector(".cur-mapgroup");
+        group.querySelectorAll("button")[0].click();
+        await tick();
+        const panel = group.querySelector(".cur-options");
+        const recompute = () => panel.querySelectorAll(".popover-item")[0];
+        const helps = () => panel.querySelectorAll(".cur-options-help").length;
+        m.updating = true;
+        mod.refreshOptions(m);
+        const running = { off: recompute().disabled, why: recompute().textContent, help: helps() };
+        m.updating = false;
+        m.data = { ...m.data, method: "umap", fresh: true, umap: { installable: false } };
+        mod.refreshOptions(m);
+        return { running, help: helps(), items: panel.querySelectorAll(".popover-item").length };
+        """,
+    )
+    assert found["running"]["off"] is True and "ui.curation.map.updating" in found["running"]["why"]
+    assert found["running"]["help"] == found["help"] + 1  # the PCA help goes with the UMAP map
+    assert found["items"] == 1  # Install UMAP layout is gone
+
+
+@needs_node
 def test_the_show_clusters_switch_is_kept_per_project_and_tells_the_screen():
     found = dom_run(
         MODULE,

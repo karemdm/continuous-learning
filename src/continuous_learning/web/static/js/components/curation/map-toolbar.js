@@ -145,12 +145,23 @@ function optionsMenu(m, actions) {
   const panel = el("div", { class: "popover-panel cur-options", role: "group", "aria-label": t("ui.curation.map.options"), hidden: true });
   const wrapper = el("div", { class: "popover" }, button, panel);
   const popover = createPopover({ wrapper, button, panel, onOpen: () => paintOptions(m, actions, panel, () => popover.close(false)) });
+  m.options = { panel, actions, close: () => popover.close(false) };
   return wrapper;
 }
 
 /**
- * Fill the Map options panel for the map now shown.
- * @param {Object} m - the map state (`data`: `method`, `fresh`, `umap.installable`).
+ * Paint the Map options panel again when it is open, so that it follows a map job that starts or ends.
+ * @param {Object} m - the map state (`options` from the toolbar).
+ */
+export function refreshOptions(m) {
+  if (m.options && !m.options.panel.hidden) {
+    paintOptions(m, m.options.actions, m.options.panel, m.options.close);
+  }
+}
+
+/**
+ * Fill the Map options panel for the map now shown; while a map job runs, Recompute map says so.
+ * @param {Object} m - the map state (`data`: `method`, `fresh`, `umap.installable`; `updating` while a job runs).
  * @param {{install: Function, recompute: Function, cluster: Function}} actions - what the items run.
  * @param {HTMLElement} panel - the panel.
  * @param {Function} close - closes the panel.
@@ -158,10 +169,11 @@ function optionsMenu(m, actions) {
 function paintOptions(m, actions, panel, close) {
   const data = m.data ?? {};
   const pca = data.method !== "umap";
+  const busy = m.updating ? t("ui.curation.map.updating") : null;
   const parts = [
     el("p", { class: "cur-options-line", text: t("ui.curation.map.layout", { method: pca ? "PCA" : "UMAP" }) }),
     pca ? el("p", { class: "muted cur-options-help", text: t("ui.curation.map.layout_help") }) : null,
-    optionItem("redo", t("ui.curation.map.recompute"), data.fresh === true ? t("ui.curation.map.recompute_fresh") : null, () => {
+    optionItem("redo", t("ui.curation.map.recompute"), busy ?? (data.fresh === true ? t("ui.curation.map.recompute_fresh") : null), () => {
       close();
       actions.recompute();
     }),
