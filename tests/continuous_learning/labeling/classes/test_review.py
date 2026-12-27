@@ -207,6 +207,9 @@ def test_the_level_counts_use_the_capped_level_of_the_mask():
     counts = shown_level_counts(guesses, {"a": ("c001",), "x": ("c001",)})
     assert dict(counts) == {"uncertain": 2, "likely": 1}
     assert dict(shown_level_counts(guesses, {})) == {"likely": 2, "uncertain": 1}
+    none = {**GUESS, "classes": []}  # "none of these", rejected on "n" only
+    counts = shown_level_counts({"n": none, "m": none}, {}, none_rejected={"n"})
+    assert dict(counts) == {"uncertain": 1, "likely": 1}
 
 
 def test_an_image_marked_as_having_no_object_with_a_suggested_box_is_to_check_and_still_to_review():

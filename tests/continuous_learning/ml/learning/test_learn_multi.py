@@ -7,6 +7,7 @@ from tests.continuous_learning.ml.learning.test_learn import DIM, Stack
 from continuous_learning.core.errors_ml import NotEnoughExamples
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.groups import save_groups
+from continuous_learning.labeling.classes.review import LIKELY, ReviewOp
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.learning.learn_multi import class_order, level_of, reference_of
 from continuous_learning.ml.measure.measure import MEASURED
@@ -76,6 +77,24 @@ def test_several_classes_are_learned_measured_per_class_and_suggested_as_a_set(s
     assert answers[ids[4 * 30 + 29]]["classes"] == []  # none of these
     suggestion = several.labels.get(several.pid, ids[29]).suggestions[0]
     assert [item["class"] for item in suggestion["classes"]] == [several.class_ids[0]]
+
+
+def test_the_card_counts_the_levels_label_shows_after_the_rejections(several):
+    ids = populate(several, per_kind=30, teach=8, keep=14)
+    assert several.learn().state == "done"
+    unlabeled = [image_id for number, image_id in enumerate(ids) if number % 30 >= 8 + 14]
+    records = [several.labels.get(several.pid, image_id) for image_id in unlabeled]
+    likely = [record for record in records if record.suggestions and record.suggestions[0]["level"] == LIKELY]
+    a_set = next(record for record in likely if record.suggestions[0]["classes"])
+    none = next(record for record in likely if record.suggestions[0]["classes"] == [])
+    for record in (a_set, none):
+        several.labels.review(several.pid, record.image_id, record.rev, [ReviewOp("s1", "reject")])
+    done = several.learn()
+    assert done.state == "done", (done.error_code, done.error_params)
+    card = list_cards(several.projects.path_of(several.pid))[-1]
+    shown = several.labels.review_summary(several.pid)
+    assert (card["suggested"]["likely"], card["suggested"]["uncertain"]) == (shown.likely, shown.uncertain)
+    assert card["rejections"] == 2
 
 
 def test_an_image_kept_to_measure_nearly_the_same_as_an_example_is_left_out_of_the_measure(several):
