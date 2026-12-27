@@ -233,21 +233,25 @@ def test_a_prefix_the_names_share_is_offered_and_stripping_it_reads_the_preview_
 
 
 @needs_node
-def test_a_class_folder_preview_says_masks_only_when_the_folder_has_some():
+def test_a_class_folder_preview_names_masks_and_other_files_only_when_the_folder_has_some():
     shown = dom_run(
         MODULE,
         PAGE
         + """
-        const facts = (total) => {
-          open(folderState(), folder({ total_masks: total }));
+        const facts = (over) => {
+          open(folderState(), folder(over));
           const text = document.querySelector(".labeled-facts").textContent;
           document.querySelector("dialog").querySelector(".dialog-foot button").click();
           return text;
         };
-        return [facts(0), facts(3)];
+        return [facts({}), facts({ total_masks: 3 }), facts({ unclassified: 2, ignored: 1 })];
         """,
     )
-    assert shown == ["ui.labeled.facts.plain", "ui.labeled.facts.folder"]
+    assert shown == [
+        "ui.labeled.facts.plain",
+        "ui.labeled.facts.folder",
+        "ui.labeled.facts.plain ui.labeled.facts.unclassified ui.labeled.facts.ignored",
+    ]
 
 
 TAUGHT = """
