@@ -1,0 +1,1 @@
+- The Activity page has Clear finished jobs, which takes the done, failed and canceled jobs of the chosen project out of the history.
