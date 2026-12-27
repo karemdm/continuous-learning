@@ -1,7 +1,7 @@
 /**
  * The "Task" and "Job" selects of the Data grid: show the images of the whole project, of one task or of one of
- * its jobs. The job select appears once a task is chosen; a project with a single task has no Task select and
- * lists the jobs of that task at once. It is the same filter the "Show images" buttons of the
+ * its jobs. The job select appears once a task of two jobs or more is chosen; a project with a single task has no
+ * Task select and lists the jobs of that task at once. It is the same filter the "Show images" buttons of the
  * Tasks panel set, so the two always agree.
  * @module components/scope-bar
  */
@@ -60,7 +60,7 @@ function paintBar(bar) {
   );
   bar.taskSelect.value = bar.current.task === null ? "" : String(bar.current.task);
   bar.taskField.hidden = bar.tasks.length === 1;  // one task: nothing to choose between
-  bar.jobField.hidden = jobsTask(bar) === null;
+  bar.jobField.hidden = jobsTask(bar) === null || bar.jobs.length < 2;  // a single job is the whole task
   bar.jobSelect.replaceChildren(
     el("option", { value: "", text: t("ui.scope.all_jobs") }),
     ...bar.jobs.map((job) => el("option", { value: String(job.n), text: t("ui.scope.job_option", { n: job.n, first: formatNumber(job.first), last: formatNumber(job.last) }) })),

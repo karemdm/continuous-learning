@@ -1,0 +1,1 @@
+- Label and Data: no Job select when the task in view has a single job (both choices showed the same images).
