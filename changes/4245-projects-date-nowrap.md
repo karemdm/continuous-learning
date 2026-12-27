@@ -1,0 +1,1 @@
+- The Updated column of the Projects list keeps each date on one line down to 1024 px wide.
