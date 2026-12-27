@@ -12,6 +12,7 @@ import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
 import { keyMatch } from "../../shell/key-catalog.js";
 import { showToast } from "../../shell/toast.js";
+import { UNDO_TOAST_MS } from "./label-config.js";
 import { createFlagRow } from "../flag-row.js";
 import { applyFlagChange, flagTitle, sendFlag } from "../image-flags.js";
 
@@ -121,7 +122,7 @@ export async function toggleFlag(s) {
     group: "image-flag",
     actionLabel: t("ui.label.undo"),
     onAction: () => sendFlag(s.project.id, back, null, (done) => onLabelFlag(s, s.flag, done)),
-    timeout: 6000,
+    timeout: UNDO_TOAST_MS,
   });
 }
 

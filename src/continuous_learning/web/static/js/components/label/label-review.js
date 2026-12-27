@@ -12,7 +12,7 @@ import { readCheckCounts } from "./label-check.js";
 import { readOpening, syncJobFinish } from "./label-scope.js";
 import { readLabelSummary, showSegment } from "../review/review-scope.js";
 import { scopeQuery } from "../scope-bar.js";
-import { SUMMARY_DELAY_MS } from "./label-config.js";
+import { SUMMARY_DELAY_MS, UNDO_TOAST_MS } from "./label-config.js";
 import { loadSuggestion } from "./label-nav.js";
 import { paintCurrent, paintLegend, paintQueueCount, showEnd } from "./label-paint.js";
 
@@ -91,7 +91,7 @@ export async function forget(s, classId) {
     kind: "ok",
     plain: true,
     actionLabel: t("ui.label.undo"),
-    timeout: 6000,
+    timeout: UNDO_TOAST_MS,
     onAction: () => undoForget(s, classId, image),
   });
 }

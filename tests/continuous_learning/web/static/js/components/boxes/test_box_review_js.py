@@ -59,6 +59,23 @@ def test_two_fast_undos_of_a_review_answer_send_one_request_and_the_second_finds
 
 
 @needs_node
+def test_taking_an_answer_back_closes_its_message_with_undo():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        api.rejectOne(s, "b");
+        await s.chains.get("img");
+        const before = toasts.querySelectorAll(".toast").map((n) => n.textContent);
+        await api.undo(s, "img");
+        return { before, after: toasts.querySelectorAll(".toast").map((n) => n.textContent) };
+        """,
+    )
+    assert any("ui.label.undo" in text for text in shown["before"])
+    assert shown["after"] == []
+
+
+@needs_node
 def test_a_moved_suggestion_keeps_its_place_when_another_one_is_selected():
     shown = dom_run(
         MODULE,

@@ -22,6 +22,7 @@ import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
 import { CHECKING, keepClassesInRoute } from "../../shell/image-filter.js";
 import { showToast } from "../../shell/toast.js";
+import { UNDO_TOAST_MS } from "./label-config.js";
 import { readMarks, sendFlag } from "../image-flags.js";
 import { onLabelFlag, toggleFlag } from "./label-flags.js";
 import { createPopover } from "../popover.js";
@@ -378,7 +379,7 @@ async function markChecked(s, image, say, flagged = false) {
     const check = { image, index: removed?.index ?? 0, walk: s.check.walk, flagged };
     keepConfirm(s, check);
     const text = flagged ? "ui.check.flagged" : "ui.check.checked";
-    showToast(t(text, { name: s.check.screen.name(s, image) }), { kind: "ok", plain: true, group: "check-answer", actionLabel: t("ui.label.undo"), onAction: () => undoFromToast(s, check), timeout: 6000 });
+    showToast(t(text, { name: s.check.screen.name(s, image) }), { kind: "ok", plain: true, group: "check-answer", actionLabel: t("ui.label.undo"), onAction: () => undoFromToast(s, check), timeout: UNDO_TOAST_MS });
   }
 }
 

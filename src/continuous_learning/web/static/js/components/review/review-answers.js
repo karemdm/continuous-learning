@@ -12,9 +12,9 @@
 
 import { ApiError, api, canRetry, errorText } from "../../shell/api.js";
 import { t } from "../../shell/i18n.js";
-import { showToast } from "../../shell/toast.js";
+import { dismissToastGroups, showToast } from "../../shell/toast.js";
 import { levelText } from "../provenance-chip.js";
-import { UNDO_TOAST_MS } from "../label/label-config.js";
+import { ANSWER_TOASTS, UNDO_TOAST_MS } from "../label/label-config.js";
 import { forgetEdits } from "./review-edits.js";
 
 /**
@@ -127,7 +127,7 @@ function nameOf(s, item, op) {
  * @param {string} text - what the toast says.
  */
 function undoToast(s, id, text) {
-  showToast(text, { kind: "ok", plain: true, group: "review-answer", actionLabel: t("ui.label.undo"), onAction: () => undo(s, id), timeout: UNDO_TOAST_MS });
+  showToast(text, { kind: "ok", plain: true, group: ANSWER_TOASTS, actionLabel: t("ui.label.undo"), onAction: () => undo(s, id), timeout: UNDO_TOAST_MS });
 }
 
 /**
@@ -317,12 +317,14 @@ export function acceptAll(s) {
 }
 
 /**
- * Take back the last answer of an image (the server's undo of a review) and show its suggestion again.
+ * Take back the last answer of an image (the server's undo of a review) and show its suggestion again; the
+ * message of the answer closes.
  * @param {Object} s - the state of the review.
  * @param {string} id - the image.
  * @returns {Promise<void>} resolves when the image is drawn again.
  */
 export async function undo(s, id) {
+  dismissToastGroups([ANSWER_TOASTS]);
   if (!s.undoable.has(id)) {
     showToast(t("ui.label.undo.nothing"));
     return;

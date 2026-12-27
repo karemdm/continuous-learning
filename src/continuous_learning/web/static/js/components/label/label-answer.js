@@ -18,10 +18,8 @@ import { advance, goTo, loadSuggestion, openAt, showImage } from "./label-nav.js
 import { applySet, commitSet, setRedrawn, takeSet, toggleClass } from "./label-multi.js";
 import { hiddenHeld, isHeld, paintCurrent, showEnd } from "./label-paint.js";
 import { batchUndone, refreshSummary, scheduleSummary, shiftReview } from "./label-review.js";
+import { ANSWER_TOASTS, UNDO_TOAST_MS } from "./label-config.js";
 import { q } from "./label-state.js";
-
-/** The group of the messages that say what a change did, with Undo: one at a time, closed by any undo. */
-export const ANSWER_TOASTS = "review-answer";
 
 /**
  * Tell whether Enter or A can accept the suggestion on screen: it names a class, and nobody labeled the image.
@@ -161,7 +159,7 @@ export async function rejectClass(s, classId) {
     await loadSuggestion(s, image);
   }
   const name = s.byId.get(classId)?.name ?? classId;
-  showToast(t("ui.review.rejected_one", { name }), { kind: "ok", plain: true, group: ANSWER_TOASTS, actionLabel: t("ui.label.undo"), onAction: () => undoOf(s, image.id), timeout: 6000 });
+  showToast(t("ui.review.rejected_one", { name }), { kind: "ok", plain: true, group: ANSWER_TOASTS, actionLabel: t("ui.label.undo"), onAction: () => undoOf(s, image.id), timeout: UNDO_TOAST_MS });
   scheduleSummary(s);
 }
 
@@ -206,7 +204,7 @@ function sayAnswered(s, imageId, action, classId, held, shown = []) {
   const refused = names.length > 0 ? t("ui.review.rejected_class", { name: formatList(names) }) : t("ui.review.rejected");
   const said = { accept: t("ui.review.accepted", { name }), correct: t("ui.review.corrected", { name }), reject: refused }[action];
   const text = held && action !== "reject" ? `${said} ${t("ui.review.left_measure")}` : said;
-  showToast(text, { kind: "ok", plain: true, group: ANSWER_TOASTS, actionLabel: t("ui.label.undo"), onAction: () => undoOf(s, imageId), timeout: 6000 });
+  showToast(text, { kind: "ok", plain: true, group: ANSWER_TOASTS, actionLabel: t("ui.label.undo"), onAction: () => undoOf(s, imageId), timeout: UNDO_TOAST_MS });
 }
 
 /**
@@ -456,7 +454,7 @@ function nameOf(s, classId) {
  * @param {string} to - the class it has now.
  */
 function sayChanged(s, imageId, from, to) {
-  showToast(t("ui.label.changed", { from: nameOf(s, from), to: nameOf(s, to) }), { kind: "info", group: ANSWER_TOASTS, actionLabel: t("ui.label.undo"), onAction: () => undoOf(s, imageId), timeout: 6000 });
+  showToast(t("ui.label.changed", { from: nameOf(s, from), to: nameOf(s, to) }), { kind: "info", group: ANSWER_TOASTS, actionLabel: t("ui.label.undo"), onAction: () => undoOf(s, imageId), timeout: UNDO_TOAST_MS });
 }
 
 /**
