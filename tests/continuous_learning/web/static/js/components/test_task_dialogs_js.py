@@ -150,13 +150,17 @@ def test_deleting_a_task_lists_what_goes_then_sends_the_image_count_as_the_confi
         await mod.deleteTaskDialog({ projectId: "p1", task, onDeleted: (n) => done.push(n) });
         const impacts = dialogOf().querySelectorAll("[data-impact]");
         const lines = impacts.map((node) => node.getAttribute("data-impact"));
+        const hold = dialogOf().querySelectorAll(".dialog-body p")
+          .find((node) => node.textContent === "ui.delete.impact.hold");
         press(".dialog-foot .btn-danger");
         await settle();
-        return { lines, last: calls.at(-1), done, open: dialogOf() !== null, toast: toastTexts()[0] };
+        return { lines, hold: !hold.hidden, last: calls.at(-1), done, open: dialogOf() !== null,
+          toast: toastTexts()[0] };
         """
     )
     result = dom_run(MODULE, code)
-    assert result["lines"] == ["images", "labels"] and result["done"] == [12] and result["open"] is False
+    assert result["lines"] == ["labels"] and result["hold"] is True
+    assert result["done"] == [12] and result["open"] is False
     assert result["last"]["method"] == "DELETE" and result["last"]["path"].endswith("?confirm=12")
     assert "ui.tasks.deleted" in result["toast"]
 
@@ -226,7 +230,7 @@ def test_deleting_a_job_reads_the_impact_of_that_job_and_deletes_only_it():
         """
     )
     lines, paths, done, toast = dom_run(MODULE, code)
-    assert lines == ["images"] and done == [5] and toast is True
+    assert lines == [] and done == [5] and toast is True
     assert paths == [
         "GET /api/projects/p1/tasks/4/impact?job=2",
         "DELETE /api/projects/p1/tasks/4/jobs/2?confirm=5",
@@ -241,9 +245,9 @@ def test_deleting_the_last_job_says_nothing_goes_before_the_trash_is_emptied_and
         routes["GET /api/projects/p1/tasks/4/impact?job=2"] = impact({ images: 5, labels: 0 });
         await mod.deleteJobDialog({ projectId: "p1", task: { ...task, jobs: 2 }, job: 2, onDeleted() {} });
         const nodes = dialogOf().querySelectorAll(".dialog-body li, .dialog-body p");
-        return [...nodes].map((node) => node.textContent);
+        return [...nodes].filter((node) => !node.closest("[hidden]")).map((node) => node.textContent);
         """
     )
     said = dom_run(MODULE, code)
-    assert "ui.delete.impact.images_to_trash" in said  # a count, not "their files, thumbnails and embeddings"
+    assert not any(text.startswith("ui.delete.impact") for text in said)  # the text above counts the images
     assert "ui.delete.trash_note" in said and "ui.jobs.delete.renumber" not in said
