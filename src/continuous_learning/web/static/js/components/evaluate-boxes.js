@@ -16,11 +16,10 @@ import { leftOutText, measureStatus, noMeasureText } from "../shell/measure.js";
 import { classChip, classOf } from "./class-chip.js";
 import { glossNote } from "./evaluate-gloss.js";
 import { intervalHow } from "./evaluate-measure.js";
+import { intervalBar } from "./interval-bar.js";
 import { tableToggle } from "./learning-curve.js";
 import { similarNote } from "./version-card.js";
 
-/** The size of the interval bar of a tile. */
-const BAR = { width: 96, height: 8 };
 /** The size and margins of the precision-recall curve. */
 const CURVE = { width: 320, height: 240, left: 36, right: 12, top: 12, bottom: 32 };
 /** The tiles, in order: the key of the measure and its label. */
@@ -33,17 +32,6 @@ const TILES = [["map50", "ui.evaluate.box.map"], ["map50_95", "ui.evaluate.box.m
  */
 export function boxRange(estimate) {
   return t("ui.evaluate.box.range", { value: formatDecimal(estimate.value), low: formatDecimal(estimate.low), high: formatDecimal(estimate.high) });
-}
-
-/**
- * Place an interval on the bar of a tile.
- * @param {{value: number, low: number, high: number}} estimate - the value and its interval, in 0..1.
- * @param {number} [width] - the width of the bar in pixels.
- * @returns {{low: number, high: number, point: number}} the x of the band ends and of the point.
- */
-export function barPlaces(estimate, width = BAR.width) {
-  const at = (value) => Math.round(Math.min(1, Math.max(0, value)) * width * 10) / 10;
-  return { low: at(estimate.low), high: at(estimate.high), point: at(estimate.value) };
 }
 
 /**
@@ -100,18 +88,6 @@ export function curveDrawing(curve, recall, precision, box = CURVE) {
   const point = recall && precision ? { x: x(recall.value), y: y(precision.value) } : null;
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((at) => ({ at, x: x(at), y: y(at) }));
   return { line, point, ticks };
-}
-
-/**
- * Draw the interval bar of a tile (decoration: its text is in the tile).
- * @param {{value: number, low: number, high: number}} estimate - the value and its interval.
- * @returns {SVGElement} the bar.
- */
-function intervalBar(estimate) {
-  const place = barPlaces(estimate);
-  const root = svg("svg", { class: "interval-bar", width: BAR.width + 12, height: 14, viewBox: `-6 -3 ${BAR.width + 12} 14`, "aria-hidden": "true", focusable: "false" });
-  root.append(svg("rect", { class: "interval-track", x: 0, y: 2, width: BAR.width, height: 4, rx: 2 }), svg("rect", { class: "interval-band", x: place.low, y: 2, width: Math.max(1, place.high - place.low), height: 4, rx: 2 }), svg("circle", { class: "interval-point", cx: place.point, cy: 4, r: 5 }));
-  return root;
 }
 
 /**
