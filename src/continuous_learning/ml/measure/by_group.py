@@ -57,7 +57,6 @@ from continuous_learning.ml.measure.measure import (
 TAG = "tag"
 BATCH = "batch"
 SIZE = "size"
-GROUPINGS = (TAG, BATCH, SIZE)
 SIZES = ("small", "medium", "large")
 SMALL_BELOW = 0.0033  # [Estimate] COCO small (32 x 32 pixels) as a share of a 640 x 480 image
 LARGE_FROM = 0.03  # [Estimate] COCO large (96 x 96 pixels) as a share of a 640 x 480 image

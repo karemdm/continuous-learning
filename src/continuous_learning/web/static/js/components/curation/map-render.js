@@ -305,7 +305,7 @@ function traceDots(ctx, spots, radius) {
  * @returns {{groups: Array<Object>, rings: Array<[number, number]>}} the groups (`color`, `hollow`, `spots`) and
  *   the centres of the selected points.
  */
-export function dotGroups(m, paint, margin) {
+function dotGroups(m, paint, margin) {
   const groups = new Map();
   const rings = [];
   for (let i = 0; i < m.data.ids.length; i += 1) {
