@@ -1,9 +1,10 @@
 /**
  * The tool rail of the Label workspace: a vertical strip of big buttons left of the image (a small floating strip
  * on a phone). It holds the tools of the annotation type being labelled and a few view buttons (the queue of
- * images, the image adjustments). Only what exists is listed: classification has one tool, detection has Select
- * and move (V), Box (B) and Pan (hold Space), the segmentation types have Select, Polygon (P), Brush (R), Eraser (E)
- * Click-to-segment (S) and Pan (docs/UX.md 4.1), with no ghost buttons.
+ * images, the image adjustments). Only what exists is listed: classification has no tool to switch, detection has
+ * Select and move (V), Box (B) and Pan (hold Space), the segmentation types have Select, Polygon (P), Brush (R),
+ * Eraser (E), Click-to-segment (S) and Pan (docs/UX.md 4.1), with no ghost buttons. A button shows its icon; its name
+ * is the tooltip and the accessible name.
  * @module components/label/label-tools
  */
 
@@ -11,45 +12,32 @@ import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
 
-/** The tools of the segmentation types: Select (V), Polygon (P), Brush (R), Eraser (E), Click-to-segment (S) and Pan
- *. */
+/** The tools of the segmentation types: Select (V), Polygon (P), Brush (R), Eraser (E), Click-to-segment (S), Pan. */
 const SHAPE_TOOLS = [
-  { id: "select", icon: "pointer", label: "ui.label.tool.select", caption: "ui.label.tool.select_short" },
-  { id: "polygon", icon: "polygon", label: "ui.label.tool.polygon", caption: "ui.label.tool.polygon_short" },
-  { id: "brush", icon: "brush", label: "ui.label.tool.brush", caption: "ui.label.tool.brush_short" },
-  { id: "eraser", icon: "eraser", label: "ui.label.tool.eraser", caption: "ui.label.tool.eraser_short" },
-  { id: "segment", icon: "segment", label: "ui.label.tool.segment", caption: "ui.label.tool.segment_short" },
-  { id: "pan", icon: "hand", label: "ui.label.tool.pan", caption: "ui.label.tool.pan_short" },
+  { id: "select", icon: "pointer", label: "ui.label.tool.select" },
+  { id: "polygon", icon: "polygon", label: "ui.label.tool.polygon" },
+  { id: "brush", icon: "brush", label: "ui.label.tool.brush" },
+  { id: "eraser", icon: "eraser", label: "ui.label.tool.eraser" },
+  { id: "segment", icon: "segment", label: "ui.label.tool.segment" },
+  { id: "pan", icon: "hand", label: "ui.label.tool.pan" },
 ];
 
 /**
- * The tools of each annotation type, in the order of the rail. A tool has an `id`, an `icon`, the text keys of
- * its name (`label`, a sentence that says what it does) and its caption (`caption`, one short word).
- * @type {Object<string, Array<{id: string, icon: string, label: string, caption: string}>>}
+ * The tools of the types that switch tools, in the order of the rail. A tool has an `id`, an `icon` and the text key
+ * of its name (`label`, a sentence that says what it does).
+ * @type {Object<string, Array<{id: string, icon: string, label: string}>>}
  */
 export const TOOLS = {
-  classification: [{ id: "classify", icon: "tag", label: "ui.label.tool.classify", caption: "ui.label.tool.classify_short" }],
   detection: [
-    { id: "select", icon: "pointer", label: "ui.label.tool.select", caption: "ui.label.tool.select_short" },
-    { id: "box", icon: "box", label: "ui.label.tool.box", caption: "ui.label.tool.box_short" },
-    { id: "pan", icon: "hand", label: "ui.label.tool.pan", caption: "ui.label.tool.pan_short" },
+    { id: "select", icon: "pointer", label: "ui.label.tool.select" },
+    { id: "box", icon: "box", label: "ui.label.tool.box" },
+    { id: "pan", icon: "hand", label: "ui.label.tool.pan" },
   ],
   segmentation: SHAPE_TOOLS,
 };
 
 /**
- * Give the tools of a type that the rail lists: none when the type has a single tool, always on (classification
- * classifies), since a button with nothing to switch only takes room.
- * @param {string} type - the annotation type.
- * @returns {Array<Object>} the tools, in the order of the rail.
- */
-export function railTools(type) {
-  const tools = TOOLS[type] ?? [];
-  return tools.length > 1 ? tools : [];
-}
-
-/**
- * Write the name, caption and state of one button.
+ * Write the name and state of one button.
  * @param {Map<string, Object>} state - the items by id.
  * @param {Map<string, HTMLElement>} buttons - the buttons by id.
  * @param {string} id - the item id.
@@ -65,7 +53,6 @@ function paintButton(state, buttons, id) {
   button.title = name;
   button.classList.toggle("is-marked", item.marked);
   button.hidden = item.hidden;
-  button.querySelector(".tool-caption").textContent = t(item.caption);
   if (item.keys) {
     button.setAttribute("aria-keyshortcuts", item.keys);
   }
@@ -86,7 +73,7 @@ function updateButton(state, buttons, id, change) {
 /**
  * Create the rail.
  * @param {Object} options - how it works.
- * @param {Array<{id: string, icon: string, label: string, caption: string, keys?: string, pressed?: boolean, onClick?: Function}>} options.items
+ * @param {Array<{id: string, icon: string, label: string, keys?: string, pressed?: boolean, onClick?: Function}>} options.items
  *   - the buttons in order (text keys, not texts). Tools and view buttons look the same; `onClick` is optional
  *   for a tool that is always active; `keys` is the `aria-keyshortcuts` of a button whose name gives its key.
  * @returns {Object} the rail: `element`, `setPressed(id, pressed)`, `setLabel(id, key)`, `setMarked(id, marked)`,
@@ -107,7 +94,6 @@ export function createToolRail({ items }) {
       "button",
       { type: "button", class: "tool-button", "data-tool": item.id, onclick: () => item.onClick?.() },
       icon(item.icon),
-      el("span", { class: "tool-caption", "aria-hidden": "true" }),
       el("span", { class: "tool-dot", "aria-hidden": "true" }),
     );
     buttons.set(item.id, button);

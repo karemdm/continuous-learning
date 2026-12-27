@@ -214,9 +214,9 @@ export function buildRail(s) {
   s.queueOpen = (readSetting(QUEUE_KEY) ?? (window.matchMedia(QUEUE_OPEN_FROM).matches ? "open" : "closed")) === "open";
   s.rail = createToolRail({
     items: [
-      { id: "queue", icon: "queue", label: "ui.label.queue.show", caption: "ui.label.queue.caption", pressed: s.queueOpen, onClick: () => setQueueOpen(s, !s.queueOpen) },
+      { id: "queue", icon: "queue", label: "ui.label.queue.show", pressed: s.queueOpen, onClick: () => setQueueOpen(s, !s.queueOpen) },
       ...(TOOLS[s.project.type] ?? []).map((tool) => ({ ...tool, pressed: tool.id === s.firstTool, onClick: () => setTool(s, tool.id) })),
-      { id: "tune", icon: "sliders", label: "ui.label.tune.open", caption: "ui.label.tune.caption", onClick: () => s.tune.toggle() },
+      { id: "tune", icon: "sliders", label: "ui.label.tune.open", onClick: () => s.tune.toggle() },
     ],
   });
   s.q("#label-rail").append(s.rail.element);
