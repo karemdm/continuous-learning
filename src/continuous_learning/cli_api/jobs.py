@@ -282,20 +282,22 @@ def version_counts(result: dict[str, Any]) -> list[str]:
         result: the result of a ``learn_and_suggest`` or ``ml_train`` job.
 
     Returns:
-        For example ``version m3 made, macro-F1 0.52 on 64 images kept to measure``; nothing without a
-        version.
+        For example ``version m3 made, macro-F1 0.52 on 64 images kept to measure`` (micro-F1 for a
+        multi-label version); nothing without a version.
     """
     number = result.get("model")
     if not isinstance(number, int):
         return []
     measure = result.get("measure") or {}
-    primary = measure.get("primary")
+    multi = measure.get("multi_label") and "micro_f1" in measure  # micro-F1 heads it, as in Models > Versions
+    primary = "micro_f1" if multi else measure.get("primary")
     headline = measure.get(primary) if measure.get("status") == "measured" and primary else None
-    if not isinstance(headline, dict) or headline.get("value") is None:
+    value = headline.get("value") if isinstance(headline, dict) else headline  # multi-label: a number
+    if not isinstance(value, int | float):
         return [f"version m{number} made"]
     name = METRIC_NAMES.get(str(primary), str(primary))
     images = measured_images(measure)
-    return [f"version m{number} made, {name} {headline['value']:.2f} on {images} images kept to measure"]
+    return [f"version m{number} made, {name} {value:.2f} on {images} images kept to measure"]
 
 
 RESULT_COUNTS = {
