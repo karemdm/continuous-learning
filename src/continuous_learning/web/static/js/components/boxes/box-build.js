@@ -64,7 +64,7 @@ const MASK_SAVE_DELAY_MS = 800;
  * @param {Object} s - the state of the screen (`createState`).
  */
 export function buildHeader(s) {
-  s.progress = createLabelProgress({ classes: s.classes, legend: false, words: s.say, hint: "ui.label.progress.hint" });
+  s.progress = createLabelProgress({ classes: s.classes, words: s.say });
   s.q("#label-progress").append(s.progress.element);
   s.goal = createGoalLine(s.project, { withPace: true, className: "label-goal-line" });
   s.q("#label-goal").append(s.goal.element);

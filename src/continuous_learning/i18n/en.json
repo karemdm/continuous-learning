@@ -1406,8 +1406,6 @@
   "ui.label.progress.unlabeled.zero": "No image left to label",
   "ui.label.progress.unlabeled.one": "{count} image not labeled yet",
   "ui.label.progress.unlabeled.other": "{count} images not labeled yet",
-  "ui.label.progress.more.one": "+{count} more class",
-  "ui.label.progress.more.other": "+{count} more classes",
   "ui.label.class.assign": "Label as {name}",
   "ui.label.class.replace": "Change the label to {name}",
   "ui.label.class.current": "{name} is the current label",

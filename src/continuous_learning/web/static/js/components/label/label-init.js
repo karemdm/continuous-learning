@@ -165,7 +165,7 @@ export function initView(s) {
   s.summaryTimer = null;
   s.endNote = false;  // true while the note on screen is the end of the list: it is written again when the counts change
   s.autoAdvance = readSetting(AUTO_KEY, "on") !== "off";
-  s.progress = createLabelProgress({ classes: s.classes, legend: false, hint: "ui.label.progress.hint_image" });
+  s.progress = createLabelProgress({ classes: s.classes, hint: "ui.label.progress.hint_image" });
   q(s, "#label-progress").append(s.progress.element);
   s.goal = createGoalLine(s.project, { withPace: true, className: "label-goal-line" });
   q(s, "#label-goal").append(s.goal.element);

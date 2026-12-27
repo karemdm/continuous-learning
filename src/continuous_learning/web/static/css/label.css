@@ -35,10 +35,6 @@
 .progress-seg:last-child { border-inline-end: 0; }
 .progress-plain { --c: var(--brand); }
 .progress-rest { flex: 1 1 0; }
-.progress-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); font-size: var(--text-base); }
-.progress-class { display: inline-flex; align-items: center; gap: var(--space-2); min-inline-size: 0; }
-.progress-class-name { overflow-wrap: anywhere; }
-.progress-class strong { font-variant-numeric: tabular-nums; }
 
 /* ---------- the header strip: title, project and the progress in one line ---------- */
 
