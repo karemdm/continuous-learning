@@ -1,7 +1,7 @@
 """Tests of labeling.classes.suggestions."""
 
 import pytest
-from tests.continuous_learning.labeling.conftest import guess, image_id
+from tests.continuous_learning.labeling.conftest import fake_images, guess, image_id
 
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_projects import ClassNotFound, TypeNotFound
@@ -171,3 +171,23 @@ def test_the_pending_class_suggestions_are_those_of_the_images_nobody_labelled(l
     found = labels.pending_class_suggestions(pid, "classification")
     assert [(image, [item["class"] for item in items]) for image, items in found] == [(ids[0], ["c001"])]
     assert labels.pending_class_suggestions(pid, "classification", only=[ids[1]]) == []
+
+
+def test_a_rejected_none_of_these_is_not_suggested_again_until_forgotten(projects, classes, labels):
+    pid = projects.create("Scenes", multi_label=True).id
+    for name in ("Sky", "Tree"):
+        classes.add(pid, name)
+    (first,) = fake_images(projects, pid, 1)
+    none = {**guess("c001"), "top": [{"class": "c001", "score": 0.4}], "classes": []}
+    labels.suggest_many(pid, [(first, none)])
+    rejected = labels.review(pid, first, 0, [ReviewOp("s1", "reject")])
+    labels.suggest_many(pid, [(first, {**none, "model": 2})])
+    shown = labels.get(pid, first).suggestions[0]
+    assert (shown["classes"], shown["level"], shown["rejected_none"]) == (
+        [{"class": "c001", "score": 0.8}],
+        "uncertain",
+        True,
+    )
+    labels.forget_rejection(pid, first, rejected.rev, None)
+    labels.suggest_many(pid, [(first, {**none, "model": 3})])
+    assert labels.get(pid, first).suggestions[0]["classes"] == []

@@ -130,11 +130,17 @@ def test_rejecting_a_suggested_none_of_these_rejects_no_class_and_undo_gives_it_
     assert rejected.suggestions == () and len(rejected.rejected_suggestions) == 1
     assert labels._index(pid).entries[first].rejected == ()
     with pytest.raises(NothingToUndo):
-        labels.forget_rejection(pid, first, rejected.rev, "c001")  # Info has no class to forget
+        labels.forget_rejection(pid, first, rejected.rev, "c001")  # it rejects no class
     undone = labels.undo_review(pid, first, rejected.rev)
     assert (undone.suggestions[0]["class"], undone.suggestions[0]["classes"]) == ("c001", [])
     assert undone.rejected_suggestions == ()
-    labels.review(pid, first, undone.rev, [ReviewOp("s1", "reject")])
+    again = labels.review(pid, first, undone.rev, [ReviewOp("s1", "reject")])
+    forgot = labels.forget_rejection(pid, first, again.rev, None)  # Info > Forget on "None of these"
+    back = labels.forget_rejection(pid, first, forgot.rev, None, restore=True)
+    assert (
+        "forgotten_at" in forgot.rejected_suggestions[0]
+        and "forgotten_at" not in back.rejected_suggestions[0]
+    )
     labels.suggest_many(pid, [(first, {**guess("c001"), "classes": [{"class": "c001", "score": 0.9}]})])
     offered = labels.get(pid, first).suggestions[0]  # the next learning still offers the class
     assert (offered["class"], offered["level"], "rejected" in offered) == ("c001", "likely", False)

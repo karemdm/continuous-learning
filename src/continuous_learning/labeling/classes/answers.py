@@ -227,7 +227,7 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
         project_id: str,
         image_id: str,
         rev: int,
-        class_id: str,
+        class_id: str | None,
         *,
         restore: bool = False,
         annotation_type: str = CLASSIFICATION,
@@ -244,7 +244,8 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
             project_id: the project id.
             image_id: the image id.
             rev: the revision of the label in the annotation type that the client saw.
-            class_id: the class whose rejections are forgotten.
+            class_id: the class whose rejections are forgotten; None for the rejections of a suggested "none
+                of these" (several classes per image), so the next suggestion may offer it again.
             restore: True to give back the rejections forgotten last (the Undo of the toast).
             annotation_type: the annotation type; its label must be the class of the whole image or a set of
                 boxes.
@@ -281,8 +282,11 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
             items: list[JsonObject] = []
             touched = False
             for item in current.rejected_suggestions:
-                same = item.get("class") == class_id and item.get("kind", SUGGESTION_KIND) in kinds
-                same = same and not rejects_none(item)  # a rejected "none of these" rejects no class
+                if class_id is None:
+                    same = rejects_none(item)
+                else:  # a rejected "none of these" rejects no class
+                    same = item.get("class") == class_id and item.get("kind", SUGGESTION_KIND) in kinds
+                    same = same and not rejects_none(item)
                 if same and restore and item.get("forgotten_at") is not None:
                     item = {key: value for key, value in item.items() if key != "forgotten_at"}
                     touched = True

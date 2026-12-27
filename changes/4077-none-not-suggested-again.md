@@ -1,0 +1,1 @@
+- Several classes per image: after a person rejects a suggested "None of these", the next learning no longer suggests "None of these" again for that image; it offers its best class, at most Uncertain.

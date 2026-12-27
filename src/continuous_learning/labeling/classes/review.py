@@ -35,7 +35,9 @@ never enters the support or a head. The next suggestion of that image skips the 
 and the level is at most Uncertain (a model that was wrong here has not earned Likely here); when every class
 of ``top`` was rejected the image is "Don't know" with no class. The measure never sees the mask: it reads the
 answers of the model, not the suggestions. Rejecting a suggested "none of these" (several classes per image)
-says "this image has a class" and rejects no class (``rejects_none``).
+says "this image has a class" and rejects no class (``rejects_none``); while it stands (``rejected_none``),
+the next suggestion of that image is never "none of these" again: it offers its best class that was not
+rejected, at most Uncertain (``skip_none``).
 
 In the anomaly type a rejection is about the side: rejecting a defect class says "not abnormal here", so every
 defect class counts as rejected on that image (``side_rejections``) and the next version suggests Normal, at
@@ -146,6 +148,18 @@ def rejects_none(item: dict[str, Any]) -> bool:
     return item.get("kind", "class") == "class" and item.get("classes") == []
 
 
+def rejected_none(items: Iterable[dict[str, Any]]) -> bool:
+    """Tell whether a person rejected a suggested "none of these" on an image and did not take it back.
+
+    Args:
+        items: the ``rejected_suggestions`` of the label.
+
+    Returns:
+        True when one of them rejects "none of these" (``rejects_none``) and has no ``forgotten_at``.
+    """
+    return any(rejects_none(item) and item.get("forgotten_at") is None for item in items)
+
+
 def rejected_classes(items: Iterable[dict[str, Any]], label_class: str | None = None) -> tuple[str, ...]:
     """Give the classes a person rejected on an image, for the index and the next suggestion.
 
@@ -233,6 +247,26 @@ def apply_rejections(guess: dict[str, Any], rejected: Collection[str]) -> dict[s
         "score": round(min(max(first, 0.0), 1.0), 4),
         "margin": round(first - second if len(kept) > 1 else first, 4),
         "level": DONT_KNOW if level == DONT_KNOW else UNCERTAIN,
+    }
+
+
+def skip_none(shown: dict[str, Any]) -> dict[str, Any]:
+    """Offer a class instead of a suggested "none of these" that a person rejected on the image.
+
+    Args:
+        shown: the suggestion after ``apply_rejections``.
+
+    Returns:
+        ``shown`` as given unless it suggests an empty set and still has a class; else the set of that class
+        (the best one not rejected) with its score, the level at most Uncertain and ``rejected_none``.
+    """
+    if shown.get("classes") != [] or shown.get("class") is None:
+        return shown
+    return {
+        **shown,
+        "classes": [{"class": shown["class"], "score": shown.get("score", 0.0)}],
+        "level": DONT_KNOW if shown.get("level") == DONT_KNOW else UNCERTAIN,
+        "rejected_none": True,
     }
 
 

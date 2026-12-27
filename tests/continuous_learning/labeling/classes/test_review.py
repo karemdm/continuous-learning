@@ -15,12 +15,14 @@ from continuous_learning.labeling.classes.review import (
     is_held_back,
     is_pending,
     rejected_classes,
+    rejected_none,
     rejects_none,
     review_counts,
     review_rank,
     shown_level_counts,
     shows_suggestion,
     side_rejections,
+    skip_none,
 )
 
 LABELED = LabelEntry("a", 1, "c001", "human", suggested="c002", level="likely")
@@ -169,6 +171,7 @@ def test_the_rejected_classes_drop_the_label_boxes_none_of_these_and_repeats_and
     assert rejects_none(none) and not rejects_none({"class": "c003", "classes": [{"class": "c003"}]})
     assert rejected_classes(items) == ("c002", "c001")
     assert rejected_classes(items, label_class="c001") == ("c002",)
+    assert rejected_none(items) and not rejected_none([{**none, "forgotten_at": "t"}, {"class": "c001"}])
     many = [{"class": f"c{number:03d}"} for number in range(REJECTED_MAX + 3)]
     assert rejected_classes(many) == tuple(f"c{number:03d}" for number in range(3, REJECTED_MAX + 3))
 
@@ -222,3 +225,13 @@ def test_an_image_marked_as_having_no_object_with_a_suggested_box_is_to_check_an
     ]
     counts = review_counts([nothing, absent, drawn, LIKELY])
     assert (counts.to_review, counts.check, counts.labeled) == (4, 2, 0)
+
+
+def test_a_rejected_none_of_these_gives_way_to_the_best_class_not_rejected():
+    none = {**LONG, "classes": []}
+    shown = skip_none(apply_rejections(none, ("c001",)))
+    assert (shown["class"], shown["level"], shown["rejected_none"]) == ("c002", "uncertain", True)
+    assert shown["classes"] == [{"class": "c002", "score": 0.7}]
+    assert skip_none(LONG) is LONG  # a suggestion that is not "none of these" stays as it is
+    every = apply_rejections({**none, "top": RANKED[:1]}, ("c001",))
+    assert skip_none(every) is every  # nothing left to offer: Don't know
