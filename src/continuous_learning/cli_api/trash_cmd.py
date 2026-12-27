@@ -13,6 +13,9 @@ from continuous_learning.cli_api.transport import ApiError, Transport
 from continuous_learning.core.config import load_settings
 
 HEADER = ("ID", "Project", "Name", "Deleted")
+COPY_HELP = (
+    "the ID column of 'trash list', or the project id (its Project column) when only one copy is there"
+)
 NAME_TAKEN_HINT = {
     "en": "To restore it under another name, run again with --name.",
     "pt": "Para restaurá-lo com outro nome, rode de novo com --name.",
@@ -42,9 +45,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         description="Put a deleted project back in the list, under its own id and name. When another project"
         " has the name now, restore it under another one with --name.",
     )
-    restore.add_argument(
-        "copy", metavar="ID", help="the ID given by 'trash list', or the Project id when it has one copy"
-    )
+    restore.add_argument("copy", metavar="ID", help=COPY_HELP)
     restore.add_argument("--name", help="restore the project under this name instead of its own")
     purge = actions.add_parser(
         "purge",
@@ -54,12 +55,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         " lists any more. Refused while a job is queued or running.",
     )
     which = purge.add_mutually_exclusive_group(required=True)
-    which.add_argument(
-        "copy",
-        metavar="ID",
-        nargs="?",
-        help="the ID given by 'trash list', or the Project id when it has one copy",
-    )
+    which.add_argument("copy", metavar="ID", nargs="?", help=COPY_HELP)
     which.add_argument("--all", action="store_true", help="empty the whole trash")
 
 

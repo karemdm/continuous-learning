@@ -1519,6 +1519,10 @@ the route.
 | `export --project ID FOLDER --results [--type T] [--task N] [--tag TAG] [--run-on IMAGES]` | `POST /projects/{id}/export/results` (the answers; `--run-on` first imports IMAGES into a new task and answers it with `.../predict`, or a learn round for a version of the memory family and for anomaly, whose new version writes the answers for the export while the current version stays current) |
 | `export --project ID FOLDER --model N [--type T]` | `POST .../types/{type}/models/{n}/export` (ONNX; the type defaults to the first of the project) |
 
+Without `--type`, `versions`, `suggest`, `learn` and `notes list` use the only annotation type of the project, or
+classification when it has several and one of them is classification (else they ask for `--type`); `export` and
+`measure` use the first type and the one type of boxes or shapes.
+
 A command that queues a job follows it (`cli_api/jobs.py`): it polls `GET /jobs/{id}` and writes each change of the
 progress to stderr (`kind state phase done/total unit`), follows `next_job` (the embedding before a learning), and
 prints the job that ended; `--no-wait` prints the queued job and stops. A job that fails or is cancelled exits with
