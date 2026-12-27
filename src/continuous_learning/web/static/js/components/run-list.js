@@ -277,7 +277,8 @@ function drawCard(s, run) {
   const progress = steps ? boxProgress(run) : "";
   const counted = progress ? el("p", { class: "muted box-run-progress", role: "status", text: progress }) : null;
   const primary = primaryOf(run.measure, family?.produces ?? []);
-  const tiles = el("div", { class: "metrics" }, tile(t(primary.key), primary.estimate ? formatDecimal(primary.estimate.value) : "–", run.model ? measureNote(run) : ""), tile(t("ui.models.runs.col_examples"), examplesCell(run), splitText(run, family)));
+  const measured = reason ? null : tile(t(primary.key), primary.estimate ? formatDecimal(primary.estimate.value) : "–", run.model ? measureNote(run) : "");  // a run that made no version has nothing to measure
+  const tiles = el("div", { class: "metrics" }, measured, tile(t("ui.models.runs.col_examples"), examplesCell(run), splitText(run, family)));
   const line = suggestionsLine(run.suggested);
   const levels = line ? el("p", { class: "muted", text: line }) : null;
   const facts = el("dl", { class: "facts" }, ...factRows(run, card, family).flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]));
