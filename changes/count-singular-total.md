@@ -1,0 +1,1 @@
+- Two count texts take the singular for one image ("1 of 1 image").
