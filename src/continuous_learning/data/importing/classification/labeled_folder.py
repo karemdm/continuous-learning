@@ -2,7 +2,8 @@
 
 The class of an image is the name of one of the folders above it, and which one depends on the dataset:
 ``root/Crack/a.jpg`` (the parent), ``MT_Crack/Imgs/a.jpg`` (the grandparent, because ``Imgs`` only holds the
-photos), ``root/train/Crack/a.jpg`` (the parent, below a split). The person chooses the level, counted in one
+photos), ``root/train/Crack/a.jpg`` (the parent, below a split: a level of split folders only, such as
+``train``, ``val`` and ``test``, is never the suggested one). The person chooses the level, counted in one
 of two ways:
 
 - ``root``: the folder right under the chosen folder is level 1, the next one level 2, and so on;
@@ -41,6 +42,7 @@ ROOT = "root"
 FILE = "file"
 ANCHORS: tuple[str, ...] = (ROOT, FILE)
 MAX_LEVEL = 6  # deepest level offered
+SPLIT_FOLDERS = frozenset({"train", "val", "valid", "validation", "test"})  # names of the parts of a dataset
 
 
 @dataclass(frozen=True)
@@ -52,12 +54,14 @@ class Level:
         level: 1 for the nearest folder to the anchor, 2 for the next, ...
         names: how many different folder names this level gives.
         example: one of the names (the first found), or an empty text when there is none.
+        split: True when every name is a split folder (``SPLIT_FOLDERS``), not a class.
     """
 
     anchor: str
     level: int
     names: int
     example: str
+    split: bool = False
 
 
 @dataclass(frozen=True)
@@ -133,12 +137,13 @@ def describe_levels(folders: Sequence[tuple[str, ...]]) -> list[Level]:
             names = dict.fromkeys(name for name in classes if name is not None)
             if names and classes not in seen:
                 seen.add(classes)
-                found.append(Level(anchor, level, len(names), next(iter(names))))
+                split = all(name.lower() in SPLIT_FOLDERS for name in names)
+                found.append(Level(anchor, level, len(names), next(iter(names)), split))
     return found
 
 
 def suggest(levels: Sequence[Level]) -> Level:
-    """Pick the level that most likely gives the classes: the first with two or more names.
+    """Pick the level that most likely gives the classes: the first with two or more names, not split folders.
 
     The order is the folder right under the chosen one, then the parent, the grandparent, and so on.
 
@@ -146,14 +151,14 @@ def suggest(levels: Sequence[Level]) -> Level:
         levels: the levels from ``describe_levels``.
 
     Returns:
-        The first level with at least two names, else the first level, else ``root`` level 1 (which then
-        gives no class at all).
+        The first level with at least two names that are not all split folders, else the first level, else
+        ``root`` level 1 (which then gives no class at all).
     """
     ordered = sorted(
         levels, key=lambda item: (item.anchor != ROOT or item.level != 1, item.anchor == ROOT, item.level)
     )
     for item in ordered:
-        if item.names >= 2:
+        if item.names >= 2 and not item.split:
             return item
     return ordered[0] if ordered else Level(ROOT, 1, 0, "")
 

@@ -44,7 +44,8 @@ def test_levels_that_give_every_folder_the_same_class_are_offered_once():
 def test_suggest_prefers_the_folder_under_the_root_then_the_parent_then_higher():
     assert suggest(describe_levels([("A",), ("B",)])) == Level(ROOT, 1, 2, "A")
     assert suggest(describe_levels([("train", "A"), ("train", "B")])) == Level(ROOT, 2, 2, "A")
-    assert suggest(describe_levels([("train", "A"), ("val", "x", "B")])) == Level(ROOT, 1, 2, "train")
+    assert suggest(describe_levels([("train", "A"), ("val", "x", "B")])) == Level(FILE, 1, 2, "A")
+    assert suggest(describe_levels([("Train", "A"), ("test", "B")])) == Level(ROOT, 2, 2, "A")
     only_one = describe_levels([("A",)])
     assert suggest(only_one) == only_one[0]
     assert suggest([]) == Level(ROOT, 1, 0, "")
