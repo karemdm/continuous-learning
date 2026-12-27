@@ -146,10 +146,11 @@ def test_a_folder_with_no_names_file_warns_that_classes_get_numbers(capsys, tmp_
     assert ("named by their number" in capsys.readouterr().err) is (names_file is None)
 
 
-def test_shapes_need_a_format(capsys):
-    with pytest.raises(SystemExit):
-        build_parser().parse_args(["import", "shapes", "--project", "p1", "folder"])
-    assert "--format" in capsys.readouterr().err
+def test_shapes_send_no_format_unless_one_is_given(tmp_path):
+    args = build_parser().parse_args(["import", "shapes", "--project", "p1", "--no-wait", str(tmp_path)])
+    transport = PreviewTransport()
+    start_import(transport, args)
+    assert "format" not in transport.calls[0][2]
 
 
 def test_import_a_csv_with_its_columns(capsys, dataset, tmp_path):

@@ -35,6 +35,7 @@ def coco(tmp_path, make_image):
 
 def preview(client, pid, path, **body):
     payload = {"path": str(path), "format": "coco", "type": SEGMENTATION, **body}
+    payload = {key: value for key, value in payload.items() if value is not None}
     return client.post(f"/api/projects/{pid}/labeled-import/shapes/preview", json=payload)
 
 
@@ -49,6 +50,16 @@ def test_the_preview_counts_shapes_and_refused(client, pid, coco):
         ("Cell", 1, True),
         ("Dust", 1, True),
     ]
+
+
+def test_the_format_is_told_from_the_path_when_none_is_given(client, pid, coco, tmp_path):
+    assert preview(client, pid, coco, format=None).json()["format"] == "coco"
+    mixed = tmp_path / "mixed"
+    mixed.mkdir()
+    (mixed / "a.txt").write_text("0 0.1 0.1 0.5 0.1 0.5 0.5\n", encoding="utf-8")
+    (mixed / "a.json").write_text("{}", encoding="utf-8")
+    refused = preview(client, pid, mixed, format=None)
+    assert (refused.status_code, refused.json()["code"]) == (422, "box_format_unknown")
 
 
 def test_the_preview_refuses_a_type_of_boxes_and_a_format_that_does_not_fit(client, pid, coco):

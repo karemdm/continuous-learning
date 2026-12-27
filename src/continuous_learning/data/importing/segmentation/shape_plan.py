@@ -1,5 +1,6 @@
 """Planning the import of a polygon or mask dataset: what the files hold, a preview and the plan."""
 
+import os
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -11,7 +12,7 @@ import numpy as np
 from continuous_learning.core.errors_data import BoxFormatUnknown, ShapesNotFound
 from continuous_learning.core.errors_labels import ShapeDegenerate, ShapeInvalid
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.formats.boxes import COCO, LABELME, YOLO
+from continuous_learning.data.formats.boxes import COCO, CVAT, LABELME, YOLO
 from continuous_learning.data.formats.coco import scan_coco_shapes
 from continuous_learning.data.formats.cvat import scan_cvat_shapes
 from continuous_learning.data.formats.labelme import scan_labelme_shapes
@@ -30,7 +31,7 @@ from continuous_learning.data.formats.shape_scan import (
     ShapeScan,
     scanned_shape_mask,
 )
-from continuous_learning.data.formats.yolo import scan_yolo_shapes
+from continuous_learning.data.formats.yolo import NAMES_FILES, is_label_name, scan_yolo_shapes
 from continuous_learning.data.importing.classification.labeled_names import (
     Suggestion,
     normalize_name,
@@ -253,6 +254,46 @@ class ShapeTally:
         self.refused[reason] += 1
         if len(self.items) < REFUSED_KEPT:
             self.items.append({"image": image, "reason": reason})
+
+
+def detect_shape_format(path: Path, requested: str | None = None) -> str:
+    """Tell the format of a source of polygons and masks.
+
+    Args:
+        path: the file or folder (the file of a COCO or CVAT export, when the folder was chosen).
+        requested: the format the person chose, or None to tell it from the path.
+
+    Returns:
+        ``requested`` when given; else ``coco`` (a ``.json`` file) or ``cvat`` (a ``.xml`` file); for a
+        folder the one format its files show: ``yolo`` (label ``.txt`` files, not the class names file),
+        ``labelme`` (``.json`` files) or ``masks`` (``.png`` files or an ``instances.json``).
+
+    Raises:
+        BoxFormatUnknown: if it cannot be told: the file is neither JSON nor XML, or the folder shows two
+            formats (label files of YOLO and of LabelMe) or none.
+    """
+    if requested is not None:
+        return requested
+    if not path.is_dir():
+        found = {".json": COCO, ".xml": CVAT}.get(path.suffix.lower())
+        if found is None:
+            raise BoxFormatUnknown(str(path))
+        return found
+    shown: set[str] = set()
+    for _, subfolders, files in os.walk(path):
+        subfolders[:] = [name for name in subfolders if not name.startswith(".")]
+        for name in files:
+            lower = name.lower()
+            if is_label_name(lower) and lower not in NAMES_FILES:
+                shown.add(YOLO)
+            elif lower == "instances.json" or lower.endswith(".png"):
+                shown.add(MASKS)
+            elif lower.endswith(".json"):
+                shown.add(LABELME)
+    labels = shown & {YOLO, LABELME}
+    if len(labels) > 1 or not shown:
+        raise BoxFormatUnknown(str(path))
+    return next(iter(labels), MASKS)
 
 
 def scan_shapes(path: Path, annotation_format: str, images_folder: Path | None = None) -> ShapeScan:
