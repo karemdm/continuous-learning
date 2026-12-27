@@ -242,3 +242,46 @@ def test_making_a_tag_refuses_a_name_that_exists_in_any_case_and_otherwise_tags_
     assert shown["sent"][1][1:] == ["/api/projects/p1/curation/regions/r1", {"tag": "Birds"}]
     assert shown["done"] == 1
     assert shown["toast"].endswith("ui.curation.region.tag_done")
+
+
+@needs_node
+def test_a_tag_on_the_selection_shows_the_words_given_and_enter_tags_the_images_without_a_region():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const words = { title: "Title", body: "Body", label: "Go" };
+        let tagged = null;
+        mod.askTag(s, ["a", "c"], words, (name) => { tagged = name; });
+        const input = dialog().querySelector("input");
+        const shownWords = [dialog().querySelector(".form p").textContent, input.value,
+                            dialog().querySelectorAll("button").map((b) => b.textContent).includes("Go")];
+        input.value = "Birds";
+        dialog().setAttribute("open", "");  // the stub keeps open as a property only
+        input.dispatchEvent(Object.assign(new Event("keydown", { cancelable: true }), { key: "Enter" }));
+        await settle();
+        return { shownWords, tagged, sent: sent().map((r) => [r.method, r.url, r.body]) };
+        """,
+    )
+    assert shown["shownWords"] == ["Body", "", True]
+    assert shown["tagged"] == "Birds"
+    assert shown["sent"] == [["POST", "/api/projects/p1/tags/add", {"ids": ["a", "c"], "tag": "Birds"}]]
+
+
+@needs_node
+def test_enter_in_the_rename_field_renames_the_region():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        mod.renameRegion(s, region, onDone);
+        const input = dialog().querySelector("input");
+        input.value = "Fresh";
+        dialog().setAttribute("open", "");  // the stub keeps open as a property only
+        input.dispatchEvent(Object.assign(new Event("keydown", { cancelable: true }), { key: "Enter" }));
+        await settle();
+        return { bodies: sent().map((r) => r.body), done: done.length };
+        """,
+    )
+    assert shown["bodies"] == [{"name": "Fresh"}]
+    assert shown["done"] == 1

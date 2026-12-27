@@ -1,6 +1,6 @@
 /**
  * The calls of the map and its regions to the server: the points, the map job, the clustering method, the install of
- * the better layout, the saved regions and the tag a region can become.
+ * the better layout and the saved regions.
  * @module components/curation/map-api
  */
 
@@ -94,25 +94,4 @@ export function deleteRegion(projectId, regionId) {
  */
 export function restoreRegion(projectId, region) {
   return api(`/api/projects/${projectId}/curation/regions/restore`, { method: "POST", body: region, quiet: true });
-}
-
-/**
- * Read the names of the tags of a project.
- * @param {string} projectId - the project.
- * @returns {Promise<string[]>} the tag names.
- */
-export async function readTagNames(projectId) {
-  const answer = await api(`/api/projects/${projectId}/tags`, { quiet: true });
-  return answer.tags.map((tag) => tag.name);
-}
-
-/**
- * Put a tag on images.
- * @param {string} projectId - the project.
- * @param {string[]} ids - the images.
- * @param {string} tag - the tag.
- * @returns {Promise<{ids: string[]}>} the images that got it now.
- */
-export function addTag(projectId, ids, tag) {
-  return api(`/api/projects/${projectId}/tags/add`, { method: "POST", body: { ids, tag }, quiet: true });
 }

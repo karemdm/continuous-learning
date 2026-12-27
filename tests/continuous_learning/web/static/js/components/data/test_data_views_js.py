@@ -245,6 +245,7 @@ def test_enter_in_the_name_dialog_saves_the_view_like_the_button():
         panel().querySelector(".data-views-save").click();
         const input = dialog().querySelector("input");
         input.value = "Cats";
+        dialog().setAttribute("open", "");  // the stub keeps open as a property only
         input.dispatchEvent(Object.assign(new Event("keydown", { cancelable: true }), { key: "Enter" }));
         await settle();
         return { names: sent.map((item) => item.name), viewId: s.viewId };
