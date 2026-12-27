@@ -9,7 +9,7 @@
 import { headName } from "./learn-texts.js";
 import { el } from "../shell/dom.js";
 import { FINETUNE, findVariant, localized, nameWithSize } from "../shell/families.js";
-import { formatDate, formatDecimal, formatNumber, formatPercent } from "../shell/format.js";
+import { formatDecimal, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { sectionHref } from "../shell/current-project.js";
 import { icon } from "../shell/icons.js";
@@ -320,11 +320,8 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
   const rejections = card.rejections > 0 ? el("p", { class: "muted version-rejections", text: t("ui.models.card.rejections", { count: card.rejections }) }) : null;
   const learned = el("div", { class: "metrics" }, tile(t(boxes ? "ui.models.card.images" : "ui.models.card.examples"), formatNumber(card.support?.n ?? 0), [examplesNote, finetuned && card.split ? t("ui.models.run.split", { train: card.split.train, validation: card.split.validation }) : "", card.support_missing > 0 ? t("ui.models.card.examples_missing", { count: card.support_missing }) : "", card.support_missing === null ? t("ui.models.card.examples_unknown") : ""].filter(Boolean).join(" · ")), finetuned && card.validation ? checkingTile(card) : null, !finetuned && typeof card.head?.loo_accuracy === "number" ? tile(t("ui.models.card.own_examples"), formatPercent(card.head.loo_accuracy), t("ui.models.versions.val_loo_help")) : null, suggestionsTile(card, suggesting));
   const perClass = el("div", { class: "side-block" }, el("h3", { class: "side-label", text: t(shapes ? "ui.models.train.objects" : boxes ? "ui.models.train.boxes" : "ui.models.train.examples") }), examplesList(classes, card.support?.per_class ?? {}));
-  const rows = [[t("ui.models.card.created"), formatDate(card.created)]];
-  if (!finetuned && card.head?.head) {
-    rows.push([t("ui.models.card.head"), headName(card)]);
-  }
-  const facts = el("dl", { class: "facts" }, ...rows.flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]));
+  // the date is in the Created column of the row above, so the facts hold only the head of a memory
+  const facts = !finetuned && card.head?.head ? el("dl", { class: "facts" }, el("dt", { text: t("ui.models.card.head") }), el("dd", { text: headName(card) })) : null;
   const dataLink = card.support_missing !== null && actions.exportData ? el("button", { type: "button", class: "btn btn-link version-data-link", onclick: () => actions.exportData(card.number) }, icon("download"), el("span", { text: t("ui.versiondata.link") })) : null;
   const params = finetuned && Object.keys(card.params ?? {}).length > 0 ? el("details", { class: "run-params" }, el("summary", { text: t("ui.models.run.params") }), el("dl", { class: "facts" }, ...paramRows(card, family).flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]))) : null;
   const curves = finetuned && (card.history?.length ?? 0) > 0 ? drawCurves({ history: card.history, epochs: card.history.length, type: card.type }, card.best_epoch ?? null, view) : null;
