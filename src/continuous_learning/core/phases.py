@@ -14,6 +14,7 @@ __all__ = [
     "IMAGES",
     "LABELS",
     "MEASURE",
+    "PROJECT_FILES",
     "SUGGEST",
     "WRITE",
     "Reporter",
@@ -27,8 +28,9 @@ DOWNLOAD = "download"  # the weights of a model, in bytes
 MEASURE = "measure"  # the measure of a version on the images kept to measure
 WRITE = "write"  # the files of a version (its head, card, answers and order)
 SUGGEST = "suggest"  # the suggestions written in the labels
-IMAGES = "images"  # an import: the files are read and added
-LABELS = "labels"  # an import: the labels of the added images are written
+IMAGES = "images"  # an import or an export: the image files are read and added
+LABELS = "labels"  # an import or an export: the labels of the images are written
+PROJECT_FILES = "project_files"  # an export: the files of the project itself are written
 
 
 class Reporter(Protocol):

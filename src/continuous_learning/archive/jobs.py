@@ -52,11 +52,23 @@ def run_export(
         project_id,
         target,
         options,
-        progress=partial(context.progress, unit=UNIT),
+        progress=partial(export_progress, context),
         cancelled=context.cancelled,
         families=families,
     )
     return {} if report is None else {"file": target.name, **report.to_json()}
+
+
+def export_progress(context: JobContext, done: int, total: int, phase: str) -> None:
+    """Report the progress of an export with its phase.
+
+    Args:
+        context: the context of the job.
+        done: files done so far.
+        total: files of the whole export.
+        phase: ``project_files``, ``labels`` or ``images``.
+    """
+    context.progress(done, total, UNIT, phase)
 
 
 def submit_export(

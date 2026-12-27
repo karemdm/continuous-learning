@@ -25,7 +25,6 @@ import os
 import shutil
 import tempfile
 import zipfile
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -34,6 +33,7 @@ from continuous_learning.archive.manifest import CHUNK, PROJECT_PREFIX, Counter
 from continuous_learning.archive.media import IMAGES_PREFIX, MASKS_PREFIX, read_records
 from continuous_learning.archive.reader import ArchiveManifest, open_zip, safe_name, verify
 from continuous_learning.archive.remap import JobRemap, job_ids, run_file_job
+from continuous_learning.archive.writer import Progress
 from continuous_learning.core.disk_space import require_free_space
 from continuous_learning.core.errors_archive import ArchiveDamaged, ArchiveInvalid
 from continuous_learning.core.errors_projects import NameTaken
@@ -60,9 +60,6 @@ TEXT_SUFFIXES = (".json", ".jsonl")
 # Largest JSON file of the project read whole into memory: far above the index of a project of a million
 # images, while a small archive whose JSON inflates to many gigabytes is refused before it is read.
 TEXT_MAX = 1024**3
-
-# (done, total, phase) after each file
-Progress = Callable[[int, int, str], None]
 
 
 @dataclass

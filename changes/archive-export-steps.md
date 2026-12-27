@@ -1,0 +1,1 @@
+- The progress of `archive export` and of the Activity panel names the step of an export, as it does for an import.

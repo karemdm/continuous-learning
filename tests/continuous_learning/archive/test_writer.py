@@ -111,7 +111,7 @@ def test_an_existing_file_is_never_overwritten(kit, tmp_path):
 def test_a_file_created_while_the_archive_is_written_is_never_overwritten(kit, tmp_path):
     target = tmp_path / "flowers.zip"
 
-    def someone_else_writes(done, total):
+    def someone_else_writes(done, total, phase):
         if not target.exists():
             target.write_bytes(b"theirs")
 
@@ -129,7 +129,7 @@ def test_export_report_json_is_a_copy():
 
 def test_a_cancel_leaves_nothing(kit, tmp_path):
     seen = []
-    progress = lambda done, total: seen.append(done)  # noqa: E731
+    progress = lambda done, total, phase: seen.append(done)  # noqa: E731
     found = write_archive(kit.projects, kit.pid, tmp_path / "a.zip", None, progress, lambda: len(seen) >= 3)
     assert found is None
     assert seen == [1, 2, 3]
@@ -160,7 +160,7 @@ def test_a_full_disk_is_said_and_removes_the_partial_archive(kit, tmp_path, monk
 
 
 def test_the_default_progress_and_cancel_do_nothing():
-    assert no_progress(1, 2) is None
+    assert no_progress(1, 2, "images") is None
     assert never_cancelled() is False
 
 
@@ -207,7 +207,7 @@ def test_an_image_the_store_lost_is_counted_and_the_export_goes_on(kit, tmp_path
     assert f"images/{image_id}{record.extension}" not in archived(tmp_path / "a.zip")
 
 
-def save_at_first_file(path, data, done, total):
+def save_at_first_file(path, data, done, total, phase):
     if done == 1:
         path.write_text(json.dumps(data), encoding="utf-8")
 
@@ -225,3 +225,15 @@ def test_labels_are_read_an_image_at_a_time_and_a_label_saved_meanwhile_goes_in(
     write_archive(kit.projects, kit.pid, tmp_path / "flowers.zip", progress=progress)
     assert len(holds) == 1 + len(labels)
     assert project_json(archived(tmp_path / "flowers.zip"), f"labels/{last.name}") == saved
+
+
+def test_an_export_names_each_step_it_reports(kit, tmp_path):
+    phases = []
+    write_archive(
+        kit.projects,
+        kit.pid,
+        tmp_path / "a.zip",
+        ArchiveOptions(images=True),
+        lambda done, total, phase: phases.append(phase),
+    )
+    assert list(dict.fromkeys(phases)) == ["project_files", "labels", "images"]
