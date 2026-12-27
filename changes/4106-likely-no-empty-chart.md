@@ -1,0 +1,1 @@
+- Evaluate: the Likely level card draws no empty chart when no level answers enough images Likely.
