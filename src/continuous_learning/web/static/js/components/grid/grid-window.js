@@ -17,6 +17,8 @@ export const PAGE_SIZE = 120;
 const IDS_PAGE = 500;
 /** The rows drawn above and below the screen, so a short scroll shows boxes at once. */
 const SPARE_ROWS = 3;
+/** How long the boxes drawn must stay the same before their pictures are asked for (ms): a fast scroll asks none. */
+const PICTURE_DELAY = 100;
 
 /**
  * Work out which rows and positions to draw.
@@ -126,8 +128,34 @@ function cellFor(s, index) {
 }
 
 /**
- * Take a box out of the list and stop reading its picture. A fast scroll passes thousands of boxes; without this the
- * browser would still read the pictures of the boxes already gone, and those on screen would wait behind them.
+ * Ask for the pictures of the boxes drawn: their `data-src` becomes their `src`.
+ * @param {Object} s - the state of the grid.
+ */
+export function showPictures(s) {
+  s.pictureTimer = 0;
+  if (s.signal.aborted) {
+    return;
+  }
+  for (const picture of s.list.querySelectorAll(".thumb-img[data-src]")) {
+    picture.src = picture.dataset.src;
+    picture.removeAttribute("data-src");
+  }
+}
+
+/**
+ * Ask for the pictures of the boxes drawn once they stay the same for `PICTURE_DELAY`. A fast scroll passes thousands
+ * of boxes; asking for each of their pictures would fill the queue of the browser, which then refuses the requests
+ * of the boxes on screen and leaves them blank.
+ * @param {Object} s - the state of the grid.
+ */
+function queuePictures(s) {
+  window.clearTimeout(s.pictureTimer);
+  s.pictureTimer = window.setTimeout(() => showPictures(s), PICTURE_DELAY);
+}
+
+/**
+ * Take a box out of the list and stop reading its picture, so the boxes on screen do not wait behind the pictures of
+ * the boxes already gone.
  * @param {HTMLElement} cell - the list item.
  */
 function dropCell(cell) {
@@ -203,6 +231,7 @@ export function draw(s) {
   if (range.from !== s.drawn.from || range.to !== s.drawn.to) {
     swapCells(s, range.from, range.to);
     syncTabStop(s);
+    queuePictures(s);
   }
   for (let page = Math.floor(range.from / PAGE_SIZE); page * PAGE_SIZE < range.to; page += 1) {
     if (s.pages.get(page) !== "failed") {
@@ -241,6 +270,7 @@ function fillPending(s) {
     }
   }
   syncTabStop(s);
+  queuePictures(s);
 }
 
 /**

@@ -99,7 +99,8 @@ export function describeImage(image, classes, shaped) {
 }
 
 /**
- * Build the box of one image.
+ * Build the box of one image. Its picture has its address in `data-src`, not yet in `src`: the grid asks for it
+ * once the boxes on screen stop changing.
  * @param {Object} image - the image as the API gave it.
  * @param {number} index - its position in the grid.
  * @param {Map<string, {name: string, color: string}>} classes - the classes by id (for the class chip).
@@ -109,7 +110,7 @@ export function describeImage(image, classes, shaped) {
 export function buildCell(image, index, classes, shaped) {
   const picture = el("img", {
     class: "thumb-img",
-    src: `/api/images/${image.id}/thumb`,
+    "data-src": `/api/images/${image.id}/thumb`,  // the grid sets it as the src once the scroll stops (showPictures)
     alt: image.name,
     loading: "lazy",
     decoding: "async",
