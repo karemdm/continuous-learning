@@ -3225,6 +3225,7 @@
   "ui.review.wait_suggestion": "The suggestion is still loading: press again when it shows.",
   "ui.review.accepted": "Accepted: {name}.",
   "ui.review.corrected": "Corrected to {name}.",
+  "ui.review.labeled_none": "Labeled with none of the classes.",
   "ui.review.rejected": "Rejected the suggestion.",
   "ui.review.rejected_class": "Rejected the suggestion. The next learning will not offer {name} for this image.",
   "ui.review.not_class": "Not {name}",

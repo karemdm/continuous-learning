@@ -3225,6 +3225,7 @@
   "ui.review.wait_suggestion": "A sugestão ainda está carregando: tecle de novo quando ela aparecer.",
   "ui.review.accepted": "Aceito: {name}.",
   "ui.review.corrected": "Corrigido para {name}.",
+  "ui.review.labeled_none": "Rotulada sem nenhuma das classes.",
   "ui.review.rejected": "Sugestão rejeitada.",
   "ui.review.rejected_class": "Sugestão rejeitada. O próximo aprendizado não vai oferecer {name} para esta imagem.",
   "ui.review.not_class": "Não é {name}",
