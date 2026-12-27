@@ -1,19 +1,12 @@
 from concurrent.futures import ThreadPoolExecutor
 
-from tests.continuous_learning.web.api.models.conftest import project
-from tests.continuous_learning.web.conftest import wait_for_job
+from tests.continuous_learning.web.api.models.conftest import project, train
 
 from continuous_learning.ml.embeddings.unknown_report import ignored_ids
 
 PARALLEL = 16
 TYPE = "/types/classification"
 COLOURS = ((200, 40, 40), (40, 40, 200))
-
-
-def train(client, pid, **body):
-    response = client.post(f"/api/projects/{pid}{TYPE}/train", json={"device": "cpu", **body})
-    assert response.status_code == 202, response.json()
-    return wait_for_job(client, response.json()["id"])
 
 
 def test_the_unknown_report_counts_dont_know_per_batch_and_ignore_leaves_images_out(

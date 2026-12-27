@@ -4,9 +4,11 @@ import random
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 from continuous_learning.data.export.dataset_export import submit_export
 from continuous_learning.data.export.plan import ExportOptions
+from continuous_learning.data.export.upright import ORIENTATION_TAG
 from continuous_learning.data.importing import jobs
 from continuous_learning.data.importing.classification.labeled_folder import ROOT, scan_folder
 from continuous_learning.data.importing.classification.labeled_import import submit_import_labeled
@@ -133,3 +135,13 @@ def files_of(root):
     return {
         path.relative_to(root).as_posix(): path.read_bytes() for path in root.rglob("*") if path.is_file()
     }
+
+
+def turned_picture(path, orientation, kind="JPEG", size=(200, 100)):
+    """Write a picture whose pixels are ``size`` with an EXIF orientation tag, and return the path."""
+    image = Image.new("RGB", size, (10, 20, 30))
+    image.paste((250, 0, 0), (0, 0, 20, 10))  # a red corner at the top left of the raw pixels
+    exif = Image.Exif()
+    exif[ORIENTATION_TAG] = orientation
+    image.save(path, format=kind, exif=exif.tobytes())
+    return path

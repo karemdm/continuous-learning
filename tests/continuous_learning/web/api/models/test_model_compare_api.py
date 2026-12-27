@@ -3,7 +3,7 @@
 from dataclasses import replace
 
 import pytest
-from tests.continuous_learning.web.api.models.conftest import BOXES, boxes_project, project
+from tests.continuous_learning.web.api.models.conftest import BOXES, boxes_project, project, train
 from tests.continuous_learning.web.conftest import wait_for_job
 
 from continuous_learning.labeling.classes.summaries import ClassImport
@@ -15,12 +15,6 @@ from continuous_learning.projects.image_records import Candidate
 from continuous_learning.projects.project_models import ANOMALY
 
 TYPE = "/types/classification"
-
-
-def train(client, pid, **body):
-    response = client.post(f"/api/projects/{pid}{TYPE}/train", json={"device": "cpu", **body})
-    assert response.status_code == 202, response.json()
-    return wait_for_job(client, response.json()["id"])
 
 
 def test_train_follow_make_current_predict_compare_and_export(
