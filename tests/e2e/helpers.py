@@ -157,8 +157,9 @@ def image_name(page) -> str:
     Returns:
         The file name.
     """
-    page.wait_for_function("() => document.querySelector('#label-name')?.textContent")
-    return page.locator("#label-name").inner_text()
+    # one read, as in ``position``: a wait and a second read could see two different drawings of the screen
+    name = page.wait_for_function("() => document.querySelector('#label-name')?.textContent || null")
+    return name.json_value()
 
 
 def position(page) -> int:

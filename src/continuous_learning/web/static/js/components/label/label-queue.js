@@ -99,12 +99,13 @@ export function createLabelQueue({ projectId, signal, classes, onSelect, onChang
  * @param {Function} onChange - called when the list changes.
  * @param {Object<string, string>} scope - extra query parameters for the images list.
  * @returns {Object} the state: `start` is the position of the first image held, `orderReady` is the `order.ready` of
- *   the last page in the most useful order (else null) and `swapping` is true while a reload that keeps the place
- *   swaps the rows (the old rows stay until the new page is in).
+ *   the last page in the most useful order (else null), `swapping` is true while a reload that keeps the place
+ *   swaps the rows (the old rows stay until the new page is in) and `reloading` is true until a reload selects its
+ *   image (the list is not empty yet).
  */
 function createState(projectId, signal, classes, onSelect, onChange, scope) {
   const s = { projectId, signal, onSelect, onChange, scope, classes: new Map(classes.map((item) => [item.id, item])) };
-  Object.assign(s, { items: [], start: 0, around: null, total: 0, filter: ALL, current: -1, loading: false, reading: null, failed: false, orderReady: null, generation: 0, swapping: false });
+  Object.assign(s, { items: [], start: 0, around: null, total: 0, filter: ALL, current: -1, loading: false, reading: null, failed: false, orderReady: null, generation: 0, swapping: false, reloading: false });
   s.list = el("ul", { class: "queue-list", role: "listbox" });
   s.sentinel = el("li", { class: "queue-sentinel", "aria-hidden": "true" });
   s.status = el("p", { class: "muted queue-status", role: "status" });
@@ -119,7 +120,7 @@ function createState(projectId, signal, classes, onSelect, onChange, scope) {
  * @returns {{total: number, loaded: number, loading: boolean, failed: boolean, orderReady: boolean|null}} the numbers.
  */
 function listState(s) {
-  return { total: s.total, loaded: s.items.length, loading: s.loading, failed: s.failed, orderReady: s.orderReady };
+  return { total: s.total, loaded: s.items.length, loading: s.loading || s.reloading, failed: s.failed, orderReady: s.orderReady };
 }
 
 /**
@@ -516,14 +517,14 @@ async function reload(s, next, keep) {
   const old = keep ? [...s.list.children].filter((child) => child !== s.sentinel) : [];
   const before = { items: s.items, start: s.start, total: s.total, current: s.current, filter: s.filter };
   s.generation += 1;
-  Object.assign(s, { filter: next, items: [], start: 0, around: keep?.id || null, total: 0, current: -1, loading: false, failed: false, swapping: old.length > 0 });
+  Object.assign(s, { filter: next, items: [], start: 0, around: keep?.id || null, total: 0, current: -1, loading: false, failed: false, swapping: old.length > 0, reloading: true });
   if (!s.swapping) {
     s.list.replaceChildren(s.sentinel);
   }
   await loadMore(s);
   s.list.removeAttribute("aria-busy");
   if (s.swapping && s.failed) {  // the list stays as it was; the page says it could not load
-    Object.assign(s, before, { around: null, swapping: false, failed: false });
+    Object.assign(s, before, { around: null, swapping: false, failed: false, reloading: false });
     paintFoot(s);
     notify(s);
     return false;
@@ -535,6 +536,7 @@ async function reload(s, next, keep) {
     s.swapping = false;
   }
   const at = keep ? await findAgain(s, keep) : 0;
+  s.reloading = false;
   if (s.items.length > 0) {
     select(s, Math.max(0, at));
     putBack(s, offset);
