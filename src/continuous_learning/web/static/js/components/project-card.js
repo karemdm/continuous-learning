@@ -7,10 +7,10 @@
  */
 
 import { el } from "../shell/dom.js";
-import { formatDate, formatNumber, formatPercent } from "../shell/format.js";
+import { formatDate, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { labelableImages, labeledSummary, progressFraction } from "../shell/progress.js";
+import { labelableImages, labeledShort, labeledSummary } from "../shell/progress.js";
 import { projectHref } from "../shell/routes.js";
 import { classSwatch } from "./class-chip.js";
 import { createMenu } from "./menu.js";
@@ -51,14 +51,10 @@ function labeledText(project) {
  */
 function labeledCell(project) {
   const sentence = labeledText(project);
-  const total = labelableImages(project.images ?? 0, project.references ?? 0);
-  if (!project.images || total === 0) {
+  if (!project.images || labelableImages(project.images, project.references ?? 0) === 0) {
     return el("td", { class: "num cell-labeled", text: sentence });
   }
-  const labeled = labeledCount(project);
-  const percent = formatPercent(progressFraction(labeled, total));
-  const text = t("ui.projects.labeled_cell", { labeled: formatNumber(labeled), total: formatNumber(total), percent });
-  return el("td", { class: "num cell-labeled", title: sentence, text });
+  return el("td", { class: "num cell-labeled", title: sentence, text: labeledShort(project.images, labeledCount(project), project.references ?? 0) });
 }
 
 /**
