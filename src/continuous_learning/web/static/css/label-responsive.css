@@ -132,7 +132,12 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3); }
      Notes and Go to the next image) slides over the sticky image, as the queue does, so it is always in reach */
   .label-app[data-kind="classes"] { --picture-min: 40dvh; padding-block-end: calc(30dvh + var(--space-4)); }
   .label-app[data-kind="classes"] .label-classes { position: relative; z-index: 6; }
-  .label-app[data-kind="classes"] .label-stage { grid-template-rows: auto auto auto 40dvh auto auto auto; }
+  /* the pinned image ends above the docked classes (their height is --dock-block-size, kept by the script): the
+     image takes what the rows of the stage leave, so its tools are never under the classes on a short phone */
+  .label-app[data-kind="classes"] .label-stage {
+    grid-template-rows: auto auto auto minmax(8rem, 1fr) auto auto auto;
+    block-size: calc(100dvh - 3.5rem - 1px - env(safe-area-inset-bottom, 0px) - var(--dock-block-size, 30dvh) - var(--space-2));
+  }
   .label-app[data-kind="classes"] .label-picker-host {
     position: fixed; inset-inline: 0; inset-block-end: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px)); z-index: 20;
     max-block-size: 30dvh; overflow-y: auto; padding: var(--space-2) var(--space-3);
@@ -159,6 +164,6 @@ body[data-label-full] #label-full { color: var(--accent); }
    and the picker would sit over the image, so the stage and the picker scroll with the page, the picker under the image */
 @media (max-width: 767px) and (max-height: 520px) {
   .label-app[data-kind="classes"] { padding-block-end: 4rem; }
-  .label-app[data-kind="classes"] .label-stage { position: static; }
+  .label-app[data-kind="classes"] .label-stage { position: static; grid-template-rows: auto auto auto 40dvh auto auto auto; block-size: auto; }
   .label-app[data-kind="classes"] .label-picker-host { position: static; max-block-size: none; box-shadow: none; }
 }
