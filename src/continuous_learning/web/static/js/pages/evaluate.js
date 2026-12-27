@@ -92,7 +92,7 @@ function drawNoVersions(project) {
   return el(
     "section",
     { class: "empty evaluate-empty", "aria-labelledby": "evaluate-none-title" },
-    el("span", { class: "empty-icon", "aria-hidden": "true" }, icon("layers")),
+    el("span", { class: "empty-icon", "aria-hidden": "true" }, icon("evaluate")),
     el("h2", { id: "evaluate-none-title", text: t("ui.evaluate.none.title") }),
     el("p", { text: t("ui.evaluate.none.text") }),
     el("a", { class: "btn btn-primary", href: projectHref(project.id, "models"), text: t("ui.evaluate.none.go") }),

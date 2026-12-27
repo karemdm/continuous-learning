@@ -63,6 +63,7 @@ const PATHS = {
   person: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21a8 8 0 0 1 16 0",
   models: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5",  // the cube of the sidebar and the bottom bar
   layers: "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5",
+  evaluate: "M4 20V10M10 20V4M16 20v-7M22 20H2",  // the bar chart of the Evaluate section, as the sidebar
   bookmark: "M6 3h12v18l-6-4.5L6 21z",  // the views of the Data page (filters saved with a name)
   flag: "M5 21V4M5 4h12l-2.5 4.5L17 13H5",  // an image flagged to look at again
   note: "M20 15a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2zM8 9h8M8 13h5",  // a note of an annotator on an image
