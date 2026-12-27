@@ -1,0 +1,1 @@
+- Evaluate: when no image kept to measure gets a Likely answer, the sentence reads like the other Likely sentences, without a repeated Don't know count in brackets.
