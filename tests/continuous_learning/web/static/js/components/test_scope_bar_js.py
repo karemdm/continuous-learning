@@ -69,3 +69,19 @@ def test_a_project_with_one_task_has_no_task_select_and_lists_its_jobs_at_once()
     assert shown["hidden"] == [True, False]
     assert shown["scopes"] == [{"task": 7, "job": 2}, {"task": None, "job": None}]
     assert shown["twoTasks"] == [False, True]
+
+
+@needs_node
+def test_a_task_of_a_single_job_has_no_job_select():
+    shown = dom_run(
+        ("components", "scope-bar.js"),
+        """
+        globalThis.fetch = async () => ({ ok: true, status: 200, headers: new Headers(),
+          json: async () => ({ jobs: [{ n: 1, first: 1, last: 200 }] }) });
+        const bar = mod.createScopeBar({ projectId: "p", type: "classification", onChange: () => {} });
+        bar.setTasks([{ id: 1, name: "Task 1", images: 200 }]);
+        for (let i = 0; i < 4; i++) { await tick(); }
+        return [...bar.element.querySelectorAll(".scope-field")].map((field) => field.hidden);
+        """,
+    )
+    assert shown == [True, True]  # "All jobs" and "Job 1" would show the same images
