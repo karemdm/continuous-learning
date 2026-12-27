@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from tests.continuous_learning.ml.segmentation.conftest import FAST, WAIT
 
 from continuous_learning.core.errors_install import WeightsChecksumMismatch
 from continuous_learning.core.errors_ml import ComponentNotInstalled, WeightsConsentRequired
@@ -16,7 +17,6 @@ from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
 from continuous_learning.ml.catalog.components import COMPONENTS_DIR, Components
 from continuous_learning.ml.catalog.weights import ensure_weights, is_cached
-from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.envs.devices import DeviceProbe, best_device
 from continuous_learning.ml.segmentation.sam import (
     TWIN_KEYS,
@@ -31,8 +31,6 @@ from continuous_learning.ml.segmentation.sam_helper import SamHelpers
 from continuous_learning.projects.image_records import Candidate
 from continuous_learning.projects.projects import Projects
 
-WAIT = 60
-FAST = Limits(heartbeat=20.0, cancel_grace=5.0, exit_grace=5.0, poll=0.02)
 REVISION = "b" * 40
 FAKE = {"fake": True}
 

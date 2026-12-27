@@ -3,9 +3,8 @@ from dataclasses import replace
 import numpy as np
 import pytest
 from tests.conftest import answer_of
-from tests.continuous_learning.ml.segmentation.test_segment import SEGMENTATION, WAIT, SegmentKit
+from tests.continuous_learning.ml.segmentation.conftest import SEGMENTATION, WAIT
 
-from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.groups import save_groups
 from continuous_learning.labeling.classes.summaries import ObjectImport
 from continuous_learning.ml.core.finetune_data import open_entries
@@ -21,14 +20,6 @@ from continuous_learning.ml.segmentation.measure import (
 )
 from continuous_learning.ml.versions.models import list_cards
 from continuous_learning.projects.evaluate_options import write_leave_out_difficult
-
-
-@pytest.fixture
-def kit(tmp_path, make_image):
-    with Workspace.open(tmp_path / "ws") as workspace:
-        made = SegmentKit(workspace, tmp_path / "src", make_image)
-        yield made
-        made.scheduler.shutdown()
 
 
 def test_a_training_of_objects_measures_the_reference_and_keeps_the_worst_images(kit):
