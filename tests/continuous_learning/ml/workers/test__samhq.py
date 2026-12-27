@@ -79,7 +79,7 @@ def stand_ins(monkeypatch):
         from_numpy=Tensor,
         as_tensor=lambda array, dtype=None, device=None: Tensor(array),
         ones=lambda count, dtype=None, device=None: Tensor(np.ones(count, dtype=np.int32)),
-        load=lambda path, map_location=None: {"w": 1},
+        load=lambda path, map_location=None, weights_only=False: {"w": 1} if weights_only else 1 / 0,
         float32="float32",
         int="int",
     )

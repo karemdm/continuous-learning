@@ -98,7 +98,12 @@ def _wanted(info: zipfile.ZipInfo, folder: str) -> PurePosixPath | None:
     path = PurePosixPath(info.filename)
     if info.is_dir():
         return None
-    if path.is_absolute() or ".." in path.parts or "\\" in info.filename or ":" in path.parts[0]:
+    if (
+        path.is_absolute()
+        or ".." in path.parts
+        or "\\" in info.filename
+        or any(":" in part for part in path.parts)
+    ):
         raise ExampleError("archive", "an entry leaves the folder")
     inside = path.is_relative_to(PurePosixPath(folder)) and len(path.relative_to(folder).parts) == 2
     return path if inside and path.suffix.lower() in IMAGE_SUFFIXES | {VOC_SUFFIX} else None

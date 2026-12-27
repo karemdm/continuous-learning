@@ -1,0 +1,1 @@
+- Internal: example archives refuse a colon in any path part, and the SAM-HQ weights load with weights_only.
