@@ -184,8 +184,9 @@ def test_refresh_summary_reads_the_project_numbers_and_redraws_the_screen():
         SCREEN
         + """
 routes = {
-  "labels/summary?": { suggestions: { model: 1, to_review: 2, labeled: 1 } },
-  "labels/summary": { total_images: 10, labeled: 4, per_class: { c1: 4 } },
+  "labels/summary": {
+    total_images: 10, labeled: 4, per_class: { c1: 4 }, suggestions: { model: 1, to_review: 2, labeled: 1 },
+  },
 };
 await mod.refreshSummary(s);
 return { urls: requests, summary: s.summary, review: s.review, loaded: s.loadedModel,
@@ -193,10 +194,10 @@ return { urls: requests, summary: s.summary, review: s.review, loaded: s.loadedM
 """,
     )
 
-    assert shown["urls"][0] == "/api/projects/p1/labels/summary"
+    assert [url for url in shown["urls"] if "labels/summary" in url] == ["/api/projects/p1/labels/summary?"]
     assert shown["summary"]["labeled"] == 4 and shown["summary"]["unlabeled"] == 6
     assert shown["review"]["to_review"] == 2 and shown["loaded"] == 1
-    assert shown["calls"][:3] == ["progress.update", "goal.refresh", "picker.setCounts"]
+    assert shown["calls"][:3] == ["goal.refresh", "progress.update", "picker.setCounts"]
     assert "learn.refresh" in shown["calls"]
     assert shown["heading"] == ""  # the open tab has its number: the heading does not repeat it
 
@@ -213,7 +214,7 @@ return { summary: s.summary, calls };
 """,
     )
 
-    assert shown == {"summary": {"labeled": 1}, "calls": []}
+    assert shown == {"summary": {"labeled": 1}, "calls": [["goal.refresh"]]}  # the goal line reads on its own
 
 
 @needs_node
@@ -224,7 +225,7 @@ def test_schedule_summary_waits_and_a_second_call_restarts_the_wait():
         + """
 routes = { "labels/summary": { total_images: 2, labeled: 1, per_class: {} } };
 const clock = fakeClock();
-const asked = () => requests.filter((u) => u.endsWith("/labels/summary")).length;
+const asked = () => requests.filter((u) => u.includes("/labels/summary")).length;
 mod.scheduleSummary(s);
 await clock.advance(300);
 mod.scheduleSummary(s);  // the wait starts again from here
@@ -237,6 +238,25 @@ return { early, late: asked() };
 
     assert shown["early"] == 0
     assert shown["late"] == 1
+
+
+@needs_node
+def test_a_refresh_drops_the_read_already_planned():
+    # the end of a write plans a read, and Undo reads at once: the planned one would only repeat it
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+routes = { "labels/summary": { total_images: 2, labeled: 1, per_class: {} } };
+const clock = fakeClock();
+mod.scheduleSummary(s);
+await mod.refreshSummary(s);
+await clock.advance(1000);
+return requests.filter((u) => u.includes("/labels/summary")).length;
+""",
+    )
+
+    assert shown == 1
 
 
 @needs_node

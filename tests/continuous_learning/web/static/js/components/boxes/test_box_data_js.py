@@ -27,7 +27,7 @@ const make = () => new Proxy({
 
 
 @needs_node
-def test_the_summary_after_an_edit_reads_the_progress_and_the_review_again():
+def test_the_summary_after_an_edit_reads_the_progress_and_the_review_in_one_request():
     asked = dom_run(
         ("components", "boxes", "box-data.js"),
         SETUP
@@ -37,7 +37,6 @@ def test_the_summary_after_an_edit_reads_the_progress_and_the_review_again():
         """,
     )
     assert asked == [
-        "/api/projects/p1/boxes/labels/summary",
         "/api/projects/p1/boxes/labels/summary?",
         "/api/projects/p1/boxes/suggestions/summary?",
     ]

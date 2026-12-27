@@ -10,7 +10,7 @@ import { writeSetting } from "../../shell/store.js";
 import { openBoxBatch } from "./box-batch.js";
 import { readCheckCounts } from "../label/label-check.js";
 import { addClass } from "../label/label-classes.js";
-import { readSummary, syncJobFinish } from "../label/label-scope.js";
+import { readOpening, syncJobFinish } from "../label/label-scope.js";
 import { askConsent } from "../learn-consent.js";
 import { readLabelSummary, showSegment } from "../review/review-scope.js";
 import { scopeQuery } from "../scope-bar.js";
@@ -57,22 +57,24 @@ export function applyReview(s, state, keep = null) {
 }
 
 /**
- * Read the summary again and redraw the progress and the counts of the classes (later while a change waits to
- * be saved, since the server does not know it yet).
+ * Read the summary again (one request gives the numbers and the review) and redraw the progress and the counts of
+ * the classes (later while a change waits to be saved, since the server does not know it yet).
  * @param {Object} s - the state of the screen (`createState`).
  */
 export async function refreshSummary(s) {
+  window.clearTimeout(s.summaryTimer);  // a read already planned (the end of a write) would only repeat this one
   if (s.session.pending()) {
     s.summaryTimer = window.setTimeout(() => refreshSummary(s), SUMMARY_DELAY_MS);
     return;
   }
   try {
-    s.summary = await readSummary(s);
+    s.goal?.refresh();  // asks for the same summary now, so both share one request
+    const opening = await readOpening(s.base, s.project, s.scope, s.classIds, s.includeHeld);
+    s.summary = opening.summary;
     s.progress.update(s.summary);
     syncJobFinish(s);  // "Mark job completed" once every image of the job is labeled
-    s.goal?.refresh();
     s.picker.setCounts(s.summary.per_class);
-    s.counts = (await readReview(s)) ?? s.counts;
+    s.counts = reviewOf(opening.review) ?? s.counts;
     s.reviewFilter.setCounts(s.counts, s.loadedModel);
     paintQueueCount(s);
     checkVersion(s);

@@ -110,7 +110,7 @@ def test_every_progress_counts_against_the_images_a_person_can_label():
         MODULE,
         SERVER
         + """
-        const project = await mod.readProjectSummary("/api/projects/p1/types/classification");
+        const { summary: project } = await mod.readOpening("/api/projects/p1/types/classification", null, null, [], false);
         const task = await mod.readScopeSummary("/api/projects/p1/types/classification", { task: 3, job: null });
         return [[project.total_images, project.unlabeled], [task.total_images, task.labeled, task.unlabeled, task.per_class]];
         """,
@@ -124,7 +124,7 @@ def test_a_place_whose_images_are_all_kept_to_measure_does_not_say_it_has_no_ima
         MODULE,
         SERVER
         + """
-        const project = await mod.readProjectSummary("/api/projects/p1/types/classification");
+        const { summary: project } = await mod.readOpening("/api/projects/p1/types/classification", null, null, [], false);
         const task = await mod.readScopeSummary("/api/projects/p1/types/classification", { task: 3, job: null });
         return [project.kept, task.kept, mod.noWorkKey({ kept: 200 }), mod.noWorkKey({ kept: 0 }), mod.noWorkKey({}),
           mod.noWorkKey({ kept: 2 }, { task: 3, job: null }), mod.noWorkKey({ kept: 2 }, { task: 3, job: 1 }),
@@ -146,8 +146,10 @@ def test_a_place_whose_images_are_all_kept_to_measure_does_not_say_it_has_no_ima
 def test_the_other_screens_count_their_progress_against_the_images_a_person_can_label():
     # the Label header, Overview, Data, the task rows and the jobs: whole screens that do not run in Node
     for name in ("box-screen.js", "label-screen.js"):
-        assert "readSummary(" in read_component(name)
-    assert "readProjectSummary(s.base)" in read_static("js", "components", "label", "label-scope.js")
+        assert "readOpening(" in read_component(name)
+    assert "scope ? scopeNumbers(answer) : projectNumbers(answer)" in read_static(
+        "js", "components", "label", "label-scope.js"
+    )
     assert "labelableImages(task.images, task.references ?? 0)" in read_static(
         "js", "components", "project-summary.js"
     )
