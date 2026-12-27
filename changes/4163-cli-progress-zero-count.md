@@ -1,0 +1,1 @@
+- The terminal names a step alone until it counted something, instead of "0 of N".
