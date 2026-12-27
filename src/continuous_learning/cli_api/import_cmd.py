@@ -83,7 +83,10 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             )
         if kind == "shapes":
             sub.add_argument(
-                "--format", required=True, choices=SHAPE_FORMATS, help="the format of the source"
+                "--format",
+                choices=SHAPE_FORMATS,
+                default=None,
+                help="the format of the source (default: detect from the path)",
             )
         if kind in ("boxes", "shapes"):
             sub.add_argument(

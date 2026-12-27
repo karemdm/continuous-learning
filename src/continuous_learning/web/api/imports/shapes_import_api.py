@@ -19,6 +19,7 @@ from continuous_learning.data.importing.segmentation.shape_plan import (
     ShapeGroup,
     ShapePreview,
     build_shape_preview,
+    detect_shape_format,
     scan_shapes,
 )
 from continuous_learning.labeling.classes.filters import ensure_shape_type
@@ -91,9 +92,9 @@ class ShapePreviewOut(BaseModel):
 
 
 class ShapeTarget(BoxTarget):
-    """Which source to read: the file or folder, its format (required) and the folder of the images."""
+    """Which source to read: the file or folder, its format (none tells it from the path) and the images."""
 
-    format: Literal["coco", "yolo", "cvat", "masks", "labelme"]  # type: ignore[assignment]
+    format: Literal["coco", "yolo", "cvat", "masks", "labelme"] | None = None  # type: ignore[assignment]
     type: str
 
 
@@ -151,8 +152,9 @@ def preview_shapes(project_id: str, body: ShapeTarget, projects: ProjectsDep) ->
 
     Args:
         project_id: the project id (its classes of the annotation type are matched with the names found).
-        body: the path, the format, ``images_folder``, ``strip_prefix``, ``confirmed`` (after the person was
-            warned that the path is in a system folder), ``all_listed`` and ``type`` (a segmentation type).
+        body: the path, the format (none tells it from the path), ``images_folder``, ``strip_prefix``,
+            ``confirmed`` (after the person was warned that the path is in a system folder), ``all_listed``
+            and ``type`` (a segmentation type).
         projects: the project store.
 
     Returns:
@@ -164,7 +166,7 @@ def preview_shapes(project_id: str, body: ShapeTarget, projects: ProjectsDep) ->
         ExportFolderInsideWorkspace: (422) if the folder is the data folder of the app or is inside it.
         TypeNotAvailable: (422) if the annotation type does not label with polygons and masks.
         BoxFileNotReadable: (422) if the source is not in the format.
-        BoxFormatUnknown: (422) if the format does not fit the path.
+        BoxFormatUnknown: (422) if the format does not fit the path or cannot be told from it.
     """
     project = projects.get(project_id)
     root = projects.workspace.root
@@ -173,7 +175,8 @@ def preview_shapes(project_id: str, body: ShapeTarget, projects: ProjectsDep) ->
     ensure_confirmed(str(source), body.confirmed)
     require_type(project, body.type)
     ensure_shape_type(body.type)
-    found = scan_shapes(source, body.format, images_folder_of(body, root))
+    annotation_format = detect_shape_format(source, body.format)
+    found = scan_shapes(source, annotation_format, images_folder_of(body, root))
     classes = project.classes_of(body.type)
     preview = build_shape_preview(found, classes, body.strip_prefix, body.all_listed)
     return shape_preview_out(preview)
@@ -215,7 +218,8 @@ def import_shapes(
     source = check_source(body.path, body.format)
     ensure_outside_workspace(source, root, body.path)
     ensure_confirmed(str(source), body.confirmed)
-    found = scan_shapes(source, body.format, images_folder_of(body, root))
-    params: dict[str, str | int] = {"source": "shapes", "format": body.format, "path": str(source)}
+    annotation_format = detect_shape_format(source, body.format)
+    found = scan_shapes(source, annotation_format, images_folder_of(body, root))
+    params: dict[str, str | int] = {"source": "shapes", "format": annotation_format, "path": str(source)}
     stores = (images, labels, classes, scheduler, tasks)
     return submit_annotated(submit_import_shapes, found, body, params, project_id, *stores)

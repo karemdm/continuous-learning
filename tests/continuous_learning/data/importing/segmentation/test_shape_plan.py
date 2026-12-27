@@ -32,6 +32,7 @@ from continuous_learning.data.importing.segmentation.shape_plan import (
     build_objects,
     build_shape_plan,
     build_shape_preview,
+    detect_shape_format,
     reaches_outside,
     scan_shapes,
     without_specks,
@@ -327,3 +328,33 @@ def test_a_yolo_seg_folder_with_no_labelled_image_is_refused_not_imported_empty(
         scan_shapes(labels, "yolo")
     make_image(tmp_path / "images" / "a.jpg", seed=1, size=(40, 30))
     assert len(scan_shapes(labels, "yolo", tmp_path / "images").images) == 1
+
+
+@pytest.mark.parametrize(
+    ("files", "expected"),
+    [
+        (["a.txt", "a.jpg"], "yolo"),
+        (["a.json"], "labelme"),
+        (["a.png", "classes.txt"], "masks"),
+        (["instances.json"], "masks"),
+        (["a.txt", "a.json"], None),
+        (["a.xml"], None),
+        ([], None),
+    ],
+)
+def test_the_format_of_a_folder_is_told_when_its_files_show_one(tmp_path, files, expected):
+    for name in files:
+        (tmp_path / name).write_text("0 0.1 0.1 0.5 0.1 0.5 0.5\n", encoding="utf-8")
+    if expected is None:
+        with pytest.raises(BoxFormatUnknown):
+            detect_shape_format(tmp_path)
+    else:
+        assert detect_shape_format(tmp_path) == expected
+
+
+def test_the_format_of_a_file_follows_its_suffix_unless_one_is_asked(tmp_path):
+    assert detect_shape_format(tmp_path / "a.JSON") == "coco"
+    assert detect_shape_format(tmp_path / "a.xml") == "cvat"
+    assert detect_shape_format(tmp_path / "a.json", "labelme") == "labelme"
+    with pytest.raises(BoxFormatUnknown):
+        detect_shape_format(tmp_path / "a.csv")
