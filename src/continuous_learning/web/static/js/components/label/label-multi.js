@@ -117,8 +117,8 @@ function leaveReview(s, image) {
  */
 function sayLeft(s, classes) {
   const names = classes.map((id) => s.byId.get(id)?.name ?? id);
-  const name = names.length > 0 ? formatList(names) : t("ui.label.none_of_these");
-  showToast(t("ui.review.corrected", { name }), { kind: "ok", plain: true, group: "review-answer", actionLabel: t("ui.label.undo"), onAction: () => undo(s), timeout: 6000 });
+  const text = names.length > 0 ? t("ui.review.corrected", { name: formatList(names) }) : t("ui.review.labeled_none");
+  showToast(text, { kind: "ok", plain: true, group: "review-answer", actionLabel: t("ui.label.undo"), onAction: () => undo(s), timeout: 6000 });
 }
 
 /**

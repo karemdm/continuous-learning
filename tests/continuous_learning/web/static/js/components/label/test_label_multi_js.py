@@ -159,7 +159,7 @@ return { none, both: toastTexts(), left: s.answered.size, undo };
 """,
     )
 
-    assert shown["none"] == ["ui.review.corrected"]  # the stub gives the key: the name is the "none" label
+    assert shown["none"] == ["ui.review.labeled_none"]
     assert shown["both"] == ["ui.review.corrected"]  # one toast of answers at a time
     assert shown["left"] == 2 and "ui.label.undo" in shown["undo"]
 
