@@ -1,0 +1,1 @@
+- The import of a project archive refuses a file name that is a Windows device name (CON, NUL, COM1 and the like, with or without an extension).
