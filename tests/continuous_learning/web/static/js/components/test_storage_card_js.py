@@ -9,7 +9,7 @@ MODULE = ("components", "storage-card.js")
 SETUP = """
 const asked = [];
 const answers = {
-  "/api/storage": { busy: null, weights: { files: [{ network: "RF-DETR", used: true, revision: "abcdef0123456789", versions: [{ project_name: "Parts", type: "detection", number: 2 }] }] }, embeddings: { vectors: 4, projects: [{ id: "p 1", name: "Parts", vectors: 4 }] }, caches: { pip: false, hub: false, thumbs: false, runs: true, trash: true }, files: { runs: 3 }, paths: Object.fromEntries(["home", "weights", "pip", "hub", "embeddings", "thumbs", "runs", "trash"].map((kind) => [kind, [`C:/cl/${kind}`]])) },
+  "/api/storage": { busy: null, weights: { files: [{ network: "RF-DETR", used: true, revision: "abcdef0123456789", versions: [{ project_name: "Parts", type: "detection", number: 2 }] }] }, embeddings: { vectors: 6, projects: [{ id: "p 1", name: "Parts", vectors: 4 }, { id: "p2", name: "Tools", vectors: 2 }] }, caches: { pip: false, hub: false, thumbs: false, runs: true, trash: true }, files: { runs: 3 }, paths: Object.fromEntries(["home", "weights", "pip", "hub", "embeddings", "thumbs", "runs", "trash"].map((kind) => [kind, [`C:/cl/${kind}`]])) },
   "/api/storage/settings": { clear_weights_after_learning: false },
   "/api/trash": { projects: [{ id: "a", name: "Old" }, { id: "b", name: "Older" }] },
 };
@@ -97,6 +97,22 @@ def test_the_embeddings_of_one_project_are_cleared_with_its_id_in_the_query_and_
     )
     assert "/api/cache" not in shown["read"] and "/api/storage" in shown["read"]
     assert shown["posted"] == [["POST", "/api/storage/embeddings/clear?project=p%201"]]
+
+
+@needs_node
+def test_one_project_holding_the_whole_embeddings_cache_gets_no_line_of_its_own():
+    shown = dom_run(
+        MODULE,
+        SETUP.replace(
+            '{ id: "p2", name: "Tools", vectors: 2 }', '{ id: "p2", name: "Tools", vectors: 0 }'
+        ).replace("vectors: 6", "vectors: 4")
+        + """
+        const embeddings = block("embeddings");
+        return [embeddings.querySelectorAll(".storage-list li").length, embeddings.querySelectorAll("button").map((button) => button.getAttribute("data-storage")).filter(Boolean)];
+        """,
+    )
+    # the total and Clear all say it once; a line for the project would repeat both
+    assert shown == [0, ["clear-embeddings"]]
 
 
 @needs_node
