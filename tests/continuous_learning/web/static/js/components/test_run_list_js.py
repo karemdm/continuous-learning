@@ -126,6 +126,19 @@ def test_the_card_of_a_run_that_ended_says_how_long_it_ran():
 
 
 @needs_node
+def test_a_run_that_made_no_version_shows_no_measure_tile():
+    shown = dom_run(
+        MODULE,
+        HARNESS
+        + """
+        const tiles = async (extra) => (await tab([run("j1", extra)])).querySelectorAll(".run-history-detail .metric").length;
+        return [await tiles({}), await tiles({ state: "cancelled" }), await tiles({ state: "failed", error: "interrupted" })];
+        """,
+    )
+    assert shown == [2, 1, 1]
+
+
+@needs_node
 def test_a_run_that_started_on_its_own_names_the_setting_and_a_manual_run_the_train_tab():
     shown = dom_run(
         MODULE,
