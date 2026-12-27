@@ -1,6 +1,6 @@
 import pytest
 
-from continuous_learning.archive.jobs import EXPORT_PROJECT
+from continuous_learning.archive.jobs import EXPORT_PROJECT, IMPORT_PROJECT
 from continuous_learning.cli import build_parser, main
 from continuous_learning.cli_api import jobs_cmd
 from continuous_learning.cli_api.jobs_cmd import (
@@ -76,14 +76,17 @@ def test_every_kind_the_app_queues_can_be_listed():
 
 
 def test_each_job_is_one_line_and_a_cut_list_says_how_many_more():
-    result = {"jobs": [job("j0002", "running"), job("j0001", "failed", project=None)], "total": 5}
+    made = job("j0003", "done", project=None, kind=IMPORT_PROJECT, result={"project": "p0004"})
+    listed = [job("j0002", "running"), job("j0001", "failed", project=None), made]
     when = local_time("2026-12-15T10:00:00+00:00")
-    assert list_text(result).splitlines() == [
+    lines = list_text({"jobs": listed, "total": 6}).splitlines()
+    assert lines[:3] == [
         "ID     Project  State    Created           Activity",
         f"j0002  p0001    running  {when}  Importing images: 3 of 9",
         f"j0001  -        failed   {when}  Importing images",
-        "... and 3 more (use --limit)",
     ]
+    assert lines[3].startswith("j0003  p0004    done")  # an archive import names the project it made
+    assert lines[4] == "... and 3 more (use --limit)"
     assert list_text({"jobs": [], "total": 0}) == "No jobs."
 
 

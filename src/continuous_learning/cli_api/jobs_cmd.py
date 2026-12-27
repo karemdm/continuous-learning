@@ -157,11 +157,13 @@ def job_cells(job: dict[str, Any]) -> tuple[str, ...]:
         job: a job as the API gives it.
 
     Returns:
-        The id, the project (``-`` for none), the state, the created time and the activity with its progress.
+        The id, the project (the one an archive import made, once done; ``-`` for none), the state, the
+        created time and the activity with its progress.
     """
     state = STATE_WORDS.get(job["state"], job["state"])
     activity = progress_line(job) if job["state"] == "running" else kind_name(job["kind"], job.get("params"))
-    return job["id"], job.get("project") or "-", state, local_time(job["created"]), activity
+    project = job.get("project") or (job.get("result") or {}).get("project") or "-"
+    return job["id"], project, state, local_time(job["created"]), activity
 
 
 def list_text(result: object) -> str:
