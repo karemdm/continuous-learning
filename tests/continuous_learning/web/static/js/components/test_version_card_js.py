@@ -407,3 +407,20 @@ def test_a_reference_cell_without_the_metric_name_keeps_the_value_and_n():
         words("ui.models.versions.measured_bare", value="0.91 (0.85–0.96)", n=40),
         words("ui.models.versions.measured_anomaly_bare", value="0.91 (0.85–0.96)", normal=30, abnormal=12),
     ]
+
+
+@needs_node
+def test_the_checking_tile_of_a_fine_tune_names_the_measure_its_epochs_record():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const tile = (type, key, value) => mod.checkingTile({ type, best_epoch: 3, history: [{ epoch: 3, [`val_${key}`]: value }], validation: { [key]: value, n: 14 } });
+        return [tile("detection", "map50", 0.42), tile("classification", "macro_f1", 0.5)].map((node) => [node.querySelector(".metric-label").textContent, node.querySelector(".metric-value").textContent, node.querySelector(".metric-note").textContent]);
+        """,
+    )
+    (box_label, box_value, box_note), (macro_label, macro_value, macro_note) = shown
+    assert box_label == ENGLISH["ui.models.chart.box_map"] and box_value == "0.42"
+    assert box_note == words("ui.models.card.validation_note_epoch", n=14, epoch=3)
+    assert macro_label == ENGLISH["ui.models.chart.macro"] and macro_value == "0.50"
+    assert macro_note == words("ui.models.card.validation_note", n=14, epoch=3)

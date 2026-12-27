@@ -67,6 +67,8 @@ MEMORY_RUN = "memory"  # the kinds of a run
 FINETUNE_RUN = "finetune"
 TRAIN_ORIGIN = "train"  # a run started by a learning of this app
 REBUILT_ORIGIN = "rebuilt"  # a run rebuilt from the card of a version made before runs were kept
+# the checking score an epoch of a training records: classification, regions, instance masks, boxes
+EPOCH_SCORES = ("val_macro_f1", "val_miou", "val_ap50", "val_map50")
 READING = "reading"  # the steps of a learning, written in its run log as ``step``
 LEARNING = "learning"  # a learning from examples
 FINDING = "finding"  # a training of boxes, polygons or masks
@@ -582,18 +584,20 @@ def close_run(project_dir: Path, job_id: str, state: str, error: str | None, fin
 
 
 def best_of(history: list[JsonObject]) -> float | None:
-    """Give the best validation macro-F1 of a training.
+    """Give the best checking score of a training, in the measure its epochs record.
 
     Args:
         history: the epochs.
 
     Returns:
-        The highest ``val_macro_f1``, or None without epochs.
+        The highest of the first measure the epochs record (``val_macro_f1``, ``val_miou``, ``val_ap50`` or
+        ``val_map50``), or None without epochs.
     """
-    values = [
-        float(row["val_macro_f1"]) for row in history if isinstance(row.get("val_macro_f1"), int | float)
-    ]
-    return max(values) if values else None
+    for key in EPOCH_SCORES:
+        values = [float(row[key]) for row in history if isinstance(row.get(key), int | float)]
+        if values:
+            return max(values)
+    return None
 
 
 def clear_deleted_runs(project_dir: Path, annotation_type: str, numbers: Collection[int]) -> int:
