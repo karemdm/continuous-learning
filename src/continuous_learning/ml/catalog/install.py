@@ -269,7 +269,7 @@ def follow_pip(
     return PipRun(process.returncode, cancelled, timed_out, "\n".join(tail), total)
 
 
-TORCH_PINS = {"torch": "torch>=2.8,<2.16", "torchvision": "torchvision>=0.23,<0.30"}  # built together
+TORCH_PINS = {"torch": "torch>=2.8,<2.17", "torchvision": "torchvision>=0.23,<0.30"}  # built together
 
 
 def pip_commands(
