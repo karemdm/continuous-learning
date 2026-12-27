@@ -920,7 +920,7 @@ version shown kept no such order, the **?** is outlined and the popover says so.
 - **Tool rail** left of the canvas (built; vertical, 44 px icon buttons without captions: the name is the tooltip and the
   accessible name, and the active tool has a soft fill with a 2 px bar; on phones a small strip floating over the top
   left of the image): the queue button, the tools of the active type and
-  the image adjustments. Tools belong to the type and the rail shows only the ones that exist (no ghosts): `Classify`
+  the image adjustments. Tools belong to the type and the rail shows only the ones that exist (no ghosts): none
   for classification; `Select/move (V) | Box (B) | Pan (hold Space)` for detection; `Select/move (V) | Polygon (P) |
   Brush (R) | Eraser (E) | Click-to-segment (S) | Pan (hold Space)` for segmentation (`TOOLS` in
   `label-tools.js`). Zoom is the bottom bar, the

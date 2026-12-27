@@ -110,9 +110,7 @@ def test_the_label_side_panel_has_a_splitter_and_the_rail_is_icon_only(client):
     assert 'id="label-splitter"' in page
     css = read_label_css()
     assert "--side-w: 280px" in css and ".label-splitter" in css
-    assert re.search(
-        r"\.tool-caption \{ display: none; \}", css
-    )  # the name is the tooltip and the accessible name
+    assert "tool-caption" not in read_static("js", "components", "label", "label-tools.js")  # icon only
     assert "mountSplitter(" in read_static("js", "pages", "label.js")
 
 

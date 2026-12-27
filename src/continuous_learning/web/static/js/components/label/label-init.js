@@ -34,7 +34,7 @@ import { createLabelSession } from "./label-session.js";
 import { createSuggestionOutline, createSuggestions } from "./label-suggestion.js";
 import { labelTagSection, queueTagFilter } from "./label-tags.js";
 import { createLabelTabs } from "./label-tabs.js";
-import { createToolRail, railTools } from "./label-tools.js";
+import { createToolRail } from "./label-tools.js";
 import { createLearnPanel } from "../learn-panel.js";
 import { createProvenanceLegend } from "../provenance-legend.js";
 import { createLikelyNote } from "../likely-choice.js";
@@ -232,16 +232,14 @@ export function buildStage(s) {
   s.canvas = createLabelCanvas({ onZoom: (...args) => paintZoom(s, ...args), onSwipe: (step) => s.queue.move(step) });
   q(s, "#label-canvas").append(s.canvas.element);
   s.queueOpen = (readSetting(QUEUE_KEY) ?? (window.matchMedia(QUEUE_OPEN_FROM).matches ? "open" : "closed")) === "open";
-  // the tool rail: the queue button, the tools of the type (none when the only one is always on), then the image
-  // adjustments
+  // the tool rail: the queue button, then the image adjustments (classification has no tool to switch)
   s.rail = createToolRail({
     items: [
-      { id: "queue", icon: "queue", label: "ui.label.queue.show", caption: "ui.label.queue.caption", pressed: s.queueOpen, onClick: () => setQueueOpen(s, !s.queueOpen) },
-      ...railTools(s.project.type).map((tool) => ({ ...tool, pressed: true })),
-      ...(s.project.type === ANOMALY ? [{ id: "where", icon: "layers", label: "ui.anomaly.where.label", caption: "ui.anomaly.where.caption", keys: "M", onClick: () => s.where.toggle() }] : []),
-      { id: "tune", icon: "sliders", label: "ui.label.tune.open", caption: "ui.label.tune.caption", onClick: () => s.tune.toggle() },
+      { id: "queue", icon: "queue", label: "ui.label.queue.show", pressed: s.queueOpen, onClick: () => setQueueOpen(s, !s.queueOpen) },
+      ...(s.project.type === ANOMALY ? [{ id: "where", icon: "layers", label: "ui.anomaly.where.label", keys: "M", onClick: () => s.where.toggle() }] : []),
+      { id: "tune", icon: "sliders", label: "ui.label.tune.open", onClick: () => s.tune.toggle() },
       // last: it is hidden on an image that came with no mask, and nothing below it moves
-      ...(s.project.type === ANOMALY ? [{ id: "region", icon: "eye", label: "ui.anomaly.region.label", caption: "ui.anomaly.region.caption", keys: "D", pressed: true, onClick: () => s.region.toggle() }] : []),
+      ...(s.project.type === ANOMALY ? [{ id: "region", icon: "eye", label: "ui.anomaly.region.label", keys: "D", pressed: true, onClick: () => s.region.toggle() }] : []),
     ],
   });
   q(s, "#label-rail").append(s.rail.element);
