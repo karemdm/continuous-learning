@@ -11,6 +11,7 @@ from continuous_learning.cli_api.runner import (
     add_type_option,
     columns_text,
     id_segment,
+    local_time,
     project_options,
     run_command,
 )
@@ -151,13 +152,19 @@ def version_cells(card: dict[str, Any], current: int | None) -> tuple[str, ...]:
         current: the number of the current version, or None when none was chosen.
 
     Returns:
-        ``m<number>`` (as the app names it), the family, the date it was made and its measure, with
-        ``current`` after the measure for the current version.
+        ``m<number>`` (as the app names it), the family, the local date and minute it was made and its
+        measure, with ``current`` after the measure for the current version.
     """
     measure = measure_text(card.get("measure"))
     if card.get("number") == current:
         measure += "  current"
-    return f"m{card.get('number')}", str(card.get("family") or "-"), str(card.get("created") or "-"), measure
+    created = card.get("created")
+    return (
+        f"m{card.get('number')}",
+        str(card.get("family") or "-"),
+        local_time(created) if created else "-",
+        measure,
+    )
 
 
 def current_text(result: object) -> str:
