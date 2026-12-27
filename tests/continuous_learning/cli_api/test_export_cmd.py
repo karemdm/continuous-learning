@@ -29,12 +29,20 @@ def test_reference_option_reaches_the_request(tmp_path, extra, expected):
     assert transport.calls[0][2]["reference"] is expected
 
 
-@pytest.mark.parametrize(("extra", "expected"), [([], None), (["--layout", "csv"], "csv")])
-def test_the_layout_reaches_the_request_only_when_given(tmp_path, extra, expected):
+@pytest.mark.parametrize(
+    ("extra", "name", "expected"),
+    [
+        ([], "layout", None),
+        (["--layout", "csv"], "layout", "csv"),
+        ([], "output", None),
+        (["--output", "semantic"], "output", "semantic"),
+    ],
+)
+def test_the_layout_and_the_output_reach_the_request_only_when_given(tmp_path, extra, name, expected):
     args = build_parser().parse_args(["export", "--project", "p1", "--no-wait", *extra, str(tmp_path)])
     transport = FakeTransport()
     export_project(transport, args)
-    assert transport.calls[0][2].get("layout") == expected
+    assert transport.calls[0][2].get(name) == expected
 
 
 class ProjectTransport(FakeTransport):
@@ -87,7 +95,7 @@ def test_the_end_of_an_export_says_how_many_images_kept_to_measure_it_left_out()
     [
         (["--task", "2"], "--task needs --results"),
         (["--tag", "cat"], "--tag needs --results"),
-        (["--output", "instance"], "--output needs --training-set"),
+        (["--model", "1", "--output", "instance"], "--output cannot go with --model"),
         (["--training-set", "--layout", "csv"], "--layout cannot go with --training-set"),
         (["--training-set", "--reference"], "--reference cannot go with --training-set"),
         (["--results", "--scope", "labeled"], "--scope cannot go with --results"),

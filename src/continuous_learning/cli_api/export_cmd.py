@@ -11,10 +11,16 @@ from continuous_learning.cli_api.transport import Transport
 from continuous_learning.data.export.held_back import LEFT_OUT_KEY
 
 # the options only one kind of export reads: the name of each in the parsed options, then of the one it needs
-NEEDS_ANOTHER = (("task", "results"), ("tag", "results"), ("output", "training_set"))
+NEEDS_ANOTHER = (("task", "results"), ("tag", "results"))
 # the options of the export of the images and their labels, each with the other kinds that also read it;
 # then the other kinds of export
-DATASET_ONLY = (("scope", ()), ("layout", ()), ("reference", ()), ("format", ("training_set",)))
+DATASET_ONLY = (
+    ("scope", ()),
+    ("layout", ()),
+    ("reference", ()),
+    ("format", ("training_set",)),
+    ("output", ("training_set",)),
+)
 OTHER_KINDS = ("model", "training_set", "results", "run_on")
 
 
@@ -82,7 +88,8 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "--output",
         choices=("semantic", "instance"),
         default=None,
-        help="masks of a training set: the class of each pixel or each object (default: semantic)",
+        help="polygons and masks: each object (instance) or the class of each pixel (semantic); default: "
+        "semantic for a training set and for mask_classes, else instance",
     )
     add_no_wait_option(export)
 
@@ -150,15 +157,15 @@ def dataset_body(args: argparse.Namespace) -> dict[str, object]:
         args: the parsed options.
 
     Returns:
-        ``folder``, ``scope`` (``all`` when not given), ``reference`` and the ``layout``, ``format`` and
-        ``type`` that were given (the server refuses a layout or a format the type does not read).
+        ``folder``, ``scope`` (``all`` when not given), ``reference`` and the ``layout``, ``format``,
+        ``type`` and ``output`` that were given (the server refuses an option the type does not read).
     """
     body: dict[str, object] = {
         "folder": str(args.folder.resolve()),
         "scope": args.scope or "all",
         "reference": args.reference,
     }
-    for name in ("layout", "format", "type"):
+    for name in ("layout", "format", "type", "output"):
         if getattr(args, name) is not None:
             body[name] = getattr(args, name)
     return body

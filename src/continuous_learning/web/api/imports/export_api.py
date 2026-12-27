@@ -20,7 +20,7 @@ from continuous_learning.data.export.plan import FOLDERS, ExportOptions
 from continuous_learning.data.export.split import DEFAULT_SHARES, SHARE_TOTAL, SplitOptions
 from continuous_learning.data.export.split_preview import preview_split
 from continuous_learning.data.export.training_set import submit_training_export
-from continuous_learning.data.formats.shapes import SEMANTIC
+from continuous_learning.data.formats.shapes import INSTANCE, MASK_CLASSES, SEMANTIC
 from continuous_learning.labeling.classes.constants import BOX_TYPES, OBJECT_TYPES, SHAPE_TYPES
 from continuous_learning.labeling.classes.reserve import default_seed
 from continuous_learning.ml.versions.version_set import submit_version_export
@@ -55,7 +55,7 @@ class ExportBody(Strict):
     masks: bool = False
     reference: bool = False
     format: Literal["coco", "yolo", "cvat", "voc", "labelme", "masks", "mask_classes"] | None = None
-    output: Literal["instance", "semantic"] = "instance"
+    output: Literal["instance", "semantic"] | None = None
     confirmed: bool = False
     type: str | None = None
     task: int | None = Field(default=None, ge=1)
@@ -86,8 +86,9 @@ def export_project(
             ``format`` (for a ``type`` of boxes: ``coco``, ``yolo``, ``cvat``, ``voc`` or ``labelme``; for
             polygons and masks: ``coco``, ``yolo``, ``cvat``, ``labelme``, ``masks`` or ``mask_classes``;
             ``coco`` when none; ``masks`` does not apply), ``output`` (for polygons and masks: ``instance``,
-            each object, the default, with ``coco``, ``yolo``, ``cvat``, ``labelme`` or ``masks``; or
-            ``semantic``, the class of each pixel, with ``masks`` or ``mask_classes``), ``confirmed``
+            each object, with ``coco``, ``yolo``, ``cvat``, ``labelme`` or ``masks``; or ``semantic``, the
+            class of each pixel, with ``masks`` or ``mask_classes``; when none, ``semantic`` for
+            ``mask_classes``, the only one it writes, else ``instance``), ``confirmed``
             (True after the person was warned that the folder is a system folder or the root of a drive) and
             ``type`` (whose classes and labels are exported; ``classification`` when not given, or the first
             type of a project that has no classification), ``task`` (only the images of this task) and
@@ -102,9 +103,10 @@ def export_project(
 
     Returns:
         The queued ``export_dataset`` job (202); its result has the folder and the counts. 422
-        ``nothing_to_export``, ``export_option_type`` (a ``layout`` for boxes, polygons and masks, or a
-        ``format`` for classes), ``export_output_format``, ``export_folder_inside_workspace``,
-        ``folder_not_found`` or ``type_not_available``; 409 ``export_folder_not_empty``; 404
+        ``nothing_to_export``, ``export_option_type`` (a ``layout`` for boxes, polygons and masks, a
+        ``format`` for classes or an ``output`` but for polygons and masks), ``export_output_format``,
+        ``export_folder_inside_workspace``, ``folder_not_found`` or ``type_not_available``; 409
+        ``export_folder_not_empty``; 404
         ``type_not_found`` or ``task_not_found``.
     """
     project = projects.get(project_id)
@@ -112,6 +114,7 @@ def export_project(
     objects = annotation_type in OBJECT_TYPES
     refuse_option(objects, "layout", body.layout, annotation_type)
     refuse_option(not objects, "format", body.format, annotation_type)
+    refuse_option(annotation_type not in SHAPE_TYPES, "output", body.output, annotation_type)
     ensure_confirmed(body.folder, body.confirmed)
     folder = check_export_folder(body.folder, projects.workspace.root)
     options = ExportOptions(
@@ -122,7 +125,7 @@ def export_project(
         annotation_type,
         body.task,
         body.format or (DEFAULT_BOX_FORMAT if annotation_type in BOX_TYPES | SHAPE_TYPES else ""),
-        body.output,
+        body.output or (SEMANTIC if body.format == MASK_CLASSES else INSTANCE),
         include_reference=body.reference,
         exact_outlines=body.exact_outlines,
     )
