@@ -190,6 +190,20 @@ def tamper_card(project_dir):
     (project_dir / "models/m1/card.json").write_text(json.dumps(card), encoding="utf-8")
 
 
+def test_a_card_spelled_in_upper_case_is_checked_too(kit, tmp_path):
+    tamper_card(kit.project_dir)
+    write_archive(kit.projects, kit.pid, tmp_path / "a.zip")
+    card, upper = "project/models/m1/card.json", "project/models/m1/CARD.JSON"
+    with zipfile.ZipFile(tmp_path / "a.zip") as source, zipfile.ZipFile(tmp_path / "b.zip", "w") as target:
+        for name in source.namelist():
+            data = source.read(name)
+            if name == "manifest.json":
+                data = data.replace(card.encode(), upper.encode())
+            target.writestr(upper if name == card else name, data)
+    with Workspace.open(tmp_path / "other") as workspace, pytest.raises(ArchiveDamaged):
+        import_archive(Projects(workspace), tmp_path / "b.zip", no_progress, never)
+
+
 @pytest.mark.parametrize("tamper", [tamper_images, tamper_card])
 def test_an_archive_naming_files_outside_their_folders_is_refused(kit, tmp_path, tamper):
     tamper(kit.project_dir)

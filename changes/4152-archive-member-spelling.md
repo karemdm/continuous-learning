@@ -1,0 +1,1 @@
+- The import of a project archive refuses a file name that ends with a dot or a space, and checks the image index, the image trash and the model cards whatever the case of their names.

@@ -247,7 +247,8 @@ def check_paths(relative: str, data: bytes, member: str) -> None:
 
     The image index and the image trash name the stored files of their images and masks by id and extension;
     a card names the files of its model relative to the version folder. All of them become paths, so an
-    archive made by hand could otherwise make the app read, export or delete any file.
+    archive made by hand could otherwise make the app read, export or delete any file. The name is compared
+    without its case, as Windows and macOS open ``CARD.JSON`` for ``card.json``.
 
     Args:
         relative: its path in the project folder, with ``/``.
@@ -257,6 +258,7 @@ def check_paths(relative: str, data: bytes, member: str) -> None:
     Raises:
         ArchiveDamaged: if a record or a card does not have the expected shape or names a file elsewhere.
     """
+    relative = relative.lower()
     try:
         if relative in (IMAGES_FILE, TRASH_FILE):
             for key, entry in json.loads(data.decode("utf-8"))["images"].items():
@@ -311,7 +313,7 @@ class ArchiveImport:
                 return False
             relative = member[len(PROJECT_PREFIX) :]
             target = staging / remap.relative(relative)
-            if relative.endswith(TEXT_SUFFIXES):
+            if relative.lower().endswith(TEXT_SUFFIXES):
                 data = project_bytes(self.archive.read(member), relative, remap)
                 check_paths(relative, data, member)
                 self.counter.see(relative, data)

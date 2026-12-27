@@ -129,7 +129,7 @@ def test_damaged_archives_are_refused(tmp_path):
 
 def test_names_and_hashes():
     assert safe_name("project/labels/a.json")
-    for name in ("", "/abs", "a//b", "a/../b", "./a", "c:/x", "a\\b"):
+    for name in ("", "/abs", "a//b", "a/../b", "./a", "c:/x", "a\\b", "m1/card.json.", "m1 /card.json"):
         assert not safe_name(name)
     digest = hashlib.sha256(b"x").hexdigest()
     assert named_after_hash(f"images/{digest[:16]}.png", digest)
