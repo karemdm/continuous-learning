@@ -113,6 +113,7 @@ export function buildTools(s) {
     paintHud: () => paintHud(s),
     say: (key) => say(s, key),
     offerConvert: () => offerConvert(s),
+    hasGuesses: () => s.hasGuesses(),
     coarse: () => coarse(s),
   });
   s.sam = createMaskSam({

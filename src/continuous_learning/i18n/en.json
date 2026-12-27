@@ -4226,6 +4226,8 @@
   "ui.brush.alt_hint": "Alt+click: fill inside outline",
   "ui.brush.eraser_hint": "E: back to the brush",
   "ui.brush.loading": "The mask is still loading. Try again in a moment.",
+  "ui.brush.erase_suggestion": "Suggestions are not erased: select one and press Correct (E).",
+  "ui.brush.erase_nothing": "Nothing was erased: no mask is under the stroke.",
   "ui.brush.holes.no_target": "Select a mask to fill its holes.",
   "ui.brush.holes.none": "This mask has no holes.",
   "ui.brush.no_outline": "No closed outline here to fill.",

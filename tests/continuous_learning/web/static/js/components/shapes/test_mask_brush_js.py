@@ -48,6 +48,7 @@ const makeHost = (over = {}) => {
     paintHud: () => { log.huds += 1; },
     say: (key) => log.says.push(key),
     offerConvert: () => log.says.push("convert"),
+    hasGuesses: () => false,
     coarse: () => false,
     ...over,
   };
@@ -127,6 +128,20 @@ def test_the_eraser_on_a_selected_polygon_offers_the_conversion_instead_of_erasi
         '{ selected: () => ({ kind: "polygon", id: "p1" }) }',
     )
     assert found == [False, ["convert"], "ui.brush.hud.eraser_polygon"]
+
+
+@needs_node
+def test_an_eraser_stroke_that_erases_nothing_says_why():
+    stroke = """
+        brush.setTool("eraser");
+        fire("pointerdown", 40, 20);
+        fire("pointermove", 120, 40);
+        fire("pointerup", 120, 40);
+        return [log.commits.length, log.says];
+        """
+    # no mask of the person under the stroke: with suggestions waiting, the way to fix one is said
+    assert run(stroke) == [0, ["ui.brush.erase_nothing"]]
+    assert run(stroke, "{ hasGuesses: () => true }") == [0, ["ui.brush.erase_suggestion"]]
 
 
 @needs_node

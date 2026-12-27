@@ -217,7 +217,8 @@
 .er-badge .kind-glyph { inline-size: 14px; block-size: 14px; }
 .er-summary { margin: 0; }
 .sg-surface { --k: calc(1px / var(--zoom, 1)); position: absolute; inset: 0; pointer-events: none; }
-.canvas[data-tool="box"] .sg-box, .canvas[data-tool="pan"] .sg-box { pointer-events: none; }
+/* the box, pan, brush and eraser tools work under the suggestions (a stroke that erases nothing says why) */
+.canvas:is([data-tool="box"], [data-tool="pan"], [data-tool="brush"], [data-tool="eraser"]) .sg-box { pointer-events: none; }
 .canvas-layer.is-peek .sg-surface > * { visibility: hidden; }
 .sg-box { position: absolute; box-sizing: border-box; pointer-events: auto; cursor: move; touch-action: none; }
 .sg-box.is-pending { opacity: 0.45; pointer-events: none; }

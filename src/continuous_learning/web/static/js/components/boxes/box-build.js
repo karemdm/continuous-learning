@@ -142,6 +142,7 @@ export function buildEditor(s) {
     announce: (text) => announce(s, text),
     segment: segmentService(s),
     hasRegion: () => s.review.list().some((item) => item.kind === "region"),
+    hasGuesses: () => s.review.list().length > 0,
     useRegion: () => useRegionSuggestion(s),
     onNextReady: (on) => paintNextReady(s, on),
     onMaskRead: () => s.shapes.refresh(),
