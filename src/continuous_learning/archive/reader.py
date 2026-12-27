@@ -40,7 +40,9 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.projects.image_records import ID_LENGTH
 
 PROJECT_FILE_NAME = PROJECT_PREFIX + "project.json"
-_UNSAFE_PART = re.compile(r"^\.{1,2}$|[:\\]")
+# A drive or a stream (``:``), a backslash, and a part that ends with a dot or a space: ``.``, ``..`` and a
+# name Windows would write without them (``card.json.`` becomes ``card.json``)
+_UNSAFE_PART = re.compile(r"[:\\]|[. ]$")
 # Largest manifest read, in bytes: about 150 bytes per listed file, room for hundreds of thousands of files,
 # while a tiny archive whose manifest inflates to gigabytes is refused before it is read.
 MANIFEST_MAX = 64 * 1024 * 1024
@@ -86,7 +88,8 @@ def safe_name(name: str) -> bool:
         name: the name, with ``/``.
 
     Returns:
-        False for an absolute name, an empty part, ``.`` or ``..``, a drive or a backslash.
+        False for an absolute name, an empty part, ``.`` or ``..``, a drive or a backslash, or a part that
+        ends with a dot or a space.
     """
     if not name or name.startswith("/"):
         return False
