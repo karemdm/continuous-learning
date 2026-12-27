@@ -16,6 +16,7 @@ import json
 import os
 import time
 import zipfile
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -39,7 +40,8 @@ from continuous_learning.archive.media import (
 from continuous_learning.archive.scrub import Scrubber
 from continuous_learning.core.errors_archive import ArchiveExists
 from continuous_learning.core.errors_projects import DiskFull
-from continuous_learning.core.job_entry import Cancelled, Progress
+from continuous_learning.core.job_entry import Cancelled
+from continuous_learning.core.phases import IMAGES, LABELS, PROJECT_FILES
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.versions.models import MODELS_FOLDER
@@ -93,12 +95,16 @@ class ExportReport:
         }
 
 
+# (done, total, phase) after each file
+Progress = Callable[[int, int, str], None]
+
+
 @dataclass
 class ImagePlan:
     """The label files and masks an export writes one image at a time, and its progress.
 
     Attributes:
-        progress: called after each image.
+        progress: called with (done, total, phase) after each image.
         total: the files of the whole export.
         done: the files written so far.
         counts: the files the plan found per image, in the order of the plan.
@@ -116,7 +122,7 @@ class ImagePlan:
             count: the files the plan found for the image.
         """
         self.done += count
-        self.progress(self.done, self.total)
+        self.progress(self.done, self.total, LABELS)
 
 
 def project_summary(scrubber: Scrubber, project_dir: Path) -> JsonObject:
@@ -239,7 +245,7 @@ class ArchiveWriter:
 
         Args:
             files: the files, in the order of the plan.
-            progress: called after each file.
+            progress: called with (done, total, phase) after each file.
             cancelled: checked before each file.
             total: the files of the whole export, for the progress.
 
@@ -250,7 +256,7 @@ class ArchiveWriter:
             if cancelled():
                 return False
             self.project_file(planned)
-            progress(done, total)
+            progress(done, total, PROJECT_FILES)
         return True
 
     def image_files(
@@ -295,7 +301,7 @@ class ArchiveWriter:
 
         Args:
             files: the files of the store.
-            progress: called after each file.
+            progress: called with (done, total, phase) after each file.
             cancelled: checked before each file.
             total: the files of the whole export, for the progress.
 
@@ -310,7 +316,7 @@ class ArchiveWriter:
                 self.put_file(item.name, item.path)
             except FileNotFoundError:  # removed from the store meanwhile
                 self.manifest.skip(IMAGE_MISSING)
-            progress(done, total)
+            progress(done, total, IMAGES)
         return True
 
     def finish(self, project_dir: Path, families: Families | None) -> None:
@@ -331,12 +337,13 @@ class ArchiveWriter:
         self.archive.writestr(MANIFEST_NAME, text.encode("utf-8"))
 
 
-def no_progress(done: int, total: int) -> None:
+def no_progress(done: int, total: int, phase: str) -> None:
     """Ignore the progress of an export (the default).
 
     Args:
         done: files done.
         total: files in all.
+        phase: the step of the export.
     """
 
 
@@ -362,7 +369,7 @@ def fill(
         writer: the writer of the open archive.
         projects: the projects of the workspace.
         project_id: the project.
-        progress: called after each file.
+        progress: called with (done, total, phase) after each file.
         cancelled: checked before each file.
 
     Returns:
@@ -422,7 +429,8 @@ def write_archive(
         project_id: the project to export.
         target: the ``.zip`` to write; it must not exist.
         options: what the archive carries besides the labels; labels only when None.
-        progress: called with (done, total) after each file.
+        progress: called with (done, total, phase) after each file; phases ``project_files``, ``labels``,
+            ``images``.
         cancelled: checked before each file; when it says True nothing is left on disk.
         families: the catalogue of families, for the licences of a version whose card lacks them.
 

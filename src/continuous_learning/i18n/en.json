@@ -2700,6 +2700,7 @@
   "ui.activity.phase.labels": "Adding the labels",
   "ui.activity.phase.check": "Checking the file",
   "ui.activity.phase.project": "Restoring the project",
+  "ui.activity.phase.project_files": "Adding the project files",
   "ui.activity.result.added": "{count} added",
   "ui.activity.result.duplicates.one": "{count} duplicate",
   "ui.activity.result.duplicates.other": "{count} duplicates",
