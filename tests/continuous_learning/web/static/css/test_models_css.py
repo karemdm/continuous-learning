@@ -150,3 +150,10 @@ def test_a_lone_version_number_is_a_tile_and_the_class_note_of_compare_is_inset(
     assert ".run-card .metrics:has(> .metric:only-child) { grid-template-columns: minmax(0, 22rem); }" in css
     assert ".compare-caption { caption-side: bottom; padding: var(--space-2) var(--space-3);" in css
     assert ".pr-figure > .chart-table-toggle { justify-self: start; }" in css
+
+
+def test_the_interval_of_a_tile_never_breaks_at_its_dash():
+    # on a phone the tiles of Evaluate wrapped "0,97–" and "1,00" on two lines
+    for language in ("en", "pt"):
+        words = (STATIC_DIR.parent.parent / "i18n" / f"{language}.json").read_text(encoding="utf-8")
+        assert re.search(r'"ui\.models\.measure\.interval": "[^"]*\{low\}\\u2060–\\u2060\{high\}"', words)
