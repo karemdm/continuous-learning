@@ -496,3 +496,9 @@ def test_the_position_line_keeps_its_whole_width_on_a_wide_row_and_shrinks_on_a_
     css = read_static("css", "label.css")
     assert ".label-meta { flex: none; min-inline-size: 0;" in css
     assert ".label-meta { flex: 0 1 auto;" in read_static("css", "label-responsive.css")
+
+
+def test_the_note_button_sits_on_the_line_of_the_file_name():
+    # aligned on the baseline, the centred Note button sat about 7 px under the file name
+    css = read_static("css", "label.css")
+    assert ".label-stage-head { display: flex; align-items: center;" in css
