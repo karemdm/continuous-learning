@@ -74,7 +74,8 @@ const s = {
     changes: () => 0,
     answer: async (...args) => { calls.push(["session.answer", ...args]); return s.outcome; },
     write: async (...args) => { calls.push(["session.write", ...args]); return s.outcome; },
-    undo: async () => s.undone,
+    undo: async () => { calls.push(["session.undo"]); return s.undone; },
+    lastImageId: () => s.lastImageId,
     redo: async () => s.redone,
   },
   outline: { show: log("outline.show"), hide: log("outline.hide") },
@@ -144,6 +145,45 @@ return { answer, label: s.queue.items[0].label, summary: s.summary, open: s.open
     assert shown["forgot"] == [["suggestions.forget", "i1"]]
     assert shown["toasts"] == ["ui.review.accepted"]
     assert shown["action"] == "ui.label.undo"
+
+
+@needs_node
+def test_the_undo_of_an_answer_message_takes_back_only_that_answer_and_any_undo_closes_it():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+s.undone = null;
+s.openSuggestion = suggest();
+mod.accept(s);
+await tick();
+await tick();
+s.lastImageId = "i2";  // another change came after the answer
+toasts.querySelector("button").click();
+await tick();
+const stale = calls.filter((c) => c[0] === "session.undo").length;
+s.queue.items[0].label = null;
+s.openSuggestion = suggest();
+mod.accept(s);
+await tick();
+await tick();
+s.lastImageId = "i1";
+toasts.querySelector("button").click();
+await tick();
+const own = calls.filter((c) => c[0] === "session.undo").length;
+s.queue.items[0].label = null;
+s.openSuggestion = suggest();
+mod.accept(s);
+await tick();
+await tick();
+const before = toastTexts();
+await mod.undo(s);
+return { stale, own, before, after: toastTexts() };
+""",
+    )
+
+    assert shown["stale"] == 0 and shown["own"] == 1
+    assert "ui.review.accepted" in shown["before"] and "ui.review.accepted" not in shown["after"]
 
 
 @needs_node

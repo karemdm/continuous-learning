@@ -1,0 +1,1 @@
+- Label: the Undo of an answer message takes back only that answer, while it is still the last change; Ctrl+Z or U closes the message.

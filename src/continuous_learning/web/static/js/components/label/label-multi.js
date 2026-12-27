@@ -13,7 +13,7 @@ import { pushRecent } from "../../shell/recent-classes.js";
 import { showToast } from "../../shell/toast.js";
 import { CLASSIFICATION } from "../../shell/types.js";
 import { adaptNone, labelClasses } from "../class-set.js";
-import { undo } from "./label-answer.js";
+import { ANSWER_TOASTS, undoOf } from "./label-answer.js";
 import { sameSet, setOfLabel } from "./label-session.js";
 import { advance, goTo, openAt, showImage } from "./label-nav.js";
 import { paintCurrent, showEnd } from "./label-paint.js";
@@ -113,12 +113,13 @@ function leaveReview(s, image) {
 /**
  * Say that an image left "Suggestions to review" with the classes a person picked, with Undo (U or Ctrl+Z).
  * @param {Object} s - the state of the editor.
+ * @param {string} imageId - the image.
  * @param {string[]} classes - the classes given (none for "None of these").
  */
-function sayLeft(s, classes) {
+function sayLeft(s, imageId, classes) {
   const names = classes.map((id) => s.byId.get(id)?.name ?? id);
   const text = names.length > 0 ? t("ui.review.corrected", { name: formatList(names) }) : t("ui.review.labeled_none");
-  showToast(text, { kind: "ok", plain: true, group: "review-answer", actionLabel: t("ui.label.undo"), onAction: () => undo(s), timeout: 6000 });
+  showToast(text, { kind: "ok", plain: true, group: ANSWER_TOASTS, actionLabel: t("ui.label.undo"), onAction: () => undoOf(s, imageId), timeout: 6000 });
 }
 
 /**
@@ -150,7 +151,7 @@ export async function commitSet(s, image, next, how, moveOn = false) {
       s.queue.setLabel(image.id, { ...item, rev: outcome.label.rev, source: outcome.label.source ?? item.source });
     }
     if (removed) {
-      sayLeft(s, next);  // the image left the review: the same toast with Undo as an answer
+      sayLeft(s, image.id, next);  // the image left the review: the same toast with Undo as an answer
     }
     paintCurrent(s);
     return;
