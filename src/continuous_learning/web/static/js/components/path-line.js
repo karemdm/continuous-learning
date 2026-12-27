@@ -18,13 +18,15 @@ function copyPath(path) {
 }
 
 /**
- * Show a result with its path whole: the toast stays until it is closed (a path takes time to read) and offers Copy path.
+ * Show a result with its path whole: the toast stays until it is closed (a path takes time to read) and offers Copy path
+ * under the message.
  * @param {string} message - the text.
  * @param {string} path - the path of the files.
  * @param {"ok"|"warn"} [kind="ok"] - the tone of the toast.
  */
 export function showPathToast(message, path, kind = "ok") {
-  showToast(message, { kind, timeout: 0, actionLabel: path ? t("ui.export.card.copy") : undefined, onAction: () => copyPath(path) });
+  const toast = showToast(message, { kind, timeout: 0, actionLabel: path ? t("ui.export.card.copy") : undefined, onAction: () => copyPath(path) });
+  toast.classList.add("toast-path");  // the long message takes the row beside the close button, Copy path goes under it
 }
 
 /**

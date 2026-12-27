@@ -227,12 +227,12 @@ def test_a_model_export_closes_its_dialog_at_start_and_messages_follow_the_job_t
     is_open, toast = shown["first"]
     assert is_open is False
     assert (
-        toast[0] == "toast toast-ok toast-has-action"
+        toast[0] == "toast toast-ok toast-has-action toast-path"
         and f"{done} {ENGLISH['ui.models.export.checked']}" in toast[1]
     )
     # a file that was not checked: a warning
     assert (
-        shown["skipped"][0] == "toast toast-warn toast-has-action"
+        shown["skipped"][0] == "toast toast-warn toast-has-action toast-path"
         and ENGLISH["ui.models.export.not_checked"] in shown["skipped"][1]
     )
     assert shown["cancelled"][1] == ENGLISH["ui.models.export.cancelled"]
@@ -327,4 +327,4 @@ def test_after_a_reload_an_onnx_export_still_running_is_followed_to_its_message(
     )
     assert shown["polled"] == ["/api/jobs/j5"]
     done = ENGLISH["ui.models.export.done"].replace("{model}", "4").replace("{folder}", "C:/out/m4")
-    assert shown["toast"][0] == "toast toast-ok toast-has-action" and done in shown["toast"][1]
+    assert shown["toast"][0] == "toast toast-ok toast-has-action toast-path" and done in shown["toast"][1]

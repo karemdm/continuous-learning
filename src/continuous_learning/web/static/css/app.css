@@ -427,6 +427,8 @@ span.chip, .badge {
 .toast-warn { border-inline-start-color: var(--warn); }
 .toast-warn .toast-kind { color: var(--warn); }
 .toast-message { flex: 1 1 10rem; min-inline-size: 0; overflow-wrap: anywhere; }
+.toast-path .toast-message { flex-basis: calc(100% - 3.5rem); }  /* a path toast: its long message beside the close button */
+.toast-path .btn:not(.btn-icon) { order: 1; }  /* and Copy path on the row under it */
 .toast-kind { font-weight: var(--weight-strong); }
 .toast-error .toast-kind { color: var(--danger); }
 .toast-ok .toast-kind { color: var(--ok); }
