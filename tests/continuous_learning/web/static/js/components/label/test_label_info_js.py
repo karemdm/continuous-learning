@@ -91,3 +91,23 @@ def test_the_info_tells_the_flag_and_the_notes_which_image_is_on_screen_and_says
     )
     assert shown["told"] == [["flag", "i1"], ["notes", "i1"], ["flag", None], ["notes", None]]
     assert shown["checked"] is True
+
+
+@needs_node
+def test_the_info_of_a_suggested_set_or_none_of_these_shows_the_set_and_no_second_option():
+    shown = dom_run(
+        MODULE,
+        FACTS
+        + """
+        const info = mod.createLabelInfo();
+        const sky = { id: "c1", name: "Sky", color: "#0af" };
+        const read = (set) => {
+          info.update(facts({ suggestion: { item: sky, level: "likely", set, second: null, model: 3, near: [] } }));
+          return [[...info.element.querySelectorAll("dt")].map((term) => term.textContent).slice(4),
+            info.element.querySelector(".suggest-name").textContent];
+        };
+        return [read([sky, { id: "c2", name: "Tree", color: "#0f0" }]), read([{ id: null, name: "None of these", color: "#999" }])];
+        """,
+    )
+    terms = ["ui.learn.info.suggestion", "ui.learn.info.model"]
+    assert shown == [[terms, "Sky, Tree"], [terms, "None of these"]]

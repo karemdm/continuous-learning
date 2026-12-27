@@ -29,8 +29,8 @@ def test_the_reference_set_gives_the_floor_of_the_measure():
     assert out.floor == FLOOR_PER_CLASS
 
 
-def test_the_label_lists_no_rejection_for_a_rejected_none_of_these():
+def test_the_label_lists_a_rejected_none_of_these_apart_from_the_rejected_classes():
     none = {"kind": "class", "class": "c001", "classes": [], "rejected_at": "2026-12-08T10:00:00+00:00"}
     one = {**none, "class": "c002", "classes": [{"class": "c002"}]}
     out = label_out(LabelRecord("a" * 64, 2, rejected_suggestions=(none, one)))
-    assert [item.class_id for item in out.rejected] == ["c002"]
+    assert [(item.kind, item.class_id) for item in out.rejected] == [("none", "c001"), ("class", "c002")]

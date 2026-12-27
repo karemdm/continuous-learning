@@ -91,6 +91,22 @@ def test_one_class_of_a_multi_label_suggestion_is_rejected_and_the_set_shrinks(c
     assert shown["has_suggestion"] is True and [item["class_id"] for item in shown["classes"]] == ["c001"]
 
 
+def test_a_rejected_none_of_these_is_listed_says_why_the_next_set_and_can_be_forgotten(client, project, ids):
+    client.patch(f"/api/projects/{project}/{TYPE}", json={"multi_label": True})
+    none = {"class": "c001", "score": 0.4, "level": "likely", "model": 1, "run": "j0001", "classes": []}
+    store = client.app.state.labels
+    store.suggest_many(project, [(ids[0], none)])
+    url = f"/api/projects/{project}/{TYPE}/suggestions/{ids[0]}"
+    rejected = client.post(f"{url}/review", json={"rev": 0, "ops": [{"id": "s1", "action": "reject"}]}).json()
+    assert [(item["kind"], item["class_id"]) for item in rejected["rejected"]] == [("none", "c001")]
+    store.suggest_many(project, [(ids[0], {**none, "model": 2, "run": "j0002"})])
+    shown = client.get(url).json()
+    assert ([item["class_id"] for item in shown["classes"]], shown["rejected_none"]) == (["c001"], True)
+    forgotten = client.post(f"{url}/forget", json={"rev": rejected["rev"]})
+    assert forgotten.json()["rejected"][0]["forgotten_at"] is not None
+    assert client.get(url).json()["rejected_none"] is False  # the rejection no longer stands
+
+
 def test_the_suggestion_of_an_image_has_the_best_classes_and_the_examples_it_looks_like(client, project, ids):
     teach(client, project, ids)
     learn(client, project)

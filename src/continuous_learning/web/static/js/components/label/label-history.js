@@ -33,11 +33,12 @@ export function historyLines(label, classes) {
   const name = (classId) => (classId ? (classes.get(classId)?.name ?? classId) : t("ui.label.history.none"));
   const dated = [];
   for (const item of label?.rejected ?? []) {
+    const rejected = item.kind === "none" ? t("ui.label.none_of_these") : name(item.class_id);
     if (item.at) {
-      dated.push({ at: item.at, text: t("ui.label.history.rejected", { name: name(item.class_id), when: formatDate(item.at) }) });
+      dated.push({ at: item.at, text: t("ui.label.history.rejected", { name: rejected, when: formatDate(item.at) }) });
     }
     if (item.forgotten_at) {
-      dated.push({ at: item.forgotten_at, text: t("ui.label.history.forgot", { name: name(item.class_id), when: formatDate(item.forgotten_at) }) });
+      dated.push({ at: item.forgotten_at, text: t("ui.label.history.forgot", { name: rejected, when: formatDate(item.forgotten_at) }) });
     }
   }
   const changes = items

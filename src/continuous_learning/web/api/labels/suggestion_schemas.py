@@ -38,7 +38,8 @@ class SuggestionOut(BaseModel):
     screen does not offer to accept). ``run`` is the run that made it: the screen sends it back with its
     answer, so an answer to a suggestion that a newer version replaced meanwhile is refused (409
     ``suggestion_changed``). ``classes``, in a project with several classes per image, lists every class whose
-    score reaches its threshold (empty: "none of these"); null otherwise.
+    score reaches its threshold (empty: "none of these"); null otherwise. ``rejected_none`` says that it
+    offers a class because a person rejected "none of these" on the image (the rejection still stands).
     """
 
     image_id: str
@@ -57,6 +58,7 @@ class SuggestionOut(BaseModel):
     rejected_masks: int = 0
     provides_scores: bool | None = None
     classes: list[TopOut] | None = None
+    rejected_none: bool = False
 
 
 class AcceptSet(Strict):
@@ -72,10 +74,13 @@ class AcceptIn(AcceptSet):
 
 
 class ForgetIn(Strict):
-    """Body of ``POST .../suggestions/{image_id}/forget``: the revision, the class and ``restore`` (Undo)."""
+    """Body of ``POST .../suggestions/{image_id}/forget``: the revision, the class and ``restore`` (Undo).
+
+    A null ``class_id`` forgets a rejected "none of these" (several classes per image).
+    """
 
     rev: int = Field(ge=0)
-    class_id: str = Field(min_length=1, max_length=32)
+    class_id: str | None = Field(default=None, min_length=1, max_length=32)
     restore: bool = False
 
 

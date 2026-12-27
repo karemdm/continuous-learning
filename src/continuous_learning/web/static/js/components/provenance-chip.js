@@ -99,6 +99,28 @@ export function suggestionChip(item, level, extra = "", rejected = [], anomaly =
 }
 
 /**
+ * Build the chip of a suggested set of classes (several classes per image): one level, the swatch and name of each.
+ * @param {Array<{name: string, color: string}>} shown - the classes of the set, or a "None of these" stand-in.
+ * @param {string} level - the level.
+ * @param {Array<{name: string}>} [rejected] - the classes a person rejected on the image.
+ * @returns {HTMLElement} the chip; the chip of Don't know when the level is Don't know.
+ */
+export function setSuggestionChip(shown, level, rejected = []) {
+  const chip = suggestionChip(shown[0], level, "", rejected);
+  const name = chip.querySelector(".suggest-name");
+  if (!name) {
+    return chip;
+  }
+  const names = shown.map((item) => item.name).join(", ");
+  name.before(...shown.slice(1).map((item) => classSwatch(item)));
+  name.textContent = names;
+  const said = suggestionText({ name: names }, level, rejected);
+  chip.title = said;
+  chip.setAttribute("aria-label", said);
+  return chip;
+}
+
+/**
  * Say in a sentence what a person's label is, for a screen reader and for the tooltip.
  * @param {{name: string}} item - the class.
  * @param {string} [source] - the provenance (`human`, `confirmed`, `corrected`, `accepted_batch`).

@@ -16,6 +16,7 @@ const words = {
   "ui.label.history.none": "nothing",
   "ui.label.history.rejected": "rejected:{name}",
   "ui.label.history.forgot": "forgot:{name}",
+  "ui.label.none_of_these": "None of these",
   "ui.label.via.click": "click", "ui.label.via.key": "key", "ui.label.via.unknown": "person",
 };
 globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => words });
@@ -77,8 +78,10 @@ def test_rejections_and_forgets_are_listed_in_time_with_the_changes():
         PAGE
         + """
         const label = { classId: "b", at: day(2), history: [{ class: "a", replaced_at: day(2), replaced_via: "click" }],
-          rejected: [{ class_id: "b", at: day(1), forgotten_at: day(3) }, { class_id: "a", at: null }] };
-        return mod.historyLines(label, classes).map((line) => line.split("|")[0].slice(0, 14));
+          rejected: [{ class_id: "b", at: day(1), forgotten_at: day(3) }, { class_id: "a", at: null },
+            { class_id: "a", kind: "none", at: day(4) }] };
+        return mod.historyLines(label, classes).map((line) => line.split("|")[0].slice(0, 22));
         """,
     )
-    assert shown == ["forgot:Snow", "item:Hail>Snow", "rejected:Snow"]
+    # a rejected "None of these" says so, not the most probable class it kept
+    assert shown == ["rejected:None of these", "forgot:Snow", "item:Hail>Snow", "rejected:Snow"]

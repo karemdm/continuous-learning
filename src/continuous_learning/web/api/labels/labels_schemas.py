@@ -25,6 +25,7 @@ PNG_TOTAL_TEXT_MAX = 4 * PNG_TEXT_MAX  # the PNGs of one request together, check
 Coordinate = Annotated[float, Field(allow_inf_nan=False)]
 
 SHAPED_KINDS = ("box", "mask", "region")  # the rejected suggestions that have a box around them
+NONE_KIND = "none"  # the kind of a rejected "none of these" (several classes per image)
 
 
 def check_png_total(items: list[Any]) -> None:
@@ -59,6 +60,8 @@ class RejectionOut(BaseModel):
 
     In a type of boxes each rejected box is one item, with its relative ``bbox``; in segmentation each
     rejected mask or region is one item (``kind`` ``mask`` or ``region``) with the ``bbox`` around its pixels.
+    A rejected "none of these" (several classes per image) is ``kind`` ``none``: it rejects no class, and its
+    ``class_id`` is only the most probable class the model did not offer.
     """
 
     class_id: str
