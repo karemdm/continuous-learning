@@ -68,3 +68,9 @@ def test_a_tag_shows_its_whole_name_and_keeps_to_its_shape_only_when_it_sits_ins
     assert "inline-size: max-content;" in chip and "max-inline-size: 16rem;" in chip
     assert ".box-chip.is-inside { max-inline-size: max(calc(100% * var(--zoom, 1)), 3rem); }" in css
     assert ".is-hovered) > .box-chip { max-inline-size: none; }" in css
+
+
+def test_the_brush_and_the_eraser_work_under_the_suggestions():
+    css = read_static("css", "overlays.css")
+    tools = '[data-tool="box"], [data-tool="pan"], [data-tool="brush"], [data-tool="eraser"]'
+    assert f".canvas:is({tools}) .sg-box {{ pointer-events: none; }}" in css

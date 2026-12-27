@@ -19,7 +19,7 @@ const state = (selected, pixels) => ({
   host: {
     selected: () => selected, pixels: () => pixels, shapes: () => (selected ? [selected] : []),
     visible: () => (selected ? [selected] : []), classOf: () => ({ id: "c", color: "#ff0000" }),
-    currentClass: () => ({ id: "c" }), offerConvert: () => log.says.push("convert"),
+    currentClass: () => ({ id: "c" }), offerConvert: () => log.says.push("convert"), hasGuesses: () => false,
     say: (key) => log.says.push(key), commit: (...args) => log.commits.push(args),
   },
 });

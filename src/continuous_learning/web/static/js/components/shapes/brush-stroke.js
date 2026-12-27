@@ -272,6 +272,9 @@ export function finish(s) {
   }
   clearStroke(s);
   if (list === s.host.shapes()) {
+    if (kind === "erase") {
+      s.host.say(s.host.hasGuesses() ? "ui.brush.erase_suggestion" : "ui.brush.erase_nothing");  // never a silent stroke
+    }
     s.host.drawMasks();
     return;
   }

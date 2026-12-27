@@ -28,6 +28,7 @@ export function createState(options) {
     announce: options.announce ?? noop,
     segment: options.segment ?? null,
     hasRegion: options.hasRegion ?? (() => false),
+    hasGuesses: options.hasGuesses ?? (() => false),
     useRegion: options.useRegion ?? noop,
     onNextReady: options.onNextReady ?? noop,
     onMaskRead: options.onMaskRead ?? noop,

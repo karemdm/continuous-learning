@@ -4226,6 +4226,8 @@
   "ui.brush.alt_hint": "Alt+clique: preencher dentro do contorno",
   "ui.brush.eraser_hint": "E: volta ao pincel",
   "ui.brush.loading": "A máscara ainda está carregando. Tente de novo em instantes.",
+  "ui.brush.erase_suggestion": "Sugestões não são apagadas: selecione uma e aperte Corrigir (E).",
+  "ui.brush.erase_nothing": "Nada foi apagado: nenhuma máscara está sob o traço.",
   "ui.brush.holes.no_target": "Selecione uma máscara para preencher os buracos.",
   "ui.brush.holes.none": "Esta máscara não tem buracos.",
   "ui.brush.no_outline": "Não há contorno fechado aqui para preencher.",

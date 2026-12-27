@@ -48,6 +48,7 @@ const makeHost = (over = {}) => {
     paintHud: () => { log.huds += 1; },
     say: (key) => log.says.push(key),
     offerConvert: () => log.says.push("convert"),
+    hasGuesses: () => false,
     coarse: () => false,
     ...over,
   };
