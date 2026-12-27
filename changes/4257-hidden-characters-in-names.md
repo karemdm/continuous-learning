@@ -1,0 +1,1 @@
+- Tags, saved filter names and curation region names refuse control, text-direction and invisible characters, like project and class names, and a name written with a combining accent is the same name.

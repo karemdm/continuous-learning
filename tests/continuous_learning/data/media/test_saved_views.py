@@ -3,7 +3,12 @@ import json
 import pytest
 
 from continuous_learning.core.errors_data import ViewNameEmpty, ViewNameTaken, ViewNameTooLong, ViewNotFound
-from continuous_learning.core.errors_projects import DamagedFile, ProjectNotFound, UnsupportedFormatVersion
+from continuous_learning.core.errors_projects import (
+    DamagedFile,
+    InvalidName,
+    ProjectNotFound,
+    UnsupportedFormatVersion,
+)
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.saved_views import (
     NAME_MAX,
@@ -40,6 +45,10 @@ def test_a_view_name_is_cleaned_and_checked():
     with pytest.raises(ViewNameTooLong) as long:
         view_name("x" * (NAME_MAX + 1))
     assert long.value.params == {"length": NAME_MAX + 1, "max": NAME_MAX}
+    assert view_name("cafe\u0301") == "caf\u00e9"
+    for name in ["a\u202eb", "a\u200bb", "a\u0000b"]:
+        with pytest.raises(InvalidName):
+            view_name(name)
 
 
 def test_views_are_saved_renamed_and_deleted_in_order(world):

@@ -16,11 +16,13 @@ Regions may overlap and an image can be in several. Deleting a region never touc
 """
 
 import re
+import unicodedata
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.storage import JsonObject, read_json, utc_now, write_json
+from continuous_learning.projects.project_models import refuse_hidden
 
 FORMAT_VERSION = 1
 REGIONS_FILE = Path("curation") / "regions.json"
@@ -54,14 +56,16 @@ def clean_name(name: str | None, fallback: str) -> str:
         fallback: the name to use when none is given.
 
     Returns:
-        The name without surrounding spaces.
+        The name in Unicode NFC without surrounding spaces.
 
     Raises:
         RegionError: if the name is empty or longer than ``NAME_MAX``.
+        InvalidName: if it has a control, text-direction or other invisible character.
     """
-    text = (fallback if name is None else name).strip()
+    text = unicodedata.normalize("NFC", fallback if name is None else name).strip()
     if not text or len(text) > NAME_MAX:
         raise RegionError("name")
+    refuse_hidden(text)
     return text
 
 

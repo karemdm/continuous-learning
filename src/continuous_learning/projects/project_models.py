@@ -226,6 +226,22 @@ def name_key(text: str) -> str:
     return unicodedata.normalize("NFC", unicodedata.normalize("NFC", text).casefold())
 
 
+def refuse_hidden(name: str) -> None:
+    """Refuse a name with a control character or a text-direction or other invisible format character.
+
+    Such a character makes two names look the same, or shows a name in another order than it is stored.
+
+    Args:
+        name: the name.
+
+    Raises:
+        InvalidName: naming the first such character (``U+202E``).
+    """
+    for char in name:
+        if unicodedata.category(char) in FORBIDDEN_CATEGORIES:
+            raise InvalidName(f"U+{ord(char):04X}")
+
+
 def checked_name(
     text: str, limit: int, empty: Callable[[], AppError], too_long: Callable[[int, int], AppError]
 ) -> str:
@@ -250,9 +266,7 @@ def checked_name(
         raise empty()
     if len(name) > limit:
         raise too_long(len(name), limit)
-    for char in name:
-        if unicodedata.category(char) in FORBIDDEN_CATEGORIES:
-            raise InvalidName(f"U+{ord(char):04X}")
+    refuse_hidden(name)
     if not name.strip("."):
         raise InvalidName(name)
     return name

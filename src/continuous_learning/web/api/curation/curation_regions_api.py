@@ -150,7 +150,7 @@ def save_region(project_id: str, body: RegionIn, images: ImagesDep, tasks: Tasks
 
     Returns:
         The region (201); 422 ``invalid_request`` for a field that is not valid or when ``ids`` and
-        ``cluster`` are both or neither given.
+        ``cluster`` are both or neither given, ``name_invalid`` for a name with a hidden character.
     """
     kind = body.annotation_type or default_type(images.projects.get(project_id))
     ids = selected_ids(images, tasks, project_id, kind, body.ids, body.cluster, body.task)
@@ -171,7 +171,7 @@ def edit_region(project_id: str, region_id: str, body: RegionPatch, images: Imag
         images: the image store.
 
     Returns:
-        The region; 404 ``region_not_found``, 422 ``invalid_request``.
+        The region; 404 ``region_not_found``, 422 ``invalid_request`` or ``name_invalid``.
     """
     images.projects.get(project_id)
     changes = body.model_dump(exclude_unset=True)

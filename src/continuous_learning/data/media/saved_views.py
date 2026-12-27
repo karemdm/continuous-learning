@@ -11,12 +11,14 @@ in the order they were saved; an id is never given twice. A view only helps to f
 learns, measures or counts reads it.
 """
 
+import unicodedata
 from dataclasses import dataclass
 from typing import Any
 
 from continuous_learning.core.errors_data import ViewNameEmpty, ViewNameTaken, ViewNameTooLong, ViewNotFound
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.side_files import SideFile, SideFormat
+from continuous_learning.projects.project_models import refuse_hidden
 from continuous_learning.projects.projects import Projects
 
 VIEWS_FILE = "views.json"
@@ -53,7 +55,7 @@ class ViewFile:
 
 
 def view_name(text: str) -> str:
-    """Clean a view name typed by a person: spaces at the ends removed, runs of spaces made one.
+    """Clean a view name typed by a person: in NFC, spaces at the ends removed, runs of spaces made one.
 
     Args:
         text: what was typed.
@@ -64,12 +66,14 @@ def view_name(text: str) -> str:
     Raises:
         ViewNameEmpty: if nothing is left.
         ViewNameTooLong: if it has more than ``NAME_MAX`` characters.
+        InvalidName: if it has a control, text-direction or other invisible character.
     """
-    name = " ".join(text.split())
+    name = " ".join(unicodedata.normalize("NFC", text).split())
     if not name:
         raise ViewNameEmpty()
     if len(name) > NAME_MAX:
         raise ViewNameTooLong(len(name), NAME_MAX)
+    refuse_hidden(name)
     return name
 
 
