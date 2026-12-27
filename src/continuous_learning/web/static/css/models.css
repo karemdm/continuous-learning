@@ -28,6 +28,7 @@
 .train-brief { display: grid; gap: var(--space-1); justify-items: start; }
 .train-brief[hidden] { display: none; }
 .train-brief-text { margin: 0; }
+.train-brief-other { padding-inline: 0; }  /* the link lines up with the sentence above it */
 .picker, .train-side { border: 1px solid var(--border-strong); border-radius: var(--radius-md); background: var(--surface); }
 .picker { display: grid; gap: 0; }
 .picker-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) var(--space-4); border-block-end: 1px solid var(--border); background: var(--surface-2); border-start-start-radius: var(--radius-md); border-start-end-radius: var(--radius-md); }
