@@ -108,3 +108,18 @@ def test_the_button_that_keeps_the_level_shows_only_when_there_is_a_level_to_kee
         """,
     )
     assert shown == [1, 0, 0]
+
+
+@needs_node
+def test_no_chart_when_no_level_answers_enough_images_likely():
+    shown = dom_run(
+        ("components", "evaluate-likely.js"),
+        """
+        const row = { level: 0.9, n: 12, coverage: 0.4, right: 11, enough: true, accuracy: { value: 0.9, low: 0.6, high: 1 } };
+        const found = (curve) => ({ status: "measured", n: 30, current: null, target: { target: 0.9, reachable: false, level: null }, curve });
+        const drawn = (curve) => mod.drawLikely({ type: "anomaly", card: { number: 1, measure: { status: "measured" } }, target: 90 }, found(curve))
+          .map((node) => node.querySelectorAll(".curve-chart").length + (node.className === "curves" ? 1 : 0)).reduce((a, b) => a + b, 0);
+        return [drawn([]), drawn([{ ...row, enough: false, accuracy: undefined }]), drawn([row]) > 0];
+        """,
+    )
+    assert shown == [0, 0, True]
