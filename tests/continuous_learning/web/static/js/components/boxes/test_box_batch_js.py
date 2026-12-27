@@ -296,14 +296,18 @@ def test_the_keys_mark_the_sample_and_the_others_can_be_marked_right_at_once():
     key(cards[2], "ArrowLeft");
     const back = document.activeElement === cards[1];
     const marks = cards.map((card) => card.dataset.mark ?? "-");
-    [...dialog().querySelectorAll(".batch-sample > .btn")].at(-1).click();
-    return { moved, back, marks, after: cards.map((card) => card.dataset.mark ?? "-") };
+    const rest = [...dialog().querySelectorAll(".batch-sample > .btn")].at(-1);
+    const before = rest.disabled;
+    rest.click();
+    const after = cards.map((card) => card.dataset.mark ?? "-");
+    return { moved, back, marks, after, before, done: rest.disabled };
     """
     )
     found = dom_run(MODULE, script)
     assert found["moved"] is True and found["back"] is True
     assert found["marks"] == ["right", "wrong", "-"]
     assert found["after"] == ["right", "wrong", "right"]  # a wrong mark is never changed
+    assert found["before"] is False and found["done"] is True  # nothing left to mark: the button is off
 
 
 @needs_node
