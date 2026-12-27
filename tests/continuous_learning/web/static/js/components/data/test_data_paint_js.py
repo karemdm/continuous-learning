@@ -111,6 +111,25 @@ def test_the_buttons_of_the_references_name_no_number_while_part_of_the_selectio
 
 
 @needs_node
+def test_use_as_examples_hides_after_select_all_when_no_task_keeps_an_image_to_measure():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        s.info = { ...s.info, selected: 2000 };  // after "Select all": nothing read
+        s.tasksKnown = true;
+        s.tasks = [{ id: 1, labeled: 2, references: 0 }, { id: 2, labeled: 1 }];
+        mod.paint(s);
+        const none = hidden("selection-promote");
+        s.tasks = [{ id: 1, labeled: 2, references: 0 }, { id: 2, labeled: 1, references: 3 }];
+        mod.paint(s);
+        return [none, hidden("selection-promote"), hidden("selection-reserve")];
+        """,
+    )
+    assert shown == [True, False, False]
+
+
+@needs_node
 def test_the_data_header_says_how_many_images_are_kept_to_measure():
     shown = dom_run(
         MODULE,

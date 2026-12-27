@@ -171,7 +171,8 @@ function paintSelection(s) {
 
 /**
  * Write the two buttons of the reference images: how many of the selected images each one reaches. Pages not read
- * yet (after "Select all") are not known, so the button then names no number and always shows.
+ * yet (after "Select all") are not known, so the button then names no number and shows, unless no task of the
+ * project keeps an image to measure (then no image can be used as an example).
  * @param {Object} s - the state of the page.
  */
 function paintReferenceButtons(s) {
@@ -179,10 +180,11 @@ function paintReferenceButtons(s) {
   const unread = s.info.selected > read.length;
   const promotable = read.filter(canPromote).length;
   const reservable = read.filter(canReserve).length;
+  const noReference = s.tasksKnown && s.tasks.every((task) => !task.references);
   const { q } = s;
   q("#selection-reserve").hidden = !unread && reservable === 0;
   q("#selection-reserve-text").textContent = unread ? t("ui.reference.reserve.selection_any") : t("ui.reference.reserve.selection", { count: reservable, images: formatNumber(reservable) });
-  q("#selection-promote").hidden = !unread && promotable === 0;
+  q("#selection-promote").hidden = noReference || (!unread && promotable === 0);
   q("#selection-promote-text").textContent = unread ? t("ui.reference.promote.button_any") : t("ui.reference.promote.button", { count: promotable, images: formatNumber(promotable) });
 }
 
