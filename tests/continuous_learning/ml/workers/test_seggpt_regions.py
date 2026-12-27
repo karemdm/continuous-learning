@@ -21,7 +21,6 @@ pytestmark = pytest.mark.ml
 
 TEST = {"test": {"random_weights": True}}
 
-
 worker = load_worker("seggpt_regions")
 
 

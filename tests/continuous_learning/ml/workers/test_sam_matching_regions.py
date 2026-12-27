@@ -18,7 +18,6 @@ FAST = {"max_points": 16, "shots": 2}
 MATCHER = {**FAKE, "family": "sem-matching-matcher"}
 MATCHER_FAST = {"shots": 2, "merge": 4}
 
-
 worker = load_worker("sam_matching_regions")
 
 

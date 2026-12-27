@@ -22,7 +22,6 @@ FAKE = {"test": {"fake": True}}
 FAST = {"epochs": 3, "batch_size": 2, "patience": 0, "resolution": 32}
 CLASSES = ["c001", "c002"]
 
-
 worker = load_worker("sem_finetune")
 
 
