@@ -332,7 +332,12 @@
 .eval-matrix .table-frame { max-inline-size: 100%; }
 .matrix { inline-size: auto; }
 .matrix th, .matrix td { white-space: nowrap; }
-.table .matrix-head { vertical-align: bottom; text-align: end; }
+/* the answer columns stand upright, so ten classes of long names fit; the name is cut at 9rem and whole on hover */
+.table .matrix-head { vertical-align: bottom; text-align: center; }
+.matrix-head .class-chip { writing-mode: vertical-rl; transform: rotate(180deg); max-block-size: 9rem; }
+/* the true class stays in view when the matrix scrolls sideways (phone) */
+.matrix tbody th { position: sticky; inset-inline-start: 0; background: var(--surface); }
+.table .matrix-corner { inset-inline-start: 0; z-index: 2; }
 .table .matrix-cell { --share: 0; text-align: end; font-variant-numeric: tabular-nums; min-inline-size: 3.5rem; }
 .matrix-right { background: color-mix(in srgb, var(--brand) calc(var(--share) * 40%), transparent); }
 .matrix-wrong { background: color-mix(in srgb, var(--danger) calc(var(--share) * 40%), transparent); }
