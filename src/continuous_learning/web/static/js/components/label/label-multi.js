@@ -7,11 +7,13 @@
  * @module components/label/label-multi
  */
 
+import { formatList } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { pushRecent } from "../../shell/recent-classes.js";
 import { showToast } from "../../shell/toast.js";
 import { CLASSIFICATION } from "../../shell/types.js";
 import { adaptNone, labelClasses } from "../class-set.js";
+import { undo } from "./label-answer.js";
 import { sameSet, setOfLabel } from "./label-session.js";
 import { advance, goTo, openAt, showImage } from "./label-nav.js";
 import { paintCurrent, showEnd } from "./label-paint.js";
@@ -109,6 +111,17 @@ function leaveReview(s, image) {
 }
 
 /**
+ * Say that an image left "Suggestions to review" with the classes a person picked, with Undo (U or Ctrl+Z).
+ * @param {Object} s - the state of the editor.
+ * @param {string[]} classes - the classes given (none for "None of these").
+ */
+function sayLeft(s, classes) {
+  const names = classes.map((id) => s.byId.get(id)?.name ?? id);
+  const name = names.length > 0 ? formatList(names) : t("ui.label.none_of_these");
+  showToast(t("ui.review.corrected", { name }), { kind: "ok", plain: true, group: "review-answer", actionLabel: t("ui.label.undo"), onAction: () => undo(s), timeout: 6000 });
+}
+
+/**
  * Save the classes of an image, drawn at once, and correct the screen from what the API answers.
  * @param {Object} s - the state of the editor.
  * @param {Object} image - the image.
@@ -135,6 +148,9 @@ export async function commitSet(s, image, next, how, moveOn = false) {
     const item = s.queue.indexOfId(image.id) === -1 ? null : image.label;
     if (item) {
       s.queue.setLabel(image.id, { ...item, rev: outcome.label.rev, source: outcome.label.source ?? item.source });
+    }
+    if (removed) {
+      sayLeft(s, next);  // the image left the review: the same toast with Undo as an answer
     }
     paintCurrent(s);
     return;

@@ -138,6 +138,33 @@ return { writes: writes(), none };
 
 
 @needs_node
+def test_none_of_these_in_the_review_says_so_with_undo():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+s.filter = { kind: "review" };
+s.queue.remove = (id) => ({ index: s.queue.indexOfId(id), wasCurrent: false });
+s.summary.review = { total: 2, levels: {} };
+s.outcome = { status: "ok", label: { classes: [], source: "human", rev: 1 } };
+mod.markNone(s, "click");
+await tick();
+const none = toastTexts();
+s.queue.at = 1;
+s.outcome = { status: "ok", label: { classes: ["c1", "c2"], source: "human", rev: 1 } };
+mod.commitSet(s, s.queue.current(), ["c1", "c2"], "key");
+await tick();
+const undo = toasts.querySelectorAll(".toast button").map((b) => b.textContent);
+return { none, both: toastTexts(), left: s.answered.size, undo };
+""",
+    )
+
+    assert shown["none"] == ["ui.review.corrected"]  # the stub gives the key: the name is the "none" label
+    assert shown["both"] == ["ui.review.corrected"]  # one toast of answers at a time
+    assert shown["left"] == 2 and "ui.label.undo" in shown["undo"]
+
+
+@needs_node
 def test_apply_set_draws_the_classes_with_the_source_given():
     shown = dom_run(
         MODULE,

@@ -422,7 +422,9 @@ export function assign(s, item, how = "click") {
       openAt(s, removed.index);
     }
     s.session.write(image.id, item.id, "human", how).then((outcome) => {
-      if (outcome.status !== "ok" && removed && !s.signal.aborted) {
+      if (outcome.status === "ok" && !s.signal.aborted) {
+        sayAnswered(s, "correct", item.id, false);  // the image left the review: Undo as after an answer
+      } else if (removed && !s.signal.aborted) {
         s.queue.select(s.queue.restore({ ...image, label: null }, removed.index));
         refreshSummary(s);
       }
