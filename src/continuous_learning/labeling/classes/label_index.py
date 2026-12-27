@@ -25,7 +25,9 @@ import json
 import logging
 import os
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 
 from continuous_learning.core.errors import AppError
@@ -44,6 +46,7 @@ NONE_VERSION = 2
 LABEL_SUFFIX = ".json"
 SAVE_EVERY = 500  # writes between two saves of the cache file, at least
 SAVE_SHARE = 4  # or a quarter of its rows, so a large import rewrites the file a bounded number of times
+READ_THREADS = 8  # label files a scan reads at once (the time goes into opening files, not the CPU)
 SEPARATOR = "|"
 BOX_REFERENCE = "boxes"  # the ``reference`` of an entry whose reference holds objects (no class id)
 LIST_SEPARATOR = ";"  # between the items of a list cell (boxes per class, absent classes)
@@ -410,10 +413,29 @@ def save_cache(index: LabelIndex, cache_file: Path) -> None:
     index.unsaved = 0
 
 
+def read_or_none(read_entry: Callable[[Path], LabelEntry], path: Path) -> LabelEntry | None:
+    """Read one label file into its entry, or None when it is damaged.
+
+    Args:
+        read_entry: reads one label file into its entry; it raises ``AppError`` when the file is damaged.
+        path: the label file.
+
+    Returns:
+        The entry, or None for a damaged file.
+    """
+    try:
+        return read_entry(path)
+    except AppError:
+        return None
+
+
 def scan(
     folder: Path, cache_file: Path, read_entry: Callable[[Path], LabelEntry], is_id: Callable[[str], bool]
 ) -> tuple[LabelIndex, int]:
     """Build the index of a project from its labels folder, reusing the saved rows of unchanged files.
+
+    The files without a saved row are read by ``READ_THREADS`` threads: the time goes into opening them, not
+    into reading their few bytes.
 
     Args:
         folder: ``labels/`` of the project (may not exist).
@@ -426,28 +448,30 @@ def scan(
     """
     index = LabelIndex()
     cached = load_cache(cache_file)
-    read = 0
     if not folder.is_dir():
-        return index, read
+        return index, 0
+    entries: dict[str, LabelEntry | None] = {}
+    unread: list[tuple[str, Path]] = []
     with os.scandir(folder) as found:
         for item in found:
             image_id = item.name.removesuffix(LABEL_SUFFIX)
             if image_id == item.name or not is_id(image_id):
                 continue
-            info = item.stat()
-            stamp = file_stamp(info)
+            stamp = file_stamp(item.stat())
             row = cached.get(image_id)
             if row is not None and row[1] == stamp:
-                entry = row[0]
+                entries[image_id] = row[0]
             else:
-                read += 1
-                try:
-                    entry = read_entry(Path(item.path))
-                except AppError:
-                    entry = None
-            if entry is None:
-                index.damaged.add(image_id)
-            else:
-                index.entries[image_id] = entry
+                entries[image_id] = None
+                unread.append((image_id, Path(item.path)))
             index.stamps[image_id] = stamp
-    return index, read
+    if unread:
+        with ThreadPoolExecutor(READ_THREADS, thread_name_prefix="label-index") as pool:
+            read_all = pool.map(partial(read_or_none, read_entry), [path for _, path in unread])
+            entries.update(zip([image_id for image_id, _ in unread], read_all, strict=True))
+    for image_id, entry in entries.items():
+        if entry is None:
+            index.damaged.add(image_id)
+        else:
+            index.entries[image_id] = entry
+    return index, len(unread)

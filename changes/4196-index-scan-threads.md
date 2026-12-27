@@ -1,0 +1,1 @@
+- Labels: a start without the saved label index reads the label files several at a time, much faster on a large project.
