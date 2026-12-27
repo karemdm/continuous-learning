@@ -2,15 +2,22 @@
 
 import json
 import threading
-from pathlib import Path, PurePosixPath
+from pathlib import PurePosixPath
 
 import pytest
-from tests.continuous_learning.data.export.conftest import NAMES, build_yolo
+from tests.continuous_learning.data.export.conftest import (
+    NAMES,
+    WAIT,
+    build_yolo,
+    export,
+    import_boxes,
+    import_dataset,
+    new_project,
+    record,
+)
 
 from continuous_learning.core.errors_data import ExportFolderNotEmpty, ExportFormatType, NothingToExport
 from continuous_learning.core.errors_jobs import TaskNotFound
-from continuous_learning.core.scheduler import Scheduler
-from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.export import dataset_export as module
 from continuous_learning.data.export import files as export_files
 from continuous_learning.data.export.dataset_export import submit_export
@@ -21,78 +28,12 @@ from continuous_learning.data.export.plan import (
     plan_export,
     safe_name,
 )
-from continuous_learning.data.importing import jobs
-from continuous_learning.data.importing.classification.labeled_folder import ROOT, scan_folder
-from continuous_learning.data.importing.classification.labeled_import import submit_import_labeled
+from continuous_learning.data.importing.classification.labeled_folder import ROOT
 from continuous_learning.data.importing.classification.labeled_names import NEW
 from continuous_learning.data.importing.classification.labeled_plan import ClassChoice
 from continuous_learning.data.importing.detection.box_import import submit_import_boxes
 from continuous_learning.data.importing.detection.box_plan import scan_boxes
-from continuous_learning.data.media.image_collect import check_folder
-from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.summaries import ClassImport
-from continuous_learning.labeling.labels import Labels
-from continuous_learning.projects.classes import Classes
-from continuous_learning.projects.image_records import ImageRecord
-from continuous_learning.projects.projects import Projects
-from continuous_learning.projects.tasks import Tasks
-
-WAIT = 20
-
-
-@pytest.fixture
-def workspace(tmp_path):
-    with Workspace.open(tmp_path / "ws") as opened:
-        yield opened
-
-
-@pytest.fixture
-def stack(workspace):
-    projects = Projects(workspace)
-    images = Images(projects)
-    labels = Labels(projects, images)
-    images.add_removal_listener(labels.discard)
-    classes = Classes(projects, labels.count_class)
-    scheduler = Scheduler(workspace)
-    scheduler.start()
-    yield projects, images, labels, classes, scheduler
-    scheduler.shutdown()
-
-
-def record(name, extension=".jpg", image_id="0123456789abcdef"):
-    return ImageRecord(image_id, name, (), extension, "x", 1, 1, 1, "2026", "g")
-
-
-def import_dataset(stack, project_name, root, anchor, level, mapping, masks=True):
-    """Import class folders into a new project; ``mapping`` is folder name -> class name."""
-    projects, images, labels, classes, scheduler = stack
-    project = projects.create(project_name)
-    found = scan_folder(check_folder(str(root)), anchor, level)
-    choices = [ClassChoice(name, NEW, new_name=target) for name, target in mapping.items()]
-    job = submit_import_labeled(
-        scheduler, images, labels, classes, project.id, found.scan, choices, False, masks, {}
-    )
-    assert scheduler.wait(job.id, WAIT).state == "done"
-    return project.id
-
-
-@pytest.fixture
-def source(stack, tmp_path, dataset):
-    """A project with 3 Crack, 2 Free (with masks) and 1 image without a class."""
-    root = dataset.build(tmp_path / "src", {"Crack": 3, "Free": 2}, masks=True)
-    pid = import_dataset(stack, "Tiles", root, ROOT, 1, {"Crack": "Trinca", "Free": "Sem defeito"})
-    extra = tmp_path / "extra"
-    dataset.build(extra, {"loose": 1})
-    found = scan_folder(check_folder(str(extra)), ROOT, 1)
-    projects, images, labels, classes, scheduler = stack
-    images.ingest(pid, found.scan.candidates)
-    return pid
-
-
-def export(stack, pid, folder, **options):
-    projects, images, labels, classes, scheduler = stack
-    job = submit_export(scheduler, images, labels, pid, folder, ExportOptions(**options))
-    return scheduler.wait(job.id, WAIT)
 
 
 def test_safe_name_replaces_what_windows_forbids():
@@ -236,24 +177,6 @@ def test_safe_name_never_gives_a_dot_name_a_separator_or_an_invisible_character(
     assert safe_name("Ac\u0327a\u0303o", "c") == "Ação"
 
 
-@pytest.fixture
-def two_tasks(stack, tmp_path, dataset):
-    """A project with Task 1 (3 images, jobs of 2) and "Field" (2 images), and one label in each."""
-    projects, images, labels, classes, scheduler = stack
-    tasks = Tasks(projects, images)
-    pid = projects.create("Tiles").id
-    classes.add(pid, "Crack")
-    for name, count, size in (("one", 3, 2), ("two", 2, None)):
-        folder = dataset.build(tmp_path / name, {"x": count})
-        target = tasks.target(pid, "Field" if name == "two" else None, size)
-        job = jobs.submit_import_folder(scheduler, images, pid, check_folder(str(folder)), target=target)
-        assert scheduler.wait(job.id, WAIT).state == "done"
-    first, second = tasks.load(pid)
-    labels.set_class(pid, first.images[0], "c001", 0)
-    labels.set_class(pid, second.images[1], "c001", 0)
-    return pid, tasks, first, second
-
-
 def test_an_export_can_be_limited_to_one_task(stack, tmp_path, two_tasks):
     projects, images, labels, classes, scheduler = stack
     pid, tasks, first, second = two_tasks
@@ -272,23 +195,6 @@ def test_an_export_can_be_limited_to_one_task(stack, tmp_path, two_tasks):
 
 
 # ---------- boxes: COCO, YOLO and CVAT XML ----------
-
-
-def new_project(stack, name):
-    projects, _, _, classes, _ = stack
-    return projects.create(name, types=["detection"]).id
-
-
-def import_boxes(stack, pid, path, annotation_format, **options):
-    projects, images, labels, classes, scheduler = stack
-    files = {"coco": "annotations.json", "cvat": "annotations.xml"}
-    source = Path(path) / files[annotation_format] if annotation_format in files else Path(path)
-    scan = scan_boxes(source, annotation_format)
-    choices = [ClassChoice(name, NEW) for name in {box.name for item in scan.images for box in item.boxes}]
-    job = submit_import_boxes(
-        scheduler, images, labels, classes, pid, scan, choices, False, {}, purpose="teach_all", **options
-    )
-    assert scheduler.wait(job.id, WAIT).state == "done"
 
 
 @pytest.fixture

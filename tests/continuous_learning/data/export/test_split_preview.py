@@ -3,8 +3,6 @@
 import pytest
 
 from continuous_learning.core.errors_data import SplitShares
-from continuous_learning.core.scheduler import Scheduler
-from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.export.split import TEST, SplitOptions, split_images
 from continuous_learning.data.export.split_preview import classes_of, collect_images, preview_split
 from continuous_learning.data.groups import save_groups
@@ -14,27 +12,10 @@ from continuous_learning.data.importing.classification.labeled_names import NEW
 from continuous_learning.data.importing.classification.labeled_plan import ClassChoice
 from continuous_learning.data.importing.reference_split import TEACH_SOME
 from continuous_learning.data.media.image_collect import check_folder
-from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.label_index import BOX_REFERENCE, LabelEntry
-from continuous_learning.labeling.labels import Labels
-from continuous_learning.projects.classes import Classes
-from continuous_learning.projects.projects import Projects
 
 WAIT = 20
 CLASSIFICATION = "classification"
-
-
-@pytest.fixture
-def stack(tmp_path):
-    with Workspace.open(tmp_path / "ws") as workspace:
-        projects = Projects(workspace)
-        images = Images(projects)
-        labels = Labels(projects, images)
-        classes = Classes(projects, labels.count_class)
-        scheduler = Scheduler(workspace)
-        scheduler.start()
-        yield projects, images, labels, classes, scheduler
-        scheduler.shutdown()
 
 
 def import_folders(stack, root, per_class):

@@ -3,6 +3,7 @@
 import json
 
 import pytest
+from tests.continuous_learning.data.formats.conftest import SIZE
 
 from continuous_learning.core.errors_data import BoxFileNotReadable
 from continuous_learning.data.formats.boxes import BoxImage
@@ -80,9 +81,6 @@ def test_flags_are_written_in_the_flags_object_of_the_shape():
     assert json.loads(labelme_shapes_text(shaped, CLASSES) or "")["shapes"][0]["flags"] == {"difficult": True}
 
 
-SIZE = (100, 50)
-
-
 def test_a_file_gives_its_image_path_and_its_shapes_with_the_type_a_polygon_by_default(tmp_path):
     path = tmp_path / "a.json"
     shapes = [
@@ -142,13 +140,6 @@ def write_labelme(path, image_path, shapes, **extra):
     data = {"version": "5.5.0", "shapes": shapes, "imagePath": image_path, "imageData": None, **extra}
     path.write_text(json.dumps(data), encoding="utf-8")
     return path
-
-
-@pytest.fixture
-def folder(tmp_path, make_image):
-    for number, name in enumerate(("a.jpg", "b.jpg"), start=1):
-        make_image(tmp_path / name, seed=number, size=SIZE)
-    return tmp_path
 
 
 def test_rectangles_are_boxes_and_every_other_shape_is_refused_with_its_reason(folder):

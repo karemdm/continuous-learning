@@ -3,13 +3,12 @@
 from xml.etree import ElementTree
 
 import pytest
+from tests.continuous_learning.data.formats.conftest import SIZE
 
 from continuous_learning.core.errors_data import BoxFileNotReadable, BoxFileUnsafe
 from continuous_learning.data.formats.boxes import BoxImage
 from continuous_learning.data.formats.voc import scan_voc, voc_path, voc_text
 from continuous_learning.projects.project_models import ProjectClass
-
-SIZE = (100, 50)
 
 
 def box_object(name="Crack", corners=(10, 5, 30, 15), extra=""):
@@ -30,13 +29,6 @@ def write_voc(
         encoding="utf-8",
     )
     return path
-
-
-@pytest.fixture
-def folder(tmp_path, make_image):
-    for number, name in enumerate(("a.jpg", "b.jpg"), start=1):
-        make_image(tmp_path / name, seed=number, size=SIZE)
-    return tmp_path
 
 
 def test_a_folder_gives_the_boxes_the_objects_it_refuses_and_the_images_not_found(folder):

@@ -7,37 +7,13 @@ import pytest
 
 from continuous_learning.core.errors_projects import ImportInProgress
 from continuous_learning.core.scheduler import Scheduler
-from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.importing import jobs
 from continuous_learning.data.media import image_ingest as images_module
 from continuous_learning.data.media.image_collect import check_folder
-from continuous_learning.data.media.images import Images
 from continuous_learning.projects.image_records import Added, Duplicate, ImportReport, Refusal
-from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.tasks import Tasks
 
 WAIT = 10
-
-
-@pytest.fixture
-def workspace(tmp_path):
-    with Workspace.open(tmp_path / "ws") as opened:
-        yield opened
-
-
-@pytest.fixture
-def projects(workspace):
-    return Projects(workspace)
-
-
-@pytest.fixture
-def store(projects):
-    return Images(projects)
-
-
-@pytest.fixture
-def pid(projects):
-    return projects.create("Flowers").id
 
 
 @pytest.fixture

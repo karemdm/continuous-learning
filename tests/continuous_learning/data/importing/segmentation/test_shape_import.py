@@ -5,9 +5,16 @@ import json
 import numpy as np
 import pytest
 from PIL import Image
+from tests.continuous_learning.data.conftest import HEIGHT, WIDTH, corners, rect_mask
+from tests.continuous_learning.data.importing.segmentation.conftest import (
+    CELL_RECT,
+    DUST_RECT,
+    SEGMENTATION,
+    ring_mask,
+    write_coco,
+    write_masks,
+)
 
-from continuous_learning.core.scheduler import Scheduler
-from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.importing.classification.labeled_names import IGNORE, NEW
 from continuous_learning.data.importing.classification.labeled_plan import ClassChoice
 from continuous_learning.data.importing.reference_split import plan_sets
@@ -18,86 +25,14 @@ from continuous_learning.data.importing.segmentation.shape_plan import (
     build_shape_preview,
     scan_shapes,
 )
-from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.checks.issues import Limits
 from continuous_learning.labeling.checks.settings import CheckSettings
-from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.geometry import polygon_to_mask
 from continuous_learning.labeling.shapes.mask_files import resolve
 from continuous_learning.labeling.shapes.mask_pixels import decode_png, iou, rle_encode
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, polygon_of
-from continuous_learning.projects.classes import Classes
-from continuous_learning.projects.projects import Projects
-
-WIDTH, HEIGHT = 60, 40
 
 WAIT = 30
-
-SEGMENTATION = "segmentation"
-
-CELL_RECT = (4, 4, 24, 24)
-
-DUST_RECT = (16, 10, 40, 30)
-
-
-def rect_mask(x0, y0, x1, y1):
-    mask = np.zeros((HEIGHT, WIDTH), dtype=bool)
-    mask[y0:y1, x0:x1] = True
-    return mask
-
-
-def ring_mask():
-    """A Cell with a hole, only expressible as a run-length or a mask."""
-    mask = rect_mask(44, 4, 58, 36)
-    mask[10:30, 48:54] = False
-    return mask
-
-
-def corners(x0, y0, x1, y1):
-    return [x0, y0, x1, y0, x1, y1, x0, y1]
-
-
-@pytest.fixture
-def stack(tmp_path):
-    with Workspace.open(tmp_path / "ws") as workspace:
-        projects = Projects(workspace)
-        images = Images(projects)
-        labels = Labels(projects, images)
-        images.add_removal_listener(labels.discard)
-        classes = Classes(projects, labels.count_class)
-        scheduler = Scheduler(workspace)
-        scheduler.start()
-        yield projects, images, labels, classes, scheduler
-        scheduler.shutdown()
-
-
-@pytest.fixture
-def pid(stack):
-    return stack[0].create("Cells", types=[SEGMENTATION, "detection"]).id
-
-
-@pytest.fixture
-def pictures(tmp_path, make_image):
-    root = tmp_path / "set"
-    make_image(root / "images" / "a.jpg", seed=1, size=(WIDTH, HEIGHT))
-    make_image(root / "images" / "b.jpg", seed=2, size=(WIDTH, HEIGHT))
-    return root
-
-
-def write_coco(root):
-    ring = rle_encode(ring_mask())
-    data = {
-        "images": [{"id": 1, "file_name": "a.jpg"}, {"id": 2, "file_name": "b.jpg"}],
-        "annotations": [
-            {"id": 3, "image_id": 1, "category_id": 1, "segmentation": ring},
-            {"id": 1, "image_id": 1, "category_id": 1, "segmentation": [corners(*CELL_RECT)]},
-            {"id": 2, "image_id": 1, "category_id": 2, "segmentation": [corners(*DUST_RECT)]},
-        ],
-        "categories": [{"id": 1, "name": "Cell"}, {"id": 2, "name": "Dust"}],
-    }
-    path = root / "ann.json"
-    path.write_text(json.dumps(data), encoding="utf-8")
-    return path
 
 
 def write_yolo(root):
@@ -132,17 +67,6 @@ def write_cvat(root):
     path = root / "ann.xml"
     path.write_text(f'<?xml version="1.0"?><annotations><version>1.1</version>{body}</annotations>', "utf-8")
     return path
-
-
-def write_masks(root):
-    pixels = np.zeros((HEIGHT, WIDTH), dtype=np.uint8)
-    pixels[rect_mask(*CELL_RECT)] = 1
-    pixels[rect_mask(*DUST_RECT)] = 2
-    pixels[ring_mask()] = 1
-    Image.fromarray(pixels).save(root / "images" / "a.png")
-    Image.fromarray(np.zeros((HEIGHT, WIDTH), dtype=np.uint8)).save(root / "images" / "b.png")
-    (root / "classes.txt").write_text("background\nCell\nDust\n", encoding="utf-8")
-    return root
 
 
 WRITERS = {"coco": write_coco, "yolo": write_yolo, "cvat": write_cvat, "masks": write_masks}

@@ -1,12 +1,11 @@
 """Tests of ``data/formats/cvat.py``."""
 
 import pytest
+from tests.continuous_learning.data.formats.conftest import SIZE
 
 from continuous_learning.core.errors_data import BoxFileNotReadable, BoxFileUnsafe, BoxFileUnsupported
 from continuous_learning.data.formats.cvat import scan_cvat, scan_cvat_shapes
 from continuous_learning.data.formats.shape_scan import CVAT_MASK, RINGS, SHAPE_INVALID, SHAPE_KIND
-
-SIZE = (100, 50)
 
 LABELS = "<label><name>Crack</name></label><label><name>Free</name></label>"
 
@@ -19,13 +18,6 @@ def write_xml(path, body, meta=META):
         encoding="utf-8",
     )
     return path
-
-
-@pytest.fixture
-def folder(tmp_path, make_image):
-    for number, name in enumerate(("a.jpg", "b.jpg"), start=1):
-        make_image(tmp_path / name, seed=number, size=SIZE)
-    return tmp_path
 
 
 def test_a_cvat_file_gives_the_boxes_the_shapes_it_refuses_and_the_images_not_found(folder):

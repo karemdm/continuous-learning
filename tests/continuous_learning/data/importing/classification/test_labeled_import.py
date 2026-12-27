@@ -3,45 +3,15 @@
 import pytest
 
 from continuous_learning.core.errors_labels import InvalidRequest
-from continuous_learning.core.scheduler import Scheduler
-from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.groups import save_groups
 from continuous_learning.data.importing.classification.labeled_folder import ROOT, scan_folder
 from continuous_learning.data.importing.classification.labeled_import import submit_import_labeled
 from continuous_learning.data.importing.classification.labeled_names import NEW
 from continuous_learning.data.importing.classification.labeled_plan import ClassChoice
 from continuous_learning.data.media.image_collect import check_folder, hash_file
-from continuous_learning.data.media.images import Images
 from continuous_learning.data.media.tags import Tags
-from continuous_learning.labeling.labels import Labels
-from continuous_learning.projects.classes import Classes
-from continuous_learning.projects.projects import Projects
 
 WAIT = 20
-
-
-@pytest.fixture
-def workspace(tmp_path):
-    with Workspace.open(tmp_path / "ws") as opened:
-        yield opened
-
-
-@pytest.fixture
-def stack(workspace):
-    projects = Projects(workspace)
-    images = Images(projects)
-    labels = Labels(projects, images)
-    images.add_removal_listener(labels.discard)
-    classes = Classes(projects, labels.count_class)
-    scheduler = Scheduler(workspace)
-    scheduler.start()
-    yield projects, images, labels, classes, scheduler
-    scheduler.shutdown()
-
-
-@pytest.fixture
-def pid(stack):
-    return stack[0].create("Tiles").id
 
 
 def purpose_run(stack, pid, scan, purpose, per_class=5, seed=None):

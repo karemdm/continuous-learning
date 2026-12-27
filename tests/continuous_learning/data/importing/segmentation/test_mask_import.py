@@ -4,9 +4,7 @@ from PIL import Image
 
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_projects import ClassNotFound, TypeNotAvailable
-from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import write_json
-from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.formats.shape_scan import mask_values
 from continuous_learning.data.importing.segmentation.mask_import import (
     parts,
@@ -14,29 +12,12 @@ from continuous_learning.data.importing.segmentation.mask_import import (
     submit_label_masks,
     values_found,
 )
-from continuous_learning.data.media.images import Images
-from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.shapes import MASK
-from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.image_records import ImageRecord, MaskRef
-from continuous_learning.projects.projects import Projects
 
 WAIT = 20
 SEGMENTATION = "segmentation"
 WIDTH, HEIGHT = 40, 30
-
-
-@pytest.fixture
-def stack(tmp_path):
-    with Workspace.open(tmp_path / "ws") as workspace:
-        projects = Projects(workspace)
-        images = Images(projects)
-        labels = Labels(projects, images)
-        classes = Classes(projects, labels.count_class)
-        scheduler = Scheduler(workspace)
-        scheduler.start()
-        yield projects, images, labels, classes, scheduler
-        scheduler.shutdown()
 
 
 def two_blocks(value_a=1, value_b=2):

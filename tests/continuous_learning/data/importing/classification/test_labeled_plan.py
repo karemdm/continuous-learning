@@ -7,8 +7,6 @@ import pytest
 from PIL import Image
 
 from continuous_learning.core.errors_projects import ClassNotFound, ImportInProgress, NameEmpty
-from continuous_learning.core.scheduler import Scheduler
-from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.importing import labeled_jobs
 from continuous_learning.data.importing.classification import labeled_import
 from continuous_learning.data.importing.classification.labeled_folder import FILE, ROOT, scan_folder
@@ -30,38 +28,10 @@ from continuous_learning.data.importing.classification.labeled_plan import (
     resolve_choices,
 )
 from continuous_learning.data.media.image_collect import check_folder
-from continuous_learning.data.media.images import Images
-from continuous_learning.labeling.labels import Labels
-from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.image_records import Candidate
-from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.tasks import Tasks
 
 WAIT = 20
-
-
-@pytest.fixture
-def workspace(tmp_path):
-    with Workspace.open(tmp_path / "ws") as opened:
-        yield opened
-
-
-@pytest.fixture
-def stack(workspace):
-    projects = Projects(workspace)
-    images = Images(projects)
-    labels = Labels(projects, images)
-    images.add_removal_listener(labels.discard)
-    classes = Classes(projects, labels.count_class)
-    scheduler = Scheduler(workspace)
-    scheduler.start()
-    yield projects, images, labels, classes, scheduler
-    scheduler.shutdown()
-
-
-@pytest.fixture
-def pid(stack):
-    return stack[0].create("Tiles").id
 
 
 def class_names(stack, pid):

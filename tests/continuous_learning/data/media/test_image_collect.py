@@ -21,13 +21,6 @@ from continuous_learning.data.media.image_collect import (
 from continuous_learning.projects.image_records import BATCH, Candidate
 
 
-@pytest.fixture
-def src(tmp_path):
-    folder = tmp_path / "src"
-    folder.mkdir()
-    return folder
-
-
 def test_collect_is_sorted_and_counts_other_files(src, make_image):
     make_image(src / "b.png", seed=1)
     make_image(src / "a.png", seed=2)
