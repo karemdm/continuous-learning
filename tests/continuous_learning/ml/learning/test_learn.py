@@ -1,33 +1,27 @@
-import sys
 import threading
 from collections import Counter
 from functools import partial
-from pathlib import Path
 
 import numpy as np
 import pytest
+from tests.continuous_learning.ml.learning.conftest import CLASS_NAMES, DIM, FAST, WAIT
 
 from continuous_learning.core.errors_ml import (
     NotEnoughExamples,
     NothingNew,
     WeightsConsentRequired,
 )
-from continuous_learning.core.scheduler import Scheduler
-from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.groups import save_groups
-from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import CONFIRMED
 from continuous_learning.labeling.classes.review import LEVELS, review_counts
 from continuous_learning.labeling.classes.summaries import ClassImport
-from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components
-from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.embeddings.embed import choose_extractor
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.embeddings.head_fit import fit
 from continuous_learning.ml.embeddings.heads import HEADS
 from continuous_learning.ml.embeddings.ranking import REASONS
-from continuous_learning.ml.envs.devices import DeviceProbe, best_device
+from continuous_learning.ml.envs.devices import best_device
 from continuous_learning.ml.learning import learn as learn_module
 from continuous_learning.ml.learning.learn import FAMILY_ID, LEARN, submit_learn
 from continuous_learning.ml.learning.learn_answers import reference_rows, support_fingerprint
@@ -36,98 +30,6 @@ from continuous_learning.ml.learning.state import learn_state
 from continuous_learning.ml.measure.measure import MEASURED, NOT_ENOUGH_DATA
 from continuous_learning.ml.versions.models import HEAD_FILE, card_path, list_cards, read_check, version_dir
 from continuous_learning.ml.versions.versions import list_runs, read_answers, read_order, write_current
-from continuous_learning.projects.classes import Classes
-from continuous_learning.projects.image_records import Candidate
-from continuous_learning.projects.projects import Projects
-
-WAIT = 60
-FAST = Limits(heartbeat=20.0, cancel_grace=5.0, exit_grace=5.0, poll=0.02)
-DIM = 48
-CLASS_NAMES = ("Rose", "Tulip", "Daisy")
-
-
-class Stack:
-    """A workspace with a project of three classes whose images already have embeddings with structure."""
-
-    def __init__(self, workspace, components, folder, make_image):
-        self.projects = Projects(workspace)
-        self.images = Images(self.projects)
-        self.labels = Labels(self.projects, self.images)
-        self.images.add_removal_listener(self.labels.discard)
-        self.classes = Classes(self.projects, self.labels.count_class)
-        self.scheduler = Scheduler(workspace)
-        self.scheduler.start()
-        self.components = components
-        self.devices = DeviceProbe(Path(sys.executable), [])
-        self.folder = folder
-        self.make_image = make_image
-        self.pid = self.projects.create("Flowers").id
-        self.class_ids = [self.classes.add(self.pid, name).id for name in CLASS_NAMES]
-        self.next_seed = 0
-
-    def add_images(self, count):
-        paths = []
-        for _ in range(count):
-            self.next_seed += 1
-            paths.append(
-                self.make_image(self.folder / f"{self.next_seed}.jpg", seed=self.next_seed, size=(60, 40))
-            )
-        before = set(self.images.load(self.pid))
-        self.images.ingest(
-            self.pid, [Candidate(path, path.name, "src") for path in paths], lambda *_: None, lambda: False
-        )
-        return [image for image in self.images.load(self.pid) if image not in before]
-
-    @property
-    def extractor(self):
-        return choose_extractor(self.components.get("fakenet"), None, "cpu")
-
-    def embed_with_structure(self, ids, kinds, noise=0.12, seed=0):
-        """Give each image the embedding of its class (``kinds`` holds an index in ``CLASS_NAMES``)."""
-        rng = np.random.default_rng(seed)
-        centres = np.random.default_rng(99).normal(size=(len(CLASS_NAMES), DIM))
-        rows = centres[kinds] + noise * rng.normal(size=(len(ids), DIM))
-        rows = (rows / np.linalg.norm(rows, axis=1, keepdims=True)).astype(np.float32)
-        EmbeddingStore(self.scheduler.workspace.root, self.extractor.fingerprint).add(ids, rows)
-
-    def populate(self, per_class, teach, references):
-        """Make ``per_class`` images per class: ``teach`` get a human label, ``references`` a reference."""
-        ids = self.add_images(per_class * len(CLASS_NAMES))
-        kinds = np.repeat(np.arange(len(CLASS_NAMES)), per_class)
-        self.embed_with_structure(ids, kinds)
-        truth = {}
-        for number, image_id in enumerate(ids):
-            kind, position = int(kinds[number]), number % per_class
-            truth[image_id] = self.class_ids[kind]
-            if position < teach:
-                self.labels.set_class(self.pid, image_id, self.class_ids[kind], 0)
-            elif position < teach + references:
-                self.labels.import_references(
-                    self.pid, [ClassImport(image_id, self.class_ids[kind])], "measure_some"
-                )
-        return ids, truth
-
-    def learn(self, **options):
-        job = submit_learn(
-            self.scheduler,
-            self.images,
-            self.labels,
-            self.components,
-            self.devices,
-            self.pid,
-            component_id="fakenet",
-            limits=FAST,
-            **options,
-        )
-        return self.scheduler.wait(job.id, WAIT)
-
-
-@pytest.fixture
-def stack(tmp_path, fake_components, make_image):
-    with Workspace.open(tmp_path / "ws") as workspace:
-        opened = Stack(workspace, fake_components, tmp_path / "src", make_image)
-        yield opened
-        opened.scheduler.shutdown()
 
 
 def test_learn_and_suggest_end_to_end_on_the_light_lane(stack):
