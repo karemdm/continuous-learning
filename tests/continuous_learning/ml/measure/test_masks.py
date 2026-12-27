@@ -1,7 +1,7 @@
 """Tests of the instance segmentation measure: worked numbers, interval, floor, subset, streaming, views."""
 
 import pytest
-from tests.continuous_learning.ml.segmentation.test_mask_matching import rect
+from tests.continuous_learning.ml.segmentation.test_mask_matching import coco_ap50, rect
 
 from continuous_learning.ml.detection.box_matching import IOU_THRESHOLDS
 from continuous_learning.ml.measure.boxes import choose_subset
@@ -77,6 +77,35 @@ def test_measured_with_interval_and_seed() -> None:
     other = measure_instance_masks(only_a, lambda name: loaded[name], resamples=200, seed=3, source=CHECK_SET)
     assert other.summary["source"] == CHECK_SET
     assert other.summary["seed"] == 3
+
+
+@pytest.mark.parametrize(
+    ("hits", "recall"),
+    [
+        ([("hit", 0.9), ("miss", 0.5)], 1 / 12),  # one hit ranked first: AP50 9/101, close to the recall
+        ([("miss", 0.9), ("miss", 0.8), ("hit", 0.7)], 1 / 12),  # a hit ranked last: AP50 under the recall
+        ([("hit", 0.9), ("hit", 0.1)], 1 / 12),  # a hit under the score threshold: AP50 over the recall
+    ],
+)
+def test_class_recall_is_its_own_number_next_to_the_coco_ap50(
+    hits: list[tuple[str, float]], recall: float
+) -> None:
+    images = [
+        ImageMasks(
+            f"i{number}",
+            [MaskReference("a", TRUTH)],
+            [
+                MaskPrediction("a", TRUTH if kind == "hit" else rect(5, 5, 4, 4), score)
+                for kind, score in hits[number : number + 1]
+            ],
+        )
+        for number in range(12)
+    ]
+    by_id = {image.image_id: image for image in images}
+    index = [MaskIndex(image.image_id, [MaskLabel("a")]) for image in images]
+    row = measure_instance_masks(index, by_id.__getitem__, resamples=50).summary["classes"][0]
+    assert row["ap50"]["value"] == pytest.approx(coco_ap50(images, "a"), abs=1e-4)
+    assert row["recall"]["value"] == pytest.approx(recall, abs=1e-4)
 
 
 def test_a_learned_class_with_no_reference_mask_withholds_the_headline() -> None:
