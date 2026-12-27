@@ -201,7 +201,7 @@ def runs(
         One page of runs, newest first, after the learnings still queued (first page only, see
         ``queued_rows``): ``seq``, ``kind``, ``origin``, family, variant, device, parameters, ``state``
         (``queued``, ``running``, ``done``, ``cancelled`` or ``failed`` with ``error``), ``step``, ``history``
-        (loss and validation macro-F1 per epoch of a training), ``epochs`` and ``best``, the version made
+        (loss and checking score per epoch of a training), ``epochs`` and ``best``, the version made
         (``model``, ``model_exists``) with what it measured and suggested (from its card), ``resumed`` (how
         many times the app was restarted while its job ran and the job started again), ``progress``,
         ``eta_seconds`` and ``cancel_requested`` while its job runs (``live_progress``); ``total`` and

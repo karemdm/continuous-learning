@@ -60,6 +60,20 @@ def licence_fields(family: Licensed, inherited: Mapping[str, Any] | None = None)
     return {"licences": licences, "research_only": research_only}
 
 
+def training_fields(result: Mapping[str, Any]) -> JsonObject:
+    """Give what a card keeps of the epochs of a training, one rule for boxes and masks.
+
+    Args:
+        result: the result of the worker (a family that does not train gives no ``history``).
+
+    Returns:
+        ``{history, epochs_run, best_epoch, validation}`` of a training, else an empty object.
+    """
+    if not result.get("history"):
+        return {}
+    return {key: result.get(key) for key in ("history", "epochs_run", "best_epoch", "validation")}
+
+
 def detect_card(run: DetectRun) -> JsonObject:
     """Build the immutable card of the version.
 
@@ -120,6 +134,7 @@ def detect_card(run: DetectRun) -> JsonObject:
             "device": choice.device,
             "seconds": round(time.monotonic() - run.started, 2),
         },
+        **training_fields(run.result),
         **warning_fields(run.outcome.warnings),
         **licences,
     }

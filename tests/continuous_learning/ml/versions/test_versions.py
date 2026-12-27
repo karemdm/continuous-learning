@@ -251,6 +251,7 @@ def test_rows_carry_what_the_version_measured_and_pages_follow_the_run_numbers(t
     assert [row["seq"] for row in rest] == [3, 2, 1] and end is None
     assert rest[0]["model_exists"] is False and rest[0]["measure"] is None
     assert run_of(runs)[5] == {"job": "j5", "seq": 5} and best_of([]) is None
+    assert best_of([{"epoch": 1, "val_map50": 0.2}, {"epoch": 2, "val_map50": 0.4}]) == 0.4
 
 
 def test_a_row_gives_the_warnings_of_its_version_and_the_batch_it_used(tmp_path):

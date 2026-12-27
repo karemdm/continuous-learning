@@ -1,0 +1,1 @@
+- Detection and segmentation fine-tune versions keep their epochs: Versions shows their loss and checking-score charts and the best checking score in the measure of the type.

@@ -22,7 +22,7 @@ import { examplesList } from "./example-chips.js";
 import { usedText } from "./likely-choice.js";
 import { reserveLink } from "./reserve-link.js";
 import { noLikelyMaskText } from "./shapes/mask-threshold.js";
-import { drawCurves } from "./run-chart.js";
+import { drawCurves, metricOf } from "./run-chart.js";
 import { paramRows, splitNote, tile, warningNotes } from "./run-detail.js";
 
 /**
@@ -318,7 +318,7 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
     ? el("p", { class: "muted version-accepted", "data-round": String(card.number), text: t("ui.models.card.accepted", { round: card.number, accepted: formatNumber(review.accepted), reviewed: formatNumber(review.reviewed), share: formatPercent(review.fraction) }) })
     : null;
   const rejections = card.rejections > 0 ? el("p", { class: "muted version-rejections", text: t("ui.models.card.rejections", { count: card.rejections }) }) : null;
-  const learned = el("div", { class: "metrics" }, tile(t(boxes ? "ui.models.card.images" : "ui.models.card.examples"), formatNumber(card.support?.n ?? 0), [examplesNote, finetuned && card.split ? t("ui.models.run.split", { train: card.split.train, validation: card.split.validation }) : "", card.support_missing > 0 ? t("ui.models.card.examples_missing", { count: card.support_missing }) : "", card.support_missing === null ? t("ui.models.card.examples_unknown") : ""].filter(Boolean).join(" · ")), finetuned && card.validation ? tile(t("ui.models.card.validation"), formatDecimal(card.validation.macro_f1), t("ui.models.card.validation_note", { n: formatNumber(card.validation.n), epoch: card.best_epoch ?? "–" }), t("ui.models.macro_help")) : null, !finetuned && typeof card.head?.loo_accuracy === "number" ? tile(t("ui.models.card.own_examples"), formatPercent(card.head.loo_accuracy), t("ui.models.versions.val_loo_help")) : null, suggestionsTile(card, suggesting));
+  const learned = el("div", { class: "metrics" }, tile(t(boxes ? "ui.models.card.images" : "ui.models.card.examples"), formatNumber(card.support?.n ?? 0), [examplesNote, finetuned && card.split ? t("ui.models.run.split", { train: card.split.train, validation: card.split.validation }) : "", card.support_missing > 0 ? t("ui.models.card.examples_missing", { count: card.support_missing }) : "", card.support_missing === null ? t("ui.models.card.examples_unknown") : ""].filter(Boolean).join(" · ")), finetuned && card.validation ? checkingTile(card) : null, !finetuned && typeof card.head?.loo_accuracy === "number" ? tile(t("ui.models.card.own_examples"), formatPercent(card.head.loo_accuracy), t("ui.models.versions.val_loo_help")) : null, suggestionsTile(card, suggesting));
   const perClass = el("div", { class: "side-block" }, el("h3", { class: "side-label", text: t(shapes ? "ui.models.train.objects" : boxes ? "ui.models.train.boxes" : "ui.models.train.examples") }), examplesList(classes, card.support?.per_class ?? {}));
   const rows = [[t("ui.models.card.created"), formatDate(card.created)]];
   if (!finetuned && card.head?.head) {
@@ -327,8 +327,22 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
   const facts = el("dl", { class: "facts" }, ...rows.flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]));
   const dataLink = card.support_missing !== null && actions.exportData ? el("button", { type: "button", class: "btn btn-link version-data-link", onclick: () => actions.exportData(card.number) }, icon("download"), el("span", { text: t("ui.versiondata.link") })) : null;
   const params = finetuned && Object.keys(card.params ?? {}).length > 0 ? el("details", { class: "run-params" }, el("summary", { text: t("ui.models.run.params") }), el("dl", { class: "facts" }, ...paramRows(card, family).flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]))) : null;
-  const curves = finetuned && (card.history?.length ?? 0) > 0 ? drawCurves({ history: card.history, epochs: card.history.length }, card.best_epoch ?? null, view) : null;
+  const curves = finetuned && (card.history?.length ?? 0) > 0 ? drawCurves({ history: card.history, epochs: card.history.length, type: card.type }, card.best_epoch ?? null, view) : null;
   return el("section", { class: "run-card", "aria-label": title }, head, note, status, el("h3", { class: "side-label", text: t("ui.models.card.measure") }), measureTiles(card), similarNote(card.measure), ...(isAnomalyCard(card) ? anomalyLevelNotes(card.levels).map((text) => el("p", { class: "muted anomaly-note", text })) : []), likelyUsedNote(card), normalAboveLink(card), el("h3", { class: "side-label", text: t("ui.models.card.learned") }), learned, ...(finetuned ? splitNote(card.split) : []), accepted, rejections, ...warningNotes(card.warned), perClass, curves, facts, dataLink, params);
+}
+
+/**
+ * Make the tile of the best checking score of a fine-tune, in the measure its epochs record (macro-F1, mIoU, mask
+ * AP50 or box mAP50).
+ * @param {Object} card - a version card of a fine-tune, with `validation`.
+ * @returns {HTMLElement} the tile.
+ */
+export function checkingTile(card) {
+  const metric = metricOf(card.history, card.type);
+  const macro = metric.key === "val_macro_f1";
+  const facts = { n: formatNumber(card.validation.n), epoch: card.best_epoch ?? "–" };
+  const note = t(macro ? "ui.models.card.validation_note" : "ui.models.card.validation_note_epoch", facts);
+  return tile(t(metric.title), formatDecimal(card.validation[metric.key.replace(/^val_/, "")]), note, macro ? t("ui.models.macro_help") : "");
 }
 
 /**
