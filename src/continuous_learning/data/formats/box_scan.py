@@ -25,7 +25,6 @@ with no shape): whether it is marked complete is the choice of the import (``all
 """
 
 import math
-import os
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -37,6 +36,7 @@ from xml.parsers import expat
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_data import BoxFileUnsafe
+from continuous_learning.core.folder_walk import walk_folder
 from continuous_learning.data.media.thumbnails import read_image
 from continuous_learning.labeling.boxes.boxes import FLAGS
 from continuous_learning.projects.image_records import EXTENSIONS, Candidate
@@ -317,7 +317,7 @@ class ImageIndex:
         if self._by_name is None:
             found: dict[str, list[Path]] = {}
             for root in self.roots:
-                for folder, subfolders, files in os.walk(root):
+                for folder, subfolders, files in walk_folder(root):
                     subfolders[:] = [name for name in subfolders if not name.startswith(".")]
                     for name in files:
                         if Path(name).suffix.lower() in EXTENSIONS and not name.startswith("._"):

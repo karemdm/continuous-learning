@@ -1,6 +1,5 @@
 """Planning the import of a polygon or mask dataset: what the files hold, a preview and the plan."""
 
-import os
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -11,6 +10,7 @@ import numpy as np
 
 from continuous_learning.core.errors_data import BoxFormatUnknown, ShapesNotFound
 from continuous_learning.core.errors_labels import ShapeDegenerate, ShapeInvalid
+from continuous_learning.core.folder_walk import walk_folder
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.formats.boxes import COCO, CVAT, LABELME, YOLO
 from continuous_learning.data.formats.coco import scan_coco_shapes
@@ -281,7 +281,7 @@ def detect_shape_format(path: Path, requested: str | None = None) -> str:
             raise BoxFormatUnknown(str(path))
         return found
     shown: set[str] = set()
-    for parent, subfolders, files in os.walk(path):
+    for parent, subfolders, files in walk_folder(path):
         subfolders[:] = [name for name in subfolders if not name.startswith(".")]
         for name in files:
             lower = name.lower()

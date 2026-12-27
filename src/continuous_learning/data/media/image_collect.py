@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from continuous_learning.core.errors_data import FolderNotFound, FolderNotReadable
+from continuous_learning.core.folder_walk import walk_folder
 from continuous_learning.core.storage import file_sha256
 from continuous_learning.core.system_folders import absolute_path
 from continuous_learning.projects.image_records import (
@@ -104,7 +105,7 @@ def collect(paths: Iterable[Path]) -> Collected:
         if not path.is_dir():
             candidates.append(Candidate(path, path.name, str(path.parent)))
             continue
-        for folder, subfolders, files in os.walk(path):
+        for folder, subfolders, files in walk_folder(path):
             subfolders[:] = sorted(name for name in subfolders if not name.startswith("."))
             for name in sorted(files):
                 if name.startswith("._"):

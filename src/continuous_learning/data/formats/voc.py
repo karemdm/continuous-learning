@@ -22,7 +22,6 @@ pixels). An image nobody labelled has no XML file; one marked complete with no b
 only for an occluded box, and the depth is written as 3.
 """
 
-import os
 from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
@@ -30,6 +29,7 @@ from xml.etree import ElementTree
 from xml.parsers import expat
 
 from continuous_learning.core.errors_data import BoxFileNotReadable
+from continuous_learning.core.folder_walk import walk_folder
 from continuous_learning.data.formats.box_scan import (
     IMAGE_FILE_MAX,
     INVALID,
@@ -107,7 +107,7 @@ def source_files(path: Path, suffix: str) -> tuple[Path, list[Path]]:
     if not path.is_dir():
         raise BoxFileNotReadable(str(path))
     found: list[Path] = []
-    for folder, subfolders, files in os.walk(path):
+    for folder, subfolders, files in walk_folder(path):
         subfolders[:] = sorted(name for name in subfolders if not name.startswith("."))
         found.extend(
             Path(folder) / name
