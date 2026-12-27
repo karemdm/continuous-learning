@@ -3,7 +3,7 @@ import json
 import pytest
 
 from continuous_learning.core.errors_data import TagNameEmpty, TagNameSeparator, TagNameTooLong, TagNotFound
-from continuous_learning.core.errors_projects import DamagedFile, UnsupportedFormatVersion
+from continuous_learning.core.errors_projects import DamagedFile, InvalidName, UnsupportedFormatVersion
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.tags import NAME_MAX, TAGS_FILE, Tags, tag_key, tag_name
 from continuous_learning.projects.projects import Projects
@@ -37,6 +37,25 @@ def test_a_tag_with_the_csv_separator_is_refused():
     with pytest.raises(TagNameSeparator) as error:
         tag_name("a;b")
     assert error.value.code == "tag_name_separator" and error.value.params == {"character": ";"}
+
+
+@pytest.mark.parametrize("tag", ["a\u202eb", "a\u200bb", "a\u0000b"])
+def test_a_new_tag_with_an_invisible_or_control_character_is_refused(world, tag):
+    _, tags, project = world
+    with pytest.raises(InvalidName):
+        tags.add(project, ["a"], tag)
+    tags.add(project, ["a"], "night")
+    with pytest.raises(InvalidName):
+        tags.rename(project, "night", tag)
+    assert tags.counts(project) == [("night", 1)]
+
+
+def test_a_tag_written_with_a_combining_accent_is_the_same_tag(world):
+    _, tags, project = world
+    tags.add(project, ["a"], "caf\u00e9")
+    assert tags.add(project, ["b"], "cafe\u0301") == ["b"]
+    assert tags.counts(project) == [("caf\u00e9", 2)]
+    assert tags.matching(project, ["CAFE\u0301"]) == {"a", "b"}
 
 
 def test_a_project_without_tags_lists_none(world):

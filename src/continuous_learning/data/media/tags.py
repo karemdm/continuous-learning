@@ -14,12 +14,14 @@ again, and so does an image imported again, whose id is the hash of its bytes); 
 them (``discard``, a removal listener).
 """
 
+import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass
 
 from continuous_learning.core.errors_data import TagNameEmpty, TagNameSeparator, TagNameTooLong, TagNotFound
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.side_files import SideFormat, SideStore
+from continuous_learning.projects.project_models import refuse_hidden
 from continuous_learning.projects.projects import Projects
 
 TAGS_FILE = "tags.json"
@@ -42,7 +44,7 @@ class TagFile:
 
 
 def tag_name(text: str) -> str:
-    """Clean a tag typed by a person: spaces at the ends removed, runs of spaces made one.
+    """Clean a tag typed by a person: in Unicode NFC, spaces at the ends removed, runs of spaces made one.
 
     Args:
         text: what was typed.
@@ -55,7 +57,7 @@ def tag_name(text: str) -> str:
         TagNameTooLong: if it has more than ``NAME_MAX`` characters.
         TagNameSeparator: if it has ``;``, which joins the tags of an image in the CSV export.
     """
-    name = " ".join(text.split())
+    name = " ".join(unicodedata.normalize("NFC", text).split())
     if not name:
         raise TagNameEmpty()
     if len(name) > NAME_MAX:
@@ -127,7 +129,7 @@ class Tags(SideStore[TagFile]):
         Returns:
             The image ids.
         """
-        wanted = {tag_key(" ".join(text.split())) for text in texts}
+        wanted = {tag_key(" ".join(unicodedata.normalize("NFC", text).split())) for text in texts}
         found = self._file.load(project_id)
         if every:
             return {image for image, keys in found.images.items() if wanted <= set(keys)}
@@ -148,8 +150,10 @@ class Tags(SideStore[TagFile]):
             TagNameEmpty: if the tag is empty.
             TagNameTooLong: if it is too long.
             TagNameSeparator: if the tag has ``;``.
+            InvalidName: if it has a control, text-direction or other invisible character.
         """
         name = tag_name(text)
+        refuse_hidden(name)
         key = tag_key(name)
         with self.projects.lock(project_id):
             found = self._file.load(project_id)
@@ -203,9 +207,11 @@ class Tags(SideStore[TagFile]):
             TagNameEmpty: if a name is empty.
             TagNameTooLong: if a name is too long.
             TagNameSeparator: if a name has ``;``.
+            InvalidName: if the new name has a control, text-direction or other invisible character.
         """
         key = tag_key(tag_name(text))
         new_name = tag_name(new_text)
+        refuse_hidden(new_name)
         new_key = tag_key(new_name)
         with self.projects.lock(project_id):
             found = self._file.load(project_id)
