@@ -1,0 +1,1 @@
+- Data > Curation: the role under each picture of a group (Taught, Kept to measure) is no longer cut in Portuguese.
