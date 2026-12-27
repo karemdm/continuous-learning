@@ -21,17 +21,6 @@ from continuous_learning.projects.projects import Projects
 
 
 @pytest.fixture
-def workspace(tmp_path):
-    with Workspace.open(tmp_path / "ws") as opened:
-        yield opened
-
-
-@pytest.fixture
-def projects(workspace):
-    return Projects(workspace)
-
-
-@pytest.fixture
 def project(projects):
     return projects.create("Flowers")
 

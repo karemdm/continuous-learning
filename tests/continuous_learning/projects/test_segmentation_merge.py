@@ -4,7 +4,6 @@ import numpy as np
 import pytest
 
 from continuous_learning.core.storage import write_json
-from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.mask_pixels import mask_name
@@ -12,7 +11,6 @@ from continuous_learning.projects import projects as projects_module
 from continuous_learning.projects import segmentation_merge
 from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.project_models import SEGMENTATION
-from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.segmentation_merge import (
     INSTANCE_SEGMENTATION,
     LOG_FILE,
@@ -28,17 +26,6 @@ AT = "2026-11-20T10:00:00+00:00"
 LATER = "2026-11-21T10:00:00+00:00"
 IMAGE = "a1b2c3d4e5f60718"
 OTHER = "0f1e2d3c4b5a6978"
-
-
-@pytest.fixture
-def workspace(tmp_path):
-    with Workspace.open(tmp_path / "ws") as opened:
-        yield opened
-
-
-@pytest.fixture
-def projects(workspace):
-    return Projects(workspace)
 
 
 @pytest.fixture

@@ -8,7 +8,6 @@ import numpy as np
 import pytest
 
 from continuous_learning.core.storage import write_json
-from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes import filters as labels_module
@@ -17,7 +16,6 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.mask_review import MaskGuess
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.image_records import ImageRecord
-from continuous_learning.projects.projects import Projects
 
 SEGMENTATION = "segmentation"
 
@@ -35,17 +33,6 @@ def fake_images(projects, project_id, count):
     data = {"format_version": 1, "images": {key: item.to_json() for key, item in records.items()}}
     write_json(projects.path_of(project_id) / "images.json", data)
     return list(records)
-
-
-@pytest.fixture
-def workspace(tmp_path):
-    with Workspace.open(tmp_path / "ws") as opened:
-        yield opened
-
-
-@pytest.fixture
-def projects(workspace):
-    return Projects(workspace)
 
 
 @pytest.fixture

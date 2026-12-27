@@ -11,9 +11,7 @@ from continuous_learning.core.errors_projects import (
     TemplateNameTaken,
     TemplateNotFound,
 )
-from continuous_learning.core.workspace import Workspace
 from continuous_learning.projects.classes import Classes
-from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.templates import (
     Template,
     TemplateClass,
@@ -24,17 +22,6 @@ from continuous_learning.projects.templates import (
     project_classes,
     to_json,
 )
-
-
-@pytest.fixture
-def workspace(tmp_path):
-    with Workspace.open(tmp_path / "ws") as opened:
-        yield opened
-
-
-@pytest.fixture
-def projects(workspace):
-    return Projects(workspace)
 
 
 @pytest.fixture

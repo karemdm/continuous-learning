@@ -1,7 +1,6 @@
 import pytest
 
 from continuous_learning.core.errors_projects import ProjectNotFound, TemplateNotFound, TypeNotAvailable
-from continuous_learning.core.workspace import Workspace
 from continuous_learning.ml.learning.project_templates import (
     apply_settings,
     create_from,
@@ -9,19 +8,7 @@ from continuous_learning.ml.learning.project_templates import (
     settings_of,
     source_of,
 )
-from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.templates import Template, TemplateClass, Templates
-
-
-@pytest.fixture
-def workspace(tmp_path):
-    with Workspace.open(tmp_path / "ws") as opened:
-        yield opened
-
-
-@pytest.fixture
-def projects(workspace):
-    return Projects(workspace)
 
 
 def test_the_settings_of_a_project_round_trip_through_a_template(projects):

@@ -1,0 +1,1 @@
+- Internal: one copy of the workspace and projects fixtures of the tests.

@@ -14,7 +14,6 @@ from continuous_learning.core.errors_projects import DiskFull
 from continuous_learning.core.restart import MAX_RESUMES, Resume
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import write_json
-from continuous_learning.core.workspace import Workspace
 
 WAIT = 10  # seconds; only reached when a test is about to fail
 
@@ -96,12 +95,6 @@ def with_bytes(started, gate, context):
     context.progress(5, 100, "bytes")
     assert gate.wait(WAIT)
     return {}
-
-
-@pytest.fixture
-def workspace(tmp_path):
-    with Workspace.open(tmp_path / "ws") as opened:
-        yield opened
 
 
 @pytest.fixture

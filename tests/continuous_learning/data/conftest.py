@@ -4,19 +4,12 @@ import numpy as np
 import pytest
 
 from continuous_learning.core.scheduler import Scheduler
-from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
 
 WIDTH, HEIGHT = 60, 40
-
-
-@pytest.fixture
-def workspace(tmp_path):
-    with Workspace.open(tmp_path / "ws") as opened:
-        yield opened
 
 
 @pytest.fixture
@@ -30,11 +23,6 @@ def stack(workspace):
     scheduler.start()
     yield projects, images, labels, classes, scheduler
     scheduler.shutdown()
-
-
-@pytest.fixture
-def projects(workspace):
-    return Projects(workspace)
 
 
 @pytest.fixture
