@@ -1,5 +1,5 @@
 import numpy as np
-from tests.continuous_learning.ml.measure.test_coverage_read import entries_of
+from tests.continuous_learning.ml.measure.conftest import entries_of
 
 from continuous_learning.ml.anomaly.anomaly import Levels, Threshold
 from continuous_learning.ml.embeddings.head_fit import fit

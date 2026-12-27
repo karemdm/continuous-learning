@@ -1,17 +1,11 @@
 import pytest
+from tests.continuous_learning.ml.measure.conftest import entries_of
 
 from continuous_learning.core.errors_ml import CoverageNotAvailable
-from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.anomaly.compare_anomaly import write_reference_scores
 from continuous_learning.ml.measure import coverage_read as reader
 from continuous_learning.ml.versions.models import reserve_number, write_card
 from continuous_learning.ml.versions.versions import write_answers
-
-
-def entries_of(names):
-    return {
-        f"i{n:03d}": LabelEntry(f"i{n:03d}", 0, None, None, reference=name) for n, name in enumerate(names)
-    }
 
 
 def classifier(tmp_path, count=40, threshold=0.5, card=None):

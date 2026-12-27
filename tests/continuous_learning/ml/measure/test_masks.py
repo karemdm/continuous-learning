@@ -1,7 +1,7 @@
 """Tests of the instance segmentation measure: worked numbers, interval, floor, subset, streaming, views."""
 
 import pytest
-from tests.continuous_learning.ml.segmentation.test_mask_matching import coco_ap50, rect
+from tests.continuous_learning.ml.segmentation.conftest import coco_ap50, rect
 
 from continuous_learning.ml.detection.box_matching import IOU_THRESHOLDS
 from continuous_learning.ml.measure.boxes import choose_subset
