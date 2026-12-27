@@ -15,7 +15,7 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.formats.boxes import COCO, CVAT, LABELME, YOLO
 from continuous_learning.data.formats.coco import scan_coco_shapes
 from continuous_learning.data.formats.cvat import scan_cvat_shapes
-from continuous_learning.data.formats.labelme import scan_labelme_shapes
+from continuous_learning.data.formats.labelme import APP_MANIFEST, scan_labelme_shapes
 from continuous_learning.data.formats.masks import scan_mask_folder
 from continuous_learning.data.formats.shape_scan import (
     MASKS,
@@ -266,7 +266,8 @@ def detect_shape_format(path: Path, requested: str | None = None) -> str:
     Returns:
         ``requested`` when given; else ``coco`` (a ``.json`` file) or ``cvat`` (a ``.xml`` file); for a
         folder the one format its files show: ``yolo`` (label ``.txt`` files, not the class names file),
-        ``labelme`` (``.json`` files) or ``masks`` (``.png`` files or an ``instances.json``).
+        ``labelme`` (``.json`` files) or ``masks`` (``.png`` files or an ``instances.json``); the
+        ``manifest.json`` at the top of an export of this app shows none.
 
     Raises:
         BoxFormatUnknown: if it cannot be told: the file is neither JSON nor XML, or the folder shows two
@@ -280,10 +281,12 @@ def detect_shape_format(path: Path, requested: str | None = None) -> str:
             raise BoxFormatUnknown(str(path))
         return found
     shown: set[str] = set()
-    for _, subfolders, files in os.walk(path):
+    for parent, subfolders, files in os.walk(path):
         subfolders[:] = [name for name in subfolders if not name.startswith(".")]
         for name in files:
             lower = name.lower()
+            if lower == APP_MANIFEST and Path(parent) == path:
+                continue
             if is_label_name(lower) and lower not in NAMES_FILES:
                 shown.add(YOLO)
             elif lower == "instances.json" or lower.endswith(".png"):
