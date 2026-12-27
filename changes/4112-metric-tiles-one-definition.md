@@ -1,0 +1,1 @@
+- Internal: the metric tiles are defined once, in projects.css; models.css no longer redefines them.

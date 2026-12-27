@@ -379,12 +379,13 @@ th[aria-sort="ascending"] .th-sort, th[aria-sort="descending"] .th-sort { color:
 }
 
 /* four numbers: tiles are units, so they get a frame */
-.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: var(--space-3); margin: 0; }
-.metric { display: flex; flex-direction: column; justify-content: flex-start; gap: var(--space-0_5); padding: var(--space-3) var(--space-4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); }
-.metric-label { font-size: var(--text-sm); color: var(--text-2); }
-.metric-value { margin: 0; font: var(--weight-strong) var(--text-2xl) / 2rem var(--font); font-variant-numeric: tabular-nums; }  /* the system stack: mono is for ids and key badges only */
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr)); gap: var(--space-3); margin: 0; }
+.metric { display: grid; justify-content: start; align-content: start; gap: var(--space-0_5); padding: var(--space-3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); min-inline-size: 0; }
+.metric-label { font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--text-2); }
+.metric-value { margin: 0; font: var(--weight-strong) var(--text-2xl) / 1.33 var(--font); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }  /* the system stack: mono is for ids and key badges only */
+.metric-range { font-size: var(--text-sm); color: var(--text-2); font-variant-numeric: tabular-nums; }
 .metric-value .mini-bar { display: block; margin-block-start: var(--space-1_5); }
-.metric-note { display: block; margin-block-start: var(--space-1); font-size: var(--text-sm); font-weight: var(--weight-regular); line-height: 1.4; white-space: normal; }
+.metric-note { display: block; margin-block-start: var(--space-1); font-size: var(--text-sm); font-weight: var(--weight-regular); line-height: 1.4; white-space: normal; overflow-wrap: anywhere; }
 /* two tiles per row on a phone: "64 / 1,344" stays on one line */
 @media (max-width: 480px) { .metrics .metric { padding: var(--space-3); } .metrics .metric-value { font-size: var(--text-xl); white-space: nowrap; } .metrics .metric-note { white-space: normal; } }
 
