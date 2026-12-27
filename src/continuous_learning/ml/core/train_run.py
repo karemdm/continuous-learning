@@ -22,7 +22,7 @@ from continuous_learning.data.groups import load_groups
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.families import Family
-from continuous_learning.ml.core.protocol import EPOCH, Message
+from continuous_learning.ml.core.protocol import EPOCH, WARNING, Message
 from continuous_learning.ml.core.runner import Limits, Outcome
 from continuous_learning.ml.core.split import Split
 from continuous_learning.ml.versions.versions import FINETUNE_RUN, RunLog
@@ -109,6 +109,9 @@ def later_or_same(logged: object, epoch: object) -> bool:
     return isinstance(logged, numbers) and isinstance(epoch, numbers) and logged >= epoch
 
 
+EPOCHS_EXTENDED = "epochs_extended"  # the warning of a training that runs more epochs than asked
+
+
 class EpochLog(RunLog):
     """Keeps the history of a training and rewrites its run log at each ``epoch`` line.
 
@@ -122,11 +125,16 @@ class EpochLog(RunLog):
     """
 
     def __call__(self, message: Message) -> None:
-        """Record an ``epoch`` line; other lines are ignored.
+        """Record an ``epoch`` line, and the epochs a training lengthened to its minimum of steps will run.
+
+        The ``epochs_extended`` warning comes before the first epoch, so the log tells at once that more
+        epochs run than asked; other lines are ignored.
 
         Args:
             message: a protocol line.
         """
+        if message.type == WARNING and message.fields["code"] == EPOCHS_EXTENDED:
+            self.write(epochs=int(message.fields["params"].get("epochs", 0)))
         if message.type != EPOCH:
             return
         epoch = message.fields["epoch"]

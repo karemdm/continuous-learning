@@ -44,6 +44,18 @@ def test_a_training_log_starts_running_and_keeps_each_epoch(tmp_path):
     assert written["history"] == [{"epoch": 1, "loss": 0.5}] and written["epochs"] == 2
 
 
+def test_a_training_lengthened_to_its_minimum_of_steps_logs_its_epochs_before_the_first(tmp_path):
+    choice = SimpleNamespace(
+        family=Families().get("fake-detect"), variant={"id": "mean"}, device="cpu", params={"epochs": 3}
+    )
+    log = start_log(tmp_path, "j1", "detection", choice, {}, {}, {"step": "reading"})
+    log(Message("warning", "j1", "t", {"code": "batch_reduced", "message": "m", "params": {"epochs": 9}}))
+    assert "epochs" not in json.loads(run_path(tmp_path, "j1").read_text(encoding="utf-8"))
+    log(Message("warning", "j1", "t", {"code": "epochs_extended", "message": "m", "params": {"epochs": 60}}))
+    written = json.loads(run_path(tmp_path, "j1").read_text(encoding="utf-8"))
+    assert (written["epochs"], written["history"], written["params"]) == (60, [], {"epochs": 3})
+
+
 def test_a_training_that_resumes_keeps_its_number_and_replaces_the_epochs_it_logs_again(tmp_path):
     choice = SimpleNamespace(
         family=Families().get("fake-detect"), variant={"id": "mean"}, device="cpu", params={"epochs": 3}
