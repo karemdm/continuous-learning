@@ -131,6 +131,8 @@ function confirmClear({ title, what, label, path, note, done }) {
  */
 function embeddingsBlock(data, busy, reload, paths) {
   const rows = data.projects.filter((project) => project.vectors > 0);
+  // one project holding the whole cache: its line would repeat the total and Clear all
+  const listed = rows.length === 1 && rows[0].vectors === data.vectors ? [] : rows;
   const all = el("button", {
     type: "button",
     class: "btn btn-secondary",
@@ -147,7 +149,7 @@ function embeddingsBlock(data, busy, reload, paths) {
       }),
   });
   const list = el("ul", { class: "storage-list" });
-  for (const project of rows) {
+  for (const project of listed) {
     const button = el("button", {
       type: "button",
       class: "btn btn-secondary",
