@@ -3854,7 +3854,6 @@
   "ui.curation.map.cluster_help.kmeans": "Divide as imagens no número de grupos redondos que você escolher.",
   "ui.curation.map.cluster_help.hdbscan": "Acha grupos densos de qualquer forma e o número deles sozinho; imagens soltas vão para o grupo mais próximo.",
   "ui.curation.map.cluster_help.ward": "Junta os grupos mais próximos passo a passo até sobrar o número que você escolher.",
-  "ui.curation.map.cluster_extra": "HDBSCAN e Ward vêm com Instalar layout UMAP.",
   "ui.curation.map.cluster_fallback": "Os clusters mostrados usam k-means: o método escolhido não pôde rodar.",
   "ui.curation.map.clusters": "Clusters",
   "ui.curation.map.show_clusters": "Mostrar clusters",

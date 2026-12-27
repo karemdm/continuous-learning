@@ -43,7 +43,7 @@ def test_the_clustering_options_give_one_line_of_help_per_method_and_disable_wha
         return {
           options: select.querySelectorAll("option").map((o) => [o.getAttribute("value"), o.disabled]),
           helpOf,
-          extra: part.querySelectorAll(".cur-options-help").length,
+          notes: part.querySelectorAll(".cur-options-help").length,
         };
         """,
     )
@@ -51,7 +51,7 @@ def test_the_clustering_options_give_one_line_of_help_per_method_and_disable_wha
     expected = [f"ui.curation.map.cluster_help.{name}" for name in ("auto", "kmeans", "hdbscan", "ward")]
     assert [help for help, _ in shown["helpOf"]] == expected
     assert [hidden for _, hidden in shown["helpOf"]] == [True, False, True, False]
-    assert shown["extra"] == 2
+    assert shown["notes"] == 1  # the help; the locked options name what they need themselves
 
 
 @needs_node
@@ -95,4 +95,3 @@ def test_applying_hands_over_the_method_and_a_clamped_k_and_a_fallback_is_explai
     assert shown["picked"] == [{"method": "kmeans", "k": 50}, {"method": "hdbscan", "k": None}]
     assert shown["current"] == "hdbscan"
     assert "ui.curation.map.cluster_fallback" in shown["notes"]
-    assert "ui.curation.map.cluster_extra" not in shown["notes"]
