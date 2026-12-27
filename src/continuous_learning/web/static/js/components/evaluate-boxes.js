@@ -125,7 +125,7 @@ function boxTile(label, estimate, note, wide) {
   if (!estimate) {
     return el("li", { class: "metric box-tile box-tile-off" }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-note", text: note }));
   }
-  return el("li", { class: `metric box-tile${wide ? " box-tile-main" : ""}` }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-value", text: formatDecimal(estimate.value) }), el("span", { class: "metric-range", text: boxRange(estimate) }), intervalBar(estimate), el("span", { class: "metric-note muted", text: note }));
+  return el("li", { class: `metric box-tile${wide ? " box-tile-main" : ""}` }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-value", text: formatDecimal(estimate.value) }), el("span", { class: "metric-range", text: t("ui.models.measure.interval", { low: formatDecimal(estimate.low), high: formatDecimal(estimate.high) }) }), intervalBar(estimate), el("span", { class: "metric-note muted", text: note }));
 }
 
 /**
