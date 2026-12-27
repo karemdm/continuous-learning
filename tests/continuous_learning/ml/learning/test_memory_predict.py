@@ -4,8 +4,7 @@ from functools import partial
 
 import numpy as np
 import pytest
-from tests.continuous_learning.ml.learning.test_learn import CLASS_NAMES, DIM, FAST, WAIT, Stack
-from tests.continuous_learning.ml.learning.test_learn_multi import populate, several  # noqa: F401  (a fixture)
+from tests.continuous_learning.ml.learning.conftest import CLASS_NAMES, DIM, FAST, WAIT, Stack, populate
 
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
