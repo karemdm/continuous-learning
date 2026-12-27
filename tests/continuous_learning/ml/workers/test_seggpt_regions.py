@@ -91,7 +91,7 @@ def test_a_fit_paints_the_support_images_the_levels_count_with_prompts_of_the_ot
     family = spec(tmp_path, dataset=str(view), predict=items[:1])
     family["inputs"]["classes"] = ["a", "b"]
     worker.Family(family).fit(Session("j1", io.StringIO()))
-    folder = tmp_path / "out" / worker.SUPPORT
+    folder = tmp_path / "out" / worker._example_regions.SUPPORT
     assert sorted(path.name for path in folder.iterdir()) == ["i0.npz", "i2.npz"]  # i1 counts in no level
     alone = read_regions(folder / "i0.npz", ["a", "b"]).probs
     assert alone.shape == (2, worker.GRID, worker.GRID) and not alone[1].any()  # b had no other prompt
