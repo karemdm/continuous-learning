@@ -1,21 +1,15 @@
 import os
 import subprocess
 import sys
-from contextlib import nullcontext
 from types import SimpleNamespace
 
 import pytest
+from tests.continuous_learning.ml.core.conftest import queue
 
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_projects import CacheBusy, CacheNotClearable
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core import caches
-
-
-def queue(*states):
-    return SimpleNamespace(
-        list=lambda *_: [SimpleNamespace(kind=kind, state=state) for kind, state in states], hold=nullcontext
-    )
 
 
 @pytest.fixture

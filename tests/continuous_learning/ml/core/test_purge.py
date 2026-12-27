@@ -1,11 +1,11 @@
 """Deleting a project for good: its caches go, the weights of the remaining versions stay."""
 
-import json
 from contextlib import nullcontext
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from tests.continuous_learning.ml.core.conftest import card
 
 from continuous_learning.core.errors_projects import CacheBusy, WriteFailed
 from continuous_learning.ml.catalog.families import Families
@@ -17,12 +17,6 @@ IDLE = SimpleNamespace(list=lambda *_: [], hold=nullcontext)
 RUNNING = SimpleNamespace(
     list=lambda *_: [SimpleNamespace(kind="ml_embed", state="running")], hold=nullcontext
 )
-
-
-def card(folder, number, **fields):
-    models = folder / "models" / f"m{number}"
-    models.mkdir(parents=True)
-    (models / "card.json").write_text(json.dumps({"format_version": 1, "number": number, **fields}))
 
 
 @pytest.fixture

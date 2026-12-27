@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from tests.continuous_learning.ml.search.conftest import backbone
 
 from continuous_learning.core.errors_ml import ComponentNotInstalled, WeightsConsentRequired
 from continuous_learning.ml.catalog.components import Components
@@ -12,7 +13,6 @@ from continuous_learning.ml.envs.devices import Probe, core_cpu
 from continuous_learning.ml.search import text_job
 from continuous_learning.ml.search.text_cache import read_head, read_text_vector
 from continuous_learning.ml.search.text_job import TEXT_SEARCH, run_text_search, submit_text_search, text_spec
-from continuous_learning.ml.search.text_report import choose_backbone
 from continuous_learning.ml.search.towers import default_towers
 
 MODULES = {"torch": "2", "timm": "1", "open_clip": "3", "transformers": "5"}
@@ -37,10 +37,6 @@ def world(tmp_path):
     return SimpleNamespace(
         projects=SimpleNamespace(workspace=SimpleNamespace(root=root), get=lambda _p: None)
     )
-
-
-def backbone(name="pe"):
-    return choose_backbone(Components(), default_towers(), name, None, "cpu")
 
 
 class FakeWorker:
