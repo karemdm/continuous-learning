@@ -334,7 +334,8 @@ def create_app(settings: Settings, warm: bool = False, routers: tuple[str, ...] 
             (``serve`` does; a command that runs the app inside itself makes one call, and tests leave it off
             so no subprocess starts).
         routers: None for the whole app (the pages, their static files and every route of ``API_ROUTERS``);
-            else only the API routes of these modules, without pages: a command that runs the app inside
+            else only the API routes of these modules, without pages, in the order of ``API_ROUTERS`` (so a
+            path is matched by the same route as in the whole app): a command that runs the app inside
             itself then reads and builds only the routes it calls.
 
     Returns:
@@ -356,7 +357,7 @@ def create_app(settings: Settings, warm: bool = False, routers: tuple[str, ...] 
     app.add_middleware(JsonGzip)  # added last: it compresses what every layer above answered
     errors.install(app)
     if routers is not None:
-        include_routers(app, routers)
+        include_routers(app, tuple(name for name in API_ROUTERS if name in routers))
         return app
     # the static files go before the API, so none of the ~300 modules of a page is matched against every API
     # route first (that was most of the time of its answer). The versioned address goes first: ``/static``
