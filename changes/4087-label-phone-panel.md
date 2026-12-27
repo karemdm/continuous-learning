@@ -1,0 +1,1 @@
+- Label on a phone: in a classification or anomaly project the panel under the image (Classes, Info, Notes and Go to the next image) can be reached again; it no longer stays under the image or the class buttons.
