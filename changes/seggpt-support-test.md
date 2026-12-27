@@ -1,0 +1,1 @@
+- Internal: the SegGPT worker test reads the support folder name from the shared region module.
