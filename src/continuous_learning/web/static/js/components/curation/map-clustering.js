@@ -101,6 +101,5 @@ export function clusteringPart(clustering, apply) {
   select.addEventListener("change", () => syncClustering(select, countLabel, help));
   syncClustering(select, countLabel, help);
   const fallback = info.method !== chosen.method ? el("p", { class: "muted cur-options-help", text: t("ui.curation.map.cluster_fallback") }) : null;
-  const extra = info.sklearn ? null : el("p", { class: "muted cur-options-help", text: t("ui.curation.map.cluster_extra") });
-  return el("div", { class: "cur-clustering", role: "group", "aria-label": t("ui.curation.map.clustering") }, el("p", { class: "cur-options-line", text: t("ui.curation.map.clustering") }), select, countLabel, help, extra, fallback, button);
+  return el("div", { class: "cur-clustering", role: "group", "aria-label": t("ui.curation.map.clustering") }, el("p", { class: "cur-options-line", text: t("ui.curation.map.clustering") }), select, countLabel, help, fallback, button);
 }
