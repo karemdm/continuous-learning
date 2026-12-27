@@ -1,0 +1,1 @@
+- The goal line of Label and Models > Train names the classes under the goal (the first three, then how many more) and links to Overview, where the goal is set.

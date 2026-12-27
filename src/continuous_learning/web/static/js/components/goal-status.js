@@ -8,20 +8,25 @@
 
 import { api } from "../shell/api.js";
 import { el } from "../shell/dom.js";
-import { formatDecimal, formatNumber } from "../shell/format.js";
+import { formatDecimal, formatList, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { MIN_NORMAL_IMAGES } from "../shell/measure.js";
+import { projectHref } from "../shell/routes.js";
 import { ANOMALY, typePath } from "../shell/types.js";
 
+/** The classes under the goal the line names; the others are counted ("and 4 more"). */
+const NAMED_MAX = 3;
+
 /**
- * Say how many classes are under the goal.
- * @param {number} under - the classes under the goal.
+ * Say which classes are under the goal.
+ * @param {string[]} under - the names of the classes under the goal.
  * @param {number} goal - the images wanted per class.
- * @returns {string} "2 classes are under the goal of 10 images", or that every class reached it.
+ * @returns {string} "2 classes are under the goal of 10 images: Cat and Dog.", or that every class reached it.
  */
 function underText(under, goal) {
-  const params = { count: under, goal, shown: formatNumber(goal) };
-  return under === 0 ? t("ui.goal.met", params) : t("ui.goal.under", params);
+  const named = under.length > NAMED_MAX ? [...under.slice(0, NAMED_MAX), t("ui.goal.more", { count: formatNumber(under.length - NAMED_MAX) })] : under;
+  const params = { count: under.length, goal, shown: formatNumber(goal), names: formatList(named) };
+  return under.length === 0 ? t("ui.goal.met", params) : t("ui.goal.under", params);
 }
 
 /**
@@ -75,15 +80,18 @@ export async function readPace(project) {
  * @param {Object} project - the project (`id` and `type`).
  * @param {{pace: Object|null|undefined}} kept - the pace read before (it reads the recent label files, so it is read once per
  *   line, not at every refresh of the counts); `undefined` reads it now.
- * @returns {Promise<{goal: number, under: number, classes: number, normal: number|null, pace: Object|null}|null>} the numbers
- *   (`normal`: the images labeled Normal, for the anomaly type only), or null when they cannot be read.
+ * @returns {Promise<{goal: number, under: string[], classes: number, normal: number|null, pace: Object|null}|null>} the
+ *   numbers (`under`: the names of the classes under the goal, in the order of the project; `normal`: the images
+ *   labeled Normal, for the anomaly type only), or null when they cannot be read.
  */
 async function readStatus(project, kept) {
   try {
     const base = typePath(project.id, project.type);
     const [goal, summary, pace] = await Promise.all([api(`${base}/goal`, { quiet: true }), api(`${base}/labels/summary`, { quiet: true }), kept.pace === undefined ? readPace(project) : kept.pace]);
     kept.pace = pace;
-    const under = Object.values(summary.per_class).filter((count) => count < goal.per_class).length;
+    const names = new Map((project.classes ?? []).map((item) => [item.id, item.name]));
+    const ids = [...names.keys(), ...Object.keys(summary.per_class).filter((id) => !names.has(id))];
+    const under = ids.filter((id) => id in summary.per_class && summary.per_class[id] < goal.per_class).map((id) => names.get(id) ?? id);
     const normalId = project.type === ANOMALY ? project.classes?.find((item) => item.reserved)?.id : undefined;
     const normal = normalId === undefined ? null : summary.per_class[normalId] ?? 0;
     return { goal: goal.per_class, under, classes: Object.keys(summary.per_class).length, normal, pace };
@@ -93,7 +101,8 @@ async function readStatus(project, kept) {
 }
 
 /**
- * Draw a quiet line again from the numbers now stored.
+ * Draw a quiet line again from the numbers now stored; the sentence of the goal ends with a link to Overview, where
+ * the goal is set.
  * @param {Object} project - the project (`id` and `type`).
  * @param {HTMLElement} element - the line.
  * @param {boolean} withPace - add the pace after the sentence.
@@ -104,7 +113,9 @@ async function drawLine(project, element, withPace, kept) {
   const status = await readStatus(project, kept);
   const none = !status || status.classes === 0;
   const sentence = none ? "" : status.normal === null ? underText(status.under, status.goal) : normalText(status.normal);
-  element.textContent = none ? "" : [sentence, withPace ? paceText(status.pace) : ""].filter(Boolean).join(" ");
+  const link = !none && status.normal === null ? [" ", el("a", { href: projectHref(project.id), text: t("ui.goal.field") })] : [];
+  const pace = !none && withPace ? paceText(status.pace) : "";
+  element.replaceChildren(sentence, ...link, pace ? ` ${pace}` : "");
   element.hidden = none;
 }
 
