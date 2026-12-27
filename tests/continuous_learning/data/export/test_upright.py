@@ -4,20 +4,11 @@ import io
 
 import pytest
 from PIL import Image
+from tests.continuous_learning.data.export.conftest import turned_picture
 
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.data.export import upright as module
 from continuous_learning.data.export.upright import ORIENTATION_TAG, upright_bytes
-
-
-def turned_picture(path, orientation, kind="JPEG", size=(200, 100)):
-    """Write a picture whose pixels are ``size`` with an EXIF orientation tag, and return the path."""
-    image = Image.new("RGB", size, (10, 20, 30))
-    image.paste((250, 0, 0), (0, 0, 20, 10))  # a red corner at the top left of the raw pixels
-    exif = Image.Exif()
-    exif[ORIENTATION_TAG] = orientation
-    image.save(path, format=kind, exif=exif.tobytes())
-    return path
 
 
 def test_a_turned_jpeg_is_written_upright_without_the_tag(tmp_path):

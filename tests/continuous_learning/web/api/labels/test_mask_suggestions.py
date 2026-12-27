@@ -2,11 +2,7 @@ import base64
 import json
 
 import numpy as np
-from tests.continuous_learning.web.api.models.test_segment_measure_api import (
-    BASE,
-    masks_with_reference,
-    train,
-)
+from tests.continuous_learning.web.api.models.conftest import MASKS, masks_with_reference, train_masks
 
 from continuous_learning.labeling.shapes.mask_pixels import encode_png
 from continuous_learning.labeling.shapes.mask_review import MaskGuess
@@ -33,12 +29,12 @@ def suggest(client, pid, image_id, kind="mask", model=1, run="j1"):
 
 
 def paths(pid, image_id):
-    return f"/api/projects/{pid}{BASE}/suggestions/{image_id}"
+    return f"/api/projects/{pid}{MASKS}/suggestions/{image_id}"
 
 
 def test_the_suggestions_of_an_image_are_listed_in_review_order_without_pixels(client, tmp_path, make_image):
     pid, ids = masks_with_reference(client, tmp_path, make_image)
-    train(client, pid, "fake-semantic")
+    train_masks(client, pid, "fake-semantic")
     suggest(client, pid, ids[24])
     shown = client.get(paths(pid, ids[24])).json()
     assert shown["has_suggestion"] and (shown["model"], shown["run"]) == (1, "j1")
@@ -65,7 +61,7 @@ def hard_regions(tmp_path, pid):
 
 def test_a_version_of_objects_gives_scores_and_one_of_hard_regions_none(client, tmp_path, make_image):
     pid, ids = masks_with_reference(client, tmp_path, make_image)
-    train(client, pid, "fake-instance")
+    train_masks(client, pid, "fake-instance")
     suggest(client, pid, ids[24])
     assert client.get(paths(pid, ids[24])).json()["provides_scores"] is True  # every mask kept its score
     hard_regions(tmp_path, pid)
@@ -76,9 +72,9 @@ def test_a_version_of_objects_gives_scores_and_one_of_hard_regions_none(client, 
 
 def test_the_scores_follow_the_version_of_the_suggestions_on_screen(client, tmp_path, make_image):
     pid, ids = masks_with_reference(client, tmp_path, make_image)
-    train(client, pid, "fake-instance")
+    train_masks(client, pid, "fake-instance")
     hard_regions(tmp_path, pid)
-    train(client, pid, "fake-semantic")  # m2 gives scores
+    train_masks(client, pid, "fake-semantic")  # m2 gives scores
     suggest(client, pid, ids[24], model=1)  # an image partly reviewed still holds the suggestions of m1
     shown = client.get(paths(pid, ids[24])).json()
     assert (shown["model"], shown["provides_scores"]) == (1, False)
@@ -87,7 +83,7 @@ def test_the_scores_follow_the_version_of_the_suggestions_on_screen(client, tmp_
 
 def test_the_pixels_of_a_suggestion_are_served_as_a_png_of_the_image(client, tmp_path, make_image):
     pid, ids = masks_with_reference(client, tmp_path, make_image)
-    train(client, pid, "fake-semantic")
+    train_masks(client, pid, "fake-semantic")
     suggest(client, pid, ids[24])
     sent = client.get(f"{paths(pid, ids[24])}/masks/s2.png")
     assert sent.status_code == 200 and sent.headers["content-type"] == "image/png"
@@ -100,7 +96,7 @@ def test_the_pixels_of_a_suggestion_are_served_as_a_png_of_the_image(client, tmp
 
 def test_a_suggestion_of_an_image_kept_to_measure_is_held_back_unless_asked(client, tmp_path, make_image):
     pid, ids = masks_with_reference(client, tmp_path, make_image)
-    train(client, pid, "fake-semantic")
+    train_masks(client, pid, "fake-semantic")
     suggest(client, pid, ids[12])
     assert client.get(paths(pid, ids[12])).json()["masks"] == []
     assert client.get(f"{paths(pid, ids[12])}/masks/s1.png").status_code == 409
@@ -134,7 +130,7 @@ def test_a_check_on_an_image_marked_empty_is_flagged_and_accepting_it_takes_the_
 
 def test_accept_correct_reject_and_undo_through_the_route(client, tmp_path, make_image):
     pid, ids = masks_with_reference(client, tmp_path, make_image)
-    train(client, pid, "fake-semantic")
+    train_masks(client, pid, "fake-semantic")
     image = ids[24]
     suggest(client, pid, image)
     accepted = review(client, pid, image, 0, [{"id": "s2", "action": "accept"}], run="j1")
@@ -161,7 +157,7 @@ def test_accept_correct_reject_and_undo_through_the_route(client, tmp_path, make
 
 def test_one_request_answers_a_whole_image_in_one_write(client, tmp_path, make_image):
     pid, ids = masks_with_reference(client, tmp_path, make_image)
-    train(client, pid, "fake-semantic")
+    train_masks(client, pid, "fake-semantic")
     suggest(client, pid, ids[24], kind="region")
     ops = [{"id": "s1", "action": "accept"}]
     done = review(client, pid, ids[24], 0, ops, batch=True)
@@ -176,18 +172,18 @@ def test_an_answer_to_an_older_run_is_refused_with_the_new_one_and_writes_nothin
     client, tmp_path, make_image
 ):
     pid, ids = masks_with_reference(client, tmp_path, make_image)
-    train(client, pid, "fake-semantic")
+    train_masks(client, pid, "fake-semantic")
     suggest(client, pid, ids[24], run="j1")
     suggest(client, pid, ids[24], run="j2", model=2)
     refused = review(client, pid, ids[24], 0, [{"id": "s1", "action": "accept"}], run="j1")
     assert (refused.status_code, refused.json()["code"]) == (409, "suggestion_changed")
     assert refused.json()["params"]["run"] == "j2"
-    assert client.get(f"/api/projects/{pid}{BASE}/labels/{ids[24]}").json()["objects"] == []
+    assert client.get(f"/api/projects/{pid}{MASKS}/labels/{ids[24]}").json()["objects"] == []
 
 
 def test_a_bad_answer_is_refused(client, tmp_path, make_image):
     pid, ids = masks_with_reference(client, tmp_path, make_image)
-    train(client, pid, "fake-semantic")
+    train_masks(client, pid, "fake-semantic")
     suggest(client, pid, ids[24])
     edit = base64.b64encode(encode_png(block(0, 0, 5, 5))).decode()
     small = base64.b64encode(encode_png(np.ones((5, 5), dtype=bool))).decode()
@@ -201,7 +197,7 @@ def test_a_bad_answer_is_refused(client, tmp_path, make_image):
     ]
     for op, status in cases:
         assert review(client, pid, ids[24], 0, [op]).status_code == status, op
-    assert client.get(f"/api/projects/{pid}{BASE}/labels/{ids[24]}").json()["rev"] == 0
+    assert client.get(f"/api/projects/{pid}{MASKS}/labels/{ids[24]}").json()["rev"] == 0
     flowers = client.post("/api/projects", json={"name": "Flowers"}).json()["id"]
     refused = client.post(
         f"/api/projects/{flowers}/types/classification/suggestions/{ids[24]}/review",
@@ -211,12 +207,12 @@ def test_a_bad_answer_is_refused(client, tmp_path, make_image):
 
 
 def scope(pid, name):
-    return f"/api/projects/{pid}{BASE}/suggestions/{name}"
+    return f"/api/projects/{pid}{MASKS}/suggestions/{name}"
 
 
 def test_the_summary_sample_and_bound_of_a_scope_of_masks(client, tmp_path, make_image):
     pid, ids = masks_with_reference(client, tmp_path, make_image)
-    train(client, pid, "fake-semantic")
+    train_masks(client, pid, "fake-semantic")
     suggest(client, pid, ids[24])
     suggest(client, pid, ids[12])  # kept to measure and unseen: never counted
     found = client.get(scope(pid, "summary")).json()
@@ -241,7 +237,7 @@ def test_the_summary_sample_and_bound_of_a_scope_of_masks(client, tmp_path, make
 def test_a_version_of_hard_regions_has_no_scores_in_the_summary(client, tmp_path, make_image):
     pid, ids = masks_with_reference(client, tmp_path, make_image)
     assert client.get(scope(pid, "summary")).json()["provides_scores"] is None  # no version yet
-    train(client, pid, "fake-instance")
+    train_masks(client, pid, "fake-instance")
     suggest(client, pid, ids[24])
     hard_regions(tmp_path, pid)
     assert client.get(scope(pid, "summary")).json()["provides_scores"] is False
@@ -249,7 +245,7 @@ def test_a_version_of_hard_regions_has_no_scores_in_the_summary(client, tmp_path
 
 def test_accept_likely_of_a_scope_of_masks_writes_a_batch_that_never_teaches(client, tmp_path, make_image):
     pid, ids = masks_with_reference(client, tmp_path, make_image)
-    train(client, pid, "fake-semantic")
+    train_masks(client, pid, "fake-semantic")
     suggest(client, pid, ids[24])
     assert client.post(scope(pid, "accept-likely"), json={"use_as_example": True}).status_code == 422
     assert client.post(scope(pid, "accept-likely"), json={"job": 1}).status_code == 422
@@ -258,7 +254,7 @@ def test_accept_likely_of_a_scope_of_masks_writes_a_batch_that_never_teaches(cli
     client.app.state.scheduler.wait(queued.json()["id"], 60)
     done = client.get(f"/api/jobs/{queued.json()['id']}").json()
     assert done["state"] == "done" and (done["result"]["accepted"], done["result"]["images"]) == (1, 1)
-    label = client.get(f"/api/projects/{pid}{BASE}/labels/{ids[24]}").json()
+    label = client.get(f"/api/projects/{pid}{MASKS}/labels/{ids[24]}").json()
     assert [item["source"] for item in label["objects"]] == ["accepted_batch"]
     assert [item["id"] for item in client.get(paths(pid, ids[24])).json()["masks"]] == [
         "s1"
@@ -268,11 +264,11 @@ def test_accept_likely_of_a_scope_of_masks_writes_a_batch_that_never_teaches(cli
 
 def test_accept_likely_of_a_region_makes_one_object_per_connected_part(client, tmp_path, make_image):
     pid, ids = masks_with_reference(client, tmp_path, make_image)
-    train(client, pid, "fake-semantic")
+    train_masks(client, pid, "fake-semantic")
     suggest(client, pid, ids[24], kind="region")
     queued = client.post(scope(pid, "accept-likely"), json={})
     client.app.state.scheduler.wait(queued.json()["id"], 60)
     done = client.get(f"/api/jobs/{queued.json()['id']}").json()
     assert (done["result"]["accepted"], done["result"]["images"]) == (1, 1)
-    label = client.get(f"/api/projects/{pid}{BASE}/labels/{ids[24]}").json()
+    label = client.get(f"/api/projects/{pid}{MASKS}/labels/{ids[24]}").json()
     assert len(label["objects"]) == 2 and {item["source"] for item in label["objects"]} == {"accepted_batch"}

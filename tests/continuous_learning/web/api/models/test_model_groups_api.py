@@ -1,6 +1,7 @@
 """Tests of model_groups_api."""
 
 from tests.conftest import answer_of
+from tests.continuous_learning.web.api.models.conftest import classification_project
 
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.summaries import ClassImport, ObjectImport
@@ -13,35 +14,6 @@ from continuous_learning.projects.image_records import Candidate
 
 TYPE = "/types/classification"
 BOXES = "/types/detection"
-FOLDERS = ("C:/photos/day", "C:/photos/night")
-
-
-def classification_project(client, tmp_path, colour_image):
-    """Two classes, ten images of each in two import folders, all kept to measure; night images are tagged."""
-    state = client.app.state
-    pid = client.post("/api/projects", json={"name": "P"}).json()["id"]
-    classes = [state.classes.add(pid, name).id for name in ("Red", "Blue")]
-    for batch, folder in enumerate(FOLDERS):
-        paths = [
-            colour_image(tmp_path / str(batch) / f"{kind}-{n}.png", kind, batch * 1000 + kind * 100 + n)
-            for kind in (0, 1)
-            for n in range(10)
-        ]
-        state.images.ingest(
-            pid,
-            [Candidate(path, f"{batch}-{path.name}", folder) for path in paths],
-            lambda *_: None,
-            lambda: False,
-        )
-    truth, night = {}, []
-    for image_id, found in state.images.load(pid).items():
-        batch, kind, _ = found.name.removesuffix(".png").split("-")
-        state.labels.import_references(pid, [ClassImport(image_id, classes[int(kind)])], "measure_some")
-        truth[image_id] = (classes[int(kind)], classes[1 - int(kind)], batch == "1")
-        if batch == "1":
-            night.append(image_id)
-    state.tags.add(pid, night, "Night")
-    return pid, truth
 
 
 def version(client, pid, answers, annotation_type="classification", card=None, scored=None):

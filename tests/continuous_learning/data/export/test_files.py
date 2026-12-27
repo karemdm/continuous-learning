@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 from PIL import Image
-from tests.continuous_learning.data.export.test_upright import turned_picture
+from tests.continuous_learning.data.export.conftest import turned_picture
 
 from continuous_learning.core.errors_data import (
     ExportFolderInsideWorkspace,

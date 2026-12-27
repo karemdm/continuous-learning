@@ -1,6 +1,6 @@
 """Tests of model_coverage_api."""
 
-from tests.continuous_learning.web.api.models.test_model_groups_api import classification_project
+from tests.continuous_learning.web.api.models.conftest import classification_project
 
 from continuous_learning.ml.versions.models import reserve_number, write_card
 from continuous_learning.ml.versions.versions import write_answers

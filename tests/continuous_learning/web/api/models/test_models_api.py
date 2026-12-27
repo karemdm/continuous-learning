@@ -3,7 +3,14 @@
 import threading
 
 from tests.conftest import answer_of, finetune_families, write_colour_image, write_fake_component
-from tests.continuous_learning.web.api.models.conftest import BOXES, SHAPES, boxes_project, project
+from tests.continuous_learning.web.api.models.conftest import (
+    BOXES,
+    SHAPES,
+    TRIANGLE,
+    boxes_project,
+    project,
+    train,
+)
 from tests.continuous_learning.web.conftest import wait_for_job
 
 from continuous_learning.labeling.boxes.boxes import BoxInput
@@ -19,12 +26,6 @@ from continuous_learning.projects.project_models import ANOMALY
 WAIT = 60
 
 TYPE = "/types/classification"
-
-
-def train(client, pid, **body):
-    response = client.post(f"/api/projects/{pid}{TYPE}/train", json={"device": "cpu", **body})
-    assert response.status_code == 202, response.json()
-    return wait_for_job(client, response.json()["id"])
 
 
 def two_versions(client, folder):
@@ -121,8 +122,6 @@ def test_detection_learns_suggests_and_is_reviewed_box_by_box(client, tmp_path, 
 
 
 MASKS = "/types/segmentation"
-
-TRIANGLE = ((0.1, 0.1), (0.5, 0.1), (0.3, 0.5))
 
 
 def masks_project(client, tmp_path, make_image):
