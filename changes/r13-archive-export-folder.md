@@ -1,0 +1,1 @@
+- `archive export` takes the folder as optional (the current folder by default) and refuses a `.zip` name with a clear message.

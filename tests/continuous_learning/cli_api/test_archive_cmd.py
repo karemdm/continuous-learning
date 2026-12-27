@@ -47,6 +47,22 @@ def test_each_action_asks_its_route(tmp_path):
     ]
 
 
+def test_the_folder_defaults_to_the_current_one(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    transport = FakeTransport()
+    start_archive(transport, build_parser().parse_args(["archive", "export", "--project", "p1", "--no-wait"]))
+    assert transport.calls[0][2]["folder"] == str(tmp_path.resolve())
+
+
+def test_a_zip_name_is_refused_as_the_folder(tmp_path, capsys):
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(["archive", "export", "--project", "p1", "x.zip"])
+    assert "is a file name" in capsys.readouterr().err
+    (tmp_path / "odd.zip").mkdir()
+    args = build_parser().parse_args(["archive", "export", "--project", "p1", str(tmp_path / "odd.zip")])
+    assert args.folder == tmp_path / "odd.zip"
+
+
 def test_the_text_names_the_file_or_the_new_project():
     done = {"id": "j1", "state": "done", "kind": "export_project", "result": {"file": "Demo.zip"}}
     assert archive_text(done).splitlines()[1] == "File: Demo.zip"
