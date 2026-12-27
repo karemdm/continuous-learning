@@ -112,17 +112,6 @@ async function scopeExists(projectId, type, scope, tasks) {
 }
 
 /**
- * Read the numbers of the whole project in the shape of the labels summary, counted like a task or a job: against
- * the images a person can label (those kept to measure are not work), so every screen says the same thing.
- * @param {string} base - the path of the annotation type of the project (`/api/projects/<id>/<type>`).
- * @returns {Promise<{total_images: number, labeled: number, unlabeled: number, per_class: Object<string, number>}>}
- *   the summary with `total_images` and `unlabeled` counted without the images kept to measure.
- */
-export async function readProjectSummary(base) {
-  return projectNumbers(await api(`${base}/labels/summary`, { quiet: true }));
-}
-
-/**
  * Count an answer of the labels summary like a task or a job: against the images a person can label.
  * @param {Object} summary - the answer of `GET .../labels/summary`.
  * @returns {Object} the answer with `total_images` and `unlabeled` counted without the images kept to measure.
@@ -155,8 +144,8 @@ export function noWorkKey(summary, scope = null) {
  * @param {{task: number, job: number|null}|null} scope - the task or the job, or null for the whole project.
  * @param {string[]} classIds - the classes the review counts (none: every class).
  * @param {boolean} includeHeld - count the images kept to measure in the review too.
- * @returns {Promise<{summary: Object, review: Object|null}>} the numbers, as `readProjectSummary` and
- *   `readScopeSummary` give them, and the answer the review reads; rejects when the numbers cannot be read.
+ * @returns {Promise<{summary: Object, review: Object|null}>} the numbers, counted against the images a person can
+ *   label, and the answer the review reads; rejects when the numbers cannot be read.
  */
 export async function readOpening(base, project, scope, classIds, includeHeld) {
   const answer = await api(`${base}/labels/summary?${summaryQuery(scope, classIds, includeHeld)}`, { quiet: true });
@@ -172,16 +161,6 @@ export async function readOpening(base, project, scope, classIds, includeHeld) {
  */
 export async function readScopeSummary(base, scope) {
   return scopeNumbers(await api(`${base}/labels/summary?${new URLSearchParams(scopeQuery(scope))}`, { quiet: true }));
-}
-
-/**
- * Read the numbers a Label screen works on: those of the job (or task) it is scoped to, else of the whole project.
- * @param {{base: string, scope: ({task: number, job: number|null}|null)}} s - the state of the screen.
- * @returns {Promise<{total_images: number, labeled: number, unlabeled: number, per_class: Object<string, number>}>}
- *   the summary.
- */
-export function readSummary(s) {
-  return s.scope ? readScopeSummary(s.base, s.scope) : readProjectSummary(s.base);
 }
 
 /**

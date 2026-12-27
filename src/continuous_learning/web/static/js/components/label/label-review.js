@@ -9,7 +9,7 @@ import { t } from "../../shell/i18n.js";
 import { showToast } from "../../shell/toast.js";
 import { batchDoneText, openBoxBatch, undoneText } from "../boxes/box-batch.js";
 import { readCheckCounts } from "./label-check.js";
-import { readSummary, syncJobFinish } from "./label-scope.js";
+import { readOpening, syncJobFinish } from "./label-scope.js";
 import { readLabelSummary, showSegment } from "../review/review-scope.js";
 import { scopeQuery } from "../scope-bar.js";
 import { SUMMARY_DELAY_MS } from "./label-config.js";
@@ -119,17 +119,20 @@ export function scheduleSummary(s) {
 }
 
 /**
- * Read the summary from the API and redraw the progress and the counts.
+ * Read the summary from the API (one request gives the numbers and the review) and redraw the progress and the
+ * counts.
  * @param {Object} s - the state of the editor.
  */
 export async function refreshSummary(s) {
+  window.clearTimeout(s.summaryTimer);  // a read already planned (the end of a write) would only repeat this one
   try {
-    s.summary = await readSummary(s);
+    s.goal?.refresh();  // asks for the same summary now, so both share one request
+    const opening = await readOpening(s.base, s.project, s.scope, s.classIds, false);
+    s.summary = opening.summary;
     s.progress.update(s.summary);
     syncJobFinish(s);  // "Mark job completed" once every image of the job is labeled
-    s.goal?.refresh();
     s.picker.setCounts(s.summary.per_class);
-    s.review = (await readReview(s)) ?? s.review;
+    s.review = opening.review.suggestions ?? s.review;
     s.reviewFilter.setCounts(s.review, s.loadedModel);
     if (s.endNote) {
       showEnd(s);  // after the review counts: a learning turns the images to label into suggestions to review

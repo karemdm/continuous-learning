@@ -1,0 +1,1 @@
+- Internal: the Label screens read the labels summary once per refresh, and an Undo no longer reads the counts twice.
