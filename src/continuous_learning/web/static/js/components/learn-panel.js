@@ -206,7 +206,7 @@ function paintButton(s, state, newest) {
   const missing = state && !toTrain ? missingText(state) : "";
   const why = later ? t("ui.learn.reason.later") : state && !toTrain && !state.can_learn ? missing || t("ui.learn.reason.few", { ready: state.classes_ready }) : choice;
   // below the Normal images of the suggestions, the button says that it learns without suggesting
-  button.title = [why || missing || helpText(s, newest), modelNote(s)].filter(Boolean).join(" ");
+  button.title = unknown ? "" : [why || missing || helpText(s, newest), modelNote(s)].filter(Boolean).join(" ");
   if (toTrain) {
     button.title = t(`${trainKey(s.type)}.help`);
   }

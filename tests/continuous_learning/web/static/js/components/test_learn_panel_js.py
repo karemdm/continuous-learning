@@ -513,10 +513,10 @@ def test_learn_button_says_loading_until_the_versions_are_read():
         const made = mod.createLearnPanel({ projectId: "p1", type: "classification", signal: new AbortController().signal });
         document.body.append(made.button, made.card);
         const button = made.button.querySelector(".learn-button");
-        const before = [label(button), button.disabled];
+        const before = [label(button), button.disabled, button.title];
         await settle();
-        return [before, label(button)];
+        return [before, label(button), button.title !== ""];
         """,
     )
-    assert shown[0] == ["Loading…", True]
-    assert shown[1] == "Learn again"
+    assert shown[0] == ["Loading…", True, ""]  # no help that could be wrong while the versions are read
+    assert shown[1:] == ["Learn again", True]
