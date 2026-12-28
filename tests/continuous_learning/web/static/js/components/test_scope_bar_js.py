@@ -39,6 +39,35 @@ def test_new_tasks_read_the_jobs_of_the_task_in_view_again():
 
 
 @needs_node
+def test_tasks_read_again_with_the_same_images_and_jobs_do_not_read_the_jobs_again():
+    shown = dom_run(
+        ("components", "scope-bar.js"),
+        """
+        const asked = [];
+        globalThis.fetch = async (url) => {
+          asked.push(String(url));
+          return { ok: true, status: 200, headers: new Headers(),
+            json: async () => ({ jobs: [{ n: 1, first: 1, last: 10 }, { n: 2, first: 11, last: 20 }] }) };
+        };
+        const bar = mod.createScopeBar({ projectId: "p", type: "classification", onChange: () => {} });
+        const tasks = () => [{ id: 1, name: "Task 1", images: 20, jobs: 2 },
+          { id: 2, name: "Task 2", images: 5, jobs: 1 }];
+        await bar.set({ task: 1, job: null });  // read before the tasks are known
+        bar.setTasks(tasks());
+        bar.setTasks(tasks());  // the same tasks again (the page reads them twice while it opens)
+        await tick();
+        const same = asked.length;
+        const moved = tasks();
+        moved[0].images = 19;  // an image left the task: the ranges changed
+        bar.setTasks(moved);
+        await tick();
+        return { same, after: asked.length };
+        """,
+    )
+    assert shown == {"same": 1, "after": 2}
+
+
+@needs_node
 def test_a_project_with_one_task_has_no_task_select_and_lists_its_jobs_at_once():
     shown = dom_run(
         ("components", "scope-bar.js"),
