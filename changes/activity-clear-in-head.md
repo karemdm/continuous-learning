@@ -1,0 +1,1 @@
+- Activity: "Clear finished jobs" moves to the top of the page; the filters and the project share one row.
