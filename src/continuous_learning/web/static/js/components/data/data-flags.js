@@ -190,9 +190,18 @@ export function toggleChip(s, chip) {
  * @param {{flagged: boolean, checked: boolean|null, issues?: boolean, notes?: boolean}} marks - the marks chosen.
  */
 export function setMarks(s, marks) {
+  putMarks(s, marks);
+  s.grid.setScope(gridScope(s, s.scope));
+}
+
+/**
+ * Put marks on the page state and its chips, without reading the list (a saved filter reads it once after).
+ * @param {Object} s - the state of the page.
+ * @param {{flagged?: boolean, checked?: boolean|null, issues?: boolean, notes?: boolean}} marks - the marks chosen.
+ */
+export function putMarks(s, marks) {
   s.marks = { flagged: Boolean(marks.flagged), checked: marks.checked ?? null, issues: Boolean(marks.issues), notes: Boolean(marks.notes) };
   paintChips(s);
-  s.grid.setScope(gridScope(s, s.scope));
 }
 
 /**

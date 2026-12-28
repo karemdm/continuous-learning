@@ -573,9 +573,9 @@ A labelled image shows a chip with the class swatch and name. A grid is a multi-
   under a name and return to them in one click." Its panel starts with what a saved filter keeps, then lists the
   saved filters of the project, each with **Rename** and **Delete** (an Undo toast for eight seconds), and **Save
   these filters** (a name of up to 60 characters, unique in any case; disabled while the list shows every image).
-  With none yet the panel says "No saved filters yet. Pick a state, class, tags or search, then Save these filters."
-  A saved filter keeps the segment, the level, the held-back toggle, the classes, the tags (and Any or All) and the
-  file name search; the task, the ids of a link and the reference toggle stay as they are. Choosing one applies it
+  With none yet the panel says "No saved filters yet. Pick a state, class, tags, search or flag, then Save these filters."
+  A saved filter keeps the segment, the level, the held-back toggle, the classes, the tags (and Any or All), the
+  file name search and the marks (Flagged, Open notes, Checked or Not checked, geometry issues); the task, the ids of a link and the reference toggle stay as they are. Choosing one applies it
   at once; the chip then reads "Saved filter: Night" and the address carries `?view=v001`, so a reload or a link
   opens it again. Any change of filter leaves it (the chip reads **Saved filters** again). A saved filter never
   changes what the model learns or measures. On a phone the Tags and Saved filters panels open under the filter

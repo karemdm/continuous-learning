@@ -23,8 +23,21 @@ Kind = Literal["all", "unlabeled", "labeled", "class", "reference", "level", "to
 Level = Literal["likely", "uncertain", "dont_know", "check"]
 
 
+class ViewMarks(Strict):
+    """The marks a view filters by.
+
+    Only the flagged images, the checked (true) or not checked (false) ones, and only the images with a
+    geometry issue or an open note.
+    """
+
+    flagged: bool = False
+    checked: bool | None = None
+    issues: bool = False
+    notes: bool = False
+
+
 class ViewFilter(Strict):
-    """What a view filters the list of images by, as the Data page keeps it."""
+    """What a view filters the list of images by, as the Data page keeps it (no marks in an older view)."""
 
     kind: Kind = "all"
     class_ids: list[str] = Field(default_factory=list, max_length=CLASSES_MAX)
@@ -33,6 +46,7 @@ class ViewFilter(Strict):
     tags: list[str] = Field(default_factory=list, max_length=TAGS_MAX)
     tag_mode: Literal["any", "all"] = "any"
     search: str = Field(default="", max_length=TEXT_MAX)
+    marks: ViewMarks = Field(default_factory=ViewMarks)
 
 
 class ViewOut(BaseModel):

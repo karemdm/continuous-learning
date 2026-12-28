@@ -1,9 +1,10 @@
 """Views: filters of the Data page saved with a name, to come back to them ("Night, to review").
 
 A view keeps what the list of images is filtered by (the state or review segment, the classes, the level,
-the tags and the file name search) as the page gives it; the server checks its shape (``web/api/images``) but
-never reads it to filter. Names are per project, free text up to ``NAME_MAX`` characters and unique without
-regard to case. Views are stored in ``<project>/views.json``::
+the tags, the file name search and the marks: flagged, checked, geometry issues, open notes) as the page gives
+it; the server checks its shape (``web/api/images``) but never reads it to filter. Names are per project, free
+text up to ``NAME_MAX`` characters and unique without regard to case. Views are stored in
+``<project>/views.json``::
 
     {"format_version": 1, "next": 3, "views": [{"id": "v001", "name": "<name>", "filter": {...}}, ...]}
 
