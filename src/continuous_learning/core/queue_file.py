@@ -68,7 +68,8 @@ def read_queue(path: Path) -> tuple[dict[str, Entry], bool]:
 def _recover(job: Job, resume: Resume | None, finished: str) -> bool:
     """Send a job that was queued or running back to the queue, or mark it interrupted.
 
-    A running job a person asked to cancel ends ``cancelled``: it never runs again.
+    A running job a person asked to cancel ends ``cancelled``: it does not run again by itself (a person may
+    resume it when it has a ``Resume``).
 
     Args:
         job: the job read from the file (changed in place).
@@ -81,7 +82,7 @@ def _recover(job: Job, resume: Resume | None, finished: str) -> bool:
     if job.state not in ACTIVE_STATES:
         return False
     if job.cancel_requested:
-        job.state, job.finished = CANCELLED, finished
+        job.state, job.finished, job.resumable = CANCELLED, finished, resume is not None
         return True
     if goes_back(job.state == QUEUED, job.crashes, resume):
         if job.state == RUNNING:  # its progress is told again by the next attempt
@@ -92,6 +93,7 @@ def _recover(job: Job, resume: Resume | None, finished: str) -> bool:
         job.state, job.started = QUEUED, None
     else:
         job.state, job.finished, job.error_code, job.error_params = FAILED, finished, INTERRUPTED, {}
+        job.resumable = resume is not None  # a person may still resume it (``Scheduler.resume``)
     return True
 
 

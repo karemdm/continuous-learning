@@ -13,6 +13,7 @@ from continuous_learning.cli_api.jobs_cmd import (
     job_text,
     list_jobs,
     list_text,
+    resume_job,
     wait_job,
 )
 from continuous_learning.cli_api.runner import local_time
@@ -102,6 +103,15 @@ def test_cancel_asks_the_api_and_a_running_job_says_it_stops_later():
     assert "canceled" in cancel_text({"job": job("j0007", "cancelled")})
 
 
+def test_resume_asks_the_api_then_follows_the_job_unless_told_not_to(capsys):
+    transport = FakeTransport([job("j0007", "queued"), job("j0007", "done")])
+    assert resume_job(transport, build_parser().parse_args(["jobs", "resume", "j0007"]))["state"] == "done"
+    assert transport.calls == [("POST", "/api/jobs/j0007/resume"), ("GET", "/api/jobs/j0007")]
+    transport = FakeTransport([job("j0007", "queued")])
+    args = build_parser().parse_args(["jobs", "resume", "j0007", "--no-wait"])
+    assert resume_job(transport, args)["state"] == "queued" and len(transport.calls) == 1
+
+
 def test_wait_follows_the_job_until_it_ends(capsys):
     args = build_parser().parse_args(["jobs", "wait", "j0007"])
     transport = FakeTransport([job("j0007", "done")])
@@ -127,6 +137,7 @@ def test_clear_takes_the_finished_jobs_of_a_project_or_of_all():
     [
         (["jobs", "list"], list_jobs, list_text),
         (["jobs", "cancel", "j0007"], cancel_job, cancel_text),
+        (["jobs", "resume", "j0007"], resume_job, job_text),
         (["jobs", "wait", "j0007"], wait_job, job_text),
         (["jobs", "clear"], clear_jobs, clear_text),
     ],

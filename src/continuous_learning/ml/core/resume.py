@@ -7,12 +7,15 @@ output file is already there (each file is written whole or not at all), a train
 version it had reserved (``reserve_number`` with its job), and its run log keeps its ``seq``.
 
 - ``drop_run`` is what a job calls instead of removing its run folder when it stops early: the folder stays
-  when the app is closing and the job goes back to the queue.
+  when the job can be made again (the app is closing and it goes back to the queue, or a person cancelled it
+  and may resume it, ``Scheduler.resume``).
 - ``drop_finished_run`` is told by the scheduler after every job that ended (done, failed or cancelled): its
-  run folder goes, whatever stopped it (a failed worker leaves the end of its log in the error of the job).
+  run folder goes, unless the job is ``resumable`` (a failed worker leaves the end of its log in the error of
+  the job). ``drop_forgotten_run`` is told when a job leaves the history: the folder of a resumable job goes
+  then.
 - ``clean_interrupted`` runs at start, before any job: every folder of ``runs/`` that no job going back to the
-  queue owns, and the unfinished versions of the jobs that do not go back to the queue, are removed. A version
-  with a card is never removed.
+  queue or still resumable owns, and the unfinished versions of the other jobs, are removed. A version with a
+  card is never removed.
 - ``settle_all_runs`` runs at start too, so that the Runs screen only reads: every version gets its run and a
   run left ``running`` by a job that will not resume is marked interrupted. ``close_ended_run`` is told after
   every job that ended and ends its run if the job stopped before it could write the end.
@@ -33,24 +36,36 @@ from continuous_learning.projects.projects import Projects
 
 
 def drop_run(folder: Path, context: JobContext) -> None:
-    """Remove the run folder of a job that stopped early, unless it goes on at the next start.
+    """Remove the run folder of a job that stopped early, unless it can go on from there later.
 
     Args:
         folder: the run folder.
         context: the job context.
     """
-    if not context.resumes_later():
+    if not context.keeps_files():
         shutil.rmtree(folder, ignore_errors=True)
 
 
 def drop_finished_run(root: Path, job: Job) -> None:
     """Remove the run folder of a job that ended (a finish listener of the scheduler).
 
-    A job that goes back to the queue when the app closes is not over and is never told, so its folder stays.
+    A job that goes back to the queue when the app closes is not over and is never told, so its folder stays;
+    so does the folder of a job a person may resume (``resumable``).
 
     Args:
         root: the workspace.
         job: the job that ended.
+    """
+    if not job.resumable:
+        drop_forgotten_run(root, job)
+
+
+def drop_forgotten_run(root: Path, job: Job) -> None:
+    """Remove the run folder of a job that left the history (a listener of ``Scheduler.forgotten``).
+
+    Args:
+        root: the workspace.
+        job: the job.
     """
     shutil.rmtree(run_dir(root, job.id), ignore_errors=True)
 
@@ -65,12 +80,13 @@ def clean_interrupted(root: Path, projects: Projects, jobs: Sequence[Job]) -> li
     Args:
         root: the workspace.
         projects: the projects.
-        jobs: every job of the queue, as the scheduler read it.
+        jobs: every job of the queue, as the scheduler read it (those waiting and those still resumable keep
+            their folders).
 
     Returns:
         What was removed: ``runs/<name>`` and ``<project>/models/m<N>``, for the log.
     """
-    waiting = {job.id for job in jobs if job.state in ACTIVE_STATES}
+    waiting = {job.id for job in jobs if job.state in ACTIVE_STATES or job.resumable}
     removed: list[str] = []
     runs = root / RUNS_DIR
     for folder in sorted(runs.iterdir()) if runs.is_dir() else []:

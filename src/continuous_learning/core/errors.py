@@ -456,6 +456,8 @@ ERROR_CODES: frozenset[str] = frozenset(
         "job_not_found",
         "job_finished",
         "job_active",
+        "job_not_resumable",
+        "job_twin_active",
         "task_not_found",
         "task_job_not_found",
         "task_name_empty",

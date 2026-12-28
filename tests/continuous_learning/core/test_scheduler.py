@@ -9,7 +9,13 @@ import pytest
 
 from continuous_learning.core import queue_file as queue_file_module
 from continuous_learning.core import scheduler as scheduler_module
-from continuous_learning.core.errors_jobs import JobActive, JobFinished, JobNotFound
+from continuous_learning.core.errors_jobs import (
+    JobActive,
+    JobFinished,
+    JobNotFound,
+    JobNotResumable,
+    JobTwinActive,
+)
 from continuous_learning.core.errors_projects import DiskFull
 from continuous_learning.core.restart import MAX_RESUMES, Resume
 from continuous_learning.core.scheduler import Scheduler
@@ -834,6 +840,57 @@ def test_a_cancel_asked_by_a_person_stays_a_cancel_when_the_app_closes(workspace
     assert seen == [False] and scheduler.get(job.id).state == "cancelled"
 
 
+def test_a_cancelled_job_that_can_be_made_again_resumes_with_its_id_when_a_person_asks(workspace):
+    holder, calls, started, seen = {}, [], threading.Event(), []
+    scheduler = Scheduler(workspace)
+    holder["scheduler"] = scheduler
+    scheduler.remakes.add("demo", partial(queue_again, holder, calls))
+    scheduler.start()
+    try:
+        resume = Resume("demo", {"value": 4})
+        job = scheduler.submit("demo", partial(remember_resume, started, seen), "p0001", resume=resume)
+        assert started.wait(WAIT)
+        scheduler.cancel(job.id)
+        cancelled = scheduler.wait(job.id, WAIT)
+        assert (cancelled.state, cancelled.resumable) == ("cancelled", True)
+        assert queue_file(workspace)["jobs"][0]["resume"] == resume.to_json()  # kept for the person
+        twin = scheduler.submit("demo", partial(hold, threading.Event(), threading.Event()), "p0001")
+        with pytest.raises(JobTwinActive):  # the same work already waits or runs
+            scheduler.resume(job.id)
+        scheduler.cancel(twin.id)
+        scheduler.wait(twin.id, WAIT)
+        assert scheduler.resume(job.id).state == "queued"
+        done = scheduler.wait(job.id, WAIT)
+        assert (done.state, done.result, done.resumed, done.resumable) == ("done", {"value": 4}, 1, False)
+        assert calls == [4] and seen == [False]
+        with pytest.raises(JobNotResumable):  # it ended well: nothing to go on from
+            scheduler.resume(job.id)
+    finally:
+        scheduler.shutdown()
+
+
+def test_a_job_that_cannot_be_made_again_or_still_runs_is_not_resumed(queue):
+    started, gate = threading.Event(), threading.Event()
+    with queue.hold():
+        cancelled = queue.cancel(queue.submit("demo", quick).id)
+    running = queue.submit("demo", partial(hold, started, gate))
+    assert started.wait(WAIT)
+    assert not cancelled.resumable
+    with pytest.raises(JobNotResumable):
+        queue.resume(cancelled.id)
+    with pytest.raises(JobActive):
+        queue.resume(running.id)
+    gate.set()
+
+
+def test_an_interrupted_job_that_can_be_made_again_stays_resumable(workspace):
+    resume = {"name": "demo", "args": {}}
+    stored = stored_job(1, "running", resumed=1, crashes=1, resume=resume)
+    job = restarted(workspace, stored).get("j0001")  # no second restart by itself, but a person may resume it
+    assert (job.state, job.error_code, job.resumable) == ("failed", "interrupted", True)
+    assert queue_file(workspace)["jobs"][0]["resume"] == resume
+
+
 def test_a_job_being_made_again_is_never_its_own_twin(workspace):
     holder, found = {}, []
 
@@ -868,6 +925,8 @@ def test_a_finish_listener_hears_every_job_after_it_ended(queue):
 
 
 def test_a_forgotten_job_leaves_queue_json_and_an_active_one_cannot_be_forgotten(workspace, queue):
+    gone = []
+    queue.forgotten.add(lambda job: gone.append(job.id))
     done = queue.submit("demo", lambda context: {}, "p0001")
     queue.wait(done.id, WAIT)
     started, gate = threading.Event(), threading.Event()
@@ -884,7 +943,7 @@ def test_a_forgotten_job_leaves_queue_json_and_an_active_one_cannot_be_forgotten
     queue.wait(running.id, WAIT)
     assert queue.forget_finished("p0001") == ()
     assert queue.forget_finished() == (running.id,)
-    assert queue_file(workspace)["jobs"] == []
+    assert queue_file(workspace)["jobs"] == [] and gone == [done.id, running.id]
 
 
 def test_a_job_a_person_waits_for_runs_before_the_queued_batch_jobs(queue):

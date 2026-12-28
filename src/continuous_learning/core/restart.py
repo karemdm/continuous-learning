@@ -21,6 +21,9 @@ folder ``runs/<job id>``.
   was resumed) but not in ``crashes``, so it does not use up the crash restart.
 - ``earlier_seconds`` adds up the time the attempts before the last one ran, so a run's duration is not only
   the last attempt.
+- A job that can be made again and that a person cancelled, or that ended ``interrupted``, stays
+  ``resumable``: it keeps its ``resume`` and its run folder, and ``Scheduler.resume`` puts it back in the
+  queue with the same id when a person asks, so it goes on from the phase and the item it had reached.
 """
 
 import logging
@@ -79,16 +82,17 @@ class Resume:
 
 
 def stored(job: JsonObject, resume: Resume | None) -> JsonObject:
-    """Give a job as ``queue.json`` keeps it: with its ``resume`` until it is finished.
+    """Give a job as ``queue.json`` keeps it: with its ``resume`` until it is over for good.
 
     Args:
         job: the job (``Job.to_json``).
         resume: how to make it again, or None.
 
     Returns:
-        The job and its ``resume`` (None once the job has its ``finished`` time).
+        The job and its ``resume`` (None once the job has its ``finished`` time, unless it can still be
+        resumed: ``resumable``).
     """
-    kept = resume is not None and not job.get("finished")
+    kept = resume is not None and (not job.get("finished") or job.get("resumable") is True)
     return {**job, "resume": resume.to_json() if kept and resume is not None else None}
 
 
@@ -154,6 +158,18 @@ class Remakes:
         self._lock = lock
         self._functions: dict[str, Remake] = {}
         self._making: dict[int, str] = {}  # thread id -> the id of the job its call fills
+
+    def knows(self, resume: Resume | None) -> bool:
+        """Tell whether a ``Resume`` names a registered function.
+
+        Args:
+            resume: how to make a job again, or None.
+
+        Returns:
+            True when the job can be made again in this app.
+        """
+        with self._lock:
+            return resume is not None and resume.name in self._functions
 
     def add(self, name: str, remake: Remake) -> None:
         """Register a function.

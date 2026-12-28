@@ -120,9 +120,10 @@ beats and shows a count while the queue has running or waiting work and lists th
 names no step, or one the app has no word for, shows only what it does. It reads the queue every few seconds while the
 page is visible. A job that runs or waits has its progress bar, the time left and **Cancel** on the Activity page too, and
 the chip that lists them is named "Running and waiting" like the panel. Under them the panel lists the last 3 jobs that
-ended, cancelled ones included. A job the app sent back to the queue on a restart says so while it waits or runs ("The
-app was restarted, so this job started again", or "Resumed after the app was restarted: 24 of 72 were already done"
-when it kept the images it had done); once it ended, its row says how it ended.
+ended, cancelled ones included. A cancelled or interrupted job that kept what it had done shows **Resume**, which puts it
+back in the queue to go on from where it stopped. A job that went on after a restart or a resume says so while it waits
+or runs ("This process stopped before the end and started again", or "Resumed where it stopped: 24 of 72
+were already done" when it kept the images it had done); once it ended, its row says how it ended.
 
 **Phones** (under 768 px): a **bottom bar** with Overview, Data, Label, Models and **More** (Evaluate, Settings, Projects
 and App settings); outside a project it shows Projects and App settings. Targets are 44 px and the page has no

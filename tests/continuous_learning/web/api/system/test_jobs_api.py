@@ -11,6 +11,7 @@ from tests.continuous_learning.web.page_helpers import needs_node
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_projects import DiskFull
 from continuous_learning.core.job import Job
+from continuous_learning.core.restart import Resume
 from continuous_learning.ml.core.protocol import STOP_FILE
 from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.web.api.system.jobs_api import JobOut, ProgressOut, job_out
@@ -83,6 +84,7 @@ def test_a_job_has_the_shape_the_interface_polls(client, scheduler):
         "resumed": 0,
         "cancel_requested": False,
         "earlier_seconds": 0,
+        "resumable": False,
         "ahead": 0,
     }
     assert body["created"] and body["started"]
@@ -193,6 +195,19 @@ def test_cancel_a_finished_job_is_409(client, scheduler):
     assert response.json()["params"] == {"job": job.id, "state": "done"}
 
 
+def test_resume_puts_a_cancelled_job_back_with_its_id_and_refuses_one_that_cannot(client, scheduler):
+    scheduler.remakes.add("demo", lambda: scheduler.submit("demo", lambda context: {"again": True}))
+    with scheduler.hold():
+        kept = scheduler.cancel(scheduler.submit("demo", fail, resume=Resume("demo", {})).id)
+        plain = scheduler.cancel(scheduler.submit("demo", fail).id)
+    assert client.get(f"/api/jobs/{kept.id}").json()["resumable"] is True
+    response = client.post(f"/api/jobs/{kept.id}/resume")
+    assert response.status_code == 200 and response.json()["state"] == "queued"
+    assert poll(client, kept.id, "done")["resumed"] == 1
+    refused = client.post(f"/api/jobs/{plain.id}/resume")
+    assert (refused.status_code, refused.json()["code"]) == (409, "job_not_resumable")
+
+
 def test_keep_best_asks_a_running_fine_tuning_of_classes_to_stop_and_keep_its_best_epoch(client, scheduler):
     started = threading.Event()
     job = scheduler.submit("ml_train", partial(spin, started), "p0001", {"type": "classification"})
@@ -262,6 +277,7 @@ def test_openapi_lists_the_job_routes(client):
         "/api/jobs",
         "/api/jobs/{job_id}",
         "/api/jobs/{job_id}/cancel",
+        "/api/jobs/{job_id}/resume",
         "/api/jobs/{job_id}/keep-best",
     } <= set(paths)
 

@@ -142,6 +142,15 @@ class JobContext:
         """
         return self._entry.app_stop and self._entry.resume is not None
 
+    def keeps_files(self) -> bool:
+        """Tell whether a job that stops now keeps its run folder, so it goes on from there when it resumes.
+
+        Returns:
+            True when the job can be made again and was asked to stop, by the app closing or by a person
+            (a cancelled job stays ``resumable``).
+        """
+        return self._entry.cancel_requested and self._entry.resume is not None
+
 
 # What a job runs: it gets the context and returns the result stored in the job.
 Run = Callable[[JobContext], JsonObject]
@@ -207,7 +216,8 @@ def record_end(entry: Entry, result: JsonObject | None, code: str | None, params
     """Record how a job ended: ``failed`` with an error code, ``cancelled`` if it saw a cancel, else ``done``.
 
     A job that stopped because the app was closing (and cannot go back to the queue) ends ``failed`` with the
-    code ``interrupted``, as after a crash: it was not canceled by a person and it did not finish.
+    code ``interrupted``, as after a crash: it was not canceled by a person and it did not finish. A cancelled
+    or interrupted job that can be made again stays ``resumable``.
 
     Args:
         entry: the job (its record is changed in place).
@@ -224,6 +234,7 @@ def record_end(entry: Entry, result: JsonObject | None, code: str | None, params
         job.state, job.error_code, job.error_params = FAILED, INTERRUPTED, {}
     else:
         job.state = CANCELLED if entry.cancel_seen else DONE
+    job.resumable = entry.resume is not None and (job.state == CANCELLED or job.error_code == INTERRUPTED)
     if job.state == DONE:  # a job that ended well is in no step; a failed one keeps its step
         job.phase = None
         finish_progress(entry)
