@@ -101,11 +101,15 @@ def test_the_header_of_the_measure_of_several_classes_per_image_names_its_plain_
         MODULE,
         SETUP
         + """
-        const head = async (extra) => [...(await versions("classification", 2, extra)).querySelectorAll("thead th")].map((cell) => cell.textContent).find((text) => text.includes("col_reference"));
+        const head = async (extra) => [...(await versions("classification", 2, extra)).querySelectorAll("thead th")].map((cell) => [cell.textContent, cell.getAttribute("title")]).find(([text]) => text.includes("col_reference"));
         return [await head({}), await head({ measure: { status: "measured", multi_label: true, micro_f1: 0.9, n: 9 } })];
         """,
     )
-    assert heads == ["ui.models.versions.col_reference", "ui.models.versions.col_reference_multi"]
+    # the macro-F1 head explains its metric; the plain micro-F1 one does not take that help
+    assert heads == [
+        ["ui.models.versions.col_reference", "ui.models.macro_help"],
+        ["ui.models.versions.col_reference_multi", None],
+    ]
 
 
 @needs_node

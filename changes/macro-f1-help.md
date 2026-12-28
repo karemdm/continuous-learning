@@ -1,0 +1,1 @@
+- Models > Versions: the Macro-F1 column head shows its explanation again, and the Macro-F1 glosses and chart titles start with a capital in both languages.
