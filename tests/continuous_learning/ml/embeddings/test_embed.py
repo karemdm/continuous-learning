@@ -23,6 +23,7 @@ from continuous_learning.ml.core.protocol import Message
 from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.curation.findings import read_findings
+from continuous_learning.ml.curation.map_store import INSTANT, read_map
 from continuous_learning.ml.embeddings.embed import (
     SegmentSink,
     build_spec,
@@ -83,6 +84,16 @@ def test_the_job_embeds_only_what_is_missing_and_groups_the_project(stack, tmp_p
     assert (again["missing"], again["embedded"]) == (2, 2)
     nothing = embed(stack).result
     assert (nothing["missing"], nothing["embedded"]) == (0, 0) and nothing["groups"]["images"] == 7
+
+
+def test_the_job_stores_the_instant_layout_of_the_map_so_a_request_does_not_cluster(
+    stack, tmp_path, make_image
+):
+    scheduler, images, components, devices, project = stack
+    add_images(images, project, tmp_path / "src", make_image, 20)
+    result = embed(stack).result
+    stored = read_map(images.projects.path_of(project), result["extractor_fp"], INSTANT)
+    assert stored is not None and len(stored.ids) == 20 and stored.method == "pca"
 
 
 def test_two_embeddings_asked_at_once_queue_one_job_and_another_threshold_queues_another(

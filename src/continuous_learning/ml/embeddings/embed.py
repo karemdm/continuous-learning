@@ -55,6 +55,7 @@ from continuous_learning.ml.core.protocol import PROTOCOL_VERSION, SEGMENT, Mess
 from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.core.runner import Limits, run_worker
 from continuous_learning.ml.curation.findings import write_findings
+from continuous_learning.ml.curation.map_report import warm_instant
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.envs.devices import CPU, DeviceProbe, device_kind, resolve_device
 
@@ -272,7 +273,8 @@ def run_embed(
     Returns:
         ``{component, variant, extractor_fp, device, images, missing, embedded, skipped, cancelled, seconds,
         images_per_second, groups}`` and ``next_job`` when ``after`` queued one; ``groups`` is the summary of
-        the groups of the project (None when a component that does not group found none).
+        the groups of the project (None when a component that does not group found none). When it was not
+        cancelled, the instant layout of the map is stored too.
     """
     root = images.projects.workspace.root
     store = EmbeddingStore(root, extractor.fingerprint)
@@ -324,6 +326,8 @@ def run_embed(
     else:  # the threshold does not fit these embeddings: the groups of the project stay as they are
         kept = load_groups(images.projects.path_of(project_id))
         result["groups"] = None if kept is None else kept.summary()
+    if not result["cancelled"]:
+        warm_instant(images, project_id)  # the first read of the map finds its layout and clusters made
     if after is not None and not result["cancelled"]:
         result["next_job"] = after(result)
     return result
