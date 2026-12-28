@@ -1,0 +1,1 @@
+- Label: messages over the side panel stay above the "Go to the next image" checkbox and "None of these" instead of covering them.
