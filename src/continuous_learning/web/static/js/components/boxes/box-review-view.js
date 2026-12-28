@@ -7,7 +7,7 @@ import { el } from "../../shell/dom.js";
 import { boxPixels, formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { DENSE_FROM } from "../label/label-config.js";
-import { COARSE } from "./box-editor-state.js";
+import { CHIP_ROOM, COARSE } from "./box-editor-state.js";
 import { handlesFor, place } from "./box-geometry.js";
 import { drawOrder } from "./box-pick.js";
 import { fitChips } from "../chip-fit.js";
@@ -41,8 +41,8 @@ export function describe(s, item) {
  * @returns {HTMLElement} the box with its outline, tag and (when selected) handles (only the corners on a small box).
  */
 function node(s, item, rect) {
-  const box = suggestionNode(s, item);
   const bbox = boxOf(s, item);
+  const box = suggestionNode(s, item, "", bbox[1] * rect.height < CHIP_ROOM);
   place(box, bbox);
   if (item.id === s.selectedId && !item.pending) {
     const screenW = bbox[2] * rect.width;
