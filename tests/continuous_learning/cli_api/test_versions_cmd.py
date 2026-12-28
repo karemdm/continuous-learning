@@ -36,6 +36,22 @@ def test_no_wait_without_current_is_refused_with_the_exit_code_of_a_wrong_option
     assert "--no-wait needs --current" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize(
+    "command",
+    [
+        ["versions", "--current"],
+        ["measure", "--model"],
+        ["export", "out", "--model"],
+    ],
+)
+def test_a_version_number_below_1_is_refused_by_the_parser(capsys, command):
+    for bad in ("0", "-1", "x"):
+        with pytest.raises(SystemExit) as stopped:
+            build_parser().parse_args([command[0], "--project", "p1", *command[1:], bad])
+        assert stopped.value.code == 2
+        assert "a whole number of 1 or more" in capsys.readouterr().err
+
+
 def test_the_versions_of_a_type_are_asked_to_the_api():
     args = build_parser().parse_args(["versions", "--project", "p1", "--type", "detection"])
     transport = FakeTransport()

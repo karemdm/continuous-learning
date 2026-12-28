@@ -73,7 +73,9 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         description="Measure a version again, in a detection or segmentation project. No label, suggestion or"
         " current version changes.",
     )
-    measure.add_argument("--model", type=int, required=True, metavar="N", help="the version number")
+    measure.add_argument(
+        "--model", type=positive_number, required=True, metavar="N", help="the version number"
+    )
     measure.add_argument(
         "--type",
         default=None,
