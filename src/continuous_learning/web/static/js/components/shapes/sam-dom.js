@@ -35,8 +35,7 @@ export function buildSamDom(s) {
   s.pillRuns = el("button", { type: "button", class: "btn btn-ghost btn-sm sam-pill-runs", hidden: true });
   s.pill = el("div", { class: "sam-pill", role: "status", hidden: true }, el("span", { class: "sam-spin", "aria-hidden": "true" }, icon("spinner")), s.pillText, s.pillRuns, s.pillCancel);
   s.popoverList = el("div", { class: "sam-candidate-list", role: "radiogroup" });
-  s.popoverHint = el("span", { class: "sam-candidate-hint" });
-  s.popover = el("div", { class: "sam-candidates", hidden: true }, s.popoverList, s.popoverHint);
+  s.popover = el("div", { class: "sam-candidates", hidden: true }, s.popoverList);
   (s.host.frame ?? s.surface).append(s.pill, s.popover);
   for (const floating of [s.pill, s.popover]) {
     // a press stays on its button: the canvas would grab the pointer to pan, and the click would be lost

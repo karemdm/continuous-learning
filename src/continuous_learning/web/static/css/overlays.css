@@ -564,11 +564,9 @@
 .sam-candidate[aria-checked="true"] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); font-weight: var(--weight-strong); }
 .sam-thumb { inline-size: var(--candidate-thumb); block-size: var(--candidate-thumb); border-radius: 2px; background: var(--surface-2); }
 .sam-best { font-size: var(--text-xs, 0.75rem); color: var(--text-2); }
-.sam-candidate-hint { color: var(--text-2); font-size: var(--text-sm); }
 @media (max-width: 767px) {
   /* a phone: a strip of three thumbnails above the bar, not a popover by the point */
   .sam-candidates { inset-inline: var(--space-2) !important; inset-block: auto var(--space-2) !important; justify-items: center; }
-  .sam-candidate-hint { display: none; }
   .sam-pill { inset-block-end: auto; inset-block-start: var(--space-2); }
 }
 .sam-spin { display: grid; }

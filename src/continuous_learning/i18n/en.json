@@ -4276,7 +4276,6 @@
   "ui.sam.marker.negative": "Point {index} of {total}, removes. Click to remove",
   "ui.sam.marker.remove": "Click to remove this point",
   "ui.sam.candidates": "Candidate masks",
-  "ui.sam.candidates_hint": "Keys “,” and “.” switch between three sizes around your points",
   "ui.sam.candidate.part": "Small",
   "ui.sam.candidate.piece": "Medium",
   "ui.sam.candidate.whole": "Large",
