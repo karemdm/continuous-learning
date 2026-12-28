@@ -101,7 +101,10 @@ function endedTitle(job) {
   if (cancelled) {
     return t(exported ? "ui.archive.card.export_cancelled" : "ui.archive.card.import_cancelled");
   }
-  return exported ? t("ui.archive.card.exported", { file: job.result.file }) : t("ui.archive.card.imported", { name: job.result.name });
+  if (exported) {
+    return t("ui.archive.card.exported", { file: job.result.file });
+  }
+  return t(job.result.renamed ? "ui.archive.card.imported_renamed" : "ui.archive.card.imported", { name: job.result.name });
 }
 
 /**

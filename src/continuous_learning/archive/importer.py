@@ -51,7 +51,7 @@ from continuous_learning.projects.image_records import (
     UPLOAD_FOLDER,
     ImageRecord,
 )
-from continuous_learning.projects.project_models import NAME_MAX, PROJECT_FILE, name_key
+from continuous_learning.projects.project_models import NAME_MAX, PROJECT_FILE, is_hidden, name_key
 from continuous_learning.projects.projects import Projects
 
 BUSY_REASON = "import_project"
@@ -71,24 +71,27 @@ class ImportReport:
         name: its name.
         restored: the counts of what was written (images: the originals the store now holds).
         skipped: what was not restored, by reason.
+        renamed: the name is not the one in the archive (it was taken, or had an invisible character).
     """
 
     project: str
     name: str
     restored: dict[str, int] = field(default_factory=dict)
     skipped: dict[str, int] = field(default_factory=dict)
+    renamed: bool = False
 
     def to_json(self) -> JsonObject:
         """Give the report as a job stores it.
 
         Returns:
-            ``{"project", "name", "restored", "skipped"}``.
+            ``{"project", "name", "restored", "skipped", "renamed"}``.
         """
         return {
             "project": self.project,
             "name": self.name,
             "restored": self.restored,
             "skipped": self.skipped,
+            "renamed": self.renamed,
         }
 
 
@@ -130,6 +133,9 @@ def copy_member(archive: zipfile.ZipFile, name: str, path: Path) -> None:
 def free_name(projects: Projects, wanted: str) -> str:
     """Choose a project name nobody uses: the name of the archive, else ``<name> (2)``, ``(3)``, ...
 
+    A control, text-direction or other invisible character is left out of the name, and a name left empty
+    or with only dots is ``Project``.
+
     Args:
         projects: the projects of the workspace.
         wanted: the name in the archive.
@@ -139,7 +145,10 @@ def free_name(projects: Projects, wanted: str) -> str:
         Unicode composition), at most ``NAME_MAX`` characters.
     """
     taken = {name_key(project.name) for project in projects.scan().projects}
-    base = wanted.strip()[:NAME_MAX] or "Project"
+    shown = "".join(char for char in wanted if not is_hidden(char)).strip()
+    base = shown[:NAME_MAX].rstrip()
+    if not base.strip("."):
+        base = "Project"
     name, number = base, 1
     while name_key(name) in taken:
         number += 1
@@ -464,7 +473,9 @@ def report_of(job: ArchiveImport, project_id: str, name: str) -> ImportReport:
     skipped = {key: int(value) for key, value in (job.manifest.data.get("skipped") or {}).items()}
     skipped["images_missing"] = missing
     skipped["weights_missing"] = missing_weights(project_dir)
-    return ImportReport(project_id, name, restored, {key: value for key, value in skipped.items() if value})
+    renamed = name != str(job.manifest.project.get("name") or "")
+    kept = {key: value for key, value in skipped.items() if value}
+    return ImportReport(project_id, name, restored, kept, renamed)
 
 
 def import_archive(
