@@ -239,8 +239,9 @@ class ImageIndex:
 
         Args:
             name: the name as the annotation file gives it (``a.jpg`` or ``sub/a.jpg``; ``\`` counts as
-                ``/``). An absolute path, one on a drive (``D:a.jpg``, which Windows reads from the current
-                folder of that drive) or one with ``..`` is only matched by its file name.
+                ``/``). An absolute path, one with ``..`` or one with a ``:`` in any part (a drive, as in
+                ``D:a.jpg`` or ``sub/D:a.jpg``, which Windows reads from the current folder of that drive,
+                or a stream) is only matched by its file name.
 
         Returns:
             The file, or None when none (or more than one, by file name alone) matches.
@@ -248,8 +249,7 @@ class ImageIndex:
         parts = [part for part in name.replace("\\", "/").split("/") if part not in ("", ".")]
         if not parts:
             return None
-        path = Path(name)
-        if not path.is_absolute() and not path.drive and ".." not in parts:
+        if not Path(name).is_absolute() and ".." not in parts and ":" not in name:
             for root in self.roots:
                 for base in (root, root / "images"):
                     target = base.joinpath(*parts)

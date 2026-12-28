@@ -1,0 +1,1 @@
+- Importing boxes, an image name with a drive inside it (`sub/D:a.jpg`) is looked for only by its file name in the chosen folders.
