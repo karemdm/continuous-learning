@@ -313,6 +313,13 @@ class FamilyNotTrainable(AppError):
         super().__init__("family_not_trainable", {"family": family})
 
 
+class EpochsNeedFinetune(AppError):
+    """Epochs were given with no family, and the default family of the type learns from the examples."""
+
+    def __init__(self) -> None:
+        super().__init__("epochs_need_finetune", {})
+
+
 class DerivedSourceMissing(AppError):
     """A family that derives boxes has no region model to derive them from."""
 

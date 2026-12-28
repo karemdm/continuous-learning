@@ -14,7 +14,7 @@ from continuous_learning.cli_api.runner import (
     run_command,
 )
 from continuous_learning.cli_api.transport import Transport
-from continuous_learning.core.errors_ml import FamilyNotOfType, FamilyNotTrainable
+from continuous_learning.core.errors_ml import EpochsNeedFinetune, FamilyNotOfType, FamilyNotTrainable
 from continuous_learning.core.errors_projects import TypeChoiceNeeded
 from continuous_learning.labeling.classes.constants import OBJECT_TYPES
 from continuous_learning.ml.catalog.families import TEST_PREFIX
@@ -150,7 +150,9 @@ def start_learn(transport: Transport, args: argparse.Namespace) -> object:
         The job when it ended, or as queued with ``--no-wait``.
 
     Raises:
-        FamilyNotTrainable: if ``--epochs`` is given and the round learns from the examples, with no training.
+        FamilyNotTrainable: if ``--epochs`` is given and the family named learns from the examples.
+        EpochsNeedFinetune: if ``--epochs`` is given with no family and the default family of the type learns
+            from the examples.
     """
     resolve_type(transport, args)
     body: dict[str, object] = {"consent": args.download}
@@ -160,7 +162,7 @@ def start_learn(transport: Transport, args: argparse.Namespace) -> object:
     body.update(family)
     if args.epochs is not None:
         if route != "train":
-            raise FamilyNotTrainable(args.family or args.type)
+            raise FamilyNotTrainable(args.family) if args.family else EpochsNeedFinetune()
         body["params"] = {"epochs": args.epochs}
     if args.again and route == "learn":
         body["again"] = True

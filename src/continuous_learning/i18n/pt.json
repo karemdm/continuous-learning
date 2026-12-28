@@ -176,6 +176,7 @@
   "error.nothing_to_undo": "Não há revisão desta imagem para desfazer.",
   "error.nothing_new": "Nada novo para aprender: nenhum rótulo mudou desde a m{model}, feita com esta família e estas configurações. Para sugerir nas imagens adicionadas depois, use “Sugerir de novo com esta versão” na versão atual (torne a m{model} atual antes, quando nenhuma versão for); para adicionar uma cópia mesmo assim, peça para aprender de novo de propósito.",
   "error.family_not_trainable": "A família {family} não treina: escolha uma família de fine-tuning.",
+  "error.epochs_need_finetune": "A família padrão deste tipo aprende pelos exemplos e não treina: indique uma família de fine-tuning com --family para usar --epochs.",
   "error.family_not_of_type": "{family} não é uma família de {type}. As famílias de {type} são: {families}.",
   "error.family_not_memory": "A família {family} não aprende pelos exemplos: escolha uma família com memória.",
   "error.derived_source_missing": "Caixas derivadas de mapas precisam de uma versão de um modelo de regiões ou de anomalia com classes de mesmo nome que as classes das caixas.",
