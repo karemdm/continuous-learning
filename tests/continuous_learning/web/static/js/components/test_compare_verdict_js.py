@@ -66,6 +66,18 @@ def test_a_comparison_of_classes_names_its_table_for_a_screen_reader():
     )
     assert shown["captions"] == ["ui.models.compare.classes"]
     assert shown["rows"] == ["Cat"]
+    assert shown["help"] == "ui.models.compare.help.no_clear_difference"
+
+
+@needs_node
+def test_two_versions_with_the_same_answers_say_so_instead_of_asking_for_images():
+    shown = dom_run(
+        MODULE,
+        DRAW
+        + "return read(mod.drawVerdict({ ...classes('no_clear_difference'), same_answers: true }, [], [], []));",
+    )
+    assert shown["strip"] == "no_clear_difference"
+    assert shown["help"] == "ui.models.compare.help.same_answers"
 
 
 @needs_node

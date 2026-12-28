@@ -2154,6 +2154,7 @@
   "ui.models.compare.help.better": "The whole interval of the difference is above zero.",
   "ui.models.compare.help.no_clear_difference": "The interval of the difference includes zero: with these images the two cannot be told apart. More images kept to measure or more examples help decide.",
   "ui.models.compare.help.worse": "The whole interval of the difference is below zero.",
+  "ui.models.compare.help.same_answers": "{a} and {b} gave the same answer to every image compared: they learned the same thing, and more images would not tell them apart.",
   "ui.models.compare.help.not_enough_data": "Some class has fewer than {floor} {floor:image|images} kept to measure answered by both versions, so no verdict is given.",
   "ui.models.compare.difference": "Difference of macro-F1 ({b} minus {a}) with the 95% interval:",
   "ui.models.compare.difference_auroc": "Difference of image AUROC ({b} minus {a}) with the 95% interval:",

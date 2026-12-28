@@ -52,7 +52,10 @@ def test_the_same_answers_make_no_clear_difference_and_groups_are_resampled_toge
     groups = {image: image[:2] for image in truth}  # one group per class
     result = cmp.compare_versions(tmp_path, "classification", a, b, entries, groups)
     assert result["verdict"] == cmp.NO_CLEAR_DIFFERENCE and result["difference"]["value"] == 0.0
-    assert result["groups"] == 3
+    assert result["groups"] == 3 and result["same_answers"] is True
+    other = version(tmp_path, wrong(truth, 0.2, 4))
+    differ = cmp.compare_versions(tmp_path, "classification", a, other, entries, groups)
+    assert differ["same_answers"] is False
 
 
 def test_few_reference_images_give_not_enough_data(tmp_path):

@@ -239,7 +239,9 @@ def compare_versions(
 
     Returns:
         ``{a, b, primary, verdict, blocked, n, groups, similar_to_example, floor, discordant, difference,
-        classes, resamples, seed}``; ``similar_to_example`` counts the reference images left out because
+        same_answers, classes, resamples, seed}``; ``same_answers`` is true when both gave the same class to
+        every image compared (they learned the same thing; more images cannot tell them apart);
+        ``similar_to_example`` counts the reference images left out because
         their near-duplicate group holds an example of either version, so both are judged on the same images;
         ``discordant`` is ``{b_only, a_only, floor, p_value}`` (exact McNemar); ``difference``
         (``{value, low, high}`` of the macro-F1 of B minus A) is there unless the verdict is
@@ -279,6 +281,7 @@ def compare_versions(
         "similar_to_example": left_out,
         "floor": FLOOR_PER_CLASS,
         "discordant": discordant,
+        "same_answers": first == second,
         "blocked": False,
         "classes": [{"class": name, "n": count} for name, count in per_class.items()],
         "resamples": RESAMPLES,
