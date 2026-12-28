@@ -40,7 +40,7 @@ import { initTooltips } from "./shell/tooltip.js";
 
 const view = document.getElementById("view");
 /** The key to press after `g` for the sections that have one. */
-const GO_KEYS = { overview: "KeyO", data: "KeyD", label: "KeyL", models: "KeyM", evaluate: "KeyE" };
+const GO_KEYS = { overview: "KeyO", data: "KeyD", label: "KeyL", models: "KeyM", evaluate: "KeyE", settings: "KeyS" };
 /** The shape of the placeholder shown while the project of a section is read (`shell/loading.js`). */
 const SECTION_SHAPES = { overview: "cards", settings: "cards", data: "tiles", label: "stage", models: "train", evaluate: "cards" };
 /** The template of each section of a project. */
@@ -351,7 +351,8 @@ function newProject() {
 /**
  * Register the commands of the application (each has an `id`, so the shortcuts list, the command palette and the
  * keys share one registry): Ctrl or Command + K opens the palette, `?` lists the shortcuts, `g` then `o`, `d`, `l`,
- * `m` or `e` opens a section of the project, and some commands have no key (Projects, Activity, New project, Import, Learn from examples, Settings, Help).
+ * `m`, `e` or `s` opens a section of the project, and some commands have no key (Projects, Activity, New project, Import,
+ * Learn from examples, App settings, Trash, Help).
  */
 function registerShortcuts() {
   registerHotkey({
@@ -385,7 +386,6 @@ function registerShortcuts() {
   }
   const keyless = [
     ["go.projects", () => t("ui.hotkeys.goto", { area: t("area.projects") }), () => { window.location.hash = "#/projects"; }],
-    ["go.project_settings", () => t("ui.hotkeys.goto", { area: t("area.settings") }), () => goTo("settings"), inProject],
     ["go.activity", () => t("ui.hotkeys.goto", { area: t("ui.activity.label") }), () => { window.location.hash = "#/activity"; }],
     ["project.new", () => t("ui.projects.new"), newProject],
     ["project.import", () => t("ui.data.import"), () => goTo("data"), inProject],

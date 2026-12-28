@@ -1,0 +1,1 @@
+- Shortcuts: g then s opens the Settings of the open project, like the other g shortcuts.
