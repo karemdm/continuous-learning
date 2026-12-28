@@ -1,7 +1,8 @@
 /**
  * The full-screen gallery of Curation: the images of a cluster, a region or the selection shown large, over the
  * map. The head names the group and its size, has the role split as filter chips (Taught, Kept to measure,
- * Unlabeled), the sizes S M L and **Back**; the body is the image grid (a click or Enter opens the
+ * Unlabeled), the **Show labels** switch of the grid of Data, the sizes S M L and **Back**; the body is the image grid,
+ * whose thumbnails draw the boxes and shapes as in Data, a suggestion dashed (a click or Enter opens the
  * lightbox, every image starts ticked and Space takes one out or puts it back, the arrows, Home, End, PgUp and PgDn
  * move); the bottom is the same action bar as the map, acting on the ticked images. `[` and `]` go to the previous and next group; Esc closes and gives the focus back to the chip or region
  * of the group shown.
@@ -12,6 +13,7 @@ import { closeAndClean } from "../../shell/dialog.js";
 import { el } from "../../shell/dom.js";
 import { icon } from "../../shell/icons.js";
 import { t } from "../../shell/i18n.js";
+import { createOutlines } from "../grid/grid-outlines.js";
 import { createImageGrid } from "../image-grid.js";
 import { createActionBar } from "./curation-actions.js";
 import { decorateFinding } from "./curation-findings-view.js";
@@ -61,7 +63,8 @@ function groupIds(s, kind) {
 }
 
 /**
- * Build the head: the title, the previous and next group, the role chips, the sizes and Back.
+ * Build the head: the title, the previous and next group, the role chips, the switch of the outlines (a type of
+ * objects only), the sizes and Back.
  * @param {Object} s - the state of the tab.
  * @param {Object} g - the state of the gallery.
  */
@@ -73,7 +76,20 @@ function buildHead(s, g) {
   const sizes = Object.entries(GALLERY_SIZES).map(([name, rem]) => el("button", { type: "button", class: "btn btn-secondary btn-sm", "data-size": name, text: t(SIZE_TEXTS[name][0]), "aria-label": t(SIZE_TEXTS[name][1]), "aria-pressed": String(name === "l"), onclick: () => setSize(g, name) }));
   g.sizes = el("div", { class: "cur-gallery-sizes", role: "group", "aria-label": t("ui.curation.gallery.size") }, ...sizes);
   const back = el("button", { type: "button", class: "btn btn-secondary", onclick: () => g.close() }, icon("back"), el("span", { text: t("ui.curation.gallery.back") }));
-  g.head = el("div", { class: "cur-gallery-head" }, el("div", { class: "cur-gallery-name" }, g.previous, g.title, g.next), g.chips, g.sizes, back);
+  const outlines = g.outlines.button ? [g.outlines.button] : [];
+  g.head = el("div", { class: "cur-gallery-head" }, el("div", { class: "cur-gallery-name" }, g.previous, g.title, g.next), g.chips, ...outlines, g.sizes, back);
+}
+
+/**
+ * Draw the marks of a finding and the outlines of the objects on a thumbnail of the gallery.
+ * @param {Object} s - the state of the tab.
+ * @param {Object} g - the state of the gallery.
+ * @param {HTMLElement} cell - the thumbnail.
+ * @param {Object} image - its image.
+ */
+function decorateTile(s, g, cell, image) {
+  decorateFinding(s, cell, image);
+  g.outlines.decorate(cell, image);
 }
 
 /**
@@ -244,8 +260,9 @@ function clearAndClose(g) {
  */
 export function openGallery(s, hooks, group) {
   const g = { hooks, group, role: null, opener: document.activeElement, controller: new AbortController() };
+  g.grid = createImageGrid({ projectId: s.project.id, scope: { type: s.project.type }, classes: s.classes, signal: g.controller.signal, onChange: () => g.bar.paint(), onOpen: (index) => viewImage(s, g.grid, index), clickOpens: true, decorate: (cell, image) => decorateTile(s, g, cell, image) });
+  g.outlines = createOutlines({ projectId: s.project.id, type: s.project.type, classes: s.classes, grid: g.grid.element });
   buildHead(s, g);
-  g.grid = createImageGrid({ projectId: s.project.id, scope: { type: s.project.type }, classes: s.classes, signal: g.controller.signal, onChange: () => g.bar.paint(), onOpen: (index) => viewImage(s, g.grid, index), clickOpens: true, decorate: (cell, image) => decorateFinding(s, cell, image) });
   g.grid.setSize(GALLERY_SIZES.l);
   const barHooks = { ids: () => g.grid.selectedIds(), grid: g.grid, saveRegion: hooks.saveRegion };
   g.bar = createActionBar(s, { ...barHooks, reload: () => reloadGallery(s, g), clear: () => clearAndClose(g) });

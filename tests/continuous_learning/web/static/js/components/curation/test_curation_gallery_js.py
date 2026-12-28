@@ -37,7 +37,7 @@ const s = {
   ids: ["a", "b", "c"],
   check: "leaks",
   source: "Cluster 1",
-  summary: { taught: 1, measure: 0, unlabeled: 2 },
+  summary: { taught: 1, measure: 0, in_progress: 0, unlabeled: 2 },
   element: document.createElement("div"),
   map: { m: { data: { clusters: [{ id: 0 }, { id: 1 }, { id: 2 }] } } },
   regions: [],
@@ -86,7 +86,7 @@ def test_the_gallery_opens_with_the_whole_group_ticked_and_its_bar_acts_on_the_t
     assert shown["label"] == "ui.curation.label_n"
     assert shown["title"] == "ui.curation.gallery.title"
     assert shown["sizes"] == ["false", "false", "true"]
-    assert shown["chips"] == [False, True, False]
+    assert shown["chips"] == [False, True, True, False]
 
 
 @needs_node
@@ -173,3 +173,34 @@ def test_the_gallery_closes_when_the_address_changes_to_another_screen():
         """,
     )
     assert shown == {"open": False, "inBody": False, "stored": None, "aborted": True}
+
+
+@needs_node
+def test_the_gallery_of_a_type_of_boxes_draws_the_boxes_and_the_dashed_suggestions_behind_show_labels():
+    shown = dom_run(
+        MODULE,
+        GALLERY
+        + """
+        s.project.type = "detection";
+        const asked = [];
+        globalThis.fetch = async (url) => {
+          asked.push(String(url));
+          const outlines = { a: [{ class_id: "c", kind: "box", bbox: [0, 0, 1, 1] }],
+            b: [{ class_id: "c", kind: "box", bbox: [0, 0, 1, 1], suggested: true }] };
+          const images = [{ id: "a", name: "a", width: 10, height: 10, boxes: 1 },
+            { id: "b", name: "b", width: 10, height: 10, boxes: 0,
+              suggestion: { class_id: "c", level: "uncertain" } }];
+          const body = String(url).includes("/outlines") ? { items: outlines } : { total: 2, items: images };
+          return { status: 200, ok: true, headers: { get: () => null }, json: async () => body };
+        };
+        const g = mod.openGallery(s, hooks, { kind: "cluster", id: 1 });
+        for (let i = 0; i < 6; i += 1) { await tick(); }
+        const drawn = (id) => g.grid.element.querySelectorAll(`[data-id="${id}"] .thumb-outlines .outline`)
+          .map((shape) => shape.getAttribute("class"));
+        const toggle = g.head.querySelectorAll("[data-outlines-toggle]").length;
+        return { a: drawn("a"), b: drawn("b"), toggle,
+          asked: asked.some((url) => url.includes("/types/detection/outlines?ids=")) };
+        """,
+    )
+    assert shown["asked"] is True and shown["toggle"] == 1
+    assert shown["a"] == ["outline"] and shown["b"] == ["outline is-suggested"]

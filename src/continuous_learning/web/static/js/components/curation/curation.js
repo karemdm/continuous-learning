@@ -13,6 +13,7 @@ import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { showToast } from "../../shell/toast.js";
+import { createOutlines } from "../grid/grid-outlines.js";
 import { createImageGrid } from "../image-grid.js";
 import { createActionBar, excludeNow, restoreNow, trashNow } from "./curation-actions.js";
 import { createMapSection } from "./curation-map.js";
@@ -57,13 +58,25 @@ export function createCuration(options) {
   const s = createState(options);
   buildParts(s);
   buildMap(s);
-  s.grid = createImageGrid({ projectId: s.project.id, scope: { type: s.project.type }, classes: s.classes, signal: s.signal, onChange: () => paintBar(s), onOpen: (index) => viewImage(s, s.grid, index), clickOpens: true, decorate: (cell, image) => decorateFinding(s, cell, image) });
+  s.grid = createImageGrid({ projectId: s.project.id, scope: { type: s.project.type }, classes: s.classes, signal: s.signal, onChange: () => paintBar(s), onOpen: (index) => viewImage(s, s.grid, index), clickOpens: true, decorate: (cell, image) => decorateTile(s, cell, image) });
+  s.outlines = createOutlines({ projectId: s.project.id, type: s.project.type, classes: s.classes, grid: s.grid.element });  // follows Show labels of Data and the gallery
   s.gridHost.append(s.grid.element);
   s.bar = createActionBar(s, { ids: () => actionIds(s), grid: s.grid, reload: () => afterAction(s), clear: () => s.map.m.hooks.onPick([], false), view: () => openGroup(s, currentGroup(s)), saveRegion: () => saveSelection(s, () => reloadRegions(s)) });
   s.barHost.append(s.bar.element);
   s.search = createCurationSearch(s, (ids, source) => select(s, ids, source));
   s.head.append(s.search.element, s.search.status);
   return { element: s.element, show: (on) => show(s, on), reload: () => reload(s), repaint: () => paint(s) };
+}
+
+/**
+ * Draw the marks of a finding and the outlines of the objects on a thumbnail of the grid under the map.
+ * @param {Object} s - the state of the tab.
+ * @param {HTMLElement} cell - the thumbnail.
+ * @param {Object} image - its image.
+ */
+function decorateTile(s, cell, image) {
+  decorateFinding(s, cell, image);
+  s.outlines.decorate(cell, image);
 }
 
 /**
