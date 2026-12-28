@@ -71,7 +71,7 @@ function paintSwitch(o) {
   if (o.button) {
     o.button.setAttribute("aria-pressed", String(o.shown));
     o.button.title = t("ui.data.outlines.help");
-    o.button.replaceChildren(icon(o.shown ? "eye" : "eye_off"), el("span", { text: t("ui.data.outlines") }));
+    o.button.replaceChildren(icon(o.shown ? "eye" : "eye_off"), el("span", { text: t("ui.data.show_labels") }));
   }
 }
 
