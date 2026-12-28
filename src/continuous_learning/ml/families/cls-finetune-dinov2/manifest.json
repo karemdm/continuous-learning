@@ -32,7 +32,7 @@
   },
   "artefact": "weights",
   "variants": [
-    {"id": "vitb14", "component_variant": "dinov2:vitb14", "label": "DINOv2 ViT-B/14", "params_m": 86,
+    {"id": "vitb14", "component_variant": "dinov2:vitb14", "label": "ViT-B/14", "params_m": 86,
      "default_for": ["cpu", "cuda", "mps"]}
   ],
   "params": {
