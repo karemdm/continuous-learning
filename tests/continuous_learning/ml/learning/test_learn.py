@@ -11,6 +11,7 @@ from continuous_learning.core.errors_ml import (
     NothingNew,
     WeightsConsentRequired,
 )
+from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.data.groups import save_groups
 from continuous_learning.labeling.classes.constants import CONFIRMED
 from continuous_learning.labeling.classes.review import LEVELS, review_counts
@@ -23,7 +24,7 @@ from continuous_learning.ml.embeddings.heads import HEADS
 from continuous_learning.ml.embeddings.ranking import REASONS
 from continuous_learning.ml.envs.devices import best_device
 from continuous_learning.ml.learning import learn as learn_module
-from continuous_learning.ml.learning.learn import FAMILY_ID, LEARN, submit_learn
+from continuous_learning.ml.learning.learn import FAMILY_ID, LEARN, RESUME_LEARN, resume_learn, submit_learn
 from continuous_learning.ml.learning.learn_answers import reference_rows, support_fingerprint
 from continuous_learning.ml.learning.memory_family import MemoryFamily
 from continuous_learning.ml.learning.state import learn_state
@@ -483,3 +484,80 @@ def test_learning_with_nothing_new_adds_no_copy_unless_asked_again(stack):
     assert stack.learn(again=True).result["model"] == 4
     project = stack.images.projects.path_of(stack.pid)
     assert [card["number"] for card in list_cards(project)] == [1, 2, 3, 4]
+
+
+def restarted(stack):
+    """Stop the queue of the stack and start another one that knows how to make a learning again."""
+    stack.scheduler.shutdown()
+    stack.scheduler = Scheduler(stack.scheduler.workspace)
+    stack.scheduler.remakes.add(
+        RESUME_LEARN,
+        partial(resume_learn, stack.scheduler, stack.images, stack.labels, stack.components, stack.devices),
+    )
+    stack.scheduler.start()
+    return stack.scheduler
+
+
+def learn_waiting(stack):
+    """Queue a learning that does not start yet."""
+    with stack.scheduler.hold():
+        job = submit_learn(
+            stack.scheduler,
+            stack.images,
+            stack.labels,
+            stack.components,
+            stack.devices,
+            stack.pid,
+            component_id="fakenet",
+            limits=FAST,
+        )
+        stack.scheduler.request_stop()
+    return job
+
+
+def test_an_embedding_stopped_before_its_learning_goes_on_after_a_restart_and_queues_it(stack):
+    ids = stack.add_images(12)
+    for number, image_id in enumerate(ids[:6]):
+        stack.labels.set_class(stack.pid, image_id, stack.class_ids[number % 3], 0)
+    job = learn_waiting(stack)
+    assert job.kind == "ml_embed"
+    scheduler = restarted(stack)
+    embedded = scheduler.wait(job.id, WAIT)
+    assert embedded.state == "done", (embedded.error_code, embedded.error_params)
+    follow = scheduler.wait(embedded.result["next_job"], WAIT)
+    assert (follow.kind, follow.state) == (LEARN, "done"), (follow.error_code, follow.error_params)
+    assert follow.result["model"] == 1 and follow.result["support"] == 6
+
+
+def test_a_learning_stopped_before_it_ran_goes_on_after_a_restart(stack):
+    stack.populate(per_class=6, teach=3, references=0)
+    job = learn_waiting(stack)
+    assert job.kind == LEARN
+    done = restarted(stack).wait(job.id, WAIT)
+    assert done.state == "done", (done.error_code, done.error_params)
+    assert done.result["model"] == 1
+
+
+def test_a_cancelled_embedding_of_a_learning_can_be_resumed_and_then_learns(stack):
+    ids = stack.add_images(12)
+    for number, image_id in enumerate(ids[:6]):
+        stack.labels.set_class(stack.pid, image_id, stack.class_ids[number % 3], 0)
+    scheduler = restarted(stack)
+    with scheduler.hold():
+        job = submit_learn(
+            scheduler,
+            stack.images,
+            stack.labels,
+            stack.components,
+            stack.devices,
+            stack.pid,
+            component_id="fakenet",
+            limits=FAST,
+        )
+        scheduler.cancel(job.id)
+    assert scheduler.wait(job.id, WAIT).resumable
+    scheduler.resume(job.id)
+    embedded = scheduler.wait(job.id, WAIT)
+    assert embedded.state == "done", (embedded.error_code, embedded.error_params)
+    follow = scheduler.wait(embedded.result["next_job"], WAIT)
+    assert (follow.kind, follow.state) == (LEARN, "done"), (follow.error_code, follow.error_params)

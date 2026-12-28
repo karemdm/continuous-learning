@@ -1343,6 +1343,11 @@ with that code.
   a prediction skips the images whose file or line is whole (section 6) and counts them as done in its progress,
   with `kept` (Activity: "Resumed where it stopped: 24 of 72 were already done"). The cancel file of
   the first attempt is removed before the worker starts again.
+- **Work in two steps.** A learning from examples and the prediction of a version of examples first queue the
+  embedding of the images that have none, and that job queues the next one when it ends. Both jobs share one
+  `Resume` whose `step` names the job to make again (`ml/learning/learn_resume.py`): the embedding keeps the
+  images it had embedded (its cache) and queues the next job as before; a learning made again keeps the version
+  number it had reserved.
 - **Resume by a person.** A job queued with a `Resume` that a person cancelled, or that ended `interrupted`, is
   `resumable`: it keeps its `resume` in `queue.json` and its run folder (`JobContext.keeps_files`).
   `POST /api/jobs/{id}/resume`, `continuous-learning jobs resume JOB` and **Resume** in Activity

@@ -125,7 +125,7 @@ def test_every_job_that_resumes_is_made_again_by_its_function_with_the_stores_in
     seen = {}
     queue = SimpleNamespace(remakes=SimpleNamespace(add=seen.__setitem__))
     add_remakes(queue, "images", "labels", "families", "components", "devices")
-    assert len(seen) == 11
+    assert len(seen) == 12
     for name, remake in seen.items():
         given = dict(zip(inspect.signature(remake.func).parameters, remake.args, strict=False))
         assert given.pop("scheduler") is queue, name

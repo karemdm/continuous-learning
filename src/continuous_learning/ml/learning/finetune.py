@@ -537,6 +537,7 @@ def submit_predict(
     model: int | None = None,
     device: str = AUTO,
     limits: Limits | None = None,
+    step: str | None = None,
 ) -> Job:
     """Queue the prediction of the current version: new suggestions for every image nobody labelled.
 
@@ -552,6 +553,8 @@ def submit_predict(
         model: the version (it must be the current one); None takes the current one.
         device: ``auto`` or a device id.
         limits: the watchdog times.
+        step: for the prediction of a version of examples made again after a restart or a cancel, the job
+            it makes again (``submit_memory_predict``); None otherwise.
 
     Returns:
         The queued ``ml_predict`` job, or the same prediction already waiting or running.
@@ -575,8 +578,22 @@ def submit_predict(
         raise ModelNotCurrent(0 if number is None else number, current)
     card = version_card(project_dir, annotation_type, number)
     if card.get("approach") == MEMORY and card["artefact"]["kind"] == HEAD:  # its head answers new images
+        again = Resume(
+            RESUME_PREDICT,
+            {"project_id": project_id, "annotation_type": annotation_type, "model": number, "device": device},
+        )
         return submit_memory_predict(
-            scheduler, images, labels, components, devices, project_id, annotation_type, card, device
+            scheduler,
+            images,
+            labels,
+            components,
+            devices,
+            project_id,
+            annotation_type,
+            card,
+            device,
+            again,
+            step,
         )
     if card.get("artefact", {}).get("kind") == BANK:  # an anomaly version scores new images against its bank
         stores = (families, components, devices)

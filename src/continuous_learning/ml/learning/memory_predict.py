@@ -21,6 +21,7 @@ import numpy as np
 from continuous_learning.core.job import Job
 from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.phases import SUGGEST, announce
+from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import LIGHT, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
@@ -29,7 +30,7 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.core.finetune_data import open_entries, rejected_by_image, unlabelled
 from continuous_learning.ml.core.train_run import PREDICT
-from continuous_learning.ml.embeddings.embed import submit_embed
+from continuous_learning.ml.embeddings.embed import EMBED, submit_embed
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.embeddings.heads import Model
 from continuous_learning.ml.embeddings.multi_head import MultiModel, is_multi_head, multi_from_arrays
@@ -37,6 +38,7 @@ from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.learning.learn_answers import guess_of
 from continuous_learning.ml.learning.learn_multi import guess_of as multi_guess
 from continuous_learning.ml.learning.learn_multi import none_rejected
+from continuous_learning.ml.learning.learn_resume import with_step
 from continuous_learning.ml.versions.models import HEAD_FILE, read_support, version_dir
 from continuous_learning.ml.versions.versions import read_answers, write_answers, writes_suggestions
 
@@ -185,6 +187,7 @@ def chain_predict(
     project_id: str,
     params: dict[str, Any],
     run: partial[JsonObject],
+    resume: Resume,
     embedded: JsonObject,
 ) -> str:
     """Queue the answers when the embedding that came first has finished.
@@ -194,13 +197,14 @@ def chain_predict(
         project_id: the project.
         params: what the interface shows about the job.
         run: the function of the prediction job (the context goes last).
+        resume: how to make the prediction again after a restart or a cancel (its ``step`` is ``PREDICT``).
         embedded: the result of the embed job (unused: the prediction reads the cache).
 
     Returns:
         The id of the queued job, or of the same prediction already waiting or running.
     """
     del embedded
-    return scheduler.submit_once(PREDICT, run, project_id, params, lane=LIGHT).id
+    return scheduler.submit_once(PREDICT, run, project_id, params, lane=LIGHT, resume=resume).id
 
 
 def submit_memory_predict(
@@ -213,6 +217,8 @@ def submit_memory_predict(
     annotation_type: str,
     card: JsonObject,
     device: str,
+    resume: Resume,
+    step: str | None = None,
 ) -> Job:
     """Queue the answers of a version of examples for the images added after it; first their embedding.
 
@@ -226,6 +232,10 @@ def submit_memory_predict(
         annotation_type: the annotation type.
         card: the card of the version (it must be the current one).
         device: ``auto`` or a device id (it only matters when images must be embedded).
+        resume: how to make the prediction again after a restart or a cancel; the embedding and the
+            prediction it queues get it with their own ``step``.
+        step: for a prediction made again, the job it makes again: ``EMBED`` queues the embedding even when
+            nothing is left to embed, ``PREDICT`` the answers; None chooses by the missing embeddings.
 
     Returns:
         The queued ``ml_predict`` job or, when some images have no embedding, the ``ml_embed`` job that
@@ -235,8 +245,10 @@ def submit_memory_predict(
     run = partial(run_memory_predict, images, labels, project_id, annotation_type, card)
     params = {"type": annotation_type, "model": int(card["number"]), "family": str(card["family"])}
     store = EmbeddingStore(scheduler.workspace.root, str(extractor["fingerprint"]))
-    if not store.missing(images.active(project_id)):
-        return scheduler.submit_once(PREDICT, run, project_id, params, lane=LIGHT)
+    if step == PREDICT or (step is None and not store.missing(images.active(project_id))):
+        return scheduler.submit_once(
+            PREDICT, run, project_id, params, lane=LIGHT, resume=with_step(resume, PREDICT)
+        )
     views = int(extractor.get("views", 1))
     chained: dict[str, str | int] = {"step_of": PREDICT, "model": int(card["number"])}
     return submit_embed(
@@ -249,8 +261,9 @@ def submit_memory_predict(
         str(extractor["variant"]),
         device,
         size=extractor.get("size"),
-        after=partial(chain_predict, scheduler, project_id, params, run),
+        after=partial(chain_predict, scheduler, project_id, params, run, with_step(resume, PREDICT)),
         views=views,
         extra=chained,
         same={"extractor_fp": str(extractor["fingerprint"]), "views": views, **chained},
+        resume=with_step(resume, EMBED),
     )

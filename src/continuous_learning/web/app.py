@@ -41,6 +41,7 @@ from continuous_learning.ml.embeddings.embeddings import drop_everywhere
 from continuous_learning.ml.envs.devices import DeviceProbe, default_ml_python
 from continuous_learning.ml.envs.envs import resolve_ml_python
 from continuous_learning.ml.learning import finetune
+from continuous_learning.ml.learning import learn as memory_learn
 from continuous_learning.ml.learning.auto_learn import AutoMemory
 from continuous_learning.ml.segmentation import measuring, sam, segment
 from continuous_learning.ml.segmentation import predict as segment_predict
@@ -175,6 +176,9 @@ def add_remakes(
         finetune.RESUME_TRAIN: partial(finetune.submit_train, *stores, components, devices),
         finetune.RESUME_PREDICT: partial(finetune.submit_predict, *stores, components, devices),
         anomaly_learn.RESUME_LEARN: partial(anomaly_learn.submit_learn, *stores, devices, components),
+        memory_learn.RESUME_LEARN: partial(
+            memory_learn.resume_learn, scheduler, images, labels, components, devices
+        ),
         embed.RESUME_EMBED: partial(embed.submit_embed, scheduler, images, components, devices),
         sam.RESUME_ENCODE: partial(sam.submit_encode, scheduler, images, components, devices),
     }

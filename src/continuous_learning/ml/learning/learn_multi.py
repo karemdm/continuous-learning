@@ -244,7 +244,7 @@ def multi_guesses(run: LearnRun, model: MultiModel) -> None:
     """
     run.log.write(step=WRITING)
     announce(run.context, WRITE)
-    run.number = reserve_number(run.project_dir)
+    run.number = reserve_number(run.project_dir, run.context.job_id)  # a learning that resumes keeps it
     probability = model.probabilities(run.targets) if run.ids else np.zeros((0, len(model.classes)))
     run.guesses = [
         (image_id, guess_of(model, probability[row], run.number, run.context.job_id))
