@@ -3,6 +3,7 @@ import threading
 from pathlib import Path
 
 import pytest
+from tests.continuous_learning.ml.envs.conftest import Context
 
 from continuous_learning.core.errors import message
 from continuous_learning.core.errors_install import (
@@ -48,21 +49,6 @@ class Devices:
             devices=(CPU,),
             modules={"torch": "2.5", "timm": "1", "sam2": "1"},
         )
-
-
-class Context:
-    """A job context that records the progress."""
-
-    job_id = "j0001"
-
-    def __init__(self):
-        self.steps = []
-
-    def progress(self, done, total, unit="items", phase=None):
-        self.steps.append((done, total, unit))
-
-    def cancelled(self):
-        return False
 
 
 class FollowPip:

@@ -5,6 +5,7 @@ import threading
 from pathlib import Path
 
 import pytest
+from tests.continuous_learning.ml.envs.conftest import fake_venv
 
 from continuous_learning.core.errors_install import (
     MlEnvBusy,
@@ -108,19 +109,6 @@ class Completed:
         if self.error is not None:
             raise self.error
         return subprocess.CompletedProcess(command, self.code, b"", b"path/that/stays/in/the/log\n")
-
-
-def fake_venv(folder, with_pip=True):
-    python = venv_python(folder)
-    python.parent.mkdir(parents=True, exist_ok=True)
-    python.write_bytes(b"")
-    (folder / "pyvenv.cfg").write_text("home = x\n", encoding="utf-8")
-    if with_pip:
-        posix = folder / "lib" / "python3.12" / "site-packages"
-        site = folder / "Lib" / "site-packages" if sys.platform == "win32" else posix
-        (site / "pip").mkdir(parents=True)
-        (site / "pip" / "__init__.py").write_text("", encoding="utf-8")
-    return python
 
 
 class Smi:

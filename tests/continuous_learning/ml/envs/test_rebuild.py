@@ -4,6 +4,7 @@ import threading
 from pathlib import Path
 
 import pytest
+from tests.continuous_learning.ml.envs.conftest import Context, fake_venv
 
 from continuous_learning.core.errors_install import (
     ExtraInstallFailed,
@@ -50,21 +51,6 @@ class Devices:
         self.python = python
 
 
-class Context:
-    """A job context that records the progress."""
-
-    job_id = "j0001"
-
-    def __init__(self):
-        self.steps = []
-
-    def progress(self, done, total, unit="items", phase=None):
-        self.steps.append((done, total, unit))
-
-    def cancelled(self):
-        return False
-
-
 class FollowPip:
     """A stand-in for ``follow_pip`` that answers ``run`` and records the commands."""
 
@@ -92,19 +78,6 @@ class MakeVenv:
         if self.error is not None:
             raise self.error
         fake_venv(folder, self.with_pip)
-
-
-def fake_venv(folder, with_pip=True):
-    python = venv_python(folder)
-    python.parent.mkdir(parents=True, exist_ok=True)
-    python.write_bytes(b"")
-    (folder / "pyvenv.cfg").write_text("home = x\n", encoding="utf-8")
-    if with_pip:
-        posix = folder / "lib" / "python3.12" / "site-packages"
-        site = folder / "Lib" / "site-packages" if sys.platform == "win32" else posix
-        (site / "pip").mkdir(parents=True)
-        (site / "pip" / "__init__.py").write_text("", encoding="utf-8")
-    return python
 
 
 def held(folder):
