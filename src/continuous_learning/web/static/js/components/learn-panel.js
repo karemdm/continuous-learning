@@ -202,7 +202,8 @@ function helpText(s, newest) {
 function paintButton(s, state, newest) {
   const { button, reason, toTrain } = s;
   const unknown = s.info === null && !toTrain;  // the versions are not read yet: no label that could be wrong
-  button.querySelector(".learn-label").textContent = toTrain ? t(trainKey(s.type)) : unknown ? t("ui.loading") : learnLabel(s, newest, state);
+  const trainLabel = newest ? t("ui.learn.button_again") : t(trainKey(s.type));  // a version exists: the same words as Models > Train
+  button.querySelector(".learn-label").textContent = toTrain ? trainLabel : unknown ? t("ui.loading") : learnLabel(s, newest, state);
   const later = s.learnable === false;  // no family of this kind yet: the route is not called at all
   const choice = s.getBlock();
   button.disabled = later || s.running !== null || !state || (!toTrain && !state.can_learn) || choice !== "";
