@@ -1,6 +1,7 @@
 /**
- * The boxes, polygons and masks drawn on the thumbnails of a type of objects, in the colours of their classes, and
- * the boxes a model suggested that wait for an answer (dashed: a guess, never a label), and
+ * The boxes, polygons and masks drawn on the thumbnails of a type of objects, in the colours of their classes (a mask
+ * filled from its traced pixels), and the suggestions of a model that wait for an answer (dashed: a guess, never a
+ * label; a suggested mask or region fills its pixels and a dashed box frames them, as on the Label screen), and
  * the switch of the grid toolbar that shows or hides them (with the object count of the corner mark). The switch is
  * remembered per project and starts on. The outlines of the tiles drawn together are read in one request
  * (`GET .../outlines?ids=`) and kept by image and object count, so scrolling back draws them without a request.
@@ -167,9 +168,8 @@ function draw(o, cell, image, items) {
   }
   const layer = svg("svg", { class: "thumb-outlines", viewBox: `0 0 ${width} ${height}`, preserveAspectRatio: "xMidYMid meet", "aria-hidden": "true", focusable: "false" });
   for (const item of items) {
-    const shape = shapeOf(item, width, height);
-    if (shape) {
-      const color = o.classes.get(item.class_id)?.color ?? "currentColor";
+    const color = o.classes.get(item.class_id)?.color ?? "currentColor";
+    for (const shape of shapesOf(item, width, height)) {
       shape.setAttribute("stroke", color);  // presentation attributes: the page policy refuses inline styles
       shape.setAttribute("fill", color);
       layer.append(shape);
@@ -179,23 +179,37 @@ function draw(o, cell, image, items) {
 }
 
 /**
- * Build the SVG of one outline in pixels of the image.
- * @param {{kind: string, bbox?: number[], points?: number[][], suggested?: boolean}} item - the outline, relative
- *   to the image.
+ * Build the path of the traced pixels of a mask: every ring, filled even-odd so the holes stay open.
+ * @param {number[][][]} rings - the rings, relative to the image.
  * @param {number} width - the width of the image.
  * @param {number} height - the height of the image.
- * @returns {SVGElement|null} a polygon, or a rectangle (dashed for a mask); a suggestion is marked apart; null for
- *   nothing to draw.
+ * @returns {string} the `d` of the path.
  */
-function shapeOf(item, width, height) {
+function ringsPath(rings, width, height) {
+  return rings.map((ring) => `M${ring.map(([x, y]) => `${x * width},${y * height}`).join("L")}Z`).join("");
+}
+
+/**
+ * Build the SVG of one outline in pixels of the image.
+ * @param {{kind: string, bbox?: number[], points?: number[][], rings?: number[][][], suggested?: boolean}} item -
+ *   the outline, relative to the image.
+ * @param {number} width - the width of the image.
+ * @param {number} height - the height of the image.
+ * @returns {SVGElement[]} a polygon; the filled pixels of a mask (with the dashed box that frames them for a
+ *   suggestion); or a rectangle: a box, or the frame of a mask whose pixels are not known; a suggestion is marked
+ *   apart; none for nothing to draw.
+ */
+function shapesOf(item, width, height) {
   const kind = item.suggested ? "outline is-suggested" : "outline";
   if (item.points) {
     const points = item.points.map(([x, y]) => `${x * width},${y * height}`).join(" ");
-    return svg("polygon", { class: kind, points });
+    return [svg("polygon", { class: kind, points })];
   }
-  if (item.bbox) {
+  const drawn = item.rings ? [svg("path", { class: item.suggested ? `${kind} is-fill` : kind, d: ringsPath(item.rings, width, height), "fill-rule": "evenodd" })] : [];
+  if (item.bbox && (!item.rings || item.suggested)) {
     const [x, y, w, h] = item.bbox;
-    return svg("rect", { class: item.kind === "mask" ? `${kind} is-mask` : kind, x: x * width, y: y * height, width: w * width, height: h * height });
+    const frame = item.kind === "box" && !item.suggested ? kind : `${kind} is-frame`;  // a box of a person is tinted
+    drawn.push(svg("rect", { class: frame, x: x * width, y: y * height, width: w * width, height: h * height }));
   }
-  return null;
+  return drawn;
 }

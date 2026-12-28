@@ -35,5 +35,8 @@ def test_the_image_viewer_draws_the_pending_suggestions_after_the_objects_marked
     assert drawn == [["b1", False], ["s1", True]]
     overlay = read_static("js", "components", "label", "label-overlay.js")
     assert "boxPlate(layer.shape, layer.item, layer.suggested)" in overlay
+    # a suggested mask or region fills its pixels (the PNG of the suggestion) and its box frames them
+    assert "`${suggested ? guesses : path}/masks/${encodeURIComponent(shape.id)}.png`" in overlay
+    assert 'PIXEL_KINDS = new Set(["mask", "region"])' in overlay
     css = read_static("css", "data.css")
     assert ".lightbox-plate.is-suggested { border: var(--suggest-dash-w) dashed" in css

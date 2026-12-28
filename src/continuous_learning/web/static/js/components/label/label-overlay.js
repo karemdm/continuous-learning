@@ -3,9 +3,10 @@
  * A type of classes (classification, anomaly) shows the class as a chip in the top left corner of the picture; a
  * type of boxes draws its boxes with the class names; a segmentation type draws its polygons and masks. A
  * **Show labels** check turns the drawing on and off (on at first, remembered in the browser). The suggestions of a
- * model nobody answered yet are drawn too, as on the thumbnails of the grid: a dashed outline, never filled (a box
- * keeps its class plate, with a dashed border). An image kept to measure never shows a label it holds for the
- * measure. Nothing here changes a label: editing stays in Label.
+ * model nobody answered yet are drawn too, as on the thumbnails of the grid and the Label screen: dashed, never a
+ * solid line (a box keeps its class plate, with a dashed border; a suggested mask or region fills its pixels and a
+ * dashed box frames them). An image kept to measure never shows a label it holds for the measure. Nothing here
+ * changes a label: editing stays in Label.
  * @module components/label/label-overlay
  */
 
@@ -22,6 +23,8 @@ import { drawBox, drawPolygon, overlaySize, tintedMask } from "../shapes/shape-o
 const SETTING = "viewer_labels";
 /** What an unknown class looks like (a class removed since the label was written). */
 const UNKNOWN = { name: "?", color: "#808080" };
+/** The kinds of objects and suggestions whose pixels are a PNG. */
+const PIXEL_KINDS = new Set(["mask", "region"]);
 
 /**
  * Tell how a type shows its label over the picture.
@@ -62,7 +65,7 @@ export function boxPlate(box, item, suggested = false) {
 
 /**
  * Give what the viewer draws of a label, in paint order: its objects, then the suggestions nobody answered yet that
- * have a place on the picture (a box, a polygon, or the box around a mask), as the thumbnails of the grid do.
+ * have a place on the picture (a box, a polygon, or the pixels of a mask), as the thumbnails of the grid do.
  * @param {{objects?: Array<Object>, suggestions?: Array<Object>}} label - the label of the image.
  * @returns {Array<{shape: Object, suggested: boolean}>} the shapes, a suggestion marked `suggested`.
  */
@@ -94,21 +97,24 @@ async function drawObjects(s, image, mine) {
   } catch (error) {
     return;
   }
+  const guesses = `${s.base}/suggestions/${encodeURIComponent(image.id)}`;
   const layers = await Promise.all(drawnShapes(label).map(async ({ shape, suggested }) => {
     const item = s.classOf(shape.class ?? shape.class_id) ?? UNKNOWN;
-    const filled = shape.kind === "mask" && !suggested;  // a suggested mask shows only the dashed box around it
-    return filled ? { mask: await tintedMask(`${path}/masks/${encodeURIComponent(shape.id)}.png`, item.color, size) } : { shape, item, suggested };
+    const url = `${suggested ? guesses : path}/masks/${encodeURIComponent(shape.id)}.png`;
+    return { shape, item, suggested, mask: PIXEL_KINDS.has(shape.kind) ? await tintedMask(url, item.color, size) : undefined };
   }));
   if (mine !== s.token) {
     return;
   }
   const context = s.canvas.getContext("2d");
   for (const layer of layers) {
-    if (!layer.shape) {
-      if (layer.mask) {  // null when its PNG could not be read
-        context.drawImage(layer.mask, 0, 0);
-      }
-    } else if (layer.shape.points) {
+    if (layer.mask) {  // null when its PNG could not be read
+      context.drawImage(layer.mask, 0, 0);
+    }
+    if (layer.mask !== undefined && !layer.suggested) {
+      continue;  // a mask of a person is its pixels; the box of a suggested one frames them
+    }
+    if (layer.shape.points) {
       drawPolygon(context, layer.shape, layer.item.color, size, layer.suggested);
     } else if (layer.shape.bbox && (s.kind === "boxes" || layer.suggested)) {
       drawBox(context, layer.shape, layer.item.color, size, layer.suggested);

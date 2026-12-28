@@ -2,21 +2,30 @@
 
 ``GET /api/projects/{id}/types/{type}/outlines?ids=a,b`` gives, for each image of the list, its objects in
 paint order: the class id and the kind, with the ``bbox`` of a box or a mask and the outer ring of a polygon,
-then the guesses of a model nobody answered yet, marked ``suggested``. Values are relative to the image
-(0 to 1) and rounded; a long ring keeps every n-th vertex, and an image keeps its first ``OBJECTS_MAX``
-outlines. An id the project does not list is left out, so a grid that has just lost an image still gets the
-others.
+then the guesses of a model nobody answered yet, marked ``suggested``. A mask or a region (a label or a
+suggestion) also gives ``rings``: its pixels traced on a grid of at most ``MASK_GRID`` cells a side, the outer
+ring and the holes of each part, so a thumbnail fills the pixels and not only the box around them. Values are
+relative to the image (0 to 1) and rounded; a long ring keeps every n-th vertex, and an image keeps its first
+``OBJECTS_MAX`` outlines. An id the project does not list is left out, so a grid that has just lost an image
+still gets the others.
 """
 
 from collections.abc import Iterable
+from functools import lru_cache
 from itertools import chain, islice
+from pathlib import Path
 
+import numpy as np
 from fastapi import APIRouter, Query
+from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel
 
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.labeling.shapes.geometry import mask_to_polygons
+from continuous_learning.labeling.shapes.mask_files import resolve
+from continuous_learning.labeling.shapes.mask_review import KINDS
 from continuous_learning.web.api.deps import LabelsDep
 from continuous_learning.web.api.images.images_views import parse_ids
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH
@@ -26,6 +35,8 @@ router = APIRouter(prefix="/api")
 OBJECTS_MAX = 100  # the most objects drawn on one thumbnail
 POINTS_MAX = 48  # the most vertices of one ring on a thumbnail
 DIGITS = 4  # a thumbnail never needs more precision
+MASK_GRID = 96  # the most cells of the longest side of the grid a mask is traced on
+TRACED_MAX = 2048  # the traced masks kept in memory (a mask file never changes: a new mask gets a new name)
 
 
 class OutlineOut(BaseModel):
@@ -35,6 +46,7 @@ class OutlineOut(BaseModel):
     kind: str
     bbox: list[float] | None = None
     points: list[list[float]] | None = None
+    rings: list[list[list[float]]] | None = None
     suggested: bool = False
 
 
@@ -57,12 +69,57 @@ def thin_ring(points: list[list[float]]) -> list[list[float]]:
     return [[round(float(x), DIGITS), round(float(y), DIGITS)] for x, y in points[::step]]
 
 
-def outline_of(item: dict[str, object], suggested: bool = False) -> OutlineOut | None:
+@lru_cache(maxsize=TRACED_MAX)
+def traced_mask(path: Path) -> tuple[tuple[tuple[float, float], ...], ...]:
+    """Trace the PNG of a mask on a grid of at most ``MASK_GRID`` cells a side.
+
+    A cell is set when any pixel under it is set, so a thin part stays in sight on a thumbnail.
+
+    Args:
+        path: the 1-bit PNG of the mask.
+
+    Returns:
+        The outer ring and the holes of each part, relative to the image; empty when the file cannot be read.
+    """
+    try:
+        with Image.open(path) as image:
+            width, height = image.size
+            scale = min(1.0, MASK_GRID / max(width, height, 1))
+            size = (max(1, round(width * scale)), max(1, round(height * scale)))
+            cells = np.asarray(image.convert("L").resize(size, Image.Resampling.BOX)) > 0
+    except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError):
+        return ()
+    return tuple(ring for polygon in mask_to_polygons(cells) for ring in (polygon.points, *polygon.holes))
+
+
+def mask_rings(folder: Path, image_id: str, item: dict[str, object]) -> list[list[list[float]]] | None:
+    """Give the traced rings of a mask or a region, each with at most ``POINTS_MAX`` vertices.
+
+    Args:
+        folder: the folder of the project.
+        image_id: the image the object belongs to.
+        item: the object or the suggestion as the label file keeps it.
+
+    Returns:
+        The rings; None for another kind, a missing ``png`` or a file that cannot be read.
+    """
+    stored = item.get("png")
+    if item.get("kind") not in KINDS or not isinstance(stored, str):
+        return None
+    path = resolve(folder, image_id, stored)
+    rings = traced_mask(path) if path is not None else ()
+    return [thin_ring([list(point) for point in ring]) for ring in rings] or None
+
+
+def outline_of(
+    item: dict[str, object], suggested: bool = False, rings: list[list[list[float]]] | None = None
+) -> OutlineOut | None:
     """Give the outline of one stored object or suggestion.
 
     Args:
         item: the object as the label file keeps it (``kind``, ``class``, ``bbox`` or ``points``).
         suggested: True for a guess of a model, which a thumbnail draws apart from the labels.
+        rings: the traced pixels of a mask or a region (``mask_rings``).
 
     Returns:
         The outline, or None for an object with nothing to draw.
@@ -75,22 +132,31 @@ def outline_of(item: dict[str, object], suggested: bool = False) -> OutlineOut |
     bbox = item.get("bbox")
     if isinstance(bbox, list) and len(bbox) == 4:
         rounded = [round(float(value), DIGITS) for value in bbox]
-        return OutlineOut(class_id=class_id, kind=kind, bbox=rounded, suggested=suggested)
+        return OutlineOut(class_id=class_id, kind=kind, bbox=rounded, rings=rings, suggested=suggested)
     return None
 
 
-def outlines_of(objects: Iterable[JsonObject], suggestions: Iterable[JsonObject]) -> list[OutlineOut]:
+def outlines_of(
+    objects: Iterable[JsonObject],
+    suggestions: Iterable[JsonObject],
+    folder: Path | None = None,
+    image_id: str = "",
+) -> list[OutlineOut]:
     """Give the outlines of an image: its objects, then its pending suggestions, at most ``OBJECTS_MAX``.
 
     Args:
         objects: the objects of the label, in paint order.
         suggestions: the guesses of a model still waiting for an answer.
+        folder: the folder of the project, to trace the masks (None draws a mask as its box).
+        image_id: the image.
 
     Returns:
         The outlines to draw.
     """
-    drawn = chain(
-        (outline_of(item) for item in objects), (outline_of(item, suggested=True) for item in suggestions)
+    tagged = chain(((item, False) for item in objects), ((item, True) for item in suggestions))
+    drawn = (
+        outline_of(item, guess, mask_rings(folder, image_id, item) if folder is not None else None)
+        for item, guess in tagged
     )
     return list(islice((outline for outline in drawn if outline is not None), OBJECTS_MAX))
 
@@ -115,10 +181,11 @@ def get_outlines(
     if not wanted:
         raise InvalidRequest("ids")
     items: dict[str, list[OutlineOut]] = {}
+    folder = labels.projects.path_of(project_id)
     for image_id in wanted:
         try:
             record = labels.get(project_id, image_id, annotation_type=annotation_type)
         except ImageNotFound:
             continue
-        items[image_id] = outlines_of(record.objects, record.suggestions)
+        items[image_id] = outlines_of(record.objects, record.suggestions, folder, image_id)
     return OutlinesOut(items=items)

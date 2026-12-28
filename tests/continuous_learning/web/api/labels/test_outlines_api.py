@@ -2,10 +2,11 @@
 
 import numpy as np
 
-from continuous_learning.labeling.shapes.mask_pixels import rle_encode
+from continuous_learning.labeling.shapes.mask_pixels import encode_png, rle_encode
 from continuous_learning.web.api.labels.outlines_api import (
     OBJECTS_MAX,
     POINTS_MAX,
+    mask_rings,
     outline_of,
     outlines_of,
     thin_ring,
@@ -45,6 +46,7 @@ def test_outlines_give_polygons_and_mask_boxes_by_image(client, tmp_path, make_i
     polygon, mask = items[ids[0]]
     assert (polygon["kind"], polygon["class_id"], polygon["points"][0]) == ("polygon", cell, [0.1, 0.1])
     assert mask["kind"] == "mask" and mask["bbox"] == [0.5, 0.5, 0.5, 0.5]
+    assert mask["rings"] == [[[1.0, 0.5], [1.0, 1.0], [0.5, 1.0], [0.5, 0.5]]]  # its pixels, to fill
 
 
 def test_outlines_need_ids_and_a_known_project(client, tmp_path, make_image):
@@ -72,3 +74,22 @@ def test_outlines_of_add_the_pending_suggestions_after_the_objects_up_to_the_lim
     drawn = outlines_of([box], [guess])
     assert [(item.class_id, item.suggested) for item in drawn] == [("c1", False), ("c2", True)]
     assert len(outlines_of([box] * OBJECTS_MAX, [guess])) == OBJECTS_MAX
+
+
+def test_mask_rings_trace_a_large_mask_on_a_small_grid_and_skip_what_cannot_be_read(tmp_path):
+    pixels = np.zeros((600, 1200), dtype=bool)
+    pixels[150:450, 300:900] = True
+    pixels[250:350, 500:700] = False  # a hole
+    folder = tmp_path / "masks" / "i1"
+    folder.mkdir(parents=True)
+    (folder / "s1-a.png").write_bytes(encode_png(pixels))
+    (folder / "s2-b.png").write_bytes(b"not a png")
+    guess = {"kind": "region", "class": "c1", "png": "masks/i1/s1-a.png", "bbox": [0.25, 0.25, 0.5, 0.5]}
+    outer, hole = mask_rings(tmp_path, "i1", guess)
+    assert len(outer) == 4 and min(x for x, _ in outer) == 0.25 and max(y for _, y in outer) == 0.75
+    assert sorted({x for x, _ in hole}) == [0.4167, 0.5833]  # the hole stays open
+    assert mask_rings(tmp_path, "i1", {**guess, "png": "masks/i1/s2-b.png"}) is None
+    assert mask_rings(tmp_path, "i1", {**guess, "png": "../outside.png"}) is None
+    assert mask_rings(tmp_path, "i1", {**guess, "kind": "box"}) is None
+    outline = outlines_of([], [guess], tmp_path, "i1")[0]
+    assert outline.suggested and outline.rings == [outer, hole] and outline.bbox == guess["bbox"]
