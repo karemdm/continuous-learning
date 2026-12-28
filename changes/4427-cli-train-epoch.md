@@ -1,1 +1,0 @@
-- The progress of a training in the terminal names its epoch, for example `epoch 2 of 60`, as the Models screen does.

@@ -1,1 +1,0 @@
-- Comparing two versions that gave the same answer to every image says they learned the same thing, instead of asking for more images.

@@ -1,1 +1,0 @@
-- Overview says how many images are kept to measure when the goal is short and no image is left to label, and offers to use them as examples instead of only importing.

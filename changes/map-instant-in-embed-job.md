@@ -1,1 +1,0 @@
-- The embed job stores the similarity map layout and its clusters when it ends, so the first time the map is opened it no longer clusters inside the request.

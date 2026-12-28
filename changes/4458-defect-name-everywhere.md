@@ -1,1 +1,0 @@
-- In Portuguese the default defect class of an anomaly project shows as Defeito on Label, Data and Settings too, as it does in the project lists.

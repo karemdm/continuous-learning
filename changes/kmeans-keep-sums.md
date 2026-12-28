@@ -1,1 +1,0 @@
-- Internal: the clusters of the Curation map are found in about half the time at 10,000 images, with the same result.

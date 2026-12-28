@@ -1,1 +1,0 @@
-- Command line: `jobs list` and `jobs clear` refuse an unknown project, `--type` names the types of the project when it lacks one, and an import writes why boxes or shapes were refused.

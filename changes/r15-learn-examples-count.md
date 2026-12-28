@@ -1,1 +1,0 @@
-- The Learn button of Label and Data and the next step of Overview count an image of several classes once ("Learn from 30 examples" for 30 labeled images, not the sum of the classes).

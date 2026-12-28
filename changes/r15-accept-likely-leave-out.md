@@ -1,1 +1,0 @@
-- Label: Accept the Likely leaves out the images whose suggestion was marked wrong in the sample; they stay to review one by one.

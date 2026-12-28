@@ -1,1 +1,0 @@
-- Curation: a check with no count shows a dash and says what gives it, instead of "Not run"; the health checks run by themselves on images never measured; Possible mislabels has no chip on a type it cannot check.

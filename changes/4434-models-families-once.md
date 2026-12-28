@@ -1,1 +1,0 @@
-- Models reads the family catalogue once when it opens, not twice.

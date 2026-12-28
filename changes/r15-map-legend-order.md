@@ -1,1 +1,0 @@
-- The legend of the similarity map lists the classes in their order, then the images kept to measure, then those with none.

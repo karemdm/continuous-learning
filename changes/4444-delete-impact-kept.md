@@ -1,1 +1,0 @@
-- The delete dialog of a version counts the suggestions it removes without the images kept to measure, as the card of the version does.

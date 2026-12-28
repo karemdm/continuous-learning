@@ -1,1 +1,0 @@
-- The `--format` of `import boxes` and of `export` is checked by the command line, as the one of `import shapes` already was: a wrong value is a usage error that lists the formats.

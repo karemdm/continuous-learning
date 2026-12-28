@@ -1,1 +1,0 @@
-- Curation: in a group of copies, a click on a thumbnail chooses the image that stays (the app suggests one), and "Move the others to the trash" removes the other copies from the project, with an Undo; groups of similar images no longer mark an image that stays.

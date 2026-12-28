@@ -1,1 +1,0 @@
-- The toasts of flagging an image and of removing the flag end with a period.

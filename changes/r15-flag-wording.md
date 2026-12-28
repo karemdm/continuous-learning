@@ -1,1 +1,0 @@
-- Label: in Check labels the bar says "Flag for review" like the Info tab, and both buttons show the Shift + M shortcut.

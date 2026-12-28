@@ -1,1 +1,0 @@
-- Activity: Clear finished jobs is disabled while the list is empty.
