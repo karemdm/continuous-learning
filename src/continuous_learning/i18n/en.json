@@ -3287,6 +3287,8 @@
   "ui.goal.project": "Whole project",
   "ui.goal.of": "{count} of {goal}",
   "ui.goal.missing": "{count} missing",
+  "ui.goal.missing_kept": "{count} missing; {kept} {kept:image is|images are} kept to measure",
+  "ui.goal.use_kept": "Use kept images as examples",
   "ui.goal.reached": "Goal reached",
   "ui.goal.label_class": "Label this class",
   "ui.goal.hint": "How many labeled images each class has, against the goal.",

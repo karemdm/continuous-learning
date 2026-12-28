@@ -117,6 +117,21 @@ def test_a_single_class_has_no_row_of_the_whole_project_and_links_to_data_itself
     assert shown == [[None, [["button", None]]], [None, [["a", "#/p/p1/data"]]]]
 
 
+@needs_node
+def test_with_images_kept_to_measure_the_missing_note_says_so_and_offers_to_use_them():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const host = document.createElement("section");
+        mod.drawGoalCard(host, { project: { id: "p1", type: "classification" }, classes, counts: { a: 5, b: 2 }, goal: 5, pace: null, unlabeled: 0, kept: 28 });
+        const whole = host.querySelector(".goal-project");
+        return [whole.querySelector(".goal-missing").textContent, whole.querySelector(".btn").textContent];
+        """,
+    )
+    assert shown == ["ui.goal.missing_kept", "ui.goal.use_kept"]
+
+
 def test_the_project_summary_counts_the_images_left_to_label_for_the_card():
     summary = read_static("js", "components", "project-summary.js")
     assert "const unlabeled = Math.max(0, labelableImages(images, references) - numbers.labeled);" in summary

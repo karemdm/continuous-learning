@@ -448,7 +448,7 @@ export async function mountProjectSummary({ nextStep, metrics, labels, progress,
   }
   if (progress) {
     const unlabeled = Math.max(0, labelableImages(images, references) - numbers.labeled);
-    drawGoalCard(progress, { project, classes: project.classes, counts, unlabeled, ...goalInfo });
+    drawGoalCard(progress, { project, classes: project.classes, counts, unlabeled, kept: references, ...goalInfo });
   }
   drawTypes(types, {
     project,
