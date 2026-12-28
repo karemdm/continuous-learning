@@ -8,7 +8,9 @@ An archive is refused when:
 
 - it is not a ``.zip``, has no ``manifest.json``, the manifest is not of a project archive, it has no
   ``project/project.json``, or a name inside could leave its folder (``..``, an absolute or drive path, a
-  backslash) (``archive_invalid``);
+  backslash), or it lists a file an export never writes: an image or mask not named ``<id><ext>`` with an
+  image extension right under ``images/`` or ``images/masks/``, or a project file of another kind or in
+  another folder than the export keeps (``archive_invalid``);
 - its ``format_version`` is newer than this version reads (``archive_newer_format``, with ``found`` and
   ``supported``);
 - a file listed is missing, a file is not listed or cannot be inflated, a hash or a size does not match, or
@@ -24,6 +26,13 @@ import zlib
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
+from continuous_learning.archive.contents import (
+    CACHE_FOLDERS,
+    DATA_SUFFIXES,
+    PROJECT_FOLDERS,
+    file_reason,
+    version_of,
+)
 from continuous_learning.archive.manifest import (
     ARCHIVE_FORMAT,
     ARCHIVE_FORMAT_VERSION,
@@ -32,12 +41,12 @@ from continuous_learning.archive.manifest import (
     PROJECT_PREFIX,
     ArchiveEntry,
 )
-from continuous_learning.archive.media import IMAGES_PREFIX
+from continuous_learning.archive.media import IMAGES_PREFIX, MASKS_PREFIX
 from continuous_learning.core.errors_archive import ArchiveDamaged, ArchiveInvalid, ArchiveNewerFormat
 from continuous_learning.core.errors_data import FileNotFound
 from continuous_learning.core.job_entry import Cancelled, Progress
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.projects.image_records import ID_LENGTH
+from continuous_learning.projects.image_records import EXTENSIONS, ID_LENGTH, ID_PATTERN
 
 PROJECT_FILE_NAME = PROJECT_PREFIX + "project.json"
 # A drive or a stream (``:``), a backslash, and a part that ends with a dot or a space: ``.``, ``..`` and a
@@ -48,6 +57,8 @@ _DEVICE_PART = re.compile(r"(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?$", re
 # Largest manifest read, in bytes: about 150 bytes per listed file, room for hundreds of thousands of files,
 # while a tiny archive whose manifest inflates to gigabytes is refused before it is read.
 MANIFEST_MAX = 64 * 1024 * 1024
+# The kinds of file the model of a version is written in, under ``models/m<N>/``, besides the data kinds
+MODEL_SUFFIXES = DATA_SUFFIXES | frozenset({".pt", ".pth", ".onnx", ".safetensors", ".bin", ".ckpt", ".yaml"})
 
 
 @dataclass(frozen=True)
@@ -122,9 +133,38 @@ def entry_of(item: object, path: Path) -> ArchiveEntry:
         or not safe_name(name)
     ):
         raise ArchiveInvalid(str(path))
-    if not (name.startswith(PROJECT_PREFIX) or name.startswith(IMAGES_PREFIX)):
+    if not exported_name(name):
         raise ArchiveInvalid(str(path))
     return ArchiveEntry(name, digest, size)
+
+
+def exported_name(name: str) -> bool:
+    """Tell whether a name of the manifest is one an export writes, so an import never plants other files.
+
+    Args:
+        name: a safe name of the archive, with ``/``.
+
+    Returns:
+        True for an image or a mask named ``<id><ext>`` (an image extension) right under ``images/`` or
+        ``images/masks/``, and for a project file the export keeps: at the top of the project or in one of
+        its folders (``PROJECT_FOLDERS``), not in a cache folder, not a log, a
+        temporary or a worker file, and of a data kind (``.json``, ``.png``, ``.npz``...) or, under
+        ``models/m<N>/``, of a model kind (``.pt``, ``.onnx``, ``.safetensors``...).
+    """
+    if name.startswith(IMAGES_PREFIX):
+        file_name = name.removeprefix(MASKS_PREFIX).removeprefix(IMAGES_PREFIX)
+        stem, dot, suffix = file_name.rpartition(".")
+        return bool(dot) and bool(ID_PATTERN.match(stem)) and f".{suffix}" in EXTENSIONS
+    if not name.startswith(PROJECT_PREFIX):
+        return False
+    path = PurePosixPath(name.removeprefix(PROJECT_PREFIX))
+    folders = path.parts[:-1]
+    if folders and folders[0] not in PROJECT_FOLDERS:
+        return False
+    if CACHE_FOLDERS.intersection(folders) or file_reason(Path(path)) is not None:
+        return False
+    kinds = MODEL_SUFFIXES if version_of(path.parts) is not None else DATA_SUFFIXES
+    return path.suffix.lower() in kinds
 
 
 def parse_manifest(raw: bytes, path: Path) -> ArchiveManifest:

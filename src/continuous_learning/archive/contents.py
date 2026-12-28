@@ -18,7 +18,7 @@ Out stay, counted by reason in the manifest:
 - ``unfinished``: temporary files, the files of a running worker (``spec.json``, ``cancel``) and the folder of
   a version that was never written (no ``card.json``);
 - ``weights``: the files of a version's model (its ``artefact`` and its ``weights/`` folder) unless asked for;
-- ``unknown``: any other kind of file.
+- ``unknown``: any other kind of file, and any file in a folder a project does not have (``PROJECT_FOLDERS``).
 """
 
 import json
@@ -30,7 +30,7 @@ from pathlib import Path
 from continuous_learning.labeling.classes.constants import LABELS_FOLDER
 from continuous_learning.labeling.classes.label_index import LABEL_SUFFIX
 from continuous_learning.labeling.shapes.mask_files import MASKS_FOLDER
-from continuous_learning.ml.curation.map_store import is_map_file
+from continuous_learning.ml.curation.map_store import CURATION_FOLDER, is_map_file
 from continuous_learning.ml.versions.models import CARD_FILE, FOLDER_PATTERN, MODELS_FOLDER
 from continuous_learning.projects.data_changes import is_index
 
@@ -42,6 +42,10 @@ LOG = "log"
 UNFINISHED = "unfinished"
 UNKNOWN = "unknown"
 
+# The folders of a project folder (its other files lie at its top)
+PROJECT_FOLDERS = frozenset(
+    {LABELS_FOLDER, MASKS_FOLDER, "snapshots", MODELS_FOLDER, CURATION_FOLDER, "suggestions"}
+)
 CACHE_FOLDERS = frozenset({"cache", "tmp", "checkpoint"})
 EMBEDDING_FILES = frozenset({"vectors.npy", "normal_vectors.npy", "text.npy"})
 WORKER_FILES = frozenset({"spec.json", "cancel", "reserved.json"})
@@ -299,6 +303,8 @@ def sort_files(project_dir: Path, paths: Iterable[Path], plan: Plan) -> None:
                 listed = weights[version]
                 if inside in listed or relative[2] == WEIGHTS_FOLDER:
                     role = WEIGHTS
+        if reason is None and len(relative) > 1 and relative[0] not in PROJECT_FOLDERS:
+            reason = UNKNOWN
         if reason is None and role == DATA and path.suffix.lower() not in DATA_SUFFIXES:
             reason = UNKNOWN
         if reason is not None:

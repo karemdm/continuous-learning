@@ -1055,7 +1055,9 @@ to another computer. The archive holds `manifest.json` (written last) and the fi
   of the computer becomes `user`.
 - **Import** (`reader.py`, `importer.py`): the manifest and every hash are checked before anything is
   written. A file that is not a project archive, has an unsafe name inside (`..`, an absolute or drive path, a
-  backslash) or misses `project/project.json` is refused (`archive_invalid`); a newer `format_version` is
+  backslash), lists a file an export never writes (an image or mask not named `<id><ext>` right under
+  `images/` or `images/masks/`, a project file of another kind or in another folder) or misses
+  `project/project.json` is refused (`archive_invalid`); a newer `format_version` is
   refused with `found` and `supported` (`archive_newer_format`); a missing, unlisted or changed file, or an
   image not named after the hash of its bytes, is refused (`archive_damaged`). A refused archive changes
   nothing.

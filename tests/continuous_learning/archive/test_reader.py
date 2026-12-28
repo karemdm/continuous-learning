@@ -8,6 +8,7 @@ import pytest
 from continuous_learning.archive import reader
 from continuous_learning.archive.manifest import ARCHIVE_FORMAT, ARCHIVE_FORMAT_VERSION, ArchiveEntry
 from continuous_learning.archive.reader import (
+    exported_name,
     named_after_hash,
     read_manifest,
     safe_name,
@@ -95,6 +96,46 @@ def test_a_cancel_stops_the_check(tmp_path):
 def test_what_is_not_a_project_archive_is_refused(tmp_path, manifest):
     with pytest.raises(ArchiveInvalid):
         read_manifest(build(tmp_path / "a.zip", {"project/project.json": PROJECT}, manifest))
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "images/3ab0345d2e91deda.bat",
+        "images/zz/yy/3ab0345d2e91deda.png",
+        "images/masks/x/3ab0345d2e91deda.png",
+        "images/3AB0345D2E91DEDA.png",
+        "images/3ab0345d2e91deda",
+        "project/evil.exe",
+        "project/sub/deep/x.json",
+        "project/models/m1/weights/evil.exe",
+        "project/cache/a.json",
+        "project/run.log",
+        "project/models/m1/spec.json",
+        "project/labels/a.json.bak",
+    ],
+)
+def test_a_manifest_listing_a_file_an_export_never_writes_is_refused(tmp_path, name):
+    files = {"project/project.json": PROJECT, name: b"x"}
+    with pytest.raises(ArchiveInvalid):
+        read_manifest(build(tmp_path / "a.zip", files))
+
+
+def test_the_files_an_export_writes_are_accepted():
+    for name in (
+        "images/3ab0345d2e91deda.png",
+        "images/masks/3ab0345d2e91deda.tiff",
+        "project/images.json",
+        "project/labels/a.json",
+        "project/masks/a/b.png",
+        "project/curation/groups.json",
+        "project/models/m1/card.json",
+        "project/models/m1/weights/best.pt",
+        "project/models/m2/model.safetensors",
+        "project/models/m3/bank.npz",
+    ):
+        assert exported_name(name), name
+    assert not exported_name("project/model.safetensors")
 
 
 def test_files_that_are_not_archives_are_refused(tmp_path):
