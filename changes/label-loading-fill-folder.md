@@ -1,0 +1,1 @@
+- Label shows "Loading the image" over the canvas until a picture is there (nothing can be drawn meanwhile); the fill control reads "Fill 0%", not a bare number beside the zoom buttons; the folder import dialog says "Reading the folder" while the server answers.

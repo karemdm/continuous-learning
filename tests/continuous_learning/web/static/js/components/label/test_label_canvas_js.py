@@ -127,3 +127,24 @@ def test_an_empty_canvas_does_not_zoom_and_says_no_image_is_shown():
         """,
     )
     assert shown == {"empty": 1, "zoomed": True, "cleared": 1}
+
+
+@needs_node
+def test_a_waiting_cover_takes_the_pointer_until_the_first_picture_is_there():
+    shown = dom_run(
+        MODULE,
+        CANVAS
+        + """
+        const cover = canvas.element.querySelector(".canvas-loading");
+        const idle = cover.hidden;
+        canvas.show({ thumb: "t.jpg", src: "a.jpg", alt: "a", width: 5120, height: 3840 });
+        const waiting = cover.hidden;
+        canvas.element.querySelector(".canvas-img").dispatchEvent(new Event("load"));
+        const loaded = cover.hidden;
+        canvas.show({ thumb: "t2.jpg", src: "b.jpg", alt: "b", width: 400, height: 300 });
+        const again = cover.hidden;
+        canvas.clear();
+        return [idle, waiting, loaded, again, cover.hidden];
+        """,
+    )
+    assert shown == [True, False, True, False, True]

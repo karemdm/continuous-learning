@@ -165,8 +165,8 @@ def test_the_bottom_bar_of_boxes_fits_one_row_at_1920_px_and_keeps_the_text_of_m
     box = read_box_screen()
     assert 's.redo.title = s.say("ui.boxes.redo_hint");' in box
     assert 'class: "btn btn-secondary label-complete"' in box
-    # the fill step stays visible next to the Layers icon
-    assert "`${formatNumber(s.fill)}%`" in box
+    # the fill step stays visible next to the Layers icon, with the word that says it is not the zoom
+    assert 's.say("ui.boxes.fill", { value: formatNumber(s.fill) })' in box
     # the toasts of the screen go over the side panel, and they are one sentence with no "Done" word in front
     assert 'anchorToasts(s.q(".label-toolbar"), s.signal, s.q(".label-classes"))' in box
     assert "plain: true" in box
