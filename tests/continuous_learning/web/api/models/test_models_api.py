@@ -84,6 +84,8 @@ def test_detection_learns_suggests_and_is_reviewed_box_by_box(client, tmp_path, 
     refused = client.post(f"{base}/train", json={"family": "cls-finetune-timm", "device": "cpu"})
     assert refused.status_code == 422 and refused.json()["code"] == "family_not_of_type"
     assert "det-matching-ntt" in refused.json()["params"]["families"]  # names the families of the type
+    named = client.get(f"{base}/models").json()["state"]["default_family"]
+    assert named.startswith("det-") and named != "det-derived-regions"  # a family that trains by itself
     default = client.post(f"{base}/train", json={"device": "cpu"}).json()
     assert default.get("code") not in ("family_not_of_type", "family_not_trainable"), default
     response = client.post(f"{base}/train", json={"family": "fake-detect", "device": "cpu"})

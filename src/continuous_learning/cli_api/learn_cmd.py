@@ -19,7 +19,6 @@ from continuous_learning.core.errors_projects import TypeChoiceNeeded
 from continuous_learning.labeling.classes.constants import OBJECT_TYPES
 from continuous_learning.ml.catalog.families import TEST_PREFIX
 
-UNUSABLE_STATUSES = ("needs_extra", "licence_gate")  # a family that cannot train as installed
 FINETUNE = "finetune"  # the approach of a family that trains (``POST .../train``)
 FAMILY_HELP = (
     "family id; classification: a memory family (it learns) or a fine-tuning family (it trains); anomaly: "
@@ -40,8 +39,9 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         help="run a learn round on the labeled images of a project",
         description=(
             "Learn from the examples of a type. It adds a version; it never makes one current. "
-            "Boxes (detection) and shapes (segmentation) train a family, by default the one that matches "
-            "by example, in the variant the server picks for the device. Classification and anomaly learn "
+            "Boxes (detection) and shapes (segmentation) train a family, by default the one the server picks "
+            "(the first that can train now, as the Train screen does), in the variant it picks for the "
+            "device. Classification and anomaly learn "
             "with their default family unless --family names one; a fine-tuning family of classification "
             "trains."
         ),
@@ -127,40 +127,6 @@ def family_of(transport: Transport, annotation_type: str, family_id: str) -> dic
     return dict(found)
 
 
-def is_usable(family: dict[str, object]) -> bool:
-    """Tell whether a family can train now: its components are installed and its licence is accepted.
-
-    Args:
-        family: a family as ``GET /api/families`` gives it.
-
-    Returns:
-        False for a family that needs an extra, is behind a licence gate or has a licence not verified.
-    """
-    licence = family.get("licence")
-    unverified = isinstance(licence, dict) and licence.get("verified") is False
-    return family.get("status") not in UNUSABLE_STATUSES and not unverified
-
-
-def usable_default(transport: Transport, annotation_type: str) -> dict[str, object]:
-    """Choose the family a type trains with when none is named, as the Train screen does.
-
-    Args:
-        transport: the connection to the API.
-        annotation_type: the annotation type (its functionality).
-
-    Returns:
-        Nothing to send when the recommended family of the type can be used (the server takes it); else the
-        ``family`` of the first one of the type that can be used and trains by itself (not one derived from
-        another version); nothing when none can.
-    """
-    families = families_of(transport, annotation_type)
-    recommended = next((item for item in families if item.get("recommended_for")), None)
-    if recommended is None or is_usable(recommended):
-        return {}
-    ready = next((item for item in families if is_usable(item) and item.get("approach") != "derived"), None)
-    return {} if ready is None else {"family": ready.get("id")}
-
-
 def learn_request(transport: Transport, args: argparse.Namespace) -> tuple[str, dict[str, object]]:
     """Choose the route of a learn round and the family part of its body.
 
@@ -170,17 +136,15 @@ def learn_request(transport: Transport, args: argparse.Namespace) -> tuple[str, 
 
     Returns:
         ``train`` or ``learn`` and the ``family`` and ``variant`` to send (none when the type keeps the
-        default of the server; boxes and shapes name another family when the recommended one cannot be
-        used). Boxes and shapes always train; a fine-tuning family of another type trains too.
+        default of the server). Boxes and shapes always train; a fine-tuning family of another type
+        trains too.
 
     Raises:
         FamilyNotOfType: if ``--family`` is not a family of the type.
     """
     if args.family is None:
         chosen = {} if args.variant is None else {"variant": args.variant}
-        if args.type not in OBJECT_TYPES:
-            return "learn", chosen
-        return "train", {**usable_default(transport, args.type), **chosen}
+        return ("train" if args.type in OBJECT_TYPES else "learn"), chosen
     found = family_of(transport, args.type, args.family)
     trains = args.type in OBJECT_TYPES or found.get("approach") == FINETUNE
     body: dict[str, object] = {"family": args.family}
