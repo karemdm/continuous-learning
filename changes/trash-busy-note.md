@@ -1,0 +1,1 @@
+- Trash: the note about a running process shows only when the trash has projects, names what runs, links to Activity and no longer repeats itself.

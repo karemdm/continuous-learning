@@ -3606,7 +3606,7 @@
   "ui.trash.rename.field": "New name",
   "ui.trash.deleted": "Project “{name}” deleted for good.",
   "ui.trash.emptied": "Trash emptied.",
-  "ui.trash.busy": "A process is running ({reason}). Wait for it to finish to delete for good; you can restore now.",
+  "ui.trash.busy": "To delete for good, wait: {reason}. You can restore now.",
   "ui.trash.confirm.final": "This cannot be undone.",
   "ui.trash.confirm.one_title": "Delete “{name}” for good?",
   "ui.trash.confirm.one_what": "The project “{name}” will be deleted for good, with its labels, versions and the image files no other project lists.",
