@@ -260,6 +260,16 @@ export function likelyUsedNote(card) {
 }
 
 /**
+ * Tell whether a version can answer the images nobody labeled: a fine-tuned version, one of shapes, one of examples
+ * with a head and one of anomaly with a bank.
+ * @param {Object} card - the version card.
+ * @returns {boolean} true when the version can suggest labels for new images.
+ */
+export function answersImages(card) {
+  return isFinetuned(card) || isShapeCard(card) || (card.type === CLASSIFICATION && card.artefact?.kind === "head") || (card.type === ANOMALY && card.artefact?.kind === "bank");
+}
+
+/**
  * Draw the card of a version.
  * @param {Object} card - the card (`GET .../models/{n}`).
  * @param {Object} options - how to draw it.
@@ -288,9 +298,7 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
     buttons.push(el("button", { type: "button", class: "btn btn-primary", onclick: () => actions.makeCurrent(card.number) }, icon("check"), el("span", { text: t("ui.models.versions.make_current") })));
   }
   const shapes = isShapeCard(card);
-  // a fine-tuned version, one of shapes, one of examples with a head and one of anomaly with a bank answer the images nobody labeled
-  const answers = finetuned || shapes || (card.type === CLASSIFICATION && card.artefact?.kind === "head") || (card.type === ANOMALY && card.artefact?.kind === "bank");
-  if (isCurrent && answers) {
+  if (isCurrent && answersImages(card)) {
     buttons.push(el("button", { type: "button", class: "btn btn-secondary", disabled: predicting?.busy === true, onclick: () => actions.predict(card.number) }, icon("sparkle"), el("span", { text: t("ui.models.predict.button") })));
   }
   if (card.exportable === true) {  // the server decides which versions export to ONNX
@@ -310,7 +318,7 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
   buttons.push(el("button", { type: "button", class: "btn btn-secondary btn-danger-outline", "aria-label": t("ui.models.versions.delete_named", { model: card.number }), onclick: () => actions.remove(card.number) }, icon("trash"), el("span", { text: t("ui.models.delete.button") })));
   const runLink = card.run?.job && actions.openRun ? el("button", { type: "button", class: "btn btn-link", text: t("ui.models.versions.run", { number: card.run.seq ?? "–" }), onclick: () => actions.openRun(card.run.job) }) : null;
   const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h2", { text: title }), runLink, isCurrent ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.versions.current") })) : null, (isCurrent || suggesting === card.number) && card.data_changed === true ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.data_changed_help"), text: t("ui.models.versions.data_changed") }) : null, shapes && card.output ? el("span", { class: "badge", text: t(card.output === "region_probs" ? "ui.models.output.region_probs" : "ui.models.output.instance_masks") }) : null, card.source_stale ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.stale_help"), text: t("ui.models.versions.stale") }) : null, card.stale ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.stale_regions_help"), text: t("ui.models.versions.stale_regions") }) : null, card.needs_reinstall ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.needs_reinstall_help"), text: t("ui.models.versions.needs_reinstall") }) : null), el("div", { class: "card-actions" }, ...buttons));
-  const note = card.source && card.approach === "derived" && !shapes ? el("p", { class: "muted version-source", text: [t(card.source.type === ANOMALY ? "ui.models.versions.follows_anomaly" : "ui.models.versions.follows", { model: card.source.model }), isCurrent ? t("ui.models.predict.derived") : ""].filter(Boolean).join(" ") }) : isCurrent && !answers ? el("p", { class: "muted", text: t("ui.models.predict.memory") }) : card.output === "region_probs" && card.provides_scores === false ? el("p", { class: "muted", text: t("ui.models.output.no_scores") }) : null;
+  const note = card.source && card.approach === "derived" && !shapes ? el("p", { class: "muted version-source", text: [t(card.source.type === ANOMALY ? "ui.models.versions.follows_anomaly" : "ui.models.versions.follows", { model: card.source.model }), isCurrent ? t("ui.models.predict.derived") : ""].filter(Boolean).join(" ") }) : isCurrent && !answersImages(card) ? el("p", { class: "muted", text: t("ui.models.predict.memory") }) : card.output === "region_probs" && card.provides_scores === false ? el("p", { class: "muted", text: t("ui.models.output.no_scores") }) : null;
   const status = predicting ? el("p", { class: "muted", role: "status", text: predicting.text }) : null;
   const boxes = isBoxCard(card) || shapes;
   const examplesNote = shapes ? t("ui.models.card.object_note", { objects: formatNumber(card.counts?.instances ?? 0) }) : boxes ? t("ui.models.card.box_note", { boxes: formatNumber(card.counts?.instances ?? 0) }) : "";

@@ -50,6 +50,7 @@ answers["/api/projects/p1/tasks?type=classification"] = { status: 200, body: { t
 answers["/api/types"] = { status: 200, body: { types: [] } };
 answers[TYPE + "/labels/summary"] = { status: 200, body: { per_class: {}, reference: { total: 0 } } };
 answers[TYPE + "/models"] = { status: 200, body: { models: [], current: null } };
+answers["/api/jobs?project=p1"] = { status: 200, body: { jobs: [] } };
 const make = () => {
   const root = document.createElement("div");
   for (const name of IDS) {

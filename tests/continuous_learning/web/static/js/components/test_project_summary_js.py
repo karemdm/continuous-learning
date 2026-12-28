@@ -56,21 +56,24 @@ const words = async () => {
     + """)).setLanguage("en", false);
   globalThis.fetch = real;
 };
-const mount = async ({ type = "classification", classes = 2, images = 10, labeled = 0, references = 0, suggestions = null, models = [], current = null, perClass = {}, multi = false } = {}) => {
+const mount = async ({ type = "classification", classes = 2, images = 10, labeled = 0, references = 0, suggestions = null, models = [], current = null, perClass = {}, multi = false, jobs = [] } = {}) => {
   answers = {
     "/tasks": { tasks: [{ id: 7, name: "Task 7", images, labeled, references }] },
     "/labels/summary": { per_class: perClass, reference: { total: references }, suggestions },
     "/models": { models, current },
     "/api/types": { types: [] },
+    "/api/jobs": { jobs },
   };
   const places = Object.fromEntries(["nextStep", "metrics", "labels", "types", "tasks", "classes"].map((name) => [name, document.createElement("section")]));
   const project = { id: "p1", name: "Cats", type, multi_label: multi, typeList: [{ id: type, labeled, classes: [] }], classes: Array.from({ length: classes }, (_, n) => ({ id: `c${n}`, name: `c${n}`, color: "#ff0000" })) };
+  const asked = [];
+  globalThis.fetch = ((real) => async (url, init) => (init?.method === "POST" ? (asked.push([String(url), init.body]), { ok: true, status: 200, json: async () => ({}), headers: new Headers() }) : real(url, init)))(globalThis.fetch);
   await mod.mountProjectSummary(places, project, { onAddClasses() {}, onTypeAdded() {} });
   const band = places.nextStep;
   const actions = band.querySelector(".next-step-actions");
   return { title: band.querySelector("h2").textContent, text: band.querySelector("p").textContent, actions: actions.children.length,
     href: actions.querySelector("a")?.getAttribute("href") ?? null, button: actions.textContent, icon: actions.querySelector("path")?.getAttribute("d") ?? null, result: band.querySelector(".next-step-result"),
-    metrics: places.metrics.textContent, tasks: places.tasks, all: Object.values(places).map((node) => node.textContent).join(" ") };
+    metrics: places.metrics.textContent, tasks: places.tasks, asked, buttons: [...actions.querySelectorAll("button")], all: Object.values(places).map((node) => node.textContent).join(" ") };
 };
 """
 )
@@ -150,6 +153,50 @@ def test_the_next_step_follows_the_classes_the_images_and_the_labels():
     )
     steps = node_json(MODULE, "pickNextStep", expression)
     assert steps == ["classes", "images", "label", "keep", "done"]
+
+
+@needs_node
+def test_the_next_step_says_a_learning_runs_instead_of_offering_to_learn():
+    shown = dom_run(
+        MODULE,
+        SUMMARY
+        + """
+        const running = { id: "j1", kind: "learn_and_suggest", state: "running", params: { type: "classification" } };
+        const idle = await mount({ images: 10, labeled: 10, references: 2 });
+        const busy = await mount({ images: 10, labeled: 10, references: 2, jobs: [running] });
+        const other = await mount({ images: 10, labeled: 10, references: 2, jobs: [{ ...running, params: { type: "detection" } }] });
+        return [idle, busy, other].map((step) => [step.title, step.href]);
+        """,
+    )
+    assert (
+        shown[0][0] == "ui.next.ready.title" and shown[2] == shown[0]
+    )  # another type's learning is not this one's
+    assert shown[1][0] == "ui.next.learning.title" and shown[1][1].endswith("/runs")
+
+
+@needs_node
+def test_the_next_step_offers_to_suggest_on_the_images_the_current_version_has_not_seen():
+    shown = dom_run(
+        MODULE,
+        SUMMARY
+        + """
+        const head = { number: 1, type: "classification", artefact: { kind: "head" }, measure: { status: "measured" } };
+        const suggestions = { to_review: 0, to_label: 7 };
+        const call = { images: 10, labeled: 3, suggestions, models: [head], current: 1 };
+        const offered = await mount(call);
+        offered.buttons[0].click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const running = await mount({ ...call, jobs: [{ id: "j2", kind: "ml_predict", state: "running", params: { type: "classification" } }] });
+        const memory = await mount({ ...call, models: [{ ...head, artefact: { kind: "memory" } }] });
+        const nothing = await mount({ ...call, current: null });
+        return { steps: [offered, running, memory, nothing].map((step) => [step.actions, step.button]), asked: offered.asked.map(([url, body]) => [url, JSON.parse(body).model]) };
+        """,
+    )
+    steps = shown["steps"]
+    assert steps[0][0] == 2 and "ui.next.suggest.action" in steps[0][1]
+    assert steps[1][0] == 2 and "ui.models.predict.working" in steps[1][1]
+    assert steps[2][0] == 1 and steps[3][0] == 1  # a version that cannot answer, or none current: no button
+    assert [(url.endswith("/predict"), model) for url, model in shown["asked"]] == [(True, 1)]
 
 
 @needs_node
