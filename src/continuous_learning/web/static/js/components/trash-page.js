@@ -197,8 +197,8 @@ async function drawTrash(body) {
   const busy = Boolean(trash.busy);
   const count = trash.projects.length;
   clear(body);
-  if (busy) {
-    body.append(el("p", { class: "notice-note", role: "status", text: t("ui.trash.busy", { reason: reasonText(trash.busy) }) }));
+  if (busy && count > 0) {  // an empty trash has nothing to delete for good
+    body.append(el("p", { class: "notice-note", role: "status" }, `${t("ui.trash.busy", { reason: reasonText(trash.busy) })} `, el("a", { href: "#/activity", text: t("ui.activity.label") })));
   }
   paintTrashCount(body.closest(".view-page"), count);
   const summary = count === 0 ? t("ui.trash.none") : t(count === 1 ? "ui.trash.count.one" : "ui.trash.count.other", { count });

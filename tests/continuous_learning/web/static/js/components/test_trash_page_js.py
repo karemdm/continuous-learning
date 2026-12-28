@@ -89,6 +89,20 @@ def test_delete_for_good_waits_for_the_queue_and_restore_does_not():
 
 
 @needs_node
+def test_the_note_about_a_running_process_shows_only_while_the_trash_has_projects():
+    notes = [
+        dom_run(
+            ("components", "trash-page.js"),
+            f"const BUSY = true;\nconst COUNT = {count};\n"
+            + SETUP
+            + "return body.querySelectorAll('.notice-note').length;",
+        )
+        for count in (0, 2)
+    ]
+    assert notes == [0, 1]
+
+
+@needs_node
 def test_the_trash_follows_the_language_only_while_its_page_is_open():
     shown = dom_run(
         ("components", "trash-page.js"),
