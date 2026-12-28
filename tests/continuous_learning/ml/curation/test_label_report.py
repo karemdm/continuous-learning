@@ -71,6 +71,10 @@ def test_before_the_embed_or_with_too_few_images_it_says_why(tmp_path):
     )
     images, labels, tasks = world(tmp_path / "x", {"a0": "A", "b0": "B"})
     assert build_label_check(images, labels, tasks, Queue(), "p1", "classification")["reason"] == "not_enough"
+    images, labels, tasks = world(tmp_path / "cleared", eight(), embed=False)  # the groups outlive the cache
+    assert (
+        build_label_check(images, labels, tasks, Queue(), "p1", "classification")["reason"] == "not_embedded"
+    )
 
 
 def test_a_mislabel_is_reported_with_names_and_neighbours_and_references_stay_blind(tmp_path):

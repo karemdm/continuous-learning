@@ -4,7 +4,7 @@ import numpy as np
 
 from continuous_learning.data.groups import save_groups
 from continuous_learning.ml.curation.picks_report import build_picks
-from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
+from continuous_learning.ml.embeddings.embeddings import EmbeddingStore, drop_everywhere
 
 
 def world(tmp_path, taught=(), measure=(), embed=True):
@@ -38,6 +38,12 @@ def world(tmp_path, taught=(), measure=(), embed=True):
 
 def test_before_the_embed_there_are_no_picks(tmp_path):
     images, labels, tasks = world(tmp_path, embed=False)
+    assert build_picks(images, labels, tasks, "p1", "classification", 3)["reason"] == "not_embedded"
+
+
+def test_after_the_embeddings_are_cleared_the_picks_ask_for_them_again(tmp_path):
+    images, labels, tasks = world(tmp_path, taught=["a"])
+    drop_everywhere(tmp_path / "ws", ["a", "b", "c", "d", "e"])  # the groups file stays
     assert build_picks(images, labels, tasks, "p1", "classification", 3)["reason"] == "not_embedded"
 
 

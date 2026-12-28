@@ -40,8 +40,9 @@ def build_picks(
         task: only the images of this task, or None for all.
 
     Returns:
-        ``ready``, ``reason`` (``not_embedded`` or ``nothing_to_pick`` when there is no pick), ``taught``
-        (how many images teach) and ``picks`` (``id``, ``name``, ``task``, ``distance``).
+        ``ready``, ``reason`` (``not_embedded`` when no image to pick has a vector, or ``nothing_to_pick``
+        when there is no pick), ``taught`` (how many images teach) and ``picks`` (``id``, ``name``, ``task``,
+        ``distance``).
 
     Raises:
         ProjectNotFound: if there is no such project.
@@ -78,5 +79,7 @@ def build_picks(
         }
         for pick in picked
     ]
-    answer.update(ready=bool(picked), reason=None if picked else NOTHING_TO_PICK)
+    unembedded = bool(waiting) and not ids  # the embeddings cache was cleared after the groups were made
+    reason = NOT_EMBEDDED if unembedded else NOTHING_TO_PICK
+    answer.update(ready=bool(picked), reason=None if picked else reason)
     return answer
