@@ -1,0 +1,1 @@
+- The `learn` command of boxes and shapes with no `--family` trains with the same family the Train screen picks when the recommended one is not installed, instead of failing.

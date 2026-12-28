@@ -19,6 +19,7 @@ from continuous_learning.core.errors_projects import TypeChoiceNeeded
 from continuous_learning.labeling.classes.constants import OBJECT_TYPES
 from continuous_learning.ml.catalog.families import TEST_PREFIX
 
+UNUSABLE_STATUSES = ("needs_extra", "licence_gate")  # a family that cannot train as installed
 FINETUNE = "finetune"  # the approach of a family that trains (``POST .../train``)
 FAMILY_HELP = (
     "family id; classification: a memory family (it learns) or a fine-tuning family (it trains); anomaly: "
@@ -87,6 +88,23 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         add_no_wait_option(sub)
 
 
+def families_of(transport: Transport, annotation_type: str) -> list[dict[str, object]]:
+    """List the families a person can choose for a type.
+
+    Args:
+        transport: the connection to the API.
+        annotation_type: the annotation type (its functionality).
+
+    Returns:
+        The families as ``GET /api/families`` gives them. The test families (``fake-*``) count only when the
+        server offers them, as on the screens.
+    """
+    answer = transport.call("GET", f"/api/families?functionality={annotation_type}")
+    listed = answer.get("families", []) if isinstance(answer, dict) else []
+    tests = isinstance(answer, dict) and bool(answer.get("test_families"))
+    return [item for item in listed if tests or not str(item.get("id", "")).startswith(TEST_PREFIX)]
+
+
 def family_of(transport: Transport, annotation_type: str, family_id: str) -> dict[str, object]:
     """Find a family among the families of a type.
 
@@ -99,18 +117,48 @@ def family_of(transport: Transport, annotation_type: str, family_id: str) -> dic
         The family as ``GET /api/families`` gives it.
 
     Raises:
-        FamilyNotOfType: if the type has no family with that id; the error lists the ones it has. The test
-            families (``fake-*``) count only when the server offers them, as on the screens.
+        FamilyNotOfType: if the type has no family with that id; the error lists the ones it has.
     """
-    answer = transport.call("GET", f"/api/families?functionality={annotation_type}")
-    listed = answer.get("families", []) if isinstance(answer, dict) else []
-    tests = isinstance(answer, dict) and bool(answer.get("test_families"))
-    families = [item for item in listed if tests or not str(item.get("id", "")).startswith(TEST_PREFIX)]
+    families = families_of(transport, annotation_type)
     found = next((item for item in families if item.get("id") == family_id), None)
     if found is None:
         names = ", ".join(sorted(str(item.get("id")) for item in families))
         raise FamilyNotOfType(family_id, annotation_type, names)
     return dict(found)
+
+
+def is_usable(family: dict[str, object]) -> bool:
+    """Tell whether a family can train now: its components are installed and its licence is accepted.
+
+    Args:
+        family: a family as ``GET /api/families`` gives it.
+
+    Returns:
+        False for a family that needs an extra, is behind a licence gate or has a licence not verified.
+    """
+    licence = family.get("licence")
+    unverified = isinstance(licence, dict) and licence.get("verified") is False
+    return family.get("status") not in UNUSABLE_STATUSES and not unverified
+
+
+def usable_default(transport: Transport, annotation_type: str) -> dict[str, object]:
+    """Choose the family a type trains with when none is named, as the Train screen does.
+
+    Args:
+        transport: the connection to the API.
+        annotation_type: the annotation type (its functionality).
+
+    Returns:
+        Nothing to send when the recommended family of the type can be used (the server takes it); else the
+        ``family`` of the first one of the type that can be used and trains by itself (not one derived from
+        another version); nothing when none can.
+    """
+    families = families_of(transport, annotation_type)
+    recommended = next((item for item in families if item.get("recommended_for")), None)
+    if recommended is None or is_usable(recommended):
+        return {}
+    ready = next((item for item in families if is_usable(item) and item.get("approach") != "derived"), None)
+    return {} if ready is None else {"family": ready.get("id")}
 
 
 def learn_request(transport: Transport, args: argparse.Namespace) -> tuple[str, dict[str, object]]:
@@ -122,15 +170,17 @@ def learn_request(transport: Transport, args: argparse.Namespace) -> tuple[str, 
 
     Returns:
         ``train`` or ``learn`` and the ``family`` and ``variant`` to send (none when the type keeps the
-        default of the server). Boxes and shapes always train; a fine-tuning family of another type trains
-        too.
+        default of the server; boxes and shapes name another family when the recommended one cannot be
+        used). Boxes and shapes always train; a fine-tuning family of another type trains too.
 
     Raises:
         FamilyNotOfType: if ``--family`` is not a family of the type.
     """
     if args.family is None:
         chosen = {} if args.variant is None else {"variant": args.variant}
-        return ("train" if args.type in OBJECT_TYPES else "learn"), chosen
+        if args.type not in OBJECT_TYPES:
+            return "learn", chosen
+        return "train", {**usable_default(transport, args.type), **chosen}
     found = family_of(transport, args.type, args.family)
     trains = args.type in OBJECT_TYPES or found.get("approach") == FINETUNE
     body: dict[str, object] = {"family": args.family}
