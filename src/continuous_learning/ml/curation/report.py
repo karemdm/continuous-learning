@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.groups import load_groups
 from continuous_learning.data.media.images import Images
+from continuous_learning.labeling.classes.constants import ROLE_MEASURE, ROLE_TAUGHT, ROLE_UNLABELED, Role
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.curation.duplicates import duplicate_groups
 from continuous_learning.ml.curation.findings import read_findings
@@ -26,10 +27,6 @@ LEAK = "leak"  # the findings a chip names, in its order
 DUPLICATE = "duplicate"
 PAGE = 50  # groups of a check in one answer
 PAGE_MAX = 200
-TAUGHT = "taught"
-MEASURE = "measure"
-IN_PROGRESS = "in_progress"  # boxes or shapes that nobody marked complete yet
-UNLABELED = "unlabeled"
 
 
 @dataclass(frozen=True)
@@ -38,27 +35,30 @@ class _Context:
 
     listed: Mapping[str, ImageRecord]
     hidden: frozenset[str]
-    taught: frozenset[str]
-    measure: frozenset[str]
-    started: frozenset[str]
+    roles: Mapping[str, Role]
     member: Mapping[str, int]
 
+    def role(self, item: str) -> Role:
+        """Give the role of an image (``role_of``, read once for the whole answer).
 
-def _role(context: _Context, item: str) -> str:
-    """Give the role of an image in its group.
+        Args:
+            item: the image id.
 
-    Args:
-        context: the roles, the exclusions and the tasks.
-        item: the image id.
+        Returns:
+            ``taught``, ``measure``, ``in_progress`` or ``unlabeled``.
+        """
+        return self.roles.get(item, ROLE_UNLABELED)
 
-    Returns:
-        ``taught``, ``measure``, ``in_progress`` (work started, not marked complete) or ``unlabeled``.
-    """
-    if item in context.taught:
-        return TAUGHT
-    if item in context.measure:
-        return MEASURE
-    return IN_PROGRESS if item in context.started else UNLABELED
+    def with_role(self, role: Role) -> frozenset[str]:
+        """Give the images of a role.
+
+        Args:
+            role: the role.
+
+        Returns:
+            Their ids.
+        """
+        return frozenset(item for item, found in self.roles.items() if found == role)
 
 
 def _describe(context: _Context, group: Sequence[str]) -> list[JsonObject] | None:
@@ -79,7 +79,7 @@ def _describe(context: _Context, group: Sequence[str]) -> list[JsonObject] | Non
             "id": item,
             "name": context.listed[item].name,
             "task": context.member.get(item),
-            "role": _role(context, item),
+            "role": context.role(item),
             "image_state": "excluded" if item in context.hidden else "active",
         }
         for item in kept
@@ -118,7 +118,7 @@ def _leak_list(context: _Context, groups: Sequence[Sequence[str]]) -> list[JsonO
         [item for item in group if item in context.listed and item not in context.hidden] for group in groups
     ]
     out: list[JsonObject] = []
-    for leak in find_leaks(active, context.taught, context.measure):
+    for leak in find_leaks(active, context.with_role(ROLE_TAUGHT), context.with_role(ROLE_MEASURE)):
         described = _describe(context, leak.members)
         if described is not None:
             out.append(
@@ -151,13 +151,10 @@ def _lists(
     folder = images.projects.path_of(project_id)
     groups = load_groups(folder)
     findings = read_findings(folder)
-    measure = labels.reference_ids(project_id, annotation_type)
     context = _Context(
         images.load(project_id),
         images.exclusions.excluded_ids(project_id),
-        labels.labeled_ids(project_id, annotation_type) - measure,
-        measure,
-        frozenset(labels.revisions(project_id, annotation_type, started=True)),
+        labels.roles(project_id, annotation_type),
         tasks.membership(project_id),
     )
     duplicate = [] if groups is None else duplicate_groups(groups.by_image)

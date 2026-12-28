@@ -19,6 +19,7 @@ import numpy as np
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.groups import load_groups
 from continuous_learning.data.media.images import Images
+from continuous_learning.labeling.classes.constants import ROLE_TAUGHT, ROLE_UNLABELED
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.curation.clustering import NEEDS_SKLEARN, Choice, parse_label, read_choice
 from continuous_learning.ml.curation.clusters import cluster
@@ -280,26 +281,16 @@ def build_map(
     ids, xy, clusters, method, shown = pick_layout(project_dir, points, stored if fresh else None, wanted)
     layout = f"{points.key}:{method}"
     keep = [row for row, item in enumerate(ids) if scope is None or item in scope]
-    measure = labels.reference_ids(project_id, annotation_type)
+    roles = labels.roles(project_id, annotation_type)
     _, page = labels.list_images(project_id, "labeled", 0, max(1, len(ids)), annotation_type=annotation_type)
-    taught = {item.id: entry.class_id for item, entry in page if entry and entry.labeled}
-    started = labels.revisions(project_id, annotation_type, started=True)  # taught ones are told first
+    classes = {item.id: entry.class_id for item, entry in page if entry is not None}
     groups = load_groups(project_dir)
     by_image = {} if groups is None else groups.by_image
     copies = {key for group in members_of(by_image).values() if len(group) > 1 for key in group}
     member = tasks.membership(project_id)
     chosen = [ids[row] for row in keep]
-    role = [
-        "measure"
-        if item in measure
-        else "taught"
-        if item in taught
-        else "in_progress"
-        if item in started
-        else "unlabeled"
-        for item in chosen
-    ]
-    label = [taught.get(item) if item not in measure else None for item in chosen]
+    role = [roles.get(item, ROLE_UNLABELED) for item in chosen]
+    label = [classes.get(item) if roles.get(item) == ROLE_TAUGHT else None for item in chosen]
     names = {item.id: item.name for item in project.classes_of(annotation_type)}
     picked = [int(clusters[row]) for row in keep]
     answer.update(

@@ -12,9 +12,11 @@ def stores(tmp_path, by_image, taught, measure, hidden=(), in_progress=()):
         exclusions=SimpleNamespace(excluded_ids=lambda _: frozenset(hidden)),
     )
     labels = SimpleNamespace(
-        reference_ids=lambda *_: set(measure),
-        labeled_ids=lambda *_: set(taught) | set(measure),
-        revisions=lambda *_, started=False: dict.fromkeys([*taught, *measure, *in_progress], 1),
+        roles=lambda *_: {
+            **dict.fromkeys(in_progress, "in_progress"),
+            **dict.fromkeys(taught, "taught"),
+            **dict.fromkeys(measure, "measure"),
+        },
     )
     tasks = SimpleNamespace(membership=lambda _: {key: 2 if key == "d" else 1 for key in by_image})
     return images, labels, tasks

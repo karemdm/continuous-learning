@@ -90,7 +90,7 @@ function classParams(filter) {
 /**
  * Build the query string of `GET /api/projects/{id}/images` for a filter.
  * @param {ImageFilter} filter - the filter.
- * @returns {string} for example "state=unlabeled", "state=all&class_id=c003&class_id=c004", "role=reference",
+ * @returns {string} for example "state=unlabeled", "state=all&class_id=c003&class_id=c004", "role=measure",
  *   "state=all&level=likely", "suggested=false&sort=useful" or "state=labeled&checked=false"; the classes are added
  *   to every kind but `reference`.
  */
@@ -115,7 +115,7 @@ export function filterQuery(filter) {
     return `state=all${filter.status.map((state) => `&status=${encodeURIComponent(state)}`).join("")}${held}${classes}`;
   }
   if (filter.kind === "reference") {
-    return "role=reference";
+    return "role=measure";
   }
   if (filter.kind === CHECKING) {
     return `state=labeled&checked=false${filter.flagged ? "&flagged=true" : ""}${classes}`;

@@ -85,7 +85,7 @@ def test_evaluate_counts_the_flagged_images_kept_to_measure_and_links_them_to_th
     assert shown["empty"] == [True, 0]
     assert (
         shown["requests"][0]
-        == "/api/projects/p1/images?role=reference&flagged=true&limit=1&type=classification"
+        == "/api/projects/p1/images?role=measure&flagged=true&limit=1&type=classification"
     )
     assert shown["query"] == {
         "flagged": "true",

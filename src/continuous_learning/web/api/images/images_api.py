@@ -18,6 +18,7 @@ from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.data.media.display import displayable_png, needs_conversion
 from continuous_learning.data.media.masks import region_overlay
 from continuous_learning.data.media.thumbnails import SCREEN_SIZE, THUMB_SIZE, content_type_of
+from continuous_learning.labeling.classes.constants import Role
 from continuous_learning.projects.image_records import IMAGE_EXCLUDED
 from continuous_learning.projects.project_models import ANOMALY, DEFECT_COLOR
 from continuous_learning.web.api.deps import ImagesDep, LabelsDep, TasksDep
@@ -204,7 +205,7 @@ def list_images(
     annotation_type: Annotated[str | None, Query(alias="type")] = None,
     task: Annotated[int | None, Query(ge=1)] = None,
     job: Annotated[int | None, Query(ge=1)] = None,
-    role: Literal["reference", "support", "in_progress", "unlabeled"] | None = None,
+    role: Role | None = None,
     level: Annotated[list[LevelName] | None, Query()] = None,
     marks: Literal["complete", "boxes", "empty"] | None = None,
     status: Annotated[list[StatusName] | None, Query()] = None,
@@ -235,8 +236,8 @@ def list_images(
         review: ``show_reference``, ``suggested``, ``include_reference``, ``sort`` and ``check``.
         task: only the images of this task (404 ``task_not_found``), in the order of the task.
         job: only the images of this job of the task, from 1 (404 ``task_job_not_found``, 422 with no task).
-        role: only the images with this role: ``reference`` (a reference label no person has seen: it
-            measures), ``support``, ``in_progress`` or ``unlabeled``; ``state``, ``class_id`` ignored.
+        role: only the images with this role: ``taught``, ``measure`` (a reference label no person has
+            seen: it is kept to measure), ``in_progress`` or ``unlabeled``; ``state``, ``class_id`` ignored.
         level: only the images nobody labelled whose suggestion has this level (``likely``, ``uncertain`` or
             ``dont_know``); repeat it for several (``level=likely&level=uncertain``); ``state`` is ignored.
         marks: deprecated alias of ``status`` (one release): for a type of boxes, only the images marked

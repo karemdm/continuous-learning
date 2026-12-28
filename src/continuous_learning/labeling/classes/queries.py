@@ -15,7 +15,8 @@ from continuous_learning.labeling.classes.constants import (
     IMPORT,
     LABEL_SOURCES,
     LABELED,
-    ROLE_REFERENCE,
+    ROLE_MEASURE,
+    ROLE_UNLABELED,
     BoxMarks,
     LabelState,
     Role,
@@ -362,8 +363,8 @@ class LabelQueries(BoxLabels):
             annotation_type: the annotation type whose labels filter and go with each image.
             only: when given, only these image ids (a task or a job), in this order; ids the project does not
                 have are skipped.
-            role: when given, only the images with this role (``reference``, ``support`` or ``unlabeled``, see
-                ``role_of``); ``state`` and ``class_id`` are then ignored.
+            role: when given, only the images with this role (``taught``, ``measure``, ``in_progress`` or
+                ``unlabeled``, see ``role_of``); ``state`` and ``class_id`` are then ignored.
             level: when given, only the images nobody labelled whose suggestion has this level, or one of
                 these levels (``likely``, ``uncertain`` or ``dont_know``); ``state`` is then ignored.
             marks: when given, only the images of an annotation type of boxes that are ``complete``, have
@@ -745,6 +746,33 @@ class LabelQueries(BoxLabels):
                 if entry.in_evaluation and image_id in index.stamps
             }
 
+    def roles(self, project_id: str, annotation_type: str) -> Mapping[str, Role]:
+        """Give the role of every active image that has one (``role_of``); an image left out is ``unlabeled``.
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+
+        Returns:
+            The role by image id of the images that teach, are kept to measure or are in progress; kept
+            until a label is written or the images change. Do not change it.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            DamagedFile: if ``images.json`` cannot be read.
+        """
+        return self._from_active(
+            project_id,
+            annotation_type,
+            ("roles",),
+            lambda _, entries: {
+                image_id: role
+                for image_id, entry in entries.items()
+                if (role := role_of(entry)) != ROLE_UNLABELED
+            },
+        )
+
     def reference_ids(self, project_id: str, annotation_type: str) -> frozenset[str]:
         """Give the ids of the images that keep a reference label no person has labelled (the evaluation set).
 
@@ -753,7 +781,7 @@ class LabelQueries(BoxLabels):
             annotation_type: the annotation type.
 
         Returns:
-            The ids of the images of the project whose role is ``reference`` in the annotation type.
+            The ids of the images of the project whose role is ``measure`` in the annotation type.
 
         Raises:
             ProjectNotFound: if there is no such project.
@@ -765,7 +793,7 @@ class LabelQueries(BoxLabels):
             annotation_type,
             ("reference",),
             lambda _, entries: frozenset(
-                image_id for image_id, entry in entries.items() if role_of(entry) == ROLE_REFERENCE
+                image_id for image_id, entry in entries.items() if role_of(entry) == ROLE_MEASURE
             ),
         )
 
@@ -842,7 +870,7 @@ class LabelQueries(BoxLabels):
                 used = used or entry.started or entry.reference is not None or entry.suggested is not None
                 if image_id in known:
                     labeled += entry.labeled and not is_pending(entry)
-                    references += role_of(entry) == ROLE_REFERENCE
+                    references += role_of(entry) == ROLE_MEASURE
             facts = TypeFacts(labeled, references, used)
             index.summaries[key] = (known, facts)
             return facts

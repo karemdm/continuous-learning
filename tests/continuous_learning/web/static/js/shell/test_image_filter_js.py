@@ -33,7 +33,7 @@ def test_the_image_filter_takes_several_classes_and_composes_them_with_the_other
         "suggested=true&sort=review&level=uncertain&include_reference=true&class_id=c001&class_id=c002",
         "suggested=false",
         "state=all&level=likely&class_id=c002",
-        "role=reference",
+        "role=measure",
         "state=unlabeled",
         "state=all&geometry_issues=true&class_id=c001",  # the images whose objects the geometry checks flag
         "suggested=false&sort=useful",

@@ -13,7 +13,7 @@ from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import (
     HUMAN,
     ROLE_IN_PROGRESS,
-    ROLE_SUPPORT,
+    ROLE_TAUGHT,
     ROLE_UNLABELED,
 )
 from continuous_learning.labeling.classes.label_index import BOX_REFERENCE, SEPARATOR, SHAPED_ROW, LabelEntry
@@ -54,7 +54,7 @@ def test_an_image_without_a_label_file_is_unlabeled_and_not_settled():
 def test_objects_nobody_marked_complete_are_in_progress_and_complete_ones_teach():
     drawn = LabelEntry(image_id="a", rev=1, class_id=None, source=None, boxes=(("A", 1),), objects=1)
     assert role_of(drawn) == ROLE_IN_PROGRESS
-    assert role_of(replace(drawn, complete=True)) == ROLE_SUPPORT
+    assert role_of(replace(drawn, complete=True)) == ROLE_TAUGHT
 
 
 @pytest.fixture

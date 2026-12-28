@@ -1,0 +1,1 @@
+- The role of an image (taught, kept to measure, in progress, unlabeled) is decided by one rule that Data, Curation and the reports share, and the images list filters by it with the same names Curation uses (`role=taught|measure|in_progress|unlabeled`).

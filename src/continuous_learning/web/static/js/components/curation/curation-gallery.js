@@ -17,6 +17,7 @@ import { createOutlines } from "../grid/grid-outlines.js";
 import { createImageGrid } from "../image-grid.js";
 import { createActionBar } from "./curation-actions.js";
 import { decorateFinding } from "./curation-findings-view.js";
+import { ROLE_ORDER } from "./curation-text.js";
 import { viewImage } from "./curation-viewer.js";
 
 /** The sizes of the thumbnails (rem): S, M and L; L is the default. */
@@ -29,13 +30,13 @@ const SIZE_TEXTS = {
   l: ["ui.data.size.l", "ui.curation.gallery.size_l_name"],
 };
 
-/** The role chips: the filter of the images list and the count of the summary each one shows. */
-const ROLES = [
-  { role: "support", key: "ui.curation.gallery.taught", count: "taught" },
-  { role: "reference", key: "ui.curation.gallery.measure", count: "measure" },
-  { role: "in_progress", key: "ui.curation.gallery.in_progress", count: "in_progress" },
-  { role: "unlabeled", key: "ui.curation.gallery.unlabeled", count: "unlabeled" },
-];
+/** The text of each role chip: the chip filters the images list by the role and shows its count of the summary. */
+const ROLE_CHIPS = {
+  taught: "ui.curation.gallery.taught",
+  measure: "ui.curation.gallery.measure",
+  in_progress: "ui.curation.gallery.in_progress",
+  unlabeled: "ui.curation.gallery.unlabeled",
+};
 
 /**
  * Give the group one step away in the list of groups of its kind (the clusters of the map, or the regions).
@@ -115,7 +116,7 @@ function paintHead(s, g) {
   g.title.textContent = t("ui.curation.gallery.title", { source: s.source || t("ui.curation.gallery.selection"), count });
   const summary = s.summary ?? {};
   g.chips.replaceChildren(
-    ...ROLES.map((item) => el("button", { type: "button", class: "btn btn-secondary btn-sm cur-gallery-chip", text: t(item.key, { count: summary[item.count] ?? 0 }), "aria-pressed": String(g.role === item.role), disabled: !summary[item.count], onclick: () => filterRole(s, g, item.role) })),
+    ...ROLE_ORDER.map((role) => el("button", { type: "button", class: "btn btn-secondary btn-sm cur-gallery-chip", text: t(ROLE_CHIPS[role], { count: summary[role] ?? 0 }), "aria-pressed": String(g.role === role), disabled: !summary[role], onclick: () => filterRole(s, g, role) })),
   );
   const ids = g.group ? groupIds(s, g.group.kind) : [];
   g.previous.hidden = g.next.hidden = ids.length < 2;  // a selection or a lone group has no other group to go to
@@ -127,7 +128,7 @@ function paintHead(s, g) {
  * Show only the images of a role (pressing the chip again shows them all).
  * @param {Object} s - the state of the tab.
  * @param {Object} g - the state of the gallery.
- * @param {string} role - `support`, `reference`, `in_progress` or `unlabeled`.
+ * @param {string} role - `taught`, `measure`, `in_progress` or `unlabeled`.
  */
 function filterRole(s, g, role) {
   g.role = g.role === role ? null : role;

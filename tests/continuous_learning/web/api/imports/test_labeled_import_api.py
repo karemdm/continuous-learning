@@ -518,18 +518,18 @@ def test_the_list_filters_by_role_and_shows_the_reference_class_only_when_asked(
     import_with_purpose(client, pid, root, purpose="teach_some", per_class=2)
     url = f"/api/projects/{pid}/images"
     roles = {
-        role: client.get(url, params={"role": role}).json() for role in ("reference", "support", "unlabeled")
+        role: client.get(url, params={"role": role}).json() for role in ("measure", "taught", "unlabeled")
     }
     assert {role: data["total"] for role, data in roles.items()} == {
-        "reference": 4,
-        "support": 4,
+        "measure": 4,
+        "taught": 4,
         "unlabeled": 0,
     }
-    blind = roles["reference"]["items"][0]
+    blind = roles["measure"]["items"][0]
     assert blind["label"] is None and blind["reference"] == {"class_id": None, "seen": False, "classes": []}
-    shown = client.get(url, params={"role": "reference", "show_reference": True}).json()["items"]
+    shown = client.get(url, params={"role": "measure", "show_reference": True}).json()["items"]
     assert {item["reference"]["class_id"] for item in shown} == {"c001", "c002"}
-    assert all(item["reference"] is None for item in roles["support"]["items"])
+    assert all(item["reference"] is None for item in roles["taught"]["items"])
     assert client.get(url, params={"role": "other"}).status_code == 422
 
 
@@ -539,7 +539,7 @@ def test_labelling_a_reference_image_takes_it_out_and_the_label_hides_the_refere
     root = dataset.build(tmp_path / "big", {"MT_Crack": 3, "MT_Free": 3}, inner=("Imgs",))
     import_with_purpose(client, pid, root, purpose="measure_all")
     items = client.get(
-        f"/api/projects/{pid}/images", params={"role": "reference", "show_reference": True}
+        f"/api/projects/{pid}/images", params={"role": "measure", "show_reference": True}
     ).json()["items"]
     first = items[0]
     label = client.get(labels_url(pid, first["id"])).json()
@@ -550,14 +550,14 @@ def test_labelling_a_reference_image_takes_it_out_and_the_label_hides_the_refere
     assert put.status_code == 200
     summary = client.get(labels_url(pid, "summary")).json()["reference"]
     assert (summary["total"], summary["seen"], summary["paired"], summary["agree"]) == (5, 1, 1, 0)
-    left = client.get(f"/api/projects/{pid}/images", params={"role": "reference"}).json()
+    left = client.get(f"/api/projects/{pid}/images", params={"role": "measure"}).json()
     assert left["total"] == 5 and first["id"] not in [item["id"] for item in left["items"]]
 
 
 def test_promoting_turns_references_into_human_labels_and_reports_the_rest(client, pid, tmp_path, dataset):
     root = dataset.build(tmp_path / "big", {"MT_Crack": 3, "MT_Free": 2}, inner=("Imgs",))
     import_with_purpose(client, pid, root, purpose="measure_all")
-    items = client.get(f"/api/projects/{pid}/images", params={"role": "reference"}).json()["items"]
+    items = client.get(f"/api/projects/{pid}/images", params={"role": "measure"}).json()["items"]
     ids = [item["id"] for item in items]
     client.put(labels_url(pid, ids[0]), json={"class_id": "c001", "rev": 0})
     answer = client.post(labels_url(pid, "promote"), json={"image_ids": ids[:3]})

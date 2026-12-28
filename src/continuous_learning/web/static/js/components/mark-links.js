@@ -68,7 +68,7 @@ export function markRows(marks, project, row) {
  */
 async function countFlaggedReference(project) {
   try {
-    const data = await api(`/api/projects/${project.id}/images?role=reference&flagged=true&limit=1&type=${encodeURIComponent(project.type)}`, { quiet: true });
+    const data = await api(`/api/projects/${project.id}/images?role=measure&flagged=true&limit=1&type=${encodeURIComponent(project.type)}`, { quiet: true });
     return data.total ?? 0;
   } catch (error) {
     return 0;

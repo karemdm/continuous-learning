@@ -69,6 +69,19 @@ export function checkHelp(check) {
   return help[check];
 }
 
+/** The roles of an image, in the order a group of copies prefers to keep them: a taught one first. */
+export const ROLE_ORDER = ["taught", "measure", "in_progress", "unlabeled"];
+
+/**
+ * Give the rank of a role in `ROLE_ORDER` (an unknown role last).
+ * @param {string} role - the role of an image.
+ * @returns {number} its rank.
+ */
+export function roleRank(role) {
+  const rank = ROLE_ORDER.indexOf(role);
+  return rank === -1 ? ROLE_ORDER.length : rank;
+}
+
 /**
  * Give the label of the role of an image.
  * @param {string} role - `taught`, `measure`, `in_progress` or `unlabeled`.

@@ -39,9 +39,8 @@ def world(tmp_path, count=24):
     boxes = SimpleNamespace(class_id=None, labeled=True)  # objects marked complete, no image class
     entries = [(SimpleNamespace(id=ids[0]), taught), (SimpleNamespace(id=ids[2]), boxes)]
     labels = SimpleNamespace(
-        reference_ids=lambda *_: {ids[3]},
+        roles=lambda *_: {ids[0]: "taught", ids[2]: "taught", ids[3]: "measure", ids[4]: "in_progress"},
         list_images=lambda *_a, **_k: (2, entries),
-        revisions=lambda *_a, **_k: {ids[0]: 1, ids[2]: 1, ids[4]: 1},  # the third one is only in progress
     )
     member = {item: 1 if number < count // 2 else 2 for number, item in enumerate(ids)}
     tasks = SimpleNamespace(

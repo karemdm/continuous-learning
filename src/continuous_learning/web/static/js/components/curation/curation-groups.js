@@ -9,11 +9,10 @@ import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
 import { formatDecimal } from "../../shell/format.js";
 import { embedNote } from "./curation-embed.js";
-import { roleLabel } from "./curation-text.js";
+import { roleLabel, roleRank } from "./curation-text.js";
 import { readFindings } from "./curation-api.js";
 
 const SHOWN = 6;  // thumbnails on a card
-const KEEP_ORDER = { taught: 0, measure: 1, in_progress: 2, unlabeled: 3 };  // the image kept: a taught one first
 
 /**
  * Give the image a group keeps when the others are hidden or trashed: the one chosen on the card while it is
@@ -28,7 +27,7 @@ function keptImage(images, chosen) {
   if (active.some((image) => image.id === chosen)) {
     return chosen;
   }
-  const ranked = [...active].sort((a, b) => (KEEP_ORDER[a.role] ?? 4) - (KEEP_ORDER[b.role] ?? 4));
+  const ranked = [...active].sort((a, b) => roleRank(a.role) - roleRank(b.role));
   return ranked[0]?.id ?? null;
 }
 
