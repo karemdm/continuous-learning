@@ -253,3 +253,28 @@ def test_a_polygon_annotation_keeps_the_flags_it_says_are_on():
         {"segmentation": [SQUARE], "attributes": {"occluded": True}, "difficult": 1}, "Cell", SIZE, 0
     )
     assert plain.flags == frozenset() and marked.flags == {"occluded", "difficult"}
+
+
+def test_an_image_listed_with_complete_false_is_read_as_in_progress(folder):
+    file = write_coco(
+        folder / "annotations.json",
+        [
+            {"id": 1, "file_name": "a.jpg", "complete": False},
+            {"id": 2, "file_name": "b.jpg", "complete": True},
+        ],
+        [{"id": 1, "image_id": 1, "category_id": 1, "bbox": [10, 5, 20, 10]}],
+    )
+    assert [entry.in_progress for entry in scan_coco(file).images] == [True, False]
+
+
+def test_a_shape_image_listed_with_complete_false_is_read_as_in_progress(tmp_path, make_image):
+    make_image(tmp_path / "a.jpg", size=SIZE)
+    make_image(tmp_path / "b.jpg", seed=2, size=SIZE)
+    data = {
+        "images": [{"id": 1, "file_name": "a.jpg", "complete": False}, {"id": 2, "file_name": "b.jpg"}],
+        "annotations": [{"id": 1, "image_id": 1, "category_id": 1, "segmentation": [SQUARE]}],
+        "categories": [{"id": 1, "name": "Cell"}],
+    }
+    path = tmp_path / "ann.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    assert [entry.in_progress for entry in scan_coco_shapes(path).images] == [True, False]

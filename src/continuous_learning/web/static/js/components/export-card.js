@@ -93,8 +93,8 @@ function figure(value, label) {
 
 /**
  * Build the figures of a finished export: the images, then the labeled and unlabeled images (a type of classes) or
- * the boxes or shapes with the labeled and unlabeled images, then the masks; for a training set, the images of each
- * part.
+ * the boxes or shapes with the labeled and unlabeled images and those in progress, then the masks; for a training
+ * set, the images of each part.
  * @param {Object} counts - the `counts` of the job result.
  * @returns {HTMLElement[]} the list items.
  */
@@ -111,6 +111,9 @@ function figuresOf(counts) {
     items.push(figure(counts.boxes, t("ui.export.card.boxes", { count: counts.boxes })), figure(labeled, t("ui.export.card.labeled_boxes", { count: labeled })), figure(unlabeled, t("ui.export.card.unlabeled_boxes", { count: unlabeled })));
   } else {
     items.push(figure(counts.shapes, t("ui.export.card.shapes", { count: counts.shapes })), figure(labeled, t("ui.export.card.labeled_shapes", { count: labeled })), figure(unlabeled, t("ui.export.card.unlabeled_shapes", { count: unlabeled })));
+  }
+  if (counts.in_progress > 0) {
+    items.push(figure(counts.in_progress, t("ui.export.card.in_progress", { count: counts.in_progress })));
   }
   if (counts.masks > 0) {
     items.push(figure(counts.masks, t("ui.export.card.masks", { count: counts.masks })));

@@ -88,6 +88,8 @@ def test_the_preview_follows_the_all_listed_option_and_refuses_a_box_with_no_are
     assert listed.refused == {"box_degenerate": 1}
     assert listed.boxes == 1 and listed.with_boxes == 1
     assert build_box_preview(scan, classes, all_listed=False).complete == 0
+    scan.images[0].in_progress = True  # the file says a is in progress ("complete": false in COCO)
+    assert build_box_preview(scan, classes).complete == 1
 
 
 def test_the_preview_refuses_a_box_entirely_outside_the_image_like_the_apply(stack, pid):

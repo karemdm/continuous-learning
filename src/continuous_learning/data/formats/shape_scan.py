@@ -119,12 +119,14 @@ class ImageShapes:
         size: ``(width, height)`` of the image as the app shows it.
         shapes: the shapes found, in the order of the source.
         refused: the reason of each shape the reader could not use.
+        in_progress: True when the source says the image is not complete (see ``ImageBoxes``).
     """
 
     candidate: Candidate
     size: Size
     shapes: list[RawShape] = field(default_factory=list)
     refused: list[str] = field(default_factory=list)
+    in_progress: bool = False
 
 
 @dataclass(frozen=True)

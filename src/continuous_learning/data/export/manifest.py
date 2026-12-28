@@ -19,6 +19,8 @@ from continuous_learning.data.export.plan import (
 from continuous_learning.labeling.classes.constants import SHAPE_TYPES
 from continuous_learning.projects.project_models import ProjectClass
 
+IN_PROGRESS_KEY = "in_progress"
+
 
 def build_manifest(
     plan: ExportPlan, written: Sequence[ExportItem], masks: int, losses: JsonObject | None = None
@@ -45,7 +47,12 @@ def build_manifest(
             box_counts[class_id] = box_counts.get(class_id, 0) + 1
         for class_id in {classes[class_number].id for class_number in item.class_numbers}:
             per_class[class_id] = per_class.get(class_id, 0) + 1
-    labeled = sum(1 for item in written if item.labeled) if plan.options.format else sum(per_class.values())
+    # objects: an image in progress is labeled only once complete, as the dialog of the export counts it
+    labeled = (
+        sum(1 for item in written if item.labeled and item.complete)
+        if plan.options.format
+        else sum(per_class.values())
+    )
     in_task = Counter(item.task for item in written)
     project = plan.project
     return {
@@ -135,15 +142,16 @@ def _manifest_counts(
     Args:
         plan: the plan.
         written: the items that were copied.
-        labeled: the images with a label.
+        labeled: the images with a label (a complete one, for objects).
         masks: the masks copied.
         box_counts: the boxes of each class (boxes only).
         losses: what the format of polygons and masks cannot keep (see ``write_shapes``).
 
     Returns:
         ``images``, ``labeled``, ``unlabeled``, ``masks`` and, for an export of objects, ``boxes`` or
-        ``shapes``, ``kept_to_measure_left_out`` when the scope ``labeled`` left images kept to measure
-        out (``held_back.py``), then ``overlapping`` or ``multipart`` when the format lost something.
+        ``shapes`` and ``in_progress`` (images with objects not marked complete) when there are some, then
+        ``kept_to_measure_left_out`` when the scope ``labeled`` left images kept to measure out
+        (``held_back.py``), then ``overlapping`` or ``multipart`` when the format lost something.
     """
     counts: JsonObject = {
         "images": len(written),
@@ -153,6 +161,10 @@ def _manifest_counts(
     }
     if plan.options.format:
         counts[objects_key(plan.options.annotation_type)] = sum(box_counts.values())
+        in_progress = sum(1 for item in written if item.labeled and not item.complete)
+        if in_progress:
+            counts[IN_PROGRESS_KEY] = in_progress
+            counts["unlabeled"] = len(written) - labeled - in_progress
     if plan.held_back:
         counts[LEFT_OUT_KEY] = plan.held_back
     counts.update(losses or {})

@@ -115,11 +115,14 @@ def test_coco_writes_polygons_in_pixels_and_runs_for_holes_and_masks(mask_file):
         ),
         ShapeImage("b.jpg", WIDTH, HEIGHT, (), True, True),
         ShapeImage("c.jpg", WIDTH, HEIGHT),
+        ShapeImage("d.jpg", WIDTH, HEIGHT, [ShapeItem(0, POLYGON, SQUARE)], True, False),
     ]
     data = json.loads(coco_shapes_text(images, CLASSES, "Cells"))
-    assert [item["file_name"] for item in data["images"]] == ["a.jpg", "b.jpg"]  # c.jpg is still to label
+    names = [item["file_name"] for item in data["images"]]
+    assert names == ["a.jpg", "b.jpg", "d.jpg"]  # c.jpg is still to label
+    assert [item.get("complete", True) for item in data["images"]] == [True, True, False]  # d.jpg in progress
     assert data["categories"] == [{"id": 1, "name": "Cell"}, {"id": 2, "name": "Dust"}]
-    plain, holed, masked = data["annotations"]
+    plain, holed, masked, _ = data["annotations"]
     assert plain["segmentation"] == [[6.0, 8.0, 30.0, 8.0, 30.0, 24.0, 6.0, 24.0]]
     assert plain["bbox"] == [6.0, 8.0, 24.0, 16.0] and plain["area"] == 384.0 and plain["iscrowd"] == 0
     assert holed["category_id"] == 2 and isinstance(holed["segmentation"], dict)
@@ -128,7 +131,7 @@ def test_coco_writes_polygons_in_pixels_and_runs_for_holes_and_masks(mask_file):
     assert holed["bbox"] == [6, 8, 24, 16]
     assert (decoded(masked["segmentation"]) == ring_mask()).all()
     assert masked["bbox"] == [44, 4, 14, 32] and masked["area"] == int(ring_mask().sum())
-    assert [item["id"] for item in data["annotations"]] == [1, 2, 3]
+    assert [item["id"] for item in data["annotations"]] == [1, 2, 3, 4]
 
 
 def test_coco_bbox_of_an_empty_mask_is_zero(tmp_path):

@@ -81,11 +81,14 @@ class ImageBoxes:
         candidate: the image file.
         boxes: the boxes found, in the order of the file.
         refused: the reason of each box the reader could not use.
+        in_progress: True when the source says the image is not complete (an export of this app writes
+            ``"complete": false`` for an image in progress), so an import never marks it complete.
     """
 
     candidate: Candidate
     boxes: list[RawBox] = field(default_factory=list)
     refused: list[str] = field(default_factory=list)
+    in_progress: bool = False
 
 
 @dataclass(frozen=True)

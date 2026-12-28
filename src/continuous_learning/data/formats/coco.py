@@ -11,7 +11,8 @@ no categories at all names a class by its id. An annotation of an image the file
 (``unlisted_boxes``). An annotation with ``iscrowd`` set is read as a box flagged ``difficult``; ``occluded``,
 ``truncated`` and ``difficult`` (also inside ``attributes``) are the other flags. One with no ``bbox`` (a
 segmentation only) is refused (``box_shape``) and one whose ``bbox`` is not four numbers is refused
-(``box_invalid``). An image the file lists with no annotation is imported with no boxes.
+(``box_invalid``). An image the file lists with no annotation is imported with no boxes. An image listed with
+``"complete": false`` (what an export of this app writes for an image in progress) is never marked complete.
 
 **Reading polygons and masks** (``scan_coco_shapes``). The images are found as for boxes. The
 ``segmentation`` of an annotation is a list of polygons, each a flat list ``x1, y1, x2, y2, ...`` in pixels
@@ -20,7 +21,8 @@ or a run-length ``{"size": [height, width], "counts": ...}``, ``counts`` a list 
 string of the COCO API. ``iscrowd`` marks a region of many objects (``RawShape.crowd``), which the import
 refuses. An annotation with no ``segmentation`` is refused (``shape_kind``). Unlike a box, a shape whose
 ``category_id`` is not in ``categories`` is kept, its class named by the id. The annotations are ordered by
-their ``id`` (then by place in the file), the order of the objects of each image.
+their ``id`` (then by place in the file), the order of the objects of each image. ``"complete": false`` is
+read as for boxes.
 
 **Writing** (``coco_boxes_text`` and ``coco_shapes_text``): the layout and the rules of an export are told in
 ``boxes.py`` and ``shapes.py``.
@@ -192,6 +194,7 @@ def scan_coco(path: Path, images_folder: Path | None = None) -> BoxScan:
             )
             continue
         entry = by_file.setdefault(file, ImageBoxes(Candidate(file, file.name, str(file.parent))))
+        entry.in_progress = entry.in_progress or item.get("complete") is False
         found[item["id"]] = entry
         sizes[item["id"]] = size
     for annotation in data.get("annotations", []):
@@ -288,6 +291,7 @@ def scan_coco_shapes(path: Path, images_folder: Path | None = None) -> ShapeScan
             continue
         entry = located.find(item["file_name"])
         if entry is not None:
+            entry.in_progress = entry.in_progress or item.get("complete") is False
             found[item["id"]] = entry
     for position, annotation in enumerate(data.get("annotations", [])):
         if not isinstance(annotation, dict):
@@ -308,6 +312,28 @@ def scan_coco_shapes(path: Path, images_folder: Path | None = None) -> ShapeScan
     return ShapeScan(COCO, images, list(names.values()), located.missing, ambiguous=located.ambiguous)
 
 
+def image_entry(position: int, image: BoxImage | ShapeImage) -> dict[str, object]:
+    """Write one image of ``images`` in ``annotations.json``.
+
+    Args:
+        position: its id in the file (from 1).
+        image: the image.
+
+    Returns:
+        ``id``, ``file_name``, ``width`` and ``height``, and ``"complete": false`` for an image in progress,
+        so an import of the file keeps it in progress (other tools ignore the key).
+    """
+    entry: dict[str, object] = {
+        "id": position,
+        "file_name": image.name,
+        "width": image.width,
+        "height": image.height,
+    }
+    if not image.complete:
+        entry["complete"] = False
+    return entry
+
+
 def coco_boxes_text(images: Sequence[BoxImage], classes: Sequence[ProjectClass], project: str) -> str:
     """Build ``annotations.json`` (COCO).
 
@@ -318,13 +344,14 @@ def coco_boxes_text(images: Sequence[BoxImage], classes: Sequence[ProjectClass],
 
     Returns:
         The JSON text (UTF-8, indented). Every labeled image is listed (one still to label is left out, so
-        an import does not read it as one without objects); an annotation is ``iscrowd: 0`` with its
-        ``area`` and, for a box with flags, ``attributes`` (``{"occluded": true, ...}``).
+        an import does not read it as one without objects), one in progress with ``"complete": false``; an
+        annotation is ``iscrowd: 0`` with its ``area`` and, for a box with flags, ``attributes``
+        (``{"occluded": true, ...}``).
     """
     listed: list[dict[str, object]] = []
     annotations: list[dict[str, object]] = []
     for position, image in enumerate((image for image in images if image.labeled or image.boxes), 1):
-        listed.append({"id": position, "file_name": image.name, "width": image.width, "height": image.height})
+        listed.append(image_entry(position, image))
         for index, (class_number, (x, y, width, height)) in enumerate(image.boxes):
             box = [
                 pixels(x * image.width),
@@ -417,8 +444,8 @@ def coco_shapes_text(images: Sequence[ShapeImage], classes: Sequence[ProjectClas
 
     Returns:
         The JSON text (UTF-8, indented). Every labeled image is listed (one still to label is left out, so
-        an import does not read it as one without objects); an annotation is ``iscrowd: 0``,
-        with ``attributes`` for a polygon that has flags.
+        an import does not read it as one without objects), one in progress with ``"complete": false``; an
+        annotation is ``iscrowd: 0``, with ``attributes`` for a polygon that has flags.
 
     Raises:
         DamagedFile: if the file of a mask cannot be read.
@@ -426,7 +453,7 @@ def coco_shapes_text(images: Sequence[ShapeImage], classes: Sequence[ProjectClas
     listed: list[dict[str, object]] = []
     annotations: list[dict[str, object]] = []
     for position, image in enumerate((image for image in images if image.labeled or image.shapes), 1):
-        listed.append({"id": position, "file_name": image.name, "width": image.width, "height": image.height})
+        listed.append(image_entry(position, image))
         for item in image.shapes:
             annotation: dict[str, object] = {
                 "id": len(annotations) + 1,

@@ -25,8 +25,10 @@ def detection_plan(fmt):
     return SimpleNamespace(project=project, options=options, tasks=tasks, held_back=2)
 
 
-def written_item(class_numbers, labeled, task=1):
-    return SimpleNamespace(class_id=None, class_numbers=class_numbers, labeled=labeled, task=task)
+def written_item(class_numbers, labeled, task=1, complete=True):
+    return SimpleNamespace(
+        class_id=None, class_numbers=class_numbers, labeled=labeled, task=task, complete=complete
+    )
 
 
 def test_the_manifest_counts_images_and_boxes_of_each_class():
@@ -50,6 +52,13 @@ def test_the_manifest_counts_images_and_boxes_of_each_class():
     assert manifest["layout"] == manifest["format"] == "yolo"
     assert manifest["files"] == {"images": IMAGES_FOLDER, "masks": None, "labels": BOX_FILES["yolo"]}
     assert "output" not in manifest
+
+
+def test_an_image_in_progress_is_counted_apart_from_the_labeled_ones():
+    written = [written_item([0], True), written_item([1], True, complete=False), written_item([], False)]
+    counts = build_manifest(detection_plan("coco"), written, 0)["counts"]
+    assert (counts["labeled"], counts["in_progress"], counts["unlabeled"]) == (1, 1, 1)
+    assert "in_progress" not in build_manifest(detection_plan("coco"), written[::2], 0)["counts"]
 
 
 def test_a_manifest_of_classes_counts_the_images_of_each_class():
