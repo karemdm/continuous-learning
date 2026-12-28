@@ -1,0 +1,1 @@
+- The `learn` and `suggest` commands no longer write "done" when their embedding step ends; only the end of the whole action says done.
