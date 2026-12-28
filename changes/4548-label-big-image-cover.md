@@ -1,0 +1,1 @@
+- Label: a large image no longer shows on a black canvas while it decodes, and a jump never shows the previous picture in the new image's frame.

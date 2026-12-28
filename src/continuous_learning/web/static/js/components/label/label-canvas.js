@@ -2,7 +2,8 @@
  * The big image of the Label screen: it fits the panel, zooms with the wheel (towards the pointer) and with a
  * two-finger pinch, pans by dragging when zoomed, and goes back to "fit" with a double click. A swipe sideways on
  * a fitted image on a touch screen asks for the next or the previous image. The thumbnail shows at once and is
- * replaced by the original when it has loaded, so moving through the queue feels immediate.
+ * replaced by the original when it has loaded and been decoded, so moving through the queue feels immediate and a
+ * large original never paints a black frame.
  *
  * The picture sits in a stack of layers that share one frame (the rectangle the fitted image covers), bottom to
  * top: `image`, `labels`, `suggestions`, `errors`, `heatmap` and `handles` (docs/UX.md 4.1). Only the image layer is drawn
@@ -396,7 +397,7 @@ function onDoubleClick(s, event) {
 }
 
 /**
- * Show the original once it loaded (unless another image was shown in the meantime).
+ * Show the original once it is decoded (unless another image was shown in the meantime).
  * @param {Object} s - the state of the canvas.
  * @param {number} mine - the token of the image.
  * @param {string} src - address of the original.
@@ -443,9 +444,9 @@ function show(s, { thumb, src, alt, width, height }) {
   s.waiting.hidden = false;
   s.picture.src = thumb;
   const original = new Image();
-  original.addEventListener("load", () => loaded(s, mine, src));
-  original.addEventListener("error", () => notLoaded(s, mine));
   original.src = src;
+  // decoded before the swap: a large original swapped in on its load alone paints black while it decodes
+  original.decode().then(() => loaded(s, mine, src), () => notLoaded(s, mine));
 }
 
 /**

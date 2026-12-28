@@ -379,6 +379,7 @@
 .canvas-failure[hidden] { display: none; }
 .canvas-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: var(--space-2); color: var(--muted); cursor: progress; }  /* takes the pointer: no box is drawn before the image is there */
 .canvas-loading[hidden] { display: none; }
+.canvas:has(> .canvas-loading:not([hidden])) > .canvas-stage { visibility: hidden; }  /* no picture nor shape of the previous image */
 .canvas-loading-dot { inline-size: 10px; block-size: 10px; border-radius: 50%; background: var(--muted); }
 @media (prefers-reduced-motion: no-preference) {
   .canvas-loading-dot { animation: draw-pulse 1s ease-in-out infinite; }
