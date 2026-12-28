@@ -1,1 +1,0 @@
-- Internal: `POST .../curation/selection` by cluster or regions gives every id of the selection (no 10,000 cap, no `complete` flag).

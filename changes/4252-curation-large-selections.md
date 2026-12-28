@@ -1,1 +1,0 @@
-- Curation: Role, Send to review, Exclude, Restore, the selection summary and Save as region work on selections of more than 10,000 images, and "Select all" on a check tile selects every image it holds.

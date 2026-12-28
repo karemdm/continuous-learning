@@ -1,1 +1,0 @@
-- Models: a fine-tuning of boxes or shapes shows its epochs, loss and curves instead of the step list of a learning by example, and names its own measure (mAP50, mIoU or mask AP50) before the first epoch.

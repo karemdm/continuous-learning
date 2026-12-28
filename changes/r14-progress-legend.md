@@ -1,1 +1,0 @@
-- Internal: the Label progress line drops the class legend no screen drew, with its styles and texts.

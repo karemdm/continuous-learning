@@ -1,1 +1,0 @@
-- Internal: one copy of the project, folder and mask helpers of the image API tests.

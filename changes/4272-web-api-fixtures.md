@@ -1,1 +1,0 @@
-- Internal: one copy of the project and image fixtures of the web API tests.

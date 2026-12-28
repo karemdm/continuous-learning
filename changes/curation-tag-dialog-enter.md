@@ -1,1 +1,0 @@
-- Curation: Create tag on a selection speaks of the selected images, and Enter confirms the tag, rename and region name fields.

@@ -1,1 +1,0 @@
-- Internal: the test of two learnings asked at once waits long enough for the first hardware probe.

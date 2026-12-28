@@ -1,1 +1,0 @@
-- Export folder fields show one example path, the one of the system the browser runs on, so it fits a phone.

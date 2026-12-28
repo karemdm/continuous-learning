@@ -11,6 +11,75 @@ Until a release, each change is a fragment in [`changes/`](changes/README.md), o
 
 ## Unreleased
 
+## 0.5.13 - 2026-12-28
+
+- Export folder fields show one example path, the one of the system the browser runs on, so it fits a phone.
+- The test of the map shortcuts in the docs is skipped, not failed, on a machine without Node.
+- Label: in Portuguese at 1920 px the queue toolbar keeps Check labels on its one row.
+- Label: from 1280 px, the confidence levels and "Accept the Likely..." wrap together, so the button never sits alone on a second row.
+- Label reads the jobs of a task once when it opens on the job chosen last.
+- The similarity map of a project whose map was not made yet opens at once after the app restarts: the instant layout and its clusters are kept with the project and made again only when the embedded images or the clustering change.
+- Shorter example in the export folder fields, so it fits; Portuguese: "Transforme uma região em tag" in Curation.
+- Curation: after the embeddings are cleared, Possible mislabels and Diverse picks say they need the embeddings again instead of "not enough labels" and "nothing to pick".
+- Models > Train: in the side card of a fine-tuning, what learning again changes now comes after the class chips of the count.
+- Data > Images: the search row fits on one line at 1280 px in Portuguese; the search menu is as wide as the choice it shows.
+- An image name on a drive (`D:a.jpg`) in a COCO, CVAT XML, Pascal VOC or LabelMe file is matched only by its file name, so an import never reads an image outside the chosen folder.
+- CLI: `jobs list` names the project a finished archive import made instead of "-".
+- Tags, saved filter names and curation region names refuse control, text-direction and invisible characters, like project and class names, and a name written with a combining accent is the same name.
+- The Activity page has Clear finished jobs, which takes the done, failed and canceled jobs of the chosen project out of the history.
+- Settings > Trash no longer shows Empty the trash when it holds one project, where it repeated Delete for good.
+- A wrong option of a command now shows the usage of that command, `projects delete --json` prints the id, and `--job-size` with a bad value gives the same message as the other numbers.
+- Curation: Role, Send to review, Exclude, Restore, the selection summary and Save as region work on selections of more than 10,000 images, and "Select all" on a check tile selects every image it holds.
+- The Updated column of the Projects list keeps each date on one line down to 1024 px wide.
+- App settings > Templates: with no template, the empty line reads like the other empty lines of App settings.
+- The message for a path that is not a full path also gives an example of a file, for the .zip, CSV and box files typed in Import.
+- Data > Tasks: a task kept only to measure keeps its ⋯ menu in line with the other rows and says its count at the size of the others.
+- Curation: after the embeddings of a project are cleared, the map offers Embed the images again instead of saying it needs at least 20 images.
+- `versions`, `suggest`, `learn` and `notes list` use the only annotation type of the project when `--type` is not given, as `export` and `measure` do. On a project with several types they keep classification, or ask for `--type` when it has none; before, they said the project did not have the classification type.
+- Models > Runs: the table fits its frame at every width; the family name ends in an ellipsis instead of pushing the Started column out of view.
+- App settings: the breadcrumb and the browser tab title name the tab open (Shortcuts, Templates, Components, Storage, Trash), also after a click on another tab.
+- The annotation type switcher of the top bar follows a change of language on Data and Label.
+- The CLI says when a small project runs more epochs than asked, as the Models screen does.
+- The CLI learn of a multi-label project ends with its micro-F1, as versions does.
+- Two count texts take the singular for one image ("1 of 1 image").
+- Curation: Open in Images works for a selection of any size (a long selection opens as a saved region).
+- Curation: Open in Images of a long selection no longer adds a region to the Regions panel, and the chip in Images names the region or says "Curation selection".
+- Curation: Create tag on a selection speaks of the selected images, and Enter confirms the tag, rename and region name fields.
+- Data reads the jobs of the task once while it opens, and again only when the task's images or jobs changed.
+- Models: a fine-tuning of boxes or shapes shows its epochs, loss and curves instead of the step list of a learning by example, and names its own measure (mAP50, mIoU or mask AP50) before the first epoch.
+- Import previews leave out counts of zero and take the singular for one image, box, mask or row, in English and Portuguese.
+- The Learn button on Label shows Loading until the versions are known, instead of a label that may be wrong.
+- Models > Versions: a version with no Likely level no longer says it uses its own Likely level.
+- The toast at the end of an export gives its message the whole width, with Copy path under it.
+- Label: taking back the answer to a suggested box or shape closes its message with Undo; every Undo message stays 6 seconds.
+- The Learn button of Label shows no help while it says Loading.
+- `trash purge <id> --json` prints the deleted copy instead of `null`.
+- Label: the Undo of an answer message takes back only that answer, while it is still the last change; Ctrl+Z or U closes the message.
+- Models > Train: the short start counts the boxes the run trains on, as its button does; in English the box and object counts say "1 image".
+- Internal: one fine-tuning submit and one stale-read fake for the tests.
+- Internal: one copy of the fake environment and job context of the environment tests.
+- Internal: one reader of the interface texts for the rule tests.
+- Internal: one copy of the pixel grid and disc helpers of the shape tests.
+- Internal: one copy of the project fixture and label helper of the curation API tests.
+- Internal: one copy of the project, folder and mask helpers of the image API tests.
+- Internal: one copy of the project and image fixtures of the label API tests.
+- Internal: one copy of the shared helpers of the worker tests.
+- Internal: one copy of the task test helpers and fixtures.
+- Internal: one copy of the scheduler test fixture.
+- Internal: the learning tests take their shared project and helpers from one conftest.
+- Internal: the measure and mask-matching test helpers live in the conftest of their folder.
+- Internal: the weights and resume test helpers live in the conftest of their folder.
+- Internal: the model API and export tests take their shared helpers from the conftest of their folder.
+- Internal: one copy of the project and image fixtures of the web API tests.
+- Internal: one copy of the workspace and projects fixtures of the tests.
+- Internal: the help of the ID of `trash restore` and `trash purge` is written once and names the two columns of `trash list`; the command line section of ARCHITECTURE.md says which type a command uses without `--type`.
+- Internal: `POST .../curation/selection` by cluster or regions gives every id of the selection (no 10,000 cap, no `complete` flag).
+- Internal: every interface module names its own path in its `@module` tag, checked by a rule.
+- Internal: a test line over the line length is wrapped.
+- Internal: the Label progress line drops the class legend no screen drew, with its styles and texts.
+- Internal: the tool rail of Label drops the captions it never showed, the Classify tool it never listed, and their texts.
+- Internal: the test of two learnings asked at once waits long enough for the first hardware probe.
+
 ## 0.5.12 - 2026-12-27
 
 - Label: in Suggestions to review, None of these, a class picked with several classes per image, and a class picked over a Don't know suggestion now say so with Undo, like Accept and Correct.

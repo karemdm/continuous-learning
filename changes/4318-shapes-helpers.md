@@ -1,1 +1,0 @@
-- Internal: one copy of the pixel grid and disc helpers of the shape tests.

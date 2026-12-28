@@ -1,1 +1,0 @@
-- Internal: the tool rail of Label drops the captions it never showed, the Classify tool it never listed, and their texts.

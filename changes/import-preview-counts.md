@@ -1,1 +1,0 @@
-- Import previews leave out counts of zero and take the singular for one image, box, mask or row, in English and Portuguese.

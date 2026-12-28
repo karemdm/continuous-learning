@@ -1,1 +1,0 @@
-- App settings > Templates: with no template, the empty line reads like the other empty lines of App settings.

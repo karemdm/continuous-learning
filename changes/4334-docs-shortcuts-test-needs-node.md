@@ -1,1 +1,0 @@
-- The test of the map shortcuts in the docs is skipped, not failed, on a machine without Node.

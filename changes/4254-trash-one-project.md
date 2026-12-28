@@ -1,1 +1,0 @@
-- Settings > Trash no longer shows Empty the trash when it holds one project, where it repeated Delete for good.

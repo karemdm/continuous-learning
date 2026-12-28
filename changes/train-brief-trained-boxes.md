@@ -1,1 +1,0 @@
-- Models > Train: the short start counts the boxes the run trains on, as its button does; in English the box and object counts say "1 image".

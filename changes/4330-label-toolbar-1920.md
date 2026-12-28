@@ -1,1 +1,0 @@
-- Label: in Portuguese at 1920 px the queue toolbar keeps Check labels on its one row.

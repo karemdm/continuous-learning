@@ -1,1 +1,0 @@
-- The toast at the end of an export gives its message the whole width, with Copy path under it.
