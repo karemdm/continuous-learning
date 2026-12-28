@@ -1,0 +1,1 @@
+- Label: the tag of a suggested box or mask that touches the top of the image sits inside it instead of being cut off.

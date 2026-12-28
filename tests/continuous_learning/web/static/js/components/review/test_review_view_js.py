@@ -64,6 +64,20 @@ return {
 
 
 @needs_node
+def test_the_tag_of_a_suggestion_at_the_top_of_the_image_sits_inside_it():
+    tags = dom_run(
+        MODULE,
+        REVIEW
+        + """
+const tagOf = (inside) => mod.suggestionNode(s, item(), "", inside).querySelector(".sg-tag");
+return [false, true].map((inside) => tagOf(inside).className);
+""",
+    )
+
+    assert tags == ["sg-tag", "sg-tag is-inside"]
+
+
+@needs_node
 def test_the_state_of_the_suggestion_shows_in_its_classes():
     classes = dom_run(
         MODULE,

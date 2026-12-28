@@ -31,9 +31,11 @@ function outline() {
  * @param {Object} s - the state of the review (with the adapter of its shape in `s.shape`).
  * @param {Object} item - the suggestion.
  * @param {string} [kind=""] - more classes of the element (for example ` sg-mask`).
+ * @param {boolean} [inside=false] - the suggestion touches the top of the image: its tag sits inside it, where the
+ *   canvas does not cut it (as the chip of a drawn box).
  * @returns {HTMLElement} the element, not placed yet.
  */
-export function suggestionNode(s, item, kind = "") {
+export function suggestionNode(s, item, kind = "", inside = false) {
   const classId = s.shape.classIdOf(s, item);
   const named = s.classOf(classId);
   const text = s.shape.describe(s, item);
@@ -47,7 +49,7 @@ export function suggestionNode(s, item, kind = "") {
       title: text,
     },
     outline(),
-    el("span", { class: "sg-tag" }, suggestionChip(named ?? null, item.level)),
+    el("span", { class: inside ? "sg-tag is-inside" : "sg-tag" }, suggestionChip(named ?? null, item.level)),
     el("span", { class: "sg-tick", style: `--c: ${named?.color ?? "var(--suggest-on-canvas)"}`, "aria-hidden": "true" }),
   );
 }

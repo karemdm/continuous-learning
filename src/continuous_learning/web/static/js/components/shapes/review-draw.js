@@ -7,6 +7,7 @@ import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { drawOrder } from "../boxes/box-pick.js";
+import { CHIP_ROOM } from "../boxes/box-editor-state.js";
 import { place } from "../boxes/box-geometry.js";
 import { fitChips } from "../chip-fit.js";
 import { levelText } from "../provenance-chip.js";
@@ -117,10 +118,11 @@ export function fillOf(s, item) {
  * Build the outline element of one suggestion (the fill is drawn apart, under every outline).
  * @param {Object} s - the state of the editor.
  * @param {Object} item - the suggestion.
+ * @param {DOMRect} rect - the frame of the layer on screen.
  * @returns {HTMLElement} the outline with its tag.
  */
-function node(s, item) {
-  const box = suggestionNode(s, item, " sg-mask");
+function node(s, item, rect) {
+  const box = suggestionNode(s, item, " sg-mask", item.bbox[1] * rect.height < CHIP_ROOM);
   place(box, item.bbox);
   return box;
 }
@@ -134,7 +136,8 @@ export function render(s) {
   s.surface.classList.toggle("is-dense", drawn.length >= DENSE_FROM);
   const fills = drawn.map((entry) => fillOf(s, entry.item)).filter(Boolean);
   const paintable = s.editing && s.items.some((item) => item.id === s.selectedId && !item.pending && item.set);
-  s.surface.replaceChildren(...fills, ...drawn.map((entry) => node(s, entry.item)), ...(paintable ? [s.fix.element] : []));
+  const rect = s.surface.getBoundingClientRect();
+  s.surface.replaceChildren(...fills, ...drawn.map((entry) => node(s, entry.item, rect)), ...(paintable ? [s.fix.element] : []));
   fitChips(s.surface, ".sg-tag");
   s.onChange();
 }
