@@ -35,6 +35,27 @@ def test_the_image_viewer_is_a_named_modal_dialog_that_says_what_the_image_is():
 
 
 @needs_node
+def test_the_viewer_reads_the_image_again_and_shows_a_label_saved_elsewhere():
+    seen = dom_run(
+        MODULE,
+        """
+        globalThis.Image = class { decode() { return new Promise(() => {}); } };
+        const images = [{ id: "i0", name: "img0.jpg", width: 5120, height: 5120, suggestion: { class_id: "c1" } }];
+        const drawn = [];
+        const marks = { element: document.createElement("div"), show: (image) => drawn.push(image.label?.class_id ?? null) };
+        mod.openLightbox({ index: 0, imageAt: (n) => images[n] ?? null, total: () => 1, loadMore: async () => {},
+          onClose() {}, marks, describe: (image) => (image.label ? "labelled" : "suggested"),
+          readAgain: async () => ({ ...images[0], suggestion: null, label: { class_id: "c1" } }) });
+        await tick();
+        return { meta: document.querySelector("#lightbox-meta").textContent, drawn };
+        """,
+    )
+    assert seen["meta"].endswith("labelled")
+    assert seen["drawn"] == [None, "c1"]
+    assert "readAgain: grid.readAgain," in read_data_page()
+
+
+@needs_node
 def test_the_viewer_keeps_the_arrow_keys_for_its_text_boxes():
     seen = dom_run(
         MODULE,

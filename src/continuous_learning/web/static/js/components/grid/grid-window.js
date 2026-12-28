@@ -8,7 +8,7 @@
 import { api } from "../../shell/api.js";
 import { filterQuery } from "../../shell/image-filter.js";
 import { SHAPE_TYPES } from "../../shell/types.js";
-import { buildCell, markCell, pendingCell } from "./grid-cells.js";
+import { buildCell, markCell, paintClass, pendingCell } from "./grid-cells.js";
 
 /** The images asked of the server at once. */
 export const PAGE_SIZE = 120;
@@ -391,6 +391,45 @@ export async function ensureImage(s, index) {
     await loadPage(s, Math.floor(index / PAGE_SIZE));
   }
   return s.images[index] ?? null;
+}
+
+/**
+ * Read the image of a position again, so the grid follows a label saved elsewhere since its page was read (Label in
+ * another tab, the CLI): the image only, in the same annotation type, whatever the filter, and its tile is painted
+ * again.
+ * @param {Object} s - the state of the grid.
+ * @param {number} index - the position.
+ * @returns {Promise<Object|null>} the image as it is now when it changed; null when it did not, or cannot be read.
+ */
+export async function readAgain(s, index) {
+  const image = s.images[index];
+  if (!image) {
+    return null;
+  }
+  const query = new URLSearchParams({ ids: image.id, image_state: image.image_state ?? "active" });
+  for (const key of ["type", "show_reference"]) {
+    if (s.scope[key] !== undefined) {
+      query.set(key, s.scope[key]);
+    }
+  }
+  if (s.filter.includeReference) {
+    query.set("include_reference", "true");
+  }
+  let fresh;
+  try {
+    fresh = (await api(`/api/projects/${s.projectId}/images?${query}`, { quiet: true })).items[0];
+  } catch (error) {
+    return null;  // what the grid has stays
+  }
+  if (fresh?.id !== image.id || s.images[index] !== image || JSON.stringify(fresh) === JSON.stringify(image)) {
+    return null;
+  }
+  s.images[index] = fresh;
+  const cell = cellAt(s, index);
+  if (cell) {
+    paintClass(cell, fresh, s.classes, SHAPE_TYPES.has(s.scope.type));
+  }
+  return fresh;
 }
 
 /**

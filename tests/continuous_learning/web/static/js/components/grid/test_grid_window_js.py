@@ -203,3 +203,29 @@ def test_the_pictures_are_asked_once_the_boxes_stay_and_those_that_leave_stop_re
     assert shown["kept"] > 0 and shown["keptWithSource"] == shown["kept"]
     assert shown["farWithSource"] == 0
     assert shown["drawnFrom"] > shown["first"]  # the boxes of the new place are drawn instead
+
+
+@needs_node
+def test_an_image_read_again_takes_a_label_saved_elsewhere_whatever_the_filter():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        s.filter = { kind: "review" };
+        await mod.loadPage(s, 0);
+        const other = await mod.readAgain(s, 3);  // the answer is about another image
+        globalThis.fetch = async (url) => {
+          asked.push(decodeURIComponent(url));
+          const items = [{ id: "i3", name: "n3", width: 10, height: 10, label: { class_id: "c1", source: "human" } }];
+          return { ok: true, status: 200, json: async () => ({ items, total: 1 }), headers: new Headers() };
+        };
+        const fresh = await mod.readAgain(s, 3);
+        const same = await mod.readAgain(s, 3);
+        const query = new URLSearchParams(asked.at(-1).split("?")[1]);
+        return { other, same, label: fresh.label.class_id, kept: s.images[3].label.class_id,
+          query: [...query.keys()].sort(), ids: query.get("ids") };
+        """,
+    )
+    assert shown["other"] is None and shown["same"] is None  # nothing changed: nothing to tell
+    assert shown["label"] == shown["kept"] == "c1"
+    assert shown["query"] == ["ids", "image_state", "type"] and shown["ids"] == "i3"
