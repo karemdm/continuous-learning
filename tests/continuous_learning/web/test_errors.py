@@ -87,6 +87,8 @@ def test_every_mapped_code_is_a_registered_code():
         ("type_unknown", 422),
         ("invalid_request", 422),
         ("write_failed", 503),
+        ("export_write_failed", 503),
+        ("export_path_too_long", 422),
         ("disk_full", 507),
         ("damaged_file", 409),
         ("unsupported_format_version", 500),

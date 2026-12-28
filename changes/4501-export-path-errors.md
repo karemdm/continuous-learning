@@ -1,0 +1,1 @@
+- An export to a folder whose path is too long, or whose name ends with a dot or a space, is refused before it starts with a message that says so; a failed write names the export folder, not the data folder; the command line refuses an empty path instead of using the current folder.

@@ -80,7 +80,7 @@ def write_box_parts(plan: ExportPlan, copied: Sequence[ExportItem], written: Wri
     Raises:
         DiskFull: if the disk has no space left.
         ExportFolderNotWritable: if this program may not write there (permissions).
-        WriteFailed: if a file cannot be written.
+        ExportWriteFailed: if a file cannot be written.
     """
     filled: list[str] = []
     for part in PARTS:

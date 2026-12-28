@@ -177,6 +177,27 @@ class ExportFolderNotWritable(AppError):
         super().__init__("export_folder_not_writable", {"path": path})
 
 
+class ExportPathTooLong(AppError):
+    """The folder chosen for an export, or a file written in it, has a longer path than the system takes."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("export_path_too_long", {"path": path})
+
+
+class ExportNameEnd(AppError):
+    """A folder of the path chosen for an export ends with a dot or a space, which Windows drops."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__("export_name_end", {"name": name})
+
+
+class ExportWriteFailed(AppError):
+    """A file of an export could not be written for another reason than space or permission (a lock)."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("export_write_failed", {"path": path})
+
+
 class ExportParentNotFound(AppError):
     """The folder chosen for an export is new, but the folder above it does not exist."""
 

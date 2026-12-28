@@ -10,6 +10,7 @@ from continuous_learning.cli_api.runner import (
     id_segment,
     project_options,
     run_command,
+    typed_path,
 )
 from continuous_learning.cli_api.transport import Transport
 
@@ -24,9 +25,9 @@ def folder_argument(text: str) -> Path:
         The folder.
 
     Raises:
-        argparse.ArgumentTypeError: if it names a ``.zip`` that is not a folder.
+        argparse.ArgumentTypeError: if it is empty or names a ``.zip`` that is not a folder.
     """
-    folder = Path(text)
+    folder = typed_path(text)
     if folder.suffix.lower() == ".zip" and not folder.is_dir():
         raise argparse.ArgumentTypeError(f"'{text}' is a file name; give the folder that will hold the .zip")
     return folder
@@ -75,7 +76,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         help="read a .zip made by archive export as a new project",
         description="Read an archive as a new project. A project that exists is never changed.",
     )
-    imported.add_argument("file", type=Path, help="the .zip")
+    imported.add_argument("file", type=typed_path, help="the .zip")
     for sub in (export, imported):
         add_no_wait_option(sub)
 

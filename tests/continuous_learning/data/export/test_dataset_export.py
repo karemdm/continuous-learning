@@ -1,6 +1,7 @@
 """Tests of export.dataset_export."""
 
 import csv
+import errno
 import json
 import shutil
 import threading
@@ -197,7 +198,8 @@ def test_a_cancel_keeps_a_folder_that_existed_but_empties_it(stack, source, tmp_
     [
         (OSError(28, "full"), "disk_full"),
         (PermissionError(), "export_folder_not_writable"),
-        (OSError(5, "io"), "write_failed"),
+        (OSError(5, "io"), "export_write_failed"),
+        (OSError(errno.ENAMETOOLONG, "long"), "export_path_too_long"),
     ],
 )
 def test_a_disk_failure_stops_the_export_and_removes_what_was_written(
@@ -392,7 +394,7 @@ def test_a_file_another_program_has_open_is_still_a_write_failure(stack, source,
 
     monkeypatch.setattr(shutil, "copyfileobj", busy)
     ended = export(stack, source, tmp_path / "busy")
-    assert ended.state == "failed" and ended.error_code == "write_failed"
+    assert ended.state == "failed" and ended.error_code == "export_write_failed"
 
 
 def test_an_exported_folder_is_recognised_and_the_class_folders_are_suggested(stack, source, tmp_path):
