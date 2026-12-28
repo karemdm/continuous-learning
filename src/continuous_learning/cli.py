@@ -6,6 +6,7 @@ import logging
 import os
 import sys
 import threading
+import time
 import webbrowser
 from collections.abc import Sequence
 from dataclasses import replace
@@ -52,7 +53,8 @@ from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core.bench_defaults import DEFAULT_COMPONENT, DEFAULT_FAMILY_N, DEFAULT_N
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
 
-OPEN_DELAY = 1.0  # seconds to let the server start before the browser is opened
+OPEN_WAIT = 60.0  # the most seconds to wait for the server to listen before giving up on opening the browser
+OPEN_POLL = 0.1  # seconds between two looks at whether the server is listening
 GRACEFUL_SECONDS = 10  # on stop, the most time the open connections of a browser hold the exit
 MAX_BENCH_IMAGES = 100_000
 ALL_INTERFACES = "0.0.0.0"  # only inside a container, whose port the host maps to its own loopback
@@ -180,6 +182,25 @@ def count_argument(value: str) -> int:
     return int(value)
 
 
+def open_when_listening(server: uvicorn.Server, url: str) -> bool:
+    """Open the browser at ``url`` once the server is listening, so the page never meets a refused connection.
+
+    Args:
+        server: the uvicorn server; its ``started`` flag turns on after it bound the port and the app started.
+        url: the address to open.
+
+    Returns:
+        True if the browser was asked to open; False if the server was asked to exit or did not start within
+        ``OPEN_WAIT`` seconds (nothing is shown then).
+    """
+    deadline = time.monotonic() + OPEN_WAIT
+    while not server.started:
+        if server.should_exit or time.monotonic() >= deadline:
+            return False
+        time.sleep(OPEN_POLL)
+    return webbrowser.open(url)
+
+
 def serve(
     port: int | None, open_browser: bool, log_level: str | None = None, bind: str = DEFAULT_HOST
 ) -> int:
@@ -191,7 +212,7 @@ def serve(
 
     Args:
         port: the port to listen on; None uses ``CONTINUOUS_LEARNING_PORT`` or the default.
-        open_browser: whether to open the browser once the server had a moment to start.
+        open_browser: whether to open the browser once the server is listening.
         log_level: the lowest level logged; None uses ``CONTINUOUS_LEARNING_LOG_LEVEL`` or ``info``.
         bind: the address to listen on, the loopback address unless the server runs in a container.
 
@@ -228,10 +249,6 @@ def serve(
     if bind == ALL_INTERFACES:
         LOGGER.warning(OPEN_HOST_WARNING)
     url = f"http://{settings.host}:{settings.port}"
-    if open_browser:
-        opener = threading.Timer(OPEN_DELAY, webbrowser.open, args=(url,))
-        opener.daemon = True
-        opener.start()
     app = build_app(settings, warm=True)
     config = uvicorn.Config(
         app,
@@ -243,6 +260,8 @@ def serve(
     )
     server = uvicorn.Server(config)
     app.state.server = server  # the stop route asks it to exit (web/api/system/server_api.py)
+    if open_browser:
+        threading.Thread(target=open_when_listening, args=(server, url), daemon=True).start()
     try:
         server.run()
     except KeyboardInterrupt:  # uvicorn raises the interrupt again after a complete shutdown: a normal stop
