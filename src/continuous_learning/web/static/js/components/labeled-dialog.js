@@ -25,7 +25,7 @@ import { MASKS_KEY } from "./folder-dialog.js";
 import { createPathPicker } from "./path-picker.js";
 import { openPreview, requestPreview } from "./labeled-preview.js";
 
-const PATH_KEYS = { folder: "labeled_folder", csv: "labeled_csv" };
+const PATH_KEYS = { folder: "labeled_folder", csv: "labeled_csv" };  // + ":<project id>": each project keeps its own
 const KIND_KEY = "labeled_kind";
 const KIND_TEXT = { folder: "ui.labeled.kind.folder", csv: "ui.labeled.kind.csv" };
 const PATH_TEXT = { folder: "ui.labeled.path.folder", csv: "ui.labeled.path.csv" };
@@ -41,7 +41,7 @@ function paintKind(form) {
   const { project, state, path, picker, label, help, masksRow } = form;
   label.textContent = t(PATH_TEXT[state.kind]);
   path.setAttribute("placeholder", t(PLACEHOLDER_TEXT[state.kind]));
-  path.value = readSetting(PATH_KEYS[state.kind], "") ?? "";
+  path.value = readSetting(`${PATH_KEYS[state.kind]}:${project.id}`, "") ?? "";
   picker.setMode(state.kind);
   help.textContent = t(SOURCE_HELP[state.kind]);
   masksRow.hidden = state.kind !== "folder" || !offersMasks(project);
@@ -67,7 +67,7 @@ async function preview(form) {
   status.textContent = t("ui.labeled.reading");
   try {
     const data = await requestPreview(project.id, next);
-    writeSetting(PATH_KEYS[next.kind], typed);
+    writeSetting(`${PATH_KEYS[next.kind]}:${project.id}`, typed);
     writeSetting(KIND_KEY, next.kind);
     if (offersMasks(project)) {
       writeSetting(MASKS_KEY, next.detectMasks ? "on" : "off");
@@ -103,7 +103,7 @@ export function openLabeledImport(project, onStarted, previous = null, tasks = [
     detectMasks: !offersMasks(project) || readSetting(MASKS_KEY, "on") !== "off",  // not asked: masks stay apart
     stripPrefix: false,
   };
-  state.path = readSetting(PATH_KEYS[state.kind], "") ?? "";
+  state.path = readSetting(`${PATH_KEYS[state.kind]}:${project.id}`, "") ?? "";
   const warning = createFolderWarning();
   const kinds = ["folder", "csv"].map((kind) => {
     const input = el("input", { type: "radio", name: "labeled-kind", id: `labeled-kind-${kind}`, value: kind });
@@ -125,7 +125,7 @@ export function openLabeledImport(project, onStarted, previous = null, tasks = [
   for (const item of kinds) {
     item.input.addEventListener("change", () => {
       state.path = path.value;
-      writeSetting(PATH_KEYS[state.kind], path.value.trim());
+      writeSetting(`${PATH_KEYS[state.kind]}:${project.id}`, path.value.trim());
       state.kind = item.kind;
       paintKind(form);
     });

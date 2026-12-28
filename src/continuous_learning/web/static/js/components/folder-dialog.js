@@ -22,7 +22,7 @@ import { createFolderHint } from "./folder-hint.js";
 import { browserSystem, createPathPicker } from "./path-picker.js";
 import { createTaskFields } from "./task-fields.js";
 
-const STORAGE_KEY = "import_folder";
+const STORAGE_KEY = "import_folder";  // + ":<project id>": each project remembers its own folder
 /** The remembered choice "read the masks of the folder", shared by the folder, labeled and add-files dialogs. */
 export const MASKS_KEY = "import_folder_masks";
 
@@ -80,7 +80,7 @@ async function startImport({ projectId, offerMasks, input, error, masks, fields,
       quiet: true,
     });
     fields.remember();
-    writeSetting(STORAGE_KEY, path);
+    writeSetting(`${STORAGE_KEY}:${projectId}`, path);
     if (offerMasks) {
       writeSetting(MASKS_KEY, masks.checked ? "on" : "off");
     }
@@ -120,7 +120,7 @@ export function folderDialog(projectId, tasks, onStarted, offerMasks = true, ope
     spellcheck: "false",
     autocapitalize: "off",
     placeholder: t("ui.data.folder.placeholder"),
-    value: readSetting(STORAGE_KEY, ""),
+    value: readSetting(`${STORAGE_KEY}:${projectId}`, ""),
     "aria-describedby": "folder-help folder-error",
   });
   const picker = createPathPicker({ input, id: "folder-picker" });

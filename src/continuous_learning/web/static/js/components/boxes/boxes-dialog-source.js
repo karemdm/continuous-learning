@@ -55,7 +55,7 @@ function createSourceState(kind, project, onStarted, previous, tasks) {
     state,
     text,
     formatKey: `${kind}_format`,
-    imagesKey: `${kind}_images_folder`,
+    imagesKey: `${kind}_images_folder:${project.id}`,  // the folders are remembered per project
     warning: createFolderWarning(),
     formats,
     path,
@@ -70,12 +70,22 @@ function createSourceState(kind, project, onStarted, previous, tasks) {
 }
 
 /**
+ * Name the setting that remembers the path typed for a format in this project.
+ * @param {Object} s - the state of the dialog (`createSourceState`).
+ * @param {string} format - the format.
+ * @returns {string} the key, for example `boxes_coco:p0001`.
+ */
+function pathKey(s, format) {
+  return `${s.kind}_${format}:${s.project.id}`;
+}
+
+/**
  * Take the format a radio button chose: the path typed for the old one is kept, and the texts of the new one show.
  * @param {Object} s - the state of the dialog (`createSourceState`).
  * @param {{format: string}} item - the radio button chosen.
  */
 function changeFormat(s, item) {
-  writeSetting(`${s.kind}_${s.state.format}`, s.path.value.trim());
+  writeSetting(pathKey(s, s.state.format), s.path.value.trim());
   s.state.format = item.format;
   s.state.polygonsAsBoxes = false;  // only a YOLO folder has the option
   paintFormat(s);
@@ -120,7 +130,7 @@ export function openSource(kind, project, onStarted, previous, tasks) {
 function paintFormat(s) {
   s.label.textContent = s.text(`path.${s.state.format}`);
   s.path.setAttribute("placeholder", s.text(`placeholder.${s.state.format}`));
-  s.path.value = readSetting(`${s.kind}_${s.state.format}`, "") ?? "";
+  s.path.value = readSetting(pathKey(s, s.state.format), "") ?? "";
   s.help.textContent = s.text(`source_help.${s.state.format}`);
   s.picker.setMode(PICK_MODE[s.state.format]);
   s.imagesField.hidden = FOLDER_FORMATS.has(s.state.format);
@@ -147,7 +157,7 @@ async function preview(s) {
   s.status.textContent = t("ui.labeled.reading");
   try {
     const read = await readFirstPreview(s.project.id, next);
-    writeSetting(`${s.kind}_${next.format}`, typed);
+    writeSetting(pathKey(s, next.format), typed);
     writeSetting(s.formatKey, next.format);
     writeSetting(s.imagesKey, next.imagesFolder);
     window.setTimeout(() => openPreview(s.project, read.state, read.data, s.onStarted, s.tasks), 0);

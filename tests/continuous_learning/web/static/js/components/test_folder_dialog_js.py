@@ -69,7 +69,7 @@ def test_a_path_is_sent_with_the_task_fields_and_the_choices_are_remembered():
         document.querySelector("#folder-task-name").value = "Weekend";
         await press();
         await new Promise((done) => setTimeout(done, 5));
-        return { sent: requests[0], started, saved: localStorage.getItem("cl.import_folder"),
+        return { sent: requests[0], started, saved: localStorage.getItem("cl.import_folder:p1"),
           masks: localStorage.getItem("cl.import_folder_masks"), closed: document.querySelector("dialog") === null };
         """,
     )
@@ -79,6 +79,23 @@ def test_a_path_is_sent_with_the_task_fields_and_the_choices_are_remembered():
     assert body["task_name"] == "Weekend" and body["confirmed"] is False
     assert shown["started"] == [{"id": "job1"}] and shown["closed"] is True
     assert shown["saved"] == "/data/photos" and shown["masks"] == "off"
+
+
+@needs_node
+def test_the_folder_typed_in_one_project_is_not_offered_in_another():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        localStorage.setItem("cl.import_folder:p1", "/data/flowers");
+        mod.folderDialog("p2", [], () => {});
+        const other = field().value;
+        document.querySelectorAll("dialog").forEach((dialog) => dialog.remove());
+        open();
+        return [other, field().value];
+        """,
+    )
+    assert shown == ["", "/data/flowers"]
 
 
 @needs_node
@@ -108,7 +125,7 @@ def test_a_refused_path_is_written_under_the_field_and_the_dialog_stays_open():
         await press();
         return { error: document.querySelector("#folder-error").textContent, started,
           invalid: field().getAttribute("aria-invalid"), open: document.querySelector("dialog") !== null,
-          saved: localStorage.getItem("cl.import_folder") };
+          saved: localStorage.getItem("cl.import_folder:p1") };
         """,
     )
     assert shown == {"error": "No such folder", "started": [], "invalid": "true", "open": True, "saved": None}
