@@ -50,13 +50,10 @@ def test_the_selection_gives_a_page_and_what_it_holds_with_the_references_blind(
     assert ids[0] not in client.post(url, json={"ids": ids[:2]}).json()["ids"]
 
 
-def test_the_ids_of_a_selection_stop_at_what_the_action_routes_accept(client, pid, ids, monkeypatch):
-    url = f"/api/projects/{pid}/curation/selection"
-    whole = client.post(url, json={"ids": ids}).json()
-    assert len(whole["ids"]) == 5 and whole["complete"] is True
-    monkeypatch.setattr("continuous_learning.web.api.curation.curation_selection_api.REMOVE_MAX", 3)
-    cut = client.post(url, json={"ids": ids}).json()
-    assert (len(cut["ids"]), cut["total"], cut["complete"]) == (3, 5, False)
+def test_a_region_selection_gives_every_id_and_no_complete_flag(client, pid, ids):
+    region = client.post(f"/api/projects/{pid}/curation/regions", json={"ids": ids}).json()
+    data = client.post(f"/api/projects/{pid}/curation/selection", json={"regions": [region["id"]]}).json()
+    assert (data["ids"], data["total"]) == (ids, 5) and "complete" not in data
 
 
 def test_a_cluster_selection_follows_the_map_and_the_task_scope(client, pid, ids):
