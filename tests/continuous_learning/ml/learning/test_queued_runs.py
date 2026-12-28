@@ -2,6 +2,7 @@
 
 from continuous_learning.core.job import Job
 from continuous_learning.ml.learning.queued_runs import (
+    embedding_starts,
     forget_attempt,
     live_progress,
     old_attempts,
@@ -79,3 +80,13 @@ def test_a_running_learning_gives_its_count_time_left_and_whether_a_cancel_was_a
             "cancel_requested": True,
         }
     }
+
+
+def test_a_learning_starts_when_the_embedding_that_queued_it_started():
+    embed = job("j0002", kind="ml_embed", state="done")
+    embed.started, embed.result = "2026-12-01T10:00:05Z", {"next_job": "j0003"}
+    learn = job("j0003", kind="learn_and_suggest", state="done")
+    learn.started = "2026-12-01T10:03:10Z"
+    alone = job("j0004", kind="ml_embed", state="done")
+    alone.started, alone.result = "2026-12-01T10:05:00Z", {"images": 4}  # queued nothing
+    assert embedding_starts([embed, learn, alone]) == {"j0003": "2026-12-01T10:00:05Z"}
