@@ -8,7 +8,7 @@ import { t } from "../shell/i18n.js";
 import { showToast } from "../shell/toast.js";
 
 /** The most ids the API takes in one call. */
-export const IDS_MAX = 10_000;
+export const PIECE_MAX = 10_000;
 
 /**
  * Read the selected images in full, saying so when they cannot be read.
@@ -30,8 +30,8 @@ export async function readSelection(grid) {
  */
 export function idPieces(ids) {
   const pieces = [];
-  for (let at = 0; at < ids.length; at += IDS_MAX) {
-    pieces.push(ids.slice(at, at + IDS_MAX));
+  for (let at = 0; at < ids.length; at += PIECE_MAX) {
+    pieces.push(ids.slice(at, at + PIECE_MAX));
   }
   return pieces.length > 0 ? pieces : [[]];
 }

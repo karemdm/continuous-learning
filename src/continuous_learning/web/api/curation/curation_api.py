@@ -246,13 +246,13 @@ def curation_label_check_flags(
     Args:
         project_id: the project id.
         images: the image store.
-        ids: the images, a comma list of at most ``IDS_MAX``.
+        ids: the images, a comma list of at most ``images_schemas.IDS_MAX``.
         annotation_type: the annotation type (the default type of the project when not given).
 
     Returns:
         ``flagged``: image id to the suggested class (``id`` and ``name``); an image that is not a suspect is
         left out. 404 ``project_not_found`` or ``type_not_found``; 422 ``invalid_request`` with more than
-        ``IDS_MAX`` ids.
+        ``images_schemas.IDS_MAX`` ids.
     """
     kind = annotation_type or default_type(images.projects.get(project_id))
     flagged = label_check_flags(images, project_id, kind, parse_ids(ids) or [])
@@ -421,7 +421,7 @@ def curation_health_flags(
     Args:
         project_id: the project id.
         images: the image store.
-        ids: the images, a comma list of at most ``IDS_MAX``.
+        ids: the images, a comma list of at most ``images_schemas.IDS_MAX``.
         min_side: a short side below this many pixels is ``tiny``.
         max_aspect: a long side over short side above this is ``odd_shape``.
         min_contrast: a contrast below this is ``uniform``.
@@ -431,7 +431,8 @@ def curation_health_flags(
 
     Returns:
         ``flagged``: image id to its tiles (``unusable``, ``odd``, ``exposure``, ``blurry``); an image nothing
-        flags is left out. 404 ``project_not_found``; 422 ``invalid_request`` with more than ``IDS_MAX`` ids.
+        flags is left out. 404 ``project_not_found``; 422 ``invalid_request`` with more than
+        ``images_schemas.IDS_MAX`` ids.
     """
     limits = Thresholds(min_side, max_aspect, min_contrast, dark, bright, min_sharpness)
     return HealthFlagsOut.model_validate(
@@ -525,13 +526,14 @@ def curation_finding_flags(
         images: the image store.
         labels: the label store.
         tasks: the task store.
-        ids: the images, a comma list of at most ``IDS_MAX``.
+        ids: the images, a comma list of at most ``images_schemas.IDS_MAX``.
         annotation_type: the annotation type whose roles are read (the default type of the project when not
             given).
 
     Returns:
         ``flagged``: image id to ``leak`` and ``duplicate``; an image in no group is left out. 404
-        ``project_not_found`` or ``type_not_found``; 422 ``invalid_request`` with more than ``IDS_MAX`` ids.
+        ``project_not_found`` or ``type_not_found``; 422 ``invalid_request`` with more than
+        ``images_schemas.IDS_MAX`` ids.
     """
     kind = annotation_type or default_type(images.projects.get(project_id))
     flagged = finding_flags(images, labels, tasks, project_id, kind, parse_ids(ids) or [])
