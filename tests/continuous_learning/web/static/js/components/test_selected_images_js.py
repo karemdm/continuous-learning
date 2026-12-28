@@ -22,6 +22,19 @@ def test_ids_go_to_the_server_in_pieces_the_api_takes_and_every_answer_is_gather
 
 
 @needs_node
+def test_a_smaller_piece_can_be_asked_for_and_each_piece_reports_the_ids_sent_so_far():
+    shown = dom_run(
+        ("components", "selected-images.js"),
+        """
+        const sent = [];
+        await mod.answersInPieces(Array.from({ length: 1_100 }, (_, at) => `i${at}`), async () => null, { size: 500, onPiece: (count) => sent.push(count) });
+        return sent;
+        """,
+    )
+    assert shown == [500, 1_000, 1_100]
+
+
+@needs_node
 def test_a_selection_that_cannot_be_read_says_so_and_gives_nothing():
     shown = dom_run(
         ("components", "selected-images.js"),

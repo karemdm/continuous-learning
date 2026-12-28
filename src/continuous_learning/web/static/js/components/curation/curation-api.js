@@ -9,6 +9,8 @@ import { readSetting, writeSetting } from "../../shell/store.js";
 import { ApiError, api } from "../../shell/api.js";
 import { answersInPieces, sendInPieces } from "../selected-images.js";
 
+/** The images a role switch confirms in one call: each one is written, so a big switch goes in pieces to show progress. */
+const ROLE_PIECE = 500;
 const SUMMARY_COUNTS = ["count", "taught", "measure", "unlabeled", "suggested"];
 
 /**
@@ -265,13 +267,16 @@ export async function sendToReview(projectId, type, ids) {
  * @param {string} type - the annotation type.
  * @param {string[]} ids - the images.
  * @param {string} role - `teach` or `measure`.
- * @param {boolean} confirm - false only asks, true makes the change.
+ * @param {boolean} confirm - false only asks, true makes the change (in pieces of `ROLE_PIECE`: every image
+ *   written takes a moment).
+ * @param {Function|null} [onProgress] - called with the number of images done after each piece.
  * @returns {Promise<Object>} the answer of `curation/role` for every image: `changes` and `leaving_measure` added
  *   up, the `versions` and the `failed` images of every piece.
  */
-export async function switchRole(projectId, type, ids, role, confirm) {
+export async function switchRole(projectId, type, ids, role, confirm, onProgress = null) {
   const path = `/api/projects/${projectId}/curation/role`;
-  const answers = await answersInPieces(ids, (piece) => api(path, { method: "POST", body: { ids: piece, type, role, confirm }, quiet: true }));
+  const options = confirm ? { size: ROLE_PIECE, onPiece: onProgress } : {};
+  const answers = await answersInPieces(ids, (piece) => api(path, { method: "POST", body: { ids: piece, type, role, confirm }, quiet: true }), options);
   const joined = { ...answers[0], versions: [...new Set(answers.flatMap((answer) => answer.versions))] };
   joined.changes = answers.reduce((sum, answer) => sum + answer.changes, 0);
   joined.leaving_measure = answers.reduce((sum, answer) => sum + answer.leaving_measure, 0);

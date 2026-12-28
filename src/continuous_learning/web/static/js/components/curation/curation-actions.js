@@ -11,6 +11,7 @@
 import { ApiError, attempt, errorText } from "../../shell/api.js";
 import { openDialog } from "../../shell/dialog.js";
 import { el } from "../../shell/dom.js";
+import { formatNumber } from "../../shell/format.js";
 import { icon } from "../../shell/icons.js";
 import { t } from "../../shell/i18n.js";
 import { showToast } from "../../shell/toast.js";
@@ -97,11 +98,22 @@ async function askRole(s, ids, role, done) {
     preview.versions.length > 0 ? el("p", { class: "muted", text: t("ui.curation.role_versions", { count: preview.versions.length }) }) : null,
   ];
   const failure = el("p", { class: "field-error", role: "alert" });
+  const progress = el("p", { class: "muted", role: "status" });
   openDialog({
     title: role === "measure" ? t("ui.curation.role_measure_title") : t("ui.curation.role_teach_title"),
-    body: el("div", { class: "form" }, ...lines, failure),
-    actions: [{ label: role === "measure" ? t("ui.curation.keep_measure") : t("ui.curation.teach_with"), kind: "danger", onClick: () => applyRole(s, ids, role, preview.changes, failure, done) }],
+    body: el("div", { class: "form" }, ...lines, progress, failure),
+    actions: [{ label: role === "measure" ? t("ui.curation.keep_measure") : t("ui.curation.teach_with"), kind: "danger", onClick: () => applyRole(s, ids, role, preview.changes, { failure, progress }, done) }],
   });
+}
+
+/**
+ * Say how many images the role switch has done.
+ * @param {HTMLElement} place - where it is written.
+ * @param {number} done - the images done.
+ * @param {number} total - the images asked.
+ */
+function paintRoleProgress(place, done, total) {
+  place.textContent = t("ui.curation.role_progress", { done: formatNumber(done), total: formatNumber(total) });
 }
 
 /**
@@ -110,17 +122,19 @@ async function askRole(s, ids, role, done) {
  * @param {string[]} ids - the images.
  * @param {string} role - `teach` or `measure`.
  * @param {number} changes - how many images change (for the message).
- * @param {HTMLElement} failure - where a refusal is written.
+ * @param {{failure: HTMLElement, progress: HTMLElement}} places - where a refusal and the progress are written.
  * @param {Function} done - read the screen again.
  * @returns {Promise<boolean|undefined>} false keeps the dialog open after a refusal.
  */
-async function applyRole(s, ids, role, changes, failure, done) {
+async function applyRole(s, ids, role, changes, { failure, progress }, done) {
+  failure.textContent = "";
   try {
-    await switchRole(s.project.id, s.project.type, ids, role, true);
+    await switchRole(s.project.id, s.project.type, ids, role, true, (count) => paintRoleProgress(progress, count, ids.length));
   } catch (error) {
     if (!(error instanceof ApiError)) {
       throw error;
     }
+    progress.textContent = "";
     failure.textContent = errorText(error);
     return false;
   }
