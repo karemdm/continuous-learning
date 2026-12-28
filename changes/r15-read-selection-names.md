@@ -1,0 +1,1 @@
+- Internal: the two JS readers of a selection have names that say what they read (readSelectedImages, readSelectionSummary).

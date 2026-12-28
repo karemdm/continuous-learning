@@ -29,7 +29,7 @@ def test_a_selection_that_cannot_be_read_says_so_and_gives_nothing():
         const region = document.createElement("div");
         region.id = "toasts";
         document.body.append(region);
-        const images = await mod.readSelection({ readSelected: async () => null });
+        const images = await mod.readSelectedImages({ readSelected: async () => null });
         return { images, toast: region.textContent };
         """,
     )

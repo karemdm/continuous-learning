@@ -108,7 +108,7 @@ def test_the_actions_post_their_ids_to_the_right_paths():
         + PIECES
         + """
         await mod.startHealth("p1");
-        await mod.readSelection("p1", "detection", ["a", "b"], 2);
+        await mod.readSelectionSummary("p1", "detection", ["a", "b"], 2);
         await mod.excludeImages("p1", ["a"], "blurry");
         await mod.restoreImages("p1", ["a"]);
         await mod.restoreImages("p1", null, 4);
@@ -200,7 +200,7 @@ def test_a_list_of_images_goes_in_pieces_and_comes_back_as_one_answer():
         PAGE
         + PIECES
         + """
-        const selection = await mod.readSelection("p1", "classification", ids, null);
+        const selection = await mod.readSelectionSummary("p1", "classification", ids, null);
         return {
           selection: { ...selection, ids: selection.ids.length },
           excluded: await mod.excludeImages("p1", ids, "other"),

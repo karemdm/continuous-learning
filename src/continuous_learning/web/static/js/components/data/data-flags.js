@@ -17,7 +17,7 @@ import { isObjectType, typePath } from "../../shell/types.js";
 import { createFlagRow, noteInput } from "../flag-row.js";
 import { FLAG_NOTE_MAX, NO_MARKS, applyFlagChange, paintTileFlag, readMarks, sendFlag } from "../image-flags.js";
 import { paintTileTags } from "../image-tags.js";
-import { readSelection } from "../selected-images.js";
+import { readSelectedImages } from "../selected-images.js";
 import { gridScope } from "./data-state.js";
 
 /** The chips of the filter: what each asks for, the keys of its name and tooltip, and its count. */
@@ -256,7 +256,7 @@ export function saveFlag(s, change, failure = null) {
  * @returns {Promise<void>} resolves when the dialog is open.
  */
 async function openSelectionFlag(s) {
-  const images = await readSelection(s.grid);
+  const images = await readSelectedImages(s.grid);
   if (!images) {
     return;
   }

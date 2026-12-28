@@ -212,7 +212,7 @@ function joinSummaries(summaries) {
  * @returns {Promise<{summary: Object, ids: string[]}>} the summary and the ids that are still active and in the
  *   scope.
  */
-export async function readSelection(projectId, type, ids, task) {
+export async function readSelectionSummary(projectId, type, ids, task) {
   const path = `/api/projects/${projectId}/curation/selection`;
   const answers = await answersInPieces(ids, (piece) => api(path, { method: "POST", body: { ids: piece, type, task, limit: 1 }, quiet: true }));
   return { summary: joinSummaries(answers.map((answer) => answer.summary)), ids: answers.flatMap((answer) => answer.ids) };

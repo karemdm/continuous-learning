@@ -17,7 +17,7 @@ import { createLabelOverlay } from "../label/label-overlay.js";
 import { openLightbox } from "../lightbox.js";
 import { startPromote } from "../reference-promote.js";
 import { startReserveSelected } from "../reserve-dialog.js";
-import { readSelection, sendInPieces } from "../selected-images.js";
+import { readSelectedImages, sendInPieces } from "../selected-images.js";
 import { lightboxFlag, stackParts } from "./data-flags.js";
 import { openExport } from "./data-menus.js";
 import { keepPlace } from "./data-return.js";
@@ -189,7 +189,7 @@ function labelSelected(s) {
  * @returns {Promise<void>} resolves when the action has started (or the images could not be read).
  */
 async function withSelection(s, start) {
-  const images = await readSelection(s.grid);
+  const images = await readSelectedImages(s.grid);
   if (images) {
     start(images);
   }
