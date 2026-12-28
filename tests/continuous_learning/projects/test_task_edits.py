@@ -1,6 +1,7 @@
 """Tests of projects.task_edits."""
 
 import pytest
+from tests.continuous_learning.projects.conftest import image_id
 
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_jobs import JobSizeInvalid, TaskJobNotFound, TaskNameTaken, TaskNotFound
@@ -12,10 +13,6 @@ from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.task_edits import TaskEdits
 from continuous_learning.projects.task_models import jobs_of
 from continuous_learning.projects.tasks import Tasks
-
-
-def image_id(number):
-    return f"{number:016x}"
 
 
 @pytest.fixture
