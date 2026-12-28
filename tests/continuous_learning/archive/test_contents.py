@@ -42,6 +42,7 @@ def project_folder(root):
     write(root / "cache" / "thumbs" / "x.webp")
     write(root / "project.log", "log")
     write(root / "notes.xml", "<x/>")
+    write(root / "sub" / "deep" / "x.json")
     card = {"format_version": 1, "number": 1, "artefact": {"files": ["head.npz"]}}
     write(root / "models" / "m1" / "card.json", json.dumps(card))
     for name in ("check.json", "head.npz", "weights/model.pt", "vectors.npy", "spec.json", "x.json.tmp"):
@@ -71,7 +72,7 @@ def test_the_plan_keeps_what_people_and_versions_made(tmp_path):
         "tags.json": DATA,
     }
     assert [item.relative for item in plan.files] == sorted(roles, key=lambda name: tuple(name.split("/")))
-    assert plan.skipped == {CACHE: 4, LOG: 1, UNKNOWN: 1, EMBEDDINGS: 1, UNFINISHED: 4}
+    assert plan.skipped == {CACHE: 4, LOG: 1, UNKNOWN: 2, EMBEDDINGS: 1, UNFINISHED: 4}
 
 
 def test_reasons_of_single_files(tmp_path):

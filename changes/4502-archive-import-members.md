@@ -1,0 +1,1 @@
+- A project archive that lists a file an export never writes (another kind of file, or one in another folder) is refused before anything is imported.
