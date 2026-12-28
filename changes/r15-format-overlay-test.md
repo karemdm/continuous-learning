@@ -1,0 +1,1 @@
+- Internal: a test assert is formatted on one line.
