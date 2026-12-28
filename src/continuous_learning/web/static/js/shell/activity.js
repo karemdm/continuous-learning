@@ -1,10 +1,10 @@
 /**
  * The activity button of the top bar: how many jobs of the queue are running or waiting (the badge) and, in a small
  * panel under it that opens on any screen, up to 5 of those jobs (what and which step, which project, how far, the time
- * left, with Cancel), the last 3 that ended (done or failed, each linking to where its result shows) and a link to the
- * Activity page (`pages/activity.js`), where the history, the filters and the versions live. While the panel is open
- * the queue is read every few seconds; closed, only the count is, more slowly. A failed request is ignored, the
- * next one tries again.
+ * left, with Cancel), the last 3 that ended (done, failed or cancelled, each linking to where its result shows) and a
+ * link to the Activity page (`pages/activity.js`), where the history, the filters and the versions live. While the
+ * panel is open the queue is read every few seconds; closed, only the count is, more slowly. A failed request is
+ * ignored, the next one tries again.
  * @module shell/activity
  */
 
@@ -62,7 +62,7 @@ const APP_KINDS = ["ml_install_extra", "ml_uninstall_extra", "ml_env_create", "m
 
 /** @type {Array<Object>} the jobs running or waiting, as the API gave them */
 let active = [];
-/** @type {Array<Object>} the last jobs that ended (done or failed), newest first */
+/** @type {Array<Object>} the last jobs that ended (done, failed or cancelled), newest first */
 let ended = [];
 /** @type {{isOpen: Function}|null} the panel */
 let popover = null;
@@ -282,6 +282,16 @@ function rowDuration(job) {
 }
 
 /**
+ * Say that the app was restarted while a job ran and the job started again, while it waits or runs: once it ended
+ * the time it took already adds up its attempts, and the note would read as the outcome.
+ * @param {{state: string, resumed?: number}} job - the job of the API.
+ * @returns {string} the note, or "" for a job that never started again or that ended.
+ */
+function restartedNote(job) {
+  return job.resumed > 0 && ACTIVE.includes(job.state) ? t("ui.activity.restarted") : "";
+}
+
+/**
  * Build the row of one job.
  * @param {Object} job - the job of the API.
  * @returns {HTMLElement} the list item.
@@ -297,7 +307,7 @@ export function jobRow(job) {
     exportTarget(job) ? el("span", { class: "activity-phase", text: exportTarget(job) }) : null,
     versionMade(job) ? el("span", { class: "activity-phase", text: versionMade(job) }) : null,
     rowDuration(job) ? el("span", { class: "activity-phase muted", text: rowDuration(job) }) : null,
-    job.resumed > 0 ? el("span", { class: "activity-phase muted", text: t("ui.activity.restarted") }) : null,
+    restartedNote(job) ? el("span", { class: "activity-phase muted", text: restartedNote(job) }) : null,
     job.finished ? el("span", { class: "activity-phase muted", text: formatDate(job.finished) }) : null,
     job.state === "failed" && job.error_code ? el("span", { class: "activity-phase activity-error", text: codeText(job.error_code, job.error_params) }) : null,
   ];
@@ -432,7 +442,7 @@ function drawActivity() {
 async function refreshActivity(withEnded = Boolean(popover?.isOpen())) {
   try {
     const live = (await api("/api/jobs?state=queued&state=running", { quiet: true })).jobs;
-    const last = withEnded ? (await api(`/api/jobs?state=done&state=failed&limit=${MAX_ENDED}`, { quiet: true })).jobs : ended;
+    const last = withEnded ? (await api(`/api/jobs?state=done&state=failed&state=cancelled&limit=${MAX_ENDED}`, { quiet: true })).jobs : ended;
     if ([...live, ...last].some((job) => projectOf(job) && !names.has(projectOf(job)))) {
       rememberNames((await api("/api/projects", { quiet: true })).projects);
     }
