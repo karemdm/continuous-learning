@@ -342,14 +342,18 @@ def test_a_project_of_objects_opens_train_instead_of_asking_for_a_learning():
         button.click();
         await settle();
         const shapes = await panelOf({ projectId: "p2", type: "segmentation", toTrain: true });
-        return { label: label(button), title: button.title, line: panel.card.querySelector(".learn-line").textContent,
+        routes["/models"] = [200, { models: [], current: null, state: state() }];
+        const first = await panelOf({ projectId: "p3", type: "detection", toTrain: true });
+        routes["/models"] = [200, { models: [card(1)], current: null, state: state() }];
+        return { first: label(first.button), label: label(button), title: button.title, line: panel.card.querySelector(".learn-line").textContent,
           posted: paths().filter((p) => p.startsWith("POST")), hash: location.hash, shapes: [label(shapes.button), shapes.button.title] };
         """,
     )
-    assert shown["label"] == "ui.learn.to_train" and shown["title"] == "ui.learn.to_train.help"
+    assert shown["first"] == "ui.learn.to_train" and shown["label"] == "ui.learn.button_again"
+    assert shown["title"] == "ui.learn.to_train.help"
     assert shown["line"] == "" and shown["posted"] == []
     assert shown["hash"] == "#/p/p1/models/train"
-    assert shown["shapes"] == ["ui.learn.to_train_shapes", "ui.learn.to_train_shapes.help"]
+    assert shown["shapes"] == ["ui.learn.button_again", "ui.learn.to_train_shapes.help"]
     assert "toTrain: isObjectType(project.type)" in read_data_page()
 
 
