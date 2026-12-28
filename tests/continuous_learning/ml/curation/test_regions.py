@@ -48,6 +48,10 @@ def test_the_kept_selection_replaces_the_one_before_and_takes_no_region_number(t
     following, saved = read_regions(tmp_path)
     assert [item["id"] for item in saved] == ["r1", SELECTION_ID] and following == 2
     assert (kept["ids"], kept["scope"], saved[1]["ids"]) == (["c"], 2, ["c"])
+    with pytest.raises(RegionNotFound):
+        change_region(tmp_path, SELECTION_ID, {"name": "x"})
+    with pytest.raises(RegionNotFound):
+        remove_region(tmp_path, SELECTION_ID)
 
 
 def test_a_change_renames_recolours_and_reshapes_without_touching_what_it_leaves_alone(tmp_path):

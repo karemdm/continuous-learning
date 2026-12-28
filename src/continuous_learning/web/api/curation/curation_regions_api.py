@@ -7,9 +7,9 @@ left out), how many of them are active, and whether it was drawn on the layout o
 made later); ``PATCH`` renames, recolours or reshapes it (a new outline comes with the images it holds now);
 ``DELETE`` removes only the region and gives it back so the screen can offer to undo; ``POST .../restore``
 puts it back with its id. ``PUT .../regions/selection`` keeps a selection opened in the Images tab that is too
-long for the address, in place of the one before; the list gives it apart (``selection``). No route touches an
-image or a tag. Each change of the regions file holds the project lock, so requests made at the same time keep
-each other's regions and ids.
+long for the address, in place of the one before; the list gives it apart (``selection``), and ``PATCH`` and
+``DELETE`` do not reach it (404). No route touches an image or a tag. Each change of the regions file holds
+the project lock, so requests made at the same time keep each other's regions and ids.
 """
 
 from typing import Any

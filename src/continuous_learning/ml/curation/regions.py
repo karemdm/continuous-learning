@@ -15,7 +15,8 @@ the images, for a region that came from a cluster or a selection, or that was re
 Regions may overlap and an image can be in several. Deleting a region never touches an image or a tag.
 
 One more entry, with the id ``selection``, keeps the last selection opened in the Images tab that was too long
-for the address: each one replaces it, and the list of regions leaves it out.
+for the address: each one replaces it, the list of regions leaves it out, and a change or a delete of a region
+does not reach it.
 """
 
 import re
@@ -253,6 +254,25 @@ def keep_selection(project_dir: Path, scope: int | None, ids: Iterable[str]) -> 
     return entry
 
 
+def find_region(regions: Sequence[JsonObject], region_id: str) -> JsonObject:
+    """Find a region of the list (the kept selection is not one: it is only replaced by ``keep_selection``).
+
+    Args:
+        regions: the saved entries.
+        region_id: the region.
+
+    Returns:
+        The region.
+
+    Raises:
+        RegionNotFound: if the list has no such region, or the id is the kept selection.
+    """
+    found = next((item for item in regions if item["id"] == region_id), None)
+    if found is None or region_id == SELECTION_ID:
+        raise RegionNotFound(region_id)
+    return found
+
+
 def change_region(project_dir: Path, region_id: str, changes: Mapping[str, object]) -> JsonObject:
     """Change a region: its name, colour, outline, (with an outline) its images and layout, and its tag.
 
@@ -266,13 +286,11 @@ def change_region(project_dir: Path, region_id: str, changes: Mapping[str, objec
         The region after the change.
 
     Raises:
-        RegionNotFound: if the project has no such region.
+        RegionNotFound: if the project has no such region (the kept selection is not one).
         RegionError: if a field is not valid.
     """
     following, regions = read_regions(project_dir)
-    region = next((item for item in regions if item["id"] == region_id), None)
-    if region is None:
-        raise RegionNotFound(region_id)
+    region = find_region(regions, region_id)
     if "name" in changes:
         region["name"] = clean_name(str(changes["name"]), "")
     if "color" in changes:
@@ -302,12 +320,10 @@ def remove_region(project_dir: Path, region_id: str) -> JsonObject:
         The region that was deleted (so a client can offer to undo).
 
     Raises:
-        RegionNotFound: if the project has no such region.
+        RegionNotFound: if the project has no such region (the kept selection is not one).
     """
     following, regions = read_regions(project_dir)
-    found = next((item for item in regions if item["id"] == region_id), None)
-    if found is None:
-        raise RegionNotFound(region_id)
+    found = find_region(regions, region_id)
     write_regions(project_dir, following, [item for item in regions if item["id"] != region_id])
     return found
 

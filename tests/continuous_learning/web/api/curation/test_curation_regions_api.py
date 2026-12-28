@@ -67,6 +67,8 @@ def test_the_selection_kept_for_images_replaces_the_last_one_and_is_not_listed_a
     shown = client.get(f"/api/projects/{pid}/images", params={"region": "selection"}).json()
     assert [item["id"] for item in shown["items"]] == ids[3:]
     assert client.put(url, json={"ids": ids, "task": 0}).status_code == 422
+    assert client.patch(url, json={"name": "x"}).status_code == 404  # not a region of the list
+    assert client.delete(url).status_code == 404
 
 
 def test_an_excluded_or_deleted_image_is_handled_when_the_region_is_read(client, pid, ids):

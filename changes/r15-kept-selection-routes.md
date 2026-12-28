@@ -1,0 +1,1 @@
+- Internal: changing or deleting a region by the id of the kept Images selection answers 404, as the list does not hold it.
