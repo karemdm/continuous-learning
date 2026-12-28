@@ -27,7 +27,7 @@ const tileOf = (row, check) => row.querySelector(`[data-check="${check}"]`);
 
 
 @needs_node
-def test_a_tile_is_drawn_for_each_check_and_one_that_has_not_run_says_so():
+def test_a_tile_is_drawn_for_each_check_and_one_with_no_count_shows_a_dash():
     shown = dom_run(
         MODULE,
         PAGE
@@ -38,7 +38,7 @@ def test_a_tile_is_drawn_for_each_check_and_one_that_has_not_run_says_so():
         return {
           checks: tiles.map((tile) => tile.getAttribute("data-check")),
           figure: leaks.querySelector(".cur-tile-count").textContent,
-          notRun: leaks.querySelector(".cur-tile-count").classList.contains("is-not-run"),
+          pending: leaks.querySelector(".cur-tile-count").classList.contains("is-pending"),
           label: leaks.querySelector(".cur-tile-label").textContent,
           tone: leaks.getAttribute("data-tone"),
           bar: leaks.querySelector(".cur-tile-bar span").style.cssText,
@@ -48,8 +48,8 @@ def test_a_tile_is_drawn_for_each_check_and_one_that_has_not_run_says_so():
     )
     assert len(shown["checks"]) == 10
     assert shown["checks"][0] == "leaks"
-    assert shown["figure"] == "ui.curation.not_run"
-    assert shown["notRun"] is True
+    assert shown["figure"] == "\u2013"
+    assert shown["pending"] is True
     assert shown["label"] == "ui.curation.check.leaks"
     assert shown["tone"] == "danger"
     assert shown["bar"] == "inline-size:0%"
@@ -83,7 +83,7 @@ def test_counts_show_with_their_share_of_the_images_and_an_empty_one_is_marked()
     assert shown["leaks"] == {"figure": "3", "empty": False, "bar": "inline-size:8%", "unknown": False}
     assert shown["duplicates"]["figure"] == "0"
     assert shown["duplicates"]["empty"] is True
-    assert shown["similar"]["figure"] == "ui.curation.not_run"
+    assert shown["similar"]["figure"] == "\u2013"
 
 
 @needs_node
@@ -154,12 +154,12 @@ def test_a_tile_of_groups_tells_in_its_tooltip_how_many_groups_and_images_it_cou
         """,
     )
     assert shown["duplicates"] == "ui.curation.find.duplicates: ui.curation.groups_total"
-    assert shown["similar"] == "ui.curation.find.similar"
-    assert shown["blurry"] == "ui.curation.find.blurry"
+    assert shown["similar"] == "ui.curation.find.similar: ui.curation.similar_not_ready"
+    assert shown["blurry"] == "ui.curation.find.blurry: ui.curation.tile_use"
 
 
 @needs_node
-def test_a_health_tile_says_running_while_the_check_runs_and_the_others_keep_not_run():
+def test_a_health_tile_says_running_while_the_check_runs_and_the_others_keep_a_dash():
     shown = dom_run(
         MODULE,
         PAGE
@@ -170,7 +170,7 @@ def test_a_health_tile_says_running_while_the_check_runs_and_the_others_keep_not
         return { blurry: figure("blurry"), busy, leaks: figure("leaks") };
         """,
     )
-    assert shown == {"blurry": "ui.curation.running", "busy": "true", "leaks": "ui.curation.not_run"}
+    assert shown == {"blurry": "ui.curation.running", "busy": "true", "leaks": "\u2013"}
 
 
 @needs_node
@@ -186,7 +186,7 @@ def test_the_mislabels_tile_says_running_while_the_label_check_job_runs():
         return { mislabels: figure("mislabels"), busy, blurry: figure("blurry") };
         """,
     )
-    assert shown == {"mislabels": "ui.curation.running", "busy": "true", "blurry": "ui.curation.not_run"}
+    assert shown == {"mislabels": "ui.curation.running", "busy": "true", "blurry": "\u2013"}
 
 
 @needs_node
@@ -202,3 +202,34 @@ def test_the_row_of_tiles_is_busy_only_while_a_check_runs():
         """,
     )
     assert shown == {"running": "true", "idle": None}
+
+
+@needs_node
+def test_a_tile_with_no_count_says_what_gives_it_and_a_check_the_type_lacks_has_no_tile():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const say = (parts, check) => mod.pendingText(makeState({ parts: { ...noParts, ...parts } }), check);
+        const waiting = { ready: false, counts: none, images: none };
+        const embedded = answer({});
+        const unsupported = draw(makeState({ parts: { ...noParts, labelCheck: { supported: false } } }));
+        const card = draw(makeState({ parts: { ...noParts, findings: embedded } }));
+        return {
+          before: ["leaks", "picks"].map((check) => say({ findings: waiting }, check)),
+          picks: say({ findings: embedded }, "picks"),
+          health: say({ findings: embedded }, "blurry"),
+          few: say({ labelCheck: { supported: true, ready: false, reason: "not_enough" } }, "mislabels"),
+          unread: say({}, "leaks"),
+          find: tileOf(card, "picks").querySelector(".cur-tile-find").textContent,
+          tiles: unsupported.querySelectorAll(".cur-tile").length,
+          mislabels: tileOf(unsupported, "mislabels"),
+        };
+        """,
+    )
+    assert shown["before"] == ["ui.curation.tile_use", "ui.curation.tile_use"]
+    assert shown["picks"] == shown["health"] == "ui.curation.tile_use"
+    assert shown["few"] == "ui.curation.mislabels_not_enough"
+    assert shown["unread"] == "ui.curation.unavailable"
+    assert shown["find"] == "ui.curation.tile_use"  # what gives the count, not what the check finds
+    assert shown["tiles"] == 9 and shown["mislabels"] is None

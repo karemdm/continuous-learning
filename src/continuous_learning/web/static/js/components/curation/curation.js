@@ -21,7 +21,7 @@ import { readRegions } from "./map-api.js";
 import { moveHandle } from "./regions-edit.js";
 import { readCuration, readPicks, refreshPicks, savePickCount } from "./curation-api.js";
 import { joinEmbed } from "./curation-embed.js";
-import { attachHealth, runHealth } from "./curation-health.js";
+import { attachHealth, measureNew, runHealth } from "./curation-health.js";
 import { decorateFinding, emptySelection, gridLineText, redecorateFindings } from "./curation-findings-view.js";
 import { drawGroups, moreGroups, reloadFindings } from "./curation-groups.js";
 import { drawExcluded, readExcluded, reloadExcluded, turnExcluded } from "./curation-excluded.js";
@@ -309,6 +309,7 @@ async function reload(s) {
   await Promise.all([refreshSelection(s), reloadRegions(s), refreshPicks(s)]);
   paint(s);
   followCheck(s, () => paintChecks(s));  // a large type is checked by a job: read again when it ends
+  measureNew(s, healthHooks(s));  // images never measured: the health check runs by itself
   await mapLoaded;
   if (mine === s.generation) {
     repaintMap(s);

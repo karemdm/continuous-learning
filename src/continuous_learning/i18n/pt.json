@@ -3615,7 +3615,7 @@
   "ui.curation.help.blurry": "Imagens com muito pouco detalhe. Mexa no limite para ver mais ou menos.",
   "ui.curation.help.picks": "Imagens para rotular em seguida: longe do que já foi ensinado e entre si, uma por grupo de cópias primeiro. Funciona antes de existir qualquer modelo.",
   "ui.curation.help.excluded": "Imagens fora do aprendizado e da medida. Mantêm os rótulos e voltam quando restauradas.",
-  "ui.curation.not_run": "Não executada",
+  "ui.curation.tile_use": "Use “{action}”",
   "ui.curation.unavailable": "Não foi possível ler esta parte.",
   "ui.curation.not_embedded": "Gere os embeddings das imagens para usar esta verificação.",
   "ui.curation.map.empty_lead": "O mapa põe as imagens parecidas perto umas das outras e as agrupa em clusters, para achar cópias, imagens estranhas e lacunas num relance.",

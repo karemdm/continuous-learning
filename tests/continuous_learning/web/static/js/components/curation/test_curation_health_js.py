@@ -100,3 +100,24 @@ def test_nothing_is_followed_when_no_health_job_runs_or_the_screen_is_left():
         """,
     )
     assert shown == {"reloads": 0, "job": None, "left": None}
+
+
+@needs_node
+def test_images_never_measured_queue_the_check_once_and_quietly():
+    shown = dom_run(
+        MODULE,
+        FETCH
+        + """
+        stub([], { id: "j1", state: "done", kind: "curation_health", progress: { done: 2, total: 2 } });
+        const hooks = { paint: () => {}, reload: async () => {} };
+        const measured = { ...makeState(), parts: { health: { measured: 2, total: 2 } } };
+        const fresh = { ...makeState(), parts: { health: { measured: 0, total: 2 } } };
+        const unread = { ...makeState(), parts: { health: null } };
+        const skipped = [mod.measureNew(measured, hooks), mod.measureNew(unread, hooks)];
+        await mod.measureNew(fresh, hooks);
+        const again = mod.measureNew(fresh, hooks) === undefined;
+        return { skipped, again, posts: asked.filter((line) => line.startsWith("POST")).length,
+                 toasts: toasts.children.length };
+        """,
+    )
+    assert shown == {"skipped": [None, None], "again": True, "posts": 1, "toasts": 0}
