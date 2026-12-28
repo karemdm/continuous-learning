@@ -5,6 +5,7 @@
  */
 
 import { el } from "../shell/dom.js";
+import { t } from "../shell/i18n.js";
 
 /**
  * Find the name and colour of a class.
@@ -30,6 +31,19 @@ export function onColor(color) {
   const luminance = 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
   // contrast with black is (L + 0.05) / 0.05 and with white 1.05 / (L + 0.05)
   return (luminance + 0.05) * (luminance + 0.05) > 0.0525 ? "#000000" : "#ffffff";
+}
+
+/** The name the first defect class of an anomaly type is given when a project is made in English. */
+const SEEDED_DEFECT = "Defect";
+
+/**
+ * Give the name of a class as the projects area shows it: the first defect class of an anomaly type, still called
+ * Defect because the project was made in English, is shown in the language of the screen.
+ * @param {{name: string, type?: string}} item - the class (with the annotation type it belongs to).
+ * @returns {string} the name to show.
+ */
+export function shownClassName(item) {
+  return item.type === "anomaly" && item.name === SEEDED_DEFECT ? t("ui.class.default_defect") : item.name;
 }
 
 /**

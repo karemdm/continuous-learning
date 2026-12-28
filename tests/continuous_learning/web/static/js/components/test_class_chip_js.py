@@ -63,3 +63,17 @@ def test_the_palette_is_read_from_the_tokens_lowercased_and_skips_the_empty_ones
     return mod.paletteColors();
     """
     assert dom_run(MODULE, script) == ["#ff0000", "#00ff00", "#0000ff"]
+
+
+@needs_node
+def test_only_the_seeded_defect_of_an_anomaly_type_is_shown_in_the_language_of_the_screen():
+    script = """
+    const defect = mod.shownClassName({ name: "Defect", type: "anomaly" });
+    return [
+      defect !== "Defect",
+      mod.shownClassName({ name: "Defect", type: "classification" }),
+      mod.shownClassName({ name: "Normal", type: "anomaly" }),
+      mod.shownClassName({ name: "Scratch", type: "anomaly" }),
+    ];
+    """
+    assert dom_run(MODULE, script) == [True, "Defect", "Normal", "Scratch"]

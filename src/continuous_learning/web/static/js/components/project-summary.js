@@ -20,7 +20,7 @@ import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { requestTask } from "../shell/image-filter.js";
 import { BOX_TYPES, LEARN_TYPES, SHAPE_TYPES, loadCatalogue, typePath } from "../shell/types.js";
-import { classSwatch } from "./class-chip.js";
+import { classSwatch, shownClassName } from "./class-chip.js";
 import { examplesLabel } from "./learn-texts.js";
 import { readMarks } from "./image-flags.js";
 import { drawGoalCard, readGoal } from "./goal-card.js";
@@ -354,7 +354,7 @@ function drawClasses(host, { classes, counts }) {
           "ul",
           { class: "class-summary-list", "aria-label": t("ui.project.classes.title") },
           ...classes.map((item) =>
-            el("li", {}, classSwatch(item), el("span", { class: "class-summary-name", text: item.name }), el("span", { class: "num", text: formatNumber(counts[item.id] ?? 0) })),
+            el("li", {}, classSwatch(item), el("span", { class: "class-summary-name", text: shownClassName(item) }), el("span", { class: "num", text: formatNumber(counts[item.id] ?? 0) })),
           ),
         ),
   );

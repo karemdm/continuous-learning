@@ -13,7 +13,7 @@ import { icon } from "../shell/icons.js";
 import { labelableImages, labeledShort, labeledSummary } from "../shell/progress.js";
 import { projectHref } from "../shell/routes.js";
 import { CLASSIFICATION } from "../shell/types.js";
-import { classSwatch } from "./class-chip.js";
+import { classSwatch, shownClassName } from "./class-chip.js";
 import { createMenu } from "./menu.js";
 import { projectCover } from "./project-cover.js";
 import { TYPE_ICONS } from "./type-card.js";
@@ -131,7 +131,8 @@ function swatches(project) {
   }
   const list = el("ul", { class: "class-swatches", "aria-label": t("ui.project.classes.title") });
   for (const item of classes.slice(0, MAX_SWATCHES)) {
-    list.append(el("li", { title: item.name }, classSwatch(item), el("span", { class: "sr-only", text: item.name })));
+    const name = shownClassName(item);
+    list.append(el("li", { title: name }, classSwatch(item), el("span", { class: "sr-only", text: name })));
   }
   return el("span", { class: "class-summary" }, list, el("span", { class: "class-total", text: formatNumber(count) }));
 }
