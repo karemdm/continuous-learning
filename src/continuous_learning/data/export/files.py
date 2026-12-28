@@ -52,6 +52,8 @@ COPY_ROUND = 64
 # exists, only the length is wrong)
 PATH_TOO_LONG = 206
 PATH_NOT_FOUND = 3
+# The longest name of one file or folder that Windows, macOS and Linux all take.
+NAME_MAX = 255
 
 
 @dataclass
@@ -89,12 +91,14 @@ def check_export_folder(path: str, workspace_root: Path) -> Path:
         ExportParentNotFound: if it does not exist and the folder above it does not either.
         ExportFolderNotEmpty: if it exists and has anything in it.
         ExportFolderNotWritable: if this program is not allowed to create it (or to write in it).
-        ExportPathTooLong: if the path is longer than the system takes.
+        ExportPathTooLong: if the path, or one of its names, is longer than the system takes.
     """
     typed = absolute_path(path)
     for part in typed.parts[1:]:
         if part not in (".", "..") and part.endswith((".", " ")):
             raise ExportNameEnd(part)
+        if len(part) > NAME_MAX:
+            raise ExportPathTooLong(path)
     folder = typed.resolve()
     ensure_outside_workspace(folder, workspace_root, path)
     if folder.exists():
