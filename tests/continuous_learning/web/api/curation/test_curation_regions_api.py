@@ -107,6 +107,18 @@ def test_the_fields_are_checked(client, pid, ids):
     assert client.patch(f"{url}/r99", json={"name": "x"}).status_code == 404
 
 
+def test_an_edit_or_a_restore_keeps_only_the_images_of_the_project_and_a_real_layout(client, pid, ids):
+    url = f"/api/projects/{pid}/curation/regions"
+    rid = client.post(url, json={"ids": ids[:2], "shape": LASSO}).json()["id"]
+    edited = client.patch(f"{url}/{rid}", json={"ids": [ids[3], "zzz"], "layout": "k3:umap"})
+    assert edited.json()["ids"] == [ids[3]] and edited.json()["layout"] == "k3:umap"
+    assert client.patch(f"{url}/{rid}", json={"layout": "evil"}).status_code == 422
+    removed = client.delete(f"{url}/{rid}").json()
+    back = client.post(f"{url}/restore", json={**removed, "ids": [ids[1], "zzz", 7]})
+    assert back.status_code == 201 and back.json()["ids"] == [ids[1]]
+    assert client.post(f"{url}/restore", json={**removed, "id": "r9", "layout": "evil"}).status_code == 422
+
+
 def test_a_region_takes_more_images_than_one_action_call_takes(client, pid, ids):
     url = f"/api/projects/{pid}/curation/regions"
     many = ids + [f"gone{number}" for number in range(10_001)]  # an image no longer listed drops out

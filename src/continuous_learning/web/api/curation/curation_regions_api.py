@@ -213,10 +213,14 @@ def edit_region(project_id: str, region_id: str, body: RegionPatch, images: Imag
         images: the image store.
 
     Returns:
-        The region; 404 ``region_not_found``, 422 ``invalid_request`` or ``name_invalid``.
+        The region, with only the ``ids`` the project has; 404 ``region_not_found``, 422 ``invalid_request``
+        or ``name_invalid``.
     """
     images.projects.get(project_id)
     changes = body.model_dump(exclude_unset=True)
+    if changes.get("ids") is not None:
+        wanted = set(changes["ids"])
+        changes["ids"] = [item for item in images.active(project_id) if item in wanted]
     with images.projects.lock(project_id):
         region = change_region(images.projects.path_of(project_id), region_id, changes)
     return region_out(region, images, project_id, current_layout(images, project_id))
@@ -250,9 +254,14 @@ def restore_region(project_id: str, body: dict[str, Any], images: ImagesDep) -> 
         images: the image store.
 
     Returns:
-        The region (201); 422 ``invalid_request`` when a field is not valid or the id is in use.
+        The region (201), with only the ``ids`` the project has; 422 ``invalid_request`` when a field is not
+        valid or the id is in use.
     """
     images.projects.get(project_id)
+    held = body.get("ids")
+    if isinstance(held, list):
+        listed = images.load(project_id)
+        body = {**body, "ids": [item for item in held if isinstance(item, str) and item in listed]}
     with images.projects.lock(project_id):
         region = put_back(images.projects.path_of(project_id), body)
     return region_out(region, images, project_id, current_layout(images, project_id))
