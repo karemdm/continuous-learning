@@ -2,20 +2,13 @@
 
 import numpy as np
 import pytest
+from tests.continuous_learning.web.api.curation.conftest import label
 
 from continuous_learning.data.groups import save_groups
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.versions.models import read_card, write_card
 
 WAIT = 10
-
-
-@pytest.fixture
-def pid(client):
-    project = client.post("/api/projects", json={"name": "Flowers"}).json()["id"]
-    for name in ("Rose", "Tulip"):
-        client.post(f"/api/projects/{project}/types/classification/classes", json={"name": name})
-    return project
 
 
 @pytest.fixture
@@ -26,11 +19,6 @@ def ids(client, pid, tmp_path, make_image):
     queued = client.post(f"/api/projects/{pid}/images/import-folder", json={"path": str(folder)}).json()
     client.app.state.scheduler.wait(queued["id"], WAIT)
     return [item["id"] for item in client.get(f"/api/projects/{pid}/images").json()["items"]]
-
-
-def label(client, pid, image_id, class_id="c001"):
-    url = f"/api/projects/{pid}/types/classification/labels/{image_id}"
-    return client.put(url, json={"class_id": class_id, "rev": 0})
 
 
 def test_the_selection_gives_a_page_and_what_it_holds_with_the_references_blind(client, pid, ids):

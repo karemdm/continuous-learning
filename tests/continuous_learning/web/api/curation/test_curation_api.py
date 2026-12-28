@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from tests.continuous_learning.web.api.curation.conftest import label
 
 from continuous_learning.data.groups import near_duplicate_groups, save_groups
 from continuous_learning.ml.curation.clustering import Choice, read_choice
@@ -12,14 +13,6 @@ from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.web.api.curation import curation_api
 
 WAIT = 120
-
-
-@pytest.fixture
-def pid(client):
-    project = client.post("/api/projects", json={"name": "Flowers"}).json()["id"]
-    for name in ("Rose", "Tulip"):
-        client.post(f"/api/projects/{project}/types/classification/classes", json={"name": name})
-    return project
 
 
 @pytest.fixture
@@ -40,11 +33,6 @@ def embed(client, pid, ids):
     by_image = near_duplicate_groups(ids, vectors, 0.95)
     write_findings(folder, "fp1", 0.95, ids, vectors, by_image)
     save_groups(folder, "fp1", 0.95, by_image)
-
-
-def label(client, pid, image_id, class_id="c001"):
-    url = f"/api/projects/{pid}/types/classification/labels/{image_id}"
-    return client.put(url, json={"class_id": class_id, "rev": 0})
 
 
 def findings(client, pid, check=None, **params):
