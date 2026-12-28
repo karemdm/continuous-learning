@@ -679,6 +679,10 @@ def call_into(answers, call):
     answers.append(call())
 
 
+# The first call may probe the hardware in a subprocess, which takes long on a loaded machine.
+JOIN_LIMIT = 300
+
+
 def two_calls_at_once(monkeypatch, scheduler, call):
     """Run a call from two threads whose twin checks meet before either submits.
 
@@ -694,7 +698,7 @@ def two_calls_at_once(monkeypatch, scheduler, call):
     for thread in threads:
         thread.start()
     for thread in threads:
-        thread.join(30)
+        thread.join(JOIN_LIMIT)
     monkeypatch.delattr(scheduler, "find_active")
     return answers
 
