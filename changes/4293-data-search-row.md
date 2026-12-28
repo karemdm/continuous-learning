@@ -1,0 +1,1 @@
+- Data > Images: the search row fits on one line at 1280 px in Portuguese; the search menu is as wide as the choice it shows.
