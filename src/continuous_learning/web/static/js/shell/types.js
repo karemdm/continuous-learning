@@ -80,7 +80,9 @@ export function typePath(projectId, type = CLASSIFICATION) {
 export function loadTypes(projectId) {
   let read = typeReads.get(projectId);
   if (read === undefined) {
-    read = api(`/api/projects/${projectId}/types`, { quiet: true }).then((listed) => listed.types.map((type) => ({ ...type, classes: type.classes.map(shownClass) })));
+    read = api(`/api/projects/${projectId}/types`, { quiet: true }).then((listed) =>
+      listed.types.map((type) => (type.classes ? { ...type, classes: type.classes.map(shownClass) } : type)),
+    );
     typeReads.set(projectId, read);
     read.finally(() => typeReads.delete(projectId)).catch(() => undefined);
   }
