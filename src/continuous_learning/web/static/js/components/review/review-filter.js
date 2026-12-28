@@ -59,6 +59,9 @@ const SEGMENT_COUNTS = { to_label: "to_label", review: "to_review", labeled: "la
  * @param {Object} options - how it works.
  * @param {Function} options.onChange - called with the new `ReviewState` when the person changes it.
  * @param {Function} [options.onEverything] - called when the person presses "Show everything" (no link without it).
+ * @param {Function} [options.listsEverything] - tells whether the list with no segment is every image (with the
+ *   classes chosen): false while another list is on, such as the images with geometry issues, and "Show everything"
+ *   is then not pressed.
  * @param {boolean} [options.boxes=false] - a type of objects: "Labeled" opens a row of states (All, Complete, No object) with counts (`status` of the summary), and "Suggestions to review" has the chip Check after the levels
  *   (the images marked as having no object where a version found a box, `check` of the summary).
  * @param {Function} [options.onShow] - called when the person presses Show on the line of a newer version; it returns a
@@ -79,8 +82,8 @@ const SEGMENT_COUNTS = { to_label: "to_label", review: "to_review", labeled: "la
  *   `setNewer(model)`, `setOrderReady(ready)`, `openCount()` (the number on the open segment), `show()` (as the Show
  *   button) and `refresh()` (texts again).
  */
-export function createReviewFilter({ onChange, onEverything = null, boxes = false, onShow = null, ordering = false, different = false, onLearn = null, onClear = null, onBatch = null, words = t }) {
-  const s = createState({ onChange, onEverything, boxes, onShow, ordering, onLearn, onClear, onBatch, words });
+export function createReviewFilter({ onChange, onEverything = null, listsEverything = () => true, boxes = false, onShow = null, ordering = false, different = false, onLearn = null, onClear = null, onBatch = null, words = t }) {
+  const s = createState({ onChange, onEverything, listsEverything, boxes, onShow, ordering, onLearn, onClear, onBatch, words });
   s.different = different;
   buildElements(s);
   s.include.addEventListener("change", () => change(s, { includeReference: s.include.checked }));
@@ -428,7 +431,7 @@ function paint(s) {
   paintOrder(s, s.state.segment !== "review" || reviewing);
   if (s.everything) {
     s.everything.textContent = t("ui.review.everything");
-    s.everything.setAttribute("aria-pressed", String(s.state.segment === null));
+    s.everything.setAttribute("aria-pressed", String(s.state.segment === null && s.listsEverything()));
   }
 }
 
