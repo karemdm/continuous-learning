@@ -25,6 +25,7 @@ with no shape): whether it is marked complete is the choice of the import (``all
 """
 
 import math
+import os
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -100,7 +101,8 @@ class BoxScan:
         images: the images listed by the file that exist, in a stable order.
         names: the class names the source declares (may include a class with no box).
         missing: the images the file lists whose file was not found (or is not an image), by name.
-        unlisted: images of a folder chosen as YOLO that has no label file at all (not imported).
+        unlisted: images of a folder chosen as YOLO that has no label file at all, or in the folders of a COCO
+            file that the file does not list (not imported).
         names_file: the file the class names of a YOLO folder were read from, or None.
         ambiguous: the images the file lists whose name matches more than one file under the folders searched
             (so none was taken); the person picks the folder in the "image folder" field.
@@ -319,6 +321,14 @@ class ImageIndex:
         Returns:
             The files (each once, ignoring case in the name).
         """
+        return list(dict.fromkeys(self._images().get(file_name.lower(), [])))
+
+    def _images(self) -> dict[str, list[Path]]:
+        """List every image under the roots by lower-case file name (read once).
+
+        Returns:
+            The files of each name.
+        """
         if self._by_name is None:
             found: dict[str, list[Path]] = {}
             for root in self.roots:
@@ -328,7 +338,20 @@ class ImageIndex:
                         if Path(name).suffix.lower() in EXTENSIONS and not name.startswith("._"):
                             found.setdefault(name.lower(), []).append(Path(folder) / name)
             self._by_name = found
-        return list(dict.fromkeys(self._by_name.get(file_name.lower(), [])))
+        return self._by_name
+
+    def count_unused(self, used: Iterable[Path]) -> int:
+        """Count the images under the roots that are not among the ones used.
+
+        Args:
+            used: the files the annotation file named.
+
+        Returns:
+            How many distinct images under the roots are not in ``used``.
+        """
+        taken = {os.path.normcase(path) for path in used}
+        every = {os.path.normcase(path) for paths in self._images().values() for path in paths}
+        return len(every - taken)
 
 
 def corner_box(

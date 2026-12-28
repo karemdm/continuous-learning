@@ -164,8 +164,8 @@ def scan_coco(path: Path, images_folder: Path | None = None) -> BoxScan:
 
     Returns:
         The scan; images listed but not found (or not images) are in ``missing`` (the ones whose name matches
-        several files, in ``ambiguous``) and an annotation of an image the file does not list is counted in
-        ``unlisted_boxes``.
+        several files, in ``ambiguous``), an annotation of an image the file does not list is counted in
+        ``unlisted_boxes`` and an image in the folders searched that the file does not list, in ``unlisted``.
 
     Raises:
         BoxFileNotReadable: if the file is not a COCO file.
@@ -215,7 +215,13 @@ def scan_coco(path: Path, images_folder: Path | None = None) -> BoxScan:
             found[key].boxes.append(made)
     ordered = sorted(by_file.values(), key=lambda entry: str(entry.candidate.path))
     return BoxScan(
-        COCO, ordered, list(names.values()), missing, ambiguous=ambiguous, unlisted_boxes=unlisted_boxes
+        COCO,
+        ordered,
+        list(names.values()),
+        missing,
+        index.count_unused(by_file),
+        ambiguous=ambiguous,
+        unlisted_boxes=unlisted_boxes,
     )
 
 
@@ -275,14 +281,16 @@ def scan_coco_shapes(path: Path, images_folder: Path | None = None) -> ShapeScan
         images_folder: the folder of the images when they are not next to the file, or None.
 
     Returns:
-        The scan; the shapes of each image in the order of their annotation id.
+        The scan; the shapes of each image in the order of their annotation id, and the images in the folders
+        searched that the file does not list counted in ``unlisted``.
 
     Raises:
         BoxFileNotReadable: if the file is not a COCO file.
     """
     data = load_coco(path)
     names = coco_categories(data)
-    located = Located(ImageIndex(annotation_roots(path, images_folder)))
+    index = ImageIndex(annotation_roots(path, images_folder))
+    located = Located(index)
     found = {}
     for item in data["images"]:
         if not isinstance(item, dict) or not isinstance(item.get("id"), int | str):
@@ -309,7 +317,14 @@ def scan_coco_shapes(path: Path, images_folder: Path | None = None) -> ShapeScan
     images = located.ordered()
     for entry in images:
         entry.shapes.sort(key=lambda shape: shape.order)
-    return ShapeScan(COCO, images, list(names.values()), located.missing, ambiguous=located.ambiguous)
+    return ShapeScan(
+        COCO,
+        images,
+        list(names.values()),
+        located.missing,
+        index.count_unused(located.by_file),
+        ambiguous=located.ambiguous,
+    )
 
 
 def image_entry(position: int, image: BoxImage | ShapeImage) -> dict[str, object]:

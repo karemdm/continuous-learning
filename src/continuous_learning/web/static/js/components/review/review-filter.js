@@ -233,6 +233,19 @@ function canReview(s) {
 }
 
 /**
+ * Give the hint of a segment: Labeled says what it holds, and To label of boxes and shapes says it also holds the images in progress.
+ * @param {Object} s - the state of the filter.
+ * @param {string} segment - its id.
+ * @returns {string|null} the hint, or null when the segment has none.
+ */
+function segmentHint(s, segment) {
+  if (segment === "labeled") {
+    return s.words(s.boxes ? "ui.review.segment_hint.labeled" : "ui.review.segment_hint.labeled_image");
+  }
+  return segment === "to_label" && s.boxes ? s.words("ui.review.segment_hint.to_label") : null;
+}
+
+/**
  * Build one segment.
  * @param {Object} s - the state of the filter.
  * @param {string} segment - its id.
@@ -253,7 +266,7 @@ function segmentButton(s, segment) {
       tabindex: chosen || disabled || (s.state.segment === null && segment === "to_label") ? "0" : "-1",  // the one that is off stays reachable: it says why
       "aria-disabled": disabled ? "true" : null,
       "aria-describedby": disabled ? "review-learn-first" : null,
-      title: disabled ? null : segment === "labeled" ? s.words(s.boxes ? "ui.review.segment_hint.labeled" : "ui.review.segment_hint.labeled_image") : null,
+      title: disabled ? null : segmentHint(s, segment),
       "data-segment": segment,
       onclick: () => pickSegment(s, segment, chosen, disabled),
     },

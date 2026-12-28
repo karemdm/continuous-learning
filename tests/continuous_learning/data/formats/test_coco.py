@@ -48,6 +48,12 @@ def test_a_coco_file_gives_relative_boxes_with_the_name_of_the_category(folder):
     assert second.boxes == []  # listed with no annotation
 
 
+def test_the_images_next_to_the_file_that_it_does_not_list_are_counted(folder):
+    file = write_coco(folder / "annotations.json", [{"id": 1, "file_name": "a.jpg"}], [])
+    assert scan_coco(file).unlisted == 2  # b.jpg and c.jpg
+    assert scan_coco_shapes(file).unlisted == 2
+
+
 def test_what_is_not_a_box_is_refused_with_its_reason(folder):
     file = write_coco(
         folder / "annotations.json",

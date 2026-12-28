@@ -138,7 +138,8 @@ class ShapeScan:
         images: the images listed that exist, in a stable order.
         names: the class names the source declares (may include a class with no shape).
         missing: the images the source lists whose file was not found (or is not an image), by name.
-        unlisted: images of a folder with no label or mask file (not imported).
+        unlisted: images of a folder with no label or mask file, or that a COCO file does not list (not
+            imported).
         names_file: the file the class names of a folder were read from, or None.
         ambiguous: the images listed whose name matches more than one file (none was taken).
         orphans: label files of a YOLO folder with no image next to them.

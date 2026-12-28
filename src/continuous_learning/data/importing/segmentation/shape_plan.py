@@ -101,7 +101,8 @@ class ShapePreview:
         strip_prefix: True when the suggestions were made with the prefix removed.
         missing: the images listed that were not found, up to ``MISSING_KEPT``.
         missing_count: how many were not found.
-        unlisted: images of a folder with no label or mask file (not imported).
+        unlisted: images of a folder with no label or mask file, or that a COCO file does not list (not
+            imported).
         names: the class names the source declares.
         names_file: the file the names of a folder came from, or None.
         ambiguous: the images listed whose name matches more than one file, up to ``MISSING_KEPT``.
@@ -169,7 +170,7 @@ class ShapePlan:
         images: the images, in the order of the scan.
         skipped: shapes whose name is ignored.
         missing: images the source listed that were not found.
-        unlisted: images with no label or mask file.
+        unlisted: images with no label or mask file, or that a COCO file does not list.
         replace_existing: True to replace a different label an image already has.
         created: names of the classes created for this import.
         format: the format read.
