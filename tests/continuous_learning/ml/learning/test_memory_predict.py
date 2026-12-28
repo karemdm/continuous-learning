@@ -6,10 +6,11 @@ import numpy as np
 import pytest
 from tests.continuous_learning.ml.learning.conftest import CLASS_NAMES, DIM, FAST, WAIT, Stack, populate
 
+from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.embeddings.heads import head_arrays
-from continuous_learning.ml.learning.finetune import submit_predict
+from continuous_learning.ml.learning.finetune import RESUME_PREDICT, submit_predict
 from continuous_learning.ml.learning.memory_predict import model_from_head
 from continuous_learning.ml.versions.models import HEAD_FILE, list_cards, version_dir
 from continuous_learning.ml.versions.versions import read_answers, write_current
@@ -115,3 +116,27 @@ def test_two_predictions_asked_at_once_queue_one_embedding_then_one_prediction(k
         predicts = at_once(kit.scheduler, ask)
     assert len(predicts) == 2 and predicts[0].id == predicts[1].id and predicts[0].kind == "ml_predict"
     kit.scheduler.wait(predicts[0].id, WAIT)
+
+
+def test_a_prediction_stopped_while_its_images_wait_for_an_embedding_goes_on_after_a_restart(kit):
+    kit.populate(per_class=12, teach=4, references=2)
+    assert kit.learn().result["model"] == 1
+    write_current(kit.images.projects.path_of(kit.pid), "classification", 1)
+    kit.add_images(3)
+    with kit.scheduler.hold():
+        job = submit_predict(
+            kit.scheduler, kit.images, kit.labels, None, kit.components, kit.devices, kit.pid, limits=FAST
+        )
+        kit.scheduler.request_stop()
+    assert job.kind == "ml_embed"
+    kit.scheduler.shutdown()
+    kit.scheduler = Scheduler(kit.scheduler.workspace)
+    kit.scheduler.remakes.add(
+        RESUME_PREDICT,
+        partial(submit_predict, kit.scheduler, kit.images, kit.labels, None, kit.components, kit.devices),
+    )
+    kit.scheduler.start()
+    embedded = kit.scheduler.wait(job.id, WAIT)
+    assert embedded.state == "done", (embedded.error_code, embedded.error_params)
+    done = kit.scheduler.wait(embedded.result["next_job"], WAIT)
+    assert done.state == "done" and done.result["predicted"] == 3, (done.error_code, done.error_params)

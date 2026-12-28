@@ -350,6 +350,7 @@ def submit_embed(
     views: int = 1,
     extra: Mapping[str, str | int] | None = None,
     same: Mapping[str, object] | None = None,
+    resume: Resume | None = None,
 ) -> Job:
     """Queue the embedding of a project on the lane of its device.
 
@@ -372,6 +373,9 @@ def submit_embed(
         same: the values that identify the work: a job waiting or running with equal ones is given back
             instead of a new one (``Scheduler.submit_once``); None takes the extractor, the views and the
             threshold when there is no ``after`` and queues a new job when there is one.
+        resume: how the job that queued the ``after`` makes the embedding again after a restart or a cancel
+            (``after`` is not kept in ``queue.json``); None makes again the embedding alone when there is no
+            ``after``, and nothing when there is one.
 
     Returns:
         The queued job (or the one given back); its ``device`` is the resolved device.
@@ -405,11 +409,10 @@ def submit_embed(
         "download": not is_cached(root, component, extractor.variant),
         **(extra or {}),
     }
-    resume = None  # an embedding that queues the learning after it ends is not made again by itself
     if after is None:
         params["threshold"] = str(threshold)  # the groups that follow the embedding tell two of them apart
         same = same or {key: params[key] for key in TWIN_KEYS}
-        resume = Resume(
+        resume = resume or Resume(
             RESUME_EMBED,
             {
                 "project_id": project_id,

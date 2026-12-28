@@ -47,6 +47,7 @@ from continuous_learning.core.errors_ml import NotEnoughExamples
 from continuous_learning.core.job import CANCELLED, DONE, FAILED, RUNNING, Job
 from continuous_learning.core.job_entry import JobContext, Run
 from continuous_learning.core.phases import MEASURE, WRITE, announce
+from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import LIGHT, Scheduler
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.groups import load_groups
@@ -81,6 +82,7 @@ from continuous_learning.ml.learning.learn_answers import (
     useful_order,
 )
 from continuous_learning.ml.learning.learn_multi import multi_steps
+from continuous_learning.ml.learning.learn_resume import with_step
 from continuous_learning.ml.learning.memory_family import MemoryFamily
 from continuous_learning.ml.learning.nothing_new import refuse_copy
 from continuous_learning.ml.learning.run import (
@@ -113,6 +115,7 @@ from continuous_learning.ml.versions.versions import (
 from continuous_learning.projects.project_models import CLASSIFICATION
 
 LEARN = "learn_and_suggest"
+RESUME_LEARN = "learning.learn"  # how ``resume_learn`` is named in the ``Resume`` of its jobs
 FAMILY_ID = "cls-memory-dinov2"  # the family of a learning that names none (Label, Data and older clients)
 FAMILY_VERSION = 1
 
@@ -292,7 +295,7 @@ def make_guesses(run: LearnRun) -> None:
     )
     run.log.write(step=WRITING)
     announce(run.context, WRITE)
-    run.number = reserve_number(run.project_dir)
+    run.number = reserve_number(run.project_dir, run.context.job_id)  # a learning that resumes keeps it
     run.guesses = [
         (
             image_id,
@@ -385,7 +388,12 @@ def learn_steps(
 
 
 def chain_learn(
-    scheduler: Scheduler, project_id: str, params: dict[str, Any], run: Run, embedded: JsonObject
+    scheduler: Scheduler,
+    project_id: str,
+    params: dict[str, Any],
+    run: Run,
+    resume: Resume,
+    embedded: JsonObject,
 ) -> str:
     """Queue the learning when the embedding that came first has finished.
 
@@ -394,13 +402,14 @@ def chain_learn(
         project_id: the project.
         params: what the interface shows about the job.
         run: the function of the learning job (the context goes last).
+        resume: how to make the learning again after a restart or a cancel (its ``step`` is ``LEARN``).
         embedded: the result of the embed job (unused: the learning reads the cache).
 
     Returns:
         The id of the queued learning, or of the same learning already waiting or running.
     """
     del embedded
-    return scheduler.submit_once(LEARN, run, project_id, params, lane=LIGHT).id
+    return scheduler.submit_once(LEARN, run, project_id, params, lane=LIGHT, resume=resume).id
 
 
 def _learn_params(
@@ -470,14 +479,8 @@ def _embed_then_learn(
     params: dict[str, str | int],
     run: Run,
     extractor: Extractor,
-    *,
-    component_id: str,
-    variant_id: str | None,
-    device: str,
-    consent: bool,
-    size: int | None,
+    resume: Resume,
     limits: Limits | None,
-    views: int,
 ) -> Job:
     """Queue the embedding a learning waits for; the learning is queued when it ends.
 
@@ -490,13 +493,10 @@ def _embed_then_learn(
         params: the parameters of the learning (``_learn_params``).
         run: the learning job.
         extractor: the embedding the head learns on.
-        component_id: the component id asked for.
-        variant_id: the variant asked for (None for the default).
-        device: the device asked for.
-        consent: whether downloading the weights is allowed.
-        size: the input size asked for (None for the default).
+        resume: how to make the learning again (``learn_resume``): the component, variant, device, consent,
+            size and views of the embedding; the embedding and the learning it queues get it with their own
+            ``step``.
         limits: the limits of the ML worker.
-        views: the views asked for.
 
     Returns:
         The embedding job, or the one already under way for the same embedding and learning.
@@ -506,23 +506,25 @@ def _embed_then_learn(
     twin = scheduler.find_active(EMBED, project_id, same)
     if twin is not None:  # its embedding is under way and queues the learning when it ends
         return twin
-    after = partial(chain_learn, scheduler, project_id, params, run)
+    after = partial(chain_learn, scheduler, project_id, params, run, with_step(resume, LEARN))
+    asked = resume.args
     return submit_embed(
         scheduler,
         images,
         components,
         devices,
         project_id,
-        component_id,
-        variant_id,
-        device,
-        consent,
-        size,
+        str(asked["component_id"]),
+        str(asked["variant_id"]),
+        str(asked["device"]),
+        asked["consent"] is True,
+        int(asked["size"]),
         limits=limits,
         after=after,
-        views=views,
+        views=int(asked["views"]),
         extra=chained,
         same=same,
+        resume=with_step(resume, EMBED),
     )
 
 
@@ -545,6 +547,7 @@ def submit_learn(
     family: MemoryFamily | None = None,
     origin: str = TRAIN_ORIGIN,
     again: bool = False,
+    step: str | None = None,
 ) -> Job:
     """Queue the learning of a project type; first the embedding when some images have none.
 
@@ -567,10 +570,12 @@ def submit_learn(
             images without one: the embeddings of the support and of the queries are averaged over them.
         family: the family the card names (``memory_family``), or None for ``cls-memory-dinov2``.
         origin: ``train`` (a person asked, the default) or ``auto`` (``ml/learning/auto_learn.py``): the job
-        is shown
-            as started from there and its run log says so.
+            is shown as started from there and its run log says so.
         again: learn even when nothing changed since the newest version of the same family and head (a
             person's learning is refused otherwise, so it never adds a copy by mistake).
+        step: for a learning made again after a restart or a cancel (``resume_learn``), the job it makes
+            again: ``EMBED`` queues the embedding even when nothing is left to embed, ``LEARN`` the learning;
+            None chooses by the embeddings that are missing.
 
     Returns:
         The queued job: ``ml_embed`` (its result has ``next_job``, the learning, when it finishes) or, when
@@ -595,7 +600,8 @@ def submit_learn(
     if not state.can_learn:
         raise NotEnoughExamples(state.classes_ready, MIN_CLASSES, MIN_PER_CLASS)
     component = components.get(component_id)
-    extractor = choose_extractor(component, variant_id, resolve_device(device, devices.get()), size, views)
+    resolved = resolve_device(device, devices.get())
+    extractor = choose_extractor(component, variant_id, resolved, size, views)
     store = EmbeddingStore(scheduler.workspace.root, extractor.fingerprint)
     chosen = family or MemoryFamily(FAMILY_ID, FAMILY_VERSION, component.id)
     run = partial(
@@ -607,22 +613,129 @@ def submit_learn(
         return twin
     if origin == TRAIN_ORIGIN and not again:
         _refuse_same_support(images, labels, project_id, annotation_type, extractor, chosen.id, head)
-    if not store.missing(images.active(project_id)):
-        return scheduler.submit_once(LEARN, run, project_id, params, lane=LIGHT)
+    resume = learn_resume(project_id, annotation_type, chosen, extractor, resolved, consent, head, origin)
+    if step == LEARN or (step is None and not store.missing(images.active(project_id))):
+        return scheduler.submit_once(
+            LEARN, run, project_id, params, lane=LIGHT, resume=with_step(resume, LEARN)
+        )
     return _embed_then_learn(
+        scheduler, images, components, devices, project_id, params, run, extractor, resume, limits
+    )
+
+
+def learn_resume(
+    project_id: str,
+    annotation_type: str,
+    family: MemoryFamily,
+    extractor: Extractor,
+    device: str,
+    consent: bool,
+    head: str,
+    origin: str,
+) -> Resume:
+    """Say how a learning is made again after a restart or a cancel (``resume_learn``).
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        family: the family of the learning.
+        extractor: the embedding the head learns on (its component, variant, size and views).
+        device: the device it runs on, resolved.
+        consent: whether downloading the weights was allowed.
+        head: the head asked for.
+        origin: who asked for it.
+
+    Returns:
+        The ``Resume``; ``with_step`` adds the job it makes again.
+    """
+    return Resume(
+        RESUME_LEARN,
+        {
+            "project_id": project_id,
+            "annotation_type": annotation_type,
+            "family": {
+                "id": family.id,
+                "version": family.version,
+                "component": family.component,
+                "variant": family.variant,
+                "licence": dict(family.licence),
+            },
+            "component_id": extractor.component.id,
+            "variant_id": extractor.variant.id,
+            "device": device,
+            "consent": consent,
+            "size": extractor.size,
+            "head": head,
+            "views": extractor.views,
+            "origin": origin,
+        },
+    )
+
+
+def resume_learn(
+    scheduler: Scheduler,
+    images: Images,
+    labels: Labels,
+    components: Components,
+    devices: DeviceProbe,
+    *,
+    project_id: str,
+    annotation_type: str,
+    family: dict[str, Any],
+    component_id: str,
+    variant_id: str,
+    device: str,
+    consent: bool,
+    size: int,
+    head: str,
+    views: int,
+    origin: str,
+    step: str,
+) -> Job:
+    """Make a learning, or the embedding it waits for, again with the settings of its ``Resume``.
+
+    The embedding keeps the images it had embedded (its cache) and the learning keeps the version number it
+    had reserved; a learning made again is never refused as a copy (``again``).
+
+    Args:
+        scheduler: the job queue.
+        images: the image store.
+        labels: the label store.
+        components: the component catalogue.
+        devices: the device probe of the ML Python.
+        project_id: the project.
+        annotation_type: the annotation type.
+        family: the family of the learning (the fields of ``MemoryFamily``).
+        component_id: the component it embeds with.
+        variant_id: the variant of the component.
+        device: the device the embedding ran on.
+        consent: whether downloading the weights was allowed.
+        size: the input size of the embedding.
+        head: the head asked for.
+        views: the views of the embedding.
+        origin: who asked for the learning.
+        step: the job made again, ``EMBED`` or ``LEARN``.
+
+    Returns:
+        The job, made again with its id (``Scheduler.remakes``).
+    """
+    return submit_learn(
         scheduler,
         images,
+        labels,
         components,
         devices,
         project_id,
-        params,
-        run,
-        extractor,
-        component_id=component_id,
-        variant_id=variant_id,
-        device=device,
-        consent=consent,
-        size=size,
-        limits=limits,
+        annotation_type,
+        component_id,
+        variant_id,
+        device,
+        consent,
+        size,
+        head,
         views=views,
+        family=MemoryFamily(**family),
+        origin=origin,
+        again=True,
+        step=step,
     )
