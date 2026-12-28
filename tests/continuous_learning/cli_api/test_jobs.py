@@ -1,10 +1,12 @@
 from continuous_learning.cli_api import jobs
 from continuous_learning.cli_api.jobs import (
+    epoch_text,
     extended_line,
     imported_nothing,
     job_failed,
     job_text,
     progress_line,
+    read_run,
     wait_for_job,
 )
 from continuous_learning.cli_api.transport import ApiError
@@ -79,17 +81,30 @@ def test_a_step_of_a_learning_does_not_write_its_own_end(monkeypatch, capsys):
     assert err == ["Learning and suggesting: Computing the embeddings, 2 of 2"]
 
 
-def test_a_training_that_runs_more_epochs_than_asked_says_so_once(monkeypatch, capsys):
+def test_a_training_names_its_epoch_and_says_once_when_it_runs_more_epochs_than_asked(monkeypatch, capsys):
     monkeypatch.setattr(jobs, "POLL_SECONDS", 0)
     train = {"kind": "ml_train", "phase": "train", "unit": "batches"}
     running = [job("j1", "running", done=n, total=1860, **train) | {"project": "p1"} for n in (1, 2)]
     for row in running:
         row["params"] = {"type": "detection"}
-    run = {"params": {"epochs": 3}, "epochs": 60}
-    api = Script([running[0], run, running[1], job("j1", "done", kind="ml_train")])
+    run = {"params": {"epochs": 3}, "epochs": 60, "history": []}
+    later = run | {"history": [{"epoch": 1}]}
+    api = Script([running[0], run, running[1], later, job("j1", "done", kind="ml_train")])
     wait_for_job(api, {"id": "j1"})
     err = capsys.readouterr().err.splitlines()
-    assert err[1] == "3 epochs asked; a small project runs 60 epochs to train enough" and len(err) == 3
+    assert err[0] == "Training the model: epoch 1 of 60, Training, 1 of 1860 batches"
+    assert err[1] == "3 epochs asked; a small project runs 60 epochs to train enough"
+    assert err[2] == "Training the model: epoch 2 of 60, Training, 2 of 1860 batches" and len(err) == 3
+
+
+def test_the_epoch_is_the_one_being_run_of_the_most_the_training_runs():
+    assert epoch_text({"params": {"epochs": 5}, "history": [{}, {}]}) == "epoch 3 of 5"
+    assert epoch_text({"epochs": 4, "params": {"epochs": 2}, "history": [{}] * 4}) == "epoch 4 of 4"
+    assert epoch_text({"params": {"epochs": 5}, "history": [{}, {}]}, "validate") == "epoch 2 of 5"
+    assert epoch_text({"params": {}, "history": []}) == ""
+    assert "epoch 2 of 5, Training" in progress_line(
+        job("j1", "running", kind="ml_train", phase="train", done=1, total=8), "epoch 2 of 5"
+    )
 
 
 def test_a_training_that_runs_the_epochs_asked_or_cannot_be_read_says_nothing_more():
@@ -97,16 +112,14 @@ def test_a_training_that_runs_the_epochs_asked_or_cannot_be_read_says_nothing_mo
         "project": "p1",
         "params": {"type": "x"},
     }
-    assert extended_line(Script([{"params": {"epochs": 1}, "epochs": 1}]), running) == ""
+    assert extended_line({"params": {"epochs": 1}, "epochs": 1}) == ""
 
     class Lost:
         def call(self, method, path, body=None):
             raise ApiError(404, "run_not_found", "no run")
 
-    assert extended_line(Lost(), running) == ""
-    assert extended_line(Script([{"params": {"epochs": 1}, "epochs": 30}]), running).startswith(
-        "1 epoch asked;"
-    )
+    assert read_run(Lost(), running) is None
+    assert extended_line({"params": {"epochs": 1}, "epochs": 30}).startswith("1 epoch asked;")
 
 
 def test_the_end_of_an_onnx_export_names_the_files_the_folder_and_the_check():

@@ -39,22 +39,24 @@ def kind_name(kind: str, params: dict[str, Any] | None = None) -> str:
 NAMED_UNITS = ("batches", "steps")
 
 
-def progress_line(job: dict[str, Any]) -> str:
+def progress_line(job: dict[str, Any], epoch: str = "") -> str:
     """Write the progress of a job in one line.
 
     Args:
         job: a job as ``GET /api/jobs/{id}`` gives it.
+        epoch: where a training is, as ``epoch_text`` gives it; "" for a job that has no epochs.
 
     Returns:
         The name of the activity, then the state when it waits or ended, else the step and ``done of total``
         once the job counted a unit: ``Importing images: 12 of 16`` (``Learning and suggesting: 3 of 40
-        batches`` when the unit is not told by the step). A step that counted none yet is named alone.
+        batches`` when the unit is not told by the step). A step that counted none yet is named alone. The
+        ``epoch`` of a training (``epoch 2 of 60``) comes first.
     """
     name = kind_name(job["kind"], job.get("params"))
     if job["state"] in STATE_WORDS:
         return f"{name}: {STATE_WORDS[job['state']]}"
     progress = job["progress"]
-    parts = []
+    parts = [epoch] if epoch else []
     if progress.get("phase"):
         phase = str(progress["phase"])
         parts.append(texts("en").get(f"ui.activity.phase.{phase}") or phase.replace("_", " "))
@@ -65,37 +67,81 @@ def progress_line(job: dict[str, Any]) -> str:
 
 
 TRAINING = ("ml_train", "train")  # the kind of a training job and the phase of its epochs
+EPOCH_PHASES = ("train", "validate")  # the phases that run inside an epoch
 
 
-def extended_line(transport: Transport, job: dict[str, Any]) -> str:
+def read_run(transport: Transport, job: dict[str, Any]) -> dict[str, Any] | None:
+    """Read the run of a training, with its history per epoch.
+
+    Args:
+        transport: the connection to the API.
+        job: a running ``ml_train`` job.
+
+    Returns:
+        The run as ``GET .../runs/{job}`` gives it; None when it cannot be read.
+    """
+    project = quote(str(job.get("project")), safe="")
+    kind = quote(str((job.get("params") or {}).get("type", "")), safe="")
+    try:
+        run = transport.call("GET", f"/api/projects/{project}/types/{kind}/runs/{job['id']}")
+    except ApiError:
+        return None
+    return run if isinstance(run, dict) else None
+
+
+def epoch_text(run: dict[str, Any], phase: object = "train") -> str:
+    """Say which epoch a training is on, as the Models screen does.
+
+    Args:
+        run: the run of a training (``history``, ``epochs``, ``params``).
+        phase: the phase of the job; an epoch is in the history when its validation begins.
+
+    Returns:
+        For example ``epoch 2 of 60`` (the one being run, of the most the training runs); "" before the number
+        of epochs is known.
+    """
+    total = int(run.get("epochs") or (run.get("params") or {}).get("epochs") or 0)
+    if total <= 0:
+        return ""
+    done = len(run.get("history") or [])
+    return f"epoch {min(max(done + (phase != 'validate'), 1), total)} of {total}"
+
+
+def extended_line(run: dict[str, Any]) -> str:
     """Say that a training runs more epochs than asked, as the Models screen does.
 
     A small project makes few optimiser steps per epoch, so a fine-tune of boxes or regions runs the epochs
     that reach its minimum of steps; its run log has them before the first epoch.
 
     Args:
-        transport: the connection to the API.
-        job: a running ``ml_train`` job in the phase of its epochs.
+        run: the run of the training, as ``read_run`` gives it.
 
     Returns:
         For example ``3 epochs asked; a small project runs 60 epochs to train enough``; "" when the epochs
-        asked are run, or when the run cannot be read.
+        asked are run.
     """
-    project = quote(str(job.get("project")), safe="")
-    kind = quote(str((job.get("params") or {}).get("type", "")), safe="")
-    path = f"/api/projects/{project}/types/{kind}/runs/{job['id']}"
-    try:
-        run = transport.call("GET", path)
-    except ApiError:
-        return ""
-    if not isinstance(run, dict):
-        return ""
     asked = int((run.get("params") or {}).get("epochs") or 0)
     epochs = int(run.get("epochs") or 0)
     if asked <= 0 or epochs <= asked:
         return ""
     unit = "epoch" if asked == 1 else "epochs"
     return f"{asked} {unit} asked; a small project runs {epochs} epochs to train enough"
+
+
+def is_training(job: dict[str, Any]) -> bool:
+    """Tell whether a job is a training that is running one of its epochs.
+
+    Args:
+        job: a job as ``GET /api/jobs/{id}`` gives it.
+
+    Returns:
+        True for a running ``ml_train`` job in the training or validating phase.
+    """
+    return (
+        job["state"] == "running"
+        and job["kind"] == TRAINING[0]
+        and job["progress"].get("phase") in EPOCH_PHASES
+    )
 
 
 def wait_for_job(transport: Transport, job: dict[str, Any]) -> dict[str, Any]:
@@ -120,13 +166,14 @@ def wait_for_job(transport: Transport, job: dict[str, Any]) -> dict[str, Any]:
         assert isinstance(job, dict)
         following = (job.get("result") or {}).get("next_job") if job["state"] == "done" else None
         step = "step_of" in (job.get("params") or {})  # it goes on under the name of its action
-        line = progress_line(job)
+        run = read_run(transport, job) if is_training(job) else None
+        line = progress_line(job, epoch_text(run, job["progress"]["phase"]) if run else "")
         if line != shown and (job["state"] not in FINISHED or (following and not step)):
             print(line, file=sys.stderr)
             shown = line
-        if not told and job["state"] == "running" and (job["kind"], job["progress"].get("phase")) == TRAINING:
+        if run and not told and (job["kind"], job["progress"].get("phase")) == TRAINING:
             told = True
-            extended = extended_line(transport, job)
+            extended = extended_line(run)
             if extended:
                 print(extended, file=sys.stderr)
         if job["state"] in FINISHED:
