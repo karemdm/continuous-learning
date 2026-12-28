@@ -88,3 +88,24 @@ def test_a_tile_shows_a_placeholder_until_its_picture_loads_and_a_broken_one_aft
         """,
     )
     assert shown == [True, False, True, False]
+
+
+@needs_node
+def test_a_box_suggestion_joins_the_marks_chip_and_a_class_suggestion_keeps_its_own_chip():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const guess = { class_id: "c1", level: "likely" };
+        const boxes = mod.buildCell({ ...image, suggestion: guess }, 0, classes, false);
+        const plain = mod.buildCell({ id: "i3", name: "c.jpg", suggestion: guess }, 1, classes, false);
+        const chip = boxes.querySelector(".thumb-marks");
+        return {
+          boxes: [chip.className, Boolean(chip.querySelector(".suggest-icon")), chip.querySelector(".thumb-marks-boxes").textContent,
+                  Boolean(boxes.querySelector(".thumb-suggest"))],
+          plain: [Boolean(plain.querySelector(".thumb-marks")), Boolean(plain.querySelector(".thumb-suggest"))],
+        };
+        """,
+    )
+    assert shown["boxes"] == ["thumb-marks is-suggested is-likely", True, "2", False]
+    assert shown["plain"] == [False, True]

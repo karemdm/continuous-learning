@@ -17,7 +17,12 @@
 .thumb-marks { position: absolute; inset-inline-start: 4px; inset-block-end: 4px; z-index: 1; display: inline-flex; align-items: center; gap: var(--space-1); block-size: 20px; padding-inline: 6px; border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: var(--weight-medium) var(--text-sm) / 20px var(--mono); font-variant-numeric: tabular-nums; }
 .thumb-marks-boxes { display: inline-flex; align-items: center; gap: var(--space-1); }
 .thumb-marks .icon { inline-size: var(--icon-xs); block-size: var(--icon-xs); }
-.grid.is-small .thumb-marks { display: none; }
+.grid.is-small .thumb-marks:not(.is-suggested) { display: none; }  /* a suggestion to answer stays in sight */
+/* a suggestion that waits for an answer: dashed, as its boxes on the picture; the icon says its level */
+.thumb-marks.is-suggested { border: var(--suggest-dash-w) dashed var(--suggest-line); }
+.thumb-marks.is-likely .suggest-icon { color: var(--conf-likely); }
+.thumb-marks.is-uncertain .suggest-icon { color: var(--conf-uncertain); }
+.thumb-marks.is-dont_know .suggest-icon { color: var(--conf-unknown); }
 .thumb.has-marks .thumb-reference { inset-block-end: 28px; }
 .thumb.has-marks .thumb-name { inset-block: 0 auto; transform: translateY(-100%); }
 .thumb.has-marks:hover .thumb-name, .thumb.has-marks:focus-visible .thumb-name { transform: none; }

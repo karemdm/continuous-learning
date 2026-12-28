@@ -44,12 +44,13 @@ export function suggestionNode(s, item, kind = "", inside = false) {
     {
       class: `sg-box${kind} is-${item.level}${item.id === s.selectedId ? " is-selected" : ""}${item.pending ? " is-pending" : ""}${s.edits.has(item.id) ? " is-edited" : ""}${item.id === s.hoverId ? " is-hovered" : ""}${s.isolatedClass !== null && classId !== s.isolatedClass ? " is-apart" : ""}`,
       "data-sg": item.id,
+      style: `--c: ${named?.color ?? "var(--suggest-on-canvas)"}`,  // the colour of its class, as in Data and Curation
       role: "img",
       "aria-label": text,
       title: text,
     },
     outline(),
     el("span", { class: inside ? "sg-tag is-inside" : "sg-tag" }, suggestionChip(named ?? null, item.level)),
-    el("span", { class: "sg-tick", style: `--c: ${named?.color ?? "var(--suggest-on-canvas)"}`, "aria-hidden": "true" }),
+    el("span", { class: "sg-tick", "aria-hidden": "true" }),
   );
 }
