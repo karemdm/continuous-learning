@@ -3,7 +3,8 @@
 The coordinates and clusters come from the stored map when it is up to date (``map_store.py``). Otherwise the
 answer is the instant PCA layout of the same embeddings, with its clusters, and says so (``fresh`` false,
 ``method`` ``pca``); that layout and its clusters are stored (``INSTANT`` in ``map_store.py``) and remembered
-in memory per set of images and clustering, so they are made once per change, not on every start. The scope is
+in memory per set of images and clustering, so they are made once per change, not on every start; the embed
+job makes them when it ends, so a request does not cluster. The scope is
 a filter over the same coordinates: all images, or the images of one task. The class of an image kept to
 measure is never given (the measure stays blind).
 """
@@ -139,9 +140,37 @@ def pick_layout(
     """
     if stored is not None:
         return stored.ids, stored.xy, stored.cluster, stored.method, parse_label(stored.clustering)
-    shown = Choice() if wanted.method in NEEDS_SKLEARN else wanted
+    shown = instant_choice(wanted)
     xy, clusters = instant_layout(project_dir, points, shown)
     return points.ids, xy, clusters, "pca", shown
+
+
+def instant_choice(wanted: Choice) -> Choice:
+    """Give the clustering of the instant layout: the one chosen, or k-means when it needs the map job.
+
+    Args:
+        wanted: the clustering chosen.
+
+    Returns:
+        ``wanted``, or the default (``auto``) for HDBSCAN and Ward.
+    """
+    return Choice() if wanted.method in NEEDS_SKLEARN else wanted
+
+
+def warm_instant(images: Images, project_id: str) -> None:
+    """Store the instant layout of the embedded images now, so that reading the map later does not cluster.
+
+    Meant for a job (the embed job calls it): the clusters of a big project take seconds of CPU, which a
+    request must not spend. Nothing is made while the images are too few or not embedded.
+
+    Args:
+        images: the image store.
+        project_id: the project.
+    """
+    points = embedded_points(images, project_id)
+    if points is not None and len(points.ids) >= MIN_POINTS:
+        folder = images.projects.path_of(project_id)
+        instant_layout(folder, points, instant_choice(read_choice(folder)))
 
 
 def cluster_members(images: Images, project_id: str, annotation_type: str, cluster_number: int) -> set[str]:
