@@ -5,7 +5,7 @@ from tests.continuous_learning.web.page_helpers import needs_node, read_label_cs
 MODULE = ("components", "label", "label-canvas.js")
 
 CANVAS = """
-globalThis.Image = class { addEventListener() {} };
+globalThis.Image = class { decode() { return globalThis.decoding ?? Promise.resolve(); } };
 const zooms = [];
 const swipes = [];
 const canvas = mod.createLabelCanvas({ onZoom: (zoom) => zooms.push(zoom), onSwipe: (step) => swipes.push(step) });
@@ -148,3 +148,28 @@ def test_a_waiting_cover_takes_the_pointer_until_the_first_picture_is_there():
         """,
     )
     assert shown == [True, False, True, False, True]
+    # the cover hides the stack too, so neither the previous picture nor a shape is seen on a black canvas
+    assert (
+        ".canvas:has(> .canvas-loading:not([hidden])) > .canvas-stage { visibility: hidden; }"
+        in read_label_css()
+    )
+
+
+@needs_node
+def test_the_original_replaces_the_thumbnail_only_once_it_is_decoded():
+    shown = dom_run(
+        MODULE,
+        CANVAS
+        + """
+        let decoded;
+        globalThis.decoding = new Promise((resolve) => { decoded = resolve; });
+        const picture = canvas.element.querySelector(".canvas-img");
+        canvas.show({ thumb: "t.jpg", src: "a.jpg", alt: "a", width: 5120, height: 3840 });
+        await wait();
+        const loading = picture.src;
+        decoded();
+        await wait();
+        return [loading, picture.src];
+        """,
+    )
+    assert shown == ["t.jpg", "a.jpg"]
