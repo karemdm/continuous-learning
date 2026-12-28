@@ -60,7 +60,7 @@ const toasts = document.createElement("div");
 toasts.id = "toasts";
 document.body.append(toasts);
 let saved = [{ id: "v1", name: "Night cats", filter: { kind: "class", class_ids: ["c1"], level: null,
-  include_reference: false, tags: ["night"], tag_mode: "any", search: "" } }];
+  include_reference: false, tags: ["night"], tag_mode: "any", search: "", marks: { flagged: true } } }];
 const sent = [];
 globalThis.fetch = async (url, init = {}) => {
   const body = init.body ? JSON.parse(init.body) : null;
@@ -94,13 +94,18 @@ const dialog = () => document.querySelector("dialog");
 
 @needs_node
 def test_a_view_keeps_the_filters_of_the_data_page_and_matches_them_again():
-    # a view keeps the segment, the classes, the tags and the search; another filter leaves it
+    # a view keeps the segment, the classes, the tags, the search and the marks; another filter leaves it,
+    # and a view saved before the marks matches a page without any
     expression = """(() => {
+        const marks = {flagged: true, checked: null, issues: false, notes: false};
         const s = {filter: {kind: "status", classIds: ["c2", "c1"], status: ["complete"]},
-            tags: {names: ["Night"], mode: "any"}, nameText: "train"};
+            tags: {names: ["Night"], mode: "any"}, nameText: "train", marks};
         const kept = filterOfPage(s);
         const again = {...kept, class_ids: ["c1", "c2"], tags: ["night"]};
-        return [kept, sameViewFilter(kept, again), sameViewFilter(kept, {...kept, search: "other"})];
+        const unmarked = {...kept, marks: {flagged: false, checked: null, issues: false, notes: false}};
+        const { marks: _, ...older } = kept;
+        return [kept, sameViewFilter(kept, again), sameViewFilter(kept, {...kept, search: "other"}),
+            sameViewFilter(kept, older), sameViewFilter(unmarked, older)];
     })()"""
     assert node_json(("components", "data", "data-views.js"), "filterOfPage, sameViewFilter", expression) == [
         {
@@ -111,9 +116,12 @@ def test_a_view_keeps_the_filters_of_the_data_page_and_matches_them_again():
             "tags": ["Night"],
             "tag_mode": "any",
             "search": "train",
+            "marks": {"flagged": True, "checked": None, "issues": False, "notes": False},
         },
         True,
         False,
+        False,
+        True,
     ]
 
 
@@ -150,7 +158,8 @@ def test_choosing_a_view_puts_its_filters_on_the_page_and_changing_a_filter_leav
         + """
         button().click();
         panel().querySelector(".data-views-apply").click();
-        const applied = { filter: s.filter, tags: s.tags, viewId: s.viewId, hash: location.hash,
+        const applied = { filter: s.filter, tags: s.tags, marks: s.marks, viewId: s.viewId,
+          hash: location.hash,
           label: root.querySelector(".data-views-label").textContent,
             pressed: button().getAttribute("aria-pressed"),
           names: calls.map((c) => c[0]) };
@@ -163,6 +172,7 @@ def test_choosing_a_view_puts_its_filters_on_the_page_and_changing_a_filter_leav
     applied = shown["applied"]
     assert applied["filter"] == {"kind": "class", "classIds": ["c1"]}
     assert applied["tags"] == {"names": ["night"], "mode": "any"}
+    assert applied["marks"] == {"flagged": True, "checked": None, "issues": False, "notes": False}
     assert applied["viewId"] == "v1" and "view=v1" in applied["hash"]
     assert applied["label"] == "ui.views.applied" and applied["pressed"] == "true"
     assert "tagFilter.set" in applied["names"] and "filters.set" in applied["names"]
@@ -195,6 +205,7 @@ def test_the_current_filters_are_saved_with_a_name_and_become_the_view_applied()
         + """
         s.filter = { kind: "class", classIds: ["c2"] };
         s.nameText = "dog";
+        s.marks = { flagged: false, checked: false, issues: false, notes: true };
         button().click();
         panel().querySelector(".data-views-save").click();
         dialog().querySelector("input").value = "Dogs";
@@ -214,6 +225,7 @@ def test_the_current_filters_are_saved_with_a_name_and_become_the_view_applied()
                 "tags": [],
                 "tag_mode": "any",
                 "search": "dog",
+                "marks": {"flagged": False, "checked": False, "issues": False, "notes": True},
             },
         }
     ]
@@ -226,7 +238,9 @@ def test_tags_and_saved_filters_explain_themselves_and_pt_says_filtros_salvos():
     assert (pt["ui.views.button"], en["ui.views.button"]) == ("Filtros salvos", "Saved filters")
     assert pt["ui.views.tooltip"] == "Guarde os filtros atuais com um nome e volte a eles com um clique."
     assert en["ui.tags.tooltip"].startswith("Mark images with your own words (e.g. night, batch 3)")
-    assert pt["ui.views.empty"].startswith("Nenhum filtro salvo. Escolha estado, classe, tags ou busca")
+    assert pt["ui.views.empty"].startswith(
+        "Nenhum filtro salvo. Escolha estado, classe, tags, busca ou sinalização"
+    )
     assert pt["ui.tags.no_selection"] == "Selecione imagens para dar uma tag."
     assert pt["ui.curation.region.tag_hint"] == "Transforme uma região em tag para usá-la nos filtros."
     for lang in (pt, en):

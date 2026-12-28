@@ -1,0 +1,1 @@
+- Data: a saved filter also keeps Flagged, Open notes, Checked and Not checked.

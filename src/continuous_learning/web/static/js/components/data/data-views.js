@@ -1,7 +1,7 @@
 /**
  * The views of the Data page: a **Views** chip next to the tag filter opens a panel with the filters saved with a
- * name (`/api/projects/{id}/views`). A view keeps the state or review segment, the level, the classes, the tags and
- * the file name search; choosing one applies it, and each row can be renamed or deleted (with an Undo). The view
+ * name (`/api/projects/{id}/views`). A view keeps the state or review segment, the level, the classes, the tags, the
+ * file name search and the marks (flagged, checked, geometry issues, open notes); choosing one applies it, and each row can be renamed or deleted (with an Undo). The view
  * applied stays in the address (`?view=v001`) while the page shows its filters, so a reload or a link opens it again.
  * A view only helps to find images: it never changes what a model learns or measures.
  * @module components/data/data-views
@@ -15,7 +15,9 @@ import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
 import { readQuery, withQueryKey } from "../../shell/routes.js";
 import { showToast } from "../../shell/toast.js";
+import { NO_MARKS, marksChosen } from "../image-flags.js";
 import { createPopover } from "../popover.js";
+import { putMarks } from "./data-flags.js";
 import { paint } from "./data-paint.js";
 import { showFilter } from "./data-review.js";
 import { FILTER_SEGMENTS, gridScope, routeWithSearch } from "./data-state.js";
@@ -39,7 +41,7 @@ function viewsPath(projectId) {
 /**
  * Give what the page is filtered by now, in the shape a view keeps.
  * @param {Object} s - the state of the page.
- * @returns {{kind: string, class_ids: string[], level: string|null, include_reference: boolean, tags: string[], tag_mode: string, search: string}}
+ * @returns {{kind: string, class_ids: string[], level: string|null, include_reference: boolean, tags: string[], tag_mode: string, search: string, marks: Object}}
  *   the filter; a filter by states (`status`) is kept as its segment (In progress as To label).
  */
 export function filterOfPage(s) {
@@ -52,6 +54,7 @@ export function filterOfPage(s) {
     tags: [...s.tags.names],
     tag_mode: s.tags.mode,
     search: s.nameText,
+    marks: { ...s.marks },
   };
 }
 
@@ -70,8 +73,18 @@ export function sameViewFilter(first, second) {
     filter.tags.map((name) => name.toLowerCase()).sort(),
     filter.tags.length > 1 ? filter.tag_mode : "any",
     filter.search.trim(),
+    markKey(filter.marks ?? NO_MARKS),
   ]);
   return key(first) === key(second);
+}
+
+/**
+ * Give the marks of a view filter in one fixed shape, so a view saved before the marks matches a page without any.
+ * @param {{flagged?: boolean, checked?: boolean|null, issues?: boolean, notes?: boolean}} marks - the marks.
+ * @returns {Array<boolean|null>} flagged, checked, issues and notes.
+ */
+function markKey(marks) {
+  return [Boolean(marks.flagged), marks.checked ?? null, Boolean(marks.issues), Boolean(marks.notes)];
 }
 
 /**
@@ -155,6 +168,7 @@ export function putView(s, view) {
   s.reviewFilter.set({ segment, level: segment ? s.filter.level : null, includeReference: Boolean(s.filter.includeReference) });
   s.tags = { names: [...filter.tags], mode: filter.tag_mode };
   s.tagFilter.set(s.tags);
+  putMarks(s, filter.marks ?? NO_MARKS);
   s.nameText = filter.search.trim();
   s.imageSearch.set(s.nameText);
   window.history.replaceState(null, "", routeWithSearch(window.location.hash, s.nameText));
@@ -207,7 +221,7 @@ export function paintViews(s) {
  */
 function showsEverything(s) {
   const filter = filterOfPage(s);
-  return filter.kind === "all" && filter.class_ids.length === 0 && filter.tags.length === 0 && filter.search === "";
+  return filter.kind === "all" && filter.class_ids.length === 0 && filter.tags.length === 0 && filter.search === "" && !marksChosen(filter.marks);
 }
 
 /**
