@@ -19,7 +19,7 @@ import { ALL } from "../shell/image-filter.js";
 import { SHAPE_TYPES } from "../shell/types.js";
 import { markCell, paintClass } from "./grid/grid-cells.js";
 import { clearSelection, loadedImages, moveTo, onGridClick, onGridDoubleClick, onGridFocus, onGridKey, readSelected, selectEverything, selectMatching, setActive } from "./grid/grid-keys.js";
-import { PAGE_SIZE, cellAt, draw, ensureImage, isNewImage, loadPage, readAgain, schedule, scrollToIndex } from "./grid/grid-window.js";
+import { PAGE_SIZE, cellAt, draw, ensureImage, isNewImage, loadPage, readAgain, readShownAgain, schedule, scrollToIndex } from "./grid/grid-window.js";
 
 /** The size of a box (rem) up to which a thumbnail is small: it shows no marks of boxes. */
 const SMALL_REM = 6;
@@ -104,12 +104,14 @@ function createState(projectId, scope, classes, signal, onChange, onOpen) {
 }
 
 /**
- * Draw the grid and load again the thumbnails that did not load, when the tab becomes visible (a page opened in a
- * background tab measures a grid with no size, and its lazy thumbnails never started or failed).
+ * Draw the grid, read again the images drawn (a label saved while the tab was hidden) and load again the thumbnails
+ * that did not load, when the tab becomes visible (a page opened in a background tab measures a grid with no size,
+ * and its lazy thumbnails never started or failed).
  * @param {Object} s - the state of the grid.
  */
 function showAgain(s) {
   schedule(s);
+  readShownAgain(s);
   for (const picture of s.list.querySelectorAll(".thumb-img")) {
     if (picture.hasAttribute("src") && picture.complete && picture.naturalWidth === 0) {
       picture.closest(".thumb")?.classList.remove("is-broken");

@@ -77,6 +77,7 @@ export function viewImage(s, grid, index, onClose = (last) => grid.focusIndex(la
     imageAt: grid.imageAt,
     total: () => grid.state().total,
     loadMore: (index) => grid.loadAt(index),
+    readAgain: grid.readAgain,
     onClose,
     describe: (image) => describeImage(image, classes, SHAPE_TYPES.has(s.project.type)),
     extra: viewerParts(s, grid),
