@@ -143,26 +143,44 @@ function canSelectMatching(s) {
 }
 
 /**
+ * Write the text of the select-all button.
+ * @param {Object} s - the state of the page.
+ * @param {boolean} matching - true when it selects the whole list.
+ * @param {boolean} clearing - true when it clears the selection.
+ * @returns {string} the translated text.
+ */
+function selectAllText(s, matching, clearing) {
+  if (clearing) {
+    return t("ui.data.selection.clear");
+  }
+  const key = matching ? "ui.data.selection.select_matching" : "ui.data.selection.select_all";
+  return t(key, { count: formatNumber(matching ? s.info.total : s.info.loaded) });
+}
+
+/**
  * Write the selection bar: the count and which of its buttons show.
  * @param {Object} s - the state of the page.
  */
 function paintSelection(s) {
   const q = s.q;
   const { loaded, selected } = s.info;
-  const selectAll = q("#select-all");  // with every shown image selected it hides: the bar already clears
+  const selectAll = q("#select-all");
   const matching = canSelectMatching(s);
-  selectAll.dataset.mode = matching ? "matching" : "shown";
-  selectAll.textContent = matching
-    ? t("ui.data.selection.select_matching", { count: formatNumber(s.info.total) })
-    : t("ui.data.selection.select_all", { count: formatNumber(loaded) });
-  selectAll.title = t("ui.data.select_hint");
-  selectAll.hidden = allShownSelected(s) && !matching;
+  const clearing = allShownSelected(s) && !matching;  // the same button then clears, so it never jumps or vanishes
+  if (!clearing) {
+    selectAll.style.minWidth = "";
+  } else if (selectAll.dataset.mode !== "clear") {
+    selectAll.style.minWidth = `${selectAll.offsetWidth}px`;  // the size it had as "Select all": it does not move
+  }
+  selectAll.dataset.mode = clearing ? "clear" : matching ? "matching" : "shown";
+  selectAll.textContent = selectAllText(s, matching, clearing);
+  selectAll.title = clearing ? "" : t("ui.data.select_hint");
   selectAll.disabled = loaded === 0;
   q("#selection-count").textContent = selected > 0 ? t("ui.data.selection.count", { count: selected }) : "";
   q("#selection-bar").hidden = selected === 0;
   q("#selection-view").hidden = selected !== 1;
   q("#selection-open").hidden = selected !== 1;
-  q("#selection-clear").hidden = selected === 0;
+  q("#selection-clear").hidden = selected === 0 || clearing;  // one Clear at a time: the top button when all is selected
   q("#selection-remove").hidden = selected === 0;
   q("#selection-export").hidden = selected === 0;
   q("#selection-label").hidden = selected === 0 || isObjectType(s.project.type);  // boxes and regions are labelled in Label, with no class for the whole image

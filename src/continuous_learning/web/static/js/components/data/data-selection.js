@@ -206,6 +206,9 @@ export function wireSelection(s) {
   q("#selection-promote").addEventListener("click", () => withSelection(s, (images) => startPromote({ project, images, onDone: () => refreshData(s) })));
   q("#select-all").addEventListener("click", (event) => {
     const { mode } = event.currentTarget.dataset;
+    if (mode === "clear") {
+      return grid.clearSelection();
+    }
     return mode === "matching" ? grid.selectMatching() : grid.selectAll();
   });
   q("#selection-clear").addEventListener("click", () => grid.clearSelection());

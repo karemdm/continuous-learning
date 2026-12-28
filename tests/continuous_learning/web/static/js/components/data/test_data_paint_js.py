@@ -62,7 +62,7 @@ PAGE = PAGE.replace("DATA_URL", DATA)
 
 
 @needs_node
-def test_select_all_shown_hides_when_every_shown_image_is_selected():
+def test_select_all_shown_becomes_clear_selection_when_every_shown_image_is_selected():
     shown = dom_run(
         MODULE,
         PAGE
@@ -73,15 +73,15 @@ def test_select_all_shown_hides_when_every_shown_image_is_selected():
           mod.paint(s);
           const button = root.querySelector("#select-all");
           out.push([mod.allShownSelected(s), button.hidden, button.disabled]);
-          out.at(-1).push(button.dataset.mode, button.textContent);
+          out.at(-1).push(button.dataset.mode, button.textContent, hidden("selection-clear"));
         }
         return out;
         """,
     )
     assert shown == [
-        [True, True, False, "shown", "ui.data.selection.select_all"],  # the bar already clears
-        [False, False, False, "shown", "ui.data.selection.select_all"],
-        [False, False, True, "shown", "ui.data.selection.select_all"],
+        [True, False, False, "clear", "ui.data.selection.clear", True],  # the one Clear is the top button
+        [False, False, False, "shown", "ui.data.selection.select_all", False],
+        [False, False, True, "shown", "ui.data.selection.select_all", True],
     ]
 
 
@@ -287,7 +287,7 @@ def test_a_long_list_offers_every_image_of_the_list_not_only_the_page_read():
           s.info = { ...s.info, total, loaded, selected, hasMore: loaded < total };
           mod.paint(s);
           const button = root.querySelector("#select-all");
-          out.push([button.dataset.mode, button.hidden, button.textContent]);
+          out.push([button.dataset.mode, button.hidden, button.textContent, hidden("selection-clear")]);
         }
         return out;
         """,
@@ -297,10 +297,11 @@ def test_a_long_list_offers_every_image_of_the_list_not_only_the_page_read():
             "matching",
             False,
             "ui.data.selection.select_matching",
+            True,
         ],  # the count of the list, not of the page read
-        ["matching", False, "ui.data.selection.select_matching"],
-        ["shown", True, "ui.data.selection.select_all"],  # every match is selected: the bar clears
-        ["shown", True, "ui.data.selection.select_all"],  # a short list has no more to take
+        ["matching", False, "ui.data.selection.select_matching", False],  # a part: the bar clears
+        ["clear", False, "ui.data.selection.clear", True],  # every match is selected: the button clears
+        ["clear", False, "ui.data.selection.clear", True],  # a short list has no more to take
     ]
 
 
