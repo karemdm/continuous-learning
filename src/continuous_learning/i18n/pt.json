@@ -3287,6 +3287,8 @@
   "ui.goal.project": "Projeto todo",
   "ui.goal.of": "{count} de {goal}",
   "ui.goal.missing": "{count:falta|faltam} {count}",
+  "ui.goal.missing_kept": "{count:falta|faltam} {count}; {kept} {kept:imagem reservada|imagens reservadas} para medir",
+  "ui.goal.use_kept": "Usar as imagens reservadas como exemplos",
   "ui.goal.reached": "Meta atingida",
   "ui.goal.label_class": "Rotular esta classe",
   "ui.goal.hint": "Quantas imagens rotuladas cada classe tem, contra a meta.",

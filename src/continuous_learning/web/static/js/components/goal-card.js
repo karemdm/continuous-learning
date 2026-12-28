@@ -78,11 +78,24 @@ function classLink(item, unlabeled) {
 }
 
 /**
- * Build the link to Data, where images are added.
+ * Build the link to Data, where images are added or, when some are kept to measure, used as examples.
+ * @param {number} [kept] - the images kept to measure (they teach nothing until used as examples).
  * @returns {HTMLElement} the link.
  */
-function dataLink() {
-  return el("a", { class: "btn btn-link btn-sm", href: sectionHref("data"), text: t("ui.next.images.action") });
+function dataLink(kept = 0) {
+  return el("a", { class: "btn btn-link btn-sm", href: sectionHref("data"), text: t(kept > 0 ? "ui.goal.use_kept" : "ui.next.images.action") });
+}
+
+/**
+ * Say how many images are missing, and when no image is left to label, how many are kept to measure.
+ * @param {number} missing - the images missing to reach the goal.
+ * @param {number|undefined} unlabeled - the images nobody labeled yet (undefined when not known).
+ * @param {number} kept - the images kept to measure.
+ * @returns {string} the sentence.
+ */
+function missingText(missing, unlabeled, kept) {
+  const count = formatNumber(missing);
+  return unlabeled === 0 && kept > 0 ? t("ui.goal.missing_kept", { count, kept: formatNumber(kept), n: kept }) : t("ui.goal.missing", { count });
 }
 
 /**
@@ -90,14 +103,15 @@ function dataLink() {
  * is left to label.
  * @param {number} missing - the images missing to reach the goal of every class.
  * @param {number|undefined} unlabeled - the images nobody labeled yet (undefined when not known).
+ * @param {number} kept - the images kept to measure.
  * @returns {HTMLElement[]} the note and, when it helps, the link.
  */
-function projectNote(missing, unlabeled) {
+function projectNote(missing, unlabeled, kept) {
   if (missing === 0) {
     return [el("span", { class: "goal-ok", text: t("ui.goal.reached") })];
   }
-  const note = el("span", { class: "goal-missing", text: t("ui.goal.missing", { count: formatNumber(missing) }) });
-  return unlabeled === 0 ? [note, dataLink()] : [note];
+  const note = el("span", { class: "goal-missing", text: missingText(missing, unlabeled, kept) });
+  return unlabeled === 0 ? [note, dataLink(kept)] : [note];
 }
 
 /**
@@ -107,11 +121,12 @@ function projectNote(missing, unlabeled) {
  * @param {number|undefined} unlabeled - the images nobody labeled yet (undefined when not known).
  * @param {boolean} alone - whether the class is the only one, so no row of the whole project says what is missing:
  *   the row then links to Data when no image is left to label.
+ * @param {number} kept - the images kept to measure.
  * @returns {HTMLElement} the list item.
  */
-function classRow({ item, count, missing }, goal, unlabeled, alone) {
-  const note = missing === 0 ? el("span", { class: "goal-ok", text: t("ui.goal.reached") }) : el("span", { class: "goal-missing", text: t("ui.goal.missing", { count: formatNumber(missing) }) });
-  const link = missing === 0 ? null : classLink(item, unlabeled) ?? (alone ? dataLink() : null);
+function classRow({ item, count, missing }, goal, unlabeled, alone, kept) {
+  const note = missing === 0 ? el("span", { class: "goal-ok", text: t("ui.goal.reached") }) : el("span", { class: "goal-missing", text: alone ? missingText(missing, unlabeled, kept) : t("ui.goal.missing", { count: formatNumber(missing) }) });
+  const link = missing === 0 ? null : classLink(item, unlabeled) ?? (alone ? dataLink(kept) : null);
   return el(
     "li",
     { class: "goal-row" },
@@ -203,9 +218,10 @@ async function saveGoal(host, data, value) {
  * @param {number} data.goal - the images wanted per class.
  * @param {Object|null} [data.pace] - the answer of `GET .../pace` (the lines of the pace show with at least 20 labels).
  * @param {number} [data.unlabeled] - the images nobody labeled yet: at zero the row of the whole project links to Data.
+ * @param {number} [data.kept] - the images kept to measure: the note then says that they teach nothing yet.
  */
 export function drawGoalCard(host, data) {
-  const { project, counts, goal, pace, unlabeled } = data;
+  const { project, counts, goal, pace, unlabeled, kept = 0 } = data;
   // the anomaly type learns from Normal images only: the defects show their labeled images without a goal
   const classes = project.type === ANOMALY ? data.classes.filter((item) => item.reserved) : data.classes;
   const defects = project.type === ANOMALY ? data.classes.filter((item) => !item.reserved) : [];
@@ -228,10 +244,10 @@ export function drawGoalCard(host, data) {
         el("span", { class: "goal-name-text", text: t("ui.goal.project") }),
         el("span", { class: "goal-count num", text: t("ui.goal.of", { count: formatNumber(progress.done), goal: formatNumber(progress.total) }) }),
         goalBar(progress.done, progress.total, t("ui.goal.project")),
-        el("span", { class: "goal-note" }, ...projectNote(progress.missing, unlabeled)),
+        el("span", { class: "goal-note" }, ...projectNote(progress.missing, unlabeled, kept)),
       ) : null,
       ...paceLines(pace, progress.missing),
-      el("ul", { class: "goal-list", "aria-label": t("ui.goal.title") }, ...progress.rows.map((row) => classRow(row, goal, unlabeled, classes.length === 1)), ...defects.map((item) => defectRow(item, counts[item.id] ?? 0))),
+      el("ul", { class: "goal-list", "aria-label": t("ui.goal.title") }, ...progress.rows.map((row) => classRow(row, goal, unlabeled, classes.length === 1, kept)), ...defects.map((item) => defectRow(item, counts[item.id] ?? 0))),
     ),
   );
 }
