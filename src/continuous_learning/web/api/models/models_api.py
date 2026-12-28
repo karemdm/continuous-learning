@@ -29,6 +29,7 @@ from continuous_learning.ml.detection import measure as detect_measure
 from continuous_learning.ml.detection import predict as detect_predict
 from continuous_learning.ml.learning.finetune import submit_predict, submit_train
 from continuous_learning.ml.learning.queued_runs import (
+    embedding_starts,
     forget_attempt,
     live_progress,
     old_attempts,
@@ -211,6 +212,7 @@ def runs(
     project_dir = images.projects.path_of(project_id)
     jobs = scheduler.list(project_id)
     restarted = {job.id: job.resumed for job in jobs if job.resumed}
+    embedding = embedding_starts(jobs)
     queued_ids = {job.id for job in jobs if job.state == "queued"}
     live = live_progress(jobs)
     found = list_runs(project_dir, annotation_type)
@@ -227,6 +229,7 @@ def runs(
             (forget_attempt if row.get("job") in old else dict)(
                 {
                     **row,
+                    "started": embedding.get(str(row.get("job")), row.get("started")),
                     "history": full.get(str(row.get("job")), []),
                     "resumed": restarted.get(str(row.get("job")), 0),
                     **live.get(str(row.get("job")), {}),
@@ -281,8 +284,14 @@ def get_run(
     if found is None:
         raise RunNotFound(job)
     cards = {int(card["number"]): card for card in list_cards(project_dir, annotation_type)}
-    row = {**run_summary(found, cards), "history": found.get("history", [])}
-    restarted = job in old_attempts(scheduler.list(project_id), [found])
+    jobs = scheduler.list(project_id)
+    summary = run_summary(found, cards)
+    row = {
+        **summary,
+        "started": embedding_starts(jobs).get(job, summary.get("started")),
+        "history": found.get("history", []),
+    }
+    restarted = job in old_attempts(jobs, [found])
     return RunOut.model_validate(forget_attempt(row) if restarted else row)
 
 

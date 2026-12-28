@@ -119,6 +119,25 @@ def forget_attempt(row: dict[str, Any]) -> dict[str, Any]:
     return {**row, "history": [], "epochs": 0, "step": None}
 
 
+def embedding_starts(jobs: list[Job]) -> dict[str, str]:
+    """Give when the embedding that came before each learning began.
+
+    A learning by example waits for the images to be embedded, in a job of its own that queues the learning
+    when it ends; the run log starts only at the learning, so its time would leave the embedding out.
+
+    Args:
+        jobs: the jobs of the project.
+
+    Returns:
+        By job id of a learning, the start of the job that queued it (the embedding).
+    """
+    return {
+        str((job.result or {}).get("next_job")): job.started
+        for job in jobs
+        if job.started and (job.result or {}).get("next_job")
+    }
+
+
 def live_progress(jobs: list[Job]) -> dict[str, dict[str, Any]]:
     """Give how far each running learning is, as the Runs list reads it next to the run.
 
