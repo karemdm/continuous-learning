@@ -229,6 +229,11 @@ def test_the_queue_toolbar_is_one_row_from_1280_px_and_the_order_explanation_wai
     wide = css[css.index("@media (min-width: 1280px)") :].split("\n}\n")[0]
     assert ".review-row-upper" in wide and "display: contents" in wide
     assert ".review-everything { order: 2; }" in wide
+    # in Data, Show everything ends the first row in every view: the levels start the next one
+    assert "#data-filters .review-everything { order: 0; }" in wide
+    assert "#data-filters .review-row-lower { flex-basis: 100%; }" in wide
+    # one look for every level
+    assert "border-style: dashed" not in css[css.index(".chip-level {") :].split("\n")[0]
     # the levels and Accept the Likely stay one block, so the button never wraps alone
     assert ".review-row-upper { display: contents; }" in wide and ".review-row-lower { order: 1; }" in wide
     assert ".review-row-lower:has" not in wide

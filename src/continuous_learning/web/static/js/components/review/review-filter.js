@@ -149,7 +149,7 @@ function buildElements(s) {
   // why no box is Likely when the version could not calibrate the level, and how the level is set
   s.likelyNote = el("p", { class: "muted review-likely-note", hidden: true });
   s.source = el("div", { class: "review-source", role: "status", "aria-live": "polite", "aria-atomic": "true" });
-  s.everything = s.onEverything ? el("button", { type: "button", class: "btn btn-ghost btn-sm review-everything", onclick: () => s.onEverything() }) : null;
+  s.everything = s.onEverything ? el("button", { type: "button", class: "btn btn-secondary btn-sm review-everything", onclick: () => s.onEverything() }) : null;
   s.live = el("p", { class: "sr-only", role: "status", "aria-live": "polite" });
   s.orderSelect = el("select", { class: "input review-order-select", id: "review-order", onchange: () => chooseOrder(s, s.orderSelect.value) });
   s.orderLabel = el("label", { class: "review-order-label", for: "review-order" });

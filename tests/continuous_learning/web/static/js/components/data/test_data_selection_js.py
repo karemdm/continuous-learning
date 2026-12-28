@@ -46,7 +46,8 @@ s.taskPanel = { setViewing: log("taskPanel.setViewing"),
 s.scopeBar = { element: document.createElement("div"), set: log("scopeBar.set"), setTasks: () => false };
 s.reviewFilter = { setCounts: log("reviewFilter.setCounts"), set: log("reviewFilter.set"),
   state: () => ({}) };
-s.referenceBar = { reload: log("referenceBar.reload"), setActive: log("referenceBar.setActive") };
+s.referenceBar = { reload: log("referenceBar.reload"), setActive: log("referenceBar.setActive"),
+  setReviewing: () => {} };
 s.progress = { hide: log("progress.hide"), update: log("progress.update") };
 s.learn = { refresh: log("learn.refresh") };
 s.inLabel = document.createElement("span");
