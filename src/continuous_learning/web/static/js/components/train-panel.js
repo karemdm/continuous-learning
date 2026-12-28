@@ -120,6 +120,7 @@ export function createTrainPanel(ctx) {
     getOptions: () => learnOptions(s),
     isReady: () => s.picker.valid(),
     known: ctx.info,
+    families: ctx.families,
   });
   buildElements(s);
   s.feed.subscribe(() => paintRun(s));

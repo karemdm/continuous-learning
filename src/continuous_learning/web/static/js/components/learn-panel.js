@@ -83,6 +83,8 @@ function modelsQuery(type, options) {
  * @param {Function} [options.known] - gives the `GET .../models` the screen read last (Models reads it for its tabs):
  *   the first drawing and `refresh()` use it instead of reading it again; what the panel does itself (a learning that
  *   ended, Learn again on its own, Change version) still reads it. Not for a family chosen in the request (anomaly).
+ * @param {Array<Object>|null} [options.families] - the family catalogue the screen already read (`GET /api/families`):
+ *   the panel uses it instead of reading the families of its kind again (Models); null reads them.
  * @param {boolean} [options.multiLabel] - the project gives each image one, several or no class: the tooltip of the
  *   button says so before the first version.
  * @param {Promise<Object[]>|null} [options.jobs] - the job list of the project the screen reads when it opens (Data):
@@ -91,8 +93,8 @@ function modelsQuery(type, options) {
  *   button (put it in a header), the card (progress, result and hint; put it under the header), `refresh()` (read
  *   the state again; call it after labels change), `busy()` and `latest()` (the card the result line describes, the current version or else the newest, or null).
  */
-export function createLearnPanel({ projectId, type, signal, onLearned, onStarted = () => undefined, onState = () => undefined, getOptions = null, getBlock = () => "", isReady = () => true, primary = false, compact = false, fold = false, onOpenVersion = null, autoLearn = false, toTrain = false, openFold = true, goalLine = false, known = null, jobs = null, multiLabel = false }) {
-  const s = createState({ projectId, type, signal, onLearned, onStarted, onState, getOptions, getBlock, isReady, compact, fold, onOpenVersion, toTrain, openFold, goalLine, known, jobs, multiLabel });
+export function createLearnPanel({ projectId, type, signal, onLearned, onStarted = () => undefined, onState = () => undefined, getOptions = null, getBlock = () => "", isReady = () => true, primary = false, compact = false, fold = false, onOpenVersion = null, autoLearn = false, toTrain = false, openFold = true, goalLine = false, known = null, jobs = null, families = null, multiLabel = false }) {
+  const s = createState({ projectId, type, signal, onLearned, onStarted, onState, getOptions, getBlock, isReady, compact, fold, onOpenVersion, toTrain, openFold, goalLine, known, jobs, families, multiLabel });
   buildElements(s, primary, autoLearn);
   registerLearnCommand(s.button, s.reason, () => act(s), signal);
   paint(s);
@@ -119,7 +121,8 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onStarted
  *   the fold last opened for (a choice of the person is kept until something new needs them).
  */
 function createState(options) {
-  const s = { ...options, base: typePath(options.projectId, options.type), info: null, families: [], learnable: null };
+  const { families } = options;
+  const s = { ...options, base: typePath(options.projectId, options.type), info: null, families: families ?? [], learnable: families ? learnsKind(families, options.type) : null };
   return Object.assign(s, { running: null, phase: null, autoTimer: null, failure: null, failureCode: "", normalId: null, acting: false });
 }
 
