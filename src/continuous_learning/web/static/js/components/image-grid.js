@@ -222,6 +222,7 @@ function retry(s) {
   }
   for (const cell of s.list.querySelectorAll(".thumb.is-broken")) {
     cell.classList.remove("is-broken");
+    cell.classList.add("is-loading");
     const picture = cell.querySelector(".thumb-img");
     picture.src = picture.getAttribute("src");  // setting the address again loads the picture again
   }

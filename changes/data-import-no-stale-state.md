@@ -1,0 +1,2 @@
+- After an import, Data keeps the progress card until the counts, chips and the Learn button are read again, so no wrong numbers or reasons show for a moment.
+- Data shows a neutral placeholder on each thumbnail until its picture loads, and asks once more for a thumbnail that failed.

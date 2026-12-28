@@ -77,6 +77,8 @@ def test_the_data_page_reads_the_counts_of_the_segments_again_when_an_import_end
     assert shown["session"] is None
     for step in ("progress.hide", "taskPanel.reload", "grid.reload", "referenceBar.reload", "learn.refresh"):
         assert step in shown["names"]
+    # the progress card stays until the numbers and the Learn button are read again
+    assert shown["names"].index("progress.hide") > shown["names"].index("learn.refresh")
 
 
 @needs_node
