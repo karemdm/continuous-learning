@@ -18,6 +18,8 @@ import { el } from "../shell/dom.js";
 import { formatDecimal, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+import { projectJobs } from "../shell/poll.js";
+import { showToast } from "../shell/toast.js";
 import { requestTask } from "../shell/image-filter.js";
 import { BOX_TYPES, LEARN_TYPES, SHAPE_TYPES, loadCatalogue, typePath } from "../shell/types.js";
 import { classSwatch, shownClassName } from "./class-chip.js";
@@ -28,6 +30,7 @@ import { drawLabels, labelsRow } from "./labels-card.js";
 import { markRows } from "./mark-links.js";
 import { measureStatus } from "../shell/measure.js";
 import { primaryOf } from "./run-cells.js";
+import { answersImages } from "./version-card.js";
 import { imagesCell, labelJob, progressBar } from "./task-list.js";
 import { changeTypeDialog } from "./change-type-dialog.js";
 import { addType, drawTypes, saveMultiLabel, tableHead } from "./project-types.js";
@@ -57,18 +60,22 @@ export { labelableImages };
  * @param {number} [counts.versions] - versions learned for the type.
  * @param {boolean} [counts.hasCurrent] - whether one of them is the current version.
  * @param {boolean} [counts.measured] - whether the current version has a measure (false when it ended without one).
- * @returns {"classes"|"images"|"measure"|"label"|"review"|"keep"|"ready"|"done"|"version"|"versions"|"current"|"unmeasured"} no classes yet,
- *   no images yet, every image is a reference, suggestions wait for review and no image is left without one, nothing
+ * @param {boolean} [counts.learning] - whether a learning of the type is queued or running.
+ * @returns {"classes"|"images"|"learning"|"measure"|"label"|"review"|"keep"|"ready"|"done"|"version"|"versions"|"current"|"unmeasured"} no classes yet,
+ *   no images yet, a learning runs, every image is a reference, suggestions wait for review and no image is left without one, nothing
  *   labeled yet, some labeled, everything that can be labeled is (and references remain: ready to learn), or every
  *   image labeled; when versions exist and nothing is left to label, "version" (the only one is not current: there is
  *   nothing to choose among), "versions" (several, none current), "current" (up to date) or "unmeasured" (current, but with no measure).
  */
-export function pickNextStep({ classes, images, labeled, references = 0, toReview = 0, toLabel = 0, versions = 0, hasCurrent = false, measured = true }) {
+export function pickNextStep({ classes, images, labeled, references = 0, toReview = 0, toLabel = 0, versions = 0, hasCurrent = false, measured = true, learning = false }) {
   if (classes === 0) {
     return "classes";
   }
   if (images === 0) {
     return "images";
+  }
+  if (learning) {
+    return "learning";  // the button to learn would invite a second click while one runs
   }
   const work = labelableImages(images, references);
   if (toReview > 0 && toLabel === 0 && labeled < work) {
@@ -114,6 +121,7 @@ const STEP_LINKS = {
   version: { href: (projectId) => modelsHref(projectId, "versions"), icon: "models" },
   versions: { href: (projectId) => modelsHref(projectId, "versions"), icon: "models" },
   unmeasured: { href: () => sectionHref("evaluate"), icon: null },
+  learning: { href: (projectId) => modelsHref(projectId, "runs"), icon: "models" },
 };
 
 /**
@@ -177,6 +185,18 @@ function typeKind(project) {
 }
 
 /**
+ * Build the button that asks the current version to suggest for the images it has not seen.
+ * @param {{model: number, count: number, running: boolean}} suggest - the current version, how many images wait for a
+ *   suggestion and whether one is being made (the button is off and says so).
+ * @param {Function} onSuggest - called with the version number.
+ * @returns {HTMLElement} the button.
+ */
+function suggestButton({ model, count, running }, onSuggest) {
+  const words = running ? t("ui.models.predict.working") : t("ui.next.suggest.action", { count, shown: formatNumber(count) });
+  return el("button", { type: "button", class: "btn btn-secondary", disabled: running, onclick: () => onSuggest(model) }, icon("sparkle"), words);
+}
+
+/**
  * Draw the next step: a band with the title, one sentence and the buttons.
  * @param {HTMLElement} host - the element to fill.
  * @param {Object} data - what the band needs.
@@ -188,8 +208,10 @@ function typeKind(project) {
  * @param {Object|null} data.newest - the card of the newest version (null when none): after a learning with no current
  *   version, the band says how good it is.
  * @param {Function} data.onAddClasses - called when "Add classes" is pressed.
+ * @param {Function} data.onSuggest - called when "Suggest on the new images" is pressed (offered while labeling goes
+ *   on, when `counts.suggest` names the current version and how many images it has not seen).
  */
-function drawNextStep(host, { counts, kind, projectId, newest, onAddClasses }) {
+function drawNextStep(host, { counts, kind, projectId, newest, onAddClasses, onSuggest }) {
   const step = pickNextStep(counts);
   const work = labelableImages(counts.images, counts.references);
   const boxed = kind && KIND_STEP_TEXTS[kind].has(step) ? `_${kind}` : step === "keep" && counts.references > 0 ? "_references" : "";
@@ -219,7 +241,7 @@ function drawNextStep(host, { counts, kind, projectId, newest, onAddClasses }) {
       el("p", { text }),
       newest && RESULT_STEPS.has(step) ? resultLine(newest) : null,
     ),
-    el("div", { class: "next-step-actions" }, action),
+    el("div", { class: "next-step-actions" }, action, step === "keep" && counts.suggest ? suggestButton(counts.suggest, onSuggest) : null),
   );
   host.setAttribute("aria-labelledby", "next-step-label next-step-title");
 }
@@ -375,6 +397,39 @@ async function readVersions(project) {
   }
 }
 
+/** The jobs that change what the next step says: a learning (and the embeddings it waits for) and a new suggestion. */
+const PREDICT_KIND = "ml_predict";
+const WORK_KINDS = { learn_and_suggest: "type", ml_train: "type", ml_embed: "learn_type", [PREDICT_KIND]: "type" };
+
+/**
+ * Read the work of the type that is queued or running.
+ * @param {Object} project - the project with its `type`.
+ * @returns {Promise<{learning: boolean, predicting: boolean, key: string}>} whether a learning runs, whether a new
+ *   suggestion is being made, and a key that changes when this work starts or ends (the page reads the summary again
+ *   then).
+ */
+export async function readActiveWork(project) {
+  let jobs = [];
+  try {
+    jobs = await projectJobs(project.id);
+  } catch {
+    return { learning: false, predicting: false, key: "" };
+  }
+  const active = jobs.filter((job) => ["queued", "running"].includes(job.state) && job.params?.[WORK_KINDS[job.kind]] === project.type);
+  return { learning: active.some((job) => job.kind !== PREDICT_KIND), predicting: active.some((job) => job.kind === PREDICT_KIND), key: active.map((job) => job.id).join(",") };
+}
+
+/**
+ * Ask the current version to suggest for the images it has not seen, and say at once that it started.
+ * @param {Object} project - the project with its `type`.
+ * @param {number} model - the current version.
+ * @returns {Promise<void>} resolves when the server accepted the job (a refusal is shown by the request).
+ */
+async function suggestOnNew(project, model) {
+  await api(`${typePath(project.id, project.type)}/predict`, { method: "POST", body: { model, device: "auto" } });
+  showToast(t("ui.next.suggest.started"), { kind: "ok" });
+}
+
 /**
  * Find the newest version of the type.
  * @param {{models: Object[]}} versions - the versions of the type.
@@ -409,7 +464,8 @@ function versionMeasured({ models, current }) {
  * @param {Function} hooks.onAddClasses - focus the field to add a class.
  * @param {Function} hooks.onTypeAdded - called after a type was added to the project or changed (the page reads it
  *   again).
- * @returns {Promise<void>} resolves when the parts are drawn (a failure to read is shown as a toast).
+ * @returns {Promise<string>} resolves when the parts are drawn (a failure to read is shown as a toast) with the key of
+ *   the work that was running (see `readActiveWork`).
  */
 export async function mountProjectSummary({ nextStep, metrics, labels, progress, types, tasks, classes }, project, { onAddClasses, onTypeAdded }) {
   let list = [];
@@ -418,14 +474,16 @@ export async function mountProjectSummary({ nextStep, metrics, labels, progress,
   let versions = { models: [], current: null };
   let marks = null;
   let goalInfo = { goal: 10, pace: null };
+  let work = { learning: false, predicting: false, key: "" };
   try {
-    [{ tasks: list }, catalogue, summary, versions, marks, goalInfo] = await Promise.all([
+    [{ tasks: list }, catalogue, summary, versions, marks, goalInfo, work] = await Promise.all([
       api(`/api/projects/${project.id}/tasks?type=${encodeURIComponent(project.type)}`, { quiet: true }),
       loadCatalogue().catch(() => []),
       api(`${typePath(project.id, project.type)}/labels/summary`, { quiet: true }),
       readVersions(project),
       readMarks(project.id, project.type).catch(() => null),
       readGoal(project),
+      readActiveWork(project),
     ]);
   } catch (error) {
     report(error);
@@ -437,11 +495,15 @@ export async function mountProjectSummary({ nextStep, metrics, labels, progress,
   // a type of boxes also counts the images marked complete (they teach what is background)
   const complete = BOX_TYPES.has(project.type) ? (summary.complete ?? 0) : null;
   const waiting = summary.suggestions ?? null;  // what the card "Labels" counts
-  const numbers = { classes: project.classes.length, images, labeled: current?.labeled ?? 0, references, tasks: list.length, complete, toReview: waiting?.to_review ?? 0, toLabel: waiting?.to_label ?? 0, versions: versions.models.length, firstVersion: versions.models[0]?.number, hasCurrent: versions.current !== null, measured: versionMeasured(versions) };
+  const numbers = { classes: project.classes.length, images, labeled: current?.labeled ?? 0, references, tasks: list.length, complete, toReview: waiting?.to_review ?? 0, toLabel: waiting?.to_label ?? 0, versions: versions.models.length, firstVersion: versions.models[0]?.number, hasCurrent: versions.current !== null, measured: versionMeasured(versions), learning: work.learning };
+  const answering = versions.models.find((model) => model.number === versions.current);
+  if (answering && answersImages(answering) && numbers.toLabel > 0) {
+    numbers.suggest = { model: answering.number, count: numbers.toLabel, running: work.predicting };  // the current version has not seen these images
+  }
   if (LEARN_TYPES.has(project.type)) {
     numbers.learnLabel = examplesLabel(project.type, counts, project.classes.find((item) => item.reserved)?.id ?? null, numbers.labeled);
   }
-  drawNextStep(nextStep, { counts: numbers, kind: typeKind(project), projectId: project.id, newest: newestVersion(versions), onAddClasses });
+  drawNextStep(nextStep, { counts: numbers, kind: typeKind(project), projectId: project.id, newest: newestVersion(versions), onAddClasses, onSuggest: (model) => suggestOnNew(project, model).then(onTypeAdded, () => undefined) });
   drawMetrics(metrics, numbers);
   if (labels) {
     drawLabels(labels, images > 0 ? waiting : null, project.id, images > 0 ? markRows(marks, project, labelsRow) : []);
@@ -465,4 +527,5 @@ export async function mountProjectSummary({ nextStep, metrics, labels, progress,
   } else {
     drawClasses(classes, { classes: project.classes, counts });
   }
+  return work.key;
 }

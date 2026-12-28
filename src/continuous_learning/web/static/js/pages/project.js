@@ -16,7 +16,7 @@ import { mountClassPanel } from "../components/class-panel.js";
 import { deleteProjectDialog } from "../components/project-delete.js";
 import { editProjectDialog } from "../components/project-dialogs.js";
 import { mountProjectInstructions } from "../components/project-instructions.js";
-import { mountProjectSummary } from "../components/project-summary.js";
+import { mountProjectSummary, readActiveWork } from "../components/project-summary.js";
 import { api, errorText } from "../shell/api.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
 import { el } from "../shell/dom.js";
@@ -72,7 +72,7 @@ function focusClassField(root) {
 async function showSummary(s) {
   const q = (selector) => s.root.querySelector(selector);
   mountCurationLink(q("#curation-link"), s.project);  // one line, only when a leak is found
-  await mountProjectSummary(
+  s.work = await mountProjectSummary(
     { nextStep: q("#next-step"), metrics: q("#project-metrics"), labels: q("#project-labels"), progress: q("#project-progress"), types: q("#project-types"), tasks: q("#project-tasks"), classes: q("#project-classes") },
     s.project,
     { onAddClasses: () => addClasses(s), onTypeAdded: () => typeAdded(s) },
@@ -167,6 +167,26 @@ function leaveProject() {
 }
 
 /**
+ * Draw the summary again when a learning or a suggestion of the project starts or ends, as the activity reads the
+ * queue (the next step says what runs). It stops once the page is left.
+ * @param {Object} s - the state of the page.
+ */
+function followWork(s) {
+  const stop = new AbortController();
+  document.addEventListener(
+    "cl:queue",
+    async () => {
+      if (!s.root.isConnected) {
+        stop.abort();
+      } else if ((await readActiveWork(s.project)).key !== s.work) {
+        refreshSummary(s);
+      }
+    },
+    { signal: stop.signal },
+  );
+}
+
+/**
  * Show a page of the project named by the address.
  * @param {HTMLElement} root - the element that holds the cloned `view-project` template.
  * @param {string} id - the project id taken from the address.
@@ -195,9 +215,12 @@ export async function showProject(root, id, section, opened) {
     root.querySelector("#project-error").hidden = false;
     return;
   }
-  const s = { root, section, project };
+  const s = { root, section, project, work: "" };
   setCurrentProject(project);
   draw(s).finally(stopLoading);
+  if (section === "overview") {
+    followWork(s);
+  }
   const q = (selector) => root.querySelector(selector);
   q("#project-edit").addEventListener("click", () =>
     editProjectDialog(
