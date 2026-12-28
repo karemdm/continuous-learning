@@ -167,10 +167,11 @@ function updateTitle() {
 }
 
 /**
- * Draw the parts of the shell that follow the route and the current project: navigation, breadcrumb, title.
+ * Draw the parts of the shell that follow the route and the current project: navigation, breadcrumb, title. While
+ * the project of the address is still being read they already point to it, without a name, never to the one before.
  */
 function drawChrome() {
-  const name = route.kind === "project" ? (currentProject()?.name ?? "") : "";
+  const name = route.kind === "project" && currentProject()?.id === route.projectId ? currentProject().name : "";
   document.body.dataset.area = route.kind === "project" ? route.section : ["settings", "activity"].includes(route.kind) ? route.kind : "projects";
   updateSidebar({ kind: route.kind, projectId: route.projectId, section: route.section, name });
   drawBreadcrumb(route, name);
@@ -199,7 +200,7 @@ async function renderRoute(moveFocus) {
     // page before it (a quick change shows none), at once over the start text of a reload
     stopPlaceholder = startLoading(view, SECTION_SHAPES[route.section], () => renderRoute(false), view.querySelector(".boot-loading") ? 0 : undefined);
     if (currentProject()?.id !== route.projectId) {
-      updateTitle();  // another project is read first: the title is already the new section's
+      drawChrome();  // another project is read first: the sidebar, the breadcrumb and the title already follow the address
     }
     opened = await openProject(route.projectId);
     if (turn !== renderCount) {

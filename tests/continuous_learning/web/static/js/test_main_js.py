@@ -273,3 +273,27 @@ def test_a_page_asks_at_once_for_the_modules_the_server_listed_and_only_the_firs
         """
     )
     assert links == [[], [["modulepreload", "js/components/a.js"], ["modulepreload", "js/components/b.js"]]]
+
+
+def test_while_another_project_is_read_the_sidebar_and_the_breadcrumb_already_follow_the_address():
+    # they showed the project before (its name, its letter, its section) until the new one was read
+    during, after = main_run(
+        """
+        const dogs = { ...CATS, id: "p0002", name: "Dogs" };
+        await boot("#/p/p0001/label", { "/api/projects/p0002": hold(dogs) });
+        const shown = () => [
+          [...document.querySelectorAll("#breadcrumb .crumb-text")].map((crumb) => crumb.textContent),
+          document.getElementById("project-dot").textContent,
+          document.body.dataset.area,
+          document.querySelector('[data-section="data"]').getAttribute("href"),
+        ];
+        location.hash = "#/p/p0002/data";
+        await settle();
+        const during = shown();
+        release();
+        await settle();
+        return [during, shown()];
+        """
+    )
+    assert during == [["Projects", "Data"], "", "data", "#/p/p0002/data"]
+    assert after == [["Projects", "Dogs", "Data"], "D", "data", "#/p/p0002/data"]
