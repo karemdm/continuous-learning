@@ -18,6 +18,8 @@ class FakeTransport:
         self.calls = []
 
     def call(self, method, path, body=None):
+        if path == "/api/projects/p1":
+            return {"types": ["classification", "detection"]}
         self.calls.append((method, path, body))
         return {"models": []}
 
@@ -88,6 +90,8 @@ class JobTransport:
         self.calls = []
 
     def call(self, method, path, body=None):
+        if path == "/api/projects/p1":
+            return {"types": ["classification"]}
         self.calls.append((method, path, body))
         if path.startswith("/api/jobs/"):
             return {**self.job, "state": "done"} if self.job else {}

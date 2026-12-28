@@ -360,6 +360,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "multi_label_needs_classification",
         "type_unknown",
         "type_not_found",
+        "type_not_in_project",
         "type_choice_needed",
         "type_exists",
         "type_required",

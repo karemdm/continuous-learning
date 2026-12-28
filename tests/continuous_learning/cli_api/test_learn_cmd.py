@@ -3,7 +3,7 @@ import pytest
 from continuous_learning.cli import build_parser
 from continuous_learning.cli_api.learn_cmd import start_learn, start_measure
 from continuous_learning.core.errors_ml import EpochsNeedFinetune, FamilyNotOfType, FamilyNotTrainable
-from continuous_learning.core.errors_projects import TypeChoiceNeeded
+from continuous_learning.core.errors_projects import TypeChoiceNeeded, TypeNotInProject
 
 FAMILIES = {
     "classification": [
@@ -34,7 +34,7 @@ class FakeTransport:
 
     def call(self, method, path, body=None):
         if path == "/api/projects/p0001":
-            return {"types": ["classification", "detection"]}
+            return {"types": ["classification", "detection", "segmentation", "anomaly"]}
         if method == "GET":
             return {"families": FAMILIES[path.rpartition("=")[2]]}
         self.calls.append((method, path, body))
@@ -149,3 +149,9 @@ def test_measure_works_on_the_one_type_of_boxes_or_shapes_of_the_project():
     with pytest.raises(TypeChoiceNeeded) as raised:
         measured_path(["detection", "segmentation"])
     assert raised.value.params == {"available": "detection, segmentation"}
+
+
+def test_a_type_the_project_lacks_is_refused_with_the_types_it_has():
+    with pytest.raises(TypeNotInProject) as raised:
+        run_learn("--type", "other")
+    assert "classification, detection, segmentation, anomaly" in raised.value.translate("en")

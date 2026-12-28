@@ -49,9 +49,12 @@ def test_list_sends_the_filters_and_the_limit():
     args = build_parser().parse_args(
         ["jobs", "list", "--project", "p1", "--state", "failed", "--state", "done", "--kind", "ml_train"]
     )
-    transport = FakeTransport([{"jobs": [], "total": 0}])
+    transport = FakeTransport([{}, {"jobs": [], "total": 0}])
     list_jobs(transport, args)
-    assert transport.calls == [("GET", "/api/jobs?limit=20&project=p1&state=failed&state=done&kind=ml_train")]
+    assert transport.calls == [
+        ("GET", "/api/projects/p1"),
+        ("GET", "/api/jobs?limit=20&project=p1&state=failed&state=done&kind=ml_train"),
+    ]
 
 
 @pytest.mark.parametrize(
@@ -107,10 +110,14 @@ def test_wait_follows_the_job_until_it_ends(capsys):
 
 
 def test_clear_takes_the_finished_jobs_of_a_project_or_of_all():
-    transport = FakeTransport([{"removed": ["j0001"]}, {"removed": []}])
+    transport = FakeTransport([{}, {"removed": ["j0001"]}, {"removed": []}])
     clear_jobs(transport, build_parser().parse_args(["jobs", "clear", "--project", "p1"]))
     clear_jobs(transport, build_parser().parse_args(["jobs", "clear"]))
-    assert transport.calls == [("DELETE", "/api/jobs?project=p1"), ("DELETE", "/api/jobs")]
+    assert transport.calls == [
+        ("GET", "/api/projects/p1"),  # an unknown project fails here, not as "Cleared 0"
+        ("DELETE", "/api/jobs?project=p1"),
+        ("DELETE", "/api/jobs"),
+    ]
     assert clear_text({"removed": ["j0001"]}) == "Cleared 1 finished job."
     assert clear_text({"removed": []}) == "Cleared 0 finished jobs."
 
