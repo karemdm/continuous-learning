@@ -136,6 +136,28 @@ def at(sides: Sides, threshold: float) -> JsonObject:
     }
 
 
+def roc(sides: Sides) -> JsonObject:
+    """Give the ROC curve of the images kept to measure: what every threshold between two scores catches.
+
+    Args:
+        sides: ``sides_of``, with images on both sides.
+
+    Returns:
+        ``{flagged, found}``: the share of the Normal images flagged and of the defect images found, from
+        ``(0, 0)`` (above every score) to ``(1, 1)`` (below every score), one point per distinct score.
+    """
+    scores, abnormal = sides
+    order = np.argsort(-scores, kind="stable")
+    ranked, hits = scores[order], abnormal[order]
+    last = np.r_[np.flatnonzero(np.diff(ranked) != 0), ranked.size - 1]  # the last image of each score
+    found = np.cumsum(hits)[last] / max(1, int(hits.sum()))
+    flagged = np.cumsum(~hits)[last] / max(1, int((~hits).sum()))
+    return {
+        "flagged": [0.0, *(round(float(value), 4) for value in flagged)],
+        "found": [0.0, *(round(float(value), 4) for value in found)],
+    }
+
+
 def crossfit_at(sides: Sides, groups: Sequence[str], goal: str, target: float) -> JsonObject:
     """Count the shares of a goal with cross-fitting: each image by a threshold chosen without it.
 

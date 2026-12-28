@@ -9,6 +9,7 @@ from continuous_learning.ml.anomaly.threshold_choice import (
     FALSE_ALARMS,
     enough,
     preview,
+    roc,
     saved_goal,
     sides_of,
     threshold_for,
@@ -47,6 +48,17 @@ def test_a_false_alarm_goal_flags_at_most_its_share_of_the_normal_images():
     assert preview(both, FALSE_ALARMS, 0.5)["normal_flagged"]["hits"] == 2
     assert preview(both, FALSE_ALARMS, 0.99)["normal_flagged"]["hits"] == 3
     assert threshold_for(both, FALSE_ALARMS, 1.0) < 0.1  # every image is above it
+
+
+def test_the_roc_curve_has_one_point_per_score_and_passes_through_every_threshold():
+    both = sides([0.1, 0.2, 0.3, 0.3], [0.3, 0.5, 0.6, 0.7])
+    curve = roc(both)
+    assert curve["flagged"] == [0.0, 0.0, 0.0, 0.0, 0.5, 0.75, 1.0]
+    assert curve["found"] == [0.0, 0.25, 0.5, 0.75, 1.0, 1.0, 1.0]
+    for threshold in (0.65, 0.25):  # each threshold between two scores is a point of the curve
+        shares = threshold_choice.at(both, threshold)
+        point = (shares["normal_flagged"]["value"], shares["defects_found"]["value"])
+        assert point in set(zip(curve["flagged"], curve["found"], strict=True))
 
 
 def test_a_goal_on_an_empty_side_has_no_threshold():
