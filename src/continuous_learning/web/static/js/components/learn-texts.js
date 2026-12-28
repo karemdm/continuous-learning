@@ -149,7 +149,7 @@ export function againLabel(fresh) {
  * did ("Learn again · 3 new").
  * @param {Object} s - the state of the panel.
  * @param {Object|null} newest - the newest model card, or null before the first learning.
- * @param {Object|undefined} state - the learn state of the type, when it is read (`new_since_last`, `per_class`).
+ * @param {Object|undefined} state - the learn state of the type, when it is read (`new_since_last`, `per_class`, `support`).
  * @returns {string} the text of the button.
  */
 export function learnLabel(s, newest, state) {
@@ -167,7 +167,7 @@ export function learnLabel(s, newest, state) {
       return t("ui.learn.button_prompts");
     }
   }
-  return examplesLabel(s.type, state?.per_class ?? {}, s.normalId);
+  return examplesLabel(s.type, state?.per_class ?? {}, s.normalId, state?.support ?? 0);
 }
 
 /**
@@ -176,15 +176,15 @@ export function learnLabel(s, newest, state) {
  * @param {string} type - the annotation type.
  * @param {Object<string, number>} perClass - the labeled images per class id.
  * @param {string|null} normalId - the reserved Normal class of an anomaly type, or null.
+ * @param {number} labeled - the labeled images: an image of several classes is one example.
  * @returns {string} the label of the button.
  */
-export function examplesLabel(type, perClass, normalId) {
+export function examplesLabel(type, perClass, normalId, labeled) {
   if (type === ANOMALY) {
     const count = normalId === null ? 0 : (perClass[normalId] ?? 0);
     return t("ui.learn.button_normal", { count, shown: formatNumber(count) });
   }
-  const examples = Object.values(perClass).reduce((total, count) => total + count, 0);
-  return t("ui.learn.button", { count: examples, shown: formatNumber(examples) });
+  return t("ui.learn.button", { count: labeled, shown: formatNumber(labeled) });
 }
 
 /**

@@ -314,11 +314,18 @@ def test_every_image_labeled_with_no_version_points_to_models():
         const boxes = await mount({ type: "detection", images: 10, labeled: 10 });
         await words();
         const classes = await mount({ images: 10, labeled: 10, perClass: { c0: 6, c1: 4 } });
-        return [boxes.button, boxes.href, classes.button];
+        const several = await mount({ images: 10, labeled: 10, perClass: { c0: 8, c1: 7 }, multi: true });
+        return [boxes.button, boxes.href, classes.button, several.button];
         """,
     )
     # a type that learns from its button says its examples as Data and Label do
-    assert shown == ["ui.next.done.action", "#/p/p1/models/train", "Learn from 10 examples"]
+    # an image of several classes is one example
+    assert shown == [
+        "ui.next.done.action",
+        "#/p/p1/models/train",
+        "Learn from 10 examples",
+        "Learn from 10 examples",
+    ]
     for lang in ("en", "pt"):
         words = texts(lang)
         assert words["ui.next.done.title"] == words["ui.next.ready.title"]

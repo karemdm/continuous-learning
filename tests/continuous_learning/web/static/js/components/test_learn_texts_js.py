@@ -43,7 +43,8 @@ def test_once_a_model_exists_the_learn_button_says_it_learns_again_and_the_hint_
         const s = { type: "classification" };
         return [mod.learnLabel(s, null), mod.learnLabel(s, { number: 2 }), mod.againText(2, 5, null), mod.againText(2, 0, 1),
           mod.learnLabel(s, { number: 2 }, { new_since_last: 5 }),
-          mod.learnLabel(s, null, { per_class: { a: 1 } }), mod.learnLabel(s, null, { per_class: { a: 10, b: 20 } })];
+          mod.learnLabel(s, null, { per_class: { a: 1 }, support: 1 }), mod.learnLabel(s, null, { per_class: { a: 10, b: 20 }, support: 30 }),
+          mod.learnLabel(s, null, { per_class: { a: 13, b: 14, c: 14 }, support: 30 })];
         """,
     )
     assert shown[:2] == ["Learn from examples", "Learn again"]
@@ -51,7 +52,8 @@ def test_once_a_model_exists_the_learn_button_says_it_learns_again_and_the_hint_
     assert shown[5:] == [
         "Learn from 1 example",
         "Learn from 30 examples",
-    ]  # the button names the count it learns from
+        "Learn from 30 examples",
+    ]  # the labeled images it learns from: an image of several classes counts once
     assert shown[2].startswith(
         "5 new examples since m2. Learning again creates m3 and replaces the suggestions"
     )
