@@ -20,7 +20,5 @@ def test_the_image_viewer_draws_the_label_of_every_type_behind_a_show_labels_che
     assert "drawBox(context, layer.shape, layer.item.color, size);" in overlay
     assert "classChip(item)" in overlay and "classSwatch(item)" in overlay
     assert "s.plates.append(boxPlate(layer.shape, layer.item));" in overlay
-    assert (
-        'readSetting(SETTING, "on") !== "off"' in overlay and 't("ui.data.show_labels")' in overlay
-    )
+    assert 'readSetting(SETTING, "on") !== "off"' in overlay and 't("ui.data.show_labels")' in overlay
     assert "marks?.control, closeX" in read_static("js", "components", "lightbox.js")
