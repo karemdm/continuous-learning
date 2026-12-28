@@ -11,8 +11,9 @@
  * "Accept the likely..." opens the batch dialog (`box-batch.js`) for the whole scope; the bar also shows when the
  * image on screen has no suggestion but the scope still has Likely boxes.
  *
- * Shift+A accepts the Likely boxes of the image after one question ("Accept the 3 boxes as they are? They stay as
- * reviewed but are not used as examples."); it has no button, since Mark complete accepts the Likely rest too.
+ * Shift+A accepts every box of the image the slider shows, whatever its level, after one question ("Accept the 3
+ * boxes as they are? They stay as reviewed but are not used as examples."), so the slider decides which ones; it has
+ * no button, since Mark complete accepts the Likely rest too.
  * @module components/boxes/box-threshold
  */
 
@@ -144,7 +145,7 @@ function paint(s) {
 }
 
 /**
- * Close the question of Shift+A (accept the Likely boxes of the image).
+ * Close the question of Shift+A (accept the boxes of the image that are shown).
  * @param {Object} s - the state of the bar.
  * @param {boolean} [focus] - put the focus back where it was when the question opened.
  */
@@ -157,7 +158,7 @@ function closeAsk(s, focus = false) {
 }
 
 /**
- * Accept the Likely boxes of the image: close the question and tell the screen.
+ * Accept the boxes of the image that are shown: close the question and tell the screen.
  * @param {Object} s - the state of the bar.
  */
 function acceptAll(s) {
@@ -170,14 +171,14 @@ function acceptAll(s) {
  * @param {Object} s - the state of the bar.
  */
 function askAcceptAll(s) {
-  if (s.tally.acceptable === 0) {
+  if (s.tally.shown === 0) {
     return;
   }
   s.asking = true;
   s.askFrom = document.activeElement;
   const yes = el("button", { type: "button", class: "btn btn-primary btn-sm", text: t("ui.review.accept"), onclick: () => acceptAll(s) });
   const no = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.close"), onclick: () => closeAsk(s, true) });
-  s.ask.replaceChildren(el("p", { class: "threshold-ask-text", text: t("ui.boxreview.accept_all.ask", { count: s.tally.acceptable }) }), el("span", { class: "answer-buttons" }, yes, no));
+  s.ask.replaceChildren(el("p", { class: "threshold-ask-text", text: t("ui.boxreview.accept_all.ask", { count: s.tally.shown }) }), el("span", { class: "answer-buttons" }, yes, no));
   paint(s);
   yes.focus();
 }
@@ -239,7 +240,7 @@ function setBatch(s, count, calibration) {
  */
 function setTally(s, next) {
   s.tally = next;
-  if (next.acceptable === 0) {
+  if (next.shown === 0) {
     s.asking = false;
   }
   paint(s);
@@ -261,7 +262,7 @@ function reserve(s, on) {
  * @param {string} options.projectId - the project (the place of the slider is kept per project).
  * @param {Function} options.onChange - called with the score from which suggestions are shown when the person moves
  *   the slider.
- * @param {Function} options.onAcceptAll - called when the person confirms the Likely boxes of the image (Shift+A).
+ * @param {Function} options.onAcceptAll - called when the person confirms the boxes of the image that are shown (Shift+A).
  * @param {Function} options.onBatch - called when the person opens "Accept the likely...".
  * @returns {Object} the bar: `element`, `actions` ("Accept the Likely...", which the screen may put in the strip
  *   of the image; `dock()` brings them back under the slider), `setSteps(thresholds)`, `setTally(tally)`, `value()`,

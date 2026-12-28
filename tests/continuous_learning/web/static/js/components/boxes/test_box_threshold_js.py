@@ -46,15 +46,15 @@ def test_shift_a_asks_in_the_bar_and_close_gives_the_focus_back():
         image.tabIndex = 0;
         document.body.append(image);
         image.focus();
-        bar.setTally({ shown: 2, total: 2, acceptable: 2 });
+        bar.setTally({ shown: 2, total: 3, acceptable: 0 });  // no Likely box: the shown ones are asked
         bar.askAcceptAll();
-        const asking = bar.asking();
+        const asking = [bar.asking(), bar.element.querySelector(".threshold-ask-text").textContent];
         const [, close] = bar.element.querySelectorAll(".threshold-ask button");
         close.click();
         return [asking, bar.asking(), document.activeElement === image];
         """,
     )
-    assert shown == [True, False, True]
+    assert shown == [[True, "ui.boxreview.accept_all.ask"], False, True]
 
 
 def test_the_buttons_of_accept_in_batch_look_off():

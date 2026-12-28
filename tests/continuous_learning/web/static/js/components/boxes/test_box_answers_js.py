@@ -33,7 +33,7 @@ const s = {
     rejectOne: (id) => { calls.push(["rejectOne", id]); return flags.answered; },
     count: () => flags.count,
     tally: () => ({ total: flags.total }),
-    acceptAll: () => { calls.push(["acceptAll"]); return flags.accepted ?? 2; },
+    acceptAll: (every) => { calls.push(["acceptAll", every]); return flags.accepted ?? 2; },
     acceptRegion: () => flags.region ?? false,
   },
 };
@@ -149,7 +149,7 @@ def test_accept_all_speaks_only_when_nothing_is_left_to_answer():
         return { calls, left, none: toastTexts() };
         """,
     )
-    assert shown["calls"] == [["acceptAll"], ["acceptAll"], ["acceptAll"]]
+    assert shown["calls"] == [["acceptAll", True]] * 3  # every box the slider shows
     assert shown["left"] == []
     assert shown["none"] == []
 

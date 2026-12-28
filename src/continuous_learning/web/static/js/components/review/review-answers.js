@@ -290,14 +290,16 @@ export function answer(s, reject) {
 }
 
 /**
- * Accept every Likely suggestion that is shown, as they are, in one request (`accepted_batch`: reviewed, not
- * examples), with one toast and one Undo.
+ * Accept every Likely suggestion that is shown (or every one shown, whatever its level), as they are, in one request
+ * (`accepted_batch`: reviewed, not examples), with one toast and one Undo.
  * @param {Object} s - the state of the review.
+ * @param {boolean} [every=false] - true for every suggestion the slider shows (Shift+A), false for the Likely ones
+ *   (Mark complete).
  * @returns {number} how many suggestions were sent (0 when there is none to accept).
  */
-export function acceptAll(s) {
+export function acceptAll(s, every = false) {
   const id = s.imageId();
-  const group = acceptable(s);
+  const group = every ? s.shape.waiting(s) : acceptable(s);
   if (id === null || group.length === 0) {
     return 0;
   }

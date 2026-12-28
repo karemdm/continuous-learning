@@ -335,7 +335,7 @@ export function registerKeys(s) {
       ...(s.shaped ? [...inGroup("segment", segmentKeys(s)), ...inGroup("brush", brushKeys(s))] : []),
       ...(s.shaped ? inGroup(shapes, drawingKeys(s)) : []),
       ...inGroup("suggestions", [
-        { ...keyMatch("box.accept_all", () => s.review.acceptable() > 0), description: () => s.say("ui.boxes.keys.review_accept_all"), handler: () => s.threshold.askAcceptAll() },
+        { ...keyMatch("box.accept_all", () => s.review.count() > 0), description: () => s.say("ui.boxes.keys.review_accept_all"), handler: () => s.threshold.askAcceptAll() },
         { ...pageKey("box.threshold_less"), description: () => s.say("ui.boxes.keys.threshold"), handler: () => s.threshold.step(-1) },
         { ...pageKey("box.threshold_more"), description: () => s.say("ui.boxes.keys.threshold_more"), handler: () => s.threshold.step(1) },
         { match: (event) => s.review.active() && (keyIs("label.accept", event) || (isEnter(event) && !event.shiftKey && enter(s) === "accept")), label: "A / Enter", description: () => s.say("ui.boxes.keys.review_accept"), handler: () => answerSuggestion(s, false) },

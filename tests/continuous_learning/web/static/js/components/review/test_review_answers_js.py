@@ -235,7 +235,7 @@ return { pending: s.items[0].pending, selected: s.selectedId, toasts: toastTexts
 
 
 @needs_node
-def test_accept_all_sends_the_likely_ones_in_one_batch_request():
+def test_accept_all_sends_the_likely_ones_or_every_shown_one_in_one_batch_request():
     shown = dom_run(
         MODULE,
         SETUP
@@ -244,18 +244,20 @@ const count = mod.acceptAll(s);
 await s.chains.get("img1");
 const empty = (() => { s.items = [{ id: "z", class_id: "c1",
   level: "uncertain" }]; return mod.acceptAll(s); })();
-return { count, empty, body: requests[0].body, said, items: s.items.length, toasts: toastTexts() };
+const every = mod.acceptAll(s, true);
+return { count, empty, every, body: requests[0].body, said, items: s.items.length, toasts: toastTexts() };
 """,
     )
 
     assert shown["count"] == 2
     assert shown["empty"] == 0
+    assert shown["every"] == 1  # Shift+A: every shown one, whatever its level
     assert shown["body"]["batch"] is True
     assert shown["body"]["ops"] == [
         {"id": "a", "action": "accept"},
         {"id": "c", "action": "accept"},
     ]
-    assert shown["said"] == ["w.all"]
+    assert shown["said"] == ["w.all", "w.all"]
     assert shown["toasts"] == ["w.all_done"]
 
 
