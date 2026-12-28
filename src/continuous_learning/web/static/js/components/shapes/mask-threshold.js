@@ -8,8 +8,8 @@
  * per project; until the scope answers they are the scores of the suggestions of the image on screen (the number of a
  * score is never shown). For hard
  * masks every suggestion is Uncertain, so the bar leaves them out and says so. The slider only hides: nothing stored
- * changes. `[` and `]` move it one step. Shift+A accepts the Likely suggestions of the image after one question (no button: Mark complete accepts them too) and does nothing while no
- * Likely suggestion is shown. "Accept the likely..." opens the batch dialog (`box-batch.js`) for the whole scope.
+ * changes. `[` and `]` move it one step. Shift+A accepts every suggestion of the image the slider shows, whatever its
+ * level, after one question (no button: Mark complete accepts the Likely ones too) and does nothing while none is shown. "Accept the likely..." opens the batch dialog (`box-batch.js`) for the whole scope.
  * @module components/shapes/mask-threshold
  */
 
@@ -139,7 +139,7 @@ function paint(s) {
 }
 
 /**
- * Close the question of Shift+A (accept the Likely suggestions of the image).
+ * Close the question of Shift+A (accept the suggestions of the image that are shown).
  * @param {Object} s - the state of the bar.
  * @param {boolean} yes - the person accepted.
  */
@@ -158,14 +158,14 @@ function answer(s, yes) {
  * @param {Object} s - the state of the bar.
  */
 function askAcceptAll(s) {
-  if (s.tally.acceptable === 0) {
+  if (s.tally.shown === 0) {
     return;
   }
   s.asking = true;
   s.askFrom = document.activeElement;
   const yes = el("button", { type: "button", class: "btn btn-primary btn-sm", text: t("ui.review.accept"), onclick: () => answer(s, true) });
   const no = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.close"), onclick: () => answer(s, false) });
-  s.ask.replaceChildren(el("p", { class: "threshold-ask-text", text: t("ui.maskreview.accept_all.ask", { count: s.tally.acceptable }) }), el("span", { class: "answer-buttons" }, yes, no));
+  s.ask.replaceChildren(el("p", { class: "threshold-ask-text", text: t("ui.maskreview.accept_all.ask", { count: s.tally.shown }) }), el("span", { class: "answer-buttons" }, yes, no));
   paint(s);
   yes.focus();
 }
@@ -257,7 +257,7 @@ function setScores(s, scores) {
  */
 function setTally(s, next) {
   s.tally = next;
-  if (s.tally.acceptable === 0) {
+  if (s.tally.shown === 0) {
     s.asking = false;
   }
   paint(s);
@@ -279,7 +279,7 @@ function step(s, direction) {
  * @param {Object} options - how it works.
  * @param {string} options.projectId - the project (the place of the slider is kept per project).
  * @param {Function} options.onChange - called with the score from which suggestions are shown when the slider moves.
- * @param {Function} options.onAcceptAll - called when the person confirms the Likely suggestions of the image (Shift+A).
+ * @param {Function} options.onAcceptAll - called when the person confirms the suggestions of the image that are shown (Shift+A).
  * @param {Function} options.onBatch - called when the person opens "Accept the likely...".
  * @returns {Object} the bar, with the same face as `createBoxThreshold`: `element`, `actions`, `dock()`, `setSteps`,
  *   `setBatch(count, likely)`, `setTally`, `value()`, `levels()`, `step(direction)`, `askAcceptAll()`, `asking()` and `refresh()`, plus

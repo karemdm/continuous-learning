@@ -79,11 +79,11 @@ def test_the_cutoffs_of_the_scope_replace_the_scores_of_the_image_and_the_place_
 @needs_node
 def test_accept_all_asks_first_and_sends_nothing_until_the_person_accepts():
     found = run("""
-    tally(2, 2, 0);
+    tally(0, 2, 0);
     const off = [".threshold-accept", ".threshold-level"].map((name) => bar.element.querySelector(name));
     bar.askAcceptAll();
     const refused = bar.asking();
-    tally(2, 2, 2);
+    tally(2, 2, 0);  // Uncertain ones shown: the slider decides, not the level
     bar.askAcceptAll();
     const ask = bar.element.querySelector(".threshold-ask");
     const open = [bar.asking(), ask.hidden, ask.querySelector(".threshold-ask-text").textContent];
@@ -116,7 +116,7 @@ def test_closing_the_question_or_pressing_escape_sends_nothing_and_returns_the_f
     ask.dispatchEvent(Object.assign(new Event("keydown", { bubbles: true }), { key: "Escape" }));
     const escaped = [bar.asking(), log.accepted];
     bar.askAcceptAll();
-    tally(2, 2, 0);
+    tally(0, 2, 0);
     return [closed, escaped, bar.asking()];
     """)
     assert found == [[False, True], [False, 0], False]

@@ -86,12 +86,12 @@ function sayAllAnswered(s) {
 }
 
 /**
- * Accept every Likely suggested box of the image that is shown (one write, one Undo); when none is left, say how
- * the image starts to teach.
+ * Accept every suggestion of the image that the slider shows, whatever its level (one write, one Undo); when none is
+ * left, say how the image starts to teach.
  * @param {Object} s - the state of the screen (`createState`).
  */
 export function acceptAll(s) {
-  if (s.review.acceptAll() > 0 && s.review.count() === 0 && s.review.tally().total === 0) {
+  if (s.review.acceptAll(true) > 0 && s.review.count() === 0 && s.review.tally().total === 0) {
     sayAllAnswered(s);
   }
 }

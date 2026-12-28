@@ -704,7 +704,8 @@ answers) share one row on a stage of 1000 px and more, and the bar under the ima
 suggestions (the slider, the count and *Accept the Likely...*) also keeps one row on a narrow stage: the words at the
 ends of the slider give way, and stay in its name and tooltip. The bar has no level toggles (the level chips over the
 list pick the images, the slider how many suggestions of the image are shown) and no per-image accept button (*Mark
-complete* accepts the Likely rest after asking, and `Shift + A` accepts them without marking the image).
+complete* accepts the Likely rest after asking, and `Shift + A` accepts the suggestions the slider shows, Likely or
+Uncertain, without marking the image).
 
 - **Header strip** (built, 40 px): the same 20/28 title as every screen (the breadcrumb names the project, so there is
   no subtitle), the task select and the progress in **one line** ("22 of 1,009 labeled (2%)" with the
