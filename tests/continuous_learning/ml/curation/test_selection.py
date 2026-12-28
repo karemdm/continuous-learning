@@ -6,7 +6,7 @@ from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.curation import selection
 from continuous_learning.ml.curation.regions import RegionNotFound, new_region
-from continuous_learning.ml.curation.selection import role_of, selected_ids, summarize
+from continuous_learning.ml.curation.selection import region_ids, role_of, selected_ids, summarize
 
 
 def entry(class_id, suggested=None, reference=None):
@@ -76,5 +76,6 @@ def test_regions_select_the_union_of_what_they_hold_and_refuse_an_unknown_one(tm
     new_region(tmp_path, None, None, None, None, None, ["b", "d"])
     both = selected_ids(images, SimpleNamespace(), "p1", "classification", None, None, None, ["r1", "r2"])
     assert both == ["a", "b", "d"]
+    assert region_ids(tmp_path, ["r2", "r1"]) == ["b", "d", "a", "gone"]
     with pytest.raises(RegionNotFound):
         selected_ids(images, SimpleNamespace(), "p1", "classification", None, None, None, ["r9"])

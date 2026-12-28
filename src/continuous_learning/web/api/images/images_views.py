@@ -9,6 +9,7 @@ from continuous_learning.labeling.classes.constants import OBJECT_TYPES
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.classes.review import has_suggestion, shows_suggestion
 from continuous_learning.labeling.labels import Labels
+from continuous_learning.ml.curation.selection import region_ids
 from continuous_learning.ml.embeddings.ranking import LOOKS_NEW, UNSURE, VARIETY
 from continuous_learning.ml.versions.versions import read_answers, read_order, suggesting_version
 from continuous_learning.projects.image_records import IMAGE_ACTIVE, ImageRecord
@@ -227,8 +228,9 @@ def listing_scope(
     task: int | None,
     job: int | None,
     ids: str | None,
+    region: str | None = None,
 ) -> tuple[str, tuple[str, ...] | None]:
-    """Resolve the annotation type and the images a list is limited to (a task, a job, an ``ids`` filter).
+    """Resolve the annotation type and the images a list is limited to (a task, a job, ``ids`` or a region).
 
     Args:
         labels: the label store.
@@ -238,18 +240,25 @@ def listing_scope(
         task: the task, or None.
         job: the job of the task, or None.
         ids: the comma list of the ``ids`` filter, or None.
+        region: a saved region of Curation whose images the list is limited to, or None.
 
     Returns:
         The annotation type and the image ids to list in order (None for every image of the project).
 
     Raises:
-        InvalidRequest: if ``job`` comes without ``task`` or ``ids`` has too many ids.
+        InvalidRequest: if ``job`` comes without ``task``, ``ids`` has too many ids, or both ``ids`` and
+            ``region`` are given.
+        RegionNotFound: if the region is not in the project.
     """
     if job is not None and task is None:
         raise InvalidRequest("job")
     annotation_type = annotation_type or default_type(labels.projects.get(project_id))
     only = None if task is None else tasks.image_ids(project_id, task, job)
     wanted = parse_ids(ids)
+    if region is not None:
+        if wanted is not None:
+            raise InvalidRequest("ids,region")
+        wanted = region_ids(labels.projects.path_of(project_id), [region])
     if wanted is not None:
         keep = set(wanted)
         only = tuple(wanted) if only is None else tuple(image_id for image_id in only if image_id in keep)

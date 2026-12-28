@@ -30,7 +30,7 @@ import { createDataSearch } from "./data-search.js";
 import { cancelExportJob, dismissExport, openExport } from "./data-menus.js";
 import { onGridChange, paint } from "./data-paint.js";
 import { applyReview, onEverything, onFilterChange, onLearned, onModelState, openInLabel, openLearn, refreshData, reserveShare } from "./data-review.js";
-import { onReferenceToggle, onSearch, onTasks, setIds, showScope } from "./data-scope.js";
+import { onReferenceToggle, onSearch, onTasks, readRegionIds, setIds, showScope } from "./data-scope.js";
 import { markQuery } from "../image-flags.js";
 import { markDecorate } from "./data-flags.js";
 import { openAt } from "./data-selection.js";
@@ -58,7 +58,7 @@ export function buildTop(s) {
   q("#data-progress").append(s.progress.element);
   s.grid = createImageGrid({
     projectId: project.id,
-    scope: { type: project.type, ...searchQuery(s.nameText), ...orderQuery(s.order), ...referenceQuery(s), ...markQuery(s.marks), ...idsQuery(s.ids) },  // a count of Overview may ask for a mark; a link of Evaluate or a version card for ids; the address an order
+    scope: { type: project.type, ...searchQuery(s.nameText), ...orderQuery(s.order), ...referenceQuery(s), ...markQuery(s.marks), ...idsQuery(s.ids, s.region) },  // a count of Overview may ask for a mark; a link of Evaluate or a version card for ids; the address an order
     classes: s.classes,
     signal,
     onChange: (next) => onGridChange(s, next),
@@ -99,6 +99,9 @@ export function buildTop(s) {
   s.idsChip = createIdsChip({ onClear: () => setIds(s, []) });
   s.idsChip.set(s.ids, s.idsText);
   q("#data-ids").append(s.idsChip.element);
+  if (s.region !== "") {
+    readRegionIds(s);
+  }
   s.taskPanel = createTaskList({
     project,
     signal,

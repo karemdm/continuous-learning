@@ -56,7 +56,7 @@ def selected_ids(
         raise InvalidRequest("ids,cluster,regions")
     known = images.active(project_id)
     if regions is not None:
-        wanted = region_ids(images.projects.path_of(project_id), regions)
+        wanted = set(region_ids(images.projects.path_of(project_id), regions))
     elif cluster is not None:
         wanted = cluster_members(images, project_id, annotation_type, cluster)
     else:
@@ -65,7 +65,7 @@ def selected_ids(
     return [item for item in known if item in wanted and (scope is None or item in scope)]
 
 
-def region_ids(project_dir: Path, wanted: Sequence[str]) -> set[str]:
+def region_ids(project_dir: Path, wanted: Sequence[str]) -> list[str]:
     """Collect the images that some saved regions hold.
 
     Args:
@@ -73,19 +73,20 @@ def region_ids(project_dir: Path, wanted: Sequence[str]) -> set[str]:
         wanted: the region ids.
 
     Returns:
-        The union of their images (the caller keeps the ones the project still uses).
+        The union of their images, in the order the regions keep them (the caller keeps the ones the project
+        still uses).
 
     Raises:
         RegionNotFound: if a region is not in the project.
     """
     _, saved = read_regions(project_dir)
     by_id = {str(item["id"]): item for item in saved}
-    found: set[str] = set()
+    found: dict[str, None] = {}
     for region_id in wanted:
         if region_id not in by_id:
             raise RegionNotFound(region_id)
-        found.update(by_id[region_id]["ids"])
-    return found
+        found.update(dict.fromkeys(by_id[region_id]["ids"]))
+    return list(found)
 
 
 def role_of(entry: LabelEntry | None, measure: Collection[str], image_id: str) -> str:

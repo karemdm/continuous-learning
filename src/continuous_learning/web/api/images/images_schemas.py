@@ -23,6 +23,7 @@ IDS_MAX = 500  # the most image ids the ``ids`` filter takes
 IDS_QUERY_MAX = 20000  # the longest ``ids`` text (500 ids with room to spare)
 
 NAME_QUERY_MAX = 200  # the longest text of the file name filter
+REGION_ID_MAX = 40  # the longest id of the ``region`` filter
 
 REMOVE_MAX = 10_000
 

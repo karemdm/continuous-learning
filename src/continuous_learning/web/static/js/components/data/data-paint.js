@@ -78,7 +78,7 @@ export function paint(s) {
   s.settled = s.settled || !loading;
   const searching = s.nameText !== "";
   const tagged = s.tags.names.length > 0 || marksChosen(s.marks);
-  const narrowed = s.filter.kind !== "all" || s.scope.task !== null || searching || s.ids.length > 0 || tagged;
+  const narrowed = s.filter.kind !== "all" || s.scope.task !== null || searching || s.ids.length > 0 || s.region !== "" || tagged;
   s.referenceBar?.setActive(s.filter.kind === "reference");
   paintFiltersCount(s);
   paintActiveFilters(s);

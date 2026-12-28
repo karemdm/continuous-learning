@@ -29,3 +29,13 @@ def test_the_ids_filter_reads_the_address_and_asks_for_the_ids_and_nothing_when_
         "red rose",
         "",
     ]
+
+
+@needs_node
+def test_a_region_of_a_link_goes_to_the_list_instead_of_the_ids_and_leaves_with_any_change_of_them():
+    expression = (
+        "[regionFromRoute('#/p/p0001/data?region=r3'), regionFromRoute('#/p/p0001/data'),"
+        " idsQuery(['a1'], 'r3'), idsQuery([], ''), routeWithIds('#/p/p0001/data?region=r3&class=c001', [])]"
+    )
+    result = node_json(("components", "ids-chip.js"), "idsQuery, regionFromRoute, routeWithIds", expression)
+    assert result == ["r3", "", {"region": "r3"}, {}, "#/p/p0001/data?class=c001"]

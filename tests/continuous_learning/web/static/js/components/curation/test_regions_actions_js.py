@@ -126,6 +126,19 @@ def test_saving_the_selection_sends_the_ids_without_a_drawn_shape():
 
 
 @needs_node
+def test_saving_a_part_of_the_selection_sends_only_those_ids_and_gives_the_region():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const saved = await mod.saveSelection(s, onDone, ["b"]);
+        return { ids: sent()[0].body.ids, saved: saved !== null };
+        """,
+    )
+    assert shown == {"ids": ["b"], "saved": True}
+
+
+@needs_node
 def test_renaming_sends_the_typed_name_and_a_refusal_keeps_the_dialog_open():
     shown = dom_run(
         MODULE,

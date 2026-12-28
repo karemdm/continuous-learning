@@ -150,3 +150,51 @@ def test_a_bar_without_a_view_hook_has_no_view_button():
         """,
     )
     assert shown == 0
+
+
+@needs_node
+def test_open_in_images_puts_the_ids_in_the_address_or_a_region_when_they_are_too_many():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const posted = [];
+        const toasts = document.createElement("div");
+        toasts.id = "toasts";
+        document.body.append(toasts);
+        globalThis.location = { hash: "" };
+        globalThis.fetch = async (url, init) => {
+          posted.push([String(url), JSON.parse(init.body).ids.length]);
+          const region = { id: "r7", name: "Region 7" };
+          return { ok: true, status: 201, headers: new Headers(), json: async () => region };
+        };
+        const many = Array.from({ length: 501 }, (_, n) => `i${n}`);
+        const counts = { taught: 0, measure: 0, unlabeled: 0, suggested: 0, classes: [], tasks: {} };
+        const open = async (ids, chosen, task = null) => {
+          const s = {
+            check: "leaks", project: { id: "p", type: "classification" }, ids, classes: [], task,
+            summary: { ...counts, count: ids.length }, regionNext: 7,
+            regions: [{ id: "r1", ids: [...many, "gone"], count: many.length }],
+            map: { m: { chosenRegions: new Set(chosen), data: null } },
+          };
+          const made = mod.createActionBar(s, makeHooks(ids));
+          made.paint();
+          made.element.querySelector(".cur-bar-more .btn").click();
+          const items = made.element.querySelectorAll(".cur-bar-more button");
+          items.find((b) => b.textContent.includes("ui.curation.show_images")).click();
+          await new Promise((done) => setTimeout(done, 0));
+          return decodeURIComponent(location.hash);
+        };
+        const few = await open(["a", "b"], []);
+        const chosen = await open(many, ["r1"]);
+        const scoped = await open(many, ["r1"], 2);
+        const fresh = await open(many, []);
+        const saved = toasts.querySelectorAll(".toast-message").length;
+        return { few, chosen, scoped, fresh, posted, toasts: saved };
+        """,
+    )
+    assert shown["few"] == "#/p/p/data?ids=a,b"
+    assert shown["chosen"] == "#/p/p/data?region=r1"
+    assert shown["scoped"] == shown["fresh"] == "#/p/p/data?region=r7"
+    assert shown["posted"] == [["/api/projects/p/curation/regions", 501]] * 2
+    assert shown["toasts"] == 2  # a new region says it was saved

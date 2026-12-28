@@ -6,10 +6,34 @@
 
 import { writeSetting } from "../../shell/store.js";
 import { routeWithIds } from "../ids-chip.js";
+import { readRegions } from "../curation/map-api.js";
 import { WHOLE } from "../scope-bar.js";
 import { paint } from "./data-paint.js";
 import { readReview } from "./data-review.js";
 import { SHOW_REFERENCE_KEY, gridScope, routeWithSearch, tabKey } from "./data-state.js";
+
+/**
+ * Read the images of the saved region the address names, for the chip and the counts (the grid asks the server with
+ * the region itself, whatever its size). A region that was deleted clears the filter; when the regions cannot be
+ * read the grid still shows the region, without the chip.
+ * @param {Object} s - the state of the page (`region`).
+ * @returns {Promise<void>} resolves when the chip shows them.
+ */
+export async function readRegionIds(s) {
+  const answer = await readRegions(s.project.id).catch(() => null);
+  if (answer === null || s.signal.aborted) {
+    return;
+  }
+  const region = answer.regions.find((item) => item.id === s.region);
+  if (!region) {
+    setIds(s, []);
+    return;
+  }
+  const excluded = new Set(region.excluded);
+  s.ids = region.ids.filter((id) => !excluded.has(id));
+  s.idsChip.set(s.ids, s.idsText);
+  paint(s);
+}
 
 /**
  * Cut the list to some image ids (or to all the images again with none), keep them in the address and ask the grid.
@@ -19,6 +43,7 @@ import { SHOW_REFERENCE_KEY, gridScope, routeWithSearch, tabKey } from "./data-s
  */
 export function setIds(s, next, text = "") {
   s.ids = next;
+  s.region = "";
   s.idsText = next.length > 0 ? text : "";
   if (text === "") {
     s.textSearch?.reset();  // the filter of a search went: its box is empty again

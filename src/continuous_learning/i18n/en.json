@@ -3765,7 +3765,7 @@
   "ui.curation.bar.teach_help": "The model learns from them next time.",
   "ui.curation.bar.measure_help": "Kept out of teaching, used to measure the model.",
   "ui.curation.bar.review_help": "Queues the model's suggestions in Label.",
-  "ui.curation.bar.open_images_help": "Opens Images filtered to this selection.",
+  "ui.curation.bar.open_images_help": "Opens Images filtered to this selection. A long selection is saved as a region first.",
   "ui.curation.bar.save_region": "Save as region",
   "ui.curation.bar.save_region_help": "Keeps these images as a region of the map.",
   "ui.curation.bar.create_tag": "Create tag",

@@ -3765,7 +3765,7 @@
   "ui.curation.bar.teach_help": "O modelo aprende com elas na próxima vez.",
   "ui.curation.bar.measure_help": "Ficam fora do ensino e servem para medir o modelo.",
   "ui.curation.bar.review_help": "Põe as sugestões do modelo na fila de Rotular.",
-  "ui.curation.bar.open_images_help": "Abre a aba Imagens só com esta seleção.",
+  "ui.curation.bar.open_images_help": "Abre a aba Imagens só com esta seleção. Uma seleção longa é salva antes como região.",
   "ui.curation.bar.save_region": "Salvar como região",
   "ui.curation.bar.save_region_help": "Guarda estas imagens como uma região do mapa.",
   "ui.curation.bar.create_tag": "Criar tag",
