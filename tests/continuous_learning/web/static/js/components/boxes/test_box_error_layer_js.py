@@ -24,12 +24,13 @@ def test_the_errors_toggle_has_a_warning_icon_and_a_name():
         const hidden = layer.button.hidden;
         layer.setModel(3);
         const path = layer.button.querySelector("svg path").getAttribute("d");
-        return { hidden, shown: !layer.button.hidden, title: layer.button.title, label: layer.button.getAttribute("aria-label"), path };
+        return { hidden, shown: !layer.button.hidden, title: layer.button.title, label: layer.button.getAttribute("aria-label"), path, key: layer.button.getAttribute("aria-keyshortcuts") };
         """,
     )
     assert shown["hidden"] is True and shown["shown"] is True
     assert shown["title"] == shown["label"] == "ui.labelerrors.hint:3"
     assert shown["path"].startswith("M12 4l9 16H3z")  # the warning sign
+    assert shown["key"] == "W"  # the key of `box.errors`; E corrects a suggestion
 
 
 @needs_node

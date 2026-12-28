@@ -19,7 +19,7 @@ import { createFilterBar } from "../filter-bar.js";
 import { createGoalLine } from "../goal-status.js";
 import { createImageTune } from "../image-tune.js";
 import { createLabelCanvas } from "../label/label-canvas.js";
-import { paintIssuesFilter } from "../geometry-filter.js";
+import { isIssues, paintIssuesFilter } from "../geometry-filter.js";
 import { paintGeometryWords } from "../geometry-strip.js";
 import { paintCheck, paintWhich } from "../label/label-check.js";
 import { wireGoto } from "../label/label-goto.js";
@@ -88,6 +88,7 @@ export function buildHeader(s) {
     onShow: (model) => showNewer(s, model),
     onClear: (count) => clearOrphans(s.base, count, () => showNewer(s, null)),
     onEverything: () => showEverything(s),
+    listsEverything: () => !isIssues(s),
   });
   s.reviewFilter.set({ segment: reviewSegment(s.filter), level: s.filter.level ?? null, status: s.filter.status?.[0] ?? null, includeReference: s.includeHeld, order: s.order });
   s.reviewFilter.setCounts(s.counts, s.loadedModel);

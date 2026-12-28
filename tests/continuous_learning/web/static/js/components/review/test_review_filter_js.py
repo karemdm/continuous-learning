@@ -129,6 +129,25 @@ def test_show_everything_and_the_segment_pressed_again_show_every_image():
 
 
 @needs_node
+def test_show_everything_is_pressed_only_while_the_list_is_every_image():
+    pressed = dom_run(
+        MODULE,
+        SETUP
+        + """
+        let other = false;
+        const { filter } = make({ onEverything() {}, listsEverything: () => !other });
+        const button = filter.element.querySelector(".review-everything");
+        filter.set({ segment: null });
+        const everything = button.getAttribute("aria-pressed");
+        other = true;
+        filter.set({ segment: null });
+        return [everything, button.getAttribute("aria-pressed")];
+        """,
+    )
+    assert pressed == ["true", "false"]
+
+
+@needs_node
 def test_the_labeled_tab_of_an_image_type_does_not_speak_of_boxes():
     # classification and anomaly have no boxes, so the tooltip of Labeled has its own words
     shown = dom_run(
