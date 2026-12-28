@@ -86,6 +86,14 @@ def test_the_likely_boxes_of_the_scope_are_accepted_as_a_batch_and_the_uncertain
     assert len(pending.suggestions) == 2  # the Likely box is back
 
 
+def test_the_images_marked_wrong_in_the_sample_are_left_out_and_stay_pending(kit):
+    labels, pid, ids = kit
+    result = run_accept_likely(labels, pid, "detection", None, False, Context(), leave_out={ids[1]})
+    assert (result["accepted"], result["images"]) == (2, 2)
+    assert accepted(labels, pid, ids[1]) == []
+    assert len(labels.get(pid, ids[1], annotation_type="detection").suggestions) == 2  # still to review
+
+
 def test_the_explicit_opt_in_makes_the_boxes_examples(kit):
     labels, pid, ids = kit
     run_accept_likely(labels, pid, "detection", None, True, Context())

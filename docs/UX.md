@@ -1533,7 +1533,8 @@ Same tool in **review mode**: the suggestion shows as a dashed label with a "Sug
 - **Batch accept with caution**: "Accept the likely (301)" opens a dialog (with Close): "These 301 stay as
   reviewed but **do not become examples** (the model does not learn from its own guesses). [Accept as they are]
   [Also use as examples] [Close]". Before it, a sample is offered: "Check 12 random ones [Open sample]", a
-  recommendation, not an obligation. Recorded in provenance as `accepted_batch`. For boxes, while the version
+  recommendation, not an obligation; the images with a suggestion marked wrong in it are left out of the batch and
+  stay to review one by one, and the line under the sample says how many. Recorded in provenance as `accepted_batch`. For boxes, while the version
   cannot call any box Likely yet, the line under the buttons says why instead of "No Likely boxes to accept": too
   few images marked complete to check its boxes, or even its best boxes are wrong too often, and, when it can be
   told, at least about how many more images marked complete it needs ("then learn again").

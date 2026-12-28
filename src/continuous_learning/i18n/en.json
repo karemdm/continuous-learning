@@ -4016,6 +4016,7 @@
   "ui.boxbatch.bound.none": "Mark the boxes of the sample to see how many may still be wrong.",
   "ui.boxbatch.bound.right": "{n} of {n} right: up to about 1 in {k} may still be wrong.",
   "ui.boxbatch.bound.wrong": "{w} of {n} wrong: up to about 1 in {k} may still be wrong.",
+  "ui.boxbatch.left_out": "Left out, to review one by one: {count} {count:image|images} with a suggestion marked wrong.",
   "ui.boxbatch.example": "Also use as examples",
   "ui.boxbatch.example_hint": "Off by default: boxes accepted in a batch count as reviewed but do not teach the next model.",
   "ui.boxbatch.accept": "Accept as they are",

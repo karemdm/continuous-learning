@@ -225,8 +225,9 @@ def accept_likely(
     Args:
         project_id: the project.
         annotation_type: the annotation type (of boxes, of polygons and masks, or of a class of the image).
-        body: the scope (task and job) and ``use_as_example``, the explicit opt-in that the boxes also teach
-            (boxes only: masks, regions and classes of the image never teach this way).
+        body: the scope (task and job), ``use_as_example``, the explicit opt-in that the boxes also teach
+            (boxes only: masks, regions and classes of the image never teach this way), and ``leave_out``, the
+            images a person marked wrong in the sample: they stay pending review.
         labels: the label store.
         tasks: the task store.
         scheduler: the job queue.
@@ -246,12 +247,17 @@ def accept_likely(
     if annotation_type not in BOX_TYPES and body.use_as_example:
         raise InvalidRequest("use_as_example")
     only = None if body.task is None else tasks.image_ids(project_id, body.task, body.job)
-    run = partial(run_accept_likely, labels, project_id, annotation_type, only, body.use_as_example)
+    leave_out = frozenset(body.leave_out)
+    run = partial(
+        run_accept_likely, labels, project_id, annotation_type, only, body.use_as_example, leave_out=leave_out
+    )
     params: dict[str, Any] = {"type": annotation_type, "use_as_example": body.use_as_example}
     if body.task is not None:
         params["task"] = body.task
     if body.job is not None:
         params["job"] = body.job
+    if leave_out:
+        params["leave_out"] = len(leave_out)
     return job_out(scheduler.submit(job_kind(annotation_type), run, project_id, params, lane=LIGHT))
 
 

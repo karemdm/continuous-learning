@@ -5,8 +5,8 @@
  * The dialog counts the boxes and images, opens a seeded sample (a third of the batch, from 10 up to 30 boxes, class by
  * class, cropped from the image) that the person marks right or wrong, with the mouse or the keys (1 right, 2 wrong,
  * arrows to move), and says how rare the wrong ones may still be ("30 of 30 right: up to about 1 in 10 may still be
- * wrong", the `k` comes from the core). Then "Accept as they are" queues a light job (progress, Cancel); the boxes
- * become `accepted_batch`, which is not an example, unless the person ticks "Also use as examples". Images the job
+ * wrong", the `k` comes from the core). Then "Accept as they are" queues a light job (progress, Cancel), leaving out
+ * the images of what was marked wrong (they stay to review one by one); the boxes become `accepted_batch`, which is not an example, unless the person ticks "Also use as examples". Images the job
  * could not write are listed with the reason, with an Undo that takes the batch back. Nothing is ever called safe.
  *
  * The same dialog serves the segmentation type (`shaped`): the sample is of masks and regions, each crop shows the
@@ -143,7 +143,7 @@ function reasonLines(skipped) {
 function createState(options) {
   const { scope, likely, shaped, whole } = options;
   const own = whole ? "ui.boxbatch.class." : shaped ? "ui.maskbatch." : "ui.boxbatch.";  // the words that name the thing; the rest is shared
-  const s = { ...options, own, query: new URLSearchParams(scope ? scopeQuery(scope) : {}), marks: new Map(), cards: [], running: false, boundTimer: null, sampled: 0, result: null, undone: false, closing: new AbortController(), dialog: null };
+  const s = { ...options, own, query: new URLSearchParams(scope ? scopeQuery(scope) : {}), marks: new Map(), cards: [], drawn: [], running: false, boundTimer: null, sampled: 0, result: null, undone: false, closing: new AbortController(), dialog: null };
   s.sampleHost = el("div", { class: "batch-sample", hidden: true });
   s.verdict = el("p", { class: "batch-verdict", role: "status", "aria-live": "polite" });
   s.example = el("input", { type: "checkbox", id: "batch-example" });
@@ -181,10 +181,22 @@ async function paintVerdict(s) {
     if (s.marks.size !== checked) {
       return;  // another mark came in: its answer paints
     }
-    s.verdict.textContent = wrong === 0 ? t("ui.boxbatch.bound.right", { n: checked, k: out.k }) : t("ui.boxbatch.bound.wrong", { w: wrong, n: checked, k: out.k });
+    s.verdict.textContent = wrong === 0
+      ? t("ui.boxbatch.bound.right", { n: checked, k: out.k })
+      : `${t("ui.boxbatch.bound.wrong", { w: wrong, n: checked, k: out.k })} ${t("ui.boxbatch.left_out", { count: leftOut(s).length })}`;
   } catch (error) {
     s.verdict.textContent = errorText(error);
   }
+}
+
+/**
+ * Give the images of the sample marked wrong: the batch leaves them out, to be reviewed one by one.
+ * @param {Object} s - the state of the dialog (`marks` by position in the sample, `drawn` the sampled items).
+ * @returns {string[]} the image ids, each once.
+ */
+function leftOut(s) {
+  const ids = [...s.marks].filter(([, right]) => !right).map(([place]) => s.drawn[place].image_id);
+  return [...new Set(ids)];
 }
 
 /**
@@ -289,6 +301,7 @@ async function drawSample(s) {
     s.marks.clear();
     paintWeight(s);
     const drawn = s.shaped ? out.masks : out.boxes;
+    s.drawn = drawn;
     s.sampled = drawn.length;
     s.sampleHost.hidden = false;
     s.cards = drawn.map((item, place) => cardOf(s, item, place));
@@ -419,7 +432,7 @@ async function stopJob(s, shown, id) {
 }
 
 /**
- * Give the body of the request of the job: the example choice and the task and job worked on.
+ * Give the body of the request of the job: the example choice, the task and job worked on and the images left out.
  * @param {Object} s - the state of the dialog.
  * @returns {Object} the body.
  */
@@ -430,6 +443,10 @@ function requestOf(s) {
     if (s.scope.job) {
       request.job = s.scope.job;
     }
+  }
+  const skip = leftOut(s);
+  if (skip.length > 0) {
+    request.leave_out = skip;
   }
   return request;
 }

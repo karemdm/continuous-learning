@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
+from continuous_learning.labeling.boxes.batch import SAMPLE_MAX
 from continuous_learning.web.api.labels.labels_schemas import PNG_TEXT_MAX, check_png_total
 from continuous_learning.web.api.labels.mask_suggestions import (
     MaskSuggestionOut,
@@ -192,11 +193,17 @@ class BoxBoundOut(BaseModel):
 
 
 class AcceptLikelyIn(Strict):
-    """Body of ``POST .../suggestions/accept-likely``: the scope and the explicit opt-in to teach."""
+    """Body of ``POST .../suggestions/accept-likely``: the scope, the opt-in to teach, the images left out.
+
+    ``leave_out`` lists the images whose suggestion the person marked wrong in the sample.
+    """
 
     task: int | None = Field(default=None, ge=1)
     job: int | None = Field(default=None, ge=1)
     use_as_example: bool = False
+    leave_out: list[Annotated[str, Field(min_length=1, max_length=64)]] = Field(
+        default_factory=list, max_length=SAMPLE_MAX
+    )
 
 
 class WrittenIn(Strict):
