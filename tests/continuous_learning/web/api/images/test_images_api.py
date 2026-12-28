@@ -7,6 +7,7 @@ import os
 import numpy as np
 import pytest
 from PIL import Image
+from tests.continuous_learning.web.api.images.conftest import create, import_folder, write_mask
 from tests.continuous_learning.web.conftest import wait_for_job
 
 from continuous_learning.data.media import image_ingest as images_module
@@ -16,27 +17,9 @@ from continuous_learning.ml.versions.models import reserve_number, write_card
 from continuous_learning.ml.versions.versions import write_answers, write_order
 
 
-def create(client, name="Flowers"):
-    response = client.post("/api/projects", json={"name": name})
-    assert response.status_code == 201, response.text
-    return response.json()["id"]
-
-
 @pytest.fixture
 def pid(client):
     return create(client)
-
-
-@pytest.fixture
-def folder(tmp_path, make_image):
-    root = tmp_path / "photos"
-    for number in range(4):
-        make_image(root / f"{number}.jpg", seed=number, size=(120, 80))
-    return root
-
-
-def import_folder(client, pid, path, **headers):
-    return client.post(f"/api/projects/{pid}/images/import-folder", json={"path": str(path)}, headers=headers)
 
 
 def import_done(client, pid, path):
@@ -304,12 +287,6 @@ def test_openapi_lists_the_image_routes(client):
     paths = client.get("/api/openapi.json").json()["paths"]
     assert "/api/projects/{project_id}/images/import-folder" in paths
     assert "/api/images/{image_id}/thumb" in paths
-
-
-def write_mask(path, size=(120, 80)):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    Image.new("L", size, 0).save(path)
-    return path
 
 
 def test_import_folder_keeps_masks_by_default_and_reports_them(client, pid, folder):
