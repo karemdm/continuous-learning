@@ -1293,10 +1293,11 @@ and `params`, any other exception is logged and becomes `unknown` (no traceback 
 `created`, `started`, `finished`, `result`, `error_code`, `error_params`, `device` and `eta_seconds`
 (`queue.json` files without `device` read as before).
 
-`progress` is `{done, total, unit, phase}`: `unit` is what the numbers count (`items`, `bytes`, `labels`, `steps`)
-and `phase` names the step the job is in, or is `null` when it does not say; `done` and `total` count that step
-only, so they start again at 0 when the phase changes. `JobContext.progress(done, total, unit="items",
-phase=None)` takes it. The phase is the one a worker writes in its `progress` line (the runner forwards it) or
+`progress` is `{done, total, unit, phase, kept}`: `unit` is what the numbers count (`items`, `bytes`, `labels`,
+`steps`) and `phase` names the step the job is in, or is `null` when it does not say; `done` and `total` count
+that step only, so they start again at 0 when the phase changes. `kept` is the part of `done` an earlier attempt
+finished (a job that resumed after a restart, 5.1; 0 otherwise): the ETA leaves it out and Activity says how many
+were already done. `JobContext.progress(done, total, unit="items", phase=None, kept=0)` takes it. The phase is the one a worker writes in its `progress` line (the runner forwards it) or
 a step of the server itself, named in `core/phases.py`: `download` (the weights, always in `bytes`), `measure`,
 `write` and `suggest` (announced with a total of 0 while the size is unknown, so the row shows no percentage).
 The interface words each phase with `ui.activity.phase.<phase>` and shows only the kind of the job for a phase it
@@ -1338,8 +1339,9 @@ with that code.
   written whole on every change and for the progress of a running job, so that is the last write of every job
   that was still running.
 - **Work kept.** The run folder of a job that resumes is kept, so its worker finds the files it had written:
-  a prediction skips the images whose file is whole (section 6) and counts them as done in its progress. The
-  cancel file of the first attempt is removed before the worker starts again.
+  a prediction skips the images whose file or line is whole (section 6) and counts them as done in its progress,
+  with `kept` (Activity: "Resumed after the app was restarted: 24 of 72 were already done"). The cancel file of
+  the first attempt is removed before the worker starts again.
 - **Checkpoints.** A fine-tuning (`ml/workers/_checkpoint.py`, in `finetune.py`, `det_finetune.py`,
   `ins_finetune.py`, `ins_finetune_rfdetr.py` and `sem_finetune.py`) writes at the end of every epoch
   `out/checkpoint/last.pt` in its run folder, whole or not at all (a `.part` file renamed into place, only the
@@ -1416,7 +1418,7 @@ and `ml/core/protocol.py` validates each one on the server side:
 | `hello` | `protocol`, `pid`, `device` (required); `python`, `threads`, `family`, `family_version`, `worker_sha256` | first line (only an `error` or a `heartbeat` may come before it); a mismatch is `worker_protocol_mismatch` |
 | `log` | `message` | informative |
 | `warning` | `code`, `message`, `params` | does not stop the job (`bad_image`, `batch_reduced`); the card of a training keeps the ones meant for the person (4.2) |
-| `progress` | `phase`, `done`, `total` | at most 2 per second (the last one always goes) |
+| `progress` | `phase`, `done`, `total` (required); `unit`, `kept` (the part of `done` an earlier attempt finished) | at most 2 per second (the last one always goes) |
 | `heartbeat` | none | every `spec.heartbeat_interval` seconds (30 s), from a thread of the session, from the start of the worker until its final line |
 | `segment` | `path`, `ids_path`, `count` | an embedding segment written and committed |
 | `epoch` | `epoch`, `epochs`, `metrics{}` (`loss`, `val_macro_f1`, `val_accuracy`, `seconds`) | end of a training epoch; the server keeps the history in the run log of the training |
@@ -1454,9 +1456,13 @@ Before it writes a folder of `<image id>.npz` files, a worker calls `_common.kep
 the images it is asked for are kept and those images are not predicted again (they count as done in
 `progress` and in `predicted`); a `.part` file, a file that cannot be read and a file of an image no longer asked
 for are removed, so the server reads the folder as if it had been written in one go. The families by example
-(matching, memory, derived from boxes) and the fake ones skip this way. A fine-tuned family predicts after its
-training, from new weights, so it writes every file again; an anomaly or classification family writes its
-scores in one file at the end, and a detection family one file per output, so they start again.
+(matching, memory, derived from boxes) and the fake ones skip this way. A detection family by example
+(`det-matching-ntt`, `det-matching-owlv2`) and `fake-detect` do the same with the lines of `boxes.jsonl`
+(`_common.kept_lines`): each line is flushed once written, a line cut by the stop is dropped, and the lines are
+kept only when `boxes.jsonl.stamp` names the same operation, family, variant, parameters, networks and inputs,
+with the content of the dataset views (`_common.inputs_stamp`): new examples or another version start over. A
+fine-tuned family predicts after its training, from new weights, so it writes every file again; an anomaly or
+classification family writes its scores in one file at the end, so it starts again.
 
 A **warm worker** (an `embed` or SAM process in `serve` mode that stays alive up to 5 minutes idle) is deferred
 until `bench` shows that embedding 1 to 5 new images is frequent; it would be shut down before any other heavy job.

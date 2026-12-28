@@ -7,6 +7,10 @@ from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node, r
 from continuous_learning.core.errors import texts
 
 MODULE = ("shell", "activity.js")
+RESUMED = (
+    "ui.activity.resumed",
+    "ui.models.run.resumed",
+)  # the notes of a job that kept work after a restart
 
 
 def _url(name):
@@ -25,7 +29,7 @@ const words = {
   "ui.activity.kind.ml_embed": "Reading", "ui.activity.kind.import_images": "Import",
   "ui.activity.kind.import_images.ended": "Imported", "ui.activity.kind.ml_train.ended": "Trained",
   "ui.activity.phase.download": "Downloading the weights", "ui.activity.waiting": "Waiting",
-  "ui.activity.restarted": "Started again", "ui.activity.none": "Nothing", "ui.activity.none_here": "None here",
+  "ui.activity.restarted": "Started again", "ui.activity.resumed": "Resumed: {done} of {total} done", "ui.activity.none": "Nothing", "ui.activity.none_here": "None here",
   "ui.activity.state.done": "Done", "ui.activity.state.failed": "Failed", "ui.activity.state.cancelled": "Cancelled",
   "ui.activity.result.added": "{count} added", "ui.activity.result.duplicates.one": "{count} duplicate",
   "ui.activity.result.duplicates.other": "{count} duplicates",
@@ -179,12 +183,15 @@ def test_a_job_that_started_again_after_a_restart_says_so_until_it_ends():
         SETUP
         + """
         await start([job({ state: "running", resumed: 1 }), job({ id: "j2", state: "queued" })]);
+        const kept = { done: 30, total: 72, kept: 24, phase: null };
+        const resumed = mod.jobRow(job({ state: "running", resumed: 1, progress: kept })).textContent;
         const ended = ["done", "failed", "cancelled"].map((state) => mod.jobRow(job({ state, resumed: 1 })).textContent);
-        return [...rows().map((row) => row.text), ...ended];
+        return [...rows().map((row) => row.text), resumed, ...ended];
         """,
     )
     assert shown[0].endswith("Started again") and "Started again" not in shown[1]
-    assert not any("Started again" in text for text in shown[2:])  # the outcome is the state, not the restart
+    assert "Resumed: 24 of 72 done" in shown[2]  # it kept the images its earlier attempt had done
+    assert not any("Started again" in text for text in shown[3:])  # the outcome is the state, not the restart
 
 
 @needs_node
@@ -423,6 +430,7 @@ def test_every_state_and_filter_of_the_activity_has_a_text_in_both_languages():
     for language in ("en", "pt"):
         words = texts(language)
         assert words["ui.activity.restarted"] and words["ui.models.run.restarted"]
+        assert all("{done}" in words[key] and "{total}" in words[key] for key in RESUMED)
         assert "version" not in words["ui.models.run.restarted_ended"]
         assert "versão" not in words["ui.models.run.restarted_ended"]
         for name in ("all", "active", "done", "failed", "versions"):

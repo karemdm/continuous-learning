@@ -70,7 +70,7 @@ def test_a_job_has_the_shape_the_interface_polls(client, scheduler):
         "lane": "light",
         "project": "p0001",
         "state": "running",
-        "progress": {"done": 2, "total": 10, "unit": "items", "phase": None},
+        "progress": {"done": 2, "total": 10, "unit": "items", "phase": None, "kept": 0},
         "eta_seconds": None,
         "created": body["created"],
         "started": body["started"],
@@ -96,7 +96,7 @@ def test_the_progress_of_a_job_names_its_phase(client, scheduler):
 
     def phased(context):
         started.set()
-        context.progress(3, 4, "bytes", "download")
+        context.progress(3, 4, "bytes", "download", kept=1)
         assert gate.wait(WAIT)
         return {}
 
@@ -107,6 +107,7 @@ def test_the_progress_of_a_job_names_its_phase(client, scheduler):
         "total": 4,
         "unit": "bytes",
         "phase": "download",
+        "kept": 1,
     }
     assert client.get("/api/jobs").json()["jobs"][0]["progress"]["phase"] == "download"
     gate.set()

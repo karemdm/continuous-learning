@@ -468,7 +468,13 @@ class Scheduler:
             return self._view(entry)
 
     def report_progress(
-        self, entry: Entry, done: int, total: int, unit: str = "items", phase: str | None = None
+        self,
+        entry: Entry,
+        done: int,
+        total: int,
+        unit: str = "items",
+        phase: str | None = None,
+        kept: int = 0,
     ) -> None:
         """Record the progress of a running job; the file is written at most once per interval.
 
@@ -478,15 +484,17 @@ class Scheduler:
             total: units of work in all.
             unit: what the units count (``items``, ``bytes`` or ``labels``).
             phase: the step of the job, or None.
+            kept: units of ``done`` an earlier attempt finished (a job that resumed after a restart).
         """
         with self._cond:
             job = entry.job
             key: StepKey = (phase, unit, total)
-            record_step(entry, key, done, self._clock())
+            record_step(entry, key, done, self._clock(), kept)
             job.phase = phase
             job.done = done
             job.total = total
             job.unit = unit
+            job.kept = kept
             if self._clock() - self._saved_at >= PERSIST_INTERVAL:
                 self._save()
 
@@ -667,7 +675,13 @@ class Scheduler:
                 job.earlier_seconds += ran_seconds(job.started, utc_now())
                 job.state, job.started, entry.run, entry.cleanup = QUEUED, None, None, None
                 job.resumed += 1  # the Runs and Activity screens tell it started again
-                job.done, job.total, job.phase, job.eta_seconds = 0, 0, None, None  # it starts again
+                job.done, job.total, job.phase, job.eta_seconds = (
+                    0,
+                    0,
+                    None,
+                    None,
+                )  # told again by the next attempt
+                job.kept = 0
                 self._save()
                 return
             record_end(entry, result, code, params)

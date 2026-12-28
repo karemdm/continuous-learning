@@ -104,14 +104,19 @@ export function splitNote(split) {
 }
 
 /**
- * Say that the app was restarted while the job of a run ran and the job started again from the beginning (while it
+ * Say that the app was restarted while the job of a run ran and the job started again from the beginning, or, while
+ * it runs a step that kept what its earlier attempt did, that it resumed and how much was already done (while it
  * goes on, that it still makes one version; once it ended, only what happened).
- * @param {{resumed?: number}} run - the run of the API.
+ * @param {{resumed?: number, state: string, progress?: {done?: number, total?: number, kept?: number}}} run - the run
+ *   of the API.
  * @returns {Array<HTMLElement>} the line (none when the job never went back to the queue).
  */
 export function restartedNote(run) {
-  const key = ["running", "queued"].includes(run.state) ? "ui.models.run.restarted" : "ui.models.run.restarted_ended";  // a stopped run promises no version
-  return (run.resumed ?? 0) > 0 ? [el("p", { class: "muted run-restarted", text: t(key) })] : [];
+  const kept = run.progress?.kept ?? 0;
+  const goesOn = ["running", "queued"].includes(run.state);
+  const key = goesOn ? (kept > 0 ? "ui.models.run.resumed" : "ui.models.run.restarted") : "ui.models.run.restarted_ended";  // a stopped run promises no version
+  const text = t(key, { done: formatNumber(kept), total: formatNumber(run.progress?.total ?? 0) });
+  return (run.resumed ?? 0) > 0 ? [el("p", { class: "muted run-restarted", text })] : [];
 }
 
 /**

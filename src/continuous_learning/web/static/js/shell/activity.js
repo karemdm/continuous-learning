@@ -282,13 +282,18 @@ function rowDuration(job) {
 }
 
 /**
- * Say that the app was restarted while a job ran and the job started again, while it waits or runs: once it ended
- * the time it took already adds up its attempts, and the note would read as the outcome.
- * @param {{state: string, resumed?: number}} job - the job of the API.
+ * Say that the app was restarted while a job ran and the job started again, or, in a step that kept what its earlier
+ * attempt did, that it resumed and how much was already done; only while it waits or runs: once it ended the time it
+ * took already adds up its attempts, and the note would read as the outcome.
+ * @param {{state: string, resumed?: number, progress?: {total?: number, kept?: number}}} job - the job of the API.
  * @returns {string} the note, or "" for a job that never started again or that ended.
  */
 function restartedNote(job) {
-  return job.resumed > 0 && ACTIVE.includes(job.state) ? t("ui.activity.restarted") : "";
+  if (!(job.resumed > 0) || !ACTIVE.includes(job.state)) {
+    return "";
+  }
+  const kept = job.progress?.kept ?? 0;
+  return kept > 0 ? t("ui.activity.resumed", { done: formatNumber(kept), total: formatNumber(job.progress.total ?? 0) }) : t("ui.activity.restarted");
 }
 
 /**

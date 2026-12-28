@@ -146,7 +146,7 @@ class Session:
             self._out.write(line + "\n")
             self._out.flush()
 
-    def progress(self, phase: str, done: int, total: int, unit: str | None = None) -> None:
+    def progress(self, phase: str, done: int, total: int, unit: str | None = None, kept: int = 0) -> None:
         """Report progress; lines closer than ``PROGRESS_INTERVAL`` are dropped, except the last one.
 
         Args:
@@ -154,15 +154,17 @@ class Session:
             done: units done.
             total: units in all.
             unit: what the units count (``images``, ``batches``, ``steps``); None leaves it out (``items``).
+            kept: units of ``done`` an earlier attempt of the job finished (a job that resumed after a
+                restart); 0 leaves it out.
         """
         now = time.monotonic()
         if done < total and now - self._last_progress < PROGRESS_INTERVAL and self._last_progress:
             return
         self._last_progress = now
-        if unit is None:
-            self.send(PROGRESS, phase=phase, done=done, total=total)
-        else:
-            self.send(PROGRESS, phase=phase, done=done, total=total, unit=unit)
+        extra: dict[str, Any] = {} if unit is None else {"unit": unit}
+        if kept > 0:
+            extra["kept"] = kept
+        self.send(PROGRESS, phase=phase, done=done, total=total, **extra)
 
     def log(self, message: str) -> None:
         """Write an informative line.

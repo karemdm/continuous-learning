@@ -122,6 +122,29 @@ def test_a_second_prediction_reads_the_regions_from_the_cache(tmp_path):
     assert (tmp_path / "again" / worker.BOXES_FILE).read_text(encoding="utf-8") == first
 
 
+def test_a_learning_made_again_keeps_the_suggestions_of_its_earlier_attempt_for_the_same_examples(tmp_path):
+    targets = [picture(tmp_path / "t" / f"{n}.png", 70 + n, (20, 10, 44, 34)) for n in range(2)]
+    spec = spec_of(tmp_path, predict=targets, validation=[], cache=str(tmp_path / "cache"))
+    worker.Family(spec).fit(Session("j1", io.StringIO()))
+    boxes = tmp_path / "out" / worker.BOXES_FILE
+    whole = boxes.read_text(encoding="utf-8")
+    boxes.write_text(whole.splitlines()[0] + "\n", encoding="utf-8")  # the app stopped after one image
+    told = io.StringIO()
+    worker.Family(spec).fit(Session("j1", told))
+    sent = [json.loads(line) for line in told.getvalue().splitlines()]
+    kept = [line.get("kept") for line in sent if line.get("phase") == worker.PHASE_PREDICT]
+    assert (
+        kept
+        and set(kept) == {1}
+        and sorted(boxes.read_text(encoding="utf-8").splitlines()) == sorted(whole.splitlines())
+    )
+    spec_of(tmp_path / "other", predict=[])  # new examples: the earlier suggestions are not kept
+    spec["inputs"]["dataset"] = str(tmp_path / "other" / "dataset.jsonl")
+    told = io.StringIO()
+    worker.Family(spec).fit(Session("j1", told))
+    assert all("kept" not in json.loads(line) for line in told.getvalue().splitlines())
+
+
 def test_a_cancel_during_the_support_reports_nothing_trained(tmp_path):
     session = Session("j1", io.StringIO())
     session.request_cancel()

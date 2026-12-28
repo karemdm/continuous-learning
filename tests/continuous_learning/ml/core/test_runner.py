@@ -36,11 +36,13 @@ class Context:
     def __init__(self):
         self.updates = []
         self.phases = []
+        self.kept = []
         self.cancel = threading.Event()
 
-    def progress(self, done, total, unit="items", phase=None):
+    def progress(self, done, total, unit="items", phase=None, kept=0):
         self.updates.append((done, total))
         self.phases.append((phase, unit))
+        self.kept.append(kept)
 
     def cancelled(self):
         return self.cancel.is_set()
@@ -334,6 +336,13 @@ def make_run(lines, limits=FAST, on_message=None):
 HELLO = '{"v":1,"type":"hello","job":"j","ts":"t","protocol":1,"pid":1,"device":"cpu"}'
 LOG = '{"v":1,"type":"log","job":"j","ts":"t","message":"m"}'
 DONE = '{"v":1,"type":"done","job":"j","ts":"t","result":{"ok":true}}'
+
+
+def test_the_runner_passes_on_the_images_an_earlier_attempt_finished_and_ignores_a_wrong_count():
+    line = '{{"v":1,"type":"progress","job":"j","ts":"t","phase":"predict","done":5,"total":9{}}}'
+    run = make_run([HELLO, line.format(',"kept":4'), line.format(""), line.format(',"kept":true'), DONE])
+    run.follow()
+    assert run.context.kept == [4, 0, 0]
 
 
 def test_a_sleep_of_the_computer_is_neither_a_silence_nor_a_stall():

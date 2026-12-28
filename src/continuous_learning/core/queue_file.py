@@ -84,11 +84,11 @@ def _recover(job: Job, resume: Resume | None, finished: str) -> bool:
         job.state, job.finished = CANCELLED, finished
         return True
     if goes_back(job.state == QUEUED, job.crashes, resume):
-        if job.state == RUNNING:  # it starts again from the beginning: the old progress is not true any more
+        if job.state == RUNNING:  # its progress is told again by the next attempt
             job.resumed += 1
             job.crashes += 1
             job.earlier_seconds += ran_seconds(job.started, finished)
-            job.done, job.total, job.phase = 0, 0, None
+            job.done, job.total, job.phase, job.kept = 0, 0, None, 0
         job.state, job.started = QUEUED, None
     else:
         job.state, job.finished, job.error_code, job.error_params = FAILED, finished, INTERRUPTED, {}

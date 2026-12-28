@@ -208,19 +208,21 @@ def test_a_card_is_named_by_the_number_of_its_run_and_says_a_restart_by_the_stat
         MODULE,
         HARNESS
         + """
-        const note = async (state) => {
-          const element = await tab([run("j7", { seq: 4, state, resumed: 1 })]);
+        const note = async (state, progress) => {
+          const element = await tab([run("j7", { seq: 4, state, resumed: 1, progress })]);
           return [element.querySelector(".run-card").getAttribute("aria-label"),
             element.querySelector(".run-card .run-restarted").textContent];
         };
         const plain = await tab([run("j8", { seq: 5 })]);
-        return [await note("running"), await note("done"), plain.querySelectorAll(".run-restarted").length,
+        return [await note("running"), await note("done"), await note("running", { done: 5, total: 9, kept: 4 }),
+          plain.querySelectorAll(".run-restarted").length,
           plain.textContent.includes("j8")];
         """,
     )
     assert shown == [
         ["ui.models.runs.name", "ui.models.run.restarted"],
         ["ui.models.runs.name", "ui.models.run.restarted_ended"],
+        ["ui.models.runs.name", "ui.models.run.resumed"],  # its step kept what the earlier attempt did
         0,
         False,
     ]

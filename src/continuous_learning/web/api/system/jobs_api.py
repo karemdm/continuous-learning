@@ -25,13 +25,15 @@ class ProgressOut(BaseModel):
 
     ``unit`` is ``items``, ``bytes`` (a download, in bytes) or ``labels`` (the classes set after an import).
     ``phase`` names the step the job is in (``download``, ``predict``, ``measure``...) or is null when the
-    job does not say; ``done`` and ``total`` count that step only.
+    job does not say; ``done`` and ``total`` count that step only. ``kept`` is the part of ``done`` an earlier
+    attempt finished: a job that resumed after a restart did not do those again (0 otherwise).
     """
 
     done: int
     total: int
     unit: str = "items"
     phase: str | None = None
+    kept: int = 0
 
 
 class JobOut(BaseModel):
@@ -100,7 +102,7 @@ def job_out(job: Job, ahead: int = 0) -> JobOut:
         lane=job.lane,
         project=job.project,
         state=job.state,
-        progress=ProgressOut(done=job.done, total=job.total, unit=job.unit, phase=job.phase),
+        progress=ProgressOut(done=job.done, total=job.total, unit=job.unit, phase=job.phase, kept=job.kept),
         eta_seconds=job.eta_seconds,
         created=job.created,
         started=job.started,

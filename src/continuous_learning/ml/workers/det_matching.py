@@ -41,7 +41,9 @@ Each region gives one box, its best class with a score from 0 to 1 (``_matching.
 that is a part of a larger one of its class at the tuned threshold is left out (``_matching_nested``); the
 core applies the threshold and the suppression. Progress phases: ``masks`` (SAM), ``embeddings`` (DINOv2),
 ``matching``. An unreadable image gives a ``bad_image`` warning and no line; the cancel is checked between
-images. The same seed and inputs always give the same boxes.
+images. The same seed and inputs always give the same boxes, so a job that resumes after a restart keeps the
+lines it had written for the same examples and settings and predicts only the other images
+(``_common.kept_lines``).
 """
 
 import json
@@ -94,6 +96,7 @@ class Family(_sam_dino.SamDino):  # type: ignore[misc]  # a neighbour module, no
         self.classes = [str(name) for name in self.inputs.get("classes") or []]
         self.out_dir = Path(str(spec.get("out_dir") or "out"))
         self.cache = Path(str(self.inputs["cache"])) if self.inputs.get("cache") else None
+        self.stamp = _common.inputs_stamp(spec)  # the lines of an earlier attempt are kept only for it
         self.hits = 0
         self.doubtful = 0
 
@@ -492,6 +495,10 @@ class Family(_sam_dino.SamDino):  # type: ignore[misc]  # a neighbour module, no
     ) -> dict[str, Any]:
         """Predict images into one ``boxes.jsonl`` file, one line per image that could be read.
 
+        The lines an earlier attempt of the job wrote for the same references are kept
+        (``_common.kept_lines``) and their images are not predicted again; each line goes to the disk as soon
+        as it is written.
+
         Args:
             bank: the references.
             items: ``[{id, path}]``.
@@ -501,17 +508,22 @@ class Family(_sam_dino.SamDino):  # type: ignore[misc]  # a neighbour module, no
                 matched (the checking pass of a fit names both steps; the images to suggest for: ``predict``).
 
         Returns:
-            ``{predicted, skipped}``.
+            ``{predicted, skipped}``; ``predicted`` counts the lines an earlier attempt finished.
         """
-        self.out_dir.mkdir(parents=True, exist_ok=True)
+        path = self.out_dir / name
+        kept = _common.kept_lines(path, [str(item["id"]) for item in items], self.stamp)
         skipped: list[str] = []
         predicted = 0
-        with (self.out_dir / name).open("w", encoding="utf-8") as out:
+        with path.open("a", encoding="utf-8") as out:
             for number, item in enumerate(items):
                 if session.cancelled():
                     break
+                if str(item["id"]) in kept:
+                    predicted += 1
+                    session.progress(phases[1], number + 1, len(items), kept=len(kept))
+                    continue
                 found = self.regions(item, session)
-                session.progress(phases[0], number + 1, len(items))
+                session.progress(phases[0], number + 1, len(items), kept=len(kept))
                 if found is None:
                     skipped.append(str(item["id"]))
                     continue
@@ -531,8 +543,9 @@ class Family(_sam_dino.SamDino):  # type: ignore[misc]  # a neighbour module, no
                     and row not in parts
                 ]
                 out.write(json.dumps({"image_id": item["id"], "boxes": boxes}) + "\n")
+                out.flush()  # a stop keeps this image done
                 predicted += 1
-                session.progress(phases[1], number + 1, len(items))
+                session.progress(phases[1], number + 1, len(items), kept=len(kept))
         return {"predicted": predicted, "skipped": skipped}
 
     def self_check(self, session: Any) -> dict[str, Any]:
