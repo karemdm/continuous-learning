@@ -361,10 +361,12 @@ def test_progress_is_written_at_most_once_per_interval(workspace):
         assert started.wait(WAIT)
         context = scheduler_module.JobContext(scheduler, scheduler._entries[job.id])
         context.progress(5, 10)  # same instant as the write of "running": not written
-        assert queue_file(workspace)["jobs"][0]["progress"] == {"done": 0, "total": 0, "phase": None}
+        stored = queue_file(workspace)["jobs"][0]["progress"]
+        assert stored == {"done": 0, "total": 0, "phase": None, "kept": 0}
         clock.now += scheduler_module.PERSIST_INTERVAL + 0.1
         context.progress(7, 10)
-        assert queue_file(workspace)["jobs"][0]["progress"] == {"done": 7, "total": 10, "phase": None}
+        stored = queue_file(workspace)["jobs"][0]["progress"]
+        assert stored == {"done": 7, "total": 10, "phase": None, "kept": 0}
         assert scheduler.get(job.id).done == 7  # readers always see the latest
     finally:
         gate.set()
@@ -579,7 +581,7 @@ def test_a_job_keeps_the_phase_it_reports_and_writes_it_to_queue_json(workspace)
     finally:
         gate.set()
         scheduler.shutdown()
-    assert queue_file(workspace)["jobs"][0]["progress"] == {"done": 1, "total": 4, "phase": None}
+    assert queue_file(workspace)["jobs"][0]["progress"] == {"done": 1, "total": 4, "phase": None, "kept": 0}
 
 
 def test_a_job_that_ends_in_steps_of_unknown_size_keeps_the_progress_of_its_last_sized_step(workspace):

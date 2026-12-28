@@ -66,6 +66,32 @@ def test_valid_box_refuses_a_box_out_of_the_image():
     assert not valid_box({"bbox": [0.1, 0.1, 0.2, 0.1], "class": "a", "score": 2})
 
 
+def test_a_prediction_made_again_keeps_the_lines_of_an_earlier_attempt_of_the_same_version(tmp_path):
+    images = []
+    for name in ("a", "b", "c"):
+        path = tmp_path / f"{name}.jpg"
+        path.write_bytes(name.encode())
+        images.append({"id": name, "path": str(path)})
+    weights = tmp_path / "fake.json"
+    weights.write_text(json.dumps({"classes": mean_boxes([], ["x"])}), encoding="utf-8")
+    spec = {"op": "predict", "family": "fake-detect", "out_dir": str(tmp_path / "out")}
+    spec["inputs"] = {"weights": str(weights), "classes": ["x"], "predict": images[:2]}
+    Family(spec).predict(Session("j1", io.StringIO()))  # the first attempt, stopped after two images
+    (tmp_path / "out" / BOXES_FILE).write_text(
+        (tmp_path / "out" / BOXES_FILE).read_text(encoding="utf-8").splitlines()[0] + "\n", encoding="utf-8"
+    )
+    told = io.StringIO()
+    result = Family({**spec, "inputs": {**spec["inputs"], "predict": images}}).predict(Session("j1", told))
+    progress = [json.loads(line) for line in told.getvalue().splitlines()]
+    assert result["predicted"] == 3 and progress and all(line["kept"] == 1 for line in progress)
+    assert sorted(line["image_id"] for line in read_lines(tmp_path / "out" / BOXES_FILE)) == ["a", "b", "c"]
+    spec["inputs"]["weights"] = str(tmp_path / "m2.json")  # another version: nothing of the first one is kept
+    weights.replace(spec["inputs"]["weights"])
+    told = io.StringIO()
+    Family({**spec, "inputs": {**spec["inputs"], "predict": images}}).predict(Session("j1", told))
+    assert all("kept" not in json.loads(line) for line in told.getvalue().splitlines())
+
+
 def test_self_check_stops_when_cancelled():
     live = Session("j1", io.StringIO())
     live.request_cancel()

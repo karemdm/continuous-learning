@@ -6,13 +6,17 @@ imports ``_protocol``, because workers run as scripts in the ML Python.
 **One file per image.** A worker that writes ``<image id>.npz`` per image writes it whole or not at all
 (``save_npz``: a ``.part`` file renamed into place), and before a folder it calls ``kept_outputs``: a job
 that resumes after a restart finds the files of the images an earlier attempt finished and does not predict
-them again (it still counts them in its progress), so a file cut by a crash is never taken as done.
+them again (it still counts them in its progress), so a file cut by a crash is never taken as done. A
+worker that writes one ``boxes.jsonl`` line per image calls ``kept_lines`` the same way; the file next to it
+names the examples, version and settings the lines came from (``inputs_stamp``), so lines of other ones are
+never kept.
 
 **Warm start.** A fine-tuning starts from an earlier version (``warm_start_weights``) only when its
 ``weights/model.json`` reads and names the classes of the job; otherwise it warns and starts from the
 pretrained weights.
 """
 
+import hashlib
 import json
 import os
 import zipfile
@@ -23,6 +27,9 @@ from typing import Any
 import numpy as np
 
 PART = ".part"  # the suffix of a file being written; it gets its name when it is whole
+STAMP = ".stamp"  # the suffix of the file that names what a file of lines was written for (``kept_lines``)
+STAMPED = ("op", "family", "family_version", "variant", "seed", "params", "component")  # in ``inputs_stamp``
+UNSTAMPED = ("predict", "validation")  # the images asked for: each line is of one image
 
 # The files and phases of the anomaly workers (``ano-*``): the server reads the same names in
 # ``ml/anomaly/scores.py`` (a worker cannot import it, so ``tests/.../test__common.py`` keeps them equal).
@@ -139,6 +146,65 @@ def kept_outputs(folder: Path, ids: Iterable[str]) -> set[str]:
 
 
 EPOCHS_EXTENDED = "epochs_extended"  # the warning of a training lengthened to its minimum of optimizer steps
+
+
+def inputs_stamp(spec: dict[str, Any]) -> str:
+    """Name what the outputs of an operation depend on, so a job that resumes keeps only outputs still true.
+
+    The operation, the family, its variant, parameters and seed, the networks and the inputs count, with the
+    content of the dataset views the inputs point to (the examples); the lists of images to predict do not,
+    because each output is of one image and an image no longer asked for loses its output anyway.
+
+    Args:
+        spec: the content of ``spec.json``.
+
+    Returns:
+        A SHA-256 in hex; the same examples, version and settings give the same one.
+    """
+    inputs = {key: value for key, value in (spec.get("inputs") or {}).items() if key not in UNSTAMPED}
+    named = {key: spec.get(key) for key in STAMPED} | {"inputs": inputs}
+    digest = hashlib.sha256(json.dumps(named, sort_keys=True, default=str).encode("utf-8"))
+    for name in ("dataset", "validation_dataset"):
+        path = inputs.get(name)
+        if isinstance(path, str) and os.path.isfile(path):
+            digest.update(Path(path).read_bytes())
+    return digest.hexdigest()
+
+
+def kept_lines(path: Path, ids: Iterable[str], stamp: str) -> set[str]:
+    """Prepare a JSON lines file of one line per image and give the images an earlier attempt finished.
+
+    The whole lines of the images asked for are kept when the file was written for the same ``stamp``
+    (``inputs_stamp``); a line cut by a stop, a second line of an image, a line of an image no longer asked
+    for, and every line written for other examples, another version or other settings are removed. The file
+    is then opened for appending (``open(path, "a")``): its lines and the new ones make the whole answer.
+
+    Args:
+        path: the file (``boxes.jsonl``).
+        ids: the images the worker is asked to predict into it.
+        stamp: what the lines depend on now.
+
+    Returns:
+        The ids whose line is kept: the worker counts them as done and does not predict them again.
+    """
+    marker = path.with_name(path.name + STAMP)
+    same = marker.is_file() and marker.read_text(encoding="utf-8") == stamp
+    text = path.read_text(encoding="utf-8") if same and path.is_file() else ""
+    wanted = set(ids)
+    kept: dict[str, str] = {}
+    for row in text.split("\n")[:-1]:  # the part after the last newline was cut
+        try:
+            image_id = str(json.loads(row)["image_id"])
+        except (ValueError, TypeError, KeyError):
+            continue
+        if image_id in wanted:
+            kept.setdefault(image_id, row)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_name(path.name + PART)
+    temp.write_text("".join(row + "\n" for row in kept.values()), encoding="utf-8")
+    os.replace(temp, path)
+    marker.write_text(stamp, encoding="utf-8")
+    return set(kept)
 
 
 def tell_extended(session: Any, asked: int, epochs: int, min_steps: int) -> None:

@@ -80,7 +80,13 @@ class JobHost(Protocol):
     """Where a running job reports: the scheduler that runs it."""
 
     def report_progress(
-        self, entry: Entry, done: int, total: int, unit: str = "items", phase: str | None = None
+        self,
+        entry: Entry,
+        done: int,
+        total: int,
+        unit: str = "items",
+        phase: str | None = None,
+        kept: int = 0,
     ) -> None:
         """Record the progress of a running job."""
 
@@ -104,7 +110,9 @@ class JobContext:
         """
         return self._entry.job.id
 
-    def progress(self, done: int, total: int, unit: str = "items", phase: str | None = None) -> None:
+    def progress(
+        self, done: int, total: int, unit: str = "items", phase: str | None = None, kept: int = 0
+    ) -> None:
         """Report the work done so far.
 
         Args:
@@ -113,8 +121,10 @@ class JobContext:
             unit: what the units count (``items``, ``bytes`` or ``labels``); the interface words the progress
                 with it.
             phase: the step of the job (``download``, ``predict``...), or None when it has no named steps.
+            kept: units of ``done`` an earlier attempt of the job finished (it resumed after a restart and did
+                not do them again); 0 when it did all of them.
         """
-        self._scheduler.report_progress(self._entry, done, total, unit, phase)
+        self._scheduler.report_progress(self._entry, done, total, unit, phase, kept)
 
     def cancelled(self) -> bool:
         """Tell whether the job was asked to stop. Once it says True the job ends as ``cancelled``.
@@ -137,7 +147,7 @@ class JobContext:
 Run = Callable[[JobContext], JsonObject]
 
 
-def record_step(entry: Entry, key: StepKey, done: int, now: float) -> None:
+def record_step(entry: Entry, key: StepKey, done: int, now: float, kept: int = 0) -> None:
     """Remember the step a progress report belongs to.
 
     Args:
@@ -145,10 +155,11 @@ def record_step(entry: Entry, key: StepKey, done: int, now: float) -> None:
         key: the phase, unit and total of the report.
         done: the units done.
         now: the clock value of the report.
+        kept: units of ``done`` an earlier attempt finished: they took no time in this one.
     """
     step = entry.steps.get(key)
     if step is None and not entry.steps:  # the first step counts from the start of the job
-        entry.steps[key] = Step(entry.started_at, 0, done)
+        entry.steps[key] = Step(entry.started_at, min(kept, done), done)
     elif step is None or done < step.last_done:  # a new step, or the same one started again
         entry.steps[key] = Step(now, done, done)
     else:

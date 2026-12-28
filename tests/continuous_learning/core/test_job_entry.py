@@ -34,8 +34,8 @@ class Reporter:
         self.reports = []
         self.cancel = False
 
-    def report_progress(self, entry, done, total, unit="items", phase=None):
-        self.reports.append((entry.job.id, done, total, unit, phase))
+    def report_progress(self, entry, done, total, unit="items", phase=None, kept=0):
+        self.reports.append((entry.job.id, done, total, unit, phase, kept))
 
     def poll_cancel(self, entry):
         return self.cancel
@@ -44,8 +44,8 @@ class Reporter:
 def test_the_context_passes_progress_and_cancel_to_the_scheduler():
     reporter, entry = Reporter(), running()
     context = JobContext(reporter, entry)
-    context.progress(3, 10, "bytes", "download")
-    assert context.job_id == "j0001" and reporter.reports == [("j0001", 3, 10, "bytes", "download")]
+    context.progress(3, 10, "bytes", "download", kept=2)
+    assert context.job_id == "j0001" and reporter.reports == [("j0001", 3, 10, "bytes", "download", 2)]
     assert not context.cancelled()
     reporter.cancel = True
     assert context.cancelled()
@@ -69,6 +69,13 @@ def test_no_eta_before_5_seconds_and_5_percent_or_for_a_job_that_does_not_run():
     assert eta_seconds(entry, 1010.0) == 10
     entry.job.state = "queued"
     assert eta_seconds(entry, 1010.0) is None
+
+
+def test_the_eta_of_a_job_that_resumed_leaves_out_the_images_its_earlier_attempt_finished():
+    entry = running()
+    record_step(entry, ("predict", "items", 100), 60, 1010.0, kept=50)
+    entry.job.phase, entry.job.done, entry.job.total = "predict", 60, 100
+    assert eta_seconds(entry, 1010.0) == 40  # 10 images in 10 s: not 60 in 10 s
 
 
 def test_the_eta_counts_from_the_start_of_the_current_phase():

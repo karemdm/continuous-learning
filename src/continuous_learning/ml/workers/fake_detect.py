@@ -15,7 +15,8 @@ exercised without PyTorch. It learns nothing about the pixels:
   so the best boxes of a dataset whose boxes sit near the mean are also the right ones and the calibration
   can find Likely boxes (the batch dialog of the screens needs them).
 - An image that cannot be read (missing or empty file) gives a ``bad_image`` warning and no line; the job goes
-  on. The cancel request is checked between images.
+  on. The cancel request is checked between images; a job that resumes after a restart keeps the lines it had
+  written for the same examples and settings (``_common.kept_lines``).
 """
 
 import hashlib
@@ -130,6 +131,7 @@ class Family:
         self.inputs: dict[str, Any] = spec.get("inputs") or {}
         self.classes = [str(name) for name in self.inputs.get("classes") or []]
         self.out_dir = Path(str(spec.get("out_dir") or "out"))
+        self.stamp = _common.inputs_stamp(spec)  # the lines of an earlier attempt are kept only for it
 
     def fit(self, session: Any) -> dict[str, Any]:
         """Keep the mean box of each class, then predict the validation and the images to suggest for.
@@ -215,15 +217,21 @@ class Family:
             session: the protocol session.
 
         Returns:
-            ``{predicted, skipped}``: how many images got a line, and the ids of the unreadable ones.
+            ``{predicted, skipped}``: how many images got a line (those an earlier attempt finished included,
+            ``_common.kept_lines``), and the ids of the unreadable ones.
         """
-        self.out_dir.mkdir(parents=True, exist_ok=True)
+        path = self.out_dir / name
+        kept = _common.kept_lines(path, [str(item["id"]) for item in items], self.stamp)
         skipped: list[str] = []
         predicted = 0
-        with (self.out_dir / name).open("w", encoding="utf-8") as out:
+        with path.open("a", encoding="utf-8") as out:
             for number, item in enumerate(items):
                 if session.cancelled():
                     break
+                if str(item["id"]) in kept:
+                    predicted += 1
+                    session.progress("predict", number + 1, len(items), kept=len(kept))
+                    continue
                 try:
                     data = Path(str(item["path"])).read_bytes()
                 except OSError:
@@ -234,8 +242,9 @@ class Family:
                     continue
                 boxes = image_boxes(data, model, self.seed, self.per_class, self.by_fit)
                 out.write(json.dumps({"image_id": item["id"], "boxes": boxes}) + "\n")
+                out.flush()  # a stop keeps this image done
                 predicted += 1
-                session.progress("predict", number + 1, len(items))
+                session.progress("predict", number + 1, len(items), kept=len(kept))
                 if self.delay:
                     time.sleep(self.delay)
         return {"predicted": predicted, "skipped": skipped}

@@ -6,7 +6,10 @@ from continuous_learning.ml.versions.card_warnings import KEPT
 from continuous_learning.ml.workers import _common
 from continuous_learning.ml.workers._common import (
     PART,
+    STAMP,
     counts_in_levels,
+    inputs_stamp,
+    kept_lines,
     kept_outputs,
     normalise,
     read_lines,
@@ -60,6 +63,36 @@ def test_only_whole_files_of_the_images_asked_for_are_kept(tmp_path):
     assert kept_outputs(folder, ["i1", "i2", "i3", "i4"]) == {"i1", "i2"}
     assert sorted(item.name for item in folder.iterdir()) == ["i1.npz", "i2.npz"]
     assert kept_outputs(tmp_path / "new", ["i1"]) == set() and (tmp_path / "new").is_dir()
+
+
+def test_only_whole_lines_of_the_images_asked_for_and_of_the_same_inputs_are_kept(tmp_path):
+    path = tmp_path / "out" / "boxes.jsonl"
+    path.parent.mkdir()
+    rows = [{"image_id": name, "boxes": []} for name in ("i1", "i2", "i1", "gone")]
+    cut = '{"image_id": "i3", "bo'  # the line of i3 was cut by the stop
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows) + cut, encoding="utf-8")
+    path.with_name(path.name + STAMP).write_text("same", encoding="utf-8")
+    assert kept_lines(path, ["i1", "i2", "i3"], "same") == {"i1", "i2"}
+    assert [line["image_id"] for line in read_lines(path)] == ["i1", "i2"]
+    with path.open("a", encoding="utf-8") as out:  # the worker appends the images it predicts
+        out.write(json.dumps({"image_id": "i3", "boxes": []}) + "\n")
+    assert kept_lines(path, ["i1", "i2", "i3"], "same") == {"i1", "i2", "i3"}
+    assert kept_lines(path, ["i1", "i2", "i3"], "other examples") == set() and path.read_text() == ""
+    assert path.with_name(path.name + STAMP).read_text(encoding="utf-8") == "other examples"
+    assert kept_lines(tmp_path / "new" / "boxes.jsonl", ["i1"], "x") == set()
+
+
+def test_the_stamp_follows_the_examples_and_settings_but_not_the_images_to_predict(tmp_path):
+    view = tmp_path / "dataset.jsonl"
+    view.write_text('{"image_id": "a"}\n', encoding="utf-8")
+    inputs = {"dataset": str(view), "predict": [1]}
+    spec = {"op": "fit", "family": "f", "params": {"seed": 0}, "inputs": inputs}
+    first = inputs_stamp(spec)
+    other = {**spec, "job": "j9", "threads": 3, "inputs": {**inputs, "predict": []}}
+    assert inputs_stamp(other) == first
+    assert inputs_stamp({**spec, "params": {"seed": 1}}) != first
+    view.write_text('{"image_id": "b"}\n', encoding="utf-8")  # the examples changed while the app was closed
+    assert inputs_stamp(spec) != first
 
 
 def test_normalise_keeps_a_zero_row_and_takes_the_epsilon_of_the_caller():

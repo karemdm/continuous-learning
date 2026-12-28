@@ -1,0 +1,1 @@
+- A learn job that was suggesting labels when the app was restarted now resumes from the images it had already done, for the detection by-example families. Activity and the run say how many were kept.

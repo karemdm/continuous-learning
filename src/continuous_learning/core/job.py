@@ -34,6 +34,8 @@ class Job:
         total: units of work in all (0 while unknown).
         unit: what the units count: ``items`` (images, files, rows), ``bytes`` (a download) or ``labels`` (the
             classes set after an import). Not stored: a job read again after a restart counts items.
+        kept: units of ``done`` an earlier attempt finished (a job that resumed after a restart and did not do
+            them again, ``core/restart.py``); 0 when this attempt did all of them.
         phase: the step the job is in (the phase a worker names, or a step of the server: ``download``,
             ``measure``, ``write``, ``suggest``), or None when it does not say; the interface words it.
         started: UTC time it began to run, or None.
@@ -63,6 +65,7 @@ class Job:
     done: int = 0
     total: int = 0
     unit: str = "items"
+    kept: int = 0
     phase: str | None = None
     started: str | None = None
     finished: str | None = None
@@ -90,7 +93,7 @@ class Job:
             "state": self.state,
             "created": self.created,
             "params": self.params,
-            "progress": {"done": self.done, "total": self.total, "phase": self.phase},
+            "progress": {"done": self.done, "total": self.total, "phase": self.phase, "kept": self.kept},
             "started": self.started,
             "finished": self.finished,
             "result": self.result,
@@ -133,6 +136,7 @@ class Job:
             params=dict(data.get("params") or {}),
             done=int(progress.get("done", 0)),
             total=int(progress.get("total", 0)),
+            kept=int(progress.get("kept", 0)),
             phase=None if phase is None else str(phase),
             started=data.get("started"),
             finished=data.get("finished"),

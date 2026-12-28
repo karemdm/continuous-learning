@@ -62,10 +62,13 @@ def test_waiting_and_running_jobs_end_interrupted_and_the_history_stays(path):
 
 def test_a_running_job_that_can_be_made_again_goes_back_to_the_queue_from_the_start(path):
     resume = {"name": "demo", "args": {}}
-    write_json(path, {"format_version": 1, "jobs": [stored_job(1, "running", resume=resume)]})
+    progress = {"done": 5, "total": 9, "kept": 2}  # the next attempt tells what it keeps
+    write_json(
+        path, {"format_version": 1, "jobs": [stored_job(1, "running", resume=resume, progress=progress)]}
+    )
     entries, changed = read_queue(path)
     job = entries["j0001"].job
-    assert changed and (job.state, job.resumed, job.done, job.total) == ("queued", 1, 0, 0)
+    assert changed and (job.state, job.resumed, job.done, job.total, job.kept) == ("queued", 1, 0, 0, 0)
     assert entries["j0001"].resume == Resume("demo", {})
 
 
