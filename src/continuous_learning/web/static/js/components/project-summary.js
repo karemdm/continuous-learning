@@ -28,7 +28,7 @@ import { drawLabels, labelsRow } from "./labels-card.js";
 import { markRows } from "./mark-links.js";
 import { measureStatus } from "../shell/measure.js";
 import { primaryOf } from "./run-cells.js";
-import { labelJob, progressBar } from "./task-list.js";
+import { imagesCell, labelJob, progressBar } from "./task-list.js";
 import { changeTypeDialog } from "./change-type-dialog.js";
 import { addType, drawTypes, saveMultiLabel, tableHead } from "./project-types.js";
 import { sectionHref } from "../shell/current-project.js";
@@ -277,7 +277,7 @@ function taskRow(task, projectId) {
     "tr",
     {},
     el("th", { scope: "row", class: "cell-name", text: task.name }),
-    el("td", { class: "num", text: formatNumber(task.images) }),
+    imagesCell(task.images),
     el("td", { class: "num", text: formatNumber(task.jobs) }),
     el(
       "td",
