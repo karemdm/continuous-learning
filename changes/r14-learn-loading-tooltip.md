@@ -1,0 +1,1 @@
+- The Learn button of Label shows no help while it says Loading.
