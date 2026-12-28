@@ -1,0 +1,1 @@
+- Internal: the Data page reads the jobs of a task once while it opens; the scope bar and the Tasks panel share that read.

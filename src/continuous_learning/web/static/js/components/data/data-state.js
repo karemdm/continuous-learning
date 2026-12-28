@@ -242,6 +242,7 @@ export function createState({ root, project, signal }) {
     tasks: [],
     tasksStale: false,  // images were removed and the tasks are being read again (their labeled counts are old)
     tasksKnown: false,  // the tasks have been fetched (before that the header would say "0 tasks")
+    openingJobs: new Map(),  // task id -> the read of its jobs, shared while the page opens (see readJobsOnce)
     session: null,
     info: { total: 0, loaded: 0, selected: 0, hasMore: false, loading: true, failed: false },
     shownReport: null,

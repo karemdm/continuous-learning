@@ -7,7 +7,7 @@
 import { writeSetting } from "../../shell/store.js";
 import { KEPT_SELECTION, routeWithIds } from "../ids-chip.js";
 import { readRegions } from "../curation/map-api.js";
-import { WHOLE } from "../scope-bar.js";
+import { WHOLE, readTaskJobs } from "../scope-bar.js";
 import { paint } from "./data-paint.js";
 import { readReview } from "./data-review.js";
 import { SHOW_REFERENCE_KEY, gridScope, routeWithSearch, tabKey } from "./data-state.js";
@@ -115,6 +115,25 @@ export function showScope(s, next, reveal, setSelects = true) {
 }
 
 /**
+ * Read the jobs of a task for the scope bar or the Tasks panel. Until the first tasks are known (the page is opening),
+ * a read is shared: the second of the two to ask for a task takes the answer of the first, so the jobs of a task are
+ * read once per load. Later reads are always new (the images or jobs of a task may have changed).
+ * @param {Object} s - the state of the page (`openingJobs`).
+ * @param {number} task - the task.
+ * @returns {Promise<Object>} the answer of the jobs route.
+ */
+export function readJobsOnce(s, task) {
+  const shared = s.openingJobs?.get(task);
+  if (shared) {
+    s.openingJobs.delete(task);
+    return shared;
+  }
+  const read = readTaskJobs(s.project.id, s.project.type, task);
+  s.openingJobs?.set(task, read);
+  return read;
+}
+
+/**
  * Take the tasks the Tasks panel read: the header counts them, and a task that is gone (deleted) leaves the scope.
  * @param {Object} s - the state of the page.
  * @param {Object[]} next - the tasks.
@@ -126,5 +145,6 @@ export function onTasks(s, next) {
   if (s.scopeBar.setTasks(next)) {
     showScope(s, WHOLE, false);  // the task of the grid is gone (deleted)
   }
+  s.openingJobs = null;  // the scope bar took the read of the Tasks panel (above): later reads are new
   paint(s);
 }

@@ -80,8 +80,19 @@ function paintBar(bar) {
 }
 
 /**
+ * Read the jobs of a task.
+ * @param {string} projectId - the project.
+ * @param {string} type - the annotation type (the route takes it for the progress of each job).
+ * @param {number} task - the task.
+ * @returns {Promise<Object>} the answer of the jobs route (`jobs`).
+ */
+export function readTaskJobs(projectId, type, task) {
+  return api(`/api/projects/${projectId}/tasks/${task}/jobs?type=${encodeURIComponent(type)}`, { quiet: true });
+}
+
+/**
  * Read the jobs of the task in the scope (none for the whole project).
- * @param {Object} bar - the state of the bar (see `paintBar`), with `projectId`, `type` and `serial` too.
+ * @param {Object} bar - the state of the bar (see `paintBar`), with `readJobs` and `serial` too.
  * @returns {Promise<void>} resolves when the job select has them.
  */
 async function loadJobs(bar) {
@@ -92,7 +103,7 @@ async function loadJobs(bar) {
   bar.readAt = task === null ? null : { task, stamp: stampOf(bar, task) };
   if (task !== null) {
     try {
-      const answer = await api(`/api/projects/${bar.projectId}/tasks/${task}/jobs?type=${encodeURIComponent(bar.type)}`, { quiet: true });
+      const answer = await bar.readJobs(task);
       if (mine === bar.serial) {
         bar.jobs = answer.jobs;
       }
@@ -121,15 +132,18 @@ function ignore() {}
  * @param {string} options.type - the annotation type (the jobs' progress is not used here, but the route takes it).
  * @param {Function} options.onChange - called with the new scope when the person changes a select.
  * @param {Function} [options.onJobs] - called once the job select has the jobs of the task read again.
+ * @param {Function} [options.readJobs] - reads the jobs of a task (default `readTaskJobs`), for a page that shares
+ *   the reads with its Tasks panel.
  * @returns {Object} the bar: `element`, `setTasks(tasks)`, `set(scope)` (no `onChange`), `scope()` and `refresh()`.
  */
-export function createScopeBar({ projectId, type, onChange, onJobs = ignore }) {
+export function createScopeBar({ projectId, type, onChange, onJobs = ignore, readJobs = null }) {
   const taskSelect = el("select", { class: "input select", id: "scope-task" });
   const jobSelect = el("select", { class: "input select", id: "scope-job" });
   const taskField = el("div", { class: "field scope-field" }, el("label", { class: "field-label", for: "scope-task" }), taskSelect);
   const jobField = el("div", { class: "field scope-field", hidden: true }, el("label", { class: "field-label", for: "scope-job" }), jobSelect);
   const element = el("div", { class: "scope-bar", role: "group" }, taskField, jobField);
-  const bar = { projectId, type, element, taskField, jobField, taskSelect, jobSelect, tasks: [], jobs: [], current: WHOLE, serial: 0, readAt: null, onJobs };
+  const bar = { element, taskField, jobField, taskSelect, jobSelect, tasks: [], jobs: [], current: WHOLE, serial: 0, readAt: null, onJobs };
+  bar.readJobs = readJobs ?? ((task) => readTaskJobs(projectId, type, task));
 
   taskSelect.addEventListener("change", () => {
     bar.current = { task: taskSelect.value === "" ? null : Number(taskSelect.value), job: null };
