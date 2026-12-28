@@ -92,8 +92,7 @@ def test_curation_open_in_label_comes_back_to_the_gallery_and_the_image(page, se
     project = api_project(server, "E2E curation", {"classification": ["cat"]}, make_images(tmp_path, 4))
     go(page, server, f"/p/{project}/data?tab=curation")
     page.get_by_role("button", name=re.compile("Blurry")).first.click()
-    # plain pictures have no detail, so every one is blurry
-    page.get_by_role("button", name="Check the images").click()
+    # plain pictures have no detail, so every one is blurry; the check runs by itself on the new images
     page.get_by_role("button", name="Select the 4 images").click()
     page.get_by_role("button", name="View images").click()
     page.locator("dialog.cur-gallery li.thumb").nth(2).click()

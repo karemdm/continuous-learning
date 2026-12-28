@@ -1,0 +1,1 @@
+- Internal: the browser tests follow the Select all button that becomes Clear and the Curation check that runs by itself.

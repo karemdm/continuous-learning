@@ -34,7 +34,9 @@ def test_select_all_and_clear_selection_in_the_data_grid(page, server, tmp_path)
     page.get_by_role("button", name="Select all shown").click()
     page.locator("li.thumb[aria-selected=true]").nth(4).wait_for()
     assert page.locator("li.thumb[aria-selected=true]").count() == 5
-    page.locator("#selection-clear").click()
+    # every shown image is selected: the select-all button turns into Clear in place, the bar's Clear hides
+    assert page.locator("#selection-clear").is_hidden()
+    page.get_by_role("button", name="Clear selection").click()
     page.wait_for_function("document.querySelectorAll('li.thumb[aria-selected=true]').length === 0")
 
 
