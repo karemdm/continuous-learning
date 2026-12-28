@@ -1,0 +1,1 @@
+- Project archives leave out the stored layouts of the similarity map, which the app makes again.

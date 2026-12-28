@@ -1031,8 +1031,9 @@ to another computer. The archive holds `manifest.json` (written last) and the fi
   measure) and the mask files they point at, the curation files, `snapshots/`, and `models/`: every saved
   version (card, examples, check set, answers, order, measure), the run logs, the current versions, the retired
   numbers and the setting of learning on its own.
-- **Out**, counted by reason in `skipped`: caches (`cache/`, `tmp/`, `checkpoint/`, `labels.index.json`, all
-  rebuilt by the app), embedding vectors (never exported), logs (`*.log`, `*.txt`), unfinished files
+- **Out**, counted by reason in `skipped`: caches (`cache/`, `tmp/`, `checkpoint/`, `labels.index.json`, the
+  stored layouts of the similarity map `curation/map-<fp>.npz` and `curation/pca-<fp>.npz`, all rebuilt by the
+  app; an older archive that carries the layouts still imports), embedding vectors (never exported), logs (`*.log`, `*.txt`), unfinished files
   (temporary files, `spec.json`, `cancel`, a version folder without a card) and unknown kinds of file.
 - **Images, by choice** (`archive/media.py`): the originals as `images/<image id><ext>` and the masks
   that came with them as `images/masks/<mask id><ext>`, copied from the image store a piece at a time and
