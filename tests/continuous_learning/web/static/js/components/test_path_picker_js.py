@@ -168,3 +168,18 @@ def test_escape_closes_only_the_new_folder_form_and_an_empty_name_is_not_sent():
         "panel": False,
         "posts": 0,
     }
+
+
+@needs_node
+def test_the_export_example_is_one_path_of_the_system_of_the_browser():
+    shown = dom_run(
+        MODULE,
+        """
+        const agents = [{ userAgentData: { platform: "macOS" } }, { platform: "Win32" }, { userAgent: "X11; Linux x86_64" }, {}];
+        return { systems: agents.map((agent) => mod.browserSystem(agent)), examples: agents.map((agent) => mod.exportFolderExample(agent)) };
+        """,
+    )
+    assert shown["systems"] == ["mac", "windows", "linux", "linux"]
+    assert shown["examples"] == [
+        f"ui.export.folder.placeholder.{name}" for name in ("mac", "windows", "linux", "linux")
+    ]

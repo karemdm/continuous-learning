@@ -8,6 +8,7 @@
  * The export fields add "New folder" (`POST /api/browse/folder` makes it in the folder being browsed and the list
  * opens it) and, when the export needs a new or empty folder, a note on a folder that already has something in
  * it. Typing a path still works: the field is the same input as before and the picker only writes into it.
+ * It also tells the system of the browser, for the example path of an export folder field.
  * @module components/path-picker
  */
 
@@ -15,6 +16,31 @@ import { api, errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { icon } from "../shell/icons.js";
 import { t } from "../shell/i18n.js";
+
+/** The example of an export folder, one path on the system of the browser: two paths do not fit a phone. */
+const EXPORT_EXAMPLES = { windows: "ui.export.folder.placeholder.windows", mac: "ui.export.folder.placeholder.mac", linux: "ui.export.folder.placeholder.linux" };
+
+/**
+ * Tell the system the browser runs on, to give its paths first.
+ * @param {Navigator} agent - the browser (`userAgentData`, `platform`, `userAgent`).
+ * @returns {"windows"|"mac"|"linux"} the system; Linux for any other.
+ */
+export function browserSystem(agent) {
+  const name = agent.userAgentData?.platform || agent.platform || agent.userAgent || "";
+  if (/mac|iphone|ipad/i.test(name)) {
+    return "mac";
+  }
+  return /win/i.test(name) ? "windows" : "linux";
+}
+
+/**
+ * Give the example of an export folder field: one path, written the way the system of the browser writes it.
+ * @param {Navigator} [agent=navigator] - the browser.
+ * @returns {string} the example, for the placeholder of the field.
+ */
+export function exportFolderExample(agent = navigator) {
+  return t(EXPORT_EXAMPLES[browserSystem(agent)]);
+}
 
 /**
  * Make the picker of a path field.

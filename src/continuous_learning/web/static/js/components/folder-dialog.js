@@ -19,7 +19,7 @@ import { createFolderWarning } from "../shell/folder-warning.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { createFolderHint } from "./folder-hint.js";
-import { createPathPicker } from "./path-picker.js";
+import { browserSystem, createPathPicker } from "./path-picker.js";
 import { createTaskFields } from "./task-fields.js";
 
 const STORAGE_KEY = "import_folder";
@@ -30,21 +30,8 @@ export const MASKS_KEY = "import_folder_masks";
 const COPY_TEXTS = { windows: "ui.data.folder.copy.windows", mac: "ui.data.folder.copy.mac", linux: "ui.data.folder.copy.linux" };
 
 /**
- * Tell the system the browser runs on, to say first how to copy a path there.
- * @param {Navigator} agent - the browser (`userAgentData`, `platform`, `userAgent`).
- * @returns {"windows"|"mac"|"linux"} the system; Linux for any other.
- */
-export function browserSystem(agent) {
-  const name = agent.userAgentData?.platform || agent.platform || agent.userAgent || "";
-  if (/mac|iphone|ipad/i.test(name)) {
-    return "mac";
-  }
-  return /win/i.test(name) ? "windows" : "linux";
-}
-
-/**
  * Build the help under the path: how to copy a path on the system of the browser, the other systems folded.
- * @param {string} system - the system shown first (see `browserSystem`).
+ * @param {string} system - the system shown first (see `browserSystem` in `path-picker.js`).
  * @returns {HTMLElement[]} the help paragraph and the folded steps of the other systems.
  */
 export function folderHelp(system) {

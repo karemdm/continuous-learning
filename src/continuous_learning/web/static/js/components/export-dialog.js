@@ -22,7 +22,7 @@ import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { BOX_TYPES, CLASSIFICATION, SHAPE_TYPES, offersMasks, typePath } from "../shell/types.js";
-import { createPathPicker } from "./path-picker.js";
+import { createPathPicker, exportFolderExample } from "./path-picker.js";
 import { aboutTheFolder, exportFolderKey } from "./training-set-form.js";
 
 const LAYOUT_KEY = "export_layout";
@@ -198,7 +198,7 @@ function createState(options) {
   }
   s.chosen.output = shapes ? startOutput(s.chosen.layout, readSetting(OUTPUT_KEY, "instance")) : null;
   s.layoutHelpText = boxes ? FORMAT_HELP[kind] : LAYOUT_HELP;
-  s.folder = el("input", { class: "input", id: "export-folder", type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", value: readSetting(exportFolderKey(project.id), ""), placeholder: t("ui.export.folder.placeholder"), "aria-describedby": "export-folder-help export-folder-error" });
+  s.folder = el("input", { class: "input", id: "export-folder", type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", value: readSetting(exportFolderKey(project.id), ""), placeholder: exportFolderExample(), "aria-describedby": "export-folder-help export-folder-error" });
   s.picker = createPathPicker({ input: s.folder, id: "export-folder-picker", create: true, needsEmpty: true });
   s.error = el("p", { class: "field-error", id: "export-folder-error", role: "alert" });
   s.general = el("p", { class: "field-error", role: "alert" });
