@@ -153,7 +153,7 @@ def test_a_bar_without_a_view_hook_has_no_view_button():
 
 
 @needs_node
-def test_open_in_images_puts_the_ids_in_the_address_or_a_region_when_they_are_too_many():
+def test_open_in_images_puts_the_ids_in_the_address_or_a_kept_selection_when_they_are_too_many():
     shown = dom_run(
         MODULE,
         SETUP
@@ -164,9 +164,8 @@ def test_open_in_images_puts_the_ids_in_the_address_or_a_region_when_they_are_to
         document.body.append(toasts);
         globalThis.location = { hash: "" };
         globalThis.fetch = async (url, init) => {
-          posted.push([String(url), JSON.parse(init.body).ids.length]);
-          const region = { id: "r7", name: "Region 7" };
-          return { ok: true, status: 201, headers: new Headers(), json: async () => region };
+          posted.push([init.method, String(url), JSON.parse(init.body).ids.length]);
+          return { ok: true, status: 200, headers: new Headers(), json: async () => ({ id: "selection" }) };
         };
         const many = Array.from({ length: 501 }, (_, n) => `i${n}`);
         const counts = { taught: 0, measure: 0, unlabeled: 0, suggested: 0, classes: [], tasks: {} };
@@ -195,6 +194,6 @@ def test_open_in_images_puts_the_ids_in_the_address_or_a_region_when_they_are_to
     )
     assert shown["few"] == "#/p/p/data?ids=a,b"
     assert shown["chosen"] == "#/p/p/data?region=r1"
-    assert shown["scoped"] == shown["fresh"] == "#/p/p/data?region=r7"
-    assert shown["posted"] == [["/api/projects/p/curation/regions", 501]] * 2
-    assert shown["toasts"] == 2  # a new region says it was saved
+    assert shown["scoped"] == shown["fresh"] == "#/p/p/data?region=selection"
+    assert shown["posted"] == [["PUT", "/api/projects/p/curation/regions/selection", 501]] * 2
+    assert shown["toasts"] == 0  # no region is saved

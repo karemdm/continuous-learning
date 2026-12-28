@@ -76,19 +76,31 @@ def test_a_region_of_a_link_shows_its_active_images_on_the_chip_and_a_deleted_on
         MODULE,
         PAGE
         + """
-        const regions = [{ id: "r1", ids: ["i1", "i2", "i3"], excluded: ["i2"] }];
+        const regions = [{ id: "r1", name: "Garden", ids: ["i1", "i2", "i3"], excluded: ["i2"] }];
         globalThis.fetch = async () => ({ ok: true, status: 200, headers: new Headers(),
           json: async () => ({ layout: null, next: 2, regions }) });
         s.region = "r1";
         await mod.readRegionIds(s);
         const read = { ids: s.ids, region: s.region, chip: calls.find((c) => c[0] === "idsChip.set") };
+        globalThis.fetch = async () => ({ ok: true, status: 200, headers: new Headers(),
+          json: async () => ({ layout: null, next: 2, regions,
+            selection: { id: "selection", ids: ["i4"], excluded: [] } }) });
+        s.region = "selection";
+        await mod.readRegionIds(s);
+        const kept = calls.filter((c) => c[0] === "idsChip.set").at(-1);
         s.region = "r9";
         location.hash = "#/p/p1/data?region=r9";
         await mod.readRegionIds(s);
-        return { read, gone: { ids: s.ids, region: s.region, hash: location.hash, scope: lastScope() } };
+        const gone = { ids: s.ids, region: s.region, hash: location.hash, scope: lastScope() };
+        return { read, kept, gone };
         """,
     )
-    assert shown["read"] == {"ids": ["i1", "i3"], "region": "r1", "chip": ["idsChip.set", ["i1", "i3"], ""]}
+    assert shown["read"] == {
+        "ids": ["i1", "i3"],
+        "region": "r1",
+        "chip": ["idsChip.set", ["i1", "i3"], "", {"name": "Garden"}],
+    }
+    assert shown["kept"] == ["idsChip.set", ["i4"], "", {"name": None}]
     assert shown["gone"]["ids"] == [] and shown["gone"]["region"] == ""
     assert "region" not in shown["gone"]["hash"] and "region" not in shown["gone"]["scope"]
 

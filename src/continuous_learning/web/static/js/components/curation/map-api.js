@@ -48,8 +48,8 @@ export function installUmap() {
 /**
  * Read the regions of a project and the layout of the map now.
  * @param {string} projectId - the project.
- * @returns {Promise<{layout: string|null, next: number, regions: Object[]}>} the answer (`next` is the number
- *   the next region takes in its default name).
+ * @returns {Promise<{layout: string|null, next: number, regions: Object[], selection: Object|null}>} the answer
+ *   (`next` is the number the next region takes in its default name, `selection` the one kept for Images).
  */
 export function readRegions(projectId) {
   return api(`/api/projects/${projectId}/curation/regions`, { quiet: true });
@@ -63,6 +63,16 @@ export function readRegions(projectId) {
  */
 export function saveRegion(projectId, body) {
   return api(`/api/projects/${projectId}/curation/regions`, { method: "POST", body, quiet: true });
+}
+
+/**
+ * Keep a selection to open in the Images tab (`?region=selection`), in place of the one kept before.
+ * @param {string} projectId - the project.
+ * @param {Object} body - `ids`, `task`, `type`.
+ * @returns {Promise<Object>} the kept selection.
+ */
+export function keepSelection(projectId, body) {
+  return api(`/api/projects/${projectId}/curation/regions/selection`, { method: "PUT", body, quiet: true });
 }
 
 /**

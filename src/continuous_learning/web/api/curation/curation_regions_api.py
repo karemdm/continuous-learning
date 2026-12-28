@@ -6,8 +6,10 @@ left out), how many of them are active, and whether it was drawn on the layout o
 ``POST`` saves one from ids or a cluster of the map, with an outline drawn in the browser (or none, for a hull
 made later); ``PATCH`` renames, recolours or reshapes it (a new outline comes with the images it holds now);
 ``DELETE`` removes only the region and gives it back so the screen can offer to undo; ``POST .../restore``
-puts it back with its id. No route touches an image or a tag. Each change of the regions file holds the
-project lock, so requests made at the same time keep each other's regions and ids.
+puts it back with its id. ``PUT .../regions/selection`` keeps a selection opened in the Images tab that is too
+long for the address, in place of the one before; the list gives it apart (``selection``). No route touches an
+image or a tag. Each change of the regions file holds the project lock, so requests made at the same time keep
+each other's regions and ids.
 """
 
 from typing import Any
@@ -18,7 +20,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.curation.map_store import current_layout
 from continuous_learning.ml.curation.regions import (
+    SELECTION_ID,
     change_region,
+    keep_selection,
     new_region,
     put_back,
     read_regions,
@@ -45,6 +49,14 @@ class RegionIn(Strict):
     color: str | None = None
     shape: dict[str, Any] | None = None
     layout: str | None = None
+    annotation_type: str | None = Field(default=None, alias="type")
+
+
+class KeptSelectionIn(Strict):
+    """Body of ``PUT .../curation/regions/selection``: the images, in the ``task`` scope."""
+
+    ids: list[str]
+    task: int | None = Field(default=None, ge=1)
     annotation_type: str | None = Field(default=None, alias="type")
 
 
@@ -78,11 +90,15 @@ class RegionOut(BaseModel):
 
 
 class MapRegionsOut(BaseModel):
-    """Answer of ``GET .../curation/regions``: the layout of the map now, the next number and the regions."""
+    """Answer of ``GET .../curation/regions``: the layout of the map now, the next number and the regions.
+
+    ``selection`` is the selection kept for the Images tab, or None.
+    """
 
     layout: str | None
     next: int
     regions: list[RegionOut]
+    selection: RegionOut | None
 
 
 class DeletedRegionOut(BaseModel):
@@ -131,13 +147,15 @@ def list_regions(project_id: str, images: ImagesDep) -> MapRegionsOut:
 
     Returns:
         ``layout`` (the name of the layout now, or None before the first embed), ``next`` (the number
-        the next region takes, for its default name) and ``regions``.
+        the next region takes, for its default name), ``regions`` and ``selection``.
     """
     images.projects.get(project_id)
     layout = current_layout(images, project_id)
     following, saved = read_regions(images.projects.path_of(project_id))
-    shown = [region_out(item, images, project_id, layout) for item in saved]
-    return MapRegionsOut(layout=layout, next=following, regions=shown)
+    shown = [region_out(item, images, project_id, layout) for item in saved if item["id"] != SELECTION_ID]
+    kept = next((item for item in saved if item["id"] == SELECTION_ID), None)
+    selection = None if kept is None else region_out(kept, images, project_id, layout)
+    return MapRegionsOut(layout=layout, next=following, regions=shown, selection=selection)
 
 
 @router.post("/projects/{project_id}/curation/regions", status_code=201)
@@ -160,6 +178,28 @@ def save_region(project_id: str, body: RegionIn, images: ImagesDep, tasks: Tasks
     with images.projects.lock(project_id):
         region = new_region(folder, body.name, body.color, body.task, body.shape, body.layout, ids)
     return region_out(region, images, project_id, current_layout(images, project_id))
+
+
+@router.put("/projects/{project_id}/curation/regions/selection")
+def keep_opened_selection(
+    project_id: str, body: KeptSelectionIn, images: ImagesDep, tasks: TasksDep
+) -> RegionOut:
+    """Keep a selection to open in Images (``GET .../images?region=selection``), replacing the last one.
+
+    Args:
+        project_id: the project id.
+        body: the images, in the ``task`` scope.
+        images: the image store.
+        tasks: the task store.
+
+    Returns:
+        The kept selection; 422 ``invalid_request`` for a field that is not valid.
+    """
+    kind = body.annotation_type or default_type(images.projects.get(project_id))
+    ids = selected_ids(images, tasks, project_id, kind, body.ids, None, body.task)
+    with images.projects.lock(project_id):
+        kept = keep_selection(images.projects.path_of(project_id), body.task, ids)
+    return region_out(kept, images, project_id, current_layout(images, project_id))
 
 
 @router.patch("/projects/{project_id}/curation/regions/{region_id}")

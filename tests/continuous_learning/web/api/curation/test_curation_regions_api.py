@@ -29,7 +29,7 @@ def regions(client, pid):
 
 def test_a_region_is_saved_listed_renamed_and_selected_by_its_saved_ids(client, pid, ids):
     url = f"/api/projects/{pid}/curation/regions"
-    assert regions(client, pid) == {"layout": None, "next": 1, "regions": []}
+    assert regions(client, pid) == {"layout": None, "next": 1, "regions": [], "selection": None}
     saved = client.post(url, json={"ids": ids[:3], "name": "Left", "shape": LASSO, "layout": "x:pca"})
     assert saved.status_code == 201 and saved.json()["count"] == 3 and saved.json()["fresh"] is False
     rid = saved.json()["id"]
@@ -52,6 +52,21 @@ def test_a_region_is_saved_listed_renamed_and_selected_by_its_saved_ids(client, 
         ).status_code
         == 422
     )
+
+
+def test_the_selection_kept_for_images_replaces_the_last_one_and_is_not_listed_as_a_region(client, pid, ids):
+    url = f"/api/projects/{pid}/curation/regions/selection"
+    client.post(f"/api/projects/{pid}/curation/regions", json={"ids": ids[:1]})
+    assert (
+        client.put(url, json={"ids": [*ids[:3], "0" * 16]}).json()["count"] == 3
+    )  # an unknown id is left out
+    kept = client.put(url, json={"ids": ids[3:]}).json()
+    listed = regions(client, pid)
+    assert [item["id"] for item in listed["regions"]] == ["r1"] and listed["next"] == 2
+    assert (kept["id"], listed["selection"]["ids"]) == ("selection", ids[3:])
+    shown = client.get(f"/api/projects/{pid}/images", params={"region": "selection"}).json()
+    assert [item["id"] for item in shown["items"]] == ids[3:]
+    assert client.put(url, json={"ids": ids, "task": 0}).status_code == 422
 
 
 def test_an_excluded_or_deleted_image_is_handled_when_the_region_is_read(client, pid, ids):
