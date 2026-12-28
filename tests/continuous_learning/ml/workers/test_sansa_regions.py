@@ -6,14 +6,13 @@ application downloaded, when they are in its workspace."""
 
 import importlib
 import io
-import json
 import os
 from pathlib import Path
 
 import numpy as np
 import pytest
 from PIL import Image
-from tests.continuous_learning.ml.workers.conftest import load_worker
+from tests.continuous_learning.ml.workers.conftest import load_worker, mask_dataset
 
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
@@ -35,31 +34,6 @@ def workers_on_the_path(monkeypatch):
     monkeypatch.syspath_prepend(str(WORKERS))
 
 
-def dataset(tmp_path, count=3):
-    lines = []
-    for number in range(count):
-        pixels = np.random.default_rng(number).integers(0, 255, (28, 42, 3), dtype=np.uint8)
-        path = tmp_path / f"i{number}.png"
-        Image.fromarray(pixels).save(path)
-        grid = np.zeros((28, 42), dtype=bool)
-        grid[:, number * 7 : number * 7 + 14] = True
-        Image.fromarray(grid).save(tmp_path / f"m{number}.png")
-        lines.append(
-            {
-                "image_id": f"i{number}",
-                "path": str(path),
-                "w": 42,
-                "h": 28,
-                "objects": [{"kind": "mask", "class": "a", "png": str(tmp_path / f"m{number}.png")}],
-                "absent": [],
-                "complete": True,
-            }
-        )
-    view = tmp_path / "dataset.jsonl"
-    view.write_text("\n".join(json.dumps(line) for line in lines), encoding="utf-8")
-    return view, [{"id": line["image_id"], "path": line["path"]} for line in lines]
-
-
 def spec(tmp_path, params=None, extra=None, **inputs):
     return {
         **(extra or FAKE),
@@ -78,7 +52,7 @@ def test_sem_matching_sansa_passes_the_segmentation_contract_on_a_fake_network(
 
 
 def test_a_fit_saves_the_prompts_at_the_side_of_sansa_and_writes_the_grid(tmp_path):
-    view, items = dataset(tmp_path)
+    view, items = mask_dataset(tmp_path)
     found = worker.Family(spec(tmp_path, {"shots": 2}, dataset=str(view), predict=items[:1])).fit(
         Session("j1", io.StringIO())
     )
@@ -135,7 +109,7 @@ def test_sem_matching_sansa_passes_the_segmentation_contract_on_the_tiny_sam2(
 def test_the_memory_of_an_example_is_encoded_once_for_every_image(tmp_path, monkeypatch):
     pytest.importorskip("torch")
     pytest.importorskip("sam2")
-    view, items = dataset(tmp_path)
+    view, items = mask_dataset(tmp_path)
     family = worker.Family(spec(tmp_path, {"shots": 2}, TINY, dataset=str(view), predict=items))
     _sansa = importlib.import_module("_sansa")
     calls = []

@@ -8,8 +8,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from PIL import Image
-from tests.continuous_learning.ml.workers.conftest import load_worker
+from tests.continuous_learning.ml.workers.conftest import coloured, load_worker
 
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
@@ -21,16 +20,6 @@ BLUE = (40, 40, 250)
 WEIGHTS_ENV = "CL_OWLV2_WEIGHTS"  # the pinned model.safetensors of owlv2:base, for the test with real weights
 
 worker = load_worker("det_owl")
-
-
-def coloured(path: Path, colour: tuple[int, int, int], square: tuple[int, int, int, int]) -> dict:
-    """A grey picture with a square of a colour, as ``{id, path}``."""
-    pixels = np.full((48, 64, 3), 128, dtype=np.uint8)
-    x0, y0, x1, y1 = square
-    pixels[y0:y1, x0:x1] = colour
-    path.parent.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(pixels).save(path)
-    return {"id": path.stem.rjust(16, "0"), "path": str(path)}
 
 
 def boxed(item: dict, square: tuple[int, int, int, int]) -> dict:

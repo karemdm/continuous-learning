@@ -3,20 +3,9 @@
 import itertools
 
 import numpy as np
+from tests.continuous_learning.ml.workers.conftest import square_labels, tokens_of
 
 from continuous_learning.ml.workers import _gfsam, _matcher
-
-
-def tokens_of(labels: np.ndarray) -> np.ndarray:
-    """Patch tokens that are one direction per label, with a little seeded noise."""
-    noise = np.random.default_rng(0).normal(0, 0.01, (*labels.shape, 4))
-    return (np.eye(4)[labels] + noise).astype(np.float32)
-
-
-def square_labels(side: int, x0: int, y0: int, x1: int, y1: int) -> np.ndarray:
-    labels = np.zeros((side, side), dtype=np.int64)
-    labels[y0:y1, x0:x1] = 1
-    return labels
 
 
 def square_decode(prompts: np.ndarray) -> np.ndarray:

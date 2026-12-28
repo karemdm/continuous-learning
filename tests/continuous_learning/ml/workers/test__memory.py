@@ -1,6 +1,7 @@
 from types import SimpleNamespace
 
 import pytest
+from tests.continuous_learning.ml.workers.conftest import OutOfMemoryError
 
 from continuous_learning.ml.workers import _memory
 from continuous_learning.ml.workers._memory import (
@@ -30,10 +31,6 @@ def allocator(monkeypatch) -> Allocator:
     counter = Allocator()
     monkeypatch.setattr(_memory, "retries", counter.count)
     return counter
-
-
-class OutOfMemoryError(RuntimeError):
-    """Stands for ``torch.OutOfMemoryError``, what a CUDA step that does not fit raises."""
 
 
 class Recorder:

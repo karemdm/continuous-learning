@@ -4,6 +4,7 @@ import types
 
 import numpy as np
 import pytest
+from tests.continuous_learning.ml.workers.conftest import Session
 
 MODULE = "continuous_learning.ml.workers.curation_umap"
 
@@ -13,14 +14,6 @@ def load_worker(monkeypatch, fake):
     monkeypatch.setitem(sys.modules, "umap", fake)
     monkeypatch.delitem(sys.modules, MODULE, raising=False)
     return importlib.import_module(MODULE)
-
-
-class Session:
-    def __init__(self):
-        self.seen = []
-
-    def progress(self, phase, done, total):
-        self.seen.append((phase, done, total))
 
 
 def spec(folder, **params):

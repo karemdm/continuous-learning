@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from PIL import Image
-from tests.continuous_learning.ml.workers.conftest import load_worker
+from tests.continuous_learning.ml.workers.conftest import coloured, load_worker
 
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.workers._protocol import Session
@@ -147,16 +147,6 @@ def test_the_real_networks_with_random_weights_keep_the_contract(tmp_path):
 BLUE = (40, 40, 250)
 RED = (250, 40, 40)
 ONE_POINT = {"points_per_side": 1, "top_k_exemplars": 1}  # one automatic prompt, at the centre
-
-
-def coloured(path: Path, colour: tuple[int, int, int], square: tuple[int, int, int, int]) -> dict:
-    """A grey picture with a square of a colour, as ``{id, path}``."""
-    pixels = np.full((48, 64, 3), 128, dtype=np.uint8)
-    x0, y0, x1, y1 = square
-    pixels[y0:y1, x0:x1] = colour
-    path.parent.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(pixels).save(path)
-    return {"id": path.stem.rjust(16, "0"), "path": str(path)}
 
 
 def version(folder: Path, lines: list[dict], targets: list[dict], cache: Path) -> list[dict]:

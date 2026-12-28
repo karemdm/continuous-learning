@@ -2,12 +2,15 @@
 ``ml``: skipped when the Python of the tests lacks torch or transformers."""
 
 import io
-import json
 
 import numpy as np
 import pytest
 from PIL import Image
-from tests.continuous_learning.ml.workers.conftest import load_worker
+from tests.continuous_learning.ml.workers.conftest import (
+    load_worker,
+    mask_dataset,
+    only_the_first_image_shows_b,
+)
 
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.segmentation.mask_predictions import read_regions
@@ -22,40 +25,6 @@ pytestmark = pytest.mark.ml
 TEST = {"test": {"random_weights": True}}
 
 worker = load_worker("seggpt_regions")
-
-
-def dataset(tmp_path, count=3):
-    lines = []
-    for number in range(count):
-        pixels = np.random.default_rng(number).integers(0, 255, (28, 42, 3), dtype=np.uint8)
-        path = tmp_path / f"i{number}.png"
-        Image.fromarray(pixels).save(path)
-        grid = np.zeros((28, 42), dtype=bool)
-        grid[:, number * 7 : number * 7 + 14] = True
-        Image.fromarray(grid).save(tmp_path / f"m{number}.png")
-        lines.append(
-            {
-                "image_id": f"i{number}",
-                "path": str(path),
-                "w": 42,
-                "h": 28,
-                "objects": [{"kind": "mask", "class": "a", "png": str(tmp_path / f"m{number}.png")}],
-                "absent": [],
-                "complete": True,
-            }
-        )
-    view = tmp_path / "dataset.jsonl"
-    view.write_text("\n".join(json.dumps(line) for line in lines), encoding="utf-8")
-    return view, [{"id": line["image_id"], "path": line["path"]} for line in lines]
-
-
-def only_the_first_image_shows_b(view):
-    """Give the class b to the first image only, and let the levels count the first and the last."""
-    lines = [json.loads(text) for text in view.read_text(encoding="utf-8").splitlines()]
-    lines[0]["objects"][0]["class"] = "b"
-    lines[1]["complete"] = False
-    lines[2].update(complete=False, absent=["b"])
-    view.write_text("\n".join(json.dumps(line) for line in lines), encoding="utf-8")
 
 
 def spec(tmp_path, params=None, **inputs):
@@ -74,7 +43,7 @@ def test_sem_matching_seggpt_passes_the_segmentation_contract(mask_contract, tmp
 
 
 def test_a_fit_saves_the_prompts_and_gives_probabilities_on_the_grid(tmp_path):
-    view, items = dataset(tmp_path)
+    view, items = mask_dataset(tmp_path)
     found = worker.Family(spec(tmp_path, {"shots": 2}, dataset=str(view), predict=items[:1])).fit(
         Session("j1", io.StringIO())
     )
@@ -86,7 +55,7 @@ def test_a_fit_saves_the_prompts_and_gives_probabilities_on_the_grid(tmp_path):
 
 
 def test_a_fit_paints_the_support_images_the_levels_count_with_prompts_of_the_others(tmp_path):
-    view, items = dataset(tmp_path)
+    view, items = mask_dataset(tmp_path)
     only_the_first_image_shows_b(view)
     family = spec(tmp_path, dataset=str(view), predict=items[:1])
     family["inputs"]["classes"] = ["a", "b"]
@@ -99,7 +68,7 @@ def test_a_fit_paints_the_support_images_the_levels_count_with_prompts_of_the_ot
 
 
 def test_predict_reads_the_classes_and_the_prompts_from_the_artefact(tmp_path):
-    view, items = dataset(tmp_path)
+    view, items = mask_dataset(tmp_path)
     worker.Family(spec(tmp_path, dataset=str(view), predict=[])).fit(Session("j1", io.StringIO()))
     other = spec(tmp_path / "p", weights=str(tmp_path / "out" / "weights" / "prompts.npz"), predict=items[:1])
     other["inputs"]["classes"] = []
@@ -109,7 +78,7 @@ def test_predict_reads_the_classes_and_the_prompts_from_the_artefact(tmp_path):
 
 
 def test_a_support_without_a_mask_is_refused(tmp_path):
-    view, _ = dataset(tmp_path)
+    view, _ = mask_dataset(tmp_path)
     other = spec(tmp_path, dataset=str(view))
     other["inputs"]["classes"] = ["other"]
     with pytest.raises(ValueError, match="no image"):
@@ -117,7 +86,7 @@ def test_a_support_without_a_mask_is_refused(tmp_path):
 
 
 def test_a_class_without_a_prompt_gets_zero_probability(tmp_path):
-    view, items = dataset(tmp_path)
+    view, items = mask_dataset(tmp_path)
     family = worker.Family(spec(tmp_path, dataset=str(view), predict=items[:1]))
     family.classes = ["a", "b"]
     prompts = pick_prompts(family.candidates(read_lines(view), Session("j1", io.StringIO())), family.shots)

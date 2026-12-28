@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from PIL import Image
-from tests.continuous_learning.ml.workers.conftest import load_worker
+from tests.continuous_learning.ml.workers.conftest import OutOfMemoryError, load_worker
 
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
@@ -138,10 +138,6 @@ def test_without_validation_masks_the_last_epoch_is_kept(finetune_checks):
 
 def test_patience_stops_when_the_validation_does_not_improve(finetune_checks):
     finetune_checks(worker, spec_of, session).patience_stops_without_improvement()
-
-
-class OutOfMemoryError(RuntimeError):
-    """Stands for ``torch.OutOfMemoryError``, what a CUDA step that does not fit raises."""
 
 
 class OneImageAtATime:
