@@ -1,0 +1,1 @@
+- Ctrl+Z removes the last click-to-segment point while points are being placed, as Backspace does.
