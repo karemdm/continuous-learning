@@ -61,6 +61,7 @@ def test_a_name_on_a_drive_is_matched_only_by_its_file_name(tmp_path, make_image
     monkeypatch.setattr(Path, "is_file", lambda path: asked.append(path) or is_file(path))
     index = ImageIndex([root])
     assert index.find("Z:sub/secret.jpg") == inside
+    assert index.find("sub/Z:secret.jpg") == inside
     assert all(path.is_relative_to(root) for path in asked)
 
 
