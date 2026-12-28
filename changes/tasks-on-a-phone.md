@@ -1,0 +1,1 @@
+- On a phone the Overview tasks keep Show images and Label, and a task or job count reads "200 images" where the column heads are hidden.

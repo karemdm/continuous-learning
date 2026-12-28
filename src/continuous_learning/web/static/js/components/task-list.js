@@ -41,6 +41,21 @@ export function progressBar(done, total, name = null) {
 }
 
 /**
+ * Build the images cell of a task or a job: the figure under the column head, and the same count in words where
+ * the head is hidden (a phone).
+ * @param {number} count - the images.
+ * @returns {HTMLElement} the `<td>`.
+ */
+export function imagesCell(count) {
+  return el(
+    "td",
+    { class: "num cell-images" },
+    el("span", { class: "images-figure", text: formatNumber(count) }),
+    el("span", { class: "images-words", text: t("ui.data.count.images", { count, number: formatNumber(count) }) }),
+  );
+}
+
+/**
  * Open the Label screen on a job, or on a whole task.
  * @param {number} task - the task id.
  * @param {number|null} [job] - the job number, from 1 (null: every image of the task).
@@ -202,7 +217,7 @@ function jobRow(s, task, job) {
     "tr",
     { class: `job-row${viewingThis ? " is-viewing" : ""}`, "data-job": String(job.n) },
     el("th", { scope: "row", class: "job-cell" }, el("span", { class: "job-name", text: t("ui.tasks.job.name", { n: job.n }) }), " ", el("span", { class: "muted job-range", text: t("ui.tasks.job.range", { first: formatNumber(job.first), last: formatNumber(job.last) }) }), job.notes ? " " : null, notesChip(job.notes ?? 0)),
-    el("td", { class: "num", text: formatNumber(job.images) }),
+    imagesCell(job.images),
     el("td", {}),
     progressCell(job.labeled, job.images, job.references ?? 0, `${task.name}, ${t("ui.tasks.job.name", { n: job.n })}`),
     el("td", {}, stateSelect(s, task, job)),
@@ -343,7 +358,7 @@ function taskRow(s, task) {
     "tr",
     { class: `task-row${expanded ? " is-open" : ""}${viewingThis ? " is-viewing" : ""}`, "data-task": String(task.id) },
     el("th", { scope: "row", class: "task-cell" }, toggle, ...badgesOf(task)),
-    el("td", { class: "num", text: formatNumber(task.images) }),
+    imagesCell(task.images),
     el("td", { class: "num", title: size.slice(3) || null, text: formatNumber(task.jobs) }),
     progressCell(task.labeled, task.images, task.references ?? 0, task.name),
     el("td", { class: "muted", text: formatDate(task.created) }),

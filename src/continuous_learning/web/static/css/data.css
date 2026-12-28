@@ -522,6 +522,7 @@
 .type-switcher { margin-block-start: var(--space-2); }
 .tasks-frame { max-block-size: calc(100dvh - 14rem); min-block-size: 0; }
 .tasks-table th, .tasks-table td { white-space: nowrap; }
+.tasks-table .images-words { display: none; }  /* shown on a phone, where the column head is hidden */
 .tasks-table .task-cell { display: table-cell; min-inline-size: min(12rem, 100%); font-weight: var(--weight-medium); }
 .task-row.is-viewing > *, .job-row.is-viewing > * { background: var(--brand-soft); }
 .task-toggle {
@@ -598,14 +599,20 @@
   .tasks-table thead { display: none; }
   .tasks-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); padding: var(--space-2) var(--space-3); border-block-end: 1px solid var(--border); }
   .tasks-table th, .tasks-table td { display: block; padding: 0; border: 0; white-space: normal; }
-  .tasks-table tr > :nth-child(3), .tasks-table tr > :nth-child(5) { display: none; }
-  .tasks-table .job-row > :nth-child(5) { display: block; }  /* the state of a job stays */
+  .tasks-table tr > :nth-child(3), .tasks-frame .tasks-table tr > :nth-child(5) { display: none; }  /* jobs; the date (Data only) */
+  .tasks-frame .tasks-table .job-row > :nth-child(5) { display: block; }  /* the state of a job stays */
   .tasks-table .task-cell { display: block; flex: 1 1 auto; }
   .tasks-table .job-cell { padding-inline-start: var(--space-4) !important; flex: 1 1 auto; }
   .tasks-table .cell-progress { flex: 1 1 100%; white-space: normal; }
   .tasks-table .cell-progress .mini-bar { inline-size: 6rem; }
   .tasks-table .progress-text { min-inline-size: 0; }
   .tasks-table .col-actions { flex: 1 1 100%; inline-size: auto; text-align: start; white-space: normal; }
+  .tasks-table .images-figure { display: none; }  /* the head is hidden: the count says "images" */
+  .tasks-table .images-words { display: inline; color: var(--text-2); }
+  /* the row is a flex box with gaps: it takes the colour, so a row under the pointer or open reads as one block */
+  .tasks-table tbody tr:hover, .tasks-table tbody tr:hover > * { background: var(--surface-2); }
+  .tasks-table tbody tr.job-row, .tasks-table tbody tr.job-row > * { background: var(--surface-2); }
+  .tasks-table tbody tr.is-open, .tasks-table tbody tr.is-open > *, .tasks-table tbody tr.is-viewing, .tasks-table tbody tr.is-viewing > * { background: var(--brand-soft); }
 }
 
 .ids-chip { display: flex; align-items: center; gap: var(--space-2); }
