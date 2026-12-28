@@ -142,7 +142,7 @@ export function createLabelOverlay({ projectId, type, classOf }) {
   const box = el("input", { type: "checkbox", class: "lightbox-toggle-box" });
   box.checked = on;
   box.addEventListener("change", () => setShown(s, box.checked));
-  const control = el("label", { class: "lightbox-toggle" }, box, el("span", { text: t("ui.data.lightbox.show_labels") }));
+  const control = el("label", { class: "lightbox-toggle" }, box, el("span", { text: t("ui.data.show_labels") }));
   return {
     element: s.element,
     control,

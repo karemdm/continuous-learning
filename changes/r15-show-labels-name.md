@@ -1,0 +1,1 @@
+- The toggle of the Data toolbar and the check of the image viewer have one name, Show labels (Mostrar rótulos).
