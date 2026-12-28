@@ -54,6 +54,7 @@ export function createState({ project, classes, getTasks, getTotal, onChanged = 
     parts: { findings: null, labelCheck: null, health: null, excluded: null },
     excludedView: freshExcluded(),
     healthList: null,  // the rows of the open health tile read so far (`tile`, `health`, `rows`, `total`)
+    healthQueued: false,  // the health check was queued by itself once for images it never measured
     limits: { ...DEFAULT_LIMITS },
     picks: null,
     ids: [],

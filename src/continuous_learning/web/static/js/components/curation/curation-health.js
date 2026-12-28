@@ -1,6 +1,7 @@
 /**
- * The run of the health check in Curation: it is queued, followed until it ends and found again after a reload, and
- * the panel and the tiles of the checks it measures say where it is meanwhile.
+ * The run of the health check in Curation: it is queued (by itself once for images it never measured, or by the
+ * button), followed until it ends and found again after a reload, and the panel and the tiles of the checks it
+ * measures say where it is meanwhile.
  * @module components/curation/curation-health
  */
 
@@ -56,15 +57,18 @@ function follow(s, job, hooks) {
  * Queue the health job (or join the one that runs) and follow it until it ends.
  * @param {Object} s - the state of the tab.
  * @param {{paint: Function, reload: Function}} hooks - see `follow`.
+ * @param {boolean} [announce] - false to start it without a toast (the tiles say it runs).
  * @returns {Promise<void>} resolves when the job ended and the tab is drawn.
  */
-export async function runHealth(s, hooks) {
+export async function runHealth(s, hooks, announce = true) {
   if (s.healthRun) {
     return s.healthRun;
   }
   try {
     const job = await startHealth(s.project.id);
-    showToast(healthProgressText(job));
+    if (announce) {
+      showToast(healthProgressText(job));
+    }
     return await follow(s, job, hooks);
   } catch (error) {
     if (!(error instanceof ApiError)) {
@@ -86,4 +90,20 @@ export async function attachHealth(s, hooks) {
   if (job !== null && !s.healthRun && !s.signal.aborted) {
     await follow(s, job, hooks);
   }
+}
+
+/**
+ * Queue the health check once while the tab is open when the scope holds images it never measured, so its tiles
+ * count without a click: it reads only those images and downloads nothing.
+ * @param {Object} s - the state of the tab (`healthQueued` is set once it was queued so).
+ * @param {{paint: Function, reload: Function}} hooks - see `follow`.
+ * @returns {Promise<void>|undefined} the run, or undefined when nothing is queued.
+ */
+export function measureNew(s, hooks) {
+  const health = s.parts.health;
+  if (s.healthQueued || s.healthRun || !health || health.measured >= health.total) {
+    return undefined;
+  }
+  s.healthQueued = true;
+  return runHealth(s, hooks, false);
 }

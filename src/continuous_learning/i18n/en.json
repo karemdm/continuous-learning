@@ -3615,7 +3615,7 @@
   "ui.curation.help.blurry": "Images with very little detail. Move the limit to see more or fewer.",
   "ui.curation.help.picks": "Images to label next: far from what is taught and from each other, one per group of copies first. It works before any model exists.",
   "ui.curation.help.excluded": "Images hidden from learning and measuring. They keep their labels and come back when restored.",
-  "ui.curation.not_run": "Not run",
+  "ui.curation.tile_use": "Use “{action}”",
   "ui.curation.unavailable": "This part could not be read.",
   "ui.curation.not_embedded": "Embed the images to use this check.",
   "ui.curation.map.empty_lead": "The map puts alike images close together and groups them in clusters, so you can find copies, odd images and gaps at a glance.",
