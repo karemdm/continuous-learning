@@ -22,6 +22,7 @@ import numpy as np
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.job import Job
 from continuous_learning.core.job_entry import JobContext
+from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import LIGHT, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
@@ -44,6 +45,7 @@ from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.paths import WORKERS_DIR
 
 MAP_JOB = "curation_map"
+RESUME_MAP = "curation.map"  # how ``submit_map`` is named in the ``Resume`` of its job
 WORKER = WORKERS_DIR / "curation_umap.py"
 FAMILY = "curation-umap"
 CLUSTER_WORKER = WORKERS_DIR / "curation_cluster.py"
@@ -289,11 +291,12 @@ def submit_map(scheduler: Scheduler, images: Images, devices: DeviceProbe, proje
         project_id: the project.
 
     Returns:
-        The job.
+        The job; after a restart or a cancel it is made again (``RESUME_MAP``).
 
     Raises:
         ProjectNotFound: if there is no such project.
     """
     images.projects.get(project_id)
     run = partial(run_map, images, devices, project_id)
-    return scheduler.submit_once(MAP_JOB, run, project_id, {}, lane=LIGHT)
+    resume = Resume(RESUME_MAP, {"project_id": project_id})
+    return scheduler.submit_once(MAP_JOB, run, project_id, {}, lane=LIGHT, resume=resume)

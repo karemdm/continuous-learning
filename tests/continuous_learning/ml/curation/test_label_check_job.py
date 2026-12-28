@@ -2,6 +2,8 @@ from functools import partial
 
 import pytest
 
+from continuous_learning.core.queue_file import QUEUE_FILE, read_queue
+from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import LIGHT
 from continuous_learning.ml.curation import label_check_job
 from continuous_learning.ml.curation.label_check import LabelCheck
@@ -62,3 +64,12 @@ def test_two_checks_asked_at_once_queue_one_job_that_both_follow(idle_queue, at_
     assert len(jobs) == 2 and jobs[0].id == jobs[1].id
     queued = [(job.kind, job.params, job.lane) for job in idle_queue.list("p1")]
     assert queued == [(LABEL_CHECK_JOB, {"type": "anomaly"}, LIGHT)]
+
+
+def test_a_waiting_label_check_is_made_again_after_a_restart(idle_queue):
+    job = submit_label_check(idle_queue, None, None, "p1", "anomaly")
+    resume = read_queue(idle_queue.workspace.root / QUEUE_FILE)[0][job.id].resume
+    assert resume == Resume(
+        label_check_job.RESUME_LABEL_CHECK, {"project_id": "p1", "annotation_type": "anomaly"}
+    )
+    assert submit_label_check(idle_queue, None, None, **resume.args).id == job.id

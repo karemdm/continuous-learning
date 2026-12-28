@@ -4,6 +4,8 @@ from types import SimpleNamespace
 import numpy as np
 
 from continuous_learning.core.errors import AppError
+from continuous_learning.core.queue_file import QUEUE_FILE, read_queue
+from continuous_learning.core.restart import Resume
 from continuous_learning.data.groups import save_groups
 from continuous_learning.ml.curation import map_job
 from continuous_learning.ml.curation.clustering import Choice, write_choice
@@ -218,3 +220,11 @@ def test_a_job_that_changes_neither_images_nor_clustering_keeps_the_clusters_mad
     write_choice(folder, Choice("kmeans", 5))
     run_map(images, devices, "p1", Context())
     assert made == [1]  # another clustering is made again
+
+
+def test_a_waiting_map_job_is_made_again_after_a_restart(tmp_path, idle_queue):
+    images, _, _ = world(tmp_path)
+    job = submit_map(idle_queue, images, None, "p1")
+    resume = read_queue(idle_queue.workspace.root / QUEUE_FILE)[0][job.id].resume
+    assert resume == Resume(map_job.RESUME_MAP, {"project_id": "p1"})
+    assert submit_map(idle_queue, images, None, **resume.args).id == job.id

@@ -8,6 +8,7 @@ import pytest
 from tests.continuous_learning.ml.search.conftest import backbone
 
 from continuous_learning.core.errors_ml import ComponentNotInstalled, WeightsConsentRequired
+from continuous_learning.core.queue_file import QUEUE_FILE, read_queue
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.envs.devices import Probe, core_cpu
 from continuous_learning.ml.search import text_job
@@ -162,3 +163,21 @@ def test_submit_asks_consent_checks_the_modules_and_two_searches_at_once_queue_o
     assert (job.kind, job.lane) == (TEXT_SEARCH, "cpu")
     assert job.params["query"] == "a rose" and job.params["component"] == "pe"
     assert job.params["variant"] == "vit-s384"
+
+
+def test_a_waiting_text_search_is_made_again_after_a_restart_with_the_towers_of_the_app(tmp_path, idle_queue):
+    images = world(tmp_path)
+    ask = partial(submit_text_search, idle_queue, images, Components(), devices(MODULES), default_towers())
+    job = ask("p1", " A  Rose", "pe", consent=True)
+    resume = read_queue(idle_queue.workspace.root / QUEUE_FILE)[0][job.id].resume
+    assert resume is not None and resume.name == text_job.RESUME_TEXT
+    assert resume.args == {
+        "project_id": "p1",
+        "query": "a rose",
+        "component_id": "pe",
+        "variant_id": "vit-s384",
+        "device": "cpu",
+        "consent": True,
+    }
+    again = text_job.resume_text_search(idle_queue, images, Components(), devices(MODULES), **resume.args)
+    assert again.id == job.id

@@ -1,0 +1,1 @@
+- The map, the health check, the label check and the text search go on after a restart and can be resumed after a cancel.

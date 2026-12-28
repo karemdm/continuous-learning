@@ -10,6 +10,7 @@ from functools import partial
 
 from continuous_learning.core.job import Job
 from continuous_learning.core.job_entry import JobContext
+from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import LIGHT, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
@@ -17,6 +18,7 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.curation.label_check_store import check_inputs, run_check
 
 LABEL_CHECK_JOB = "curation_label_check"
+RESUME_LABEL_CHECK = "curation.label_check"  # how ``submit_label_check`` is named in its ``Resume``
 INLINE_MAX = 5000  # labelled images checked within a request
 
 
@@ -82,4 +84,5 @@ def submit_label_check(
     """
     params = {"type": annotation_type}
     run = partial(run_label_check, images, labels, project_id, annotation_type)
-    return scheduler.submit_once(LABEL_CHECK_JOB, run, project_id, params, lane=LIGHT)
+    resume = Resume(RESUME_LABEL_CHECK, {"project_id": project_id, "annotation_type": annotation_type})
+    return scheduler.submit_once(LABEL_CHECK_JOB, run, project_id, params, lane=LIGHT, resume=resume)
