@@ -15,7 +15,7 @@ import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { showToast } from "../shell/toast.js";
 import { ANOMALY, typePath } from "../shell/types.js";
-import { classSwatch } from "./class-chip.js";
+import { classSwatch, shownClassName } from "./class-chip.js";
 import { daysLeftText, paceText, readPace } from "./goal-status.js";
 
 const GOAL_MIN = 1;
@@ -74,7 +74,7 @@ function classLink(item, unlabeled) {
   if (unlabeled === 0) {
     return null;
   }
-  return el("button", { type: "button", class: "btn btn-link btn-sm", "aria-label": `${t("ui.goal.label_class")}: ${item.name}`, text: t("ui.goal.label_class"), onclick: () => toLabel(item.id) });
+  return el("button", { type: "button", class: "btn btn-link btn-sm", "aria-label": `${t("ui.goal.label_class")}: ${shownClassName(item)}`, text: t("ui.goal.label_class"), onclick: () => toLabel(item.id) });
 }
 
 /**
@@ -115,9 +115,9 @@ function classRow({ item, count, missing }, goal, unlabeled, alone) {
   return el(
     "li",
     { class: "goal-row" },
-    el("span", { class: "goal-name" }, classSwatch(item), el("span", { class: "goal-name-text", text: item.name })),
+    el("span", { class: "goal-name" }, classSwatch(item), el("span", { class: "goal-name-text", text: shownClassName(item) })),
     el("span", { class: "goal-count num", text: t("ui.goal.of", { count: formatNumber(count), goal: formatNumber(goal) }) }),
-    goalBar(count, goal, item.name),
+    goalBar(count, goal, shownClassName(item)),
     el("span", { class: "goal-note" }, note, link),
   );
 }
@@ -132,7 +132,7 @@ function defectRow(item, count) {
   return el(
     "li",
     { class: "goal-row goal-defect" },
-    el("span", { class: "goal-name" }, classSwatch(item), el("span", { class: "goal-name-text", text: item.name })),
+    el("span", { class: "goal-name" }, classSwatch(item), el("span", { class: "goal-name-text", text: shownClassName(item) })),
     el("span", { class: "goal-count num", text: t("ui.goal.labeled", { count: formatNumber(count), n: count }) }),
     el("span", { class: "goal-note muted", text: t("ui.goal.no_goal") }),
   );
