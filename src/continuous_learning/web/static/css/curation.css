@@ -46,6 +46,7 @@
 .cur-chip { max-inline-size: 100%; padding: 0 var(--space-2); overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-xs); font-size: var(--text-xs); line-height: 1.125rem; white-space: nowrap; text-overflow: ellipsis; background: var(--surface); }
 .cur-role-measure { border-color: var(--reference); }
 .cur-role-taught { border-color: var(--human); }
+.cur-role-in_progress { border-color: var(--human); border-style: dashed; }  /* labelled in part: work started, not complete */
 /* the image a group keeps: a badge on the corner of its picture */
 .cur-kept { position: absolute; inset-block-start: var(--space-1); inset-inline-start: var(--space-1); border-color: var(--ok); }
 .cur-group-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-block-start: auto; }

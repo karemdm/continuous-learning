@@ -12,17 +12,17 @@ import { roleLabel } from "./curation-text.js";
 import { readFindings } from "./curation-api.js";
 
 const SHOWN = 6;  // thumbnails on a card
-const KEEP_ORDER = { taught: 0, measure: 1, unlabeled: 2 };  // the image kept: a taught one first
+const KEEP_ORDER = { taught: 0, measure: 1, in_progress: 2, unlabeled: 3 };  // the image kept: a taught one first
 
 /**
  * Choose the image a group keeps when the others are excluded: an active taught image first, then one kept to
- * measure, then an unlabeled one (in list order within a role).
+ * measure, then one in progress, then an unlabeled one (in list order within a role).
  * @param {Array<{id: string, role: string, image_state: string}>} images - the images of a group.
  * @returns {string|null} the id kept, or null when no image of the group is active.
  */
 function keptImage(images) {
   const active = images.filter((image) => image.image_state === "active");
-  const ranked = [...active].sort((a, b) => (KEEP_ORDER[a.role] ?? 3) - (KEEP_ORDER[b.role] ?? 3));
+  const ranked = [...active].sort((a, b) => (KEEP_ORDER[a.role] ?? 4) - (KEEP_ORDER[b.role] ?? 4));
   return ranked[0]?.id ?? null;
 }
 

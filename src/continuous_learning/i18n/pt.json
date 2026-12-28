@@ -3664,6 +3664,7 @@
   "ui.curation.exclude_rest_hint": "As outras imagens do grupo saem do aprendizado e da medição. Elas mantêm os rótulos e podem ser restauradas.",
   "ui.curation.role.taught": "Ensina",
   "ui.curation.role.measure": "Reservada para medir",
+  "ui.curation.role.in_progress": "Em andamento",
   "ui.curation.role.unlabeled": "Sem rótulo",
   "ui.curation.reason.duplicate": "Duplicata",
   "ui.curation.reason.blurry": "Borrada",

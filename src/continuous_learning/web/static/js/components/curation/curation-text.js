@@ -71,13 +71,14 @@ export function checkHelp(check) {
 
 /**
  * Give the label of the role of an image.
- * @param {string} role - `taught`, `measure` or `unlabeled`.
+ * @param {string} role - `taught`, `measure`, `in_progress` or `unlabeled`.
  * @returns {string} the translated label.
  */
 export function roleLabel(role) {
   const labels = {
     taught: t("ui.curation.role.taught"),
     measure: t("ui.curation.role.measure"),
+    in_progress: t("ui.curation.role.in_progress"),
     unlabeled: t("ui.curation.role.unlabeled"),
   };
   return labels[role];
