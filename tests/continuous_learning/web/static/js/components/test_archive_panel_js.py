@@ -90,6 +90,19 @@ def test_hiding_a_finished_job_remembers_it_so_the_next_visit_does_not_show_it_a
 
 
 @needs_node
+def test_an_import_under_another_name_says_why_in_its_title():
+    script = (
+        SETUP
+        + """
+    jobs = [{ ...imported, result: { ...imported.result, renamed: true } }];
+    const page = await mount();
+    return page.card().querySelector(".archive-title").textContent;
+    """
+    )
+    assert dom_run(MODULE, script) == "ui.archive.card.imported_renamed"
+
+
+@needs_node
 def test_a_job_that_still_runs_is_followed_until_the_import_ends_and_the_list_is_read_again():
     script = (
         SETUP

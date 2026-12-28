@@ -4763,6 +4763,7 @@
   "ui.archive.card.cancel_import_note": "Cancelar é seguro: o projeto novo é removido e nenhum projeto é alterado.",
   "ui.archive.card.exported": "Projeto exportado para {file}",
   "ui.archive.card.imported": "Projeto importado como {name}",
+  "ui.archive.card.imported_renamed": "Projeto importado como {name}, porque o nome no arquivo já estava em uso ou tinha um caractere invisível",
   "ui.archive.card.export_cancelled": "Exportação cancelada",
   "ui.archive.card.import_cancelled": "Importação cancelada",
   "ui.archive.card.export_failed": "Exportação interrompida por um erro",

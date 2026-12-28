@@ -262,6 +262,19 @@ def test_free_name_adds_a_number_to_a_taken_name_and_keeps_the_length_limit(kit)
     assert len(free_name(kit.projects, "x" * 200)) == 80
 
 
+def test_free_name_drops_invisible_characters_and_never_gives_only_dots(kit):
+    assert free_name(kit.projects, "a\u202eb\u200b") == "ab"
+    assert free_name(kit.projects, "..") == "Project"
+    assert free_name(kit.projects, "\u202e") == "Project"
+    assert free_name(kit.projects, "." * 80 + "a") == "Project"
+
+
+def test_an_archive_name_with_an_invisible_character_gets_a_clean_name(kit):
+    manifest = ArchiveManifest({"project": {"name": "a\u202eb"}}, {})
+    _, name = create_project(kit.projects, manifest)
+    assert name == "ab"
+
+
 def test_free_name_treats_a_decomposed_name_as_the_same_name(kit):
     kit.projects.create("A\u00e7\u00e3o")
     decomposed = "Ac\u0327a\u0303o"
