@@ -1,0 +1,1 @@
+- Activity shows the state of a finished job as the same badge as Models > Runs (an icon and a word in the tone of the state).

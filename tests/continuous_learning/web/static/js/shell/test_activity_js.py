@@ -30,7 +30,7 @@ const words = {
   "ui.activity.kind.import_images.ended": "Imported", "ui.activity.kind.ml_train.ended": "Trained",
   "ui.activity.phase.download": "Downloading the weights", "ui.activity.waiting": "Waiting",
   "ui.activity.restarted": "Started again", "ui.activity.resumed": "Resumed: {done} of {total} done", "ui.activity.none": "Nothing", "ui.activity.none_here": "None here",
-  "ui.activity.state.done": "Done", "ui.activity.state.failed": "Failed", "ui.activity.state.cancelled": "Cancelled",
+  "ui.models.state.done": "Done", "ui.models.state.failed": "Failed", "ui.models.state.cancelled": "Cancelled",
   "ui.activity.result.added": "{count} added", "ui.activity.result.duplicates.one": "{count} duplicate",
   "ui.activity.result.duplicates.other": "{count} duplicates",
   "ui.activity.cancel": "Cancel", "ui.activity.resume": "Resume", "ui.activity.panel.active": "Running and waiting", "ui.activity.panel.ended": "Recently ended",
@@ -160,6 +160,26 @@ def test_a_comparison_names_its_versions_and_a_job_the_app_started_for_a_page_sa
         """,
     )
     assert shown == ["Comparing m2 with m1", "m2 compared with m1", True, False]
+
+
+@needs_node
+def test_a_finished_job_shows_its_state_as_the_badge_of_runs():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        await start([]);
+        return ["done", "failed", "cancelled"].map((state) => {
+          const badge = mod.jobRow(job({ state })).querySelector(".activity-state .badge");
+          return [badge.className, badge.textContent, Boolean(badge.querySelector("svg"))];
+        });
+        """,
+    )
+    assert shown == [
+        ["badge badge-ok", "Done", True],
+        ["badge badge-danger", "Failed", True],
+        ["badge badge-warn", "Cancelled", True],
+    ]
 
 
 @needs_node
@@ -480,7 +500,7 @@ def test_every_state_and_filter_of_the_activity_has_a_text_in_both_languages():
         for name in ("all", "active", "done", "failed", "versions"):
             assert words[f"ui.activity.filter.{name}"]
         for state in ("done", "failed", "cancelled"):
-            assert words[f"ui.activity.state.{state}"]
+            assert words[f"ui.models.state.{state}"]
 
 
 def test_the_step_of_a_job_is_a_second_line_in_the_style_sheet():

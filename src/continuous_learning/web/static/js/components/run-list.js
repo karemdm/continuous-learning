@@ -19,9 +19,10 @@ import { formatDate, formatDay, formatDecimal, formatNumber, formatTime } from "
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { suggestionsLine } from "../shell/measure.js";
+import { stateBadge } from "../shell/activity.js";
 import { examplesCell, isMeasured, measureCell, measureNote, measureNoteKey, measureTd, primaryOf, runName, runReason } from "./run-cells.js";
 import { drawCurves, metricOf } from "./run-chart.js";
-import { boxProgress, boxSteps, isBoxRun, paramRows, ranFor, restartedNote, splitNote, stateBadge, tile, warningNotes } from "./run-detail.js";
+import { boxProgress, boxSteps, isBoxRun, paramRows, ranFor, restartedNote, splitNote, tile, warningNotes } from "./run-detail.js";
 import { examplesList } from "./example-chips.js";
 import { clearDeletedButton, versionGone } from "./run-clear.js";
 
