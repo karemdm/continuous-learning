@@ -3,6 +3,7 @@
 import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from continuous_learning.projects.project_models import ANOMALY, ProjectClass
 
@@ -73,6 +74,20 @@ def normalize_name(text: str) -> str:
     """
     plain = "".join(char for char in unicodedata.normalize("NFD", text) if not unicodedata.combining(char))
     return " ".join(plain.casefold().split())
+
+
+def numbered_first(found: dict[str, list[Any]]) -> dict[str, list[Any]]:
+    """Put classes that are only numbers (a YOLO folder with no names file) in numeric order.
+
+    Args:
+        found: the classes by normalized name, in the order they were first seen.
+
+    Returns:
+        The same classes ordered by number when every name is a whole number, else as they came.
+    """
+    if not all(key.isdecimal() for key in found):
+        return found
+    return dict(sorted(found.items(), key=lambda item: int(item[0])))
 
 
 def shared_prefix(names: Sequence[str]) -> str | None:

@@ -108,6 +108,13 @@ def test_a_yolo_folder_with_no_names_file_brings_its_boxes_under_classes_named_b
     assert len(boxes_of(stack, pid, "a").objects) == 2 and result.result["labels"]["taught"] > 0
 
 
+def test_classes_named_only_by_number_are_proposed_in_numeric_order(stack, pid, yolo):
+    (yolo / "classes.txt").unlink()
+    (yolo / "labels" / "a.txt").write_text("10 0.2 0.2 0.2 0.2\n2 0.65 0.3 0.3 0.4\n", encoding="utf-8")
+    preview = build_box_preview(scan_boxes(yolo, "yolo"), stack[0].get(pid).classes_of(DETECTION))
+    assert [group.name for group in preview.groups] == ["0", "1", "2", "10"]
+
+
 def test_a_bad_request_creates_nothing(stack, pid, yolo):
     scan = scan_boxes(yolo, "yolo")
     _, images, labels, classes, scheduler = stack

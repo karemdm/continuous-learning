@@ -29,7 +29,10 @@ KINDS = {
 FOLDER_KINDS = ("images", "labeled")  # the kinds that import a folder of images
 SHAPE_FORMATS = ("coco", "yolo", "cvat", "masks", "labelme")  # not data.formats.shapes: it loads numpy
 FOLDER_FORMATS = ("yolo", "masks")  # formats whose class names come from a file next to the labels
-NO_NAMES = "No classes.txt or data.yaml was found: the classes are named by their number."
+NO_NAMES = (
+    "No classes.txt or data.yaml was found in the folder, its labels folder or its parent: the classes are "
+    "named by their number. Add the file and import again, or rename the classes in Settings."
+)
 DELIMITERS = {",": ",", ";": ";", "tab": "\t"}  # what --delimiter says, and what the route reads
 SHAPE_TYPE = "segmentation"  # the route of shapes needs the type: the one segmentation type there is
 CLASS_KINDS = ("labeled", "csv")  # the kinds that choose a type with --type: boxes and shapes have one each

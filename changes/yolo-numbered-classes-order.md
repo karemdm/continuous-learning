@@ -1,0 +1,1 @@
+- Importing a YOLO folder with no names file now proposes its numbered classes in numeric order, and says where the names file is looked for.
