@@ -98,11 +98,11 @@ def role_of(entry: LabelEntry | None, measure: Collection[str], image_id: str) -
         image_id: the image.
 
     Returns:
-        ``measure``, ``taught`` or ``unlabeled``.
+        ``measure``, ``taught`` (labeled in the type: a class, or marked complete) or ``unlabeled``.
     """
     if image_id in measure:
         return "measure"
-    return "taught" if entry is not None and entry.class_id else "unlabeled"
+    return "taught" if entry is not None and entry.labeled else "unlabeled"
 
 
 def summarize(
@@ -117,14 +117,16 @@ def summarize(
 
     Returns:
         ``count``, ``taught``, ``measure``, ``unlabeled``, ``classes`` (the sorted ids of the classes the
-        taught images have; an image kept to measure never gives its class), ``suggested`` (how many wait
-        for an answer to a suggestion, the ones Send to review queues) and ``tasks`` (images per task id).
+        taught images have, as image classes or on their objects; an image kept to measure never gives one),
+        ``suggested`` (how many wait for an answer to a suggestion, the ones Send to review queues) and
+        ``tasks`` (images per task id).
     """
     roles = Counter(role_of(entry, measure, image_id) for image_id, entry in page)
     classes = {
-        entry.class_id
+        class_id
         for image_id, entry in page
-        if entry is not None and entry.class_id and image_id not in measure
+        if entry is not None and entry.labeled and image_id not in measure
+        for class_id in (*entry.class_ids, *(name for name, _ in entry.boxes))
     }
     per_task = Counter(str(member.get(image_id)) for image_id, _ in page if member.get(image_id) is not None)
     return {
