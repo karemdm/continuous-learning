@@ -12,7 +12,7 @@ from continuous_learning.web.api.labels.mask_suggestions import (
 from continuous_learning.web.api.models.learn_schemas import NearOut, TopOut
 from continuous_learning.web.api.projects.projects_api import Strict
 
-BOX_OPS_MAX = 300  # the most suggested boxes one write of "Accept Likely in this image" answers
+REVIEW_OPS_MAX = 5000  # the most suggestions (boxes, masks or regions) one write of an image answers
 UNDO_LIKELY_MAX = 100_000  # the most images one undo of a batch accept takes back
 
 
@@ -242,7 +242,7 @@ class ReviewSet(Strict):
     """
 
     rev: int = Field(ge=0)
-    ops: list[ReviewOpIn] = Field(min_length=1, max_length=BOX_OPS_MAX)
+    ops: list[ReviewOpIn] = Field(min_length=1, max_length=REVIEW_OPS_MAX)
     batch: bool = False
     use_as_example: bool = False
     run: str | None = Field(default=None, min_length=1, max_length=64)

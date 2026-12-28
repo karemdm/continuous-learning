@@ -9,6 +9,7 @@ const toasts = document.createElement("div");
 toasts.id = "toasts";
 document.body.append(toasts);
 const requests = [];
+let FIELD = "boxes";
 const BOXES = { i1: [{ id: "s1" }, { id: "s2" }], i2: [], i3: [{ id: "s3" }] };
 globalThis.fetch = async (url, init = {}) => {
   const body = init.body ? JSON.parse(init.body) : null;
@@ -17,7 +18,7 @@ globalThis.fetch = async (url, init = {}) => {
   const image = path.split("/suggestions/")[1]?.split("/")[0];
   const json = path.endsWith("/undo-likely") ? { undone: body.images.length, skipped: [] }
     : path.endsWith("/review") ? { rev: body.rev + 1 }
-    : path.includes("/suggestions/") ? { rev: 4, run: "r1", boxes: BOXES[image] ?? [] } : {};
+    : path.includes("/suggestions/") ? { rev: 4, run: "r1", [FIELD]: BOXES[image] ?? [] } : {};
   return { ok: true, status: 200, headers: new Headers(), json: async () => json };
 };
 const root = document.createElement("div");
@@ -51,7 +52,7 @@ const settle = async () => { for (let i = 0; i < 30; i++) { await tick(); } };
 
 
 @needs_node
-def test_the_button_is_only_for_boxes_and_shows_in_suggestions_to_review():
+def test_the_button_is_for_boxes_and_shapes_and_shows_in_suggestions_to_review():
     shown = dom_run(
         MODULE,
         PAGE
@@ -60,6 +61,9 @@ def test_the_button_is_only_for_boxes_and_shows_in_suggestions_to_review():
         const none = root.querySelector("#selection-suggestions");
         const s = make("detection", "labeled");
         mod.buildSuggestionAnswers(s);
+        const shapes = make("segmentation");
+        mod.buildSuggestionAnswers(shapes);
+        shapes.q("#selection-suggestions").remove();
         const button = root.querySelector("#selection-suggestions");
         mod.paintSuggestionAnswers(s);
         const labeled = button.hidden;
@@ -104,8 +108,8 @@ def test_accept_answers_every_suggested_box_of_each_image_in_one_batch_write_and
         ["i3/review", {"rev": 4, "ops": [{"id": "s3", "action": "accept"}], "batch": True, "run": "r1"}],
     ]
     assert shown["removed"] == ["i1", "i3"]
-    assert "ui.boxreview.accepted_all.done" in shown["toast"]
-    assert "ui.data.suggestions.left" in shown["toast"]  # i2 had no suggested box
+    assert "ui.data.suggestions.accepted" in shown["toast"]
+    assert "ui.data.suggestions.left" in shown["toast"]  # i2 had no suggestion
     assert shown["undo"] == {"images": [{"image_id": "i1", "rev": 5}, {"image_id": "i3", "rev": 5}]}
 
 
@@ -124,3 +128,22 @@ def test_reject_is_not_a_batch_write():
         """,
     )
     assert shown == [[False, "reject"], [False, "reject"]]
+
+
+@needs_node
+def test_masks_and_more_than_three_hundred_suggestions_are_all_answered():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        FIELD = "masks";
+        BOXES.i1 = Array.from({ length: 450 }, (_, n) => ({ id: `m${n}` }));
+        const s = make("segmentation");
+        mod.buildSuggestionAnswers(s);
+        root.querySelector("#selection-suggestions").click();
+        document.querySelector(".dialog-foot .btn-primary").click();
+        await settle();
+        return requests.filter(([method]) => method === "POST" && !String(method).includes("undo")).map(([, path, body]) => [path.split("/").slice(-2).join("/"), body.ops.length]);
+        """,
+    )
+    assert shown == [["i1/review", 450], ["i3/review", 1]]
