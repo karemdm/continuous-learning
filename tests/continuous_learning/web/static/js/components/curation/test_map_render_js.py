@@ -117,6 +117,24 @@ def test_a_class_map_names_the_images_kept_to_measure_instead_of_saying_they_hav
 
 
 @needs_node
+def test_the_legend_lists_the_classes_in_their_order_then_the_images_kept_to_measure_then_none():
+    data = (
+        "{ids: ['a', 'b', 'c', 'd'], label: [null, null, 'c2', 'c1'],"
+        " role: ['unlabeled', 'measure', 'taught', 'taught'],"
+        " task: [null, null, null, null], group: [null, null, null, null]}"
+    )
+    classes = "[{id: 'c1', name: 'Rose', color: '#f00'}, {id: 'c2', name: 'Tulip', color: '#0f0'}]"
+    palette = "{muted: '#999', brand: '#00f', classes: ['#0f0']}"
+    legend = node_json(MODULE, "colorPoints", f"colorPoints({data}, 'class', {classes}, {palette}).legend")
+    assert [item["text"] for item in legend] == [
+        "Rose",
+        "Tulip",
+        "ui.curation.role.measure",
+        "ui.curation.map.none",
+    ]
+
+
+@needs_node
 def test_a_task_map_adds_one_ring_to_the_legend_for_the_images_kept_to_measure():
     data = "{ids: ['a', 'b'], label: ['c1', null], role: ['taught', 'measure'], task: [1, 1], group: [0, 0]}"
     palette = "{muted: '#999', brand: '#00f', classes: ['#0f0']}"
