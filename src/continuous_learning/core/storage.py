@@ -4,7 +4,9 @@ A write goes to a temporary file in the same folder, is flushed to disk and then
 ``os.replace``, so a reader sees the old file or the new one, never half of it. On Windows an antivirus or a
 sync client can hold the target for a moment; the replace is retried with a growing delay. The same happens to
 a reader that opens the file while another thread or program is replacing it: Windows answers with a
-``PermissionError`` for that instant, so a read is retried too before the file is called damaged.
+``PermissionError``, or a ``FileNotFoundError``, for that instant, so a read is retried too before the file is
+called damaged. A missing file is retried only while it is back or a temporary copy of a writer sits next to
+it, so a file that was never written still fails at once.
 
 The data files of a project and the job queue are written with ``backup=True``: the copy being replaced is
 kept as ``<name>.bak``, and a read that finds the file damaged takes the content of that copy, puts it back in
@@ -12,6 +14,7 @@ place and keeps the damaged file aside as ``<name>.damaged``.
 """
 
 import errno
+import glob
 import hashlib
 import json
 import logging
@@ -36,9 +39,8 @@ FORMAT_VERSION = "format_version"
 REPLACE_ATTEMPTS = 6
 REPLACE_DELAY = 0.05  # seconds before the first retry; doubles on each one
 READ_ATTEMPTS = 8
-READ_DELAY = (
-    0.01  # seconds before the first retry of a read refused with a PermissionError; doubles on each one
-)
+READ_DELAY = 0.01  # seconds before the first retry of a refused read; doubles on each one
+WINDOWS = os.name == "nt"  # only there does an open during a replace fail
 BACKUP_SUFFIX = ".bak"
 HASH_CHUNK = 1 << 20  # bytes hashed at a time, so a big file is never loaded whole
 DAMAGED_SUFFIX = ".damaged"
@@ -214,19 +216,35 @@ def read_text(path: Path) -> str:
         The content, decoded as UTF-8.
 
     Raises:
-        OSError: if the file cannot be read (a ``PermissionError`` only after every attempt).
+        OSError: if the file cannot be read (a ``PermissionError``, or on Windows a ``FileNotFoundError`` of a
+            file being replaced, only after every attempt).
         ValueError: if the content is not UTF-8.
     """
     delay = READ_DELAY
     for attempt in range(READ_ATTEMPTS):
         try:
             return path.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            if not WINDOWS or attempt == READ_ATTEMPTS - 1 or (attempt > 0 and not being_replaced(path)):
+                raise
         except PermissionError:
             if attempt == READ_ATTEMPTS - 1:
                 raise
-            time.sleep(delay)
-            delay *= 2
+        time.sleep(delay)
+        delay *= 2
     raise AssertionError("unreachable")  # pragma: no cover (the loop returns or raises)
+
+
+def being_replaced(path: Path) -> bool:
+    """Tell whether a missing file may only be in the middle of a replace.
+
+    Args:
+        path: the file a read did not find.
+
+    Returns:
+        True when it is there again or a temporary copy of a writer of this module sits next to it.
+    """
+    return path.exists() or any(path.parent.glob(f"{glob.escape(path.name)}.*.tmp"))
 
 
 def read_json(

@@ -103,4 +103,4 @@ def test_overview_evaluate_and_data_wire_the_flags_and_checks():
     state = read_static("js", "components", "data", "data-state.js")
     assert 'issues: takeFlag("issues", "1"), notes: notesAsked },' in state
     build = read_static("js", "components", "data", "data-build.js")
-    assert "...referenceQuery(s), ...markQuery(s.marks), ...idsQuery(s.ids) }," in build
+    assert "...referenceQuery(s), ...markQuery(s.marks), ...idsQuery(s.ids, s.region) }," in build

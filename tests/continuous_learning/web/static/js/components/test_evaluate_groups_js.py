@@ -73,7 +73,8 @@ def test_evaluate_shows_the_groups_under_the_measure_and_the_grid_filters_by_the
     page = read_static("js", "pages", "evaluate.js")
     assert "groups.element" in page and "showGroups(groups, card)" in page and "groups.cache.clear()" in page
     build = read_static("js", "components", "data", "data-build.js")
-    assert "...idsQuery(s.ids) }" in build  # a link with ids filters the first page of the grid too
+    # a link with ids or a region filters the first page of the grid too
+    assert "...idsQuery(s.ids, s.region) }" in build
 
 
 @needs_node
