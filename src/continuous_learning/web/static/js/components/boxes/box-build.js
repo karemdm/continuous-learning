@@ -48,7 +48,7 @@ import { buildCopyButton } from "./box-copy.js";
 import { buildCopyPick } from "./box-copy-pick.js";
 import { applyReview, createClass, maskUrl, openBatch, readSteps, refreshSummary, segmentService, showNewer } from "./box-data.js";
 import { closeDraw, deleteRow, digitOf, duplicateSelected, filterChanged, hideAll, hoverRow, modelSeen, openDraw, pickedSuggestion, reviewChanged, rowsVisibility, scopeChanged, selectBox, selectRow, swipeImage, thresholdChanged, tuneChanged } from "./box-hooks.js";
-import { askConflict, changed, removeAllBoxes, reviewSaved, saved, toggleAbsent, toggleComplete, travel } from "./box-marks.js";
+import { askConflict, changed, readCurrentAgain, removeAllBoxes, reviewSaved, saved, toggleAbsent, toggleComplete, travel } from "./box-marks.js";
 import { canLeave, chooseClass, cycleFill, imageGone, keysBackToImage, setQueueOpen, setTool, showImage, visible } from "./box-nav.js";
 import { announce, paintButtons, paintHelp, paintNextReady, paintQueue, paintSave, paintScope, paintZoom, placeActions } from "./box-paint.js";
 import { AUTO_KEY, HELP_NOTE, QUEUE_KEY } from "./box-state.js";
@@ -118,7 +118,7 @@ export function buildStage(s) {
     shapes: s.shaped,
     onSave: (state, error) => paintSave(s, state, error),
     onSaved: (imageId, state) => saved(s, imageId, state),
-    onConflict: (imageId, theirs, mine) => askConflict(s, imageId, theirs, mine),
+    onConflict: (imageId, theirs, mine, base) => askConflict(s, imageId, theirs, mine, base),
     onGone: (imageId, error) => imageGone(s, imageId, error),
     // a painted mask sends its PNG, at the size of the image; the save waits a little longer after a stroke
     maskPng: (imageId, item, before) => s.editor.maskPng(item, before, maskUrl(s, imageId, item.id)),
@@ -473,8 +473,9 @@ export async function finishMount(s) {
   paintZoom(s, 1);
   paintSave(s, "saved");
   readSteps(s);
-  // a version applied while the tab was away is offered with Show when the person comes back
-  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && refreshSummary(s), { signal: s.signal });
+  // a version applied while the tab was away is offered with Show when the person comes back, and what another tab
+  // saved on the image on screen is drawn
+  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && (refreshSummary(s), readCurrentAgain(s)), { signal: s.signal });
   await s.queue.reload(s.filter, askedImage(s.asked));  // Open in Label of the image viewer of Data: that image
   s.firstLoad = false;
   paintQueue(s);

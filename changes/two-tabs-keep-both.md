@@ -1,0 +1,1 @@
+- Label: when another tab saved the boxes or shapes of an image first, the dialog says what each tab changed (for example "removed 1 box of car") and offers to keep both changes; a tab that comes back draws what another tab saved on the image on screen.

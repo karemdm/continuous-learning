@@ -19,7 +19,7 @@ globalThis.fetch = async (url, init = {}) => {
 const session = mod.createBoxSession({
   projectId: "p", type: "detection", delay: 1e9, onSave: () => undefined,
   onSaved: (imageId, saved) => events.push(["saved", imageId, saved.rev]),
-  onConflict: (imageId, theirs) => events.push(["conflict", imageId, theirs.rev]),
+  onConflict: (imageId, theirs, mine, base) => events.push(["conflict", imageId, theirs.rev, base.rev]),
 });
 """
 
@@ -48,7 +48,7 @@ def test_the_box_session_saves_the_whole_image_with_its_revision_and_hands_a_con
     assert first[:2] == ["PUT", "/api/projects/p/types/detection/labels/i1/boxes"]
     assert first[2]["rev"] == 4 and first[2]["boxes"][0]["bbox"] == [0.123457, 0.1, 0.2, 0.2]
     assert second[2]["rev"] == 5 and second[2]["complete"] is True
-    assert ["conflict", "i1", 9] in shown["events"]
+    assert ["conflict", "i1", 9, 5] in shown["events"]  # with the revision this tab saved last
 
 
 @needs_node
@@ -291,4 +291,4 @@ def test_try_again_saves_an_image_whose_write_failed_and_a_conflict_without_the_
     )
     assert shown["puts"] == 3
     assert ["saved", "i1", 5] in shown["events"]
-    assert ["conflict", "i1", 9] in shown["events"]
+    assert ["conflict", "i1", 9, 5] in shown["events"]  # with the revision this tab saved last

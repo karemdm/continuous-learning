@@ -94,3 +94,22 @@ def test_the_close_callback_is_optional():
     """
     )
     assert dom_run(MODULE, script) == {"log": ["mine"], "gone": True}
+
+
+@needs_node
+def test_keeping_both_is_the_main_choice_when_it_is_offered():
+    script = (
+        SETUP
+        + """
+    mod.openConflict({ title: "T", text: "x", keepTheirs: "A", keepMine: "B",
+      keepBoth: { label: "Both", onClick: () => log.push("both") } });
+    const shown = buttons().map((b) => [b.textContent, b.className]);
+    await pick("Both");
+    return { shown, log, gone: dialog() === null };
+    """
+    )
+    assert dom_run(MODULE, script) == {
+        "shown": [["A", "btn btn-secondary"], ["B", "btn btn-secondary"], ["Both", "btn btn-primary"]],
+        "log": ["both"],
+        "gone": True,
+    }

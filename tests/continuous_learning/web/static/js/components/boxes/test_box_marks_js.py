@@ -317,3 +317,62 @@ def test_a_settled_conflict_reads_the_counts_again_for_what_the_other_tab_change
         """,
     )
     assert shown == {"scheduled": True}
+
+
+@needs_node
+def test_the_conflict_says_what_each_tab_changed_and_keeping_both_saves_both_changes():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const said = [];
+        const kept = [];
+        const box = (id, class_id) => ({ id, class_id, bbox: [0, 0, 0.1, 0.1] });
+        const base = { rev: 3, complete: false, absent: [], boxes: [box("a", "c45"), box("b", "c50")] };
+        const theirs = { ...base, rev: 4, boxes: [box("a", "c45")] };
+        const mine = { ...base, boxes: [box("b", "c50")] };
+        const s = make({
+          say: (key, params) => (said.push([key, params]), key),
+          byId: new Map([["c45", { name: "car" }], ["c50", { name: "bus" }]]),
+          session: soft({ state: () => STATE, seen: () => new Set(), keepMine: (id, t, m) => kept.push(m.boxes.map((item) => item.id)) }),
+        });
+        mod.askConflict(s, "i1", theirs, mine, base);
+        const body = said.find(([key]) => key === "ui.boxes.conflict.body")[1];
+        const buttons = [...document.querySelectorAll(".dialog-foot .btn")].map((b) => b.textContent);
+        document.querySelector(".dialog-foot .btn-primary").click();
+        return { body, buttons, kept };
+        """,
+    )
+    assert shown == {
+        "body": {"theirs": "ui.boxes.conflict.removed", "mine": "ui.boxes.conflict.removed"},
+        "buttons": [
+            "ui.boxes.conflict.keep_theirs",
+            "ui.boxes.conflict.keep_mine",
+            "ui.boxes.conflict.keep_both",
+        ],
+        "kept": [[]],  # each tab removed one box: neither is left
+    }
+
+
+@needs_node
+def test_coming_back_draws_what_another_tab_saved_unless_a_change_of_this_tab_waits():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const read = [];
+        const shown = { ...STATE, rev: 2 };
+        const run = async (pending, rev) => {
+          const s = make({
+            session: soft({ state: () => shown, pending: () => pending, isStaged: () => false, latest: async () => ({ rev }) }),
+            review: soft({ refresh: async (id) => read.push(id) }),
+          });
+          await mod.readCurrentAgain(s);
+        };
+        await run(false, 3);
+        await run(true, 3);
+        await run(false, 2);
+        return read;
+        """,
+    )
+    assert shown == ["i1"]

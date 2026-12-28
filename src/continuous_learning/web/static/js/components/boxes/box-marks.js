@@ -10,6 +10,7 @@ import { readSetting, writeSetting } from "../../shell/store.js";
 import { showToast } from "../../shell/toast.js";
 import { completeBlocker } from "./box-keys.js";
 import { openConflict } from "../conflict-dialog.js";
+import { changesOf, mergeStates } from "./box-merge.js";
 import { countLater } from "../geometry-filter.js";
 import { readIssues } from "../geometry-strip.js";
 import { undoLastCheck } from "../label/label-check.js";
@@ -468,24 +469,68 @@ export function reviewSaved(s, imageId, state) {
   }
 }
 
+/** The words of each kind of change a tab made to the boxes of an image. */
+const CHANGE_KEYS = { added: "ui.boxes.conflict.added", removed: "ui.boxes.conflict.removed", changed: "ui.boxes.conflict.changed" };
+
 /**
- * Ask what to keep when another tab changed the boxes of an image first.
+ * Say in words what one tab changed: the boxes added, removed and changed (with their classes) and the marks.
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {Object} before - the state both tabs started from.
+ * @param {Object} after - the state of that tab.
+ * @returns {string} for example "removed 1 box of person".
+ */
+function changeText(s, before, after) {
+  const change = changesOf(before, after);
+  const parts = Object.entries(CHANGE_KEYS).filter(([kind]) => change[kind].length > 0).map(([kind, key]) => {
+    const names = [...new Set(change[kind].map((box) => s.byId.get(box.class_id)?.name ?? "?"))];
+    return s.say(key, { count: change[kind].length, classes: names.join(", ") });
+  });
+  if (change.marks) {
+    parts.push(s.say("ui.boxes.conflict.marks"));
+  }
+  return parts.length > 0 ? parts.join(", ") : s.say("ui.boxes.conflict.nothing");
+}
+
+/**
+ * Ask what to keep when another tab changed the boxes of an image first: what each tab changed since this one last
+ * saved, and the choice to keep both (the change of this tab on top of the other's), one or the other.
  * @param {Object} s - the state of the screen (`createState`).
  * @param {string} imageId - the image.
  * @param {Object} theirs - the state the server has.
  * @param {Object} mine - the state of this tab.
+ * @param {Object} base - the state this tab saved last.
  */
-export function askConflict(s, imageId, theirs, mine) {
+export function askConflict(s, imageId, theirs, mine, base) {
   const choice = { mineKept: false };
   openConflict({
     title: s.say("ui.boxes.conflict.title"),
-    text: s.say("ui.boxes.conflict.body", { theirs: theirs.boxes.length, mine: mine.boxes.length }),
+    text: s.say("ui.boxes.conflict.body", { theirs: changeText(s, base, theirs), mine: changeText(s, base, mine) }),
     keepTheirs: s.say("ui.boxes.conflict.keep_theirs"),
     keepMine: s.say("ui.boxes.conflict.keep_mine"),
     onKeepMine: () => keepMine(s, choice, imageId, theirs, mine),
+    keepBoth: { label: s.say("ui.boxes.conflict.keep_both"), onClick: () => keepMine(s, choice, imageId, theirs, mergeStates(base, mine, theirs)) },
     // any other way out (the first button, Close, Esc) keeps what the other tab saved, as the hint says
     onClose: () => closeConflict(s, choice, imageId, theirs),
   });
+}
+
+/**
+ * Read the image on screen again when the tab comes back, and draw what another tab saved on it meanwhile (nothing
+ * happens while this tab has a change on its way, a copy waiting or a dialog open: the save tells a conflict then).
+ * @param {Object} s - the state of the screen (`createState`).
+ * @returns {Promise<void>} resolves when the image is drawn again, or left as it was.
+ */
+export async function readCurrentAgain(s) {
+  const id = s.queue.current()?.id;
+  const state = id ? s.session.state(id) : null;
+  const quiet = () => !s.session.pending() && !s.session.isStaged(id) && !document.querySelector("dialog[open]");
+  if (!state || !quiet()) {
+    return;
+  }
+  const out = await s.session.latest(id);
+  if (out && out.rev !== state.rev && s.queue.current()?.id === id && s.session.state(id) === state && quiet()) {
+    await s.review.refresh(id);
+  }
 }
 
 /**
@@ -504,12 +549,12 @@ export function showKept(s, imageId) {
 }
 
 /**
- * Keep the boxes of this tab after a conflict (the second button of the dialog).
+ * Keep the boxes of this tab, or both changes, after a conflict.
  * @param {Object} s - the state of the screen (`createState`).
  * @param {{mineKept: boolean}} choice - what the dialog settled so far.
  * @param {string} imageId - the image.
  * @param {Object} theirs - the state the server has.
- * @param {Object} mine - the state of this tab.
+ * @param {Object} mine - the state to keep: the one of this tab, or both changes put together.
  */
 function keepMine(s, choice, imageId, theirs, mine) {
   choice.mineKept = true;
