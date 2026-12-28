@@ -20,6 +20,7 @@ import { clearMarks } from "./data-flags.js";
 import { applyReview, openLearn, showAllClasses } from "./data-review.js";
 import { setIds } from "./data-scope.js";
 import { paintSort } from "./data-sort.js";
+import { paintSuggestionAnswers } from "./data-suggestions.js";
 import { FILTER_SEGMENTS, PHONE, routeWithScope, routeWithTab, tabKey } from "./data-state.js";
 import { clearTags } from "./data-tags.js";
 import { paintViews } from "./data-views.js";
@@ -185,6 +186,7 @@ function paintSelection(s) {
   q("#selection-remove").hidden = selected === 0;
   q("#selection-export").hidden = selected === 0;
   q("#selection-label").hidden = selected === 0 || isObjectType(s.project.type);  // boxes and regions are labelled in Label, with no class for the whole image
+  paintSuggestionAnswers(s);
   paintReferenceButtons(s);
 }
 

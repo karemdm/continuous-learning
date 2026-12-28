@@ -541,6 +541,9 @@ A labelled image shows a chip with the class swatch and name. A grid is a multi-
   no **Label N selected** (a class for a whole image does not apply to regions; they are drawn in Label).
   The selection bar is one 36 px strip that appears only while something is selected; the mouse instructions are the
   tooltip of **Select all shown**.
+  In a boxes project, *Suggestions to review* adds **Answer suggestions...**: one question, then **Accept all** or
+  **Reject all** answers every suggested box of the selected images, Likely or Uncertain (one write per image, accepted
+  boxes reviewed but not examples), with Undo in the toast; an image that changed meanwhile keeps its suggestions.
 - **Remove from project** asks first: the images leave the project, the files stay in the workspace store (nothing is
   deleted from disk, other projects keep them); a project busy with an import says so in the dialog.
 - **Lightbox** (a modal dialog named by the file name, described by the line under it): the original (the thumbnail shows first), name, "7 of 150", dimensions, what the image is (its class, Kept to measure, the suggestion, or the state of its boxes) and size, previous and next

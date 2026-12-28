@@ -1,0 +1,1 @@
+- Data: in a boxes project, Suggestions to review has "Answer suggestions…" in the selection bar, which accepts or rejects every suggested box of the selected images after one question, with Undo.
