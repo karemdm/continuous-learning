@@ -334,9 +334,10 @@ function render(s, resetActive = true) {
   s.empty.hidden = s.shown.length > 0;
   s.list.hidden = s.shown.length === 0;
   // with no match the sentence of the empty state says it, so the heading does not repeat it
-  const quiet = query === "" && !(classes.length > COMPACT_ABOVE || !s.recentBox.hidden);
+  const keysCut = s.numbered && classes.length > KEYED;  // the keys stop at the ninth class: say how to reach the others
+  const quiet = query === "" && !(classes.length > COMPACT_ABOVE || keysCut || !s.recentBox.hidden);
   s.heading.hidden = s.shown.length === 0 || quiet;
-  s.heading.textContent = query === "" ? t("ui.picker.all", { count: classes.length }) : t("ui.picker.results", { count: s.shown.length });
+  s.heading.textContent = query === "" ? t(keysCut ? "ui.picker.all_keys" : "ui.picker.all", { count: classes.length }) : t("ui.picker.results", { count: s.shown.length });
   input.setAttribute("placeholder", t("ui.picker.search"));
   input.setAttribute("aria-label", t("ui.picker.search_label", { count: classes.length }));
   s.list.setAttribute("aria-label", t("ui.picker.list"));
