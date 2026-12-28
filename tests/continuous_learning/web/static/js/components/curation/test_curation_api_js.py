@@ -108,6 +108,7 @@ def test_the_actions_post_their_ids_to_the_right_paths():
         + PIECES
         + """
         await mod.startHealth("p1");
+        await mod.startHealth("p1", true);
         await mod.readSelectionSummary("p1", "detection", ["a", "b"], 2);
         await mod.excludeImages("p1", ["a"], "blurry");
         await mod.restoreImages("p1", ["a"]);
@@ -123,6 +124,7 @@ def test_the_actions_post_their_ids_to_the_right_paths():
     base = "/api/projects/p1"
     assert shown == [
         ["POST", f"{base}/curation/health", None],
+        ["POST", f"{base}/curation/health?by_app=true", None],
         [
             "POST",
             f"{base}/curation/selection",

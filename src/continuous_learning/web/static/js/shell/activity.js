@@ -105,14 +105,16 @@ function nameKindOf(job) {
 }
 
 /**
- * Name the component a job installs or removes, as Settings > Components names it.
+ * Give the values the name of a job is worded with: the component a job installs or removes, as Settings >
+ * Components names it, and the two versions a comparison weighs.
  * @param {{params?: Object}} job - the job of the API.
- * @returns {{name: string}} the name of the component (its id when it has no text), for the `{name}` of the kind.
+ * @returns {{name: string, a?: number, b?: number}} the name of the component (its id when it has no text), for the
+ *   `{name}` of the kind, and the versions of a comparison for `m{b}` and `m{a}`.
  */
-function componentParams(job) {
+function nameParams(job) {
   const extra = String(job.params?.extra ?? "");
   const key = `ui.components.name.${extra}`;
-  return { name: hasText(key) ? t(key) : extra };
+  return { name: hasText(key) ? t(key) : extra, a: job.params?.a, b: job.params?.b };
 }
 
 /**
@@ -125,7 +127,7 @@ function componentParams(job) {
 function jobName(job) {
   const ended = job.state === "done" && hasText(`ui.activity.kind.${nameKindOf(job)}.ended`);
   const kindKey = `ui.activity.kind.${nameKindOf(job)}${ended ? ".ended" : ""}`;
-  const kindText = t(kindKey, componentParams(job));
+  const kindText = t(kindKey, nameParams(job));
   return kindText === kindKey ? nameKindOf(job) : kindText;
 }
 
@@ -314,6 +316,7 @@ export function jobRow(job) {
     versionMade(job) ? el("span", { class: "activity-phase", text: versionMade(job) }) : null,
     rowDuration(job) ? el("span", { class: "activity-phase muted", text: rowDuration(job) }) : null,
     restartedNote(job) ? el("span", { class: "activity-phase muted", text: restartedNote(job) }) : null,
+    job.params?.by_app ? el("span", { class: "activity-phase muted", text: t("ui.activity.by_app") }) : null,
     job.finished ? el("span", { class: "activity-phase muted", text: formatDate(job.finished) }) : null,
     job.state === "failed" && job.error_code ? el("span", { class: "activity-phase activity-error", text: codeText(job.error_code, job.error_params) }) : null,
   ];

@@ -80,3 +80,10 @@ def test_two_requests_at_once_queue_one_job_that_both_follow(tmp_path, idle_queu
     jobs = at_once(idle_queue, partial(submit_health, idle_queue, images, "p1"))
     assert len(jobs) == 2 and jobs[0].id == jobs[1].id
     assert [(job.kind, job.lane) for job in idle_queue.list("p1")] == [(HEALTH_JOB, "light")]
+
+
+def test_a_job_the_app_queues_says_so_and_a_person_who_asks_meanwhile_follows_it(tmp_path, idle_queue):
+    images, _ = world(tmp_path)
+    by_app = submit_health(idle_queue, images, "p1", by_app=True)
+    asked = submit_health(idle_queue, images, "p1")
+    assert asked.id == by_app.id and by_app.params == {"by_app": 1}

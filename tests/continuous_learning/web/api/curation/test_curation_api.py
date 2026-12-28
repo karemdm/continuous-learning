@@ -136,8 +136,9 @@ def test_an_excluded_image_counts_in_no_group(client, pid, ids):
 def test_the_health_job_measures_the_images_and_the_filters_follow_the_thresholds(client, pid, ids):
     url = f"/api/projects/{pid}/curation/health"
     assert client.get(url).json()["ready"] is False
-    queued = client.post(url)
+    queued = client.post(url, params={"by_app": True})
     assert queued.status_code == 202 and queued.json()["kind"] == "curation_health"
+    assert queued.json()["params"] == {"by_app": 1}  # Activity says the app started it
     client.app.state.scheduler.wait(queued.json()["id"], WAIT)
     data = client.get(url).json()
     assert data["ready"] and data["measured"] == 5 and data["counts"]["unreadable"] == 0

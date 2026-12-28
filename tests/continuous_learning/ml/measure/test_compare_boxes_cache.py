@@ -66,3 +66,4 @@ def test_two_comparisons_asked_at_once_queue_one_job_that_both_follow(
     jobs = at_once(idle_queue, partial(compare_boxes_answer, labels, idle_queue, "p1", "detection", 1, 2, {}))
     assert len(jobs) == 2 and jobs[0].id == jobs[1].id
     assert [job.kind for job in idle_queue.list("p1")] == [COMPARE_JOB]
+    assert {key: jobs[0].params[key] for key in ("a", "b", "by_app")} == {"a": 1, "b": 2, "by_app": 1}

@@ -55,13 +55,15 @@ def run_health(images: Images, project_id: str, context: JobContext) -> JsonObje
     return {"measured": done, "total": len(records), "cancelled": cancelled}
 
 
-def submit_health(scheduler: Scheduler, images: Images, project_id: str) -> Job:
+def submit_health(scheduler: Scheduler, images: Images, project_id: str, by_app: bool = False) -> Job:
     """Queue the health job, or follow the one that is already waiting or running.
 
     Args:
         scheduler: the job queue.
         images: the image store.
         project_id: the project.
+        by_app: True when the app queues it by itself for images it never measured, not a person
+            (``by_app`` in its params, which Activity shows); a waiting or running job is followed either way.
 
     Returns:
         The job.
@@ -71,5 +73,10 @@ def submit_health(scheduler: Scheduler, images: Images, project_id: str) -> Job:
     """
     images.projects.get(project_id)
     return scheduler.submit_once(
-        HEALTH_JOB, partial(run_health, images, project_id), project_id, {}, lane=LIGHT
+        HEALTH_JOB,
+        partial(run_health, images, project_id),
+        project_id,
+        {"by_app": 1} if by_app else {},
+        lane=LIGHT,
+        same={},
     )

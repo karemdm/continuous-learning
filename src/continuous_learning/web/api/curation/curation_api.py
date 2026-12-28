@@ -340,18 +340,19 @@ def set_clustering(
 
 
 @router.post("/projects/{project_id}/curation/health", status_code=ACCEPTED)
-def start_health(project_id: str, images: ImagesDep, scheduler: SchedulerDep) -> JobOut:
+def start_health(project_id: str, images: ImagesDep, scheduler: SchedulerDep, by_app: bool = False) -> JobOut:
     """Queue the health job: one decode per image that has no measures yet (it follows a running one).
 
     Args:
         project_id: the project id.
         images: the image store.
         scheduler: the job queue.
+        by_app: True when the page queues it by itself, not a person (Activity says so).
 
     Returns:
         The job (202); poll ``/api/jobs/{id}``. 404 ``project_not_found``.
     """
-    return job_out(submit_health(scheduler, images, project_id))
+    return job_out(submit_health(scheduler, images, project_id, by_app))
 
 
 @router.get("/projects/{project_id}/curation/health", response_model_exclude_unset=True)

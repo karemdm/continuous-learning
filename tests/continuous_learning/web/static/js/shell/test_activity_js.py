@@ -38,6 +38,8 @@ const words = {
   "error.disk_full": "Disk is full", "error.unknown": "Unexpected {code}",
   "ui.activity.kind.ml_install_extra": "Install of {name}", "ui.components.name.sam": "SAM 2.1",
   "error.extra_install_offline": "No connection for {component}",
+  "ui.activity.kind.ml_compare": "Comparing m{b} with m{a}", "ui.activity.kind.ml_compare.ended": "m{b} compared with m{a}",
+  "ui.activity.by_app": "Started by the app to show a page",
 };
 let jobs = [];
 const calls = [];
@@ -142,6 +144,22 @@ def test_a_done_job_is_named_in_the_past_and_one_that_waits_runs_failed_or_cance
     assert names[:2] == ["Import", "Import"]
     assert names[2:5] == ["Imported", "Import", "Import"]  # failed and canceled do not claim it happened
     assert names[5] == "Reading"  # a kind with no past title keeps its only one
+
+
+@needs_node
+def test_a_comparison_names_its_versions_and_a_job_the_app_started_for_a_page_says_so():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        await start([]);
+        const row = (state, params) => mod.jobRow({ id: "j1", kind: "ml_compare", project: "p0001", state, params });
+        const compare = { a: 1, b: 2, by_app: 1 };
+        return [row("running", compare).querySelector("a").textContent, row("done", compare).querySelector("a").textContent,
+          row("done", compare).textContent.includes("Started by the app"), row("done", { a: 1, b: 2 }).textContent.includes("Started by")];
+        """,
+    )
+    assert shown == ["Comparing m2 with m1", "m2 compared with m1", True, False]
 
 
 @needs_node
