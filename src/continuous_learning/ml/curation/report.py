@@ -28,6 +28,7 @@ PAGE = 50  # groups of a check in one answer
 PAGE_MAX = 200
 TAUGHT = "taught"
 MEASURE = "measure"
+IN_PROGRESS = "in_progress"  # boxes or shapes that nobody marked complete yet
 UNLABELED = "unlabeled"
 
 
@@ -39,7 +40,25 @@ class _Context:
     hidden: frozenset[str]
     taught: frozenset[str]
     measure: frozenset[str]
+    started: frozenset[str]
     member: Mapping[str, int]
+
+
+def _role(context: _Context, item: str) -> str:
+    """Give the role of an image in its group.
+
+    Args:
+        context: the roles, the exclusions and the tasks.
+        item: the image id.
+
+    Returns:
+        ``taught``, ``measure``, ``in_progress`` (work started, not marked complete) or ``unlabeled``.
+    """
+    if item in context.taught:
+        return TAUGHT
+    if item in context.measure:
+        return MEASURE
+    return IN_PROGRESS if item in context.started else UNLABELED
 
 
 def _describe(context: _Context, group: Sequence[str]) -> list[JsonObject] | None:
@@ -60,7 +79,7 @@ def _describe(context: _Context, group: Sequence[str]) -> list[JsonObject] | Non
             "id": item,
             "name": context.listed[item].name,
             "task": context.member.get(item),
-            "role": TAUGHT if item in context.taught else MEASURE if item in context.measure else UNLABELED,
+            "role": _role(context, item),
             "image_state": "excluded" if item in context.hidden else "active",
         }
         for item in kept
@@ -138,6 +157,7 @@ def _lists(
         images.exclusions.excluded_ids(project_id),
         labels.labeled_ids(project_id, annotation_type) - measure,
         measure,
+        frozenset(labels.revisions(project_id, annotation_type, started=True)),
         tasks.membership(project_id),
     )
     duplicate = [] if groups is None else duplicate_groups(groups.by_image)
@@ -196,7 +216,8 @@ def build_report(
         ``similar_threshold``, ``similar_ready`` and ``similar_skipped``, ``task``, and in the scope
         ``counts`` (groups of ``duplicates``, ``similar`` and ``leaks``) and ``images`` (their images); the
         page ``groups`` of the check and ``groups_total``. A group has an ``id`` and its ``images`` (``id``,
-        ``name``, ``task``, ``role``, ``image_state``); a leak also names its ``taught`` and ``measure`` ids.
+        ``name``, ``task``, ``role`` (``taught``, ``measure``, ``in_progress`` or ``unlabeled``),
+        ``image_state``); a leak also names its ``taught`` and ``measure`` ids.
 
     Raises:
         ProjectNotFound: if there is no such project.
