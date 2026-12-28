@@ -109,6 +109,16 @@ def test_a_training_that_runs_the_epochs_asked_or_cannot_be_read_says_nothing_mo
     )
 
 
+def test_the_end_of_an_onnx_export_names_the_files_the_folder_and_the_check():
+    files = {"folder": "/out", "files": ["model.onnx", "model.json"]}
+    assert job_text(job("j1", "done", {**files, "check": "passed"}, kind="ml_export_model")) == (
+        "Exporting the model: done (job j1): model.onnx, model.json written to /out, checked: same answers as"
+        " the model"
+    )
+    skipped = job_text(job("j2", "done", {**files, "check": "skipped"}, kind="ml_export_model"))
+    assert skipped.endswith("written to /out, not checked: ONNX Runtime is not installed")
+
+
 def test_the_end_of_an_import_or_an_export_is_one_line_with_its_counts(monkeypatch, capsys):
     monkeypatch.setattr(jobs, "POLL_SECONDS", 0)
     again = {
