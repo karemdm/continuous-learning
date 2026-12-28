@@ -161,6 +161,7 @@ async function drawJobs(s, quiet) {
     return;
   }
   s.list.replaceChildren(...answer.jobs.map((job) => (ACTIVE.includes(job.state) ? liveRow(job, () => drawJobs(s, true)) : jobRow(job))));
+  s.clear.disabled = answer.jobs.length === 0;  // nothing to clear in an empty list
   if (answer.jobs.length === 0) showMessage(s, emptyText(s.choice));
   drawPager(s, answer.jobs.length, answer.total ?? answer.jobs.length);
 }

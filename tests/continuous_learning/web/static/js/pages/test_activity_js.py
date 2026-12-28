@@ -234,7 +234,7 @@ def test_running_and_waiting_jobs_have_a_bar_and_cancel_on_the_page_and_ended_on
 
 
 @needs_node
-def test_clear_finished_jobs_asks_the_api_for_the_chosen_project_and_hides_on_running_and_versions():
+def test_clear_finished_jobs_asks_the_api_for_the_chosen_project_and_hides_on_running_and_versions_and_is_off_when_empty():
     shown = dom_run(
         MODULE,
         SETUP
@@ -252,9 +252,14 @@ def test_clear_finished_jobs_asks_the_api_for_the_chosen_project_and_hides_on_ru
         calls.length = 0;
         clear.click();
         await settle();
-        return { visible, deleted: calls.filter((call) => call.startsWith("DELETE")), toast: document.body.textContent.includes("2 cleared") };
+        const enabled = !clear.disabled;
+        total = 0;
+        chip("all").click();
+        await settle();
+        return { visible, enabled, emptyDisabled: clear.disabled, deleted: calls.filter((call) => call.startsWith("DELETE")), toast: document.body.textContent.includes("2 cleared") };
         """,
     )
     assert shown["visible"] == [True, False, False, True]
     assert shown["deleted"] == ["DELETE /api/jobs?project=p0002"]
+    assert shown["enabled"] is True and shown["emptyDisabled"] is True
     assert shown["toast"] is True
