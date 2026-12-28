@@ -238,15 +238,17 @@ function showHelpOnce(s) {
 }
 
 /**
- * Undo or redo the last change of the image on screen; while a polygon is being drawn, undo removes its last vertex
- * and redo does nothing.
+ * Undo or redo the last change of the image on screen; while a polygon is being drawn, or while click-to-segment
+ * holds prompts, undo removes the last vertex or prompt and redo does nothing.
  * @param {Object} s - the state of the screen (`createState`).
  * @param {boolean} back - true to undo, false to redo.
  */
 export function travel(s, back) {
-  if (s.shaped && s.editor.drawing()) {
-    if (back) {
-      s.editor.removeLastPoint();  // while a polygon is drawn, undo takes back its last vertex, not the last saved change
+  if (s.shaped && (s.editor.drawing() || s.editor.sam.busy())) {
+    if (back && s.editor.drawing()) {
+      s.editor.removeLastPoint();  // undo takes back the last vertex or prompt being placed, not the last saved change
+    } else if (back) {
+      s.editor.sam.removeLast();
     }
     return;
   }

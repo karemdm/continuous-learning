@@ -38,6 +38,7 @@ const make = (over = {}) => new Proxy({
     selected: () => null,
     setBoxes: () => calls.push("setBoxes"),
     drawing: () => false,
+    sam: { busy: () => false },
     deleteAll: () => { calls.push("deleteAll"); return true; },
   }),
   ...over,
@@ -122,6 +123,22 @@ def test_undo_while_a_polygon_is_drawn_removes_its_last_vertex():
         """,
     )
     assert done == ["vertex"]
+
+
+@needs_node
+def test_undo_while_click_to_segment_holds_prompts_removes_the_last_prompt():
+    done = dom_run(
+        MODULE,
+        """
+        const done = [];
+        const s = { shaped: true, queue: { current: () => { done.push("saved"); } },
+          editor: { drawing: () => false, sam: { busy: () => true, removeLast: () => done.push("prompt") } } };
+        mod.travel(s, true);
+        mod.travel(s, false);
+        return done;
+        """,
+    )
+    assert done == ["prompt"]
 
 
 @needs_node
