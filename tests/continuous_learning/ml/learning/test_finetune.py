@@ -30,24 +30,6 @@ WAIT = 60
 FAST = Limits(heartbeat=20.0, cancel_grace=5.0, exit_grace=5.0, poll=0.02)
 
 
-def train(kit, **options):
-    params = options.pop("params", {"epochs": 3})
-    job = ft.submit_train(
-        kit.scheduler,
-        kit.images,
-        kit.labels,
-        kit.families,
-        kit.components,
-        kit.devices,
-        kit.pid,
-        device="cpu",
-        params=params,
-        limits=FAST,
-        **options,
-    )
-    return job
-
-
 def predict(kit, **options):
     return ft.submit_predict(
         kit.scheduler,
@@ -66,7 +48,7 @@ def test_classes_with_too_few_examples_are_left_out_and_two_classes_are_needed(t
     ids, truth = train_kit.populate(per_class=6, teach=0, references=0)
     for image_id in ids[:4] + ids[6:10] + ids[12:15]:  # 4, 4 and 3 examples
         train_kit.labels.set_class(train_kit.pid, image_id, truth[image_id], 0)
-    done = train_kit.scheduler.wait(train(train_kit).id, WAIT)
+    done = train_kit.scheduler.wait(train_kit.train().id, WAIT)
     card = list_cards(train_kit.images.projects.path_of(train_kit.pid))[0]
     assert done.state == "done" and len(card["classes"]) == 2
     assert card["support"]["left_out"] == {train_kit.class_ids[2]: 3}
@@ -77,23 +59,23 @@ def test_classes_with_too_few_examples_are_left_out_and_two_classes_are_needed(t
 def test_too_few_examples_or_a_family_that_does_not_train_are_refused_before_queueing(train_kit):
     train_kit.populate(per_class=6, teach=3, references=0)
     with pytest.raises(NotEnoughExamples):
-        train(train_kit)
+        train_kit.train()
     with pytest.raises(FamilyNotTrainable):
-        train(train_kit, family_id="cls-memory-dinov2")
+        train_kit.train(family_id="cls-memory-dinov2")
     with pytest.raises(FamilyParamsInvalid):
-        train(train_kit, variant_id="huge")
+        train_kit.train(variant_id="huge")
     with pytest.raises(FamilyParamOutOfRange):
-        train(train_kit, params={"epochs": 0})
+        train_kit.train(params={"epochs": 0})
     with pytest.raises(FamilyParamsInvalid):
-        train(train_kit, params={"image_size": 448})  # the fake component has 56 and 112 only
+        train_kit.train(params={"image_size": 448})  # the fake component has 56 and 112 only
     with pytest.raises(TypeNotFound):
-        train(train_kit, annotation_type="detection")
+        train_kit.train(annotation_type="detection")
     assert train_kit.scheduler.list() == []
 
 
 def test_a_cancel_stops_the_training_and_makes_no_version(train_kit):
     train_kit.populate(per_class=8, teach=6, references=0)
-    job = train(train_kit, params={"epochs": 50, "patience": 0, "delay_ms": 200})
+    job = train_kit.train(params={"epochs": 50, "patience": 0, "delay_ms": 200})
     project = train_kit.images.projects.path_of(train_kit.pid)
     while not list_runs(project) or not list_runs(project)[0].get("history"):
         threading.Event().wait(0.02)
@@ -107,7 +89,7 @@ def test_a_failed_training_is_logged(train_kit):
     ids, _ = train_kit.populate(per_class=6, teach=6, references=0)
     record = train_kit.images.load(train_kit.pid)[ids[0]]
     train_kit.images.original_path(ids[0], record.extension).unlink()
-    done = train_kit.scheduler.wait(train(train_kit).id, WAIT)
+    done = train_kit.scheduler.wait(train_kit.train().id, WAIT)
     assert done.state == "failed" and done.error_code == "worker_error"
     assert list_runs(train_kit.images.projects.path_of(train_kit.pid))[0]["state"] == "failed"
 
@@ -115,8 +97,8 @@ def test_a_failed_training_is_logged(train_kit):
 def test_two_trainings_asked_at_once_queue_one_job_and_other_settings_queue_another(train_kit, at_once):
     train_kit.populate(per_class=12, teach=6, references=0)
     with train_kit.scheduler.hold():
-        jobs = at_once(train_kit.scheduler, partial(train, train_kit))
-        other = train(train_kit, params={"epochs": 4})
+        jobs = at_once(train_kit.scheduler, train_kit.train)
+        other = train_kit.train(params={"epochs": 4})
     assert len(jobs) == 2 and jobs[0].id == jobs[1].id
     assert other.id != jobs[0].id
     assert job_out(other).params["settings"]  # the jobs list can show it
@@ -126,7 +108,7 @@ def test_two_trainings_asked_at_once_queue_one_job_and_other_settings_queue_anot
 
 def test_two_predictions_asked_at_once_queue_one_job_that_both_follow(train_kit, at_once):
     train_kit.populate(per_class=12, teach=6, references=0)
-    train_kit.scheduler.wait(train(train_kit).id, WAIT)
+    train_kit.scheduler.wait(train_kit.train().id, WAIT)
     write_current(train_kit.images.projects.path_of(train_kit.pid), "classification", 1)
     with train_kit.scheduler.hold():
         jobs = at_once(train_kit.scheduler, partial(predict, train_kit, device="cpu"))
@@ -137,17 +119,17 @@ def test_two_predictions_asked_at_once_queue_one_job_that_both_follow(train_kit,
 
 def test_a_training_in_the_live_loop_writes_its_suggestions_and_a_pinned_current_keeps_them(train_kit):
     ids, _ = train_kit.populate(per_class=12, teach=6, references=0)
-    first = train_kit.scheduler.wait(train(train_kit).id, WAIT)
+    first = train_kit.scheduler.wait(train_kit.train().id, WAIT)
     guess = train_kit.labels.get(train_kit.pid, ids[-1]).suggestions[0]
     assert (guess["model"], guess["run"]) == (1, first.id)
     write_current(train_kit.images.projects.path_of(train_kit.pid), "classification", 1)
-    train_kit.scheduler.wait(train(train_kit, params={"epochs": 2}).id, WAIT)
+    train_kit.scheduler.wait(train_kit.train(params={"epochs": 2}).id, WAIT)
     assert train_kit.labels.get(train_kit.pid, ids[-1]).suggestions[0]["model"] == 1
 
 
 def test_only_the_current_version_predicts_and_writes_suggestions(train_kit):
     ids, truth = train_kit.populate(per_class=12, teach=6, references=0)
-    train_kit.scheduler.wait(train(train_kit).id, WAIT)
+    train_kit.scheduler.wait(train_kit.train().id, WAIT)
     with pytest.raises(ModelNotCurrent):
         predict(train_kit)
     applied = make_current(
@@ -166,7 +148,7 @@ def test_only_the_current_version_predicts_and_writes_suggestions(train_kit):
 
 def test_a_fine_tuned_version_keeps_the_likely_level_it_used_on_its_card(train_kit):
     train_kit.populate(per_class=12, teach=6, references=0)
-    first = train_kit.scheduler.wait(train(train_kit).id, WAIT)
+    first = train_kit.scheduler.wait(train_kit.train().id, WAIT)
     assert first.state == "done"
     card = list_cards(train_kit.images.projects.path_of(train_kit.pid), "classification")[0]
     assert card["likely_level"]["source"] == "own" and card["likely_level"]["target"] is None
@@ -176,7 +158,7 @@ def test_a_fine_tuned_version_keeps_the_likely_level_it_used_on_its_card(train_k
         1,
         {**choice, "measured": 40, "chosen_at": "2026-12-01T00:00:00Z"},
     )
-    second = train_kit.scheduler.wait(train(train_kit).id, WAIT)
+    second = train_kit.scheduler.wait(train_kit.train().id, WAIT)
     assert second.state == "done"
     used = version_card(train_kit.images.projects.path_of(train_kit.pid), "classification", 2)["likely_level"]
     assert used["target"] == 0.9 and used["from_model"] == 1 and used["reason"] == "not_enough_data"
@@ -196,7 +178,7 @@ def test_a_version_of_the_memory_family_is_not_run_again(train_kit):
 def test_a_batch_halved_to_fit_is_kept_on_the_card_and_the_run_gives_the_batch_used(train_kit):
     train_kit.populate(per_class=8, teach=6, references=0)
     done = train_kit.scheduler.wait(
-        train(train_kit, params={"epochs": 2, "batch_size": 8, "fits": 2}).id, WAIT
+        train_kit.train(params={"epochs": 2, "batch_size": 8, "fits": 2}).id, WAIT
     )
     assert done.state == "done", (done.error_code, done.error_params)
     project = train_kit.images.projects.path_of(train_kit.pid)
@@ -211,7 +193,7 @@ def test_a_batch_halved_to_fit_is_kept_on_the_card_and_the_run_gives_the_batch_u
 def test_the_card_counts_only_the_suggestions_label_shows(train_kit):
     # the card counted the images kept to measure too, whose suggestions Label hides
     train_kit.populate(per_class=12, teach=6, references=3)
-    assert train_kit.scheduler.wait(train(train_kit).id, WAIT).state == "done"
+    assert train_kit.scheduler.wait(train_kit.train().id, WAIT).state == "done"
     suggested = list_cards(train_kit.images.projects.path_of(train_kit.pid))[0]["suggested"]
     assert suggested["n"] == len(train_kit.class_ids) * 3
     assert sum(suggested[level] for level in LEVELS) == suggested["n"]

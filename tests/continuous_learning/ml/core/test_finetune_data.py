@@ -9,37 +9,16 @@ from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.core import train_run
 from continuous_learning.ml.core.finetune_data import measure_answers
-from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.learning import finetune as ft
 from continuous_learning.ml.versions.models import list_cards, version_dir
 from continuous_learning.ml.versions.versions import list_runs, read_answers
 
 WAIT = 60
 
-FAST = Limits(heartbeat=20.0, cancel_grace=5.0, exit_grace=5.0, poll=0.02)
-
-
-def train(kit, **options):
-    params = options.pop("params", {"epochs": 3})
-    job = ft.submit_train(
-        kit.scheduler,
-        kit.images,
-        kit.labels,
-        kit.families,
-        kit.components,
-        kit.devices,
-        kit.pid,
-        device="cpu",
-        params=params,
-        limits=FAST,
-        **options,
-    )
-    return job
-
 
 def test_a_training_makes_a_version_with_its_card_weights_answers_and_history(train_kit):
     ids, truth = train_kit.populate(per_class=20, teach=8, references=10)
-    job = train(train_kit)
+    job = train_kit.train()
     assert (job.kind, job.lane, job.params["variant"]) == (train_run.TRAIN, "cpu", "tiny")
     done = train_kit.scheduler.wait(job.id, WAIT)
     assert done.state == "done", (done.error_code, done.error_params)
