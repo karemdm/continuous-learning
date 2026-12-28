@@ -115,6 +115,8 @@ def test_the_actions_post_their_ids_to_the_right_paths():
         await mod.restoreImages("p1", null);
         await mod.sendToReview("p1", "detection", ["b"]);
         await mod.switchRole("p1", "detection", ["a"], "measure", false);
+        await mod.trashImages("p1", ["c"]);
+        await mod.trashImages("p1", ["c"], true);
         return requests.map((r) => [r.method, r.url, r.body]);
         """,
     )
@@ -136,6 +138,8 @@ def test_the_actions_post_their_ids_to_the_right_paths():
             f"{base}/curation/role",
             {"ids": ["a"], "type": "detection", "role": "measure", "confirm": False},
         ],
+        ["POST", f"{base}/images/trash", {"ids": ["c"]}],
+        ["POST", f"{base}/images/trash/restore", {"ids": ["c"]}],  # the undo
     ]
 
 
@@ -236,8 +240,7 @@ def test_a_list_of_images_goes_in_pieces_and_comes_back_as_one_answer():
         "versions": [1, 2],
         "leaving_measure": 2,
     }
-    assert shown["made"]["changes"] == 6 and shown["made"]["failed"] == [
-        {"id": "i0", "reason": "gone"},
-        {"id": "i10000", "reason": "gone"},
-    ]
-    assert {size for _, size, _ in shown["sent"]} == {10_000, 1}  # never more than the API takes in one call
+    made = shown["made"]  # the change itself goes in pieces of 500, so its dialog can say how far it is
+    assert made["changes"] == 63 and len(made["failed"]) == 21
+    assert made["failed"][0] == {"id": "i0", "reason": "gone"} and made["failed"][-1]["id"] == "i10000"
+    assert {size for _, size, _ in shown["sent"]} == {10_000, 500, 1}  # never more than the API takes at once

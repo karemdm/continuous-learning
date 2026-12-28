@@ -233,6 +233,18 @@ export async function excludeImages(projectId, ids, reason) {
 }
 
 /**
+ * Move images to the trash of the project (Data lists them there and can restore them), or bring them back.
+ * @param {string} projectId - the project.
+ * @param {string[]} ids - the images (a group: a few).
+ * @param {boolean} [back] - true to bring them back from the trash.
+ * @returns {Promise<{ids: string[]}>} the images moved now.
+ */
+export function trashImages(projectId, ids, back = false) {
+  const path = `/api/projects/${projectId}/images/trash${back ? "/restore" : ""}`;
+  return api(path, { method: "POST", body: { ids }, quiet: true });
+}
+
+/**
  * Bring excluded images back.
  * @param {string} projectId - the project.
  * @param {string[]|null} ids - the images, or null for every excluded image of the scope.

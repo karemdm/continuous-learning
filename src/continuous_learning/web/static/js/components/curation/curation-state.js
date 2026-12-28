@@ -67,6 +67,7 @@ export function createState({ project, classes, getTasks, getTotal, onChanged = 
     mislabelList: null,  // the suspects read so far (`labelCheck`, `rows`, `total`)
     checkRun: null,  // the follow of the label check job that runs (`job`, `done`)
     groupList: null,  // the groups of the open check read so far (`check`, `findings`, `groups`, `total`)
+    keptChoice: new Map(),  // the image chosen to stay, by group of copies (none: the suggested one stays)
     summary: null,
     gallery: null,
     generation: 0,

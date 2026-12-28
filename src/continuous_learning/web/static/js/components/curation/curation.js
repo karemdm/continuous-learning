@@ -14,7 +14,7 @@ import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { showToast } from "../../shell/toast.js";
 import { createImageGrid } from "../image-grid.js";
-import { createActionBar, excludeNow, restoreNow } from "./curation-actions.js";
+import { createActionBar, excludeNow, restoreNow, trashNow } from "./curation-actions.js";
 import { createMapSection } from "./curation-map.js";
 import { createRegionsPanel } from "./curation-regions.js";
 import { readRegions } from "./map-api.js";
@@ -419,6 +419,8 @@ function paintPanel(s) {
   const act = {
     select: (ids) => select(s, ids, checkLabel(s.check)),
     excludeRest: (ids) => excludeNow(s, ids, "duplicate", () => reload(s)),
+    trashRest: (ids) => trashNow(s, ids, () => afterAction(s)),  // the images leave the project: its counts change
+    paint: () => paintPanel(s),
     restore: (ids) => restoreNow(s, ids, () => Promise.all([reloadExcluded(s, () => paintChecks(s)), reload(s)])),
     excludedPage: (step) => turnExcluded(s, step, () => paintChecks(s)),
     runHealth: () => runHealth(s, healthHooks(s)),
