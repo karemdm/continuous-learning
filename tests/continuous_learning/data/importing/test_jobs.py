@@ -6,7 +6,6 @@ from functools import partial
 import pytest
 
 from continuous_learning.core.errors_projects import ImportInProgress
-from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.data.importing import jobs
 from continuous_learning.data.media import image_ingest as images_module
 from continuous_learning.data.media.image_collect import check_folder
@@ -14,14 +13,6 @@ from continuous_learning.projects.image_records import Added, Duplicate, ImportR
 from continuous_learning.projects.tasks import Tasks
 
 WAIT = 10
-
-
-@pytest.fixture
-def queue(workspace):
-    scheduler = Scheduler(workspace)
-    scheduler.start()
-    yield scheduler
-    scheduler.shutdown()
 
 
 @pytest.fixture

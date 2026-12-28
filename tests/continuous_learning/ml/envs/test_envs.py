@@ -13,8 +13,6 @@ from continuous_learning.core.errors_install import (
     MlEnvDamaged,
     MlEnvExternal,
 )
-from continuous_learning.core.scheduler import Scheduler
-from continuous_learning.core.workspace import Workspace
 from continuous_learning.ml.envs import envs
 from continuous_learning.ml.envs.devices import Device, Probe
 from continuous_learning.ml.envs.envs import (
@@ -144,15 +142,6 @@ class Smi:
 @pytest.fixture(autouse=True)
 def no_nvidia(monkeypatch):
     monkeypatch.setattr(envs, "nvidia_gpu", lambda: False)
-
-
-@pytest.fixture
-def queue(tmp_path):
-    with Workspace.open(tmp_path / "ws") as workspace:
-        scheduler = Scheduler(workspace)
-        scheduler.start()
-        yield scheduler
-        scheduler.shutdown()
 
 
 def test_the_python_of_a_venv_depends_on_the_system(tmp_path):

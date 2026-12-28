@@ -17,8 +17,6 @@ from continuous_learning.core.errors_install import (
     component_names,
 )
 from continuous_learning.core.errors_ml import MlPythonUnavailable
-from continuous_learning.core.scheduler import Scheduler
-from continuous_learning.core.workspace import Workspace
 from continuous_learning.ml.catalog import install
 from continuous_learning.ml.catalog.extras import STANDALONE_EXTRAS, extra_requirements
 from continuous_learning.ml.catalog.families import Families, availability
@@ -300,15 +298,6 @@ def test_the_sam_extra_installs_what_its_family_imports():
 def test_the_consent_text_names_the_licence_and_no_package():
     text = message("install_consent_required", {"extra": "sam", "licence": "Apache-2.0"}, "en")
     assert "Apache-2.0" in text and "sam" not in text
-
-
-@pytest.fixture
-def queue(tmp_path):
-    with Workspace.open(tmp_path / "ws") as workspace:
-        scheduler = Scheduler(workspace)
-        scheduler.start()
-        yield scheduler
-        scheduler.shutdown()
 
 
 def test_the_job_installs_on_the_cpu_lane_and_makes_the_family_usable(queue, pip, matching):
