@@ -206,6 +206,8 @@ def test_the_right_panel_of_boxes_starts_at_the_top_and_keeps_its_row_actions_qu
     assert ".shape-eye, .shape-actions { opacity: 0; }" in css
     assert ".shape-row:focus-within .shape-eye" in css and "@media (pointer: coarse)" in css
     assert "grid-template-columns: 24px auto minmax(0, 1fr) 14px;" in css
+    # the Reject button of a suggestion has room of its own: it never covers the level word
+    assert ".shape-row.is-suggestion { padding-inline-end: calc(24px + 2 * var(--space-1)); }" in css
     shapes = read_static("js", "components", "shapes", "shape-list.js")
     assert 'class: "btn btn-ghost btn-icon shape-eye"' in shapes and "createMenu" not in shapes
     assert "toggleEye(s, box, event.shiftKey, guess)" in shapes and "onVisibility" in shapes

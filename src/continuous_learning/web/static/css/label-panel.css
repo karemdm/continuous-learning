@@ -107,6 +107,8 @@
 .shape-row.is-hidden .shape-name, .shape-row.is-hidden .class-swatch, .shape-row.is-hidden .shape-source { opacity: 0.5; }
 /* a suggestion waiting for an answer: a dashed swatch (a guess, as on the image) and its level in words */
 .shape-row.is-suggestion { grid-template-columns: 24px auto minmax(0, 1fr) auto; }
+/* its one action (Reject) keeps room of its own at the end, so the level it would cover stays readable */
+.shape-row.is-suggestion { padding-inline-end: calc(24px + 2 * var(--space-1)); }
 .shape-row.is-suggestion .class-swatch { background: transparent; box-shadow: none; outline: 1.5px dashed var(--c); outline-offset: -1.5px; }
 .shape-row.is-suggestion.is-edited .shape-name::after { content: " *"; color: var(--muted); }
 .shape-level { font-size: var(--text-sm); white-space: nowrap; }
@@ -114,6 +116,7 @@
   .shape-row { grid-template-columns: var(--hit-min) auto minmax(0, 1fr) 14px auto; }
   .shape-row.is-suggestion { grid-template-columns: var(--hit-min) auto minmax(0, 1fr) auto auto; }
   .shape-actions { position: static; padding: 0; background: none; }  /* always shown: a column of its own */
+  .shape-row.is-suggestion { padding-inline-end: var(--space-1); }
   .shape-eye, .shape-actions { opacity: 1; }
   .shape-eye, .shape-actions > .btn { inline-size: var(--hit-min); min-inline-size: var(--hit-min); }
 }
