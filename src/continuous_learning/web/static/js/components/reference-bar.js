@@ -8,7 +8,8 @@
  *
  * The switch is off by default: a reference label is the answer of the dataset, and seeing it while labelling
  * would bias the person. The Label screen has no such switch and never asks the server for the answers. The
- * line is hidden while the project has neither reference labels nor labelled images. It is one line: the sentence ends
+ * line is hidden while the project has neither reference labels nor labelled images, and under "To review", whose
+ * toggle "Include images kept to measure" already counts them. It is one line: the sentence ends
  * in an ellipsis (whole in its tooltip), and "No image is kept to measure" can be closed (remembered per project and
  * type in the browser) until some images are kept to measure.
  * @module components/reference-bar
@@ -41,7 +42,8 @@ function agreementText(data) {
  */
 function paintBar(state) {
   const none = state.data !== null && state.data.total + state.data.seen === 0;
-  state.element.hidden = state.data === null || state.data.total + state.data.seen + state.labeled === 0 || (none && state.closed);
+  // under "To review" the toggle "Include images kept to measure (n)" already says it: the line steps aside
+  state.element.hidden = state.reviewing || state.data === null || state.data.total + state.data.seen + state.labeled === 0 || (none && state.closed);
   if (state.data === null) {
     return;
   }
@@ -110,7 +112,8 @@ function closeNotice(state) {
  * @param {Function} options.onReserve - called when the person asks to keep some labelled images to measure.
  * @param {Function} [options.onCount] - called with the images kept to measure each time the counts are read.
  * @returns {Object} the line: `element`, `reload()` (read the counts again), `setActive(on)` (the "Kept to measure"
- *   chip is on: the sentence about them shows) and `refresh()` (texts again).
+ *   chip is on: the sentence about them shows), `setReviewing(on)` (the suggestions to review are listed: the line
+ *   is hidden) and `refresh()` (texts again).
  */
 export function createReferenceBar({ projectId, type, show, onToggle, onReserve, onCount = null }) {
   const note = el("p", { class: "reference-note", role: "status" });
@@ -126,7 +129,7 @@ export function createReferenceBar({ projectId, type, show, onToggle, onReserve,
   const element = el("div", { class: "reference-bar", hidden: true }, note, reserve, toggle, close);
   const state = {
     projectId, type, onCount, closedKey, element, note, label, reserve, toggle, close,
-    data: null, active: false, labeled: 0, closed: readSetting(closedKey, "") === "1",
+    data: null, active: false, reviewing: false, labeled: 0, closed: readSetting(closedKey, "") === "1",
   };
   close.addEventListener("click", () => closeNotice(state));
 
@@ -139,6 +142,14 @@ export function createReferenceBar({ projectId, type, show, onToggle, onReserve,
      */
     setActive(on) {
       state.active = on;
+      paintBar(state);
+    },
+    /**
+     * Say whether the list shows the suggestions to review, whose own toggle counts the images kept to measure.
+     * @param {boolean} on - true while "To review" is open: the line is hidden.
+     */
+    setReviewing(on) {
+      state.reviewing = on;
       paintBar(state);
     },
     refresh: () => paintBar(state),

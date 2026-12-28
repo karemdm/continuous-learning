@@ -59,7 +59,7 @@
 
 /* ---------- the toolbar of the queue: at most two rows (segments and order; levels and the toggle of the held images) ---------- */
 
-.chip-level { display: inline-flex; align-items: center; gap: 4px; border-style: dashed; }
+.chip-level { display: inline-flex; align-items: center; gap: 4px; }  /* one look for every level: its icon tells it */
 .review-levels { display: flex; flex-wrap: wrap; gap: var(--space-1_5); }
 .review-levels[hidden] { display: none; }
 .review-filter { display: grid; gap: var(--space-1); margin-block-end: var(--space-1); }
@@ -100,6 +100,8 @@
   .review-row-lower .review-include { flex: 1 1 auto; }
   .review-row-lower { order: 1; }  /* the levels follow the order menu; Show everything ends the row */
   .review-everything { order: 2; }
+  #data-filters .review-everything { order: 0; }  /* in Data it ends the first row in every view, never moves */
+  #data-filters .review-row-lower { flex-basis: 100%; }  /* so the levels or the states start the next row */
   /* the line of a newer version shares the row: one line that ends in an ellipsis, its words on hover */
   .review-source { flex: 1 1 14rem; min-inline-size: 0; }
   .review-source-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

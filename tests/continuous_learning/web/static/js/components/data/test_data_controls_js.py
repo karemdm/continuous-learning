@@ -78,7 +78,7 @@ s.filters = widget("filters", { announce: () => {} });
 s.reviewFilter = widget("reviewFilter");
 s.legend = widget("legend");
 s.learn = { refreshTexts: () => refreshed.push("learn") };
-s.referenceBar = widget("referenceBar", { setActive: () => {} });
+s.referenceBar = widget("referenceBar", { setActive: () => {}, setReviewing: () => {} });
 s.progress = widget("progress");
 s.exportCard = widget("exportCard");
 s.outlines = widget("outlines");

@@ -80,6 +80,7 @@ export function paint(s) {
   const tagged = s.tags.names.length > 0 || marksChosen(s.marks);
   const narrowed = s.filter.kind !== "all" || s.scope.task !== null || searching || s.ids.length > 0 || s.region !== "" || tagged;
   s.referenceBar?.setActive(s.filter.kind === "reference");
+  s.referenceBar?.setReviewing(s.filter.kind === "review" || s.filter.kind === "level");
   paintFiltersCount(s);
   paintActiveFilters(s);
   paintSort(s);

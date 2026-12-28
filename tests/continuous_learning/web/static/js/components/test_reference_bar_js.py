@@ -150,3 +150,21 @@ def test_a_failed_read_hides_the_line_and_reports_no_count():
         """
     )
     assert dom_run(MODULE, code) == [True, [None]]
+
+
+@needs_node
+def test_the_line_steps_aside_under_to_review_whose_toggle_counts_the_kept_images():
+    code = (
+        SETUP
+        + """
+        const { bar } = make();
+        summary({ total: 20, seen: 0, paired: 0, agree: 0 }, 14);
+        await bar.reload();
+        const shown = bar.element.hidden;
+        bar.setReviewing(true);
+        const reviewing = bar.element.hidden;
+        bar.setReviewing(false);
+        return [shown, reviewing, bar.element.hidden];
+        """
+    )
+    assert dom_run(MODULE, code) == [False, True, False]
