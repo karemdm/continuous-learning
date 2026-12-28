@@ -217,7 +217,7 @@ async function notWritten(s, imageId, sending, error) {
     const theirs = error.params?.current ?? (await latest(s, imageId));  // without it a retry would send the old `rev` again
     if (theirs) {
       s.onSave("pending");  // nothing was written: the indicator says "saved" only once the conflict is settled
-      s.onConflict(imageId, read(s, theirs), sending);
+      s.onConflict(imageId, read(s, theirs), sending, item.saved);
       return;
     }
   }
@@ -525,7 +525,8 @@ async function flush(s) {
  * @param {boolean} [options.shapes=false] - true in a segmentation type: polygons and masks, saved with `.../shapes`.
  * @param {Function} options.onSave - called with `"saving"`, `"saved"`, `"pending"` (a conflict waits for an answer) or `"error"` (and the error).
  * @param {Function} options.onSaved - called with `(imageId, state)` after a write the server accepted.
- * @param {Function} options.onConflict - called with `(imageId, theirs, mine)` when another tab changed the image.
+ * @param {Function} options.onConflict - called with `(imageId, theirs, mine, base)` when another tab changed the image
+ *   (`base` is the state this tab saved last).
  * @param {Function} [options.onGone] - called with `(imageId, error)` when a write finds the image gone from the project
  *   (the session forgets it).
  * @param {Function} [options.maskPng] - gives the PNG (base64) a save sends for a mask, `(imageId, mask, before)`,
@@ -533,7 +534,7 @@ async function flush(s) {
  * @param {number} [options.delay] - how long after the last change the save starts, ms.
  * @returns {Object} the session: `load`, `state`, `seen`, `change`, `stage`, `keep`, `discard`, `isStaged`
  *   (a staged state is on screen and in the history but never written until `keep` or a `change`), `adopt`, `undo`, `redo`, `canUndo`, `canRedo`,
- *   `keepMine`, `keepTheirs`, `flush`, `settle` (saves one image now and resolves when the server has it) and
+ *   `keepMine`, `keepTheirs`, `latest` (the label as the server has it now, or null), `flush`, `settle` (saves one image now and resolves when the server has it) and
  *   `pending`.
  */
 export function createBoxSession({ projectId, type, shapes = false, onSave, onSaved, onConflict, onGone = () => undefined, maskPng = null, delay = SAVE_DELAY_MS }) {
@@ -555,6 +556,7 @@ export function createBoxSession({ projectId, type, shapes = false, onSave, onSa
     canRedo: (imageId) => (s.images.get(imageId)?.future.length ?? 0) > 0,
     keepMine: (imageId, theirs, mine) => keepMine(s, imageId, theirs, mine),
     keepTheirs: (imageId, theirs) => keepTheirs(s, imageId, theirs),
+    latest: (imageId) => latest(s, imageId),
     flush: () => flush(s),
     settle: (imageId) => (s.images.has(imageId) ? (keep(s, imageId), write(s, imageId)) : Promise.resolve()),
     pending: () => [...s.images.values()].some((item) => item.timer !== null || item.writing !== null),
