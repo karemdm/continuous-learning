@@ -421,9 +421,10 @@ def _lists_all(entry: ImageBoxes, has_kept: bool) -> bool:
         has_kept: True when at least one of its boxes is kept (not ignored, not entirely outside the image).
 
     Returns:
-        True when the reader refused no shape of the image and it either has no box (No object) or keeps one.
+        True when the source does not say the image is in progress, the reader refused no shape of it and it
+        either has no box (No object) or keeps one.
     """
-    return not entry.refused and (has_kept or not entry.boxes)
+    return not entry.in_progress and not entry.refused and (has_kept or not entry.boxes)
 
 
 def build_box_preview(

@@ -281,3 +281,15 @@ def test_the_format_of_a_file_follows_its_suffix_unless_one_is_asked(tmp_path):
     assert detect_shape_format(tmp_path / "a.json", "labelme") == "labelme"
     with pytest.raises(BoxFormatUnknown):
         detect_shape_format(tmp_path / "a.csv")
+
+
+def test_an_image_the_file_says_is_in_progress_is_not_marked_complete(tmp_path):
+    square = ((0.1, 0.1), (0.5, 0.1), (0.5, 0.5), (0.1, 0.5))
+    candidate = Candidate(tmp_path / "a.jpg", "a.jpg", str(tmp_path))
+    entry = ImageShapes(candidate, (WIDTH, HEIGHT), [RawShape("Cell", RINGS, (square,))], in_progress=True)
+    scan = ShapeScan("coco", [entry])
+    (instance,) = build_shape_plan(scan, {"cell": "c1"}, (), True, SEGMENTATION).images
+    assert len(instance.shapes) == 1 and not instance.complete
+    assert build_shape_preview(scan, []).complete == 0
+    entry.in_progress = False
+    assert build_shape_preview(scan, []).complete == 1

@@ -489,18 +489,19 @@ def build_objects(shapes: Sequence[tuple[str, RawShape]], width: int, height: in
     return Objects(found, refused)
 
 
-def _lists_all(refused: Sequence[str], has_kept: bool, had_shapes: bool) -> bool:
+def _lists_all(refused: Sequence[str], has_kept: bool, entry: ImageShapes) -> bool:
     """Tell whether an image can be marked complete when the files list every object.
 
     Args:
         refused: the reasons the reader refused shapes of the image.
         has_kept: True when at least one of its shapes is kept.
-        had_shapes: True when the source gave it shapes.
+        entry: the image as the reader found it.
 
     Returns:
-        True when no shape was refused and it either has no shape (No object) or keeps one.
+        True when the source does not say the image is in progress, no shape was refused and it either has no
+        shape (No object) or keeps one.
     """
-    return not refused and (has_kept or not had_shapes)
+    return not entry.in_progress and not refused and (has_kept or not entry.shapes)
 
 
 def build_shape_preview(
@@ -533,8 +534,8 @@ def build_shape_preview(
         polygons += sum(1 for made in objects if made.kind == POLYGON)
         clipped += sum(1 for shape, _ in usable if reaches_outside(shape))
         with_shapes += 1 if usable else 0
-        complete += 1 if all_listed and _lists_all(reasons, bool(usable), bool(entry.shapes)) else 0
-        no_object = not usable and _lists_all(reasons, False, bool(entry.shapes))
+        complete += 1 if all_listed and _lists_all(reasons, bool(usable), entry) else 0
+        no_object = not usable and _lists_all(reasons, False, entry)
         empty += 1 if all_listed and no_object else 0
         seen: set[str] = set()
         for shape, found in usable:
@@ -628,7 +629,7 @@ def build_shape_plan(
                 refused.append(SHAPE_CROWD)
             else:
                 kept.append((class_id, shape))
-        complete = all_listed and _lists_all(refused, bool(kept), bool(entry.shapes))
+        complete = all_listed and _lists_all(refused, bool(kept), entry)
         planned.append(PlannedShapes(entry.candidate, kept, complete, refused))
     return ShapePlan(
         planned,

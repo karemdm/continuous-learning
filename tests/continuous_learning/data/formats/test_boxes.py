@@ -34,6 +34,7 @@ def test_numbers_have_no_trailing_zeros_or_exponents():
 def test_coco_lists_every_labeled_image_with_pixel_boxes_and_the_classes_from_one():
     data = json.loads(coco_boxes_text(IMAGES, CLASSES, "Tiles"))
     assert [item["file_name"] for item in data["images"]] == ["a.jpg", "b.jpg"]  # c.jpg is still to label
+    assert data["images"][0]["complete"] is False and "complete" not in data["images"][1]  # a.jpg in progress
     assert data["categories"] == [{"id": 1, "name": "Crack"}, {"id": 2, "name": 'Say "hi"'}]
     first, second = data["annotations"]
     assert first["bbox"] == [10.0, 10.0, 30.0, 20.0] and first["category_id"] == 1 and first["area"] == 600.0
