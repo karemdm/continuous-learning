@@ -288,8 +288,8 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
     buttons.push(el("button", { type: "button", class: "btn btn-primary", onclick: () => actions.makeCurrent(card.number) }, icon("check"), el("span", { text: t("ui.models.versions.make_current") })));
   }
   const shapes = isShapeCard(card);
-  // a fine-tuned version, one of shapes and one of examples with a head answer the images nobody labeled
-  const answers = finetuned || shapes || (card.type === CLASSIFICATION && card.artefact?.kind === "head");
+  // a fine-tuned version, one of shapes, one of examples with a head and one of anomaly with a bank answer the images nobody labeled
+  const answers = finetuned || shapes || (card.type === CLASSIFICATION && card.artefact?.kind === "head") || (card.type === ANOMALY && card.artefact?.kind === "bank");
   if (isCurrent && answers) {
     buttons.push(el("button", { type: "button", class: "btn btn-secondary", disabled: predicting?.busy === true, onclick: () => actions.predict(card.number) }, icon("sparkle"), el("span", { text: t("ui.models.predict.button") })));
   }

@@ -297,7 +297,7 @@ def test_the_current_version_says_when_the_labels_changed_since_it_learned():
 
 
 @needs_node
-def test_the_current_version_of_examples_of_classification_suggests_again_for_new_images():
+def test_the_current_version_of_examples_or_of_anomaly_suggests_again_for_new_images():
     shown = dom_run(
         MODULE,
         SETUP
@@ -310,8 +310,8 @@ def test_the_current_version_of_examples_of_classification_suggests_again_for_ne
     (head_buttons, head_notes), (bank_buttons, bank_notes) = shown
     assert ENGLISH["ui.models.predict.button"] in head_buttons
     assert ENGLISH["ui.models.predict.memory"] not in head_notes
-    assert ENGLISH["ui.models.predict.button"] not in bank_buttons
-    assert ENGLISH["ui.models.predict.memory"] in bank_notes
+    assert ENGLISH["ui.models.predict.button"] in bank_buttons
+    assert ENGLISH["ui.models.predict.memory"] not in bank_notes
 
 
 @needs_node

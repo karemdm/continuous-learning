@@ -157,6 +157,32 @@ class Levels:
             "separation": self.separation,
         }
 
+    @classmethod
+    def from_json(cls, data: JsonObject) -> "Levels":
+        """Read the levels a version card stored (``to_json``), so the version answers new images with them.
+
+        Args:
+            data: ``levels`` of the card.
+
+        Returns:
+            The levels; a null cut point means no answer of that side is Likely.
+        """
+        missing: JsonObject = data.get("missing_images") or {}
+        share: JsonObject = data.get("defect_share") or {}
+        likely_abnormal, likely_normal = data.get("likely_abnormal"), data.get("likely_normal")
+        return cls(
+            Threshold(data.get("threshold"), data.get("median"), int(data.get("normal_images") or 0)),
+            float("inf") if likely_abnormal is None else float(likely_abnormal),
+            float("-inf") if likely_normal is None else float(likely_normal),
+            data.get("abnormal") or {},
+            data.get("normal") or {},
+            missing.get("defect"),
+            missing.get("normal"),
+            share.get("value"),
+            share.get("from"),
+            data.get("separation"),
+        )
+
 
 def _finite(scores: Sequence[float]) -> np.ndarray:
     """Keep the finite scores.
