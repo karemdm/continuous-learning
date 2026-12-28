@@ -1,0 +1,1 @@
+- Internal: the map job keeps the clusters it already made for the same images and clustering instead of clustering again.
