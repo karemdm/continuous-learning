@@ -120,7 +120,7 @@ def test_choosing_another_format_changes_the_texts_and_keeps_the_path_typed_for_
         const yolo = d.querySelector("#boxes-format-yolo");
         yolo.checked = true;
         change(yolo);
-        const saved = localStorage.getItem("cl.boxes_coco");
+        const saved = localStorage.getItem("cl.boxes_coco:p1");
         const afterYolo = {
           label: d.querySelector("label[for=boxes-path]").textContent,
           placeholder: path.getAttribute("placeholder"),
@@ -189,9 +189,9 @@ def test_a_preview_posts_the_source_remembers_it_and_opens_the_second_dialog():
         return {
           call: calls[0],
           remembered: [
-            localStorage.getItem("cl.boxes_coco"),
+            localStorage.getItem("cl.boxes_coco:p1"),
             localStorage.getItem("cl.boxes_format"),
-            localStorage.getItem("cl.boxes_images_folder"),
+            localStorage.getItem("cl.boxes_images_folder:p1"),
           ],
           second: second.querySelector(".dialog-title").textContent,
           sameDialog: second === first,
@@ -211,3 +211,22 @@ def test_a_preview_posts_the_source_remembers_it_and_opens_the_second_dialog():
     assert shown["remembered"] == ["/data/coco.json", "coco", "/data/images"]
     assert shown["second"] == "ui.boximport.preview_title"
     assert shown["sameDialog"] is False
+
+
+@needs_node
+def test_the_paths_typed_in_one_project_are_not_offered_in_another():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        localStorage.setItem("cl.boxes_coco:p1", "/data/cars.json");
+        localStorage.setItem("cl.boxes_images_folder:p1", "/data/cars");
+        const fields = () => ["#boxes-path", "#boxes-images"].map((id) => dialog().querySelector(id).value);
+        mod.openSource("boxes", { ...PROJECT, id: "p2" }, () => 1, null, []);
+        const other = fields();
+        document.querySelectorAll("dialog").forEach((item) => item.remove());
+        mod.openSource("boxes", PROJECT, () => 1, null, []);
+        return [other, fields()];
+        """,
+    )
+    assert shown == [["", ""], ["/data/cars.json", "/data/cars"]]

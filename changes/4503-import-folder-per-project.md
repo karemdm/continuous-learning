@@ -1,0 +1,1 @@
+- Each project remembers its own folders in Import a folder, Import a labeled dataset and the import of boxes and shapes; a new project starts with an empty field.

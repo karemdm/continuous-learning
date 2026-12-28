@@ -114,3 +114,20 @@ def test_the_remembered_path_of_the_labeled_import_is_selected_so_typing_replace
         """,
     )
     assert shown == [1]
+
+
+@needs_node
+def test_the_source_typed_in_one_project_is_not_offered_in_another():
+    shown = dom_run(
+        MODULE,
+        SERVER
+        + """
+        localStorage.setItem("cl.labeled_folder:p1", "/data/flowers");
+        mod.openLabeledImport({ id: "p2", type: "anomaly" }, () => {});
+        const other = document.querySelector("#labeled-path").value;
+        close();
+        mod.openLabeledImport({ id: "p1", type: "classification" }, () => {});
+        return [other, document.querySelector("#labeled-path").value];
+        """,
+    )
+    assert shown == ["", "/data/flowers"]
