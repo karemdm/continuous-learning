@@ -2719,6 +2719,7 @@
   "ui.activity.kind.ml_sam_encode.ended": "Click-to-segment prepared",
   "ui.activity.kind.example_download": "Downloading the example project",
   "ui.activity.kind.example_download.ended": "Example project downloaded",
+  "ui.activity.phase.load": "Loading the model",
   "ui.activity.phase.download": "Downloading the model weights",
   "ui.activity.phase.pip_download": "Downloading",
   "ui.activity.phase.pip_install": "Installing",

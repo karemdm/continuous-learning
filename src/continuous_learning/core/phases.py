@@ -13,6 +13,7 @@ __all__ = [
     "DOWNLOAD",
     "IMAGES",
     "LABELS",
+    "LOAD",
     "MEASURE",
     "PROJECT_FILES",
     "SUGGEST",
@@ -25,6 +26,7 @@ __all__ = [
 ]
 
 DOWNLOAD = "download"  # the weights of a model, in bytes
+LOAD = "load"  # a worker starts and loads its model, before it reports its own steps
 MEASURE = "measure"  # the measure of a version on the images kept to measure
 WRITE = "write"  # the files of a version (its head, card, answers and order)
 SUGGEST = "suggest"  # the suggestions written in the labels
@@ -52,7 +54,7 @@ def announce(context: Reporter, phase: str) -> None:
 
     Args:
         context: where the job reports.
-        phase: the name of the step (``measure``, ``write`` or ``suggest``).
+        phase: the name of the step (``load``, ``measure``, ``write`` or ``suggest``).
     """
     context.progress(0, 0, "items", phase)
 

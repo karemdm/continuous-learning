@@ -53,6 +53,7 @@ from continuous_learning.core.errors_ml import (
     WorkerTimeLimit,
     WorkerTimeout,
 )
+from continuous_learning.core.phases import LOAD, announce
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import WORKSPACE_FILE
 from continuous_learning.ml.core.protocol import (
@@ -525,6 +526,7 @@ def run_worker(
         },
     )
     log_path = run_dir / LOG_FILE
+    announce(context, LOAD)  # the worker says nothing while it starts and loads its model
     with log_path.open("wb") as log:
         try:
             process = subprocess.Popen(
