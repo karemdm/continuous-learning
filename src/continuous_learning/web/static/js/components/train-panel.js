@@ -290,7 +290,8 @@ export function classesNotKept(classes, examples, reference = {}) {
 }
 
 /**
- * Draw the examples the run learns from, the line of the reference and the images left out.
+ * Draw the examples the run learns from (once a version exists, then what learning again changes), the line of
+ * the reference and the images left out.
  * @param {Object} s - the state of the panel.
  * @param {Object} state - the learn state of the type.
  * @param {Object} words - the text keys of the unit (examples, boxes or objects).
@@ -305,7 +306,7 @@ function paintExamples(s, state, words, boxes, total) {
   if (fine(s) && state.latest !== null) {
     const again = boxes ? t("ui.models.train.again_images", { count: state.new_since_last, model: state.latest }) : t("ui.learn.again.text", { count: state.new_since_last, model: state.latest });
     const since = state.new_since_last > 0 ? again : t(boxes ? "ui.models.train.again_none_images" : "ui.learn.again.none", { model: state.latest });
-    examples.children[0].after(el("p", { class: "muted", text: `${since} ${againEffect(state.latest, ctx.info().current ?? null)}` }));
+    examples.append(el("p", { class: "muted", text: `${since} ${againEffect(state.latest, ctx.info().current ?? null)}` }));
   }
   const ref = ctx.reference;
   const missing = ref && ref.total > 0 ? classesNotKept(s.project.classes, state.per_class, ref.per_class) : [];

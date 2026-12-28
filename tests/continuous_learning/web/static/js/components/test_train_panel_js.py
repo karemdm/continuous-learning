@@ -537,11 +537,14 @@ def test_once_a_version_exists_a_fine_tuning_says_what_learning_again_does_and_l
         MODULE,
         SETUP
         + """
-        const read = ({ start, side }) => [start.textContent, [...side.querySelectorAll("p")].map((p) => p.textContent).find((text) => text.startsWith("ui.learn.again")) ?? null];
-        return [read(await panelOf()), read(await panelOf({ latest: 3 })), read(await panelOf({ latest: 3, fresh: 2, current: 1 }))];
+        const again = (side) => [...side.querySelectorAll("p")].find((p) => p.textContent.startsWith("ui.learn.again"));
+        const read = ({ start, side }) => [start.textContent, again(side)?.textContent ?? null];
+        const last = ({ side }) => again(side) === again(side).parentElement.lastElementChild;  // after the classes
+        return [read(await panelOf()), read(await panelOf({ latest: 3 })), read(await panelOf({ latest: 3, fresh: 2, current: 1 })), last(await panelOf({ latest: 3 }))];
         """,
     )
     assert shown[0][0].endswith("ui.models.train.start") and shown[0][1] is None
+    assert shown[3] is True
     assert shown[1] == [shown[1][0], "ui.learn.again.none ui.learn.again.replaces"]
     assert shown[1][0].endswith("ui.learn.button_again")
     assert shown[2][1] == "ui.learn.again.text ui.learn.again.keeps"
