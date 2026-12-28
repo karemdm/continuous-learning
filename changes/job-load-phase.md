@@ -1,0 +1,1 @@
+- A job that starts a model says it is loading the model instead of showing 0 of 0 until the first step.

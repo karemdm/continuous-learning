@@ -228,6 +228,14 @@ def test_the_learn_step_says_the_model_loads_once_its_weights_are_in():
 
 
 @needs_node
+def test_the_learn_step_says_the_model_loads_before_the_worker_names_its_own_step():
+    job = "{state: 'running', kind: 'learn_and_suggest', progress: {done: 0, total: 0, phase: 'load'}}"
+    assert node_json(MODULE, "phaseKey", f"phaseKey({job})") == "ui.learn.phase.loading"
+    for language in ("pt", "en"):
+        assert texts(language)["ui.activity.phase.load"] == texts(language)["ui.learn.phase.loading"]
+
+
+@needs_node
 def test_a_queued_learn_step_says_how_many_jobs_run_before_it():
     queued = "{state: 'queued', kind: 'learn_and_suggest', ahead: 2}"
     expression = (

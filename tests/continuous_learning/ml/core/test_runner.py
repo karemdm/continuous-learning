@@ -128,7 +128,9 @@ def test_the_fake_self_check_runs_end_to_end(tmp_path):
 def test_the_runner_forwards_the_phase_of_the_worker_with_the_unit_of_items(tmp_path):
     context = Context()
     run_worker(PYTHON, spec(), tmp_path / "run", context, FAST)
-    assert context.phases and set(context.phases) == {("self_check", "items")}
+    assert context.phases[0] == ("load", "items")  # said before the worker starts and loads its model
+    assert context.updates[0] == (0, 0)
+    assert set(context.phases[1:]) == {("self_check", "items")}
 
 
 def test_embed_writes_a_segment_skips_unreadable_files_and_counts_in_the_unit_of_the_worker(tmp_path):
@@ -140,7 +142,7 @@ def test_embed_writes_a_segment_skips_unreadable_files_and_counts_in_the_unit_of
     outcome = run_worker(
         PYTHON, spec("embed", inputs={"images": images}, out_dir=str(out)), tmp_path / "run", context, FAST
     )
-    assert set(context.phases) == {("embed", "images")}
+    assert set(context.phases[1:]) == {("embed", "images")}
     assert outcome.result == {"embedded": 1, "skipped": ["gone"], "cancelled": False}
     assert outcome.warnings[0]["code"] == "bad_image"
     assert (out / "seg-000000.npy").is_file()

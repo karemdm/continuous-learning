@@ -2719,6 +2719,7 @@
   "ui.activity.kind.ml_sam_encode.ended": "Segmentação por clique preparada",
   "ui.activity.kind.example_download": "Baixando o projeto de exemplo",
   "ui.activity.kind.example_download.ended": "Projeto de exemplo baixado",
+  "ui.activity.phase.load": "Carregando o modelo",
   "ui.activity.phase.download": "Baixando os pesos do modelo",
   "ui.activity.phase.pip_download": "Baixando",
   "ui.activity.phase.pip_install": "Instalando",

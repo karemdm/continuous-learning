@@ -232,6 +232,9 @@ export function phaseKey(job) {
   if (job.progress?.unit === "bytes" || phase === "download") {
     return weightsLoaded(job.progress) ? "ui.learn.phase.loading" : "ui.learn.phase.download";
   }
+  if (phase === "load") {
+    return "ui.learn.phase.loading";
+  }
   if (job.kind === EMBED) {
     return "ui.learn.phase.embed";
   }
