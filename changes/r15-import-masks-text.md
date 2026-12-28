@@ -1,0 +1,1 @@
+- The import report counts "Masks found" and says they label no image (Segmentation reads them in Classes of the masks, Anomaly shows them as the defect region), instead of calling them segmentation masks in every project.
