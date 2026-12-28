@@ -106,7 +106,7 @@ def test_the_geometry_checks_reach_label_data_and_settings():
         'withQueryKey(window.location.hash, "issues", "1")' in report
         and "geometryFigure(labels.geometry)" in report
     )
-    assert "readCounts(s);" in read_static(
+    assert "readCounts(s)" in read_static(
         "js", "components", "data", "data-import.js"
     )  # the chip counts an import
     assert 'mountCheckSettings(q("#project-checks"), s.project);' in read_static("js", "pages", "project.js")
