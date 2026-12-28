@@ -109,3 +109,10 @@ def test_an_option_of_another_kind_of_export_is_refused_with_the_exit_code_of_a_
     args = build_parser().parse_args(["export", "--project", "p1", *options, str(tmp_path / "out")])
     assert run(args) == 2
     assert needs in capsys.readouterr().err
+
+
+def test_a_format_the_command_does_not_know_is_a_usage_error(capsys, tmp_path):
+    with pytest.raises(SystemExit) as exit_info:
+        build_parser().parse_args(["export", "--project", "p1", "--format", "zzz", str(tmp_path)])
+    assert exit_info.value.code == 2
+    assert "invalid choice: 'zzz'" in capsys.readouterr().err

@@ -14,7 +14,10 @@ from continuous_learning.cli_api.runner import (
 )
 from continuous_learning.cli_api.transport import Transport
 from continuous_learning.data.export.held_back import LEFT_OUT_KEY
+from continuous_learning.data.formats import boxes as box_formats
 
+# the boxes formats, then the two only masks have (data.formats.shapes loads numpy: not read here)
+EXPORT_FORMATS = (*box_formats.FORMATS, "masks", "mask_classes")
 # the options only one kind of export reads: the name of each in the parsed options, then of the one it needs
 NEEDS_ANOTHER = (("task", "results"), ("tag", "results"))
 # the options of the export of the images and their labels, each with the other kinds that also read it;
@@ -48,6 +51,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     export.add_argument(
         "--format",
+        choices=EXPORT_FORMATS,
         default=None,
         help=(
             "boxes: coco, yolo, cvat, voc or labelme; polygons and masks: coco, yolo, cvat, labelme, "

@@ -16,6 +16,7 @@ from continuous_learning.cli_api.runner import (
 )
 from continuous_learning.cli_api.transport import Transport
 from continuous_learning.core.errors_data import FolderHasNoImage
+from continuous_learning.data.formats import boxes as box_formats
 from continuous_learning.labeling.classes.constants import IMAGE_CLASS_TYPES
 
 KINDS = {
@@ -26,7 +27,7 @@ KINDS = {
     "shapes": "/labeled-import/shapes",
 }
 FOLDER_KINDS = ("images", "labeled")  # the kinds that import a folder of images
-SHAPE_FORMATS = ("coco", "yolo", "cvat", "masks", "labelme")
+SHAPE_FORMATS = ("coco", "yolo", "cvat", "masks", "labelme")  # not data.formats.shapes: it loads numpy
 FOLDER_FORMATS = ("yolo", "masks")  # formats whose class names come from a file next to the labels
 NO_NAMES = "No classes.txt or data.yaml was found: the classes are named by their number."
 DELIMITERS = {",": ",", ";": ";", "tab": "\t"}  # what --delimiter says, and what the route reads
@@ -85,7 +86,10 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             add_csv_options(sub)
         if kind == "boxes":
             sub.add_argument(
-                "--format", default=None, help="coco, yolo, cvat, voc or labelme (default: detect)"
+                "--format",
+                choices=box_formats.FORMATS,
+                default=None,
+                help="the format of the source (default: detect from the path)",
             )
             sub.add_argument(
                 "--polygons-as-boxes",
