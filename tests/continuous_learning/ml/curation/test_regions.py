@@ -3,12 +3,14 @@ import pytest
 from continuous_learning.core.errors_projects import InvalidName
 from continuous_learning.ml.curation.regions import (
     REGIONS_FILE,
+    SELECTION_ID,
     RegionError,
     RegionNotFound,
     change_region,
     clean_color,
     clean_name,
     clean_shape,
+    keep_selection,
     new_region,
     put_back,
     read_regions,
@@ -37,6 +39,15 @@ def test_a_new_region_gets_the_next_number_a_default_name_and_keeps_its_ids_once
         "r1",
         "r2",
     ]
+
+
+def test_the_kept_selection_replaces_the_one_before_and_takes_no_region_number(tmp_path):
+    new_region(tmp_path, None, None, None, None, None, ["a"])
+    keep_selection(tmp_path, None, ["a", "b", "a"])
+    kept = keep_selection(tmp_path, 2, ["c"])
+    following, saved = read_regions(tmp_path)
+    assert [item["id"] for item in saved] == ["r1", SELECTION_ID] and following == 2
+    assert (kept["ids"], kept["scope"], saved[1]["ids"]) == (["c"], 2, ["c"])
 
 
 def test_a_change_renames_recolours_and_reshapes_without_touching_what_it_leaves_alone(tmp_path):

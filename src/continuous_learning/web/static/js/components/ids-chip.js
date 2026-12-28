@@ -3,8 +3,9 @@
  * (`?ids=i001,i002`, for example from the version card of an anomaly model), shown as one chip with the count
  * and a button that clears it. A search by text (`components/text-search.js`) uses the same filter with its ranked ids,
  * best first, and the text it searched (`&text=`), so the chip then names the search. A selection of Curation too long
- * for the address comes as a saved region (`?region=r3`): the list asks the server for the images it holds. It
- * composes with every other filter of the page.
+ * for the address comes as a saved region (`?region=r3`), or as the selection Curation keeps for Images
+ * (`?region=selection`): the list asks the server for the images it holds and the chip names the region or says
+ * "Curation selection". It composes with every other filter of the page.
  * @module components/ids-chip
  */
 
@@ -20,6 +21,9 @@ export const TEXT_KEY = "text";
 
 /** The query key of the address that holds the saved region whose images the list shows. */
 export const REGION_KEY = "region";
+
+/** The region id of the selection Curation keeps for Images (one at a time, not a region of the list). */
+export const KEPT_SELECTION = "selection";
 
 /** The most ids the filter keeps (the server refuses more with 422). */
 export const IDS_MAX = 500;
@@ -88,35 +92,52 @@ export function idsEmptyText(text) {
 }
 
 /**
- * Write the texts of the chip.
- * @param {{count: number, query: string, label: HTMLElement, clear: HTMLElement}} chip - the state and the two
- *   elements that show it.
+ * Give the text of the chip: the search, the region or the kept selection the images come from, else a link.
+ * @param {{count: number, query: string, region: {name: string|null}|null}} chip - the state of the chip.
+ * @returns {string} the text.
  */
-function paintChip({ count, query, label, clear }) {
-  label.textContent = query === "" ? t("ui.data.ids.chip", { count }) : t("ui.text_search.chip", { count, query });
-  clear.textContent = t("ui.data.ids.clear");
+function chipText({ count, query, region }) {
+  if (query !== "") {
+    return t("ui.text_search.chip", { count, query });
+  }
+  if (region === null) {
+    return t("ui.data.ids.chip", { count });
+  }
+  return region.name === null ? t("ui.data.ids.chip_selection", { count }) : t("ui.data.ids.chip_region", { count, name: region.name });
+}
+
+/**
+ * Write the texts of the chip.
+ * @param {{count: number, query: string, region: Object|null, label: HTMLElement, clear: HTMLElement}} chip - the
+ *   state and the two elements that show it.
+ */
+function paintChip(chip) {
+  chip.label.textContent = chipText(chip);
+  chip.clear.textContent = t("ui.data.ids.clear");
 }
 
 /**
  * Create the chip.
  * @param {Object} options - how it works.
  * @param {Function} options.onClear - called when the person clears the filter.
- * @returns {Object} the chip: `element`, `set(ids, text)` (show the ids, named by the text of the search that gave
- *   them when there is one, or hide it when there are none) and `refresh()`
+ * @returns {Object} the chip: `element`, `set(ids, text, region)` (show the ids, named by the text of the search that
+ *   gave them, or by the region they are the images of, `{name}` with a null name for the selection Curation keeps;
+ *   hide it when there are none) and `refresh()`
  *   (write its texts again after a language change).
  */
 export function createIdsChip({ onClear }) {
   const label = el("span", { class: "ids-chip-text" });
   const clear = el("button", { type: "button", class: "btn btn-ghost btn-sm ids-chip-clear" });
-  const chip = { count: 0, query: "", label, clear };
+  const chip = { count: 0, query: "", region: null, label, clear };
   const element = el("div", { class: "ids-chip", role: "group" }, el("span", { class: "chip" }, label), clear);
   element.hidden = true;
   clear.addEventListener("click", () => onClear());
   return {
     element,
-    set(ids, text = "") {
+    set(ids, text = "", region = null) {
       chip.count = ids.length;
       chip.query = text;
+      chip.region = region;
       element.hidden = chip.count === 0;
       paintChip(chip);
     },

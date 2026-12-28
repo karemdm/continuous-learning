@@ -179,14 +179,21 @@ def test_the_ids_chip_says_how_many_images_the_link_names_and_can_be_cleared():
         chip.set(["i1", "i2"]);
         const button = chip.element.querySelector("button");
         button.click();
+        const text = chip.element.querySelector(".ids-chip-text").textContent;
+        chip.set(["i1"], "", { name: "Garden" });
+        const region = chip.element.querySelector(".ids-chip-text").textContent;
+        chip.set(["i1"], "", { name: null });
+        const kept = chip.element.querySelector(".ids-chip-text").textContent;
         chip.set([]);
-        return { hidden, text: chip.element.querySelector(".ids-chip-text").textContent, clear: button.textContent, cleared,
+        return { hidden, text, region, kept, clear: button.textContent, cleared,
           gone: chip.element.hidden, empty: mod.idsEmptyText("") };
         """,
     )
     assert shown == {
         "hidden": True,
         "text": "ui.data.ids.chip",
+        "region": "ui.data.ids.chip_region",
+        "kept": "ui.data.ids.chip_selection",
         "clear": "ui.data.ids.clear",
         "cleared": 1,
         "gone": True,

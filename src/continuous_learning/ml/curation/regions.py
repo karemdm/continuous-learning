@@ -13,6 +13,9 @@ Regions are saved in
 ``shape.kind`` is ``box`` (two opposite corners), ``lasso`` (a simplified polygon) or ``hull`` (made from
 the images, for a region that came from a cluster or a selection, or that was redrawn on a new layout).
 Regions may overlap and an image can be in several. Deleting a region never touches an image or a tag.
+
+One more entry, with the id ``selection``, keeps the last selection opened in the Images tab that was too long
+for the address: each one replaces it, and the list of regions leaves it out.
 """
 
 import re
@@ -32,6 +35,7 @@ POINTS_MAX = 200
 COORD_MAX = 4.0  # the map is drawn in the box -1 to 1
 COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 DEFAULT_COLOR = "#2f6fed"
+SELECTION_ID = "selection"  # the entry of the selection opened in Images (not a region of the list)
 
 
 class RegionError(AppError):
@@ -198,6 +202,35 @@ def new_region(
     }
     write_regions(project_dir, following + 1, [*regions, region])
     return region
+
+
+def keep_selection(project_dir: Path, scope: int | None, ids: Iterable[str]) -> JsonObject:
+    """Keep the selection opened in the Images tab, in place of the one kept before.
+
+    Args:
+        project_dir: the project folder.
+        scope: the task it was made in, or None for all tasks.
+        ids: the images it holds.
+
+    Returns:
+        The entry (id ``SELECTION_ID``, the shape of a region with no name of its own).
+    """
+    following, regions = read_regions(project_dir)
+    stamp = utc_now()
+    entry: JsonObject = {
+        "id": SELECTION_ID,
+        "name": SELECTION_ID,
+        "color": DEFAULT_COLOR,
+        "scope": scope,
+        "shape": clean_shape(None),
+        "layout": None,
+        "ids": list(dict.fromkeys(ids)),
+        "created": stamp,
+        "updated": stamp,
+    }
+    kept = [item for item in regions if item["id"] != SELECTION_ID]
+    write_regions(project_dir, following, [*kept, entry])
+    return entry
 
 
 def change_region(project_dir: Path, region_id: str, changes: Mapping[str, object]) -> JsonObject:

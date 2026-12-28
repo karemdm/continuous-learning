@@ -23,7 +23,8 @@ import { IDS_MAX } from "../ids-chip.js";
 import { barItem, barMenu, selectionNotes, sheetMenu } from "./curation-bar-menus.js";
 import { excludeImages, readSelection, restoreImages, sendToReview, switchRole } from "./curation-api.js";
 import { reasonLabel } from "./curation-text.js";
-import { askTag, saveSelection } from "./regions-actions.js";
+import { keepSelection } from "./map-api.js";
+import { askTag } from "./regions-actions.js";
 
 const REASONS = ["duplicate", "blurry", "unusable", "off_topic", "other"];
 const NO_NOTES = { teach: null, measure: null, review: null };  // before the bar knows what the images hold
@@ -127,11 +128,12 @@ async function applyRole(s, ids, role, changes, failure, done) {
 }
 
 /**
- * Give the saved region that holds exactly these images: the region chosen on the map when they are all of it (and
- * no task narrows the scope), else a new region saved from them as Save as region does.
+ * Give the saved entry that holds exactly these images: the region chosen on the map when they are all of it (and
+ * no task narrows the scope), else the selection kept for Images, which replaces the one kept before (it is not a
+ * region of the list).
  * @param {Object} s - the state of the tab.
  * @param {string[]} ids - the images.
- * @returns {Promise<{id: string}|null>} the region, or null when it could not be saved (the message is shown).
+ * @returns {Promise<{id: string}|null>} the entry, or null when it could not be kept (the message is shown).
  */
 async function regionHolding(s, ids) {
   const chosen = s.map.m.chosenRegions.size === 1 ? s.regions.find((region) => s.map.m.chosenRegions.has(region.id)) : undefined;
@@ -139,15 +141,15 @@ async function regionHolding(s, ids) {
   if (chosen && s.task === null && chosen.count === ids.length && ids.every((id) => held.has(id))) {
     return chosen;
   }
-  return saveSelection(s, () => undefined, ids);
+  return attempt(() => keepSelection(s.project.id, { ids, task: s.task, type: s.project.type }));
 }
 
 /**
  * Show the images in the Images tab of Data (the list opens filtered to them). The address holds their ids, or a
- * saved region when they are more than it can hold.
+ * saved entry when they are more than it can hold.
  * @param {Object} s - the state of the tab.
  * @param {string[]} ids - the images.
- * @returns {Promise<void>} resolves when the Images tab opens (or the region could not be saved).
+ * @returns {Promise<void>} resolves when the Images tab opens (or the selection could not be kept).
  */
 async function showInImages(s, ids) {
   const region = ids.length > IDS_MAX ? await regionHolding(s, ids) : null;

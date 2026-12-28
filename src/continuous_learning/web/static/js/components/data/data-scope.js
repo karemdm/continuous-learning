@@ -5,7 +5,7 @@
  */
 
 import { writeSetting } from "../../shell/store.js";
-import { routeWithIds } from "../ids-chip.js";
+import { KEPT_SELECTION, routeWithIds } from "../ids-chip.js";
 import { readRegions } from "../curation/map-api.js";
 import { WHOLE } from "../scope-bar.js";
 import { paint } from "./data-paint.js";
@@ -13,9 +13,9 @@ import { readReview } from "./data-review.js";
 import { SHOW_REFERENCE_KEY, gridScope, routeWithSearch, tabKey } from "./data-state.js";
 
 /**
- * Read the images of the saved region the address names, for the chip and the counts (the grid asks the server with
- * the region itself, whatever its size). A region that was deleted clears the filter; when the regions cannot be
- * read the grid still shows the region, without the chip.
+ * Read the images and the name of the saved region the address names (or of the selection Curation keeps), for the
+ * chip and the counts (the grid asks the server with the region itself, whatever its size). A region that was
+ * deleted clears the filter; when the regions cannot be read the grid still shows the region, without the chip.
  * @param {Object} s - the state of the page (`region`).
  * @returns {Promise<void>} resolves when the chip shows them.
  */
@@ -24,14 +24,15 @@ export async function readRegionIds(s) {
   if (answer === null || s.signal.aborted) {
     return;
   }
-  const region = answer.regions.find((item) => item.id === s.region);
+  const kept = s.region === KEPT_SELECTION;
+  const region = kept ? answer.selection : answer.regions.find((item) => item.id === s.region);
   if (!region) {
     setIds(s, []);
     return;
   }
   const excluded = new Set(region.excluded);
   s.ids = region.ids.filter((id) => !excluded.has(id));
-  s.idsChip.set(s.ids, s.idsText);
+  s.idsChip.set(s.ids, s.idsText, { name: kept ? null : region.name });
   paint(s);
 }
 

@@ -61,17 +61,15 @@ export async function saveDraft(s, name, done) {
  * Save the images selected now (a finding, a cluster, picks) as a region with no drawn outline.
  * @param {Object} s - the state of the tab.
  * @param {Function} done - read the regions again.
- * @param {string[]} [ids] - the images, when only a part of the selection is saved.
- * @returns {Promise<Object|null>} the region, or null when it could not be saved (the message is shown).
+ * @returns {Promise<void>} resolves when saved.
  */
-export async function saveSelection(s, done, ids = s.ids) {
-  const body = { ids, name: defaultRegionName(s), color: defaultRegionColor(s), layout: s.map.m.data?.layout ?? null, task: s.task, type: s.project.type };
+export async function saveSelection(s, done) {
+  const body = { ids: s.ids, name: defaultRegionName(s), color: defaultRegionColor(s), layout: s.map.m.data?.layout ?? null, task: s.task, type: s.project.type };
   const region = await attempt(() => saveRegion(s.project.id, body));
   if (region !== null) {
     showToast(t("ui.curation.region.saved", { name: region.name }), { kind: "ok" });
     done();
   }
-  return region;
 }
 
 /**
