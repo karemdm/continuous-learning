@@ -33,8 +33,8 @@ def test_the_mark_of_a_thumbnail_says_its_state_what_it_means_and_the_count():
         done == "ui.status.mark(ui.status.complete|ui.status.hint.complete|ui.boxes.count(2))" and empty == ""
     )
     grid = read_static("js", "components", "grid", "grid-cells.js")
-    assert "const said = stateHint(image, wordsFor(shaped));" in grid
+    assert 'marked ? stateHint(image, wordsFor(shaped)) : ""' in grid
     assert (
-        '{ class: "thumb-marks", title: said }' in grid
+        '{ class: `thumb-marks${level ? ` is-suggested is-${level}` : ""}`, title: said }' in grid
         and 'el("span", { class: "sr-only", text: said })' in grid
     )

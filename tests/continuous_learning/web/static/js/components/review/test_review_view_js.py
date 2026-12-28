@@ -51,7 +51,7 @@ const line = node.querySelector(".sg-line");
 return {
   rects: line.children.map((r) => r.getAttribute("class")),
   tag: node.querySelector(".sg-tag").children.length > 0,
-  tick: node.querySelector(".sg-tick").style.cssText,
+  tick: node.style.cssText,
   hidden: line.getAttribute("aria-hidden"),
 };
 """,
@@ -121,13 +121,13 @@ return { apart, same };
 
 
 @needs_node
-def test_a_suggestion_of_an_unknown_class_gets_the_default_tick_color():
+def test_a_suggestion_of_an_unknown_class_gets_the_default_color():
     tick = dom_run(
         MODULE,
         REVIEW
         + """
 const node = mod.suggestionNode(s, item({ class_id: "gone" }));
-return node.querySelector(".sg-tick").style.cssText;
+return node.style.cssText;
 """,
     )
 

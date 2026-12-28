@@ -234,14 +234,14 @@
 .sg-line rect { fill: none; }
 .sg-white { stroke: var(--handle-fill); stroke-width: calc(var(--k) * 4); }
 .sg-black { stroke: var(--handle-ring); stroke-width: calc(var(--k) * 3); }
-.sg-dash { stroke: var(--suggest-on-canvas); stroke-width: calc(var(--k) * 2); stroke-dasharray: calc(var(--k) * 12) calc(var(--k) * 5); }
+.sg-dash { stroke: var(--c); stroke-width: calc(var(--k) * 2); stroke-dasharray: calc(var(--k) * 12) calc(var(--k) * 5); }
 .sg-box.is-uncertain .sg-dash { stroke-dasharray: calc(var(--k) * 5) calc(var(--k) * 5); }
 .sg-box.is-dont_know .sg-dash { stroke-dasharray: calc(var(--k) * 1) calc(var(--k) * 4); stroke-linecap: round; }
 .sg-box:hover .sg-dash, .sg-box.is-hovered .sg-dash, .sg-box.is-selected .sg-dash { stroke-width: calc(var(--k) * 3); }
 .sg-box.is-apart { opacity: var(--overlay-dim); }
 /* the selected suggestion keeps its dashed line, a little thicker, with a light tint and its handles: no extra
    ring, as a selected box of a person (the dashes still say it is a guess) */
-.sg-box.is-selected { z-index: 2; background: color-mix(in srgb, var(--suggest-on-canvas) 10%, transparent); }
+.sg-box.is-selected { z-index: 2; background: color-mix(in srgb, var(--c) 10%, transparent); }
 .sg-box > .box-handle { pointer-events: auto; }
 .sg-box:not(.is-selected) > .box-handle { display: none; }
 .sg-tag { display: flex; max-inline-size: 11.25rem; }

@@ -10,9 +10,34 @@ import { icon } from "../../shell/icons.js";
 import { wordsFor } from "../shapes/shape-words.js";
 import { stateHint, stateIcon, stateOf, stateText } from "../status-mark.js";
 import { isNoneOfThese, miniSetChips, setText } from "../class-set.js";
-import { personText, suggestionChip, suggestionText } from "../provenance-chip.js";
+import { LEVEL_ICONS, personText, suggestionChip, suggestionText } from "../provenance-chip.js";
 
 const RETRY_MS = 1500;  // how long a thumbnail that failed waits before it is asked once more
+
+/**
+ * Build the chip of a type of boxes: the state and the number of boxes, as in the Label queue, and the icon of the
+ * level of a suggestion that waits for an answer (dashed, like the suggested boxes on the picture). The outlines on
+ * the picture say the classes, in their colours, for the labels and the suggestions alike.
+ * @param {Object} image - the image, with its `status`, `boxes` and `suggestion`.
+ * @param {string} state - its state (`stateOf`).
+ * @param {{level: string, said: string}|null} guess - the level of its suggestion and the words that say it, or
+ *   null when none waits for an answer.
+ * @param {boolean} shaped - the annotation type is made of polygons and masks.
+ * @returns {HTMLElement} the chip.
+ */
+function marksChip(image, state, guess, shaped) {
+  const marked = state !== "to_label";
+  const level = guess?.level ?? null;
+  const said = [marked ? stateHint(image, wordsFor(shaped)) : "", guess?.said ?? ""].filter(Boolean).join(" · ");
+  return el(
+    "span",
+    { class: `thumb-marks${level ? ` is-suggested is-${level}` : ""}`, title: said },
+    marked ? stateIcon(state) : null,
+    marked ? el("span", { class: "thumb-marks-boxes", "aria-hidden": "true", text: String(image.boxes ?? 0) }) : null,  // a count chip: the outlines on the picture say the kind
+    level ? el("span", { class: "suggest-icon", "aria-hidden": "true" }, icon(LEVEL_ICONS[level])) : null,
+    el("span", { class: "sr-only", text: said }),
+  );
+}
 
 /**
  * Draw (or remove) the class chip of a box: the class colour and name of a labelled image.
@@ -40,27 +65,20 @@ export function paintClass(cell, image, classes, shaped) {
   if (item || none) {
     cell.append(el("span", { class: "thumb-class" }, ...miniSetChips(image, classes)));
   }
+  const guessed = guess && guess.level !== "dont_know" ? (classes.get(guess.class_id) ?? null) : null;
+  const rejected = (guess?.rejected ?? []).map((id) => classes.get(id)).filter(Boolean);
+  const guessSaid = guess ? suggestionText(guessed, guess.level, rejected) : "";
   const state = stateOf(image);  // a type of boxes: the same mark as the Label queue
   const marked = state !== "to_label";
-  cell.classList.toggle("has-marks", marked);
-  if (marked) {
-    const boxes = image.boxes ?? 0;
-    const said = stateHint(image, wordsFor(shaped));
-    cell.append(
-      el(
-        "span",
-        { class: "thumb-marks", title: said },
-        stateIcon(state),
-        el("span", { class: "thumb-marks-boxes", "aria-hidden": "true", text: String(boxes) }),  // a count chip: the outlines on the picture say the kind
-        el("span", { class: "sr-only", text: said }),
-      ),
-    );
+  const boxGuess = guess !== null && image.status != null;  // a type of boxes: the guess joins the marks chip
+  cell.classList.toggle("has-marks", marked || boxGuess);
+  if (marked || boxGuess) {
+    cell.append(marksChip(image, state, boxGuess ? { level: guess.level, said: guessSaid } : null, shaped));
+  } else if (guess) {
+    cell.append(el("span", { class: "thumb-suggest" }, suggestionChip(guessed, guess.level, "is-mini", rejected)));
   }
   if (guess) {
-    const guessed = guess.level !== "dont_know" ? (classes.get(guess.class_id) ?? null) : null;
-    const rejected = (guess.rejected ?? []).map((id) => classes.get(id)).filter(Boolean);
-    cell.append(el("span", { class: "thumb-suggest" }, suggestionChip(guessed, guess.level, "is-mini", rejected)));
-    cell.querySelector(".thumb-img").alt = `${image.name}, ${suggestionText(guessed, guess.level, rejected)}`;
+    cell.querySelector(".thumb-img").alt = `${image.name}, ${guessSaid}`;
   }
   if (reference) {
     const shown = reference.class_id ? classes.get(reference.class_id) : undefined;

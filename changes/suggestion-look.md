@@ -1,0 +1,1 @@
+- Box suggestions look the same on every screen: a dashed outline in the class colour, and in the Data grid the suggestion level joins the box count chip.
