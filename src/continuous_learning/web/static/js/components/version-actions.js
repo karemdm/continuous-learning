@@ -18,7 +18,7 @@ import { FINISHED_STATES, pollJob, reportOnce } from "../shell/poll.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
 import { busyText } from "./delete-impact.js";
-import { createPathPicker } from "./path-picker.js";
+import { createPathPicker, exportFolderExample } from "./path-picker.js";
 import { showPathToast } from "./path-line.js";
 
 const FOLDER_KEY = "model_export_folder";
@@ -297,7 +297,7 @@ async function installAndExport(state, button) {
  * @param {number} number - the version.
  */
 export function openModelExport(ctx, number) {
-  const folder = el("input", { class: "input", id: "model-export-folder", type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", value: readSetting(folderKey(ctx.project.id), ""), placeholder: t("ui.export.folder.placeholder"), "aria-describedby": "model-export-help model-export-error" });
+  const folder = el("input", { class: "input", id: "model-export-folder", type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", value: readSetting(folderKey(ctx.project.id), ""), placeholder: exportFolderExample(), "aria-describedby": "model-export-help model-export-error" });
   const picker = createPathPicker({ input: folder, id: "model-export-picker", create: true, needsEmpty: true });
   const error = el("p", { class: "field-error", id: "model-export-error", role: "alert" });
   const warning = createFolderWarning();

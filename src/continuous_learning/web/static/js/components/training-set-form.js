@@ -16,7 +16,7 @@ import { createFolderWarning } from "../shell/folder-warning.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { ANOMALY, BOX_TYPES, CLASSIFICATION, SHAPE_TYPES } from "../shell/types.js";
-import { createPathPicker } from "./path-picker.js";
+import { createPathPicker, exportFolderExample } from "./path-picker.js";
 
 const FOLDER_KEY = "export_folder";
 /** The codes of a refusal about the folder itself, written under the field; any other refusal is not the folder's. */
@@ -142,7 +142,7 @@ export function rememberFormat(chosen) {
  */
 export function createFolderField(id, projectId) {
   const key = exportFolderKey(projectId);
-  const input = el("input", { class: "input", id, type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", value: readSetting(key, ""), placeholder: t("ui.export.folder.placeholder"), "aria-describedby": `${id}-help ${id}-error` });
+  const input = el("input", { class: "input", id, type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", value: readSetting(key, ""), placeholder: exportFolderExample(), "aria-describedby": `${id}-help ${id}-error` });
   const error = el("p", { class: "field-error", id: `${id}-error`, role: "alert" });
   const picker = createPathPicker({ input, id: `${id}-picker`, create: true, needsEmpty: true });
   const element = el("div", { class: "field trainset-folder-field" }, el("label", { class: "field-label", for: id, text: t("ui.export.folder.label") }), picker.row, picker.panel, error, el("p", { class: "muted", id: `${id}-help`, text: t("ui.export.folder.help") }));

@@ -132,7 +132,9 @@ def test_the_export_dialog_opens_at_once_and_speaks_plainly():
         words = texts(lang)
         for key in ("ui.export.menu.folders", "ui.export.layout.folders", "ui.export.menu.csv"):
             assert "ImageFolder" not in words[key], key
-        assert "tiles" not in words["ui.export.folder.placeholder"]
+        for system in ("windows", "mac", "linux"):  # one short path: it fits the field of a phone
+            example = words[f"ui.export.folder.placeholder.{system}"]
+            assert " " not in example and len(example) <= 26, example
         assert (
             "class_name" not in words["ui.export.never_plain"]
             and "labels.csv" in words["ui.export.never_plain"]
