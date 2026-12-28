@@ -91,14 +91,14 @@
   .review-everything { display: none; }
   .review-filter > :not(.review-row-upper):not(.review-row-lower) { grid-column: 1 / -1; }
 }
-/* from 1280 px the segments, the order, the levels and Show everything share ONE row (the rows dissolve into it) */
+/* from 1280 px the segments, the order, the levels and Show everything share ONE row (the upper row dissolves into it) */
 @media (min-width: 1280px) {
   .review-filter { container: review / inline-size; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
-  .review-row-upper, .review-row-lower:has(> :not([hidden])) { display: contents; }
+  .review-row-upper { display: contents; }  /* the levels and Accept the Likely stay one block: they wrap together */
   .review-filter > .review-learn-first { flex: 1 1 100%; }
   .review-filter > .review-learn-first[hidden] { display: none; }
   .review-row-lower .review-include { flex: 1 1 auto; }
-  .review-row-lower > * { order: 1; }  /* the levels follow the order menu; Show everything ends the row */
+  .review-row-lower { order: 1; }  /* the levels follow the order menu; Show everything ends the row */
   .review-everything { order: 2; }
   /* the line of a newer version shares the row: one line that ends in an ellipsis, its words on hover */
   .review-source { flex: 1 1 14rem; min-inline-size: 0; }

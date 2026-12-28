@@ -1,0 +1,1 @@
+- Label: from 1280 px, the confidence levels and "Accept the Likely..." wrap together, so the button never sits alone on a second row.
