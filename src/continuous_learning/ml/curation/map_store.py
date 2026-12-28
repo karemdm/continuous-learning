@@ -4,6 +4,8 @@ The file holds the ids, the 2D coordinates (box -1 to 1), the cluster of each po
 (``umap`` or ``pca``) and a ``key``: a hash of the extractor and of the set of embedded images. When an image
 is embedded or removed, or the extractor changes, the key no longer matches and the map is out of date; the
 scope of the map (all images, or one task) is a filter over the same coordinates, never another projection.
+The instant PCA layout shown until the map job runs is kept the same way, in ``pca-<extractor_fp>.npz``, so it
+is made once per change of the embedded images or of the clustering, not on every start of the server.
 """
 
 import hashlib
@@ -21,6 +23,8 @@ from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 
 MIN_POINTS = 20
 CURATION_FOLDER = "curation"
+MAP = "map"  # the map made by the map job
+INSTANT = "pca"  # the instant PCA layout shown until then
 
 
 @dataclass(frozen=True)
@@ -118,28 +122,30 @@ def current_layout(images: Images, project_id: str) -> str | None:
     return f"{key}:{stored.method if stored is not None and stored.key == key else 'pca'}"
 
 
-def map_path(project_dir: Path, extractor_fp: str) -> Path:
+def map_path(project_dir: Path, extractor_fp: str, kind: str = MAP) -> Path:
     """Give the file of the map of an extractor.
 
     Args:
         project_dir: the project folder.
         extractor_fp: the extractor.
+        kind: ``MAP`` (the map job's) or ``INSTANT`` (the instant PCA layout).
 
     Returns:
-        ``<project>/curation/map-<extractor_fp>.npz``.
+        ``<project>/curation/<kind>-<extractor_fp>.npz``.
     """
-    return project_dir / CURATION_FOLDER / f"map-{extractor_fp}.npz"
+    return project_dir / CURATION_FOLDER / f"{kind}-{extractor_fp}.npz"
 
 
-def write_map(project_dir: Path, extractor_fp: str, stored: StoredMap) -> None:
+def write_map(project_dir: Path, extractor_fp: str, stored: StoredMap, kind: str = MAP) -> None:
     """Write a map (atomically).
 
     Args:
         project_dir: the project folder.
         extractor_fp: the extractor.
         stored: the map.
+        kind: ``MAP`` or ``INSTANT``.
     """
-    write_bytes(map_path(project_dir, extractor_fp), lambda handle: save_map(handle, stored))
+    write_bytes(map_path(project_dir, extractor_fp, kind), lambda handle: save_map(handle, stored))
 
 
 def save_map(handle: BinaryIO, stored: StoredMap) -> None:
@@ -160,17 +166,18 @@ def save_map(handle: BinaryIO, stored: StoredMap) -> None:
     )
 
 
-def read_map(project_dir: Path, extractor_fp: str) -> StoredMap | None:
+def read_map(project_dir: Path, extractor_fp: str, kind: str = MAP) -> StoredMap | None:
     """Read the map of an extractor.
 
     Args:
         project_dir: the project folder.
         extractor_fp: the extractor.
+        kind: ``MAP`` or ``INSTANT``.
 
     Returns:
         The map, or None when there is none or the file cannot be read.
     """
-    path = map_path(project_dir, extractor_fp)
+    path = map_path(project_dir, extractor_fp, kind)
     if not path.is_file():
         return None
     try:

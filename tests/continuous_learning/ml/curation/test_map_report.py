@@ -4,9 +4,10 @@ from types import SimpleNamespace
 import numpy as np
 
 from continuous_learning.data.groups import save_groups
+from continuous_learning.ml.curation import map_report
 from continuous_learning.ml.curation.clustering import Choice, write_choice
 from continuous_learning.ml.curation.map_report import build_map, cluster_members, cluster_summaries
-from continuous_learning.ml.curation.map_store import StoredMap, map_key, write_map
+from continuous_learning.ml.curation.map_store import INSTANT, StoredMap, map_key, read_map, write_map
 from continuous_learning.ml.embeddings.embeddings import EMBEDDINGS_FOLDER, EmbeddingStore
 
 
@@ -118,3 +119,22 @@ def test_the_map_says_which_clustering_its_clusters_come_from(tmp_path):
     write_map(folder, "fp1", StoredMap(map_key("fp1", ids), ids, xy, clusters, "umap", "hdbscan"))
     stored = build_map(images, labels, tasks, "p1", "classification")["clustering"]
     assert stored["method"] == "hdbscan" and stored["chosen"] == {"method": "hdbscan", "k": None}
+
+
+def test_the_instant_layout_is_stored_and_made_again_only_when_the_images_or_the_clustering_change(tmp_path):
+    images, labels, tasks, ids, folder = world(tmp_path)
+    map_report._LAYOUTS.clear()  # the other tests made this layout already, in memory
+    build_map(images, labels, tasks, "p1", "classification")
+    stored = read_map(folder, "fp1", INSTANT)
+    assert stored is not None and stored.key == map_key("fp1", ids) and stored.clustering == "auto"
+    marked = StoredMap(stored.key, stored.ids, stored.xy, np.full(24, 5, dtype=np.int64), "pca", "auto")
+    write_map(folder, "fp1", marked, INSTANT)
+    map_report._LAYOUTS.clear()  # a new start of the server
+    assert set(build_map(images, labels, tasks, "p1", "classification")["cluster"]) == {5}
+    write_choice(folder, Choice("kmeans", 3))
+    assert len(build_map(images, labels, tasks, "p1", "classification")["clusters"]) == 3
+    assert read_map(folder, "fp1", INSTANT).clustering == "kmeans:3"
+    write_choice(folder, Choice())
+    del images.active(None)[ids[-1]]
+    assert build_map(images, labels, tasks, "p1", "classification")["count"] == 23
+    assert read_map(folder, "fp1", INSTANT).key == map_key("fp1", ids[:-1])
