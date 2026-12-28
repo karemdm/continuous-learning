@@ -1,1 +1,0 @@
-- Models > Runs: the table fits its frame at every width; the family name ends in an ellipsis instead of pushing the Started column out of view.

@@ -1,1 +1,0 @@
-- Label reads the jobs of a task once when it opens on the job chosen last.

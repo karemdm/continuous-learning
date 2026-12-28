@@ -1,1 +1,0 @@
-- Models > Versions: a version with no Likely level no longer says it uses its own Likely level.

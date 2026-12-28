@@ -1,1 +1,0 @@
-- The Learn button on Label shows Loading until the versions are known, instead of a label that may be wrong.

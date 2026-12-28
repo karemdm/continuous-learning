@@ -1,1 +1,0 @@
-- Curation: Open in Images of a long selection no longer adds a region to the Regions panel, and the chip in Images names the region or says "Curation selection".

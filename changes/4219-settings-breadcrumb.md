@@ -1,1 +1,0 @@
-- App settings: the breadcrumb and the browser tab title name the tab open (Shortcuts, Templates, Components, Storage, Trash), also after a click on another tab.

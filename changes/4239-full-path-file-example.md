@@ -1,1 +1,0 @@
-- The message for a path that is not a full path also gives an example of a file, for the .zip, CSV and box files typed in Import.

@@ -1,1 +1,0 @@
-- Label: taking back the answer to a suggested box or shape closes its message with Undo; every Undo message stays 6 seconds.

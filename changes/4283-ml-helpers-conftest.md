@@ -1,1 +1,0 @@
-- Internal: the weights and resume test helpers live in the conftest of their folder.

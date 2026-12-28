@@ -1,1 +1,0 @@
-- `versions`, `suggest`, `learn` and `notes list` use the only annotation type of the project when `--type` is not given, as `export` and `measure` do. On a project with several types they keep classification, or ask for `--type` when it has none; before, they said the project did not have the classification type.

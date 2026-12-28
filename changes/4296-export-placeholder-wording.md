@@ -1,1 +1,0 @@
-- Shorter example in the export folder fields, so it fits; Portuguese: "Transforme uma região em tag" in Curation.
