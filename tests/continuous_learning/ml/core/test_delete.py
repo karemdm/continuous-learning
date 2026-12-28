@@ -6,6 +6,7 @@ from continuous_learning.core.errors_ml import ModelIsCurrent
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
+from continuous_learning.labeling.classes.summaries import ClassImport
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.core.delete import (
     USING_KINDS,
@@ -102,6 +103,14 @@ def test_deleting_the_suggesting_version_removes_its_suggestions_and_never_a_lab
     assert labels.get(pid, ids[0]).suggestions[0]["model"] == 1  # another version keeps its suggestion
     assert labels.get(pid, ids[3]).class_label.class_id == "c001"
     assert suggesting_version(labels.projects.path_of(pid), "classification") is None
+
+
+def test_the_images_kept_to_measure_are_not_counted_among_the_suggestions_it_removes(store):
+    labels, pid, ids = store
+    labels.import_references(pid, [ClassImport(ids[0], "c001")], "measure_some")
+    labels.suggest_many(pid, [(ids[0], guess("c001", 2)), (ids[1], guess("c002", 2))])
+    assert version_impact(scheduler(), labels, pid, "classification", 2)["suggestions"] == 1
+    assert delete_version(scheduler(), labels, pid, "classification", 2)["suggestions"] == 2  # both go
 
 
 def test_deleting_a_version_whose_suggestions_were_replaced_changes_nothing_on_the_images(store):

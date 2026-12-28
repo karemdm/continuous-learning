@@ -68,9 +68,10 @@ def version_impact(
 
     Returns:
         ``number``; ``examples`` it learned from; ``answers`` it kept (one per image it saw);
-        ``suggestions``: the images that hold a pending suggestion of it (they lose it); ``current``
-        (it is the current version, so it cannot be deleted); ``busy`` (why a job of the queue keeps it, or
-        None).
+        ``suggestions``: the images that hold a pending suggestion of it (they lose it), without the images
+        kept to measure, whose suggestions are never shown (the card of the version counts the same way);
+        ``current`` (it is the current version, so it cannot be deleted); ``busy`` (why a job of the queue
+        keeps it, or None).
 
     Raises:
         ProjectNotFound: if the project does not exist.
@@ -81,11 +82,13 @@ def version_impact(
     project_dir = labels.projects.path_of(project_id)
     card = version_card(project_dir, annotation_type, number)
     answers = read_answers(project_dir, number)
+    suggested = labels.suggested_by(project_id, annotation_type, partial(is_model, number))
+    kept = labels.reference_ids(project_id, annotation_type)
     return {
         "number": number,
         "examples": int(card.get("support", {}).get("n", 0)),
         "answers": 0 if answers is None else len(answers),
-        "suggestions": len(labels.suggested_by(project_id, annotation_type, partial(is_model, number))),
+        "suggestions": sum(1 for image_id in suggested if image_id not in kept),
         "current": read_current(project_dir, annotation_type) == number,
         "busy": busy_reason(scheduler, project_id, annotation_type, number),
     }
