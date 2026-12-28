@@ -183,10 +183,11 @@ export function readPicks(projectId, type, count, task) {
 /**
  * Queue the health job.
  * @param {string} projectId - the project.
+ * @param {boolean} [byApp=false] - true when the tab queues it by itself, not a person (Activity says so).
  * @returns {Promise<Object>} the job.
  */
-export function startHealth(projectId) {
-  return api(`/api/projects/${projectId}/curation/health`, { method: "POST", quiet: true });
+export function startHealth(projectId, byApp = false) {
+  return api(`/api/projects/${projectId}/curation/health${byApp ? "?by_app=true" : ""}`, { method: "POST", quiet: true });
 }
 
 /**

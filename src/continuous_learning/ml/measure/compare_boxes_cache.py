@@ -276,7 +276,7 @@ def compare_boxes_answer(
     cached = read_cached(project_dir, a, b, key)
     if cached is not None:
         return cached
-    params: dict[str, Any] = {"type": annotation_type, "a": a, "b": b, "key": key}
+    params: dict[str, Any] = {"type": annotation_type, "a": a, "b": b, "key": key, "by_app": 1}  # a page read
     run = partial(run_compare, labels, project_id, annotation_type, a, b, key, groups)
     job = scheduler.submit_once(COMPARE_JOB, run, project_id, params, lane=LIGHT)
     job = scheduler.wait(job.id, BUDGET_SECONDS)

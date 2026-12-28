@@ -57,7 +57,8 @@ function follow(s, job, hooks) {
  * Queue the health job (or join the one that runs) and follow it until it ends.
  * @param {Object} s - the state of the tab.
  * @param {{paint: Function, reload: Function}} hooks - see `follow`.
- * @param {boolean} [announce] - false to start it without a toast (the tiles say it runs).
+ * @param {boolean} [announce] - false when the tab starts it by itself: no toast (the tiles say it runs), and Activity
+ *   says the app started it.
  * @returns {Promise<void>} resolves when the job ended and the tab is drawn.
  */
 export async function runHealth(s, hooks, announce = true) {
@@ -65,7 +66,7 @@ export async function runHealth(s, hooks, announce = true) {
     return s.healthRun;
   }
   try {
-    const job = await startHealth(s.project.id);
+    const job = await startHealth(s.project.id, !announce);
     if (announce) {
       showToast(healthProgressText(job));
     }
