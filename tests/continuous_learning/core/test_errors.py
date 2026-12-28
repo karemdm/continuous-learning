@@ -159,6 +159,16 @@ def test_an_unknown_type_is_named_unknown_with_the_known_ones(lang):
     assert "This action" not in text and "Esta ação" not in text
 
 
+@pytest.mark.parametrize(
+    ("lang", "words"), [("en", ("Trash", "Settings")), ("pt", ("Lixeira", "Configurações"))]
+)
+def test_a_missing_project_or_type_says_where_to_find_or_add_it(lang, words):
+    project = message("project_not_found", {"project": "p0001"}, lang)
+    kind = message("type_not_found", {"type": "detection"}, lang)
+    assert words[0] in project and words[1] in kind and "detection" in kind
+    assert not any(guess in project + kind for guess in ("may have been", "pode ter sido"))
+
+
 @pytest.mark.parametrize("lang", ["en", "pt"])
 def test_a_missing_image_does_not_claim_that_no_project_has_it(lang):
     text = message("image_not_found", {"image": "0123456789abcdef"}, lang)
