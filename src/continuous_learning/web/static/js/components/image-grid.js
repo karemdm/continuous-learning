@@ -19,7 +19,7 @@ import { ALL } from "../shell/image-filter.js";
 import { SHAPE_TYPES } from "../shell/types.js";
 import { markCell, paintClass } from "./grid/grid-cells.js";
 import { clearSelection, loadedImages, moveTo, onGridClick, onGridDoubleClick, onGridFocus, onGridKey, readSelected, selectEverything, selectMatching, setActive } from "./grid/grid-keys.js";
-import { PAGE_SIZE, cellAt, draw, ensureImage, isNewImage, loadPage, schedule, scrollToIndex } from "./grid/grid-window.js";
+import { PAGE_SIZE, cellAt, draw, ensureImage, isNewImage, loadPage, readAgain, schedule, scrollToIndex } from "./grid/grid-window.js";
 
 /** The size of a box (rem) up to which a thumbnail is small: it shows no marks of boxes. */
 const SMALL_REM = 6;
@@ -41,6 +41,7 @@ const SMALL_REM = 6;
  * @returns {Object} the grid: `element`, `jump` (the bar that jumps to a position, above the grid until the page
  *   places it elsewhere), `reload`, `loadAt`, `setScope`, `markNew`, `selectedIds`, `selectedImages`,
  *   `readSelected`, `loadedImages`, `indexOf`, `selectAll`, `selectMatching`, `clearSelection`, `removeIds`, `setLabels`, `setClasses`, `imageAt`,
+ *   `readAgain`,
  *   `activeIndex`, `focusIndex`, `setSize`, `refresh`, `state`.
  */
 export function createImageGrid({ projectId, scope = {}, classes = [], signal, onChange, onOpen, decorate = null, clickOpens = false }) {
@@ -68,6 +69,7 @@ export function createImageGrid({ projectId, scope = {}, classes = [], signal, o
     clearSelection: () => clearSelection(s),
     removeIds: (ids) => removeIds(s, ids),
     imageAt: (index) => s.images[index] ?? null,
+    readAgain: (index) => readAgain(s, index),
     activeIndex: () => s.activeIndex,
     focusIndex: (index) => setActive(s, index, true),
     reveal: (index) => reveal(s, index),

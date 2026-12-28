@@ -7,7 +7,8 @@
  * is decoded (a big image shows no blank stage and is never sent whole), so moving between images
  * feels immediate. Going past the last loaded image asks the grid for the next page. The label of the image
  * (`marks`, from `label-overlay.js`: its class, boxes, or polygons and masks) is drawn over the picture, following
- * its size, with its **Show labels** check in the head. Nothing is edited here: **Open in Label** closes it and
+ * its size, with its **Show labels** check in the head; each image is read again as it shows, so a label saved
+ * elsewhere since the grid read it is told and drawn. Nothing is edited here: **Open in Label** closes it and
  * opens the image on the Label screen.
  * @module components/lightbox
  */
@@ -64,11 +65,28 @@ function swapPicture(box, mine, original) {
 }
 
 /**
- * Show the image at the current position.
+ * Say what the image is and draw its label: the line under its name, the overlay and the part under the picture.
+ * @param {Object} box - the options, the position and the elements of the lightbox.
+ * @param {Object} image - the image shown.
+ */
+function tell(box, image) {
+  const { total, marks, describe, extra, meta } = box;
+  meta.textContent = [
+    t("ui.data.lightbox.position", { index: formatNumber(box.current + 1), total: formatNumber(total()) }),
+    t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }),
+    describe(image),
+  ].filter(Boolean).join(" · ");
+  marks?.show(image);
+  extra?.show(image);
+}
+
+/**
+ * Show the image at the current position, then read it again (a label saved elsewhere since the grid read it is
+ * told and drawn once it comes, unless another image is shown by then).
  * @param {Object} box - the options, the position and the elements of the lightbox.
  */
 function show(box) {
-  const { imageAt, total, marks, describe, extra, title, meta, picture, previous, next } = box;
+  const { imageAt, total, readAgain, title, picture, previous, next } = box;
   const image = imageAt(box.current);
   if (!image) {
     return;
@@ -76,11 +94,8 @@ function show(box) {
   box.token += 1;
   const mine = box.token;
   title.textContent = image.name;
-  meta.textContent = [
-    t("ui.data.lightbox.position", { index: formatNumber(box.current + 1), total: formatNumber(total()) }),
-    t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }),
-    describe(image),
-  ].filter(Boolean).join(" · ");
+  tell(box, image);
+  readAgain?.(box.current).then((fresh) => fresh && mine === box.token && tell(box, fresh));
   box.size = image.width > 0 && image.height > 0 ? { width: image.width, height: image.height } : null;
   fitPicture(box);
   picture.alt = image.name;
@@ -92,8 +107,6 @@ function show(box) {
     () => swapPicture(box, mine, original),  // decoded: the swap paints at once, the thumbnail stays till then
     () => {},  // not an image the browser can show: the thumbnail stays
   );
-  marks?.show(image);
-  extra?.show(image);
   previous.disabled = box.current === 0;
   next.disabled = box.current >= total() - 1;
 }
@@ -133,8 +146,11 @@ async function move(box, step) {
  *   hides **Open in Label**.
  * @param {{element: HTMLElement, show: Function}} [options.extra] - a part shown under the picture and given each
  *   image shown (the tags of the image); none for nothing.
+ * @param {Function} [options.readAgain] - reads the image of a position again from the server; resolves with it
+ *   when it changed since `imageAt` gave it (null when not), so a label saved elsewhere is shown; none trusts
+ *   `imageAt`.
  */
-export function openLightbox({ index, imageAt, total, loadMore, onClose, marks = null, describe = () => "", extra = null, openInLabel = null }) {
+export function openLightbox({ index, imageAt, total, loadMore, onClose, marks = null, describe = () => "", extra = null, openInLabel = null, readAgain = null }) {
   const title = el("h2", { class: "lightbox-title", id: "lightbox-title" });
   const meta = el("p", { class: "muted lightbox-meta", id: "lightbox-meta", "aria-live": "polite" });
   const picture = el("img", { class: "lightbox-img", alt: "", decoding: "async" });
@@ -152,7 +168,7 @@ export function openLightbox({ index, imageAt, total, loadMore, onClose, marks =
     el("div", { class: "lightbox-foot" }, extra?.element, el("div", { class: "lightbox-actions" }, closeText, toLabel)),
   );
 
-  const box = { imageAt, total, loadMore, marks, describe, extra, current: index, token: 0, size: null };
+  const box = { imageAt, readAgain, total, loadMore, marks, describe, extra, current: index, token: 0, size: null };
   Object.assign(box, { title, meta, picture, figure, previous, next });
   const fit = new ResizeObserver(() => fitPicture(box));  // a resized window keeps the picture in the area
   fit.observe(figure);

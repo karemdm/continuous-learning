@@ -35,6 +35,7 @@ export function openAt(s, index) {
   openLightbox({
     index,
     imageAt: grid.imageAt,
+    readAgain: grid.readAgain,
     total: () => grid.state().total,
     loadMore: (index) => grid.loadAt(index),
     onClose: (last) => grid.focusIndex(last),

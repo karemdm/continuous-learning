@@ -1,0 +1,1 @@
+- The image viewer of Data reads each image again as it shows it, so a label saved in another tab since the page opened is told and drawn (no more old suggestion over a labelled image), and its tile in the grid follows.
