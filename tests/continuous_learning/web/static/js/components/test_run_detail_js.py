@@ -105,7 +105,7 @@ def test_a_detection_fine_tuning_has_the_card_of_epochs_with_its_curves():
 @needs_node
 def test_a_run_names_its_size_once_and_a_run_by_example_says_how_far_it_is():
     names = "runTitle, boxProgress"
-    family = "{name: {en: 'Fine-tuning DINOv2 ViT-B/14'}, variants: [{id: 'b', label: 'DINOv2 ViT-B/14'}]}"
+    family = "{name: {en: 'Fine-tuning (DINOv2)'}, variants: [{id: 'b', label: 'ViT-B/14'}]}"
     probe = "{name: {en: 'Linear probe'}, variants: [{id: 's', label: 'ViT-S/14'}]}"
     running = "{state: 'running', progress: {done: 2, total: 31, phase: 'predict'}, eta_seconds: 1818}"
     expression = (
@@ -114,7 +114,7 @@ def test_a_run_names_its_size_once_and_a_run_by_example_says_how_far_it_is():
         " boxProgress({state: 'done', progress: {done: 31, total: 31}})]"
     )
     tuned, probed, counted, unknown, done = node_json(MODULE, names, expression)
-    assert tuned == "Fine-tuning DINOv2 ViT-B/14" and probed == "Linear probe · ViT-S/14"
+    assert tuned == "Fine-tuning (DINOv2) · ViT-B/14" and probed == "Linear probe · ViT-S/14"
     assert counted == "ui.models.boxrun.count · ui.models.run.left" and unknown == "" and done == ""
 
 

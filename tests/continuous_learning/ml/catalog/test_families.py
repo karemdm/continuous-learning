@@ -449,6 +449,7 @@ def test_the_dinov2_fine_tuning_family_trains_vitb14_with_lora_by_default():
     assert [(item["id"], item["component_variant"]) for item in family.variants] == [
         ("vitb14", "dinov2:vitb14")
     ]
+    assert [item["label"] for item in family.variants] == ["ViT-B/14"]  # the name of the family says DINOv2
     cpu = resolve_params(family, {}, "cpu")
     assert (cpu["method"], cpu["lora_rank"], cpu["epochs"], cpu["batch_size"]) == ("lora", 8, 8, 8)
     assert resolve_params(family, {"method": "last_blocks"}, "cuda")["epochs"] == 30
