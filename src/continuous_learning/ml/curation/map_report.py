@@ -253,7 +253,7 @@ def build_map(
     keep = [row for row, item in enumerate(ids) if scope is None or item in scope]
     measure = labels.reference_ids(project_id, annotation_type)
     _, page = labels.list_images(project_id, "labeled", 0, max(1, len(ids)), annotation_type=annotation_type)
-    taught = {item.id: entry.class_id for item, entry in page if entry and entry.class_id}
+    taught = {item.id: entry.class_id for item, entry in page if entry and entry.labeled}
     groups = load_groups(project_dir)
     by_image = {} if groups is None else groups.by_image
     copies = {key for group in members_of(by_image).values() if len(group) > 1 for key in group}

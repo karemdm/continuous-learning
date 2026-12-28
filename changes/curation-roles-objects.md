@@ -1,0 +1,1 @@
+- Curation counts an image whose boxes or shapes are marked complete as taught (in the selection line and Colour by role) and names the classes of its objects.

@@ -61,6 +61,15 @@ def test_the_summary_counts_roles_classes_and_tasks_and_a_reference_stays_blind(
     assert role_of(entry("A"), {"a"}, "a") == "measure" and role_of(None, set(), "x") == "unlabeled"
 
 
+def test_an_image_whose_objects_are_marked_complete_is_taught_with_the_classes_of_its_objects():
+    boxes = LabelEntry(
+        image_id="a", rev=1, class_id=None, source=None, boxes=(("A", 2), ("B", 1)), complete=True
+    )
+    drawing = LabelEntry(image_id="b", rev=1, class_id=None, source=None, boxes=(("C", 1),))
+    summary = summarize([("a", boxes), ("b", drawing)], set(), {})
+    assert (summary["taught"], summary["unlabeled"], summary["classes"]) == (1, 1, ["A", "B"])
+
+
 def test_the_summary_counts_the_images_send_to_review_would_queue():
     # Send to review says "None has a suggestion" or how many change
     page = [("a", entry(None, "A")), ("b", entry("B", "A")), ("c", entry(None)), ("d", entry(None, "A", "A"))]
