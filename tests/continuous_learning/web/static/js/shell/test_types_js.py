@@ -94,7 +94,8 @@ def test_the_import_of_labeled_images_is_named_after_the_label_of_the_type():
     keys = dom_run(
         MODULE,
         """
-        return ["classification", "anomaly", "detection", "segmentation"].map((type) => mod.labeledImportKey(type));
+        const types = ["classification", "anomaly", "detection", "segmentation"];
+        return types.map((type) => mod.labeledImportKey(type));
         """,
     )
     assert keys == ["ui.labeled.entry", "ui.labeled.entry", "ui.boximport.entry", "ui.shapeimport.entry"]

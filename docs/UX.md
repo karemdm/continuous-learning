@@ -598,7 +598,7 @@ A labelled image shows a chip with the class swatch and name. A grid is a multi-
 
 **Label this class** (Overview > Progress) opens Label with `?class=<id>`, the same class view Data keeps in its address
 (see "Address" in Label); it changes no filter in Data and nothing is stored.
-The header of Label has one quiet line after the progress: "2 classes are under the goal of 10" (or that every class
+The header of Label has one quiet line after the progress: "2 classes have fewer than 10 examples to learn from" (or that every class
 reached it) and, with at least 20 labels, the pace (an estimate); it is read again when the counts change. The note
 in Models > Train, in the column of the run, says the same sentence of the classes under the goal; it is only a
 note: it never disables or delays **Start**, and it never reads the pace.
