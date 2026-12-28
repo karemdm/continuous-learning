@@ -202,3 +202,19 @@ def test_a_new_clustering_keeps_the_umap_layout_of_the_same_images(tmp_path, mon
     EmbeddingStore(tmp_path / "ws", "fp1").drop([ids[0]])  # other images: UMAP runs again
     run_map(images, devices, "p1", Context())
     assert len(calls) == 2
+
+
+def test_a_job_that_changes_neither_images_nor_clustering_keeps_the_clusters_made(tmp_path, monkeypatch):
+    images, folder, _ = world(tmp_path)
+    monkeypatch.setattr(map_job, "run_worker", umap_counting([]))
+    devices = SimpleNamespace(python="python")
+    run_map(images, devices, "p1", Context())  # clusters made here
+    made = []
+    real = map_job.cluster
+    monkeypatch.setattr(map_job, "cluster", lambda *args: made.append(1) or real(*args))
+    first = read_map(folder, "fp1")
+    run_map(images, devices, "p1", Context())
+    assert made == [] and np.array_equal(read_map(folder, "fp1").cluster, first.cluster)
+    write_choice(folder, Choice("kmeans", 5))
+    run_map(images, devices, "p1", Context())
+    assert made == [1]  # another clustering is made again

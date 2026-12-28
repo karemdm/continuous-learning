@@ -6,10 +6,11 @@ which fall back to k-means with k chosen by silhouette when scikit-learn is miss
 ML Python, UMAP (``ml/workers/curation_umap.py``, cosine metric, a fixed seed). The UMAP worker starts first
 and the clusters are made while it runs (most of its time is loading umap-learn). Without UMAP there,
 or the worker fails, the PCA layout is stored instead and the map says ``pca``. When the stored map already
-has a UMAP layout of the same embedded images, its coordinates are kept and only the clusters are made again
-(a change of the clustering method does not change the layout). The result is written to
-``<project>/curation/map-<extractor_fp>.npz`` (``map_store.py``). At least ``MIN_POINTS`` embedded images are
-needed. The job runs in the light lane and follows one already active.
+has a UMAP layout of the same embedded images, its coordinates are kept; its clusters (or those of the
+instant layout) are kept too when the clustering is the same, so only a new method clusters again.
+The result is written to ``<project>/curation/map-<extractor_fp>.npz``
+(``map_store.py``). At least ``MIN_POINTS`` embedded images are needed.
+The job runs in the light lane and follows one already active.
 """
 
 from concurrent.futures import ThreadPoolExecutor
@@ -29,6 +30,7 @@ from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.core.runner import run_worker
 from continuous_learning.ml.curation.clustering import NEEDS_SKLEARN, Choice, min_cluster_size, read_choice
 from continuous_learning.ml.curation.clusters import cluster, join_noise
+from continuous_learning.ml.curation.map_report import stored_instant
 from continuous_learning.ml.curation.map_store import (
     MIN_POINTS,
     Points,
@@ -168,6 +170,33 @@ def kept_layout(project_dir: Path, points: Points) -> np.ndarray | None:
     return stored.xy
 
 
+def kept_clusters(project_dir: Path, points: Points, choice: Choice) -> np.ndarray | None:
+    """Give the clusters already made for the same embedded images and the same clustering.
+
+    They come from the stored map, or, for the methods that need no scikit-learn, from the stored instant
+    layout (the same k-means on the same reduced embeddings).
+
+    Args:
+        project_dir: the project folder.
+        points: the embedded images the map is made of now.
+        choice: the clustering chosen.
+
+    Returns:
+        The cluster of each point in the order of ``points.ids``, or None when they have to be made again.
+    """
+    stored = read_map(project_dir, points.extractor_fp)
+    if stored is not None and (stored.key, stored.ids, stored.clustering) == (
+        points.key,
+        points.ids,
+        choice.label(),
+    ):
+        return stored.cluster
+    if choice.method in NEEDS_SKLEARN:
+        return None
+    made = stored_instant(project_dir, points, choice)
+    return None if made is None else made[1]
+
+
 def umap_layout(python: Path, folder: Path, context: JobContext) -> tuple[np.ndarray | None, str | None]:
     """Run UMAP in the ML Python on the reduced vectors saved in ``folder``, in its own run folder.
 
@@ -217,10 +246,17 @@ def run_map(images: Images, devices: DeviceProbe, project_id: str, context: JobC
     folder.mkdir(parents=True, exist_ok=True)
     np.save(folder / "vectors.npy", reduced, allow_pickle=False)
     chosen = read_choice(images.projects.path_of(project_id))
-    coords = kept_layout(images.projects.path_of(project_id), points)
+    folder_of_project = images.projects.path_of(project_id)
+    coords = kept_layout(folder_of_project, points)
+    kept = kept_clusters(folder_of_project, points, chosen)
     with ThreadPoolExecutor(1, thread_name_prefix="map-umap") as pool:
         layout = None if coords is not None else pool.submit(umap_layout, devices.python, folder, context)
-        clusters, used, cluster_fallback = cluster_points(reduced, chosen, devices.python, folder, context)
+        if kept is None:
+            clusters, used, cluster_fallback = cluster_points(
+                reduced, chosen, devices.python, folder, context
+            )
+        else:
+            clusters, used, cluster_fallback = kept, chosen, None
         if layout is not None:
             coords, fallback = layout.result()
     if clusters is None or fallback == "cancelled":
