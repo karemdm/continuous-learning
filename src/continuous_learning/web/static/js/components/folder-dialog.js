@@ -56,11 +56,11 @@ function closeThenOpen(close, open) {
 
 /**
  * Ask the server to import the folder.
- * @param {Object} form - the dialog: `projectId`, `offerMasks`, the `input`, `error` and `masks` elements, the task
- *   `fields`, the folder `warning` and `onStarted` (see `folderDialog`).
+ * @param {Object} form - the dialog: `projectId`, `offerMasks`, the `input`, `error`, `reading` and `masks` elements,
+ *   the task `fields`, the folder `warning` and `onStarted` (see `folderDialog`).
  * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the server refused the path.
  */
-async function startImport({ projectId, offerMasks, input, error, masks, fields, warning, onStarted }) {
+async function startImport({ projectId, offerMasks, input, error, reading, masks, fields, warning, onStarted }) {
   error.textContent = "";
   input.removeAttribute("aria-invalid");
   const path = input.value.trim();
@@ -73,6 +73,7 @@ async function startImport({ projectId, offerMasks, input, error, masks, fields,
   if (!fields.validate()) {
     return false;
   }
+  reading.textContent = t("ui.data.folder.reading");  // the server reads the folder before it answers: a large one takes seconds
   try {
     const job = await api(`/api/projects/${projectId}/images/import-folder`, {
       method: "POST",
@@ -87,6 +88,7 @@ async function startImport({ projectId, offerMasks, input, error, masks, fields,
     window.setTimeout(() => onStarted(job), 0);
     return undefined;
   } catch (failure) {
+    reading.textContent = "";
     if (!(failure instanceof ApiError)) {
       throw failure;
     }
@@ -126,13 +128,14 @@ export function folderDialog(projectId, tasks, onStarted, offerMasks = true, ope
   const picker = createPathPicker({ input, id: "folder-picker" });
   const hint = openLabeled === null ? null : createFolderHint({ input, onLabeled: () => closeThenOpen(() => dialog.close(), openLabeled) });
   const error = el("p", { class: "field-error", id: "folder-error", role: "alert" });
+  const reading = el("p", { class: "muted", id: "folder-reading", role: "status" });
   const masks = el("input", { type: "checkbox", id: "folder-masks", "aria-describedby": "folder-masks-help" });
   masks.checked = readSetting(MASKS_KEY, "on") !== "off";
   const body = el(
     "div",
     { class: "form" },
     el("p", { text: t("ui.data.folder.intro") }),
-    el("div", { class: "field" }, el("label", { class: "field-label", for: "folder-path", text: t("ui.data.folder.label") }), picker.row, picker.panel, error, hint?.element),
+    el("div", { class: "field" }, el("label", { class: "field-label", for: "folder-path", text: t("ui.data.folder.label") }), picker.row, picker.panel, error, reading, hint?.element),
     ...folderHelp(browserSystem(navigator)),
     ...(offerMasks ? [el("label", { class: "check", for: "folder-masks" }, masks, el("span", { text: t("ui.data.folder.masks") })), el("p", { class: "muted", id: "folder-masks-help", text: t("ui.data.folder.masks_help") })] : []),
     fields.element,
@@ -141,7 +144,7 @@ export function folderDialog(projectId, tasks, onStarted, offerMasks = true, ope
   /** @type {{close: Function}} */
   let dialog = null;
 
-  const form = { projectId, offerMasks, input, error, masks, fields, warning, onStarted };
+  const form = { projectId, offerMasks, input, error, reading, masks, fields, warning, onStarted };
   const start = () => startImport(form);
 
   input.addEventListener("keydown", (event) => {

@@ -132,6 +132,26 @@ def test_a_refused_path_is_written_under_the_field_and_the_dialog_stays_open():
 
 
 @needs_node
+def test_the_dialog_says_the_folder_is_being_read_while_the_server_answers_and_clears_it_when_refused():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        let release = () => undefined;
+        globalThis.fetch = () => new Promise((done) => { release = () => done({ ok: false, status: 400, json: async () => ({ code: "folder_not_found", detail: "No such folder" }), headers: new Headers() }); });
+        open();
+        field().value = "/big";
+        await press();
+        const waiting = document.querySelector("#folder-reading").textContent;
+        release();
+        await tick(); await tick(); await tick();
+        return [waiting, document.querySelector("#folder-reading").textContent];
+        """,
+    )
+    assert shown == ["ui.data.folder.reading", ""]
+
+
+@needs_node
 def test_a_system_folder_warning_is_confirmed_by_pressing_again():
     shown = dom_run(
         MODULE,

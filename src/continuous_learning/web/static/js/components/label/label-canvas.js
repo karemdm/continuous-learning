@@ -90,9 +90,13 @@ function createState(filterId, onZoom, onSwipe, onDoubleTap) {
   s.frame = el("div", { class: "canvas-frame" }, ...s.layers.values());
   s.stage = el("div", { class: "canvas-stage" }, s.frame);
   s.failure = el("p", { class: "canvas-failure", role: "alert", hidden: true });
+  // above the stage until the first picture is there: it takes the pointer, so nothing is drawn on a black canvas
+  s.waiting = el("div", { class: "canvas-loading", role: "status", hidden: true }, el("span", { class: "canvas-loading-dot", "aria-hidden": "true" }), el("span", { text: t("ui.label.image_loading") }));
+  s.picture.addEventListener("load", () => { s.waiting.hidden = true; });
+  s.picture.addEventListener("error", () => { s.waiting.hidden = true; });
   // gamma has no CSS filter function: an SVG filter does it, with the exponent set from the slider
   s.gamma = [..."RGB"].map(gammaFunction);
-  s.element = el("div", { class: "canvas", tabindex: "-1" }, s.stage, s.failure, gammaFilter(filterId, s.gamma));
+  s.element = el("div", { class: "canvas", tabindex: "-1" }, s.stage, s.waiting, s.failure, gammaFilter(filterId, s.gamma));
   return s;
 }
 
@@ -436,6 +440,7 @@ function show(s, { thumb, src, alt, width, height }) {
   s.failure.hidden = true;
   s.picture.alt = alt;
   s.picture.classList.add("is-loading");
+  s.waiting.hidden = false;
   s.picture.src = thumb;
   const original = new Image();
   original.addEventListener("load", () => loaded(s, mine, src));
@@ -453,6 +458,7 @@ function clear(s) {
   s.size = null;
   fit(s);
   s.failure.hidden = true;
+  s.waiting.hidden = true;
   s.picture.removeAttribute("src");
   s.picture.alt = "";
 }

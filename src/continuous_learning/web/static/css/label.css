@@ -377,6 +377,12 @@
 .canvas-img.is-loading { filter: blur(2px); }
 .canvas-failure { position: absolute; inset-inline: var(--space-3); inset-block-start: var(--space-3); margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--danger-soft); color: var(--danger); font-weight: var(--weight-medium); }
 .canvas-failure[hidden] { display: none; }
+.canvas-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: var(--space-2); color: var(--muted); cursor: progress; }  /* takes the pointer: no box is drawn before the image is there */
+.canvas-loading[hidden] { display: none; }
+.canvas-loading-dot { inline-size: 10px; block-size: 10px; border-radius: 50%; background: var(--muted); }
+@media (prefers-reduced-motion: no-preference) {
+  .canvas-loading-dot { animation: draw-pulse 1s ease-in-out infinite; }
+}
 
 .label-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); min-block-size: 40px; }  /* the gaps between groups grow */
 .toolbar-gap { flex: 1 1 0; min-inline-size: 0; }
