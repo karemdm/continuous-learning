@@ -1,10 +1,8 @@
 """One word per concept in pt and en (docs/UX.md, Words): words the texts stopped using stay out."""
 
-import json
 import re
-from pathlib import Path
 
-I18N = Path(__file__).resolve().parents[2] / "src" / "continuous_learning" / "i18n"
+from tests.rules.conftest import load
 
 # the old word, with the one that replaced it in the message
 NOT_IN_PT = {
@@ -34,10 +32,6 @@ NOT_IN_EN = {
     r"\b(left|leave) the evaluation": "left the measure",
     r"\bprediction is running|\bPredicting the images": "suggestions",
 }
-
-
-def load(lang: str) -> dict[str, str]:
-    return json.loads((I18N / f"{lang}.json").read_text(encoding="utf-8"))
 
 
 def test_the_texts_do_not_use_the_second_name_of_a_concept():

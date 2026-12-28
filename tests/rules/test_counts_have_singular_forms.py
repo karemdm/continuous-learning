@@ -4,11 +4,10 @@
 ``key.one`` and ``key.other``.
 """
 
-import json
 import re
-from pathlib import Path
 
-I18N = Path(__file__).resolve().parents[2] / "src" / "continuous_learning" / "i18n"
+from tests.rules.conftest import load
+
 NOUNS = {
     "en": (
         r"(?:new |more |common |reference )?(?:images|boxes|examples|masks|regions|objects|groups|answers"
@@ -26,10 +25,6 @@ NAMES = {"name", "family", "model", "component", "type", "method", "source", "ta
 PLURAL_FORMS = {"zero", "one", "other"}
 CHOSEN = {"count", "shown", "number"}
 CHOICE = re.compile(r"\{(\w+):(?:[^{}|]|\{\w+\})*\|(?:[^{}|]|\{\w+\})*\}")
-
-
-def load(lang: str) -> dict[str, str]:
-    return json.loads((I18N / f"{lang}.json").read_text(encoding="utf-8"))
 
 
 def counters(texts: dict[str, str], key: str) -> set[str]:
