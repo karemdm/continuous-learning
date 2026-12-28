@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from PIL import Image
-from tests.continuous_learning.ml.workers.conftest import load_worker
+from tests.continuous_learning.ml.workers.conftest import load_worker, only_the_first_image_shows_b
 
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.segmentation.mask_predictions import read_regions
@@ -57,15 +57,6 @@ def dataset(tmp_path, count=3):
     view = tmp_path / "dataset.jsonl"
     view.write_text("\n".join(json.dumps(line) for line in lines), encoding="utf-8")
     return view, [{"id": line["image_id"], "path": line["path"]} for line in lines]
-
-
-def only_the_first_image_shows_b(view):
-    """Give the class b to the first image only, and let the levels count the first and the last."""
-    lines = [json.loads(text) for text in view.read_text(encoding="utf-8").splitlines()]
-    lines[0]["objects"][0]["class"] = "b"
-    lines[1]["complete"] = False
-    lines[2].update(complete=False, absent=["b"])
-    view.write_text("\n".join(json.dumps(line) for line in lines), encoding="utf-8")
 
 
 def spec(tmp_path, **inputs):

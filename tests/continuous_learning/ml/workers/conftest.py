@@ -289,3 +289,71 @@ def finetune_checks(tmp_path):
         return FinetuneChecks(worker, spec_of, session, tmp_path)
 
     return make
+
+
+def tokens_of(labels: np.ndarray) -> np.ndarray:
+    """Patch tokens that are one direction per label, with a little seeded noise."""
+    noise = np.random.default_rng(0).normal(0, 0.01, (*labels.shape, 4))
+    return (np.eye(4)[labels] + noise).astype(np.float32)
+
+
+def square_labels(side: int, x0: int, y0: int, x1: int, y1: int) -> np.ndarray:
+    labels = np.zeros((side, side), dtype=np.int64)
+    labels[y0:y1, x0:x1] = 1
+    return labels
+
+
+class OutOfMemoryError(RuntimeError):
+    """Stands for ``torch.OutOfMemoryError``, what a CUDA step that does not fit raises."""
+
+
+class Session:
+    def __init__(self):
+        self.seen = []
+
+    def progress(self, phase, done, total):
+        self.seen.append((phase, done, total))
+
+
+def only_the_first_image_shows_b(view):
+    """Give the class b to the first image only, and let the levels count the first and the last."""
+    lines = [json.loads(text) for text in view.read_text(encoding="utf-8").splitlines()]
+    lines[0]["objects"][0]["class"] = "b"
+    lines[1]["complete"] = False
+    lines[2].update(complete=False, absent=["b"])
+    view.write_text("\n".join(json.dumps(line) for line in lines), encoding="utf-8")
+
+
+def coloured(path: Path, colour: tuple[int, int, int], square: tuple[int, int, int, int]) -> dict:
+    """A grey picture with a square of a colour, as ``{id, path}``."""
+    pixels = np.full((48, 64, 3), 128, dtype=np.uint8)
+    x0, y0, x1, y1 = square
+    pixels[y0:y1, x0:x1] = colour
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(pixels).save(path)
+    return {"id": path.stem.rjust(16, "0"), "path": str(path)}
+
+
+def mask_dataset(tmp_path, count=3):
+    lines = []
+    for number in range(count):
+        pixels = np.random.default_rng(number).integers(0, 255, (28, 42, 3), dtype=np.uint8)
+        path = tmp_path / f"i{number}.png"
+        Image.fromarray(pixels).save(path)
+        grid = np.zeros((28, 42), dtype=bool)
+        grid[:, number * 7 : number * 7 + 14] = True
+        Image.fromarray(grid).save(tmp_path / f"m{number}.png")
+        lines.append(
+            {
+                "image_id": f"i{number}",
+                "path": str(path),
+                "w": 42,
+                "h": 28,
+                "objects": [{"kind": "mask", "class": "a", "png": str(tmp_path / f"m{number}.png")}],
+                "absent": [],
+                "complete": True,
+            }
+        )
+    view = tmp_path / "dataset.jsonl"
+    view.write_text("\n".join(json.dumps(line) for line in lines), encoding="utf-8")
+    return view, [{"id": line["image_id"], "path": line["path"]} for line in lines]

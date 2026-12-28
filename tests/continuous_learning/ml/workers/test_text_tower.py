@@ -5,20 +5,13 @@ import types
 
 import numpy as np
 import pytest
+from tests.continuous_learning.ml.workers.conftest import Session
 
 from continuous_learning.ml.core.runner import RUN_SCRIPT
 
 torch = pytest.importorskip("torch")
 
 pytestmark = pytest.mark.ml
-
-
-class Session:
-    def __init__(self):
-        self.seen = []
-
-    def progress(self, phase, done, total):
-        self.seen.append((phase, done, total))
 
 
 class FakeNetwork:
