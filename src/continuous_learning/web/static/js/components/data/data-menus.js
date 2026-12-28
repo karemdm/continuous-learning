@@ -9,13 +9,13 @@ import { t } from "../../shell/i18n.js";
 import { writeSetting } from "../../shell/store.js";
 import { cancelJob } from "../../shell/poll.js";
 import { showToast } from "../../shell/toast.js";
-import { BOX_TYPES, SHAPE_TYPES } from "../../shell/types.js";
+import { BOX_TYPES, SHAPE_TYPES, labeledImportKey } from "../../shell/types.js";
 import { followExport } from "../export-card.js";
 import { openExportDialog } from "../export-dialog.js";
 import { openResultsDialog } from "../results-dialog.js";
 import { openTrainingSetDialog } from "../training-set-dialog.js";
 import { createMenu } from "../menu.js";
-import { labeledEntry, labeledHint, showReport, startImport, startUpload } from "./data-import.js";
+import { labeledHint, showReport, startImport, startUpload } from "./data-import.js";
 import { dismissedExportKey } from "./data-state.js";
 
 /**
@@ -102,7 +102,7 @@ function importItems(s) {
   return [
     { label: t("ui.data.choose_files"), icon: "upload", onSelect: () => startImport(s, "files") },
     { label: t("ui.data.import_folder"), icon: "folder", onSelect: () => startImport(s, "folder") },
-    { label: t(labeledEntry(s)), icon: "tag", onSelect: () => startImport(s, "labeled") },
+    { label: t(labeledImportKey(s.project.type)), icon: "tag", onSelect: () => startImport(s, "labeled") },
   ];
 }
 
@@ -159,10 +159,10 @@ export function wireImportButtons(s) {
   s.fileInput = s.q("#file-input");
   for (const button of s.importButtons) {
     button.addEventListener("click", () => startImport(s, button.dataset.import));
-    const caption = button.dataset.import === "labeled" && labeledEntry(s) !== "ui.labeled.entry" ? button.querySelector("[data-i18n]") : null;
+    const caption = button.dataset.import === "labeled" && labeledImportKey(s.project.type) !== "ui.labeled.entry" ? button.querySelector("[data-i18n]") : null;
     if (caption) {
-      caption.dataset.i18n = labeledEntry(s); // a project of boxes imports images with boxes, one of segmentation with regions
-      caption.textContent = t(labeledEntry(s));
+      caption.dataset.i18n = labeledImportKey(s.project.type); // a project of boxes imports images with boxes, one of segmentation with regions
+      caption.textContent = t(labeledImportKey(s.project.type));
     }
   }
   const hint = s.q("#data-empty [data-i18n^='ui.data.empty.labeled']");

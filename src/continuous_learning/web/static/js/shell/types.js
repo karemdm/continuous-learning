@@ -46,6 +46,15 @@ export function isObjectType(type) {
 }
 
 /**
+ * Give the text of the import of labelled images for an annotation type.
+ * @param {string} type - the annotation type id.
+ * @returns {string} the key: images with boxes, with polygons or masks, or a labeled dataset.
+ */
+export function labeledImportKey(type) {
+  return BOX_TYPES.has(type) ? "ui.boximport.entry" : SHAPE_TYPES.has(type) ? "ui.shapeimport.entry" : "ui.labeled.entry";
+}
+
+/**
  * Tell whether the project has a type that works with segmentation masks (polygons and masks, or the defect masks of anomaly).
  * A project of classes or boxes alone has none, so it is not asked about masks.
  * @param {{type: string, typeList?: Array<{id: string}>}} project - the project, with its `typeList` when it has one.

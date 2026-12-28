@@ -87,3 +87,14 @@ def test_reads_of_the_types_of_a_project_share_one_request_while_it_waits_for_it
         """,
     )
     assert seen == {"ids": ["t1", "t1", "t2"], "urls": ["/api/projects/p1/types"] * 2}
+
+
+@needs_node
+def test_the_import_of_labeled_images_is_named_after_the_label_of_the_type():
+    keys = dom_run(
+        MODULE,
+        """
+        return ["classification", "anomaly", "detection", "segmentation"].map((type) => mod.labeledImportKey(type));
+        """,
+    )
+    assert keys == ["ui.labeled.entry", "ui.labeled.entry", "ui.boximport.entry", "ui.shapeimport.entry"]
