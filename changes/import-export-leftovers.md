@@ -1,0 +1,1 @@
+- The CVAT export help no longer says images still to label come back; a COCO import now tells how many images next to the file the file does not list (they are not imported); the To label tab of boxes and shapes says it also holds the images in progress.

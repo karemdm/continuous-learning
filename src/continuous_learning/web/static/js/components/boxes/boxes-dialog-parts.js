@@ -64,6 +64,7 @@ const BOX_TEXT = {
   "unmarked": "ui.boximport.unmarked",
   "complete": "ui.boximport.complete",
   "unlisted": "ui.boximport.unlisted",
+  "unlisted.coco": "ui.boximport.unlisted.coco",
   "no_names": "ui.boximport.no_names",
   "conflicts.title": "ui.boximport.conflicts.title",
   "conflicts.keep": "ui.boximport.conflicts.keep",
@@ -96,6 +97,7 @@ const SHAPE_TEXT = {
   "unmarked": "ui.shapeimport.unmarked",
   "complete": "ui.shapeimport.complete",
   "unlisted": "ui.shapeimport.unlisted",
+  "unlisted.coco": "ui.shapeimport.unlisted.coco",
   "no_names": "ui.shapeimport.no_names",
   "conflicts.title": "ui.shapeimport.conflicts.title",
   "conflicts.keep": "ui.shapeimport.conflicts.keep",
@@ -306,7 +308,7 @@ export function notes(data, listed) {
     found.push(el("p", { class: "muted", role: "status", text: text("unmarked") }));
   }
   if (data.unlisted > 0) {
-    found.push(el("p", { class: "muted", role: "status", text: text("unlisted", { count: data.unlisted }) }));
+    found.push(el("p", { class: "muted", role: "status", text: text(data.format === "coco" ? "unlisted.coco" : "unlisted", { count: data.unlisted }) }));
   }
   if (data.background > 0) {
     found.push(el("p", { class: "muted", role: "status", text: t("ui.boximport.background", { count: data.background }) }));

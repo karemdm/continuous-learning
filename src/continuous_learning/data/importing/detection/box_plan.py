@@ -100,7 +100,8 @@ class BoxPreview:
         strip_prefix: True when the suggestions were made with the prefix removed.
         missing: the images listed that were not found, up to ``MISSING_KEPT``.
         missing_count: how many were not found.
-        unlisted: images of a folder chosen as YOLO that has no label file at all (not imported).
+        unlisted: images of a folder chosen as YOLO that has no label file at all, or in the folders of a COCO
+            file that the file does not list (not imported).
         names: the class names the source declares.
         names_file: the file a YOLO folder took its names from, or None.
         clipped: boxes that start or end outside the image and would be cut to it when applied.
@@ -171,7 +172,7 @@ class BoxPlan:
         images: the images, in the order of the scan.
         skipped: boxes whose name is ignored (or has no choice).
         missing: images the source listed that were not found.
-        unlisted: images with no label file (YOLO).
+        unlisted: images with no label file (YOLO) or that a COCO file does not list.
         replace_existing: True to replace a different label an image already has.
         created: names of the classes created for this import.
         format: the format read.
