@@ -291,6 +291,22 @@ def predict_counts(result: dict[str, Any]) -> list[str]:
     return [f"{predicted} {'image' if predicted == 1 else 'images'} suggested"]
 
 
+def model_export_counts(result: dict[str, Any]) -> list[str]:
+    """Write what the export of a version to ONNX wrote, as the message of the app says it.
+
+    Args:
+        result: the result of an ``ml_export_model`` job.
+
+    Returns:
+        The files and the folder, then whether the exported file was checked against the version: it is not
+        when ONNX Runtime is missing in the environment of the models (a check that fails fails the job).
+    """
+    files = ", ".join(str(name) for name in result.get("files") or [])
+    passed = result.get("check") == "passed"
+    checked = "checked: same answers as the model" if passed else "not checked: ONNX Runtime is not installed"
+    return [f"{files} written to {result.get('folder')}", checked]
+
+
 # The names the screens give to the headline measures.
 METRIC_NAMES = {
     "macro_f1": "macro-F1",
@@ -345,6 +361,7 @@ RESULT_COUNTS = {
     "import_images": import_counts,
     "export_dataset": export_counts,
     "ml_predict": predict_counts,
+    "ml_export_model": model_export_counts,
     "learn_and_suggest": version_counts,
     "ml_train": version_counts,
 }
