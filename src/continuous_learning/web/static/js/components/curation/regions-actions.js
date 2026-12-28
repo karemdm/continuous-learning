@@ -16,7 +16,7 @@ import { pointsInside } from "./map-geometry.js";
 import { readPalette } from "./map-render.js";
 import { hullShape, shapeOfEditing } from "./regions-edit.js";
 
-const UNDO_MS = 8000;
+export const UNDO_MS = 8000;  // how long the toast of an action that can be undone stays
 
 /**
  * Give the name a new region takes when the person gives none, in the language of the screen.

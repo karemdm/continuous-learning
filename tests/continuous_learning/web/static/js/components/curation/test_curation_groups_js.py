@@ -8,7 +8,7 @@ const image = (id, role, state = "active", task = 1) => ({ id, name: `${id}.png`
   image_state: state, task });
 const calls = [];
 const act = { select: (ids) => calls.push(["select", ids]), excludeRest: (ids) => calls.push(["exclude",
-  ids]) };
+  ids]), trashRest: (ids) => calls.push(["trash", ids]), paint: () => calls.push(["paint"]) };
 const CHECKS = ["leaks", "duplicates", "similar"];
 const inTask = (group, task) => task === null || group.images.some((row) => row.task === task);
 // the answer of the server for a scope, and the groups of the check as read so far
@@ -22,14 +22,15 @@ const draw = (raw, check, task = null) => {
   const findings = { ...raw, counts: count((groups) => groups.length),
     images: count((groups) => groups.reduce((sum, group) => sum + group.images.length, 0)) };
   const groupList = { check, findings, groups: scoped[check], total: scoped[check].length };
-  return mod.drawGroups({ parts: { findings }, task, groupList }, check, act);
+  return mod.drawGroups({ parts: { findings }, task, groupList, keptChoice }, check, act);
 };
-const buttons = (card) => card.querySelectorAll("button");
+const keptChoice = new Map();
+const buttons = (card) => card.querySelectorAll(".cur-group-actions button");
 """
 
 
 @needs_node
-def test_a_duplicate_card_keeps_the_taught_image_and_excludes_the_rest():
+def test_a_duplicate_card_suggests_the_taught_image_and_hides_or_trashes_the_rest():
     shown = dom_run(
         MODULE,
         PAGE
@@ -38,14 +39,17 @@ def test_a_duplicate_card_keeps_the_taught_image_and_excludes_the_rest():
           image("m1", "measure"), image("t1", "taught"), image("x1", "taught", "excluded")] };
         const root = draw({ ready: true, duplicates: [group] }, "duplicates");
         const card = root.querySelector(".cur-group");
-        const [select, exclude] = buttons(card);
+        const [select, exclude, trash] = buttons(card);
         select.click();
         exclude.click();
+        trash.click();
         return { group: card.getAttribute("data-group"),
           head: card.querySelector(".cur-group-head").textContent,
                  first: card.querySelectorAll("figure")[0].querySelector(".cur-thumb-name").textContent,
                  kept: card.querySelectorAll(".cur-kept").length,
                  badge: card.querySelectorAll("figcaption .cur-kept").length, hint: exclude.title,
+                 trashHint: trash.title, pressed: card.querySelector("[aria-pressed=true]").title,
+                 toggles: card.querySelectorAll(".cur-thumb-keep").length,
                    excluded: card.querySelectorAll(".is-excluded").length,
                  calls };
         """,
@@ -56,7 +60,36 @@ def test_a_duplicate_card_keeps_the_taught_image_and_excludes_the_rest():
     assert shown["kept"] == 1 and shown["badge"] == 0  # on the picture, so every caption has one chip
     assert shown["hint"] == "ui.curation.exclude_rest_hint"
     assert shown["excluded"] == 1
-    assert shown["calls"] == [["select", ["u1", "m1", "t1", "x1"]], ["exclude", ["u1", "m1"]]]
+    assert shown["trashHint"] == "ui.curation.trash_rest_hint"
+    assert shown["pressed"] == "ui.curation.keep_this" and shown["toggles"] == 3  # not the excluded image
+    assert shown["calls"] == [
+        ["select", ["u1", "m1", "t1", "x1"]],
+        ["exclude", ["u1", "m1"]],
+        ["trash", ["u1", "m1"]],
+    ]
+
+
+@needs_node
+def test_a_click_on_another_thumbnail_makes_it_the_image_that_stays_in_its_place():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const images = [image("t1", "taught"), image("u1", "unlabeled")];
+        const group = { id: "g1", taught: [], measure: [], images };
+        const findings = { ready: true, duplicates: [group] };
+        const first = draw(findings, "duplicates").querySelector(".cur-group");
+        first.querySelectorAll(".cur-thumb-keep")[1].click();
+        const card = draw(findings, "duplicates").querySelector(".cur-group");
+        buttons(card)[1].click();
+        const names = card.querySelectorAll(".cur-thumb-name").map((name) => name.textContent);
+        const pressed = card.querySelector("[aria-pressed=true]").parentElement;
+        return { names, kept: pressed.querySelector(".cur-thumb-name").textContent, calls };
+        """,
+    )
+    assert shown["names"] == ["t1.png", "u1.png"]  # nothing moves under the pointer
+    assert shown["kept"] == "u1.png"
+    assert shown["calls"] == [["paint"], ["exclude", ["t1"]]]
 
 
 @needs_node
@@ -78,7 +111,7 @@ def test_a_leak_card_uses_the_leak_sentence_and_shows_at_most_six_thumbnails():
 
 
 @needs_node
-def test_exclude_rest_is_disabled_for_one_active_image_and_missing_for_similar_groups():
+def test_the_rest_buttons_are_disabled_for_one_active_image_and_missing_for_similar_groups():
     shown = dom_run(
         MODULE,
         PAGE
@@ -87,10 +120,11 @@ def test_exclude_rest_is_disabled_for_one_active_image_and_missing_for_similar_g
           "taught", "excluded")] };
         const dup = draw({ ready: true, duplicates: [single] }, "duplicates");
         const sim = draw({ ready: true, similar_ready: true, similar: [single] }, "similar");
-        return { dup: buttons(dup).map((b) => b.disabled), sim: buttons(sim).length };
+        return { dup: buttons(dup).map((b) => b.disabled), sim: buttons(sim).length,
+                 kept: sim.querySelectorAll(".cur-kept, .cur-thumb-keep").length };
         """,
     )
-    assert shown == {"dup": [False, True], "sim": 1}
+    assert shown == {"dup": [False, True, True], "sim": 1, "kept": 0}
 
 
 @needs_node

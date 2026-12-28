@@ -197,3 +197,31 @@ def test_open_in_images_puts_the_ids_in_the_address_or_a_kept_selection_when_the
     assert shown["scoped"] == shown["fresh"] == "#/p/p/data?region=selection"
     assert shown["posted"] == [["PUT", "/api/projects/p/curation/regions/selection", 501]] * 2
     assert shown["toasts"] == 0  # no region is saved
+
+
+@needs_node
+def test_moving_images_to_the_trash_says_how_many_and_its_undo_brings_them_back():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const posted = [];
+        const toasts = document.createElement("div");
+        toasts.id = "toasts";
+        document.body.append(toasts);
+        globalThis.fetch = async (url, init) => {
+          posted.push(String(url));
+          const ids = JSON.parse(init.body).ids;
+          return { ok: true, status: 200, headers: new Headers(), json: async () => ({ ids }) };
+        };
+        let done = 0;
+        await mod.trashNow({ project: { id: "p" } }, ["a", "b"], () => { done += 1; });
+        const message = toasts.querySelector(".toast-message").textContent;
+        toasts.querySelector(".toast button").click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        return { posted, message, done };
+        """,
+    )
+    assert shown["posted"] == ["/api/projects/p/images/trash", "/api/projects/p/images/trash/restore"]
+    assert shown["message"].endswith("ui.data.trash.moved")
+    assert shown["done"] == 2  # read again after the move and after the undo

@@ -23,11 +23,11 @@ import { startBatchLabel } from "../batch-label.js";
 import { FROM_CURATION, FROM_KEY, IDS_MAX } from "../ids-chip.js";
 import { barItem, barMenu, selectionNotes, sheetMenu } from "./curation-bar-menus.js";
 import {
-  excludeImages, readSelectionSummary, restoreImages, sendToReview, switchRole,
+  excludeImages, readSelectionSummary, restoreImages, sendToReview, switchRole, trashImages,
 } from "./curation-api.js";
 import { reasonLabel } from "./curation-text.js";
 import { keepSelection } from "./map-api.js";
-import { askTag } from "./regions-actions.js";
+import { UNDO_MS, askTag } from "./regions-actions.js";
 
 const REASONS = ["duplicate", "blurry", "unusable", "off_topic", "other"];
 const NO_NOTES = { teach: null, measure: null, review: null };  // before the bar knows what the images hold
@@ -44,6 +44,36 @@ export async function excludeNow(s, ids, reason, done) {
   const answer = await attempt(() => excludeImages(s.project.id, ids, reason));
   if (answer !== null) {
     showToast(t("ui.curation.excluded_done", { count: answer.ids.length }), { kind: "ok" });
+    done();
+  }
+}
+
+/**
+ * Move images to the trash of the project and tell how many, with an Undo that brings them back.
+ * @param {Object} s - the state of the tab.
+ * @param {string[]} ids - the images.
+ * @param {Function} done - read the screen again (and the page around it).
+ * @returns {Promise<void>} resolves when done.
+ */
+export async function trashNow(s, ids, done) {
+  const answer = await attempt(() => trashImages(s.project.id, ids));
+  if (answer !== null) {
+    showToast(t("ui.data.trash.moved", { count: answer.ids.length }), { kind: "ok", actionLabel: t("ui.label.undo"), timeout: UNDO_MS, onAction: () => untrashNow(s, answer.ids, done) });
+    done();
+  }
+}
+
+/**
+ * Bring images back from the trash (the Undo of `trashNow`) and tell how many.
+ * @param {Object} s - the state of the tab.
+ * @param {string[]} ids - the images.
+ * @param {Function} done - read the screen again (and the page around it).
+ * @returns {Promise<void>} resolves when done.
+ */
+async function untrashNow(s, ids, done) {
+  const back = await attempt(() => trashImages(s.project.id, ids, true));
+  if (back !== null) {
+    showToast(t("ui.data.trash.restored", { count: back.ids.length }), { kind: "ok" });
     done();
   }
 }
