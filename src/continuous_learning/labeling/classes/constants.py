@@ -54,5 +54,6 @@ BoxMarks = Literal["complete", "boxes", "empty"]
 # The role of an image in the evaluation of a project: what it is for
 ROLE_REFERENCE = "reference"  # has a reference label and no person labelled it: it measures
 ROLE_SUPPORT = "support"  # has a class: it teaches
+ROLE_IN_PROGRESS = "in_progress"  # objects that nobody marked complete
 ROLE_UNLABELED = "unlabeled"  # nothing yet, or a reference that a person saw and cleared
-Role = Literal["reference", "support", "unlabeled"]
+Role = Literal["reference", "support", "in_progress", "unlabeled"]

@@ -5,7 +5,12 @@ from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
 
 from continuous_learning.core.errors import Params
-from continuous_learning.labeling.classes.constants import ROLE_REFERENCE, ROLE_SUPPORT, ROLE_UNLABELED
+from continuous_learning.labeling.classes.constants import (
+    ROLE_IN_PROGRESS,
+    ROLE_REFERENCE,
+    ROLE_SUPPORT,
+    ROLE_UNLABELED,
+)
 from continuous_learning.labeling.classes.label_index import (
     BOX_REFERENCE,
     LabelEntry,
@@ -215,13 +220,18 @@ def role_of(entry: LabelEntry | None) -> str:
 
     Returns:
         ``support`` when it has a class (it teaches), ``reference`` when it has a reference no person has seen
-        (it measures), else ``unlabeled``.
+        (it measures), ``support`` when it is marked complete, ``in_progress`` when it has objects that nobody
+        marked complete, else ``unlabeled``.
     """
     if entry is None:
         return ROLE_UNLABELED
     if entry.class_id is not None:
         return ROLE_SUPPORT
-    return ROLE_REFERENCE if entry.in_evaluation else ROLE_UNLABELED
+    if entry.in_evaluation:
+        return ROLE_REFERENCE
+    if entry.labeled:
+        return ROLE_SUPPORT
+    return ROLE_IN_PROGRESS if entry.started else ROLE_UNLABELED
 
 
 def reference_summary(entries: Collection[LabelEntry], class_ids: Iterable[str]) -> ReferenceSummary:

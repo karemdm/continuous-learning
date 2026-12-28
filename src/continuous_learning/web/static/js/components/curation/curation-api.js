@@ -11,7 +11,7 @@ import { answersInPieces, sendInPieces } from "../selected-images.js";
 
 /** The images a role switch confirms in one call: each one is written, so a big switch goes in pieces to show progress. */
 const ROLE_PIECE = 500;
-const SUMMARY_COUNTS = ["count", "taught", "measure", "unlabeled", "suggested"];
+const SUMMARY_COUNTS = ["count", "taught", "measure", "in_progress", "unlabeled", "suggested"];
 
 /**
  * Read a part of Curation, or null when the server cannot say.

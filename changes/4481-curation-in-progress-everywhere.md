@@ -1,0 +1,1 @@
+- Curation shows an image with boxes or shapes that is not marked complete as In progress on the map, in its legend, in the selection summary and in the gallery chips, as in the groups.
