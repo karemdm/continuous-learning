@@ -207,10 +207,10 @@ function verifyButton(disabled, reload) {
 }
 
 /**
- * Say what one weights file is: its pinned revision and the versions that need it.
- * @param {{revision: (string|null), versions: Array<{project_name: string, type: string, number: number}>}} file - one
- *   file of the `weights` part of `GET /api/storage`.
- * @returns {string} the words, empty when the file has neither.
+ * Name the versions that need one weights file, the first few and how many more.
+ * @param {{versions: Array<{project_name: string, type: string, number: number}>}} file - one file of the `weights`
+ *   part of `GET /api/storage`.
+ * @returns {string} "Needed by ...", empty when no version needs the file.
  */
 export function weightsDetail(file) {
   const versions = file.versions ?? [];
@@ -218,7 +218,42 @@ export function weightsDetail(file) {
   if (versions.length > SHOWN_VERSIONS) {
     names.push(t("ui.storage.weights.more", { count: versions.length - SHOWN_VERSIONS }));
   }
-  return [file.revision ? t("ui.storage.weights.revision", { revision: file.revision.slice(0, REVISION_DIGITS) }) : "", names.length > 0 ? t("ui.storage.weights.needed_by", { versions: names.join(", ") }) : ""].filter(Boolean).join(" · ");
+  return names.length > 0 ? t("ui.storage.weights.needed_by", { versions: names.join(", ") }) : "";
+}
+
+/**
+ * Map the weights files of the catalogue to the names the Models page shows ("DINOv2 ViT-S/14").
+ * @param {Array<Object>} families - the family catalogue.
+ * @returns {Map<string, string>} the label of each `<component>-<variant>` file name.
+ */
+function weightsLabels(families) {
+  const labels = new Map();
+  for (const family of families) {
+    for (const variant of family.variants ?? []) {
+      const weights = variant.weights;
+      if (weights?.label) {
+        labels.set(`${weights.component}-${weights.variant}`, weights.label);
+      }
+    }
+  }
+  return labels;
+}
+
+/**
+ * Draw one weights file: its name and state, under them the versions that need it, and its revision in Details.
+ * @param {Object} file - one file of the `weights` part of `GET /api/storage`.
+ * @param {Map<string, string>} labels - the names of the catalogue (`weightsLabels`).
+ * @returns {HTMLElement} the `<li>`.
+ */
+function weightsLine(file, labels) {
+  const needed = weightsDetail(file);
+  return el(
+    "li",
+    { class: "storage-row weights-row" },
+    el("span", { class: "storage-name" }, el("span", { text: labels.get(file.network) ?? file.network }), el("span", { class: "badge", text: file.used ? t("ui.storage.weights.used") : t("ui.storage.weights.unused") })),
+    needed ? el("span", { class: "storage-detail", text: needed }) : null,
+    file.revision ? el("details", {}, el("summary", { text: t("ui.components.details") }), el("p", { class: "muted", text: t("ui.storage.weights.revision", { revision: file.revision.slice(0, REVISION_DIGITS) }) })) : null,
+  );
 }
 
 /**
@@ -227,9 +262,10 @@ export function weightsDetail(file) {
  * @param {boolean} busy - whether a job runs.
  * @param {Function} reload - read the lists again.
  * @param {string[]} paths - the folders of the cache.
+ * @param {Map<string, string>} labels - the names of the catalogue (`weightsLabels`).
  * @returns {HTMLElement} the block.
  */
-function weightsBlock(data, busy, reload, paths) {
+function weightsBlock(data, busy, reload, paths, labels) {
   const unused = data.files.filter((file) => !file.used);
   const button = el("button", {
     type: "button",
@@ -249,7 +285,7 @@ function weightsBlock(data, busy, reload, paths) {
   });
   const list = el("ul", { class: "storage-list" });
   for (const file of data.files) {
-    list.append(line(file.network, weightsDetail(file), null, file.used ? t("ui.storage.weights.used") : t("ui.storage.weights.unused")));
+    list.append(weightsLine(file, labels));
   }
   return el(
     "div",
@@ -398,8 +434,9 @@ async function loadStorage(state) {
   let storage;
   let settings;
   let trash;
+  let catalogue;
   try {
-    [storage, settings, trash] = await Promise.all(["/api/storage", "/api/storage/settings", "/api/trash"].map((path) => api(path, { quiet: true })));
+    [storage, settings, trash, catalogue] = await Promise.all(["/api/storage", "/api/storage/settings", "/api/trash", "/api/families"].map((path) => api(path, { quiet: true })));
   } catch (failure) {
     if (!(failure instanceof ApiError)) {
       throw failure;
@@ -426,7 +463,7 @@ async function loadStorage(state) {
     pathLine(storage.paths.home, t("ui.storage.home.title")),
     el("h3", { class: "storage-section", text: t("ui.storage.caches.title") }),
     el("p", { class: "muted", text: t("ui.storage.caches.help") }),
-    weightsBlock(storage.weights, busy, reload, storage.paths.weights),
+    weightsBlock(storage.weights, busy, reload, storage.paths.weights, weightsLabels(catalogue.families ?? [])),
     autoClearRow(settings.clear_weights_after_learning),
     ...FOLDER_CACHES.map((kind) => folderBlock(kind, storage.caches[kind], busy, reload, storage.paths[kind], storage.files?.[kind])),
     embeddingsBlock(storage.embeddings, busy, reload, storage.paths.embeddings),

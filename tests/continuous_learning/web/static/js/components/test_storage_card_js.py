@@ -9,7 +9,8 @@ MODULE = ("components", "storage-card.js")
 SETUP = """
 const asked = [];
 const answers = {
-  "/api/storage": { busy: null, weights: { files: [{ network: "RF-DETR", used: true, revision: "abcdef0123456789", versions: [{ project_name: "Parts", type: "detection", number: 2 }] }] }, embeddings: { vectors: 6, projects: [{ id: "p 1", name: "Parts", vectors: 4 }, { id: "p2", name: "Tools", vectors: 2 }] }, caches: { pip: false, hub: false, thumbs: false, runs: true, trash: true }, files: { runs: 3 }, paths: Object.fromEntries(["home", "weights", "pip", "hub", "embeddings", "thumbs", "runs", "trash"].map((kind) => [kind, [`C:/cl/${kind}`]])) },
+  "/api/storage": { busy: null, weights: { files: [{ network: "rfdetr-nano", used: true, revision: "abcdef0123456789", versions: [{ project_name: "Parts", type: "detection", number: 2 }] }] }, embeddings: { vectors: 6, projects: [{ id: "p 1", name: "Parts", vectors: 4 }, { id: "p2", name: "Tools", vectors: 2 }] }, caches: { pip: false, hub: false, thumbs: false, runs: true, trash: true }, files: { runs: 3 }, paths: Object.fromEntries(["home", "weights", "pip", "hub", "embeddings", "thumbs", "runs", "trash"].map((kind) => [kind, [`C:/cl/${kind}`]])) },
+  "/api/families": { families: [{ id: "det", variants: [{ id: "x", weights: { component: "rfdetr", variant: "nano", label: "RF-DETR Nano" } }] }] },
   "/api/storage/settings": { clear_weights_after_learning: false },
   "/api/trash": { projects: [{ id: "a", name: "Old" }, { id: "b", name: "Older" }] },
 };
@@ -142,31 +143,31 @@ def test_the_components_get_a_card_of_their_own():
 
 
 @needs_node
-def test_a_weights_line_gives_its_revision_and_the_versions_that_need_it():
+def test_a_weights_line_names_the_versions_that_need_it():
     versions = "[1, 2, 3, 4].map((number) => ({project_name: 'Parts', type: 'detection', number}))"
     expression = (
-        f"[weightsDetail({{revision: 'abcdef0123456789', versions: {versions}.slice(0, 1)}}),"
-        f" weightsDetail({{revision: null, versions: {versions}}}),"
-        " weightsDetail({revision: null, versions: []})]"
+        f"[weightsDetail({{versions: {versions}.slice(0, 1)}}),"
+        f" weightsDetail({{versions: {versions}}}),"
+        " weightsDetail({versions: []})]"
     )
     one, many, none = node_json(("components", "storage-card.js"), "weightsDetail", expression)
-    assert one == "ui.storage.weights.revision · ui.storage.weights.needed_by"
-    assert many == "ui.storage.weights.needed_by" and none == ""
+    assert one == many == "ui.storage.weights.needed_by" and none == ""
 
 
 @needs_node
-def test_the_weights_list_shows_the_detail_of_each_file():
+def test_the_weights_list_names_the_file_like_the_catalogue_and_keeps_the_revision_in_details():
     shown = dom_run(
         MODULE,
         SETUP
         + """
         const row = block("weights").querySelector(".storage-row");
-        return [row.querySelector(".storage-name").textContent, row.querySelector(".storage-detail").textContent];
+        return [row.querySelector(".storage-name").textContent, row.querySelector(".storage-detail").textContent, row.querySelector("details p").textContent];
         """,
     )
     assert shown == [
-        "RF-DETRui.storage.weights.used",
-        "ui.storage.weights.revision · ui.storage.weights.needed_by",
+        "RF-DETR Nanoui.storage.weights.used",
+        "ui.storage.weights.needed_by",
+        "ui.storage.weights.revision",
     ]
 
 
