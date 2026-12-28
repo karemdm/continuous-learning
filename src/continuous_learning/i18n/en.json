@@ -3822,6 +3822,7 @@
   "ui.curation.role_versions.other": "The measure of {count} earlier versions will no longer be comparable with later ones.",
   "ui.curation.role_done.one": "{count} image changed role.",
   "ui.curation.role_done.other": "{count} images changed role.",
+  "ui.curation.role_progress": "Changing the role: {done} of {total} {total:image|images}",
   "ui.curation.map.title": "Similarity map",
   "ui.curation.map.aria": "Similarity map of {count} {count:image|images}, laid out with {method}. Use the cluster list to select without a pointer.",
   "ui.curation.map.keys": "Keys: V selects, B draws a box, L draws a lasso, H or Space held pans, + and − zoom, 0 fits the map, C shows the clusters and ? lists every key.",
