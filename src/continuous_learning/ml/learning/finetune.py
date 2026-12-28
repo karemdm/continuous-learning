@@ -577,11 +577,9 @@ def submit_predict(
     if number is None or number != current:
         raise ModelNotCurrent(0 if number is None else number, current)
     card = version_card(project_dir, annotation_type, number)
+    asked = {"project_id": project_id, "annotation_type": annotation_type, "model": number, "device": device}
+    resume = Resume(RESUME_PREDICT, asked)
     if card.get("approach") == MEMORY and card["artefact"]["kind"] == HEAD:  # its head answers new images
-        again = Resume(
-            RESUME_PREDICT,
-            {"project_id": project_id, "annotation_type": annotation_type, "model": number, "device": device},
-        )
         return submit_memory_predict(
             scheduler,
             images,
@@ -592,15 +590,11 @@ def submit_predict(
             annotation_type,
             card,
             device,
-            again,
+            resume,
             step,
         )
     if card.get("artefact", {}).get("kind") == BANK:  # an anomaly version scores new images against its bank
         stores = (families, components, devices)
-        resume = Resume(
-            RESUME_PREDICT,
-            {"project_id": project_id, "annotation_type": annotation_type, "model": number, "device": device},
-        )
         return submit_anomaly_predict(
             scheduler, images, labels, stores, project_id, annotation_type, card, device, limits, resume
         )
@@ -627,8 +621,5 @@ def submit_predict(
         limits,
     )
     params = {"type": annotation_type, "model": number, "family": family.id, "device": resolved}
-    resume = Resume(
-        RESUME_PREDICT,
-        {"project_id": project_id, "annotation_type": annotation_type, "model": number, "device": resolved},
-    )
+    resume = Resume(RESUME_PREDICT, {**asked, "device": resolved})
     return scheduler.submit_once(PREDICT, run, project_id, params, lane=resolved, resume=resume)
