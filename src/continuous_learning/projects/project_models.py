@@ -8,6 +8,7 @@ from typing import Protocol
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_projects import (
+    HiddenCharacter,
     InvalidName,
     NameEmpty,
     NameTooLong,
@@ -226,20 +227,33 @@ def name_key(text: str) -> str:
     return unicodedata.normalize("NFC", unicodedata.normalize("NFC", text).casefold())
 
 
+def is_hidden(char: str) -> bool:
+    """Tell whether a character is a control, text-direction or other invisible format character.
+
+    Args:
+        char: one character.
+
+    Returns:
+        True when a name cannot have it.
+    """
+    return unicodedata.category(char) in FORBIDDEN_CATEGORIES
+
+
 def refuse_hidden(name: str) -> None:
     """Refuse a name with a control character or a text-direction or other invisible format character.
 
     Such a character makes two names look the same, or shows a name in another order than it is stored.
 
     Args:
-        name: the name.
+        name: the name of a tag, a view or a region (a project, class or task name goes through
+            ``checked_name``, which also refuses dots).
 
     Raises:
-        InvalidName: naming the first such character (``U+202E``).
+        HiddenCharacter: naming the first such character (``U+202E``).
     """
     for char in name:
-        if unicodedata.category(char) in FORBIDDEN_CATEGORIES:
-            raise InvalidName(f"U+{ord(char):04X}")
+        if is_hidden(char):
+            raise HiddenCharacter(f"U+{ord(char):04X}")
 
 
 def checked_name(
@@ -266,7 +280,9 @@ def checked_name(
         raise empty()
     if len(name) > limit:
         raise too_long(len(name), limit)
-    refuse_hidden(name)
+    for char in name:
+        if is_hidden(char):
+            raise InvalidName(f"U+{ord(char):04X}")
     if not name.strip("."):
         raise InvalidName(name)
     return name

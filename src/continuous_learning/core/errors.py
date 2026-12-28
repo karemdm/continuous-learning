@@ -372,6 +372,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "text_too_long",
         "name_taken",
         "name_invalid",
+        "hidden_character",
         "class_not_found",
         "class_in_use",
         "class_reserved",

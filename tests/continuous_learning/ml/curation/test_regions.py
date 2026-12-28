@@ -1,6 +1,6 @@
 import pytest
 
-from continuous_learning.core.errors_projects import InvalidName
+from continuous_learning.core.errors_projects import HiddenCharacter
 from continuous_learning.ml.curation.regions import (
     REGIONS_FILE,
     SELECTION_ID,
@@ -121,7 +121,7 @@ def test_names_and_colours_are_checked():
             clean_name(bad, "")
     assert clean_name("cafe\u0301", "") == "caf\u00e9"
     for hidden in ["a\u202eb", "a\u200bb", "a\u0000b"]:
-        with pytest.raises(InvalidName):
+        with pytest.raises(HiddenCharacter):
             clean_name(hidden, "")
     with pytest.raises(RegionError):
         clean_color("red")

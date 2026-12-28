@@ -67,7 +67,7 @@ def view_name(text: str) -> str:
     Raises:
         ViewNameEmpty: if nothing is left.
         ViewNameTooLong: if it has more than ``NAME_MAX`` characters.
-        InvalidName: if it has a control, text-direction or other invisible character.
+        HiddenCharacter: if it has a control, text-direction or other invisible character.
     """
     name = " ".join(unicodedata.normalize("NFC", text).split())
     if not name:

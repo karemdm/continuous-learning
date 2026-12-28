@@ -299,10 +299,17 @@ class TextTooLong(AppError):
 
 
 class InvalidName(AppError):
-    """A name has a character that cannot be part of a name, or is only dots."""
+    """The name of a project, a class or a task has a character that cannot be part of it, or is only dots."""
 
     def __init__(self, found: str) -> None:
         super().__init__("name_invalid", {"found": found})
+
+
+class HiddenCharacter(AppError):
+    """A name or a tag, a view or a region has a control, text-direction or other invisible character."""
+
+    def __init__(self, found: str) -> None:
+        super().__init__("hidden_character", {"found": found})
 
 
 class NameTaken(AppError):
