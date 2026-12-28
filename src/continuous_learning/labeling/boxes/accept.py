@@ -6,12 +6,13 @@ with the explicit ``use_as_example`` flag. Masks and regions are always ``accept
 one mask object per connected part) and never examples, and so is the suggested class of a whole image
 (it teaches only when the project counts batch-accepted labels). One image is one atomic write
 (``Labels.review``); an image that cannot be written (it changed meanwhile, a class is marked "not here") is
-skipped and listed with its reason, and the others go on. A cancel stops between two images and keeps what was
-written. The result lists the images written with their new revision, so the batch can be undone image by
-image (``undo_accepted``) while nobody changed them since.
+skipped and listed with its reason, and the others go on. The images a person marked wrong in the sample are
+left out and stay pending review. A cancel stops between two images and keeps what was written. The result
+lists the images written with their new revision, so the batch can be undone image by image
+(``undo_accepted``) while nobody changed them since.
 """
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.job_entry import JobContext
@@ -71,6 +72,8 @@ def run_accept_likely(
     only: Sequence[str] | None,
     use_as_example: bool,
     context: JobContext,
+    *,
+    leave_out: Collection[str] = frozenset(),
 ) -> JsonObject:
     """Accept the Likely suggestions of the images of a scope (the function the scheduler calls).
 
@@ -81,11 +84,16 @@ def run_accept_likely(
         only: only these image ids (a task or a job), or None for the whole project.
         use_as_example: True for the explicit opt-in that the accepted boxes also teach (boxes only).
         context: the job context.
+        leave_out: images not to accept (marked wrong in the sample): they stay pending review.
 
     Returns:
         ``{accepted, images, written: [{image_id, rev}], skipped: [{image_id, code}], cancelled}``.
     """
-    pool = pending_pool(labels, project_id, annotation_type, only)
+    pool = [
+        entry
+        for entry in pending_pool(labels, project_id, annotation_type, only)
+        if entry[0] not in leave_out
+    ]
     accepted = 0
     written: list[JsonObject] = []
     skipped: list[JsonObject] = []

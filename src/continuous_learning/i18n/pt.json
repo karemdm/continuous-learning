@@ -4016,6 +4016,7 @@
   "ui.boxbatch.bound.none": "Marque as caixas da amostra para ver quantas ainda podem estar erradas.",
   "ui.boxbatch.bound.right": "{n} de {n} certas: até cerca de 1 em {k} ainda pode estar errada.",
   "ui.boxbatch.bound.wrong": "{w} de {n} erradas: até cerca de 1 em {k} ainda pode estar errada.",
+  "ui.boxbatch.left_out": "Ficam de fora, para revisar uma a uma: {count} {count:imagem|imagens} com uma sugestão marcada como errada.",
   "ui.boxbatch.example": "Usar também como exemplos",
   "ui.boxbatch.example_hint": "Desligado por padrão: caixas aceitas em batch contam como revisadas, mas não ensinam o próximo modelo.",
   "ui.boxbatch.accept": "Aceitar como estão",

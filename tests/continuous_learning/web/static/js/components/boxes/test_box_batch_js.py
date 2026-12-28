@@ -128,7 +128,7 @@ def test_marking_a_suggestion_pressed_and_the_bound_of_the_checked_ones_is_asked
     assert found["pressed"] == [["true", "false"], ["false", "true"]]
     assert found["marks"] == ["right", "wrong"]
     assert found["bound"] == {"checked": "2", "wrong": "1"}
-    assert found["verdict"] == "ui.boxbatch.bound.wrong"
+    assert found["verdict"] == "ui.boxbatch.bound.wrong ui.boxbatch.left_out"
 
 
 @needs_node
@@ -263,6 +263,7 @@ def test_the_dialog_for_whole_images_shows_the_images_and_asks_for_no_example():
     const example = dialog().querySelector("#batch-example") !== null;
     await sample();
     const pictures = [...dialog().querySelectorAll("img.batch-whole")].map((n) => n.getAttribute("src"));
+    dialog().querySelectorAll(".batch-card")[1].querySelector('[data-right="false"]').click();
     respond = (path) => (path.includes("accept-likely")
       ? { id: "j1", state: "queued" } : { id: "j1", state: "done", result: {} });
     const foot = [...dialog().querySelectorAll(".dialog-foot .btn")];
@@ -277,7 +278,7 @@ def test_the_dialog_for_whole_images_shows_the_images_and_asks_for_no_example():
     found = dom_run(MODULE, script)
     assert found["title"] == "ui.boxbatch.class.title" and found["example"] is False
     assert found["pictures"] == ["/api/images/i1/thumb", "/api/images/i2/thumb"] and found["canvases"] == 0
-    assert found["body"] == {}
+    assert found["body"] == {"leave_out": ["i2"]}  # the image marked wrong stays to review
 
 
 @needs_node
