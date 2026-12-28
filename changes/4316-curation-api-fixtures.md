@@ -1,0 +1,1 @@
+- Internal: one copy of the project fixture and label helper of the curation API tests.
