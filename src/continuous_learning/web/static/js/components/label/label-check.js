@@ -224,7 +224,7 @@ export function paintCheck(s) {
   c.whichLabel.textContent = t("ui.check.which");
   c.confirmText.textContent = t("ui.check.confirm");
   c.confirm.title = t("ui.check.confirm_key");
-  c.flagText.textContent = t("ui.check.flag");
+  c.flagText.textContent = t("ui.flags.flag");
   c.flag.title = t("ui.check.flag_key");
   c.stopText.textContent = t("ui.check.leave");
   c.stop.title = t("ui.check.leave");

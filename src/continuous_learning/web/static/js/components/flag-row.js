@@ -36,12 +36,13 @@ export function noteInput(id, onEnter) {
  *   of the reason; resolves to true when saved.
  * @param {Function} [options.describe] - gives the text of a flag (by default "Flagged: note").
  * @param {boolean} [options.withNote=true] - offer the box of a note; false: Flag alone.
+ * @param {string} [options.hint] - the translation key of the tooltip of Flag and Unflag (a shortcut that does it).
  * @returns {{element: HTMLElement, show: Function, focus: Function, refresh: Function}} the row; `show(image)` draws
  *   the flag of an image (the typed note stays while the same image is shown again), `focus()` puts the focus on
  *   the note box, or on Unflag when the image is flagged, and `refresh()` writes the texts again (language).
  */
-export function createFlagRow({ id, save, describe = flagTitle, withNote = true }) {
-  const v = { image: null, describe, withNote };
+export function createFlagRow({ id, save, describe = flagTitle, withNote = true, hint = "" }) {
+  const v = { image: null, describe, withNote, hint };
   v.state = el("p", { class: "lightbox-flag-state", role: "status" });
   v.failure = el("p", { class: "field-error", role: "alert" });
   v.input = noteInput(id, () => v.flag.click());
@@ -96,6 +97,8 @@ function paintFlagRow(v, refocus = false) {
   v.input.placeholder = t("ui.flags.note_placeholder");
   v.flagText.textContent = t("ui.flags.flag");
   v.unflag.textContent = t("ui.flags.unflag");
+  v.flag.title = v.hint ? t(v.hint) : "";
+  v.unflag.title = v.flag.title;
   v.state.hidden = !flag;
   v.state.replaceChildren(...(flag ? [icon("flag"), el("span", { text: v.describe(flag) })] : []));
   v.add.hidden = Boolean(flag) || !v.image;

@@ -87,6 +87,7 @@ export function labelFlagSection(s, badge) {
     id: "flag-note-label",
     describe: flagState,
     withNote: false,
+    hint: "ui.check.flag_key",
     save: (change, failure) =>
       sendFlag(s.project.id, change, failure, (done) => onLabelFlag(s, section, done)),
   });
