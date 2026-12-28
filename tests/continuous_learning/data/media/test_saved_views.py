@@ -5,7 +5,7 @@ import pytest
 from continuous_learning.core.errors_data import ViewNameEmpty, ViewNameTaken, ViewNameTooLong, ViewNotFound
 from continuous_learning.core.errors_projects import (
     DamagedFile,
-    InvalidName,
+    HiddenCharacter,
     ProjectNotFound,
     UnsupportedFormatVersion,
 )
@@ -47,7 +47,7 @@ def test_a_view_name_is_cleaned_and_checked():
     assert long.value.params == {"length": NAME_MAX + 1, "max": NAME_MAX}
     assert view_name("cafe\u0301") == "caf\u00e9"
     for name in ["a\u202eb", "a\u200bb", "a\u0000b"]:
-        with pytest.raises(InvalidName):
+        with pytest.raises(HiddenCharacter):
             view_name(name)
 
 

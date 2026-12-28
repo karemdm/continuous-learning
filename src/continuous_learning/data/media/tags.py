@@ -150,7 +150,7 @@ class Tags(SideStore[TagFile]):
             TagNameEmpty: if the tag is empty.
             TagNameTooLong: if it is too long.
             TagNameSeparator: if the tag has ``;``.
-            InvalidName: if it has a control, text-direction or other invisible character.
+            HiddenCharacter: if it has a control, text-direction or other invisible character.
         """
         name = tag_name(text)
         refuse_hidden(name)
@@ -207,7 +207,7 @@ class Tags(SideStore[TagFile]):
             TagNameEmpty: if a name is empty.
             TagNameTooLong: if a name is too long.
             TagNameSeparator: if a name has ``;``.
-            InvalidName: if the new name has a control, text-direction or other invisible character.
+            HiddenCharacter: if the new name has a control, text-direction or other invisible character.
         """
         key = tag_key(tag_name(text))
         new_name = tag_name(new_text)

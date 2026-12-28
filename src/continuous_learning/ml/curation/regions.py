@@ -65,7 +65,7 @@ def clean_name(name: str | None, fallback: str) -> str:
 
     Raises:
         RegionError: if the name is empty or longer than ``NAME_MAX``.
-        InvalidName: if it has a control, text-direction or other invisible character.
+        HiddenCharacter: if it has a control, text-direction or other invisible character.
     """
     text = unicodedata.normalize("NFC", fallback if name is None else name).strip()
     if not text or len(text) > NAME_MAX:

@@ -118,7 +118,7 @@ def save_view(project_id: str, body: ViewIn, projects: ProjectsDep) -> ViewOut:
 
     Returns:
         The view; 409 ``view_name_taken``; 422 ``view_name_empty``, ``view_name_too_long`` or
-        ``name_invalid``.
+        ``hidden_character``.
     """
     return view_out(add_view(projects, project_id, body.name, body.filter.model_dump()))
 
@@ -135,7 +135,7 @@ def rename(project_id: str, view_id: str, body: ViewRenameIn, projects: Projects
 
     Returns:
         The view; 404 ``view_not_found``; 409 ``view_name_taken``; 422 ``view_name_empty``,
-        ``view_name_too_long`` or ``name_invalid``.
+        ``view_name_too_long`` or ``hidden_character``.
     """
     return view_out(rename_view(projects, project_id, view_id, body.name))
 

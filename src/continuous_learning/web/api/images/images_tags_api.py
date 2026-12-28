@@ -78,7 +78,7 @@ def add_tag(project_id: str, body: TagIdsIn, images: ImagesDep, tags: TagsDep) -
         tags: the tag store.
 
     Returns:
-        The ids that got the tag now; 422 ``tag_name_empty``, ``tag_name_too_long`` or ``name_invalid``.
+        The ids that got the tag now; 422 ``tag_name_empty``, ``tag_name_too_long`` or ``hidden_character``.
     """
     listed = images.load(project_id)
     return IdsOut(ids=tags.add(project_id, [key for key in body.ids if key in listed], body.tag))
@@ -113,7 +113,7 @@ def rename_tag(project_id: str, body: TagRenameIn, images: ImagesDep, tags: Tags
 
     Returns:
         The new name and how many images have it renamed; 404 ``tag_not_found``; 422 ``tag_name_empty``,
-        ``tag_name_too_long`` or ``name_invalid`` (the new name).
+        ``tag_name_too_long`` or ``hidden_character`` (the new name).
     """
     images.projects.get(project_id)
     name, count = tags.rename(project_id, body.tag, body.to)

@@ -1,0 +1,1 @@
+- The message for a tag, view or region name with a hidden character no longer mentions dots, which only apply to project, class and task names.

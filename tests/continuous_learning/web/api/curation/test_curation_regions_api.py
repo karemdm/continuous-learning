@@ -104,6 +104,8 @@ def test_the_fields_are_checked(client, pid, ids):
         client.post(url, json={"ids": ids, "shape": {"kind": "box", "points": [[0, 0]]}}).status_code == 422
     )
     assert client.post(url, json={}).status_code == 422
+    hidden = client.post(url, json={"ids": ids, "name": "a\u202eb"})
+    assert (hidden.status_code, hidden.json()["code"]) == (422, "hidden_character")
     assert client.patch(f"{url}/r99", json={"name": "x"}).status_code == 404
 
 
