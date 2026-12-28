@@ -1,0 +1,1 @@
+- Curation: the name of each check stands out on its tile.
