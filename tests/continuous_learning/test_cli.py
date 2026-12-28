@@ -83,18 +83,17 @@ def test_help_and_stop_do_not_load_numpy(tmp_path):
     assert done.stdout.strip().splitlines()[-1] == "False"
 
 
-class FakeTimer:
-    """Stands in for ``threading.Timer``: records the call and runs it at ``start``."""
+class FakeThread:
+    """Stands in for ``threading.Thread``: records the call and runs the target at ``start``."""
 
-    created: list["FakeTimer"] = []
+    created: list["FakeThread"] = []
 
-    def __init__(self, delay, function, args=()):
-        self.delay, self.function, self.args = delay, function, args
-        self.daemon = False
-        FakeTimer.created.append(self)
+    def __init__(self, target, args=(), daemon=False):
+        self.target, self.args, self.daemon = target, args, daemon
+        FakeThread.created.append(self)
 
     def start(self):
-        self.function(*self.args)
+        self.target(*self.args)
 
 
 SERVED: list[dict] = []
@@ -111,6 +110,7 @@ class FakeServer:
     def __init__(self, config):
         self.config = config
         self.should_exit = False
+        self.started = True
 
     def run(self):
         SERVED.append({**self.config, "server": self})
@@ -303,14 +303,51 @@ def test_serve_releases_the_workspace_before_starting_the_server(served, tmp_pat
         pass
 
 
-def test_serve_open_opens_the_browser_after_a_delay(served, monkeypatch):
-    FakeTimer.created.clear()
+def test_serve_open_hands_the_server_to_a_background_opener(served, monkeypatch):
+    FakeThread.created.clear()
     opened: list[str] = []
-    monkeypatch.setattr(cli.threading, "Timer", FakeTimer)
-    monkeypatch.setattr(cli.webbrowser, "open", opened.append)
+    monkeypatch.setattr(cli.threading, "Thread", FakeThread)
+    monkeypatch.setattr(cli.webbrowser, "open", lambda url: opened.append(url) or True)
     assert main(["serve", "--port", "8096", "--open"]) == 0
     assert opened == ["http://127.0.0.1:8096"]
-    assert FakeTimer.created[0].delay == cli.OPEN_DELAY and FakeTimer.created[0].daemon
+    thread = FakeThread.created[0]
+    assert thread.target is cli.open_when_listening and thread.daemon
+    assert thread.args[0] is served[-1]["server"]
+
+
+class SlowServer:
+    """A server that starts listening only after some looks, as a slow start does."""
+
+    def __init__(self, looks, should_exit=False):
+        self.looks, self.should_exit, self.polls = looks, should_exit, 0
+
+    @property
+    def started(self):
+        self.polls += 1
+        return self.polls > self.looks
+
+
+def test_open_when_listening_waits_for_the_server_before_opening(monkeypatch):
+    events: list[str] = []
+    server = SlowServer(looks=5)
+    monkeypatch.setattr(cli.time, "sleep", lambda seconds: events.append("wait"))
+    monkeypatch.setattr(cli.webbrowser, "open", lambda url: events.append("open") or True)
+    assert cli.open_when_listening(server, "http://127.0.0.1:1") is True
+    assert events == ["wait"] * 5 + ["open"]
+
+
+def test_open_when_listening_gives_up_when_the_server_never_starts(monkeypatch):
+    clock = iter(range(0, 10_000))
+    monkeypatch.setattr(cli.time, "monotonic", lambda: next(clock) * 10.0)
+    monkeypatch.setattr(cli.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(cli.webbrowser, "open", lambda url: pytest.fail("browser opened"))
+    assert cli.open_when_listening(SlowServer(looks=10**9), "http://127.0.0.1:1") is False
+
+
+def test_open_when_listening_gives_up_when_the_server_is_asked_to_exit(monkeypatch):
+    monkeypatch.setattr(cli.time, "sleep", lambda seconds: pytest.fail("kept waiting"))
+    monkeypatch.setattr(cli.webbrowser, "open", lambda url: pytest.fail("browser opened"))
+    assert cli.open_when_listening(SlowServer(looks=10**9, should_exit=True), "http://127.0.0.1:1") is False
 
 
 def test_serve_without_open_does_not_touch_the_browser(served, monkeypatch):
