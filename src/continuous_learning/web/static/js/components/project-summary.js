@@ -439,7 +439,7 @@ export async function mountProjectSummary({ nextStep, metrics, labels, progress,
   const waiting = summary.suggestions ?? null;  // what the card "Labels" counts
   const numbers = { classes: project.classes.length, images, labeled: current?.labeled ?? 0, references, tasks: list.length, complete, toReview: waiting?.to_review ?? 0, toLabel: waiting?.to_label ?? 0, versions: versions.models.length, firstVersion: versions.models[0]?.number, hasCurrent: versions.current !== null, measured: versionMeasured(versions) };
   if (LEARN_TYPES.has(project.type)) {
-    numbers.learnLabel = examplesLabel(project.type, counts, project.classes.find((item) => item.reserved)?.id ?? null);
+    numbers.learnLabel = examplesLabel(project.type, counts, project.classes.find((item) => item.reserved)?.id ?? null, numbers.labeled);
   }
   drawNextStep(nextStep, { counts: numbers, kind: typeKind(project), projectId: project.id, newest: newestVersion(versions), onAddClasses });
   drawMetrics(metrics, numbers);
