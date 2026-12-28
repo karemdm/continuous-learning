@@ -11,7 +11,7 @@ SETUP = (
     + json.dumps(STATIC_DIR.joinpath("js", "shell", "i18n.js").as_uri())
     + """);
 const words = {
-  "ui.activity.kind.ml_train": "Training", "ui.activity.state.done": "Done", "ui.activity.state.failed": "Failed",
+  "ui.activity.kind.ml_train": "Training", "ui.models.state.done": "Done", "ui.models.state.failed": "Failed",
   "ui.activity.filter.all": "All", "ui.activity.filter.active": "Running", "ui.activity.filter.done": "Done",
   "ui.activity.filter.failed": "Failed", "ui.activity.filter.versions": "Versions",
   "ui.activity.none": "Nothing", "ui.activity.none_here": "None here", "ui.loading": "Loading",

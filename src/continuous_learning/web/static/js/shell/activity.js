@@ -15,6 +15,7 @@ import { api, codeText, quietly } from "./api.js";
 import { el } from "./dom.js";
 import { formatDate, formatDuration, formatNumber } from "./format.js";
 import { hasText, t } from "./i18n.js";
+import { icon } from "./icons.js";
 import { cancelJob, resumeJob } from "./poll.js";
 import { modelsHref, projectHref } from "./routes.js";
 
@@ -30,8 +31,19 @@ export const ACTIVE = ["queued", "running"];
 export const FILTERS = { all: null, active: ACTIVE, done: ["done"], failed: ["failed", "cancelled"], versions: [] };
 /** The text of each chip. */
 export const FILTER_TEXTS = { all: "ui.activity.filter.all", active: "ui.activity.filter.active", done: "ui.activity.filter.done", failed: "ui.activity.filter.failed", versions: "ui.activity.filter.versions" };
-/** The text of the state of a finished job. */
-const STATE_TEXTS = { done: "ui.activity.state.done", failed: "ui.activity.state.failed", cancelled: "ui.activity.state.cancelled" };
+/** The word, the tone and the icon of the badge of each state of a job (Activity and Models > Runs). */
+const STATE_TEXT = { queued: "ui.models.state.queued", running: "ui.models.state.running", done: "ui.models.state.done", cancelled: "ui.models.state.cancelled", failed: "ui.models.state.failed" };
+const STATE_TONE = { queued: "", running: "badge-info", done: "badge-ok", cancelled: "badge-warn", failed: "badge-danger" };
+const STATE_ICON = { queued: "hourglass", running: "sparkle", done: "check", cancelled: "stop", failed: "warning" };
+
+/**
+ * Make the badge of a state (an icon and a word, never colour alone).
+ * @param {string} state - `running`, `done`, `cancelled` or `failed`.
+ * @returns {HTMLElement} the badge.
+ */
+export function stateBadge(state) {
+  return el("span", { class: `badge ${STATE_TONE[state] ?? ""}` }, icon(STATE_ICON[state] ?? "check"), el("span", { text: t(STATE_TEXT[state] ?? "ui.models.state.done") }));
+}
 /** The page of the project where each kind of job shows: every row opens it, whatever the state of the job. */
 const PAGES = {
   ml_train: "runs",
@@ -183,18 +195,17 @@ export function jobHref(job) {
 }
 
 /**
- * Say the state of a row: the share done or Waiting for a job of the queue, the state and time of a finished one.
+ * Say the state of a row: the share done or Waiting for a job of the queue, the badge of a finished one, as Models >
+ * Runs shows it.
  * @param {Object} job - the job of the API.
- * @returns {string} the text.
+ * @returns {HTMLElement} the cell.
  */
-function stateText(job) {
-  if (job.state === "queued") {
-    return t("ui.activity.waiting");
+function stateCell(job) {
+  if (job.state === "queued" || job.state === "running") {
+    const share = job.progress?.total > 0 ? `${Math.round((100 * job.progress.done) / job.progress.total)}%` : "";
+    return el("span", { class: "activity-state muted", text: job.state === "queued" ? t("ui.activity.waiting") : share });
   }
-  if (job.state === "running") {
-    return job.progress?.total > 0 ? `${Math.round((100 * job.progress.done) / job.progress.total)}%` : "";
-  }
-  return STATE_TEXTS[job.state] ? t(STATE_TEXTS[job.state]) : job.state;
+  return el("span", { class: "activity-state" }, stateBadge(job.state));
 }
 
 /**
@@ -325,7 +336,7 @@ export function jobRow(job) {
     { class: "activity-row", "data-job-state": job.state },
     el("span", { class: "activity-kind" }, name, ...details),
     el("span", { class: "activity-project muted", text: names.get(projectOf(job)) ?? projectOf(job) ?? "" }),
-    el("span", { class: "activity-state muted", text: stateText(job) }),
+    stateCell(job),
   );
 }
 

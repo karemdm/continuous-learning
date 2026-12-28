@@ -17,6 +17,7 @@ import { hasText, t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { isUnscored, measureStatus } from "../shell/measure.js";
 import { DETECTION, SEGMENTATION } from "../shell/types.js";
+import { stateBadge } from "../shell/activity.js";
 import { megabytesText, weightsLoaded } from "./learn-texts.js";
 import { drawCurves, metricOf } from "./run-chart.js";
 
@@ -26,19 +27,6 @@ const BOX_STEPS = ["reading", "finding", "measuring", "writing"];
 const MEMORY_STEPS = ["reading", "learning", "measuring", "writing"];
 /** The icon of each state of a step. */
 const STEP_MARK = { done: "check", current: "sparkle", pending: "status_none", stopped: "stop" };
-
-const STATE_TEXT = { queued: "ui.models.state.queued", running: "ui.models.state.running", done: "ui.models.state.done", cancelled: "ui.models.state.cancelled", failed: "ui.models.state.failed" };
-const STATE_TONE = { queued: "", running: "badge-info", done: "badge-ok", cancelled: "badge-warn", failed: "badge-danger" };
-const STATE_ICON = { queued: "hourglass", running: "sparkle", done: "check", cancelled: "stop", failed: "warning" };
-
-/**
- * Make the badge of a state (an icon and a word, never colour alone).
- * @param {string} state - `running`, `done`, `cancelled` or `failed`.
- * @returns {HTMLElement} the badge.
- */
-export function stateBadge(state) {
-  return el("span", { class: `badge ${STATE_TONE[state] ?? ""}` }, icon(STATE_ICON[state] ?? "check"), el("span", { text: t(STATE_TEXT[state] ?? "ui.models.state.done") }));
-}
 
 /**
  * Write a value of a parameter as text.
