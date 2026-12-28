@@ -399,8 +399,25 @@ async function readVersions(project) {
 
 /** The jobs that change what the next step says: a learning (and the embeddings it waits for) and a new suggestion. */
 const PREDICT_KIND = "ml_predict";
-const WORK_KINDS = { learn_and_suggest: "type", ml_train: "type", ml_embed: "learn_type", [PREDICT_KIND]: "type" };
+const LEARNING = "learning";
+const WORK_KINDS = { learn_and_suggest: LEARNING, ml_train: LEARNING, ml_embed: LEARNING, [PREDICT_KIND]: PREDICT_KIND };
 
+/**
+ * Tell which work of the type a queued job is.
+ * @param {{kind: string, params: Object}} job - the job as the API gives it.
+ * @param {string} type - the annotation type worked on.
+ * @returns {string|null} `learning`, `ml_predict`, or null when the job is another work or of another type. The
+ *   embeddings of a job name the job they belong to (`step_of`) and carry no type of their own.
+ */
+function workOf(job, type) {
+  const params = job.params ?? {};
+  const own = job.kind === "ml_embed" ? params.step_of : job.kind;
+  const owner = job.kind === "ml_embed" ? params.learn_type : params.type;
+  if (own === undefined || WORK_KINDS[own] === undefined || (owner !== undefined && owner !== type)) {
+    return null;
+  }
+  return job.kind === "ml_embed" && own !== PREDICT_KIND && owner === undefined ? null : WORK_KINDS[own];
+}
 /**
  * Read the work of the type that is queued or running.
  * @param {Object} project - the project with its `type`.
@@ -415,8 +432,8 @@ export async function readActiveWork(project) {
   } catch {
     return { learning: false, predicting: false, key: "" };
   }
-  const active = jobs.filter((job) => ["queued", "running"].includes(job.state) && job.params?.[WORK_KINDS[job.kind]] === project.type);
-  return { learning: active.some((job) => job.kind !== PREDICT_KIND), predicting: active.some((job) => job.kind === PREDICT_KIND), key: active.map((job) => job.id).join(",") };
+  const active = jobs.filter((job) => ["queued", "running"].includes(job.state) && workOf(job, project.type) !== null);
+  return { learning: active.some((job) => workOf(job, project.type) === LEARNING), predicting: active.some((job) => workOf(job, project.type) === PREDICT_KIND), key: active.map((job) => job.id).join(",") };
 }
 
 /**
