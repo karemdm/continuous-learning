@@ -1,0 +1,1 @@
+- The thumbnails of Curation (its gallery and the grid under the map) draw the boxes and shapes of the images and the dashed suggestions, as in Images; the gallery has the same **Show labels** switch.
