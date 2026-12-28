@@ -224,7 +224,7 @@ function versionTable(s, cards, current) {
   const multi = cards.filter((card) => card.measure?.multi_label).length;
   const named = multi > 0 && multi < cards.length;
   const rows = cards.map((card) => versionRow(s, card, current, named));
-  return el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.versions.caption") }), el("thead", {}, el("tr", {}, ...head.map((key, index) => el("th", { scope: "col", class: `${narrow.has(index) ? "hide-narrow" : ""}${index === 2 ? " num" : ""}`.trim(), title: t(key).includes("macro-F1") ? t("ui.models.macro_help") : null }, t(key))))), el("tbody", {}, ...rows));
+  return el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.models.versions.caption") }), el("thead", {}, el("tr", {}, ...head.map((key, index) => el("th", { scope: "col", class: `${narrow.has(index) ? "hide-narrow" : ""}${index === 2 ? " num" : ""}`.trim(), title: key === "ui.models.versions.col_reference" ? t("ui.models.macro_help") : null }, t(key))))), el("tbody", {}, ...rows));
 }
 
 /**
