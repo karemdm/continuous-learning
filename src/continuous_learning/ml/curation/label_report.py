@@ -89,10 +89,10 @@ def build_label_check(
         page: the offset and the number of suspects to give.
 
     Returns:
-        ``supported``; ``ready`` (a check of enough labelled images was read); ``reason`` (``not_embedded``,
-        ``not_enough`` or ``checking`` when not ready); ``checked`` (images checked); ``stale`` (the labels
-        changed since and a job checks them again); ``job`` (the id of that job, or None); in the scope
-        ``count`` and the page ``suspects`` (see ``suspect_json``).
+        ``supported``; ``ready`` (a check of enough labelled images was read); ``reason`` (``not_embedded``
+        when no labelled image has a vector, ``not_enough`` or ``checking`` when not ready); ``checked``
+        (images checked); ``stale`` (the labels changed since and a job checks them again); ``job`` (the id
+        of that job, or None); in the scope ``count`` and the page ``suspects`` (see ``suspect_json``).
 
     Raises:
         ProjectNotFound: if there is no such project.
@@ -120,7 +120,7 @@ def build_label_check(
         return answer
     answer["checked"] = stored.check.checked
     if not stored.check.enough:
-        answer["reason"] = NOT_ENOUGH
+        answer["reason"] = NOT_EMBEDDED if inputs.taught and stored.check.checked == 0 else NOT_ENOUGH
         return answer
     known = images.active(project_id)
     member = tasks.membership(project_id)
