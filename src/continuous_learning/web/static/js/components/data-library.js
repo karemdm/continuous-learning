@@ -28,6 +28,7 @@ import { putPlace, revealPlace, takePlace } from "./data/data-return.js";
 import { createState } from "./data/data-state.js";
 import { buildFlags } from "./data/data-flags.js";
 import { buildTags } from "./data/data-tags.js";
+import { buildSuggestionAnswers } from "./data/data-suggestions.js";
 import { buildTaskMove } from "./data/data-task-move.js";
 import { buildViews, restoreView } from "./data/data-views.js";
 
@@ -48,6 +49,7 @@ export async function mountLibrary(root, project, signal) {
   buildFilters(s);
   buildTags(s);
   buildTaskMove(s);
+  buildSuggestionAnswers(s);
   buildViews(s);
   buildFlags(s);
   buildLearn(s);
