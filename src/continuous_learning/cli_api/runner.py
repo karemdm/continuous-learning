@@ -126,7 +126,7 @@ def port_option(value: str) -> int:
 
 
 def positive_number(value: str) -> int:
-    """Validate an option that is a whole number of 1 or more (``--epochs``, ``--job-size``).
+    """Validate an option that is a whole number of 1 or more (``--epochs``, a version number).
 
     Args:
         value: the text of the number.

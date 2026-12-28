@@ -12,6 +12,7 @@ from continuous_learning.cli_api.runner import (
     columns_text,
     id_segment,
     local_time,
+    positive_number,
     project_options,
     resolve_type,
     run_command,
@@ -37,7 +38,9 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
     )
     add_type_option(versions)
-    versions.add_argument("--current", type=int, default=None, metavar="N", help="make version N current")
+    versions.add_argument(
+        "--current", type=positive_number, default=None, metavar="N", help="make version N current"
+    )
     suggest = commands.add_parser(
         "suggest",
         parents=project_options(),

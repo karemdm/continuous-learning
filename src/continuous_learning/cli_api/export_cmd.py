@@ -9,6 +9,7 @@ from continuous_learning.cli_api.results_cmd import export_results, results_text
 from continuous_learning.cli_api.runner import (
     add_no_wait_option,
     id_segment,
+    positive_number,
     project_options,
     run_command,
 )
@@ -70,7 +71,11 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     what = export.add_mutually_exclusive_group()
     what.add_argument(
-        "--model", type=int, default=None, metavar="N", help="export version N of --type to ONNX instead"
+        "--model",
+        type=positive_number,
+        default=None,
+        metavar="N",
+        help="export version N of --type to ONNX instead",
     )
     what.add_argument(
         "--training-set",
