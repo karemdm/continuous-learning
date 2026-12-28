@@ -1,0 +1,1 @@
+- Curation: changing a region's images or putting a deleted region back keeps only images of the project, and a region's layout must be one the map made.

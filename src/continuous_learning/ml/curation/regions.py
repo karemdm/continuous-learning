@@ -34,6 +34,7 @@ NAME_MAX = 60
 POINTS_MAX = 200
 COORD_MAX = 4.0  # the map is drawn in the box -1 to 1
 COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
+LAYOUT = re.compile(r"^[0-9a-z]{1,40}:(umap|pca)$")  # what ``map_store.current_layout`` gives
 DEFAULT_COLOR = "#2f6fed"
 SELECTION_ID = "selection"  # the entry of the selection opened in Images (not a region of the list)
 
@@ -125,6 +126,25 @@ def clean_shape(shape: Mapping[str, object] | None) -> JsonObject:
     return {"kind": kind, "points": points}
 
 
+def clean_layout(layout: object) -> str | None:
+    """Check the name of the layout a region was drawn on.
+
+    Args:
+        layout: the name (``<key>:<method>``), or None.
+
+    Returns:
+        The name, or None.
+
+    Raises:
+        RegionError: if it is not None and not shaped like the name of a layout.
+    """
+    if layout is None:
+        return None
+    if not isinstance(layout, str) or not LAYOUT.match(layout):
+        raise RegionError("layout")
+    return layout
+
+
 def read_regions(project_dir: Path) -> tuple[int, list[JsonObject]]:
     """Read the regions of a project.
 
@@ -195,7 +215,7 @@ def new_region(
         "color": clean_color(color),
         "scope": scope,
         "shape": clean_shape(shape),
-        "layout": layout,
+        "layout": clean_layout(layout),
         "ids": list(dict.fromkeys(ids)),
         "created": stamp,
         "updated": stamp,
@@ -263,7 +283,7 @@ def change_region(project_dir: Path, region_id: str, changes: Mapping[str, objec
     if "ids" in changes and isinstance(changes["ids"], list):
         region["ids"] = list(dict.fromkeys(str(item) for item in changes["ids"]))
     if "layout" in changes:
-        region["layout"] = None if changes["layout"] is None else str(changes["layout"])
+        region["layout"] = clean_layout(changes["layout"])
     if "tag" in changes:
         region["tag"] = None if changes["tag"] is None else clean_name(str(changes["tag"]), "")
     region["updated"] = utc_now()
@@ -316,7 +336,7 @@ def put_back(project_dir: Path, region: Mapping[str, object]) -> JsonObject:
         "color": clean_color(str(region.get("color", DEFAULT_COLOR))),
         "scope": scope if isinstance(scope, int) else None,
         "shape": clean_shape(shape if isinstance(shape, dict) else None),
-        "layout": region.get("layout"),
+        "layout": clean_layout(region.get("layout")),
         "tag": clean_name(str(region["tag"]), "") if region.get("tag") else None,
         "ids": [item for item in held if isinstance(item, str)] if isinstance(held, list) else [],
         "created": str(region.get("created", utc_now())),
