@@ -29,6 +29,7 @@ def test_import_folder_queues_a_job_whose_result_has_the_counts(client, pid, fol
         "total": 6,
         "unit": "items",
         "phase": None,
+        "kept": 0,
     }
     result = job["result"]
     assert result["refused"] == [{"name": "broken.png", "code": "not_an_image", "params": {}}]
