@@ -1,0 +1,1 @@
+- Data reads the jobs of the task once while it opens, and again only when the task's images or jobs changed.

@@ -46,6 +46,17 @@ function jobsTask(bar) {
 }
 
 /**
+ * Tell what the ranges of the jobs of a task depend on: how many images and jobs it has.
+ * @param {Object} bar - the state of the bar (see `paintBar`).
+ * @param {number} task - the task.
+ * @returns {string} the images and jobs of the task as the bar knows them, or "" while it does not know the task.
+ */
+function stampOf(bar, task) {
+  const known = bar.tasks.find((item) => item.id === task);
+  return known ? `${known.images}:${known.jobs}` : "";
+}
+
+/**
  * Draw the selects for the current scope.
  * @param {Object} bar - the state of the bar: its elements (`element`, `taskField`, `jobField`, `taskSelect`,
  *   `jobSelect`) and what it shows (`tasks`, `jobs`, `current`).
@@ -78,6 +89,7 @@ async function loadJobs(bar) {
   const mine = bar.serial;
   bar.jobs = [];
   const task = jobsTask(bar);
+  bar.readAt = task === null ? null : { task, stamp: stampOf(bar, task) };
   if (task !== null) {
     try {
       const answer = await api(`/api/projects/${bar.projectId}/tasks/${task}/jobs?type=${encodeURIComponent(bar.type)}`, { quiet: true });
@@ -87,6 +99,9 @@ async function loadJobs(bar) {
     } catch (error) {
       if (!(error instanceof ApiError)) {
         throw error;
+      }
+      if (mine === bar.serial) {
+        bar.readAt = null;  // nothing was read: the next tasks read tries again
       }
     }
   }
@@ -114,7 +129,7 @@ export function createScopeBar({ projectId, type, onChange, onJobs = ignore }) {
   const taskField = el("div", { class: "field scope-field" }, el("label", { class: "field-label", for: "scope-task" }), taskSelect);
   const jobField = el("div", { class: "field scope-field", hidden: true }, el("label", { class: "field-label", for: "scope-job" }), jobSelect);
   const element = el("div", { class: "scope-bar", role: "group" }, taskField, jobField);
-  const bar = { projectId, type, element, taskField, jobField, taskSelect, jobSelect, tasks: [], jobs: [], current: WHOLE, serial: 0, onJobs };
+  const bar = { projectId, type, element, taskField, jobField, taskSelect, jobSelect, tasks: [], jobs: [], current: WHOLE, serial: 0, readAt: null, onJobs };
 
   taskSelect.addEventListener("change", () => {
     bar.current = { task: taskSelect.value === "" ? null : Number(taskSelect.value), job: null };
@@ -132,7 +147,7 @@ export function createScopeBar({ projectId, type, onChange, onJobs = ignore }) {
     element,
     /**
      * Give the bar the tasks of the project (after they were read or changed). A task that is gone ends the scope;
-     * the jobs of the task that stays are read again (moving images changes their ranges).
+     * the jobs of the task that stays are read again when its images or jobs changed (moving images changes their ranges).
      * @param {Array<{id: number, name: string, images: number}>} next - the tasks.
      * @returns {boolean} true when the scope had to be cleared because its task is gone (the page reloads the grid).
      */
@@ -142,9 +157,17 @@ export function createScopeBar({ projectId, type, onChange, onJobs = ignore }) {
       if (gone) {
         bar.current = WHOLE;
         bar.jobs = [];
+        bar.readAt = null;
       }
       paintBar(bar);
-      if (!gone && jobsTask(bar) !== null) {
+      const task = jobsTask(bar);
+      const read = bar.readAt;  // the jobs on show (or on their way) were read for this task, as it was then
+      const now = task === null ? "" : stampOf(bar, task);
+      if (read !== null && read.task === task && read.stamp === "") {
+        read.stamp = now;  // read before the tasks were known: what the tasks say now is what it was read for
+      }
+      const unchanged = read !== null && read.task === task && read.stamp === now;
+      if (!gone && task !== null && !unchanged) {
         loadJobs(bar);
       }
       return gone;
