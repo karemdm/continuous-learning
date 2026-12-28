@@ -249,9 +249,9 @@ def build_map(
         ``k`` of the clusters shown, ``chosen`` (the same for the method chosen) and ``sklearn`` (HDBSCAN and
         Ward can run)), ``count`` and, in columns of equal
         length, ``ids``,
-        ``x``, ``y``, ``cluster``, ``role`` (``taught``, ``measure`` or ``unlabeled``), ``label`` (class id of
-        a taught image), ``task`` and ``group`` (the duplicate group of an image that has copies); then
-        ``clusters`` (see ``cluster_summaries``).
+        ``x``, ``y``, ``cluster``, ``role`` (``taught``, ``measure``, ``in_progress`` or ``unlabeled``),
+        ``label`` (class id of a taught image), ``task`` and ``group`` (the duplicate group of an image
+        that has copies); then ``clusters`` (see ``cluster_summaries``).
 
     Raises:
         ProjectNotFound: if there is no such project.
@@ -283,12 +283,22 @@ def build_map(
     measure = labels.reference_ids(project_id, annotation_type)
     _, page = labels.list_images(project_id, "labeled", 0, max(1, len(ids)), annotation_type=annotation_type)
     taught = {item.id: entry.class_id for item, entry in page if entry and entry.labeled}
+    started = labels.revisions(project_id, annotation_type, started=True)  # taught ones are told first
     groups = load_groups(project_dir)
     by_image = {} if groups is None else groups.by_image
     copies = {key for group in members_of(by_image).values() if len(group) > 1 for key in group}
     member = tasks.membership(project_id)
     chosen = [ids[row] for row in keep]
-    role = ["measure" if item in measure else "taught" if item in taught else "unlabeled" for item in chosen]
+    role = [
+        "measure"
+        if item in measure
+        else "taught"
+        if item in taught
+        else "in_progress"
+        if item in started
+        else "unlabeled"
+        for item in chosen
+    ]
     label = [taught.get(item) if item not in measure else None for item in chosen]
     names = {item.id: item.name for item in project.classes_of(annotation_type)}
     picked = [int(clusters[row]) for row in keep]

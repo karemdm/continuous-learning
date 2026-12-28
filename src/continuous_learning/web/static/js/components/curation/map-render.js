@@ -18,7 +18,8 @@ const HANDLE_RING = 4;  // and gets a ring this far out
 const LABEL_LINE = 15;  // px between the names of two regions
 const KEPT_RANK = 1_000_000;  // in the legend, the images kept to measure come after the classes, tasks or copies
 const NONE_RANK = KEPT_RANK + 1;  // and those with no class, task or copy come last
-const ROLE_RANK = { taught: 0, measure: 1, unlabeled: 2 };
+const ROLE_RANK = { taught: 0, measure: 1, in_progress: 2, unlabeled: 3 };
+const ROLE_KEYS = { taught: "ui.curation.role.taught", measure: "ui.curation.role.measure", in_progress: "ui.curation.role.in_progress" };
 
 /**
  * Read one token of the page as a colour the canvas understands. A token written with `light-dark()` is resolved
@@ -101,8 +102,8 @@ export function colorPoints(data, mode, classes, palette) {
       key = t("ui.curation.map.task", { id: data.task[i] });
       rank = data.task[i];
     } else if (mode === "role") {
-      color = data.role[i] === "taught" ? palette.brand : palette.muted;
-      key = data.role[i] === "taught" ? t("ui.curation.role.taught") : data.role[i] === "measure" ? t("ui.curation.role.measure") : t("ui.curation.role.unlabeled");
+      color = data.role[i] === "taught" ? palette.brand : data.role[i] === "in_progress" ? palette.classes[1] : palette.muted;
+      key = t(ROLE_KEYS[data.role[i]] ?? "ui.curation.role.unlabeled");
       rank = ROLE_RANK[data.role[i]] ?? ROLE_RANK.unlabeled;
     } else if (mode === "group" && data.group[i]) {
       color = palette.classes[hashOf(data.group[i]) % palette.classes.length];

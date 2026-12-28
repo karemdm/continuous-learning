@@ -204,7 +204,7 @@ def list_images(
     annotation_type: Annotated[str | None, Query(alias="type")] = None,
     task: Annotated[int | None, Query(ge=1)] = None,
     job: Annotated[int | None, Query(ge=1)] = None,
-    role: Literal["reference", "support", "unlabeled"] | None = None,
+    role: Literal["reference", "support", "in_progress", "unlabeled"] | None = None,
     level: Annotated[list[LevelName] | None, Query()] = None,
     marks: Literal["complete", "boxes", "empty"] | None = None,
     status: Annotated[list[StatusName] | None, Query()] = None,
@@ -236,7 +236,7 @@ def list_images(
         task: only the images of this task (404 ``task_not_found``), in the order of the task.
         job: only the images of this job of the task, from 1 (404 ``task_job_not_found``, 422 with no task).
         role: only the images with this role: ``reference`` (a reference label no person has seen: it
-            measures), ``support`` (a class: it teaches) or ``unlabeled``; ``state`` and ``class_id`` ignored.
+            measures), ``support``, ``in_progress`` or ``unlabeled``; ``state``, ``class_id`` ignored.
         level: only the images nobody labelled whose suggestion has this level (``likely``, ``uncertain`` or
             ``dont_know``); repeat it for several (``level=likely&level=uncertain``); ``state`` is ignored.
         marks: deprecated alias of ``status`` (one release): for a type of boxes, only the images marked

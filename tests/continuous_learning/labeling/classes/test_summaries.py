@@ -1,5 +1,6 @@
 import json
 from collections import Counter
+from dataclasses import replace
 from unittest.mock import Mock
 
 import pytest
@@ -9,8 +10,13 @@ from tests.continuous_learning.labeling.conftest import block_mask, image_id
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.storage import write_json
 from continuous_learning.labeling.boxes.boxes import BoxInput
-from continuous_learning.labeling.classes.constants import HUMAN, ROLE_UNLABELED
-from continuous_learning.labeling.classes.label_index import BOX_REFERENCE, SEPARATOR, SHAPED_ROW
+from continuous_learning.labeling.classes.constants import (
+    HUMAN,
+    ROLE_IN_PROGRESS,
+    ROLE_SUPPORT,
+    ROLE_UNLABELED,
+)
+from continuous_learning.labeling.classes.label_index import BOX_REFERENCE, SEPARATOR, SHAPED_ROW, LabelEntry
 from continuous_learning.labeling.classes.review import is_pending
 from continuous_learning.labeling.classes.store import LabelStore
 from continuous_learning.labeling.classes.summaries import (
@@ -43,6 +49,12 @@ def test_an_image_without_a_label_file_is_unlabeled_and_not_settled():
     assert not is_labeled(None)
     assert not is_settled(None)
     assert role_of(None) == ROLE_UNLABELED
+
+
+def test_objects_nobody_marked_complete_are_in_progress_and_complete_ones_teach():
+    drawn = LabelEntry(image_id="a", rev=1, class_id=None, source=None, boxes=(("A", 1),), objects=1)
+    assert role_of(drawn) == ROLE_IN_PROGRESS
+    assert role_of(replace(drawn, complete=True)) == ROLE_SUPPORT
 
 
 @pytest.fixture

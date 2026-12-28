@@ -38,7 +38,7 @@ import { createCurationSearch, leaveSearch } from "./curation-search.js";
 
 const LIMIT_DEBOUNCE_MS = 350;
 /** The parts of the selection line, by role, in their order. */
-const SELECTED_PARTS = { taught: "ui.curation.selected_part.taught", measure: "ui.curation.selected_part.measure", unlabeled: "ui.curation.selected_part.unlabeled" };
+const SELECTED_PARTS = { taught: "ui.curation.selected_part.taught", measure: "ui.curation.selected_part.measure", in_progress: "ui.curation.selected_part.in_progress", unlabeled: "ui.curation.selected_part.unlabeled" };
 
 /**
  * Create the tab.
@@ -494,7 +494,7 @@ function paintSummary(s) {
 
 /**
  * Say what is selected: the parts above zero, then the classes among the taught images when there are some.
- * @param {{count: number, taught: number, measure: number, unlabeled: number, classes: string[]}} summary - the
+ * @param {{count: number, taught: number, measure: number, in_progress: number, unlabeled: number, classes: string[]}} summary - the
  *   selection, as `/curation/selection` gives it.
  * @returns {string} for example "2 selected: 1 kept to measure, 1 unlabeled".
  */

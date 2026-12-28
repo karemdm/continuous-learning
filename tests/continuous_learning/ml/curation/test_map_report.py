@@ -38,7 +38,11 @@ def world(tmp_path, count=24):
     taught = SimpleNamespace(class_id="A", labeled=True)
     boxes = SimpleNamespace(class_id=None, labeled=True)  # objects marked complete, no image class
     entries = [(SimpleNamespace(id=ids[0]), taught), (SimpleNamespace(id=ids[2]), boxes)]
-    labels = SimpleNamespace(reference_ids=lambda *_: {ids[3]}, list_images=lambda *_a, **_k: (2, entries))
+    labels = SimpleNamespace(
+        reference_ids=lambda *_: {ids[3]},
+        list_images=lambda *_a, **_k: (2, entries),
+        revisions=lambda *_a, **_k: {ids[0]: 1, ids[2]: 1, ids[4]: 1},  # the third one is only in progress
+    )
     member = {item: 1 if number < count // 2 else 2 for number, item in enumerate(ids)}
     tasks = SimpleNamespace(
         membership=lambda _: member,
@@ -71,6 +75,7 @@ def test_the_instant_pca_layout_has_columns_roles_groups_and_blind_references(tm
     row = {item: number for number, item in enumerate(data["ids"])}
     assert data["role"][row[ids[0]]] == "taught" and data["label"][row[ids[0]]] == "A"
     assert data["role"][row[ids[2]]] == "taught" and data["label"][row[ids[2]]] is None
+    assert data["role"][row[ids[4]]] == "in_progress" and data["role"][row[ids[6]]] == "unlabeled"
     assert data["role"][row[ids[3]]] == "measure" and data["label"][row[ids[3]]] is None  # stays blind
     assert data["group"][row[ids[1]]] == ids[0] and data["group"][row[ids[5]]] is None
     assert sum(item["size"] for item in data["clusters"]) == 24

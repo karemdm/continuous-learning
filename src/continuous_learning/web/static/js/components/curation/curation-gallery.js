@@ -31,6 +31,7 @@ const SIZE_TEXTS = {
 const ROLES = [
   { role: "support", key: "ui.curation.gallery.taught", count: "taught" },
   { role: "reference", key: "ui.curation.gallery.measure", count: "measure" },
+  { role: "in_progress", key: "ui.curation.gallery.in_progress", count: "in_progress" },
   { role: "unlabeled", key: "ui.curation.gallery.unlabeled", count: "unlabeled" },
 ];
 
@@ -110,7 +111,7 @@ function paintHead(s, g) {
  * Show only the images of a role (pressing the chip again shows them all).
  * @param {Object} s - the state of the tab.
  * @param {Object} g - the state of the gallery.
- * @param {string} role - `support`, `reference` or `unlabeled`.
+ * @param {string} role - `support`, `reference`, `in_progress` or `unlabeled`.
  */
 function filterRole(s, g, role) {
   g.role = g.role === role ? null : role;

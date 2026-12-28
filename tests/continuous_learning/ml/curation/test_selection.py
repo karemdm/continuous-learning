@@ -65,9 +65,11 @@ def test_an_image_whose_objects_are_marked_complete_is_taught_with_the_classes_o
     boxes = LabelEntry(
         image_id="a", rev=1, class_id=None, source=None, boxes=(("A", 2), ("B", 1)), complete=True
     )
-    drawing = LabelEntry(image_id="b", rev=1, class_id=None, source=None, boxes=(("C", 1),))
+    drawing = LabelEntry(image_id="b", rev=1, class_id=None, source=None, boxes=(("C", 1),), objects=1)
     summary = summarize([("a", boxes), ("b", drawing)], set(), {})
-    assert (summary["taught"], summary["unlabeled"], summary["classes"]) == (1, 1, ["A", "B"])
+    assert (summary["taught"], summary["in_progress"], summary["unlabeled"]) == (1, 1, 0)
+    assert summary["classes"] == ["A", "B"]
+    assert role_of(drawing, set(), "b") == "in_progress"
 
 
 def test_the_summary_counts_the_images_send_to_review_would_queue():

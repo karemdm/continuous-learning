@@ -98,11 +98,14 @@ def role_of(entry: LabelEntry | None, measure: Collection[str], image_id: str) -
         image_id: the image.
 
     Returns:
-        ``measure``, ``taught`` (labeled in the type: a class, or marked complete) or ``unlabeled``.
+        ``measure``, ``taught`` (labeled in the type: a class, or marked complete), ``in_progress`` (work
+        started, not marked complete) or ``unlabeled``.
     """
     if image_id in measure:
         return "measure"
-    return "taught" if entry is not None and entry.labeled else "unlabeled"
+    if entry is not None and entry.labeled:
+        return "taught"
+    return "in_progress" if entry is not None and entry.started else "unlabeled"
 
 
 def summarize(
@@ -116,8 +119,9 @@ def summarize(
         member: the task of each image.
 
     Returns:
-        ``count``, ``taught``, ``measure``, ``unlabeled``, ``classes`` (the sorted ids of the classes the
-        taught images have, as image classes or on their objects; an image kept to measure never gives one),
+        ``count``, ``taught``, ``measure``, ``in_progress``, ``unlabeled``, ``classes`` (the sorted ids of the
+        classes the taught images have, as image classes or on their objects; an image kept to measure never
+        gives one),
         ``suggested`` (how many wait for an answer to a suggestion, the ones Send to review queues) and
         ``tasks`` (images per task id).
     """
@@ -133,6 +137,7 @@ def summarize(
         "count": len(page),
         "taught": roles["taught"],
         "measure": roles["measure"],
+        "in_progress": roles["in_progress"],
         "unlabeled": roles["unlabeled"],
         "classes": sorted(classes),
         "suggested": sum(1 for _, entry in page if is_pending(entry)),

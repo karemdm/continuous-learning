@@ -183,7 +183,7 @@ globalThis.fetch = async (url, init = {}) => {
   sent.push([path, body.ids.length, body.confirm]);
   const first = body.ids[0];
   const answers = {
-    "curation/selection": { ids: body.ids, summary: { count: body.ids.length, taught: 1, measure: 0, unlabeled: 0,
+    "curation/selection": { ids: body.ids, summary: { count: body.ids.length, taught: 1, measure: 0, in_progress: 0, unlabeled: 0,
       suggested: 2, classes: ["c1", first === "i0" ? "c2" : "c1"], tasks: { 1: body.ids.length } } },
     "images/exclude": { ids: body.ids.slice(0, 1) },
     "images/restore": { ids: body.ids.slice(0, 1) },
@@ -221,6 +221,7 @@ def test_a_list_of_images_goes_in_pieces_and_comes_back_as_one_answer():
             "count": 10_001,
             "taught": 2,
             "measure": 0,
+            "in_progress": 0,
             "unlabeled": 0,
             "suggested": 4,
             "classes": ["c1", "c2"],
