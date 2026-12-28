@@ -65,7 +65,7 @@ def test_deleting_the_newest_version_takes_its_suggestions_and_leaves_the_labels
     before = client.get(f"{base}/labels/summary").json()
     # the live loop: m2 suggested on the 24 unlabelled images; Label hides the 20 kept to measure
     assert before["suggestions"]["to_review"] == 4 and before["suggestions"]["model"] == 2
-    assert client.get(f"{base}/models/2/impact").json()["suggestions"] == 24
+    assert client.get(f"{base}/models/2/impact").json()["suggestions"] == 4  # the 20 kept ones are not counted
     assert client.get(f"{base}/models/1/impact").json()["suggestions"] == 0  # replaced by m2
     answer = client.delete(f"{base}/models/2").json()
     assert answer["deleted"] == 2 and answer["suggestions"] == 24
