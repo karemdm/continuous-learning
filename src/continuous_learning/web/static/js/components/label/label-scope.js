@@ -9,13 +9,13 @@
  * @module components/label/label-scope
  */
 
-import { api, errorText } from "../../shell/api.js";
+import { api, ApiError, errorText } from "../../shell/api.js";
 import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
 import { labelableImages } from "../../shell/progress.js";
 import { projectHref, readQuery } from "../../shell/routes.js";
-import { readSetting } from "../../shell/store.js";
+import { readSetting, writeSetting } from "../../shell/store.js";
 import { showToast } from "../../shell/toast.js";
 import { summaryQuery } from "../review/review-scope.js";
 import { scopeQuery } from "../scope-bar.js";
@@ -68,7 +68,7 @@ export function parseScope(text) {
 /**
  * Tell which task or job Label opens on when the address names none: the one the person chose last in the Task and
  * Job selects, while it still exists and has images left to label (its summary tells both: it answers 404 for a job
- * that is gone). An address with a query (a segment, an image) or a request of another page opens the whole project,
+ * that is gone, and then it is forgotten, so the next opening does not ask again). An address with a query (a segment, an image) or a request of another page opens the whole project,
  * since its counts and its image are those of the whole project.
  * @param {Object} s - the state of the screen (`project`, `tasks`, `base`, `scope` and `scopeMemory`).
  * @param {boolean} asked - true when another page asked for a segment or an image (`takeRequestedReview`).
@@ -85,6 +85,9 @@ export async function reopenScope(s, asked) {
   try {
     return (await readScopeSummary(s.base, saved)).unlabeled > 0 ? saved : null;
   } catch (error) {
+    if (error instanceof ApiError && error.status === 404) {
+      writeSetting(s.scopeMemory, formatScope({ task: null, job: null }));
+    }
     return null;
   }
 }

@@ -1,0 +1,1 @@
+- Label forgets a kept task or job that no longer exists, so it stops asking for it at every opening.
