@@ -40,7 +40,9 @@ def test_importing_again_adds_nothing(client, pid, folder):
         "masks": 0,
         "masks_unsure": 0,
     }
-    assert client.get(f"/api/projects/{pid}/images").json()["total"] == 4
+    listed = client.get(f"/api/projects/{pid}/images").json()
+    assert listed["total"] == 4
+    assert {image["group"] for image in listed["items"]} == {"photos"}  # the batch is named, never a path
 
 
 @pytest.mark.parametrize(

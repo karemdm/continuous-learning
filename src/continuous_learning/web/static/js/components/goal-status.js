@@ -21,7 +21,7 @@ const NAMED_MAX = 3;
  * Say which classes are under the goal.
  * @param {string[]} under - the names of the classes under the goal.
  * @param {number} goal - the images wanted per class.
- * @returns {string} "2 classes are under the goal of 10 images: Cat and Dog.", or that every class reached it.
+ * @returns {string} "2 classes have fewer than 10 examples to learn from: Cat and Dog.", or that every class has them.
  */
 function underText(under, goal) {
   const named = under.length > NAMED_MAX ? [...under.slice(0, NAMED_MAX), t("ui.goal.more", { count: formatNumber(under.length - NAMED_MAX) })] : under;

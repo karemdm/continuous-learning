@@ -11,6 +11,7 @@ from continuous_learning.labeling.classes.review import has_suggestion, shows_su
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.curation.selection import region_ids
 from continuous_learning.ml.embeddings.ranking import LOOKS_NEW, UNSURE, VARIETY
+from continuous_learning.ml.embeddings.unknown_report import folder_name
 from continuous_learning.ml.versions.versions import read_answers, read_order, suggesting_version
 from continuous_learning.projects.image_records import IMAGE_ACTIVE, ImageRecord
 from continuous_learning.projects.project_models import ANOMALY, default_type
@@ -81,7 +82,7 @@ def image_out(
         height=record.height,
         bytes=record.bytes,
         added=record.added,
-        group=record.group,
+        group=folder_name(record.group),
         folder=record.folder,
         task=task,
         boxes=0 if entry is None else sum(count for _, count in entry.boxes),
