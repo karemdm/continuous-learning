@@ -46,11 +46,9 @@ function crumbsFor(route, name) {
     return [{ text: t("ui.activity.label"), href: null }];
   }
   if (route.kind === "project") {
-    return [
-      projects,
-      { text: name, href: projectHref(route.projectId, "overview"), keep: true },
-      { text: t(`area.${route.section}`), href: null },
-    ];
+    const project = { text: name, href: projectHref(route.projectId, "overview"), keep: true };
+    // no name while the project of the address is read: its crumb waits rather than show another project
+    return [projects, ...(name === "" ? [] : [project]), { text: t(`area.${route.section}`), href: null }];
   }
   if (route.kind === "not-found") {
     return [projects, { text: t("ui.notfound.title"), href: null }];
