@@ -2,14 +2,16 @@
 
 The coordinates and clusters come from the stored map when it is up to date (``map_store.py``). Otherwise the
 answer is the instant PCA layout of the same embeddings, with its clusters, and says so (``fresh`` false,
-``method`` ``pca``); the clusters of that layout are remembered in memory per set of images, so asking again
-costs nothing. The scope is a filter over the same coordinates: all images, or the images of one task. The
-class of an image kept to measure is never given (the measure stays blind).
+``method`` ``pca``); that layout and its clusters are stored (``INSTANT`` in ``map_store.py``) and remembered
+in memory per set of images and clustering, so they are made once per change, not on every start. The scope is
+a filter over the same coordinates: all images, or the images of one task. The class of an image kept to
+measure is never given (the measure stays blind).
 """
 
 import threading
 from collections import OrderedDict
 from collections.abc import Sequence
+from pathlib import Path
 
 import numpy as np
 
@@ -20,7 +22,15 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.curation.clustering import NEEDS_SKLEARN, Choice, parse_label, read_choice
 from continuous_learning.ml.curation.clusters import cluster
 from continuous_learning.ml.curation.duplicates import members_of
-from continuous_learning.ml.curation.map_store import MIN_POINTS, Points, StoredMap, embedded_points, read_map
+from continuous_learning.ml.curation.map_store import (
+    INSTANT,
+    MIN_POINTS,
+    Points,
+    StoredMap,
+    embedded_points,
+    read_map,
+    write_map,
+)
 from continuous_learning.ml.curation.projection import layout_2d, pca
 from continuous_learning.projects.project_models import require_type
 from continuous_learning.projects.tasks import Tasks
@@ -33,10 +43,29 @@ _GUARD = threading.Lock()
 _LAYOUTS: "OrderedDict[str, tuple[np.ndarray, np.ndarray]]" = OrderedDict()
 
 
-def instant_layout(points: Points, choice: Choice) -> tuple[np.ndarray, np.ndarray]:
-    """Lay the points out with PCA and cluster them with k-means, remembering the answer for the same images.
+def stored_instant(project_dir: Path, points: Points, choice: Choice) -> tuple[np.ndarray, np.ndarray] | None:
+    """Read the stored instant layout when it was made for the same embedded images and clustering.
 
     Args:
+        project_dir: the project folder.
+        points: the embedded images.
+        choice: the clustering.
+
+    Returns:
+        The 2D coordinates and the cluster of each point, or None when it has to be made again.
+    """
+    stored = read_map(project_dir, points.extractor_fp, INSTANT)
+    made_for = (points.key, points.ids, choice.label())
+    if stored is None or (stored.key, stored.ids, stored.clustering) != made_for:
+        return None
+    return stored.xy, stored.cluster
+
+
+def instant_layout(project_dir: Path, points: Points, choice: Choice) -> tuple[np.ndarray, np.ndarray]:
+    """Lay the points out with PCA and cluster them with k-means, once per set of images and clustering.
+
+    Args:
+        project_dir: the project folder (the layout is stored there).
         points: the embedded images.
         choice: the clustering (``auto`` or ``kmeans``; the methods of scikit-learn wait for the map job).
 
@@ -49,8 +78,12 @@ def instant_layout(points: Points, choice: Choice) -> tuple[np.ndarray, np.ndarr
         if kept is not None:
             _LAYOUTS.move_to_end(key)
             return kept
-    reduced = pca(points.vectors)
-    made = (layout_2d(reduced), cluster(reduced, choice.k))
+    made = stored_instant(project_dir, points, choice)
+    if made is None:
+        reduced = pca(points.vectors)
+        made = (layout_2d(reduced), cluster(reduced, choice.k))
+        instant = StoredMap(points.key, points.ids, made[0], made[1], "pca", choice.label())
+        write_map(project_dir, points.extractor_fp, instant, INSTANT)
     with _GUARD:
         _LAYOUTS[key] = made
         while len(_LAYOUTS) > KEPT:
@@ -91,11 +124,12 @@ def cluster_summaries(
 
 
 def pick_layout(
-    points: Points, stored: StoredMap | None, wanted: Choice
+    project_dir: Path, points: Points, stored: StoredMap | None, wanted: Choice
 ) -> tuple[list[str], np.ndarray, np.ndarray, str, Choice]:
     """Give the layout to show: the stored map when it is up to date, else the instant PCA layout.
 
     Args:
+        project_dir: the project folder.
         points: the embedded images.
         stored: the stored map when it is made for these images, else None.
         wanted: the clustering chosen (k-means stands in for HDBSCAN and Ward until the map job runs them).
@@ -106,7 +140,7 @@ def pick_layout(
     if stored is not None:
         return stored.ids, stored.xy, stored.cluster, stored.method, parse_label(stored.clustering)
     shown = Choice() if wanted.method in NEEDS_SKLEARN else wanted
-    xy, clusters = instant_layout(points, shown)
+    xy, clusters = instant_layout(project_dir, points, shown)
     return points.ids, xy, clusters, "pca", shown
 
 
@@ -133,7 +167,8 @@ def cluster_members(images: Images, project_id: str, annotation_type: str, clust
         return set()
     stored = read_map(project_dir, points.extractor_fp)
     fresh = stored is not None and stored.key == points.key
-    ids, _, clusters, _, _ = pick_layout(points, stored if fresh else None, read_choice(project_dir))
+    wanted = read_choice(project_dir)
+    ids, _, clusters, _, _ = pick_layout(project_dir, points, stored if fresh else None, wanted)
     return {item for item, number in zip(ids, clusters, strict=False) if int(number) == cluster_number}
 
 
@@ -205,20 +240,21 @@ def build_map(
         "count": 0,
         "umap": {"installed": umap_installed, "installable": not umap_installed},
     }
-    wanted = read_choice(images.projects.path_of(project_id))
+    project_dir = images.projects.path_of(project_id)
+    wanted = read_choice(project_dir)
     points = embedded_points(images, project_id)
     if points is None or len(points.ids) < MIN_POINTS:
         answer["reason"] = no_map_reason(images, project_id, points)
         return answer
-    stored = read_map(images.projects.path_of(project_id), points.extractor_fp)
+    stored = read_map(project_dir, points.extractor_fp)
     fresh = stored is not None and stored.key == points.key
-    ids, xy, clusters, method, shown = pick_layout(points, stored if fresh else None, wanted)
+    ids, xy, clusters, method, shown = pick_layout(project_dir, points, stored if fresh else None, wanted)
     layout = f"{points.key}:{method}"
     keep = [row for row, item in enumerate(ids) if scope is None or item in scope]
     measure = labels.reference_ids(project_id, annotation_type)
     _, page = labels.list_images(project_id, "labeled", 0, max(1, len(ids)), annotation_type=annotation_type)
     taught = {item.id: entry.class_id for item, entry in page if entry and entry.class_id}
-    groups = load_groups(images.projects.path_of(project_id))
+    groups = load_groups(project_dir)
     by_image = {} if groups is None else groups.by_image
     copies = {key for group in members_of(by_image).values() if len(group) > 1 for key in group}
     member = tasks.membership(project_id)

@@ -1,0 +1,1 @@
+- The similarity map of a project whose map was not made yet opens at once after the app restarts: the instant layout and its clusters are kept with the project and made again only when the embedded images or the clustering change.
