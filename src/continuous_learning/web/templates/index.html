@@ -547,23 +547,23 @@
 
 {#- the jobs of every project, with filters and pages (pages/activity.js) -#}
 <template id="view-activity">
-  <header class="page-head">
+  <header class="page-head page-head-actions">
     <div>
       <h1 class="area-title" tabindex="-1" data-i18n="ui.activity.label">{{ t["ui.activity.label"] }}</h1>
       <p class="muted" data-i18n="ui.activity.page.lead">{{ t["ui.activity.page.lead"] }}</p>
+    </div>
+    <div class="page-head-buttons">
+      <button type="button" class="btn btn-secondary" id="activity-page-clear"
+              data-i18n="ui.activity.page.clear">{{ t["ui.activity.page.clear"] }}</button>
     </div>
   </header>
   <div class="activity-toolbar">
     <div class="chips activity-page-filters" id="activity-page-filters" role="group"
          aria-label="{{ t['ui.activity.filter.label'] }}" data-i18n-aria-label="ui.activity.filter.label"></div>
-    <div class="activity-toolbar-end">
-      <label class="activity-project-pick">
-        <span class="field-label" data-i18n="ui.activity.page.project">{{ t["ui.activity.page.project"] }}</span>
-        <select class="input" id="activity-page-project"></select>
-      </label>
-      <button type="button" class="btn btn-secondary" id="activity-page-clear"
-              data-i18n="ui.activity.page.clear">{{ t["ui.activity.page.clear"] }}</button>
-    </div>
+    <label class="activity-project-pick">
+      <span class="field-label" data-i18n="ui.activity.page.project">{{ t["ui.activity.page.project"] }}</span>
+      <select class="input" id="activity-page-project"></select>
+    </label>
   </div>
   <section class="card activity-page-card">
     <ul class="activity-list activity-page-list" id="activity-page-list" aria-live="polite"></ul>
