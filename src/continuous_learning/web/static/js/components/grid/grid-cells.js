@@ -12,6 +12,8 @@ import { stateHint, stateIcon, stateOf, stateText } from "../status-mark.js";
 import { isNoneOfThese, miniSetChips, setText } from "../class-set.js";
 import { personText, suggestionChip, suggestionText } from "../provenance-chip.js";
 
+const RETRY_MS = 1500;  // how long a thumbnail that failed waits before it is asked once more
+
 /**
  * Draw (or remove) the class chip of a box: the class colour and name of a labelled image.
  * @param {HTMLElement} cell - the list item.
@@ -99,6 +101,22 @@ export function describeImage(image, classes, shaped) {
 }
 
 /**
+ * Handle a thumbnail that did not load: ask once more after a moment (a thumbnail still being made, or a request
+ * dropped while the grid was redrawn), then mark the box as broken.
+ * @param {HTMLImageElement} picture - the thumbnail.
+ */
+function failPicture(picture) {
+  const cell = picture.closest(".thumb");
+  if (picture.dataset.retried === undefined && picture.getAttribute("src")) {
+    picture.dataset.retried = "1";
+    window.setTimeout(() => picture.isConnected && picture.getAttribute("src") && picture.setAttribute("src", picture.getAttribute("src")), RETRY_MS);
+    return;
+  }
+  cell?.classList.remove("is-loading");
+  cell?.classList.add("is-broken");
+}
+
+/**
  * Build the box of one image. Its picture has its address in `data-src`, not yet in `src`: the grid asks for it
  * once the boxes on screen stop changing.
  * @param {Object} image - the image as the API gave it.
@@ -116,11 +134,12 @@ export function buildCell(image, index, classes, shaped) {
     decoding: "async",
     draggable: "false",
   });
-  picture.addEventListener("error", () => picture.closest(".thumb")?.classList.add("is-broken"));
+  picture.addEventListener("load", () => picture.closest(".thumb")?.classList.remove("is-loading"));
+  picture.addEventListener("error", () => failPicture(picture));
   const cell = el(
     "li",
     {
-      class: "thumb",
+      class: "thumb is-loading",  // a neutral placeholder until the picture comes (a large image can take seconds)
       role: "option",
       "aria-selected": "false",
       tabindex: "-1",

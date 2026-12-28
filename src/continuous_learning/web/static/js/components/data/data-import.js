@@ -113,6 +113,14 @@ async function finishImport(s, report, skipped) {
     return;  // the person left the page: the import goes on in the app, the page finds it again
   }
   s.session = null;
+  if (report.labels?.classes_created?.length > 0 || report.source === "masks") {  // the masks step creates its classes first
+    await refreshClasses(s);
+  }
+  if (report.counts.added > 0 && s.tab !== "images") {
+    showTab(s, "images");  // the new images are in the grid, not in Tasks or Curation
+  }
+  // the progress card stays until every number is read again: no half-updated chips or a Learn button with old reasons
+  await Promise.allSettled([s.taskPanel.reload(), s.grid.reload(s.filter), s.referenceBar.reload(), readReview(s), readCounts(s), s.learn.refresh()]);
   s.progress.hide();
   setBusy(s, false);
   if (report.source === "masks") {
@@ -120,21 +128,9 @@ async function finishImport(s, report, skipped) {
   } else {
     showReport(s, report, skipped);
   }
-  if (report.counts.added > 0 && s.tab !== "images") {
-    showTab(s, "images");  // the new images are in the grid, not in Tasks or Curation
-  }
   if (report.jobId) {
     writeSetting(landedKey(s.project.id), report.jobId);  // this import already opened the images: a later visit keeps its tab
   }
-  if (report.labels?.classes_created?.length > 0 || report.source === "masks") {  // the masks step creates its classes first
-    await refreshClasses(s);
-  }
-  await s.taskPanel.reload();
-  await s.grid.reload(s.filter);
-  s.referenceBar.reload();
-  readReview(s);  // the segments count the images just added
-  readCounts(s);  // and the chips, the geometry issues of the new labels among them
-  s.learn.refresh();
   if (report.counts.added > 0 && s.info.total > report.counts.added) {  // all new = nothing to tell apart
     s.grid.markNew(report.started, false);
   }

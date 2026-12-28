@@ -70,3 +70,21 @@ def test_a_placeholder_keeps_the_place_of_an_image_not_read():
         """,
     )
     assert shown == [True, "option", "true", "false", "7"]
+
+
+@needs_node
+def test_a_tile_shows_a_placeholder_until_its_picture_loads_and_a_broken_one_after_a_second_failure():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const cell = mod.buildCell(image, 0, classes, false);
+        const picture = cell.querySelector(".thumb-img");
+        const start = cell.classList.contains("is-loading");
+        picture.dispatchEvent(new Event("load"));
+        const loaded = cell.classList.contains("is-loading");
+        picture.dispatchEvent(new Event("error"));  // no src yet: nothing to ask again
+        return [start, loaded, cell.classList.contains("is-broken"), cell.classList.contains("is-loading")];
+        """,
+    )
+    assert shown == [True, False, True, False]
