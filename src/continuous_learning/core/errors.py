@@ -300,6 +300,7 @@ ML_ERROR_CODES: frozenset[str] = frozenset(
         "weights_download_failed",
         "weights_checksum_mismatch",
         "family_not_trainable",
+        "epochs_need_finetune",
         "family_not_memory",
         "derived_source_missing",
         "export_not_installed",

@@ -1,0 +1,1 @@
+- `learn --epochs` with no `--family` on a type whose default family does not train says to name a fine-tuning family, instead of naming the type as a family.

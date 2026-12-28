@@ -176,6 +176,7 @@
   "error.nothing_to_undo": "There is no review of this image to undo.",
   "error.nothing_new": "Nothing new to learn: no label changed since m{model}, made with this family and these settings. To suggest for images added since, use “Suggest again with this version” on the current version (make m{model} current first when no version is); to add a copy anyway, ask to learn again on purpose.",
   "error.family_not_trainable": "The family {family} does not train: choose a fine-tuning family.",
+  "error.epochs_need_finetune": "The default family of this type learns from the examples and does not train: name a fine-tuning family with --family to give --epochs.",
   "error.family_not_of_type": "{family} is not a family of {type}. The families of {type} are: {families}.",
   "error.family_not_memory": "The family {family} does not learn from examples: choose a memory family.",
   "error.derived_source_missing": "Boxes derived from maps need a version of a region model or of an anomaly model whose classes share a name with the classes of the boxes.",
