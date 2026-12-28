@@ -8,6 +8,7 @@
 import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
 import { clusterShapes, convexHull, toScreen } from "./map-geometry.js";
+import { roleRank } from "./curation-text.js";
 
 const DOT = 3.2;  // the dot of a large map; a small map draws larger dots (see dotRadius)
 const RING_GAP = 1.8;  // the ring of a selected point, this far out of its dot
@@ -18,7 +19,6 @@ const HANDLE_RING = 4;  // and gets a ring this far out
 const LABEL_LINE = 15;  // px between the names of two regions
 const KEPT_RANK = 1_000_000;  // in the legend, the images kept to measure come after the classes, tasks or copies
 const NONE_RANK = KEPT_RANK + 1;  // and those with no class, task or copy come last
-const ROLE_RANK = { taught: 0, measure: 1, in_progress: 2, unlabeled: 3 };
 const ROLE_KEYS = { taught: "ui.curation.role.taught", measure: "ui.curation.role.measure", in_progress: "ui.curation.role.in_progress" };
 
 /**
@@ -104,7 +104,7 @@ export function colorPoints(data, mode, classes, palette) {
     } else if (mode === "role") {
       color = data.role[i] === "taught" ? palette.brand : data.role[i] === "in_progress" ? palette.classes[1] : palette.muted;
       key = t(ROLE_KEYS[data.role[i]] ?? "ui.curation.role.unlabeled");
-      rank = ROLE_RANK[data.role[i]] ?? ROLE_RANK.unlabeled;
+      rank = roleRank(data.role[i]);
     } else if (mode === "group" && data.group[i]) {
       color = palette.classes[hashOf(data.group[i]) % palette.classes.length];
       key = t("ui.curation.map.copies");

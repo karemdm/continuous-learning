@@ -330,12 +330,13 @@ def test_a_person_labelling_an_image_with_a_reference_takes_it_out_of_the_evalua
     assert record.reference.seen_at is not None and record.class_label.class_id == "c001"
     roles = {
         role: labels.list_images(pid, "all", 0, 10, role=role)[0]
-        for role in ("reference", "support", "unlabeled")
+        for role in ("measure", "taught", "unlabeled")
     }
-    assert roles == {"reference": 2, "support": 2, "unlabeled": 2}
+    assert roles == {"measure": 2, "taught": 2, "unlabeled": 2}
+    assert sorted(labels.roles(pid, "classification").values()) == ["measure", "measure", "taught", "taught"]
     labels.clear(pid, ids[0], 1)  # the image stays seen: it does not come back to the evaluation
     assert labels.summary(pid).reference.total == 2
-    assert labels.list_images(pid, "all", 0, 10, role="reference")[0] == 2
+    assert labels.list_images(pid, "all", 0, 10, role="measure")[0] == 2
 
 
 def test_the_index_keeps_the_reference_after_a_restart(tmp_path):

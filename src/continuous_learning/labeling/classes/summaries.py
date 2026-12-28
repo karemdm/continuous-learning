@@ -7,9 +7,10 @@ from dataclasses import dataclass, field
 from continuous_learning.core.errors import Params
 from continuous_learning.labeling.classes.constants import (
     ROLE_IN_PROGRESS,
-    ROLE_REFERENCE,
-    ROLE_SUPPORT,
+    ROLE_MEASURE,
+    ROLE_TAUGHT,
     ROLE_UNLABELED,
+    Role,
 )
 from continuous_learning.labeling.classes.label_index import (
     BOX_REFERENCE,
@@ -212,25 +213,25 @@ def is_settled(entry: LabelEntry | None) -> bool:
     return is_labeled(entry) and not has_suggestion(entry)
 
 
-def role_of(entry: LabelEntry | None) -> str:
-    """Tell what an image is for in the evaluation.
+def role_of(entry: LabelEntry | None) -> Role:
+    """Tell what an image is for: the one rule every screen and report reads the role of an image with.
 
     Args:
         entry: the entry of the index, or None for an image without a label file.
 
     Returns:
-        ``support`` when it has a class (it teaches), ``reference`` when it has a reference no person has seen
-        (it measures), ``support`` when it is marked complete, ``in_progress`` when it has objects that nobody
+        ``taught`` when it has a class, ``measure`` when it has a reference no person has seen (it is kept
+        to measure), ``taught`` when it is marked complete, ``in_progress`` when it has objects that nobody
         marked complete, else ``unlabeled``.
     """
     if entry is None:
         return ROLE_UNLABELED
     if entry.class_id is not None:
-        return ROLE_SUPPORT
+        return ROLE_TAUGHT
     if entry.in_evaluation:
-        return ROLE_REFERENCE
+        return ROLE_MEASURE
     if entry.labeled:
-        return ROLE_SUPPORT
+        return ROLE_TAUGHT
     return ROLE_IN_PROGRESS if entry.started else ROLE_UNLABELED
 
 

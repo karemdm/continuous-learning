@@ -8,14 +8,16 @@ Images grid, so a selection looks like any list of images.
 """
 
 from collections import Counter
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
+from continuous_learning.labeling.classes.constants import ROLE_ORDER, ROLE_TAUGHT
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.classes.review import is_pending
+from continuous_learning.labeling.classes.summaries import role_of
 from continuous_learning.ml.curation.map_report import cluster_members
 from continuous_learning.ml.curation.regions import RegionNotFound, read_regions
 from continuous_learning.projects.tasks import Tasks
@@ -89,33 +91,11 @@ def region_ids(project_dir: Path, wanted: Sequence[str]) -> list[str]:
     return list(found)
 
 
-def role_of(entry: LabelEntry | None, measure: Collection[str], image_id: str) -> str:
-    """Tell the role of an image.
-
-    Args:
-        entry: its label entry, or None.
-        measure: the images kept to measure.
-        image_id: the image.
-
-    Returns:
-        ``measure``, ``taught`` (labeled in the type: a class, or marked complete), ``in_progress`` (work
-        started, not marked complete) or ``unlabeled``.
-    """
-    if image_id in measure:
-        return "measure"
-    if entry is not None and entry.labeled:
-        return "taught"
-    return "in_progress" if entry is not None and entry.started else "unlabeled"
-
-
-def summarize(
-    page: Sequence[tuple[str, LabelEntry | None]], measure: Collection[str], member: Mapping[str, int]
-) -> JsonObject:
+def summarize(page: Sequence[tuple[str, LabelEntry | None]], member: Mapping[str, int]) -> JsonObject:
     """Say what a selection holds.
 
     Args:
         page: every image of the selection with its label entry.
-        measure: the images kept to measure.
         member: the task of each image.
 
     Returns:
@@ -125,20 +105,17 @@ def summarize(
         ``suggested`` (how many wait for an answer to a suggestion, the ones Send to review queues) and
         ``tasks`` (images per task id).
     """
-    roles = Counter(role_of(entry, measure, image_id) for image_id, entry in page)
+    roles = Counter(role_of(entry) for _, entry in page)
     classes = {
         class_id
-        for image_id, entry in page
-        if entry is not None and entry.labeled and image_id not in measure
+        for _, entry in page
+        if entry is not None and role_of(entry) == ROLE_TAUGHT
         for class_id in (*entry.class_ids, *(name for name, _ in entry.boxes))
     }
     per_task = Counter(str(member.get(image_id)) for image_id, _ in page if member.get(image_id) is not None)
     return {
         "count": len(page),
-        "taught": roles["taught"],
-        "measure": roles["measure"],
-        "in_progress": roles["in_progress"],
-        "unlabeled": roles["unlabeled"],
+        **{role: roles[role] for role in ROLE_ORDER},
         "classes": sorted(classes),
         "suggested": sum(1 for _, entry in page if is_pending(entry)),
         "tasks": dict(per_task),
