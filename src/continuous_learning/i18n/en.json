@@ -4610,7 +4610,6 @@
   "ui.check.which_class": "Class: {name}",
   "ui.check.progress": "{done} of {total} checked",
   "ui.check.confirm": "Confirm",
-  "ui.check.flag": "Flag",
   "ui.check.leave": "Stop checking",
   "ui.check.confirm_key": "Confirm (C)",
   "ui.check.flag_key": "Flag the image for review, or remove the flag (Shift + M)",
