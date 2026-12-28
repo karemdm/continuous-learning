@@ -1,12 +1,12 @@
 """``continuous-learning export --results``: the model's answers, and ``--run-on`` a folder of new images.
 
 ``--run-on`` imports the folder into a new task, has the current version answer the new images and exports the
-answers of that task, in one command. A version that answers new images (fine-tuned, boxes, shapes) runs on
-them; a version of the memory family, and the anomaly type, answer through a learn round from the same
-examples. The learned version stays in the history and the current version stays the same: when a version is
-current, the learned one writes its answers as suggestions for the export, and the current one is made
-current again once the export ended (its answers come back on the images it answered; the new images keep
-the answers of the learned version). With ``--no-wait`` the command then still waits for the export.
+answers of that task, in one command. A version that answers new images (fine-tuned, boxes, shapes, examples
+with a head, anomaly) runs on them; one that cannot answers through a learn round from the same examples. The
+learned version stays in the history and the current version stays the same: when a version is current, the
+learned one writes its answers as suggestions for the export, and the current one is made current again once
+the export ended (its answers come back on the images it answered; the new images keep the answers of the
+learned version). With ``--no-wait`` the command then still waits for the export.
 """
 
 import argparse
@@ -17,7 +17,6 @@ from continuous_learning.cli_api.jobs import job_failed, wait_for_job
 from continuous_learning.cli_api.runner import id_segment
 from continuous_learning.cli_api.transport import ApiError, Transport
 
-ANOMALY = "anomaly"
 LEARN_INSTEAD = "model_not_predictable"  # a version that cannot answer by itself: learn again
 
 
@@ -124,14 +123,13 @@ def answer_new_images(transport: Transport, args: argparse.Namespace) -> tuple[d
         export (None when nothing has to be put back).
     """
     base = type_path(args)
-    if args.type != ANOMALY:
-        try:
-            job = transport.call("POST", f"{base}/predict", {})
-            assert isinstance(job, dict)
-            return wait_for_job(transport, job), None
-        except ApiError as error:
-            if error.code != LEARN_INSTEAD:
-                raise
+    try:
+        job = transport.call("POST", f"{base}/predict", {})
+        assert isinstance(job, dict)
+        return wait_for_job(transport, job), None
+    except ApiError as error:
+        if error.code != LEARN_INSTEAD:
+            raise
     return learn_again(transport, base)
 
 

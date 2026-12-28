@@ -17,7 +17,7 @@ import { createUnknownPanel } from "./unknown-panel.js";
 import { megabytesText, weightsLoaded } from "./learn-texts.js";
 import { createWeightsClear } from "./weights-clear.js";
 import { confirmMakeCurrent, deleteVersionDialog, makeCurrent, openModelExport, predictCurrent, resumeModelExports, writesSuggestions } from "./version-actions.js";
-import { drawVersionCard, isAnomalyCard, isFinetuned, isShapeCard, referenceCell, versionName } from "./version-card.js";
+import { drawVersionCard, isAnomalyCard, referenceCell, versionName } from "./version-card.js";
 import { openVersionData, resumeVersionData } from "./version-data.js";
 import { editNote, noteLine, readNotes } from "./version-note.js";
 
@@ -246,7 +246,7 @@ function paint(s) {
   s.opened = cards.some((card) => card.number === s.opened) ? s.opened : (current ?? Math.max(...cards.map((card) => card.number)));
   s.table.replaceChildren(versionTable(s, cards, current));
   const card = cards.find((item) => item.number === s.opened);
-  const drawn = drawVersionCard(card, { families: ctx.families, classes: ctx.project.classes, isCurrent: card.number === current, canCompare: cards.length >= 2, view: s.view, actions: s.actions, predicting: (isFinetuned(card) || isShapeCard(card)) && card.number === current ? s.predicting : null, review: s.rounds.get(card.number) ?? null, suggesting: ctx.info().suggesting });
+  const drawn = drawVersionCard(card, { families: ctx.families, classes: ctx.project.classes, isCurrent: card.number === current, canCompare: cards.length >= 2, view: s.view, actions: s.actions, predicting: card.number === current ? s.predicting : null, review: s.rounds.get(card.number) ?? null, suggesting: ctx.info().suggesting });
   drawn.querySelector(".run-head").after(noteLine(card.number, s.notes.get(card.number), () => askNote(s, card.number)));
   s.detail.replaceChildren(drawn);
 }

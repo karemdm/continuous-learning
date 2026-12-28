@@ -1476,8 +1476,10 @@ the parameters used, with the value used next to the one asked when the training
   images do not change and that the number is never used again. The current version and one that a job is using
   (a prediction, an export, the writing of its suggestions) are refused in words and the button stays disabled. A
   deleted version leaves Versions, Compare and the learning curve; a training log names it "(deleted)".
-- **Suggest again with this version** (current fine-tuned version only) runs it again on the images nobody labeled and
-  shows "Suggesting: 400 of 1,224". A version that learns from examples says to learn again in Train instead.
+- **Suggest again with this version** (the current version, when it answers new images: fine-tuned, of shapes, of
+  examples with a head, of anomaly) runs it again on the images nobody labeled and shows "Suggesting: 400 of 1,224";
+  a version of examples or of anomaly answers only the images it has not answered yet. A version that cannot says to
+  learn again in Train instead.
 - **Export to ONNX** (fine-tuned versions of classes, boxes and regions, memory versions with their head and
   versions of regions with a dense head; not the families that find by example nor the separate objects) asks for
   a folder, new or empty and outside the workspace. A folder the

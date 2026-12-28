@@ -108,6 +108,15 @@ def test_no_defect_image_means_no_likely_abnormal_and_a_hint():
     assert enough.abnormal["status"] == LIKELY_OK
 
 
+def test_the_levels_a_card_stored_read_back_the_same_and_give_the_same_levels():
+    for normal, defects in ((NORMAL_SCORES, np.linspace(0.5, 0.8, 40)), (NORMAL_SCORES, []), ([0.1] * 3, [])):
+        levels = anomaly.calibrate_levels(normal, defects)
+        read = anomaly.Levels.from_json(levels.to_json())
+        assert read.to_json() == levels.to_json()
+        for score in (0.0, 0.2, 0.45, 0.9):
+            assert anomaly.level_of(score, read) == anomaly.level_of(score, levels)
+
+
 def test_few_defect_images_say_how_many_more_are_missing():
     levels = anomaly.calibrate_levels(NORMAL_SCORES, [0.5, 0.6, 0.7, 0.8])
     assert levels.abnormal == {"status": LIKELY_TOO_FEW, "answers": 4, "precision": None}

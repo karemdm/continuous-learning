@@ -51,6 +51,7 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.filters import ensure_classifier_type
 from continuous_learning.labeling.classes.review import LIKELY, UNCERTAIN, shown_level_counts
 from continuous_learning.labeling.labels import Labels
+from continuous_learning.ml.anomaly.predict import BANK, submit_anomaly_predict
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import (
     Families,
@@ -560,8 +561,11 @@ def submit_predict(
         TypeNotFound: if the project does not have the annotation type.
         ModelNotCurrent: if no version is current or another one is.
         ModelNotFound: if the version does not exist.
-        ModelNotPredictable: if the version was neither fine-tuned nor made from examples with a head.
+        ModelNotPredictable: if the version was neither fine-tuned, nor made from examples with a head, nor
+            an anomaly version with a bank.
         FamilyNotFound: if its family is no longer in the catalogue.
+        FamilyNotTrainable: if the family of an anomaly version no longer runs in a worker.
+        WeightsConsentRequired: if the weights of an anomaly version are no longer downloaded.
     """
     require_type(images.projects.get(project_id), annotation_type)
     project_dir = images.projects.path_of(project_id)
@@ -573,6 +577,15 @@ def submit_predict(
     if card.get("approach") == MEMORY and card["artefact"]["kind"] == HEAD:  # its head answers new images
         return submit_memory_predict(
             scheduler, images, labels, components, devices, project_id, annotation_type, card, device
+        )
+    if card.get("artefact", {}).get("kind") == BANK:  # an anomaly version scores new images against its bank
+        stores = (families, components, devices)
+        resume = Resume(
+            RESUME_PREDICT,
+            {"project_id": project_id, "annotation_type": annotation_type, "model": number, "device": device},
+        )
+        return submit_anomaly_predict(
+            scheduler, images, labels, stores, project_id, annotation_type, card, device, limits, resume
         )
     if card.get("approach") != FINETUNE:
         raise ModelNotPredictable(number)
