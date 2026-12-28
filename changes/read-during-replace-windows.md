@@ -1,0 +1,1 @@
+- A file read while it is being replaced on Windows is read again instead of being called damaged.

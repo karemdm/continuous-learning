@@ -42,7 +42,7 @@ def read_again(target: Path, stop: threading.Event, seen: list[str]) -> None:
             seen.append(repr(error.__cause__))
 
 
-BUSY: list[PermissionError] = []  # the refusals left for ``busy_then_free``
+BUSY: list[OSError] = []  # the refusals left for ``busy_then_free``
 READ_TEXT = Path.read_text
 
 
@@ -276,6 +276,28 @@ def test_a_read_refused_for_a_moment_is_retried(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "read_text", busy_then_free)
     monkeypatch.setattr(storage.time, "sleep", lambda seconds: None)
     assert storage.read_json(target, 1)["n"] == 1 and BUSY == []
+
+
+def test_a_file_missing_while_a_writer_replaces_it_is_read_again_on_windows(tmp_path, monkeypatch):
+    target = tmp_path / "a.json"
+    storage.write_json(target, {"format_version": 1, "n": 1})
+    (tmp_path / "a.json.x1y2.tmp").write_text("", encoding="utf-8")  # the copy a writer is moving over it
+    BUSY.clear()
+    BUSY.extend([FileNotFoundError(errno.ENOENT, "gone")] * 3)
+    monkeypatch.setattr(Path, "read_text", busy_then_free)
+    monkeypatch.setattr(storage, "WINDOWS", True)
+    monkeypatch.setattr(storage.time, "sleep", lambda seconds: None)
+    assert storage.read_json(target, 1)["n"] == 1 and BUSY == []
+
+
+@pytest.mark.parametrize("windows", [True, False])
+def test_a_file_never_written_is_damaged_without_waiting_for_a_writer(tmp_path, monkeypatch, windows):
+    waits: list[float] = []
+    monkeypatch.setattr(storage, "WINDOWS", windows)
+    monkeypatch.setattr(storage.time, "sleep", waits.append)
+    with pytest.raises(DamagedFile):
+        storage.read_json(tmp_path / "a.json", 1)
+    assert len(waits) == (1 if windows else 0)  # one short wait in case the replace was just ending
 
 
 def test_a_read_refused_every_time_is_a_damaged_file(tmp_path, monkeypatch):
