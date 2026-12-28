@@ -49,6 +49,38 @@ def test_a_box_is_outlined_twice_a_halo_first_then_the_class_colour():
 
 
 @needs_node
+def test_a_label_box_is_solid_and_a_suggested_box_is_dashed_halo_included():
+    code = (
+        SETUP
+        + """
+        const size = { width: 100, height: 100 };
+        mod.drawBox(context, { bbox: [0, 0, 0.5, 0.5] }, "#ff0000", size);
+        const label = calls.splice(0);
+        mod.drawBox(context, { bbox: [0, 0, 0.5, 0.5] }, "#ff0000", size, true);
+        return [label, calls, mod.SUGGESTION_DASH];
+        """
+    )
+    label, suggested, dash = dom_run(MODULE, code)
+    assert ["setLineDash", []] in label and ["setLineDash", dash] not in label
+    assert suggested.index(["setLineDash", dash]) < suggested.index(["strokeRect", 0, 0, 50, 50])
+
+
+@needs_node
+def test_a_suggested_polygon_is_a_dashed_outline_with_no_fill():
+    code = (
+        SETUP
+        + """
+        const shape = { points: [[0, 0], [1, 0], [1, 1]] };
+        mod.drawPolygon(context, shape, "#00ff00", { width: 10, height: 10 }, true);
+        return [calls, mod.SUGGESTION_DASH];
+        """
+    )
+    calls, dash = dom_run(MODULE, code)
+    names = [call[0] for call in calls]
+    assert "fill" not in names and ["setLineDash", dash] in calls and names[-1] == "stroke"
+
+
+@needs_node
 def test_a_polygon_is_traced_with_its_holes_and_filled_even_odd():
     code = (
         SETUP

@@ -2,9 +2,10 @@
  * What the image viewer of Data draws over the picture, read-only: the label the image has, in its class colours.
  * A type of classes (classification, anomaly) shows the class as a chip in the top left corner of the picture; a
  * type of boxes draws its boxes with the class names; a segmentation type draws its polygons and masks. A
- * **Show labels** check turns the drawing on and off (on at first, remembered in the browser). Suggestions are
- * never drawn, and an image kept to measure never shows a label it holds for the measure. Nothing here changes a
- * label: editing stays in Label.
+ * **Show labels** check turns the drawing on and off (on at first, remembered in the browser). The suggestions of a
+ * model nobody answered yet are drawn too, as on the thumbnails of the grid: a dashed outline, never filled (a box
+ * keeps its class plate, with a dashed border). An image kept to measure never shows a label it holds for the
+ * measure. Nothing here changes a label: editing stays in Label.
  * @module components/label/label-overlay
  */
 
@@ -48,13 +49,27 @@ export function heldBack(image) {
  * the top of the image), because colour alone is not a code for a class.
  * @param {{bbox: number[]}} box - the box, relative to the image.
  * @param {{name: string, color: string}} item - its class.
+ * @param {boolean} [suggested] - true for a box a model suggested (the plate has a dashed border).
  * @returns {HTMLElement} the plate.
  */
-export function boxPlate(box, item) {
+export function boxPlate(box, item, suggested = false) {
   const [x, y] = box.bbox;
   const inside = y < 0.05 ? " is-inside" : "";
+  const guess = suggested ? " is-suggested" : "";
   const at = `inset-inline-start: ${x * 100}%; inset-block-start: ${y * 100}%`;
-  return el("span", { class: `lightbox-plate${inside}`, style: at }, classSwatch(item), el("span", { class: "lightbox-plate-name", text: item.name }));
+  return el("span", { class: `lightbox-plate${inside}${guess}`, style: at }, classSwatch(item), el("span", { class: "lightbox-plate-name", text: item.name }));
+}
+
+/**
+ * Give what the viewer draws of a label, in paint order: its objects, then the suggestions nobody answered yet that
+ * have a place on the picture (a box, a polygon, or the box around a mask), as the thumbnails of the grid do.
+ * @param {{objects?: Array<Object>, suggestions?: Array<Object>}} label - the label of the image.
+ * @returns {Array<{shape: Object, suggested: boolean}>} the shapes, a suggestion marked `suggested`.
+ */
+export function drawnShapes(label) {
+  const objects = (label.objects ?? []).map((shape) => ({ shape, suggested: false }));
+  const guesses = (label.suggestions ?? []).filter((shape) => shape.points || shape.bbox).map((shape) => ({ shape, suggested: true }));
+  return [...objects, ...guesses];
 }
 
 /**
@@ -79,22 +94,27 @@ async function drawObjects(s, image, mine) {
   } catch (error) {
     return;
   }
-  const layers = await Promise.all((label.objects ?? []).map(async (shape) => {
+  const layers = await Promise.all(drawnShapes(label).map(async ({ shape, suggested }) => {
     const item = s.classOf(shape.class ?? shape.class_id) ?? UNKNOWN;
-    return shape.kind === "mask" ? { mask: await tintedMask(`${path}/masks/${encodeURIComponent(shape.id)}.png`, item.color, size) } : { shape, item };
+    const filled = shape.kind === "mask" && !suggested;  // a suggested mask shows only the dashed box around it
+    return filled ? { mask: await tintedMask(`${path}/masks/${encodeURIComponent(shape.id)}.png`, item.color, size) } : { shape, item, suggested };
   }));
   if (mine !== s.token) {
     return;
   }
   const context = s.canvas.getContext("2d");
   for (const layer of layers) {
-    if (layer.mask) {
-      context.drawImage(layer.mask, 0, 0);
-    } else if (s.kind === "boxes" && layer.shape.bbox) {
-      drawBox(context, layer.shape, layer.item.color, size);
-      s.plates.append(boxPlate(layer.shape, layer.item));
+    if (!layer.shape) {
+      if (layer.mask) {  // null when its PNG could not be read
+        context.drawImage(layer.mask, 0, 0);
+      }
     } else if (layer.shape.points) {
-      drawPolygon(context, layer.shape, layer.item.color, size);
+      drawPolygon(context, layer.shape, layer.item.color, size, layer.suggested);
+    } else if (layer.shape.bbox && (s.kind === "boxes" || layer.suggested)) {
+      drawBox(context, layer.shape, layer.item.color, size, layer.suggested);
+      if (s.kind === "boxes") {
+        s.plates.append(boxPlate(layer.shape, layer.item, layer.suggested));
+      }
     }
   }
 }

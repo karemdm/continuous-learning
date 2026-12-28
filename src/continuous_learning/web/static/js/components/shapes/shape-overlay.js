@@ -2,7 +2,8 @@
  * How the objects of an image are drawn read-only on the canvas of the image viewer of Data (`label-overlay.js`):
  * every object in its class colour, a box with its outline, a polygon with the fill
  * of the Label screen (`--fill-region`), its outline and its holes cut out, a mask from the pixels of its stored PNG.
- * Nothing here changes a label.
+ * A suggestion of a model is only a dashed outline, never filled, as on the thumbnails of the grid. Nothing here
+ * changes a label.
  * @module components/shapes/shape-overlay
  */
 
@@ -19,6 +20,8 @@ const OUTLINE = 2;
 const BOX_OUTLINE = 3;
 /** The light halo around a box outline, so it reads on any pixel (`--halo-outer`). */
 const HALO = "rgb(255 255 255 / 0.9)";
+/** The dashes of the outline of a suggestion, in canvas pixels (a label has a solid line). */
+export const SUGGESTION_DASH = [12, 6];
 
 /**
  * Give the size of the canvas for an image.
@@ -45,19 +48,24 @@ function tracePolygon(context, shape, size) {
 }
 
 /**
- * Draw one polygon: the fill with its holes cut out (even-odd) and the outline.
+ * Draw one polygon: the fill with its holes cut out (even-odd) and the outline; a suggestion has only a dashed
+ * outline.
  * @param {CanvasRenderingContext2D} context - the canvas context.
  * @param {Object} shape - the polygon.
  * @param {string} color - the class colour.
  * @param {{width: number, height: number}} size - the size of the canvas.
+ * @param {boolean} [suggested] - true for a suggestion of a model.
  */
-export function drawPolygon(context, shape, color, size) {
+export function drawPolygon(context, shape, color, size, suggested = false) {
   context.beginPath();
   tracePolygon(context, shape, size);
-  context.globalAlpha = FILL;
-  context.fillStyle = color;
-  context.fill("evenodd");
-  context.globalAlpha = 1;
+  if (!suggested) {
+    context.globalAlpha = FILL;
+    context.fillStyle = color;
+    context.fill("evenodd");
+    context.globalAlpha = 1;
+  }
+  context.setLineDash(suggested ? SUGGESTION_DASH : []);
   context.lineWidth = OUTLINE;
   context.strokeStyle = color;
   context.stroke();
@@ -115,14 +123,18 @@ export function boxRect(bbox, size) {
 }
 
 /**
- * Draw the outline of one box in its class colour over a light halo (its class name is a plate of the overlay, `label-overlay.js`).
+ * Draw the outline of one box in its class colour over a light halo (its class name is a plate of the overlay,
+ * `label-overlay.js`): solid for a label, dashed for a suggestion of a model (the picture shows between the
+ * dashes, as on the thumbnails of the grid).
  * @param {CanvasRenderingContext2D} context - the canvas context.
- * @param {{bbox: number[]}} box - the box.
+ * @param {{bbox: number[]}} box - the box (the box around a mask too).
  * @param {string} color - the class colour.
  * @param {{width: number, height: number}} size - the size of the canvas.
+ * @param {boolean} [suggested] - true for a suggestion of a model.
  */
-export function drawBox(context, box, color, size) {
+export function drawBox(context, box, color, size, suggested = false) {
   const rect = boxRect(box.bbox, size);
+  context.setLineDash(suggested ? SUGGESTION_DASH : []);
   context.lineWidth = BOX_OUTLINE + 2;
   context.strokeStyle = HALO;
   context.strokeRect(rect.x, rect.y, rect.width, rect.height);

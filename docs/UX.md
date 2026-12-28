@@ -544,8 +544,9 @@ A labelled image shows a chip with the class swatch and name. A grid is a multi-
   returns to that image in the grid. The label of the image is drawn over the picture, read-only, in the class
   colours: the class of a classification or anomaly image as a chip in the top left corner of the picture (Normal
   included), the boxes of a type of boxes as outlines with the class name on a dark plate at their top left corner,
-  the polygons and masks of a segmentation image filled. Suggestions are never drawn, and an image kept to measure
-  shows nothing of its label. A **Show labels** check in the head (next to the X) hides and shows the drawing; it is
+  the polygons and masks of a segmentation image filled. The suggestions nobody answered yet are drawn as on the
+  thumbnails: a dashed outline in the class colour, never filled (a suggested box keeps its plate, with a dashed
+  border; a suggested mask shows the box around it), and an image kept to measure shows nothing of its label. A **Show labels** check in the head (next to the X) hides and shows the drawing; it is
   on at first and the browser remembers it. Nothing is edited in the viewer: **Open in Label** (the primary button of
   the footer, after **Close**) closes it and opens the Label screen on the task of the image with every image listed
   and that image selected, so editing stays in one place.
