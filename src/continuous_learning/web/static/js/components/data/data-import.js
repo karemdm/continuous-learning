@@ -203,15 +203,6 @@ export function startUpload(s, files, skipped = 0) {
 }
 
 /**
- * Give the text of the import of labelled images for the annotation type of the project.
- * @param {Object} s - the state of the page.
- * @returns {string} the key: images with boxes, with polygons and masks, or with classes.
- */
-export function labeledEntry(s) {
-  return BOX_TYPES.has(s.project.type) ? "ui.boximport.entry" : SHAPE_TYPES.has(s.project.type) ? "ui.shapeimport.entry" : "ui.labeled.entry";
-}
-
-/**
  * Give the hint of the empty Data page about the import of labelled images, for the annotation type of the project.
  * @param {Object} s - the state of the page.
  * @returns {string} the key: images with boxes, with polygons and masks, or sorted into one folder per class.

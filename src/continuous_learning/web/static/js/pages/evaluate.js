@@ -36,7 +36,7 @@ import { learnsKind, visibleFamilies } from "../shell/families.js";
 import { startLoading } from "../shell/loading.js";
 import { allLeftOut, curvePoints, isUnscored, keptSince, measureN, measureStatus, shortByNearCopies } from "../shell/measure.js";
 import { modelsHref, projectHref } from "../shell/routes.js";
-import { ANOMALY, BOX_TYPES, SHAPE_TYPES, isObjectType, typePath, withTypes } from "../shell/types.js";
+import { ANOMALY, BOX_TYPES, SHAPE_TYPES, isObjectType, labeledImportKey, typePath, withTypes } from "../shell/types.js";
 
 /**
  * Read what the page shows.
@@ -65,7 +65,6 @@ async function loadEvaluate(project, families) {
  * @returns {HTMLElement} the empty state, laid out as on every page.
  */
 function drawNoReference(project, labeled) {
-  const boxes = isObjectType(project.type);
   return el(
     "section",
     { class: "empty evaluate-empty", "aria-labelledby": "evaluate-empty-title" },
@@ -76,7 +75,7 @@ function drawNoReference(project, labeled) {
       "div",
       { class: "empty-actions" },
       labeled > 0 ? el("a", { class: "btn btn-primary reserve-link", href: reserveHref(), text: t("ui.reference.reserve.button") }) : null,
-      el("a", { class: labeled > 0 ? "btn btn-secondary" : "btn btn-primary", href: projectHref(project.id, "data", null, null, { import: "labeled" }), text: t(boxes ? "ui.boximport.entry" : "ui.labeled.entry") }),
+      el("a", { class: labeled > 0 ? "btn btn-secondary" : "btn btn-primary", href: projectHref(project.id, "data", null, null, { import: "labeled" }), text: t(labeledImportKey(project.type)) }),
     ),
     el("a", { class: "btn btn-link", href: t("ui.evaluate.empty.how_url"), target: "_blank", rel: "noopener", text: t("ui.evaluate.empty.how") }),
   );

@@ -1,0 +1,1 @@
+- Evaluate of a segmentation project with nothing kept to measure names its import "Import images with polygons or masks", as the dialog it opens.
