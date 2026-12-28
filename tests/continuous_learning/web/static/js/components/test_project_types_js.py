@@ -51,12 +51,12 @@ def test_settings_lets_classification_choose_several_classes_per_image_only_whil
         free[0].checked = true;
         free[0].dispatchEvent(new Event("change"));
         const locked = draw(false);
-        return [free.length, asked, locked[0].disabled, locked[0].parentElement.getAttribute("title")];
+        return [free.length, asked, locked[0].disabled, host.querySelector(".type-multi-locked")?.textContent ?? null];
         """,
     )
     count, asked, disabled, title = shown
     assert count == 1 and asked == [True]  # only the classification type has the choice
-    assert disabled is True and title  # a locked choice says why
+    assert disabled is True and title == "ui.project.multi_label.locked"  # a locked choice says why, under it
 
 
 @needs_node

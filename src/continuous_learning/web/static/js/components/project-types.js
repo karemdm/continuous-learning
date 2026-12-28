@@ -54,7 +54,7 @@ async function addOnce(button, action) {
  * change only while the type holds no work.
  * @param {Object} item - the classification type of the project, with `multi_label` and `changeable`.
  * @param {Function} onMultiLabel - called with the new choice.
- * @returns {HTMLElement} the check box with its text.
+ * @returns {HTMLElement} the check box with its text and, while it cannot change, the reason under it.
  */
 function multiLabelCheck(item, onMultiLabel) {
   const locked = item.changeable === false;
@@ -65,8 +65,8 @@ function multiLabelCheck(item, onMultiLabel) {
     disabled: locked,
     onchange: (event) => onMultiLabel(event.currentTarget.checked),
   });
-  const title = locked ? codeText("type_not_empty", { type: t(`ui.type.${item.id}.chip`) }) : null;
-  return el("label", { class: "check type-multi", title }, input, el("span", { text: t("ui.project.multi_label.label") }));
+  const check = el("label", { class: "check type-multi" }, input, el("span", { text: t("ui.project.multi_label.label") }));
+  return el("div", {}, check, locked ? el("p", { class: "muted type-multi-locked", text: t("ui.project.multi_label.locked") }) : null);
 }
 
 /**
