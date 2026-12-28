@@ -19,7 +19,7 @@ import { writeSetting } from "../../shell/store.js";
 import { isObjectType } from "../../shell/types.js";
 import { tabKey } from "../data/data-state.js";
 import { startBatchLabel } from "../batch-label.js";
-import { IDS_MAX } from "../ids-chip.js";
+import { FROM_CURATION, FROM_KEY, IDS_MAX } from "../ids-chip.js";
 import { barItem, barMenu, selectionNotes, sheetMenu } from "./curation-bar-menus.js";
 import { excludeImages, readSelection, restoreImages, sendToReview, switchRole } from "./curation-api.js";
 import { reasonLabel } from "./curation-text.js";
@@ -145,8 +145,8 @@ async function regionHolding(s, ids) {
 }
 
 /**
- * Show the images in the Images tab of Data (the list opens filtered to them). The address holds their ids, or a
- * saved entry when they are more than it can hold.
+ * Show the images in the Images tab of Data (the list opens filtered to them). The address holds their ids, marked
+ * as a Curation selection, or a saved entry when they are more than it can hold.
  * @param {Object} s - the state of the tab.
  * @param {string[]} ids - the images.
  * @returns {Promise<void>} resolves when the Images tab opens (or the selection could not be kept).
@@ -157,7 +157,7 @@ async function showInImages(s, ids) {
     return;
   }
   writeSetting(tabKey(s.project.id), "images");
-  window.location.hash = projectHref(s.project.id, "data", null, null, region ? { region: region.id } : { ids: ids.join(",") });
+  window.location.hash = projectHref(s.project.id, "data", null, null, region ? { region: region.id } : { ids: ids.join(","), [FROM_KEY]: FROM_CURATION });
 }
 
 /**
