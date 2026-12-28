@@ -106,16 +106,20 @@
   .review-source > .btn { flex: none; }
   .review-filter > .review-learn-first { order: 3; }
 }
-/* with the sidebar open the row is about 1000 px: the short name of the segment and a menu without its visible word
-   make the four parts fit; the word Order stays the accessible name of the menu */
+/* with the sidebar open the row is about 1000 px: the short name of the segment, tighter levels and no Show
+   everything make the four parts fit (with the rules of the next block) */
 @container review (max-width: 1299px) {
   .review-filter .is-review .review-name-long { display: none; }
   .review-filter .is-review .review-name-short { display: inline; }
   .review-filter .review-levels { gap: var(--space-1); }
   .review-filter .review-levels .chip-level { padding-inline: var(--space-2); }
+  .label-app .review-filter .review-everything { display: none; }  /* as on a phone: the segment on screen pressed again shows everything */
+}
+/* a row below 1800 px (1920 px with the sidebar open) drops the icons of the levels and the visible word Order (still
+   the accessible name of the menu), so the longer Portuguese names keep Check labels on the row */
+@container review (max-width: 1799px) {
   .review-filter .review-levels .chip-level .suggest-icon, .review-filter .review-levels .chip-level .icon { display: none; }  /* the word and the count say the level */
   .review-order-label, .review-filter .review-order-label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .label-app .review-filter .review-everything { display: none; }  /* as on a phone: the segment on screen pressed again shows everything */
 }
 .label-learn .btn, .label-head #label-instructions { white-space: nowrap; }
 @media (min-width: 768px) and (max-width: 1599px) {
