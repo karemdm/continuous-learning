@@ -58,7 +58,7 @@ function refused(fields, failure, error) {
 }
 
 /**
- * Move images to the end of a task that exists, piece by piece (a call takes at most `IDS_MAX` ids).
+ * Move images to the end of a task that exists, piece by piece (a call takes at most `PIECE_MAX` ids).
  * @param {Object} s - the state of the page.
  * @param {number|string} taskId - the task.
  * @param {string[]} ids - the images, in order.
