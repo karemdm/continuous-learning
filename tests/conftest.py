@@ -130,6 +130,15 @@ def projects(workspace):
     return Projects(workspace)
 
 
+@pytest.fixture
+def queue(workspace):
+    """A started scheduler of the ``workspace`` fixture, shut down after the test."""
+    scheduler = Scheduler(workspace)
+    scheduler.start()
+    yield scheduler
+    scheduler.shutdown()
+
+
 FAKE_BACKBONE = Path(__file__).parent / "continuous_learning" / "ml" / "fake_backbone.py"
 
 

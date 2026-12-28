@@ -14,8 +14,6 @@ from continuous_learning.core.errors_install import (
 )
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_projects import DamagedFile
-from continuous_learning.core.scheduler import Scheduler
-from continuous_learning.core.workspace import Workspace
 from continuous_learning.ml.catalog import install, uninstall
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.install import PipRun, run_install
@@ -123,15 +121,6 @@ def managed(tmp_path, monkeypatch):
     python = fake_venv(env_dir(tmp_path))
     write_state(env_dir(tmp_path), EnvState(("ml", "sam"), "cu126"))
     return python
-
-
-@pytest.fixture
-def queue(tmp_path):
-    with Workspace.open(tmp_path / "ws") as workspace:
-        scheduler = Scheduler(workspace)
-        scheduler.start()
-        yield scheduler
-        scheduler.shutdown()
 
 
 def cards_of(folder, annotation_type):

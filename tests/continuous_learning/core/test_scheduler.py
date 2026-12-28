@@ -97,14 +97,6 @@ def with_bytes(started, gate, context):
     return {}
 
 
-@pytest.fixture
-def queue(workspace):
-    scheduler = Scheduler(workspace)
-    scheduler.start()
-    yield scheduler
-    scheduler.shutdown()
-
-
 def queue_file(workspace):
     return json.loads((workspace.root / "queue.json").read_text(encoding="utf-8"))
 

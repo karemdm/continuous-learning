@@ -12,8 +12,6 @@ from continuous_learning.core.errors_install import (
     MlEnvCreateFailed,
     MlEnvExternal,
 )
-from continuous_learning.core.scheduler import Scheduler
-from continuous_learning.core.workspace import Workspace
 from continuous_learning.ml.catalog.install import PipRun
 from continuous_learning.ml.envs import envs, files
 from continuous_learning.ml.envs import rebuild as env_rebuild
@@ -127,15 +125,6 @@ def old_env(tmp_path, monkeypatch):
     (folder / "old-package.txt").write_text("x", encoding="utf-8")
     write_state(folder, EnvState(("ml", "sam"), "cpu"))
     return python
-
-
-@pytest.fixture
-def queue(tmp_path):
-    with Workspace.open(tmp_path / "ws") as workspace:
-        scheduler = Scheduler(workspace)
-        scheduler.start()
-        yield scheduler
-        scheduler.shutdown()
 
 
 def test_the_rebuild_makes_the_venv_again_and_installs_the_recorded_extras(tmp_path, old_env, monkeypatch):
