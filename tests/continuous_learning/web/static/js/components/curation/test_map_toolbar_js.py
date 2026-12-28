@@ -200,6 +200,7 @@ def test_the_question_mark_opens_the_list_of_keys_with_one_row_per_shortcut():
     assert found["open"] is True and len(found["keys"]) == 11 and found["keys"][-1] == "Esc"
 
 
+@needs_node
 def test_the_docs_list_the_same_map_shortcuts_as_the_question_mark_of_the_map():
     # the shortcuts of UX.md and the pt guide match the "?" of the Curation map
     rows = node_json(MODULE, "mapShortcuts", "mapShortcuts()")
