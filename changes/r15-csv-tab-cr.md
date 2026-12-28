@@ -1,0 +1,1 @@
+- Internal: a CSV text cell that starts with a tab or a carriage return is written as text, like one that starts with a formula sign.

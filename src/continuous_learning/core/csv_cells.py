@@ -1,12 +1,13 @@
 """Text cells of a CSV file that a spreadsheet shows as text, never runs as a formula.
 
-A spreadsheet reads a cell that starts with ``=``, ``+``, ``-`` or ``@`` as a formula. A class name, a tag or
-a file name can come from an imported dataset, so the exports write such a cell with a leading ``'`` (the mark
-a spreadsheet reads as "text") and the CSV import removes it again. A text that already starts with ``'``
+A spreadsheet reads a cell that starts with ``=``, ``+``, ``-`` or ``@`` as a formula (and one that starts
+with a tab or a carriage return can hide one of those). A class name, a tag or a file name can come from an
+imported dataset, so the exports write such a cell with a leading ``'`` (the mark a spreadsheet reads as
+"text") and the CSV import removes it again. A text that already starts with ``'``
 before one of those characters gets one more, so reading gives back exactly what was written.
 """
 
-FORMULA_STARTS = ("=", "+", "-", "@")
+FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r")
 TEXT_MARK = "'"
 
 
