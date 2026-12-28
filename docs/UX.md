@@ -393,7 +393,7 @@ reload. While it runs, the import entries are disabled and a visible sentence sa
 (same content as an image already there), **refused** and **ignored** (other file types, only counted), each with a tooltip that
 explains it. "Show the new images" loads the grid down to the first new image, scrolls to it and marks the new
 images with an outline and the word "New" (not marked when the project was empty). When masks were found the card
-adds **segmentation masks found** (kept with their images for segmentation, not shown in the grid) and, only when
+adds **masks found** (kept with their images, not shown in the grid; they label no image) and, only when
 some file looked like a mask but did not fit its image, **files that may be masks** (imported as images). **Refused files and reasons** opens the list
 of every refused file with its translated reason (`error.<code>`, the same texts as the API). A cancelled import says
 "cancelled after N images", an `interrupted` one (the app restarted) says so and that nothing ran again, and both say
