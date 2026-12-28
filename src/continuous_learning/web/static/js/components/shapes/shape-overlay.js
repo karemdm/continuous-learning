@@ -2,8 +2,8 @@
  * How the objects of an image are drawn read-only on the canvas of the image viewer of Data (`label-overlay.js`):
  * every object in its class colour, a box with its outline, a polygon with the fill
  * of the Label screen (`--fill-region`), its outline and its holes cut out, a mask from the pixels of its stored PNG.
- * A suggestion of a model is only a dashed outline, never filled, as on the thumbnails of the grid. Nothing here
- * changes a label.
+ * A suggestion of a model has a dashed line, never a solid one, as on the thumbnails of the grid: a suggested
+ * polygon keeps its fill, a suggested box has none. Nothing here changes a label.
  * @module components/shapes/shape-overlay
  */
 
@@ -48,8 +48,7 @@ function tracePolygon(context, shape, size) {
 }
 
 /**
- * Draw one polygon: the fill with its holes cut out (even-odd) and the outline; a suggestion has only a dashed
- * outline.
+ * Draw one polygon: the fill with its holes cut out (even-odd) and the outline, dashed for a suggestion.
  * @param {CanvasRenderingContext2D} context - the canvas context.
  * @param {Object} shape - the polygon.
  * @param {string} color - the class colour.
@@ -59,12 +58,10 @@ function tracePolygon(context, shape, size) {
 export function drawPolygon(context, shape, color, size, suggested = false) {
   context.beginPath();
   tracePolygon(context, shape, size);
-  if (!suggested) {
-    context.globalAlpha = FILL;
-    context.fillStyle = color;
-    context.fill("evenodd");
-    context.globalAlpha = 1;
-  }
+  context.globalAlpha = FILL;
+  context.fillStyle = color;
+  context.fill("evenodd");
+  context.globalAlpha = 1;
   context.setLineDash(suggested ? SUGGESTION_DASH : []);
   context.lineWidth = OUTLINE;
   context.strokeStyle = color;

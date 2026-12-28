@@ -66,7 +66,7 @@ def test_a_label_box_is_solid_and_a_suggested_box_is_dashed_halo_included():
 
 
 @needs_node
-def test_a_suggested_polygon_is_a_dashed_outline_with_no_fill():
+def test_a_suggested_polygon_keeps_its_fill_and_has_a_dashed_outline():
     code = (
         SETUP
         + """
@@ -77,7 +77,7 @@ def test_a_suggested_polygon_is_a_dashed_outline_with_no_fill():
     )
     calls, dash = dom_run(MODULE, code)
     names = [call[0] for call in calls]
-    assert "fill" not in names and ["setLineDash", dash] in calls and names[-1] == "stroke"
+    assert ["fill", "evenodd"] in calls and ["setLineDash", dash] in calls and names[-1] == "stroke"
 
 
 @needs_node

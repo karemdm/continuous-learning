@@ -7,10 +7,12 @@ MODULE = ("components", "grid", "grid-outlines.js")
 SETUP = """
 const asked = [];
 const OUTLINES = {
-  i1: [{ class_id: "c1", bbox: [0.1, 0.2, 0.5, 0.25] }, { class_id: "c1", kind: "mask", bbox: [0, 0, 1, 1] },
-    { class_id: "c9", points: [[0, 0], [1, 0], [1, 1]] }],
+  i1: [{ class_id: "c1", kind: "box", bbox: [0.1, 0.2, 0.5, 0.25] }, { class_id: "c1", kind: "mask", bbox: [0, 0, 1, 1] },
+    { class_id: "c9", points: [[0, 0], [1, 0], [1, 1]] },
+    { class_id: "c1", kind: "mask", bbox: [0, 0, 0.5, 1], rings: [[[0, 0], [0.5, 0], [0.5, 1]]] }],
   i2: [],
-  i4: [{ class_id: "c1", kind: "box", bbox: [0, 0, 0.5, 0.5], suggested: true }],
+  i4: [{ class_id: "c1", kind: "box", bbox: [0, 0, 0.5, 0.5], suggested: true },
+    { class_id: "c1", kind: "region", bbox: [0, 0, 0.5, 1], rings: [[[0, 0], [0.5, 0], [0.5, 1]]], suggested: true }],
 };
 globalThis.fetch = async (url) => {
   asked.push(decodeURIComponent(url));
@@ -55,7 +57,8 @@ def test_outlines_are_read_in_batches_and_drawn_in_the_frame_of_the_picture():
           asked, frame: [layer.getAttribute("viewBox"), layer.getAttribute("preserveAspectRatio")],
           shapes, rect: layer.children[0].getAttribute("x") + "," + layer.children[0].getAttribute("width"),
           empty: two.querySelector(".thumb-outlines"),
-          guess: four.querySelector(".thumb-outlines rect").getAttribute("class"),
+          path: layer.querySelector("path").getAttribute("d"),
+          guess: four.querySelector(".thumb-outlines").children.map((n) => [n.localName, n.getAttribute("class")]),
         };
         """,
     )
@@ -63,12 +66,19 @@ def test_outlines_are_read_in_batches_and_drawn_in_the_frame_of_the_picture():
     assert shown["frame"] == ["0 0 200 100", "xMidYMid meet"]
     assert shown["shapes"] == [
         ["rect", "outline", "#ff0000"],
-        ["rect", "outline is-mask", "#ff0000"],
+        ["rect", "outline is-frame", "#ff0000"],  # a mask whose pixels are not known: its box, not tinted
         ["polygon", "outline", "currentColor"],
+        ["path", "outline", "#ff0000"],  # a mask of a person: its traced pixels, no box
     ]
     assert shown["rect"] == "20,100"
+    assert shown["path"] == "M0,0L100,0L100,100Z"
     assert shown["empty"] is None
-    assert shown["guess"] == "outline is-suggested"
+    # a guess is never tinted as a box; a suggested region fills its pixels in a dashed frame
+    assert shown["guess"] == [
+        ["rect", "outline is-suggested is-frame"],
+        ["path", "outline is-suggested is-fill"],
+        ["rect", "outline is-suggested is-frame"],
+    ]
 
 
 @needs_node
