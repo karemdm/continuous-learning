@@ -295,7 +295,7 @@ def run_results(
         ExportFolderNotEmpty: if the folder got files after it was checked.
         DiskFull: if the disk has no space left.
         ExportFolderNotWritable: if this program may not write in the folder.
-        WriteFailed: if a file cannot be written.
+        ExportWriteFailed: if a file cannot be written.
     """
     with images.projects.busy(plan.project.id, BUSY_REASON):
         rows = answers_of(labels, plan, context)

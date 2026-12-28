@@ -36,7 +36,7 @@ def write_mask_parts(plan: ExportPlan, copied: Sequence[ExportItem], written: Wr
         DamagedFile: if the file of a mask cannot be read.
         DiskFull: if the disk has no space left.
         ExportFolderNotWritable: if this program may not write there (permissions).
-        WriteFailed: if a file cannot be written.
+        ExportWriteFailed: if a file cannot be written.
     """
     for part in PARTS:
         inside = [item for item in copied if part_of(item) == part]

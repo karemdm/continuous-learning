@@ -2,7 +2,6 @@
 
 import argparse
 import sys
-from pathlib import Path
 
 from continuous_learning.cli_api.jobs import job_text, wait_for_job
 from continuous_learning.cli_api.results_cmd import export_results, results_text
@@ -12,6 +11,7 @@ from continuous_learning.cli_api.runner import (
     positive_number,
     project_options,
     run_command,
+    typed_path,
 )
 from continuous_learning.cli_api.transport import Transport
 from continuous_learning.data.export.held_back import LEFT_OUT_KEY
@@ -45,7 +45,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         help="export a project to a new folder",
         description="Export a project. The folder must be new or empty; nothing is overwritten or deleted.",
     )
-    export.add_argument("folder", type=Path, help="the new or empty folder to write to")
+    export.add_argument("folder", type=typed_path, help="the new or empty folder to write to")
     export.add_argument("--scope", choices=("all", "labeled"), help="images to write (default: all)")
     export.add_argument(
         "--layout", choices=("folders", "csv"), help="class folders or a CSV (default: folders)"
@@ -93,7 +93,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     export.add_argument("--tag", default=None, help="only the images with this tag (needs --results)")
     export.add_argument(
         "--run-on",
-        type=Path,
+        type=typed_path,
         default=None,
         metavar="IMAGES",
         help="--results: import this folder into a new task, answer its images and export their answers",

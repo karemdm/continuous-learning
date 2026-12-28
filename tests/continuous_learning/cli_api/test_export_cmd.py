@@ -116,3 +116,20 @@ def test_a_format_the_command_does_not_know_is_a_usage_error(capsys, tmp_path):
         build_parser().parse_args(["export", "--project", "p1", "--format", "zzz", str(tmp_path)])
     assert exit_info.value.code == 2
     assert "invalid choice: 'zzz'" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["export", "--project", "p1", ""],
+        ["export", "--project", "p1", "  "],
+        ["archive", "export", "--project", "p1", ""],
+        ["archive", "import", ""],
+        ["import", "images", "--project", "p1", ""],
+    ],
+)
+def test_an_empty_path_is_a_usage_error_not_the_current_folder(capsys, args):
+    with pytest.raises(SystemExit) as exit_info:
+        build_parser().parse_args(args)
+    assert exit_info.value.code == 2
+    assert "an empty one is not the current folder" in capsys.readouterr().err

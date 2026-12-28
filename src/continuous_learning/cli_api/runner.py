@@ -253,6 +253,23 @@ def add_device_option(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--device", default=None, help=DEVICE_HELP)
 
 
+def typed_path(text: str) -> Path:
+    """Read a path argument, refusing an empty one (``Path("")`` would be the current folder).
+
+    Args:
+        text: the argument as typed.
+
+    Returns:
+        The path.
+
+    Raises:
+        argparse.ArgumentTypeError: if it is empty or only spaces.
+    """
+    if not text.strip():
+        raise argparse.ArgumentTypeError("give a path; an empty one is not the current folder")
+    return Path(text)
+
+
 def add_no_wait_option(parser: argparse.ArgumentParser, when: str = "") -> None:
     """Add ``--no-wait``, for a command that queues a job: print it and leave, do not follow it.
 

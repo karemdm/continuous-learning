@@ -11,7 +11,9 @@ from continuous_learning.core.errors_data import (
     ExportFolderInsideWorkspace,
     ExportFolderNotEmpty,
     ExportFolderNotWritable,
+    ExportNameEnd,
     ExportParentNotFound,
+    ExportPathTooLong,
     FolderNotAbsolute,
     FolderNotFound,
 )
@@ -74,6 +76,22 @@ def test_another_failure_while_probing_is_left_to_the_job(tmp_path, workspace, m
 
     monkeypatch.setattr(tempfile, "TemporaryFile", fail)
     assert check_export_folder(str(tmp_path / "empty"), workspace.root).is_dir()
+
+
+@pytest.mark.parametrize("name", ["trail.", "trail ", "a./out"])
+def test_a_folder_name_ending_with_a_dot_or_a_space_is_refused(tmp_path, workspace, name):
+    with pytest.raises(ExportNameEnd) as caught:
+        check_export_folder(str(tmp_path) + "/" + name, workspace.root)
+    assert caught.value.params["name"] == name.split("/")[0]
+    assert (
+        check_export_folder(str(tmp_path / "x" / ".." / "out"), workspace.root)
+        == (tmp_path / "out").resolve()
+    )
+
+
+def test_a_path_longer_than_the_system_takes_is_refused_before_the_job(tmp_path, workspace):
+    with pytest.raises(ExportPathTooLong):
+        check_export_folder(str(tmp_path / ("L" * 300)), workspace.root)
 
 
 def test_a_picture_with_an_exif_turn_is_exported_upright_and_a_mask_as_is(tmp_path):

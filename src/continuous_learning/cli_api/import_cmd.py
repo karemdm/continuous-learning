@@ -2,7 +2,6 @@
 
 import argparse
 import sys
-from pathlib import Path
 from typing import Any
 
 from continuous_learning.cli_api.jobs import imported_nothing, job_text, wait_for_job
@@ -13,6 +12,7 @@ from continuous_learning.cli_api.runner import (
     positive_number,
     project_options,
     run_command,
+    typed_path,
 )
 from continuous_learning.cli_api.transport import Transport
 from continuous_learning.core.errors_data import FolderHasNoImage
@@ -70,7 +70,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             help=text,
             description=f"Import {text}. Nothing is deleted and a label that differs is kept.",
         )
-        sub.add_argument("path", type=Path, help=paths[kind])
+        sub.add_argument("path", type=typed_path, help=paths[kind])
         sub.add_argument(
             "--task-name", default=None, metavar="NAME", help="name of the new task (default: Task <n>)"
         )
@@ -105,7 +105,11 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             )
         if kind in ("boxes", "shapes"):
             sub.add_argument(
-                "--images-folder", type=Path, default=None, metavar="FOLDER", help="the folder of the images"
+                "--images-folder",
+                type=typed_path,
+                default=None,
+                metavar="FOLDER",
+                help="the folder of the images",
             )
         if kind != "images":
             sub.add_argument(

@@ -14,10 +14,13 @@ from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_data import (
     ExportFolderNotEmpty,
     ExportFolderNotWritable,
+    ExportNameEnd,
     ExportParentNotFound,
+    ExportPathTooLong,
+    ExportWriteFailed,
     FolderNotFound,
 )
-from continuous_learning.core.errors_projects import DamagedFile, DiskFull, WriteFailed
+from continuous_learning.core.errors_projects import DamagedFile, DiskFull
 from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.core.system_folders import absolute_path, ensure_outside_workspace
@@ -45,6 +48,10 @@ from continuous_learning.projects.image_records import CHUNK
 COPY_THREADS = 8
 # Images copied between two checks of the cancel and the progress
 COPY_ROUND = 64
+# The Windows errors of a path longer than it takes: "name too long" and "path not found" (the folder above
+# exists, only the length is wrong)
+PATH_TOO_LONG = 206
+PATH_NOT_FOUND = 3
 
 
 @dataclass
@@ -76,13 +83,19 @@ def check_export_folder(path: str, workspace_root: Path) -> Path:
 
     Raises:
         FolderNotAbsolute: if it is not a full path.
+        ExportNameEnd: if a folder of the path ends with a dot or a space (Windows would write elsewhere).
         ExportFolderInsideWorkspace: if it is the workspace or inside it.
         FolderNotFound: if it is a file.
         ExportParentNotFound: if it does not exist and the folder above it does not either.
         ExportFolderNotEmpty: if it exists and has anything in it.
         ExportFolderNotWritable: if this program is not allowed to create it (or to write in it).
+        ExportPathTooLong: if the path is longer than the system takes.
     """
-    folder = absolute_path(path).resolve()
+    typed = absolute_path(path)
+    for part in typed.parts[1:]:
+        if part not in (".", "..") and part.endswith((".", " ")):
+            raise ExportNameEnd(part)
+    folder = typed.resolve()
     ensure_outside_workspace(folder, workspace_root, path)
     if folder.exists():
         if not folder.is_dir():
@@ -104,6 +117,7 @@ def _probe_writable(folder: Path, typed: str) -> None:
 
     Raises:
         ExportFolderNotWritable: if the system answers with a permission error.
+        ExportPathTooLong: if the path is longer than the system takes.
     """
     try:
         if folder.exists():
@@ -114,11 +128,29 @@ def _probe_writable(folder: Path, typed: str) -> None:
             folder.rmdir()
     except PermissionError as error:
         raise ExportFolderNotWritable(typed) from error
-    except OSError:
+    except OSError as error:
+        if too_long(error):
+            raise ExportPathTooLong(typed) from error
         return  # another cause (no space, a lock): the job reports it with its own code
 
 
-def write_error(target: Path, error: OSError) -> DiskFull | ExportFolderNotWritable | WriteFailed:
+def too_long(error: OSError) -> bool:
+    """Tell whether a failed write was refused because its path is longer than the system takes.
+
+    Args:
+        error: what the system raised.
+
+    Returns:
+        True for ``ENAMETOOLONG`` and for the Windows "name too long" and "path not found" (raised for a path
+        past the limit whose folders exist).
+    """
+    return error.errno == errno.ENAMETOOLONG or getattr(error, "winerror", None) in (
+        PATH_TOO_LONG,
+        PATH_NOT_FOUND,
+    )
+
+
+def write_error(target: Path, error: OSError) -> AppError:
     """Choose the error for a failed write.
 
     Args:
@@ -126,14 +158,17 @@ def write_error(target: Path, error: OSError) -> DiskFull | ExportFolderNotWrita
         error: what the system raised.
 
     Returns:
-        ``DiskFull`` for a full disk, ``ExportFolderNotWritable`` for a permission error (access denied), and
-        ``WriteFailed`` for anything else, including a file another program has open (sharing violation).
+        ``DiskFull`` for a full disk, ``ExportFolderNotWritable`` for a permission error (access denied),
+        ``ExportPathTooLong`` for a path longer than the system takes, and ``ExportWriteFailed`` for anything
+        else, including a file another program has open (sharing violation).
     """
     if error.errno == errno.ENOSPC:
         return DiskFull(target)
     if isinstance(error, PermissionError) and getattr(error, "winerror", None) != SHARING_VIOLATION:
         return ExportFolderNotWritable(str(target))
-    return WriteFailed(target)
+    if too_long(error):
+        return ExportPathTooLong(str(target))
+    return ExportWriteFailed(str(target))
 
 
 def _make_folder(written: Written, folder: Path) -> None:
@@ -170,7 +205,7 @@ def _copy_file(created: list[Path], source: Path, target: Path, upright: bool = 
         DamagedFile: if the source is missing from the store, or is a picture that cannot be opened or turned.
         DiskFull: if the disk has no space left.
         ExportFolderNotWritable: if this program may not write there (permissions).
-        WriteFailed: if the target cannot be written.
+        ExportWriteFailed: if the target cannot be written.
     """
     turned = upright_bytes(source) if upright else None
     try:
@@ -347,7 +382,7 @@ def copy_all(
     Raises:
         DiskFull: if the disk has no space left.
         ExportFolderNotWritable: if this program may not write there (permissions).
-        WriteFailed: if a file or a folder cannot be written.
+        ExportWriteFailed: if a file or a folder cannot be written.
     """
     copied: list[ExportItem] = []
     failed: list[JsonObject] = []
@@ -387,7 +422,7 @@ def write_text(written: Written, target: Path, content: str) -> None:
     Raises:
         DiskFull: if the disk has no space left.
         ExportFolderNotWritable: if this program may not write there (permissions).
-        WriteFailed: if the target cannot be written.
+        ExportWriteFailed: if the target cannot be written.
     """
     try:
         _make_folder(written, target.parent)
@@ -409,7 +444,7 @@ def write_bytes(written: Written, target: Path, content: bytes) -> None:
     Raises:
         DiskFull: if the disk has no space left.
         ExportFolderNotWritable: if this program may not write there (permissions).
-        WriteFailed: if the target cannot be written.
+        ExportWriteFailed: if the target cannot be written.
     """
     try:
         _make_folder(written, target.parent)
@@ -431,7 +466,7 @@ def write_boxes(plan: ExportPlan, copied: Sequence[ExportItem], written: Written
     Raises:
         DiskFull: if the disk has no space left.
         ExportFolderNotWritable: if this program may not write there (permissions).
-        WriteFailed: if a file cannot be written.
+        ExportWriteFailed: if a file cannot be written.
     """
     classes = plan.project.classes_of(plan.options.annotation_type)
     root = written.root
@@ -494,7 +529,7 @@ def write_box_labels(plan: ExportPlan, copied: Sequence[ExportItem], written: Wr
     Raises:
         DiskFull: if the disk has no space left.
         ExportFolderNotWritable: if this program may not write there (permissions).
-        WriteFailed: if a file cannot be written.
+        ExportWriteFailed: if a file cannot be written.
     """
     classes = plan.project.classes_of(plan.options.annotation_type)
     pictures = box_images(copied)
@@ -524,7 +559,7 @@ def write_shapes(plan: ExportPlan, copied: Sequence[ExportItem], written: Writte
         DamagedFile: if the file of a mask cannot be read.
         DiskFull: if the disk has no space left.
         ExportFolderNotWritable: if this program may not write there (permissions).
-        WriteFailed: if a file cannot be written.
+        ExportWriteFailed: if a file cannot be written.
     """
     classes = plan.project.classes_of(plan.options.annotation_type)
     pictures = shape_images(copied)
@@ -597,7 +632,7 @@ def write_mask_pngs(
         DamagedFile: if the file of a mask cannot be read.
         DiskFull: if the disk has no space left.
         ExportFolderNotWritable: if this program may not write there (permissions).
-        WriteFailed: if a file cannot be written.
+        ExportWriteFailed: if a file cannot be written.
     """
     classes = plan.project.classes_of(plan.options.annotation_type)
     namer = Namer()
