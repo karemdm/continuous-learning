@@ -126,12 +126,13 @@ export function onFilterChange(s, next) {
  */
 export function onEverything(s) {
   const searching = s.nameText !== "";
-  const narrowed = searching || s.tags.names.length > 0 || s.ids.length > 0 || marksChosen(s.marks);
+  const narrowed = searching || s.tags.names.length > 0 || s.ids.length > 0 || s.region !== "" || marksChosen(s.marks);
   s.filter = ALL;
   s.tags = NO_TAGS;
   s.tagFilter?.set(NO_TAGS);
   clearMarks(s, false);
   s.ids = [];
+  s.region = "";
   s.idsText = "";
   s.idsChip.set(s.ids);
   s.textSearch.reset();

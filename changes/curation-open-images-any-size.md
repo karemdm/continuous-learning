@@ -1,0 +1,1 @@
+- Curation: Open in Images works for a selection of any size (a long selection opens as a saved region).

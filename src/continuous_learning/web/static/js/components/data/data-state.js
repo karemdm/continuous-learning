@@ -8,7 +8,7 @@
 import { ALL, classIdsFromRoute, keepClassesInRoute, keepSegmentInRoute, segmentFromRoute, takeRequestedFilter } from "../../shell/image-filter.js";
 import { readQuery, withQueryKey } from "../../shell/routes.js";
 import { readSetting } from "../../shell/store.js";
-import { idsFromRoute, idsQuery, textFromRoute } from "../ids-chip.js";
+import { idsFromRoute, idsQuery, regionFromRoute, textFromRoute } from "../ids-chip.js";
 import { SEARCH_MAX, searchQuery } from "../image-search.js";
 import { NO_MARKS, markQuery } from "../image-flags.js";
 import { NO_TAGS, tagQuery } from "../tag-filter.js";
@@ -225,6 +225,7 @@ export function createState({ root, project, signal }) {
     currentModel: null,  // the number of the model the suggestions come from, null while there is none
     scope,  // `?task=2&job=3`: the images of a task or job, kept by a link or a reload
     ids: idsFromRoute(window.location.hash),  // `?ids=i001,i002`: the images of a link (the version card of an anomaly model)
+    region: regionFromRoute(window.location.hash),  // `?region=r3`: a selection of Curation too long for the address; `ids` holds its images once read
     idsText: textFromRoute(window.location.hash),  // `&text=red flower`: the search by text that gave the ids, best first ("" for a link)
     order: orderFromRoute(window.location.hash),  // `?sort=name&dir=desc`: the order of the grid, kept by Back and a reload
     tags: NO_TAGS,  // the tags the list is filtered by (`{names, mode}`)
@@ -292,5 +293,5 @@ export function referenceQuery(s) {
  * @returns {Object<string, string|string[]>} the parameters.
  */
 export function gridScope(s, part) {
-  return { type: s.project.type, ...scopeQuery(part), ...referenceQuery(s), ...searchQuery(s.nameText), ...idsQuery(s.ids), ...tagQuery(s.tags), ...markQuery(s.marks), ...orderQuery(s.order) };
+  return { type: s.project.type, ...scopeQuery(part), ...referenceQuery(s), ...searchQuery(s.nameText), ...idsQuery(s.ids, s.region), ...tagQuery(s.tags), ...markQuery(s.marks), ...orderQuery(s.order) };
 }

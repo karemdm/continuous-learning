@@ -19,10 +19,11 @@ import { writeSetting } from "../../shell/store.js";
 import { isObjectType } from "../../shell/types.js";
 import { tabKey } from "../data/data-state.js";
 import { startBatchLabel } from "../batch-label.js";
+import { IDS_MAX } from "../ids-chip.js";
 import { barItem, barMenu, selectionNotes, sheetMenu } from "./curation-bar-menus.js";
 import { excludeImages, readSelection, restoreImages, sendToReview, switchRole } from "./curation-api.js";
 import { reasonLabel } from "./curation-text.js";
-import { askTag } from "./regions-actions.js";
+import { askTag, saveSelection } from "./regions-actions.js";
 
 const REASONS = ["duplicate", "blurry", "unusable", "off_topic", "other"];
 const NO_NOTES = { teach: null, measure: null, review: null };  // before the bar knows what the images hold
@@ -126,13 +127,35 @@ async function applyRole(s, ids, role, changes, failure, done) {
 }
 
 /**
- * Show the images in the Images tab of Data (the list opens filtered to them).
+ * Give the saved region that holds exactly these images: the region chosen on the map when they are all of it (and
+ * no task narrows the scope), else a new region saved from them as Save as region does.
  * @param {Object} s - the state of the tab.
  * @param {string[]} ids - the images.
+ * @returns {Promise<{id: string}|null>} the region, or null when it could not be saved (the message is shown).
  */
-function showInImages(s, ids) {
+async function regionHolding(s, ids) {
+  const chosen = s.map.m.chosenRegions.size === 1 ? s.regions.find((region) => s.map.m.chosenRegions.has(region.id)) : undefined;
+  const held = new Set(chosen?.ids ?? []);
+  if (chosen && s.task === null && chosen.count === ids.length && ids.every((id) => held.has(id))) {
+    return chosen;
+  }
+  return saveSelection(s, () => undefined, ids);
+}
+
+/**
+ * Show the images in the Images tab of Data (the list opens filtered to them). The address holds their ids, or a
+ * saved region when they are more than it can hold.
+ * @param {Object} s - the state of the tab.
+ * @param {string[]} ids - the images.
+ * @returns {Promise<void>} resolves when the Images tab opens (or the region could not be saved).
+ */
+async function showInImages(s, ids) {
+  const region = ids.length > IDS_MAX ? await regionHolding(s, ids) : null;
+  if (ids.length > IDS_MAX && region === null) {
+    return;
+  }
   writeSetting(tabKey(s.project.id), "images");
-  window.location.hash = projectHref(s.project.id, "data", null, null, { ids: ids.join(",") });
+  window.location.hash = projectHref(s.project.id, "data", null, null, region ? { region: region.id } : { ids: ids.join(",") });
 }
 
 /**

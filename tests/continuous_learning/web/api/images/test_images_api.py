@@ -443,6 +443,21 @@ def test_more_than_five_hundred_ids_are_a_422(client, pid, folder):
     assert client.get(url, params={"ids": ",".join(many[:500])}).status_code == 200
 
 
+def test_list_filters_by_the_images_of_a_saved_region(client, pid, folder):
+    import_done(client, pid, folder)
+    url = f"/api/projects/{pid}/images"
+    everything = [item["id"] for item in client.get(url).json()["items"]]
+    held = [everything[3], everything[1], "0" * 16]
+    region = client.post(f"/api/projects/{pid}/curation/regions", json={"ids": held}).json()
+    body = client.get(url, params={"region": region["id"]}).json()
+    # the region keeps the import order
+    assert [item["id"] for item in body["items"]] == [everything[1], everything[3]]
+    assert client.get(url, params={"region": region["id"], "q": "nothing"}).json()["total"] == 0
+    both = client.get(url, params={"region": region["id"], "ids": everything[0]})
+    assert both.status_code == 422 and both.json()["params"] == {"fields": "ids,region"}
+    assert client.get(url, params={"region": "r99"}).json()["code"] == "region_not_found"
+
+
 def test_view_is_the_original_for_a_browser_picture(client, pid, folder):
     import_done(client, pid, folder)
     image_id = first_id(client, pid)
