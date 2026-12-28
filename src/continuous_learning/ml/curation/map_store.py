@@ -136,6 +136,20 @@ def map_path(project_dir: Path, extractor_fp: str, kind: str = MAP) -> Path:
     return project_dir / CURATION_FOLDER / f"{kind}-{extractor_fp}.npz"
 
 
+def is_map_file(relative: Sequence[str]) -> bool:
+    """Tell whether a file of a project is a stored map or instant layout (a cache: the app makes it again).
+
+    Args:
+        relative: the parts of its path inside the project folder.
+
+    Returns:
+        True for ``curation/map-<fp>.npz`` and ``curation/pca-<fp>.npz``.
+    """
+    if len(relative) != 2 or relative[0] != CURATION_FOLDER or not relative[1].endswith(".npz"):
+        return False
+    return relative[1].startswith((f"{MAP}-", f"{INSTANT}-"))
+
+
 def write_map(project_dir: Path, extractor_fp: str, stored: StoredMap, kind: str = MAP) -> None:
     """Write a map (atomically).
 

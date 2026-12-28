@@ -4,7 +4,7 @@ from functools import partial
 
 import pytest
 
-from continuous_learning.archive import importer
+from continuous_learning.archive import contents, importer
 from continuous_learning.archive.importer import (
     NAME_TRIES,
     ArchiveImport,
@@ -94,6 +94,21 @@ def test_round_trip_keeps_several_classes_per_image_and_none_of_these(auto_kit, 
     assert [item.class_id for item in kit.labels.get(report.project, both).image_classes] == [sky, tree]
     back = kit.labels.get(report.project, none)
     assert (back.image_classes, back.complete) == ((), True)
+
+
+def test_the_stored_map_stays_out_and_an_older_archive_with_it_still_imports(kit, tmp_path, monkeypatch):
+    stored = kit.project_dir / "curation" / "map-fp.npz"
+    stored.parent.mkdir(exist_ok=True)
+    stored.write_bytes(b"map")
+    write_archive(kit.projects, kit.pid, tmp_path / "a.zip")
+    with zipfile.ZipFile(tmp_path / "a.zip") as archive:
+        assert "project/curation/map-fp.npz" not in archive.namelist()
+    report = import_archive(kit.projects, tmp_path / "a.zip", no_progress, never)
+    assert not (kit.projects.path_of(report.project) / "curation" / "map-fp.npz").exists()
+    monkeypatch.setattr(contents, "is_map_file", lambda relative: False)  # as archives were written before
+    write_archive(kit.projects, kit.pid, tmp_path / "old.zip")
+    report = import_archive(kit.projects, tmp_path / "old.zip", no_progress, never)
+    assert (kit.projects.path_of(report.project) / "curation" / "map-fp.npz").read_bytes() == b"map"
 
 
 def test_the_imported_project_file_is_read_even_with_the_stamp_create_left(kit, tmp_path, monkeypatch):

@@ -9,8 +9,9 @@ snapshots (``snapshots/``) go too.
 
 Out stay, counted by reason in the manifest:
 
-- ``cache``: folders named ``cache``, ``tmp`` or ``checkpoint`` and the label indexes (``labels.index.json``,
-  ``labels.<type>.index.json``), which the app rebuilds;
+- ``cache``: folders named ``cache``, ``tmp`` or ``checkpoint``, the label indexes (``labels.index.json``,
+  ``labels.<type>.index.json``) and the stored layouts of the similarity map (``curation/map-<fp>.npz``,
+  ``curation/pca-<fp>.npz``), which the app rebuilds;
 - ``embeddings``: the vectors a worker left next to a version (``vectors.npy``, ...): embedding caches are
   never exported;
 - ``log``: text logs (``*.log``, ``*.txt``), which may quote paths of this computer;
@@ -29,6 +30,7 @@ from pathlib import Path
 from continuous_learning.labeling.classes.constants import LABELS_FOLDER
 from continuous_learning.labeling.classes.label_index import LABEL_SUFFIX
 from continuous_learning.labeling.shapes.mask_files import MASKS_FOLDER
+from continuous_learning.ml.curation.map_store import is_map_file
 from continuous_learning.ml.versions.models import CARD_FILE, FOLDER_PATTERN, MODELS_FOLDER
 from continuous_learning.projects.data_changes import is_index
 
@@ -283,7 +285,7 @@ def sort_files(project_dir: Path, paths: Iterable[Path], plan: Plan) -> None:
     weights: dict[str, frozenset[str]] = {}
     for path in paths:
         relative = path.relative_to(project_dir).parts
-        reason = file_reason(path)
+        reason = CACHE if is_map_file(relative) else file_reason(path)
         version = version_of(relative)
         role = DATA
         if reason is None and version is not None:

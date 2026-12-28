@@ -5,8 +5,10 @@ import pytest
 
 from continuous_learning.data.groups import save_groups
 from continuous_learning.ml.curation.map_store import (
+    INSTANT,
     StoredMap,
     embedded_points,
+    is_map_file,
     map_key,
     map_path,
     read_map,
@@ -18,6 +20,14 @@ from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 def test_the_key_depends_on_the_extractor_and_the_set_but_not_the_order():
     assert map_key("fp", ["a", "b"]) == map_key("fp", ["b", "a"])
     assert map_key("fp", ["a", "b"]) != map_key("fp", ["a"]) != map_key("other", ["a"])
+
+
+def test_the_map_and_instant_layout_files_are_told_apart_from_the_other_curation_files(tmp_path):
+    for kind in ("map", INSTANT):
+        assert is_map_file(map_path(tmp_path, "fp", kind).relative_to(tmp_path).parts)
+    assert not is_map_file(("curation", "regions.json"))
+    assert not is_map_file(("models", "map-fp.npz"))
+    assert not is_map_file(("curation", "other-fp.npz"))
 
 
 def test_a_map_is_written_and_read_back_and_a_damaged_one_reads_none(tmp_path):
