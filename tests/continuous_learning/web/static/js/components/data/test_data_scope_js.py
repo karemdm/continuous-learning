@@ -214,3 +214,23 @@ def test_a_deleted_task_leaves_the_scope_when_the_tasks_are_read_again():
     assert shown["scope"] == {"task": None, "job": None}
     assert shown["tasks"] == 1 and shown["known"] is True
     assert shown["tab"] == "images"
+
+
+@needs_node
+def test_the_jobs_of_a_task_are_read_once_while_the_page_opens_and_anew_after():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const first = await mod.readJobsOnce(s, 2);  // the scope bar asks first
+        const taken = await mod.readJobsOnce(s, 2);  // the Tasks panel takes the same answer
+        const opening = urls.length;
+        mod.onTasks(s, [{ id: 2, name: "T", labeled: 0 }]);
+        await mod.readJobsOnce(s, 2);
+        await mod.readJobsOnce(s, 2);
+        return { same: first === taken, opening, after: urls.length - opening, url: urls[0] };
+        """,
+    )
+    assert shown["same"] is True and shown["opening"] == 1
+    assert shown["after"] == 2  # once the tasks are known, each read is new
+    assert shown["url"].endswith("/api/projects/p1/tasks/2/jobs?type=classification")

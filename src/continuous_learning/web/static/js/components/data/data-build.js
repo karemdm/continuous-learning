@@ -30,7 +30,7 @@ import { createDataSearch } from "./data-search.js";
 import { cancelExportJob, dismissExport, openExport } from "./data-menus.js";
 import { onGridChange, paint } from "./data-paint.js";
 import { applyReview, onEverything, onFilterChange, onLearned, onModelState, openInLabel, openLearn, refreshData, reserveShare } from "./data-review.js";
-import { onReferenceToggle, onSearch, onTasks, readRegionIds, setIds, showScope } from "./data-scope.js";
+import { onReferenceToggle, onSearch, onTasks, readJobsOnce, readRegionIds, setIds, showScope } from "./data-scope.js";
 import { markQuery } from "../image-flags.js";
 import { markDecorate } from "./data-flags.js";
 import { openAt } from "./data-selection.js";
@@ -78,6 +78,7 @@ export function buildTop(s) {
     type: project.type,
     onChange: (next) => showScope(s, next, false, false),
     onJobs: () => paint(s),  // the chip of the job writes its range as the select does
+    readJobs: (task) => readJobsOnce(s, task),
   });
   q("#data-scope").append(s.scopeBar.element);
   s.imageSearch = createImageSearch({ onChange: (text) => onSearch(s, text) });
@@ -109,6 +110,7 @@ export function buildTop(s) {
     onExport: (task) => openExport(s, undefined, [], task),
     onChanged: () => refreshData(s),
     onTasks: (next) => onTasks(s, next),
+    readJobs: (task) => readJobsOnce(s, task),
   });
   q("#data-tasks").append(s.taskPanel.element);
   s.curation = createCuration({ project, classes: s.classes, getTasks: () => s.tasks, getTotal: () => s.projectImages, onChanged: () => refreshData(s), signal });

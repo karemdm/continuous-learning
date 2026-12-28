@@ -17,6 +17,7 @@ import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { hasLabelWork, labelableImages, progressFraction, progressSentence } from "../shell/progress.js";
 import { createMenu } from "./menu.js";
+import { readTaskJobs } from "./scope-bar.js";
 import { deleteJobDialog, deleteTaskDialog, renameTaskDialog } from "./task-dialogs.js";
 import { sectionHref } from "../shell/current-project.js";
 
@@ -110,7 +111,7 @@ function createState(options) {
  */
 async function loadJobs(s, id) {
   try {
-    s.jobs.set(id, await api(`/api/projects/${s.project.id}/tasks/${id}/jobs?type=${encodeURIComponent(s.project.type)}`, { quiet: true }));
+    s.jobs.set(id, await s.readJobs(id));
   } catch (error) {
     report(error);
   }
@@ -493,10 +494,13 @@ function setViewing(s, scope) {
  * @param {Function} options.onExport - called with the task to export it.
  * @param {Function} options.onChanged - called after a task was renamed or deleted (the grid reads the images again).
  * @param {Function} options.onTasks - called with the list of tasks every time it is read.
+ * @param {Function} [options.readJobs] - reads the jobs of a task (default `readTaskJobs`), for a page that shares
+ *   the reads with its scope bar.
  * @returns {Object} the panel: `element`, `reload()`, `tasks()`, `setViewing(scope)` and `refresh()`.
  */
-export function createTaskList({ project, signal, onShow, onExport, onChanged, onTasks }) {
+export function createTaskList({ project, signal, onShow, onExport, onChanged, onTasks, readJobs = null }) {
   const s = createState({ project, signal, onShow, onExport, onChanged, onTasks });
+  s.readJobs = readJobs ?? ((id) => readTaskJobs(project.id, project.type, id));
   paint(s);
   return {
     element: s.element,
