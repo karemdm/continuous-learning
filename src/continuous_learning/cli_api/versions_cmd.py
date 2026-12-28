@@ -57,7 +57,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
 
 
 def make_current(transport: Transport, args: argparse.Namespace) -> object:
-    """Make a version the current one and follow the job that writes its suggestions.
+    """Make a version the current one and follow the job that writes its suggestions; do nothing when it is.
 
     Args:
         transport: the connection to the API.
@@ -65,10 +65,14 @@ def make_current(transport: Transport, args: argparse.Namespace) -> object:
 
     Returns:
         The job when there is one and it ended (as queued with ``--no-wait``), else the answer of
-        ``POST /api/projects/{id}/types/{type}/models/{n}/current``.
+        ``POST /api/projects/{id}/types/{type}/models/{n}/current``; the answer of ``GET`` marked
+        ``already`` (and no ``POST``) when the version is the current one.
     """
     base = f"/api/projects/{id_segment(args.project)}/types/{id_segment(resolve_type(transport, args))}"
     path = f"{base}/models/{args.current}/current"
+    now = transport.call("GET", f"{base}/models/current")
+    if isinstance(now, dict) and now.get("current") == args.current:
+        return {**now, "already": True}
     answer = transport.call("POST", path, {})
     job = answer.get("job") if isinstance(answer, dict) else None
     if not isinstance(job, dict):
@@ -176,10 +180,12 @@ def current_text(result: object) -> str:
         result: the job that followed, or the answer of the route when no job was needed.
 
     Returns:
-        The end of the job, or ``m<number> is current.``.
+        The end of the job, ``m<number> is current.``, or ``m<number> is already current.``.
     """
     assert isinstance(result, dict)
-    return job_text(result) if "kind" in result else f"m{result.get('current')} is current."
+    if "kind" in result:
+        return job_text(result)
+    return f"m{result.get('current')} is {'already ' if result.get('already') else ''}current."
 
 
 def versions_text(result: object) -> str:

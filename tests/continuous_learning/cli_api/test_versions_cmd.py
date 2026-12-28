@@ -104,10 +104,13 @@ class JobTransport:
     def __init__(self, job):
         self.job = job
         self.calls = []
+        self.current = None
 
     def call(self, method, path, body=None):
         if path == "/api/projects/p1":
             return {"types": ["classification"]}
+        if method == "GET" and path.endswith("/models/current"):
+            return {"current": self.current}
         self.calls.append((method, path, body))
         if path.startswith("/api/jobs/"):
             return {**self.job, "state": "done"} if self.job else {}
@@ -141,6 +144,16 @@ def test_current_without_a_job_says_which_version_is_current():
         ["versions", "--project", "p1", "--type", "classification", "--current", "2"]
     )
     assert current_text(make_current(JobTransport(None), args)) == "m2 is current."
+
+
+def test_the_version_that_is_already_current_is_left_alone():
+    args = build_parser().parse_args(
+        ["versions", "--project", "p1", "--type", "classification", "--current", "2"]
+    )
+    transport = JobTransport({"id": "j1", "kind": "ml_apply_model", "state": "queued"})
+    transport.current = 2
+    assert current_text(make_current(transport, args)) == "m2 is already current."
+    assert transport.calls == []  # no POST: no job queued
 
 
 def test_suggest_runs_the_current_version_on_the_unlabeled_images():
