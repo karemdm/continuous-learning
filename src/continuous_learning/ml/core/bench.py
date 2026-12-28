@@ -134,7 +134,9 @@ class BenchContext:
     job_id: str = BENCH_RUN
     _last: int = -1
 
-    def progress(self, done: int, total: int, unit: str = "items", phase: str | None = None) -> None:
+    def progress(
+        self, done: int, total: int, unit: str = "items", phase: str | None = None, kept: int = 0
+    ) -> None:
         """Print the progress in tenths.
 
         Args:
@@ -142,6 +144,7 @@ class BenchContext:
             total: units in all.
             unit: what the units count (not printed).
             phase: the step (not printed).
+            kept: units an earlier attempt had done (not printed).
         """
         tenth = done * 10 // total if total else 10
         if tenth != self._last:

@@ -52,6 +52,7 @@ class Family(det_matching.Family):  # type: ignore[misc,unused-ignore]  # a sibl
         self.classes = [str(name) for name in self.inputs.get("classes") or []]
         self.out_dir = Path(str(spec.get("out_dir") or "out"))
         self.cache = Path(str(self.inputs["cache"])) if self.inputs.get("cache") else None
+        self.stamp = _common.inputs_stamp(spec)  # the lines of an earlier attempt are kept only for it
         fake = bool((spec.get("test") or {}).get("fake"))
         self.owl: _owl.FakeOwl | _owl.OwlAdapter = _owl.FakeOwl(spec) if fake else _owl.OwlAdapter(spec)
         self.hits = 0
