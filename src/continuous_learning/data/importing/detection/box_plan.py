@@ -29,6 +29,7 @@ from continuous_learning.data.formats.yolo import is_label_name, scan_yolo
 from continuous_learning.data.importing.classification.labeled_names import (
     Suggestion,
     normalize_name,
+    numbered_first,
     shared_prefix,
     strip_prefix,
     suggest_class,
@@ -475,7 +476,7 @@ def build_box_preview(
             keys_by_image.append([str(names[key][0]) for key in seen])
     prefix = shared_prefix([str(item[0]) for item in names.values()])
     groups = []
-    for key, (name, boxes, images) in names.items():
+    for key, (name, boxes, images) in numbered_first(names).items():
         label = strip_prefix(str(name), prefix) if use_prefix else str(name)
         groups.append(
             BoxGroup(

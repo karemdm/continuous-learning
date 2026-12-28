@@ -35,6 +35,7 @@ from continuous_learning.data.formats.yolo import NAMES_FILES, is_label_name, sc
 from continuous_learning.data.importing.classification.labeled_names import (
     Suggestion,
     normalize_name,
+    numbered_first,
     shared_prefix,
     strip_prefix,
     suggest_class,
@@ -553,7 +554,7 @@ def build_shape_preview(
     declared = {normalize_name(name) for name in scan.names}
     prefix = shared_prefix([str(item[0]) for item in names.values()])
     groups = []
-    for key, (name, count, images) in names.items():
+    for key, (name, count, images) in numbered_first(names).items():
         label = strip_prefix(str(name), prefix) if use_prefix else str(name)
         suggestion = suggest_class(classes, str(name), label)
         known = not declared or key in declared
