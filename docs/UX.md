@@ -132,8 +132,8 @@ numbered lines, each with the area where it is done (Data, Label, Models, Label,
 model gets better with every turn. **Keyboard shortcuts** at the foot opens the list of shortcuts once the help has
 closed. The texts are `ui.help.*`; the help names screens and buttons, never internals.
 
-**Shortcuts**: `g` then `o`, `d`, `l`, `m` or `e` go to Overview, Data, Label, Models or Evaluate of the open project;
-`?` lists the shortcuts. They never fire in a text field or dialog, are matched by the physical key and are switched off in
+**Shortcuts**: `g` then `o`, `d`, `l`, `m`, `e` or `s` go to Overview, Data, Label, Models, Evaluate or Settings of the open
+project; `?` lists the shortcuts. They never fire in a text field or dialog, are matched by the physical key and are switched off in
 App settings. On Label the letters search the classes, so the sequences do not work there: use the sidebar.
 
 **Command palette**: `Ctrl + K` (`Command + K` on a Mac), or the search button of the top bar (the way in on a phone and
