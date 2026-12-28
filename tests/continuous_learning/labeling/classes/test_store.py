@@ -6,7 +6,7 @@ from functools import partial
 
 import numpy as np
 import pytest
-from tests.conftest import answer_of
+from tests.conftest import WriteDuringRead, answer_of, same_stamp
 from tests.continuous_learning.labeling.conftest import (
     block_mask,
     box,
@@ -527,26 +527,6 @@ def test_an_answer_to_a_suggestion_of_an_older_run_is_refused_and_nothing_is_wri
         )
     assert raised.value.params["run"] == "j2"
     assert labels.get(pid, ids[0], annotation_type=SEGMENTATION).objects == ()
-
-
-class WriteDuringRead:
-    """Stands for ``read_json``: the first call reads the file, then writes before giving the content."""
-
-    def __init__(self, real, write):
-        self.real = real
-        self.write = write
-        self.done = False
-
-    def __call__(self, *args, **kwargs):
-        data = self.real(*args, **kwargs)
-        if not self.done:
-            self.done = True
-            self.write()
-        return data
-
-
-def same_stamp(info):
-    return (1, 1)
 
 
 def classes_of(labels, pid, ids):

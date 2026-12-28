@@ -5,6 +5,7 @@ import os
 import threading
 
 import pytest
+from tests.conftest import WriteDuringRead, same_stamp
 
 from continuous_learning.core.errors_projects import (
     DamagedFile,
@@ -78,26 +79,6 @@ def test_get_parses_the_project_file_again_only_after_it_changed(projects, works
     assert read == []
     Projects(workspace).edit(project.id, "Other name")  # another process writes the file
     assert projects.get(project.id).name == "Other name" and len(read) == 2  # its write, then this read
-
-
-class WriteDuringRead:
-    """Stands for ``read_json``: the first call reads the file, then writes before giving the content."""
-
-    def __init__(self, real, write):
-        self.real = real
-        self.write = write
-        self.done = False
-
-    def __call__(self, *args, **kwargs):
-        data = self.real(*args, **kwargs)
-        if not self.done:
-            self.done = True
-            self.write()
-        return data
-
-
-def same_stamp(info):
-    return (1, 1)
 
 
 def test_a_read_that_a_write_of_this_process_overtakes_is_not_kept(projects, monkeypatch):

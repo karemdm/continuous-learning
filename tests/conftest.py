@@ -27,15 +27,19 @@ from continuous_learning.labeling.classes.summaries import ClassImport, Imported
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.embeddings.embed import choose_extractor
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.learning.auto_learn import AutoLearn, AutoMemory
 from continuous_learning.ml.learning.auto_learn_setting import AutoLearnSetting, write_auto_learn
+from continuous_learning.ml.learning.finetune import submit_train
 from continuous_learning.ml.learning.learn import submit_learn
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.image_records import Candidate
 from continuous_learning.projects.projects import Projects
+
+FAST_LIMITS = Limits(heartbeat=20.0, cancel_grace=5.0, exit_grace=5.0, poll=0.02)
 
 FORMAT_BY_EXTENSION = {
     ".jpg": "JPEG",
@@ -354,6 +358,23 @@ class TrainKit:
                     self.pid, [ClassImport(image_id, self.class_ids[kind])], "measure_some"
                 )
         return ids, classes
+
+    def train(self, **options):
+        """Submit a fine-tuning of the project (3 epochs unless ``params`` says otherwise); give the job."""
+        params = options.pop("params", {"epochs": 3})
+        return submit_train(
+            self.scheduler,
+            self.images,
+            self.labels,
+            self.families,
+            self.components,
+            self.devices,
+            self.pid,
+            device="cpu",
+            params=params,
+            limits=FAST_LIMITS,
+            **options,
+        )
 
 
 @pytest.fixture
@@ -707,3 +728,24 @@ def answer_of(answers: Mapping[str, ImportedBoxes | AppError]) -> ImportedBoxes:
     if isinstance(answer, AppError):
         raise answer
     return answer
+
+
+class WriteDuringRead:
+    """Stands for ``read_json``: the first call reads the file, then writes before giving the content."""
+
+    def __init__(self, real, write):
+        self.real = real
+        self.write = write
+        self.done = False
+
+    def __call__(self, *args, **kwargs):
+        data = self.real(*args, **kwargs)
+        if not self.done:
+            self.done = True
+            self.write()
+        return data
+
+
+def same_stamp(info):
+    """Stands for ``file_stamp``: every file looks unchanged, so only the content tells a write."""
+    return (1, 1)
