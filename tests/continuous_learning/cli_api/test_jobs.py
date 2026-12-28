@@ -64,6 +64,21 @@ def test_a_job_is_followed_until_it_ends_and_its_chain_too(monkeypatch, capsys):
     assert err == ["Embedding the images: 1 of 2", "Embedding the images: done"]
 
 
+def test_a_step_of_a_learning_does_not_write_its_own_end(monkeypatch, capsys):
+    monkeypatch.setattr(jobs, "POLL_SECONDS", 0)
+    step = {"step_of": "learn_and_suggest"}
+    api = Script(
+        [
+            job("j1", "running", done=2, total=2, phase="embed") | {"params": step},
+            job("j1", "done", {"next_job": "j2"}, done=2, total=2) | {"params": step},
+            job("j2", "done", kind="learn_and_suggest"),
+        ]
+    )
+    wait_for_job(api, {"id": "j1"})
+    err = capsys.readouterr().err.splitlines()
+    assert err == ["Learning and suggesting: Computing the embeddings, 2 of 2"]
+
+
 def test_a_training_that_runs_more_epochs_than_asked_says_so_once(monkeypatch, capsys):
     monkeypatch.setattr(jobs, "POLL_SECONDS", 0)
     train = {"kind": "ml_train", "phase": "train", "unit": "batches"}

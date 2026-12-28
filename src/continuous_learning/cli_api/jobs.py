@@ -101,8 +101,9 @@ def extended_line(transport: Transport, job: dict[str, Any]) -> str:
 def wait_for_job(transport: Transport, job: dict[str, Any]) -> dict[str, Any]:
     """Poll a job until it ends, writing each change of its progress to stderr.
 
-    A job that queues a next one when it ends (the embedding before a learning) is followed too. A training
-    that runs more epochs than asked says so once, when its epochs begin.
+    A job that queues a next one when it ends (the embedding before a learning) is followed too; when it is a
+    step of that action (``step_of``) its end is not written, since the action goes on under the same name. A
+    training that runs more epochs than asked says so once, when its epochs begin.
 
     Args:
         transport: the connection to the API.
@@ -118,8 +119,9 @@ def wait_for_job(transport: Transport, job: dict[str, Any]) -> dict[str, Any]:
         job = transport.call("GET", f"/api/jobs/{job['id']}")
         assert isinstance(job, dict)
         following = (job.get("result") or {}).get("next_job") if job["state"] == "done" else None
+        step = "step_of" in (job.get("params") or {})  # it goes on under the name of its action
         line = progress_line(job)
-        if line != shown and (job["state"] not in FINISHED or following):  # the last end is the final line
+        if line != shown and (job["state"] not in FINISHED or (following and not step)):
             print(line, file=sys.stderr)
             shown = line
         if not told and job["state"] == "running" and (job["kind"], job["progress"].get("phase")) == TRAINING:
