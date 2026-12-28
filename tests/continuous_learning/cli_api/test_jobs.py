@@ -137,6 +137,10 @@ def test_the_end_of_an_import_or_an_export_is_one_line_with_its_counts(monkeypat
     assert job_text(job("j4", "done", polygons, kind="import_images")).endswith(": 8 added, 30 boxes refused")
     kinds = {"counts": {"added": 1}, "labels": {"shapes": True, "objects": 0, "refused": {"shape_kind": 1}}}
     assert job_text(job("j5", "done", kinds, kind="import_images")).endswith(": 1 added, 1 shape refused")
+    csv = {"counts": {"added": 0, "duplicates": 6}, "labels": {"kept": 6, "in_import": 1, "missing_count": 2}}
+    assert job_text(job("j6", "done", csv, kind="import_images")).endswith(
+        ": 0 added, 6 duplicates, 6 kept their label, 1 listed twice, 2 not found"
+    )
 
 
 def test_an_import_that_found_nothing_is_told_from_one_with_duplicates_or_labels():

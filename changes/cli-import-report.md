@@ -1,0 +1,1 @@
+- The `import` command also counts the images that kept a different label and the files listed twice, skipped or not found.
