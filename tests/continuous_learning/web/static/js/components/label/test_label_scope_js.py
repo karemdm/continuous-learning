@@ -274,9 +274,22 @@ def test_label_without_a_scope_reopens_the_task_chosen_last_only_while_it_has_im
         seen.push(await open("#/p/p1/label"));
         s.scope = { task: 3, job: null };
         seen.push(await open("#/p/p1/label/3"));
-        return { seen, kept: localStorage.getItem("cl.label_scope_p1") };
+        const kept = localStorage.getItem("cl.label_scope_p1");
+        s.scope = null;
+        localStorage.setItem("cl.label_scope_p1", "3/9");
+        asked.length = 0;
+        const fetched = globalThis.fetch;
+        globalThis.fetch = async (url) => {
+          if (!String(url).includes("job=9")) { return fetched(url); }
+          asked.push(decodeURIComponent(String(url)));
+          return { ok: false, status: 404, json: async () => ({ code: "task_job_not_found" }), headers: new Headers() };
+        };
+        seen.push(await open("#/p/p1/label"));
+        return { seen, kept, asked };
         """,
     )
     # a link with a segment or an image, or a request of another page, counts on the whole project
-    assert shown["seen"] == [{"task": 3, "job": None}, None, None, None, None]
+    assert shown["seen"] == [{"task": 3, "job": None}, None, None, None, None, None]
     assert shown["kept"] == "3"  # opening an address with a task does not change the choice
+    # a job that is gone: its summary says so, with no read of the jobs of the task
+    assert shown["asked"] == ["/api/projects/p1/types/detection/labels/summary?task=3&job=9"]

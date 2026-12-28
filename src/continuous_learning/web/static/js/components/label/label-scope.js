@@ -67,8 +67,9 @@ export function parseScope(text) {
 
 /**
  * Tell which task or job Label opens on when the address names none: the one the person chose last in the Task and
- * Job selects, while it still exists and has images left to label. An address with a query (a segment, an image) or
- * a request of another page opens the whole project, since its counts and its image are those of the whole project.
+ * Job selects, while it still exists and has images left to label (its summary tells both: it answers 404 for a job
+ * that is gone). An address with a query (a segment, an image) or a request of another page opens the whole project,
+ * since its counts and its image are those of the whole project.
  * @param {Object} s - the state of the screen (`project`, `tasks`, `base`, `scope` and `scopeMemory`).
  * @param {boolean} asked - true when another page asked for a segment or an image (`takeRequestedReview`).
  * @returns {Promise<{task: number, job: number|null}|null>} the scope to open, or null to open the address as it is.
@@ -78,36 +79,13 @@ export async function reopenScope(s, asked) {
     return null;
   }
   const saved = parseScope(readSetting(s.scopeMemory));
-  if (saved === null || !(await scopeExists(s.project.id, s.project.type, saved, s.tasks))) {
+  if (saved === null || !s.tasks.some((task) => task.id === saved.task)) {
     return null;
   }
   try {
     return (await readScopeSummary(s.base, saved)).unlabeled > 0 ? saved : null;
   } catch (error) {
     return null;
-  }
-}
-
-/**
- * Tell whether a task (and its job) still exists.
- * @param {string} projectId - the project.
- * @param {string} type - the annotation type.
- * @param {{task: number, job: number|null}} scope - the scope to check.
- * @param {Array<{id: number}>} tasks - the tasks of the project.
- * @returns {Promise<boolean>} true when the task is there and, for a job, the job too.
- */
-async function scopeExists(projectId, type, scope, tasks) {
-  if (!tasks.some((task) => task.id === scope.task)) {
-    return false;
-  }
-  if (scope.job === null) {
-    return true;
-  }
-  try {
-    const listing = await api(`/api/projects/${projectId}/tasks/${scope.task}/jobs?type=${encodeURIComponent(type)}`, { quiet: true });
-    return listing.jobs.some((job) => job.n === scope.job);
-  } catch (error) {
-    return false;
   }
 }
 
