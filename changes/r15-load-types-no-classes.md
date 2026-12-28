@@ -1,0 +1,1 @@
+- Internal: the types of a project are read even when an answer lists a type with no classes.
