@@ -262,7 +262,6 @@ function paintPopover(s) {
   });
   s.popoverList.setAttribute("aria-label", t("ui.sam.candidates"));
   s.popoverList.replaceChildren(...s.candidates.map((item, index) => candidateButton(s, item, index, around)));
-  s.popoverHint.textContent = t("ui.sam.candidates_hint");
   placePopover(s, around);
 }
 

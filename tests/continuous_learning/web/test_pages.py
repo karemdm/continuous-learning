@@ -273,14 +273,11 @@ def test_the_reasons_a_comparison_is_refused_have_a_sentence_in_both_languages()
 
 
 def test_the_mask_and_click_strings_of_the_segmentation_label_are_in_one_language():
-    """pt has no English mask or prompt, the key hint names its keys, the undo text is one status."""
+    """pt has no English mask or prompt, the undo text is one status."""
     pt, en = texts("pt"), texts("en")
     for key, text in pt.items():
         if key.startswith(("ui.sam.", "ui.shapes.describe.")):
             assert not re.search(r"\b(mask|masks|prompt|prompts)\b", text, re.IGNORECASE), key
-    assert pt["ui.sam.candidates_hint"].startswith("Teclas") and en["ui.sam.candidates_hint"].startswith(
-        "Keys"
-    )
     assert not en["ui.label.undo.done"].startswith("Undone")
 
 

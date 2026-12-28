@@ -432,7 +432,6 @@ def test_the_candidate_list_shows_one_button_per_candidate_with_the_best_marked(
     s.chosen = 2; s.best = 1;
     mod.paint(s);
     return { hidden: s.popover.hidden, label: s.popoverList.getAttribute("aria-label"),
-      hint: s.popoverHint.textContent,
       buttons: s.popoverList.children.map((button) => [button.dataset.index,
         button.getAttribute("aria-checked"), button.children[1].textContent,
         button.children.length, button.children[0].width, button.title]) };
@@ -440,7 +439,6 @@ def test_the_candidate_list_shows_one_button_per_candidate_with_the_best_marked(
     assert found == {
         "hidden": False,
         "label": "ui.sam.candidates",
-        "hint": "ui.sam.candidates_hint",
         "buttons": [
             ["0", "false", "1 ui.sam.candidate.part", 2, 64, "ui.sam.candidate.part_hint"],
             ["1", "false", "2 ui.sam.candidate.piece", 3, 64, "ui.sam.candidate.piece_hint"],
