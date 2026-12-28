@@ -217,7 +217,7 @@ def compare_multi(
         (``macro_f1``, ``micro_f1``, ``subset_accuracy``), ``classes`` counting the common images that show
         each class, ``discordant`` counting the images whose whole set is right for one version only and
         ``difference`` the macro-F1 of B minus A with its interval (unless the verdict is
-        ``not_enough_data``).
+        ``not_enough_data``); ``same_answers`` is true when both gave the same set to every image compared.
 
     Raises:
         ModelNotFound: if a version does not exist.
@@ -250,6 +250,7 @@ def compare_multi(
         "similar_to_example": left_out,
         "floor": FLOOR_PER_CLASS,
         "discordant": discordant,
+        "same_answers": bool((first == second).all()),
         "blocked": False,
         "classes": [{"class": name, "n": int(shown[k])} for k, name in enumerate(classes)],
         "resamples": RESAMPLES,

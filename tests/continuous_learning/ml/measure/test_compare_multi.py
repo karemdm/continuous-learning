@@ -51,7 +51,7 @@ def test_a_clearly_better_multi_label_version_is_better_with_plain_scores_on_eac
     assert result["verdict"] == cmp.BETTER and result["multi_label"] is True and result["n"] == 60
     assert result["difference"]["low"] > 0 and result["primary"] == "macro_f1"
     assert result["b"]["macro_f1"] > result["a"]["macro_f1"] and isinstance(result["a"]["micro_f1"], float)
-    assert result["discordant"]["b_only"] > result["discordant"]["a_only"]
+    assert result["discordant"]["b_only"] > result["discordant"]["a_only"] and result["same_answers"] is False
     assert multi.compare_multi(tmp_path, "classification", strong, weak, entries, {})["verdict"] == cmp.WORSE
 
 
@@ -65,6 +65,7 @@ def test_the_same_sets_make_no_clear_difference_and_a_rare_class_not_enough_data
         same["verdict"] == cmp.NO_CLEAR_DIFFERENCE
         and same["difference"]["value"] == 0.0
         and same["groups"] == 5
+        and same["same_answers"] is True
     )
     assert same["a"]["macro_f1"] == 1.0 and same["a"]["subset_accuracy"] == 1.0
     few_truth, few_entries = reference(4)

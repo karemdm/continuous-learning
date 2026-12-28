@@ -151,7 +151,8 @@ function drawNoVerdict(result, help, table) {
 function drawClassVerdict(result, families, cards, classes) {
   const a = result.a.model;
   const b = result.b.model;
-  const lines = [el("p", { class: "compare-help", text: t(VERDICT_HELP[result.verdict], { a: `m${a}`, b: `m${b}`, floor: result.floor }) })];
+  const help = result.same_answers && result.verdict === "no_clear_difference" ? "ui.models.compare.help.same_answers" : VERDICT_HELP[result.verdict];
+  const lines = [el("p", { class: "compare-help", text: t(help, { a: `m${a}`, b: `m${b}`, floor: result.floor }) })];
   if (result.difference) {
     lines.unshift(el("p", { class: "compare-difference" }, el("strong", { text: t("ui.models.compare.difference", { b: `m${b}`, a: `m${a}` }) }), el("span", { text: ` ${signedRange(result.difference)}` })));
   }
