@@ -1,8 +1,9 @@
 """No screen or message talks about the computer the app runs on or its hardware."""
 
-import json
 import re
 from pathlib import Path
+
+from tests.rules.conftest import load
 
 ROOT = Path(__file__).resolve().parents[2] / "src" / "continuous_learning"
 COMPUTER = re.compile(
@@ -19,19 +20,15 @@ MODEL_KEYS = re.compile(
 )
 
 
-def _texts(lang: str) -> dict[str, str]:
-    return json.loads((ROOT / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
-
-
 def test_no_text_names_the_computer():
     for lang in ("en", "pt"):
-        found = [key for key, text in _texts(lang).items() if COMPUTER.search(text)]
+        found = [key for key, text in load(lang).items() if COMPUTER.search(text)]
         assert not found, (lang, found)
 
 
 def test_no_text_names_a_processor_a_gpu_memory_or_a_speed_here():
     for lang in ("en", "pt"):
-        found = [key for key, text in _texts(lang).items() if HARDWARE.search(text)]
+        found = [key for key, text in load(lang).items() if HARDWARE.search(text)]
         assert not found, (lang, found)
 
 

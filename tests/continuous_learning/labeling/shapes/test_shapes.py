@@ -24,7 +24,6 @@ from continuous_learning.labeling.shapes.shapes import (
 
 STAMP = "2026-12-04T10:00:00+00:00"
 
-
 FIXTURES = {
     "disc": disc(60, 40, 30),
     "small disc": disc(15, 15, 9),

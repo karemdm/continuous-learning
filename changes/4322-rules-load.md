@@ -1,0 +1,1 @@
+- Internal: one reader of the interface texts for the rule tests.

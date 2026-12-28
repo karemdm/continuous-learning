@@ -5,11 +5,10 @@ The images the model is measured on are "reservadas para medir" in pt and "kept 
 "Current" (atual) is the pinned version, never the latest one.
 """
 
-import json
 import re
-from pathlib import Path
 
-I18N = Path(__file__).resolve().parents[2] / "src" / "continuous_learning" / "i18n"
+from tests.rules.conftest import load
+
 OLD_NAMES = {
     "pt": re.compile(
         r"imagens? de referência|conjunto de referência|tira da medida|guardad\w+ para medir"
@@ -20,10 +19,6 @@ OLD_NAMES = {
         r"reference images?|reference set|held to measure|set aside|Reference: [\d{]", re.IGNORECASE
     ),
 }
-
-
-def load(lang: str) -> dict[str, str]:
-    return json.loads((I18N / f"{lang}.json").read_text(encoding="utf-8"))
 
 
 def test_no_text_calls_the_images_kept_to_measure_by_another_name():

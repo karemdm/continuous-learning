@@ -4,15 +4,9 @@
 Each is written with its capital and never inflected, and the counts name the level first.
 """
 
-import json
 import re
-from pathlib import Path
 
-I18N = Path(__file__).resolve().parents[2] / "src" / "continuous_learning" / "i18n"
-
-
-def load(lang: str) -> dict[str, str]:
-    return json.loads((I18N / f"{lang}.json").read_text(encoding="utf-8"))
+from tests.rules.conftest import load
 
 
 def test_pt_writes_the_level_words_with_a_capital_and_never_in_the_plural_for_a_count():

@@ -2,19 +2,15 @@
 
 import json
 import re
-from pathlib import Path
+
+from tests.rules.conftest import I18N, load
 
 from continuous_learning.core.errors import ERROR_CODES, LANGUAGES
 from continuous_learning.ml.catalog.families import GROUPS
 
-I18N = Path(__file__).resolve().parents[2] / "src" / "continuous_learning" / "i18n"
 PLACEHOLDER = re.compile(r"\{(\w+)\}")
 # the start of an inline choice of words by a count, ``{name:one|other}``
 CHOICE_NAME = re.compile(r"\{\w+:")
-
-
-def load(lang: str) -> dict[str, str]:
-    return json.loads((I18N / f"{lang}.json").read_text(encoding="utf-8"))
 
 
 def test_no_key_is_written_twice_in_a_language():
