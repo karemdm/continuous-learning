@@ -1,0 +1,1 @@
+- The Activity panel lists cancelled jobs among the recently ended ones, and a job that ended no longer keeps the note that it started again after a restart.

@@ -173,16 +173,18 @@ def test_a_finished_import_says_what_it_added_and_how_long_it_took():
 
 
 @needs_node
-def test_a_job_that_started_again_after_a_restart_says_so():
+def test_a_job_that_started_again_after_a_restart_says_so_until_it_ends():
     shown = dom_run(
         MODULE,
         SETUP
         + """
         await start([job({ state: "running", resumed: 1 }), job({ id: "j2", state: "queued" })]);
-        return rows().map((row) => row.text);
+        const ended = ["done", "failed", "cancelled"].map((state) => mod.jobRow(job({ state, resumed: 1 })).textContent);
+        return [...rows().map((row) => row.text), ...ended];
         """,
     )
     assert shown[0].endswith("Started again") and "Started again" not in shown[1]
+    assert not any("Started again" in text for text in shown[2:])  # the outcome is the state, not the restart
 
 
 @needs_node
@@ -204,16 +206,15 @@ def test_a_finished_learning_says_the_version_it_made_and_a_stopped_one_says_non
     shown = dom_run(
         MODULE,
         """
-        const ended = (state, result, resumed = 0) => mod.jobRow({
-          id: "j9", kind: "ml_train", project: "p0001", state, result, resumed, finished: "2026-12-01T10:00:00+00:00" });
+        const ended = (state, result) => mod.jobRow({
+          id: "j9", kind: "ml_train", project: "p0001", state, result, finished: "2026-12-01T10:00:00+00:00" });
         const said = (node) => node.querySelectorAll(".activity-phase").map((span) => span.textContent);
         return [said(ended("done", { model: 3 })), said(ended("cancelled", { model: 4, cancelled: true })),
-          said(ended("failed", { model: null })), said(ended("done", { model: 5 }, 1))];
+          said(ended("failed", { model: null }))];
         """,
     )
     assert "ui.activity.result.version" in shown[0]
     assert not any("version" in text for text in shown[1] + shown[2])
-    assert "ui.activity.restarted" in shown[3]  # a finished row keeps the note that it was resumed
 
 
 @needs_node
@@ -233,9 +234,9 @@ def test_the_button_counts_the_running_and_waiting_jobs_and_the_panel_lists_them
           links: rows().map((row) => row.link) };
         """,
     )
-    assert shown["states"] == ["running", "queued", "done", "failed", "done"]  # the canceled one is no result
+    assert shown["states"] == ["running", "queued", "done", "cancelled", "failed"]  # a canceled job ended too
     assert shown["groups"] == ["Running and waiting", "Recently ended"]
-    assert shown["links"] == [f"#/p/p0001/models/runs?run={name}" for name in "cbaef"]
+    assert shown["links"] == [f"#/p/p0001/models/runs?run={name}" for name in "cbade"]
     assert (shown["count"], shown["hidden"], shown["busy"]) == ("2", False, "busy")
 
 
@@ -335,7 +336,7 @@ def test_the_queue_is_read_every_few_seconds_only_while_the_panel_is_open_and_th
     assert shown["closed"] == ["/api/jobs?state=queued&state=running"]  # the badge alone, every fifth tick
     assert shown["open"] == [
         "/api/jobs?state=queued&state=running",
-        "/api/jobs?state=done&state=failed&limit=3",
+        "/api/jobs?state=done&state=failed&state=cancelled&limit=3",
     ]
     assert shown["count"] == "1"
 
