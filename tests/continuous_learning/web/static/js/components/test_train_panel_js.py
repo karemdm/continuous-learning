@@ -60,9 +60,8 @@ def test_a_training_calls_the_routes_of_the_type_asks_before_a_download_and_neve
     )
     paths, asked = shown
     assert "POST /api/projects/p0001/types/classification/train" in paths
-    assert "GET /api/families?functionality=classification" in paths and any(
-        path.startswith("GET /api/jobs") for path in paths
-    )
+    assert not [path for path in paths if "/api/families" in path]  # the page gives the catalogue it read
+    assert any(path.startswith("GET /api/jobs") for path in paths)
     assert not [path for path in paths if "/labels" in path.replace("/labels/summary", "")]
     assert asked is True  # the first download asks first
 
@@ -92,7 +91,7 @@ def test_learn_again_in_train_is_primary_and_disabled_with_its_reason_when_no_fa
         const order = [".train-learn", ".side-actions"].map((selector) => kids.indexOf(memory.side.querySelector(selector)));
         const none = await panelOf({ families: [] });
         const blocked = none.actions.querySelector(".learn-button");
-        return { primary: learn.className.includes("btn-primary"), startHidden: memory.start.hidden, order, blocked: [blocked.disabled, none.actions.textContent.includes("ui.models.picker.none_usable")] };
+        return { primary: learn.className.includes("btn-primary"), startHidden: memory.start.hidden, order, blocked: [blocked.disabled, none.actions.textContent.includes("ui.learn.reason.later")] };
         """,
     )
     assert shown["primary"] is True and shown["startHidden"] is True  # a memory family learns at once

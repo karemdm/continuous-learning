@@ -128,6 +128,22 @@ def test_the_panel_reads_only_the_families_of_its_kind():
 
 
 @needs_node
+def test_a_panel_given_the_catalogue_does_not_read_the_families_again():
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        const families = [{ id: "f1", functionality: "classification" }];
+        await panelOf({ families });
+        const none = await panelOf({ families: [{ id: "f2", functionality: "anomaly" }] });
+        return [paths().filter((path) => path.includes("/api/families")), paths().filter((path) => path.endsWith("/models"))];
+        """,
+    )
+    assert shown[0] == []
+    assert len(shown[1]) == 1  # a kind with no family in the catalogue does not read the models either
+
+
+@needs_node
 def test_a_learning_that_was_queued_before_the_panel_was_drawn_is_followed_again():
     shown = dom_run(
         MODULE,
