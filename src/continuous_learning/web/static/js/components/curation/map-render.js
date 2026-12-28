@@ -16,6 +16,9 @@ const HANDLE = 5;
 const HANDLE_HOVER = 7;  // the handle under the pointer grows
 const HANDLE_RING = 4;  // and gets a ring this far out
 const LABEL_LINE = 15;  // px between the names of two regions
+const KEPT_RANK = 1_000_000;  // in the legend, the images kept to measure come after the classes, tasks or copies
+const NONE_RANK = KEPT_RANK + 1;  // and those with no class, task or copy come last
+const ROLE_RANK = { taught: 0, measure: 1, unlabeled: 2 };
 
 /**
  * Read one token of the page as a colour the canvas understands. A token written with `light-dark()` is resolved
@@ -73,7 +76,8 @@ function hashOf(text) {
  * @param {Object} palette - the colours of the tokens.
  * @returns {{colors: string[], hollow: boolean[], legend: Array<{text: string, color: string, hollow: boolean}>}} what
  *   to draw. An entry is hollow when all its points are kept to measure (drawn as rings); when rings share an entry
- *   with filled dots (by task or copies), one more hollow entry names them.
+ *   with filled dots (by task or copies), one more hollow entry names them. The legend lists the classes (in the
+ *   order of the project), the tasks or the copies first, then the images kept to measure, then those with none.
  */
 export function colorPoints(data, mode, classes, palette) {
   const legend = new Map();
@@ -83,25 +87,31 @@ export function colorPoints(data, mode, classes, palette) {
     const measure = data.role[i] === "measure";
     let color = palette.muted;
     let key = t(mode === "group" ? "ui.curation.map.no_copies" : "ui.curation.map.none");
+    let rank = NONE_RANK;
     if (mode === "class" && data.label[i]) {
-      const found = classes.find((item) => item.id === data.label[i]);
-      color = found?.color ?? palette.brand;
-      key = found?.name ?? data.label[i];
+      const at = classes.findIndex((item) => item.id === data.label[i]);
+      color = classes[at]?.color ?? palette.brand;
+      key = classes[at]?.name ?? data.label[i];
+      rank = at < 0 ? classes.length : at;
     } else if (mode === "class" && measure) {
       key = t("ui.curation.role.measure");  // its class stays hidden: it is not an image without one
+      rank = KEPT_RANK;
     } else if (mode === "task" && data.task[i] !== null) {
       color = palette.classes[data.task[i] % palette.classes.length];
       key = t("ui.curation.map.task", { id: data.task[i] });
+      rank = data.task[i];
     } else if (mode === "role") {
       color = data.role[i] === "taught" ? palette.brand : palette.muted;
       key = data.role[i] === "taught" ? t("ui.curation.role.taught") : data.role[i] === "measure" ? t("ui.curation.role.measure") : t("ui.curation.role.unlabeled");
+      rank = ROLE_RANK[data.role[i]] ?? ROLE_RANK.unlabeled;
     } else if (mode === "group" && data.group[i]) {
       color = palette.classes[hashOf(data.group[i]) % palette.classes.length];
       key = t("ui.curation.map.copies");
+      rank = 0;
     }
     colors.push(color);
     hollow.push(measure);
-    const entry = legend.get(key) ?? { text: key, color, hollow: measure, rings: false };
+    const entry = legend.get(key) ?? { text: key, color, hollow: measure, rings: false, rank };
     entry.hollow &&= measure;
     entry.rings ||= measure;
     legend.set(key, entry);
@@ -109,8 +119,9 @@ export function colorPoints(data, mode, classes, palette) {
   const entries = [...legend.values()];
   const measureText = t("ui.curation.role.measure");
   if (entries.some((entry) => entry.rings && !entry.hollow) && !legend.has(measureText)) {
-    entries.push({ text: measureText, color: palette.muted, hollow: true, rings: true });
+    entries.push({ text: measureText, color: palette.muted, hollow: true, rings: true, rank: KEPT_RANK });
   }
+  entries.sort((a, b) => a.rank - b.rank);  // stable: names of the same rank keep the order they were met in
   return { colors, hollow, legend: entries.map(({ text, color, hollow: ring }) => ({ text, color, hollow: ring })) };
 }
 
