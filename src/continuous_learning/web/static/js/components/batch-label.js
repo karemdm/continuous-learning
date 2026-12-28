@@ -14,7 +14,7 @@ import { pushRecent } from "../shell/recent-classes.js";
 import { showToast } from "../shell/toast.js";
 import { typePath } from "../shell/types.js";
 import { openClassDialog } from "./class-dialog.js";
-import { idPieces, readSelection } from "./selected-images.js";
+import { idPieces, readSelectedImages } from "./selected-images.js";
 
 /**
  * Show the images a batch could not label, each with its reason.
@@ -74,7 +74,7 @@ async function labelImages(s, item) {
  * @returns {Promise<void>} resolves when the dialog is open.
  */
 export async function startBatchLabel({ project, classes, grid, onLabeled }) {
-  const chosen = await readSelection(grid);  // every selected image, also the pages not read yet
+  const chosen = await readSelectedImages(grid);  // every selected image, also the pages not read yet
   if (!chosen || chosen.length === 0) {
     return;
   }

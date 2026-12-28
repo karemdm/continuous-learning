@@ -10,7 +10,7 @@ import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
 import { applyTagChange, paintTileTags } from "../image-tags.js";
-import { readSelection } from "../selected-images.js";
+import { readSelectedImages } from "../selected-images.js";
 import { createTagEditor } from "../tag-editor.js";
 import { NO_TAGS, createTagFilter, renameChosen } from "../tag-filter.js";
 import { gridScope } from "./data-state.js";
@@ -38,7 +38,7 @@ export function buildTags(s) {
  * @returns {Promise<void>} resolves when the dialog is open.
  */
 async function openSelectionTags(s) {
-  const images = await readSelection(s.grid);
+  const images = await readSelectedImages(s.grid);
   if (!images) {
     return;
   }

@@ -5,7 +5,9 @@
  */
 
 import { ApiError } from "../../shell/api.js";
-import { readFindingFlags, readHealthFlags, readLabelCheckFlags, readSelection } from "./curation-api.js";
+import {
+  readFindingFlags, readHealthFlags, readLabelCheckFlags, readSelectionSummary,
+} from "./curation-api.js";
 import { SELECTION_GRID_MAX } from "./curation-state.js";
 
 /**
@@ -56,7 +58,7 @@ export async function refreshSelection(s) {
     return;
   }
   try {
-    const answer = await readSelection(s.project.id, s.project.type, s.ids, s.task);
+    const answer = await readSelectionSummary(s.project.id, s.project.type, s.ids, s.task);
     s.ids = keptInOrder(s.ids, answer.ids);
     s.summary = answer.summary;
   } catch (error) {

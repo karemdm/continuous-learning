@@ -15,7 +15,7 @@ export const PIECE_MAX = 10_000;
  * @param {{readSelected: Function}} grid - the image grid.
  * @returns {Promise<Array<Object>|null>} the images, or null when they could not be read (a toast says so).
  */
-export async function readSelection(grid) {
+export async function readSelectedImages(grid) {
   const images = await grid.readSelected();
   if (images === null) {
     showToast(t("ui.data.selection.read_failed"), { kind: "error" });

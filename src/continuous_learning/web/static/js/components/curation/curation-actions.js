@@ -21,7 +21,9 @@ import { tabKey } from "../data/data-state.js";
 import { startBatchLabel } from "../batch-label.js";
 import { FROM_CURATION, FROM_KEY, IDS_MAX } from "../ids-chip.js";
 import { barItem, barMenu, selectionNotes, sheetMenu } from "./curation-bar-menus.js";
-import { excludeImages, readSelection, restoreImages, sendToReview, switchRole } from "./curation-api.js";
+import {
+  excludeImages, readSelectionSummary, restoreImages, sendToReview, switchRole,
+} from "./curation-api.js";
 import { reasonLabel } from "./curation-text.js";
 import { keepSelection } from "./map-api.js";
 import { askTag } from "./regions-actions.js";
@@ -184,7 +186,7 @@ async function summaryOf(s, ids) {
     return s.summary;
   }
   try {
-    return (await readSelection(s.project.id, s.project.type, ids, s.task)).summary;
+    return (await readSelectionSummary(s.project.id, s.project.type, ids, s.task)).summary;
   } catch (error) {
     if (!(error instanceof ApiError)) {
       throw error;
