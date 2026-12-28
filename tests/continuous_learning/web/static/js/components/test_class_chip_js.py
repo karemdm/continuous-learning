@@ -77,3 +77,13 @@ def test_only_the_seeded_defect_of_an_anomaly_type_is_shown_in_the_language_of_t
     ];
     """
     assert dom_run(MODULE, script) == [True, "Defect", "Normal", "Scratch"]
+
+
+@needs_node
+def test_a_shown_class_is_a_copy_named_as_the_screen_shows_it_and_the_stored_class_is_kept():
+    script = """
+    const seeded = { id: "a", name: "Defect", type: "anomaly", color: "#112233" };
+    const copy = mod.shownClass(seeded);
+    return [copy.name === mod.shownClassName(seeded), copy.color, seeded.name, copy !== seeded];
+    """
+    assert dom_run(MODULE, script) == [True, "#112233", "Defect", True]

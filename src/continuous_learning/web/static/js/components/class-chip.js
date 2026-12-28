@@ -47,6 +47,16 @@ export function shownClassName(item) {
 }
 
 /**
+ * Give a class with the name the screen shows (see `shownClassName`), so every screen that draws it agrees; the
+ * stored name is not changed.
+ * @param {{name: string, type?: string}} item - the class as the API gave it.
+ * @returns {Object} a copy of the class whose `name` is the one to show.
+ */
+export function shownClass(item) {
+  return { ...item, name: shownClassName(item) };
+}
+
+/**
  * Build the swatch of a class: a dot in the class colour inside a ring (`--class-ring`) that keeps it visible on
  * any surface. The name always goes next to it, because colour alone is not a code for a class.
  * @param {{color: string}} item - the class.

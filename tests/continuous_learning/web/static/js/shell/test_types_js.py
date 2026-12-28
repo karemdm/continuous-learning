@@ -78,7 +78,7 @@ def test_reads_of_the_types_of_a_project_share_one_request_while_it_waits_for_it
         globalThis.fetch = async (url) => {
           urls.push(String(url));
           n += 1;
-          const body = { types: [{ id: `t${n}` }] };
+          const body = { types: [{ id: `t${n}`, classes: [] }] };
           return { ok: true, status: 200, json: async () => body, headers: new Headers() };
         };
         const [first, second] = await Promise.all([mod.loadTypes("p1"), mod.loadTypes("p1")]);

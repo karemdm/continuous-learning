@@ -9,6 +9,7 @@
  * @module shell/types
  */
 
+import { shownClass } from "../components/class-chip.js";
 import { api } from "./api.js";
 import { readSetting, writeSetting } from "./store.js";
 
@@ -79,7 +80,7 @@ export function typePath(projectId, type = CLASSIFICATION) {
 export function loadTypes(projectId) {
   let read = typeReads.get(projectId);
   if (read === undefined) {
-    read = api(`/api/projects/${projectId}/types`, { quiet: true }).then((listed) => listed.types);
+    read = api(`/api/projects/${projectId}/types`, { quiet: true }).then((listed) => listed.types.map((type) => ({ ...type, classes: type.classes.map(shownClass) })));
     typeReads.set(projectId, read);
     read.finally(() => typeReads.delete(projectId)).catch(() => undefined);
   }

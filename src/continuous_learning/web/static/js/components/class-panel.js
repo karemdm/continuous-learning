@@ -16,6 +16,7 @@ import { icon } from "../shell/icons.js";
 import { requestFilter } from "../shell/image-filter.js";
 import { sectionHref, setCurrentProject } from "../shell/current-project.js";
 import { ANOMALY, BOX_TYPES, CLASSIFICATION, SHAPE_TYPES, typePath } from "../shell/types.js";
+import { shownClass } from "./class-chip.js";
 import { describeClass } from "./class-describe.js";
 import { listenToDrag } from "./class-drag.js";
 import { chooseClassToMoveTo, moveWords } from "./class-move.js";
@@ -275,7 +276,7 @@ async function recolor(s, item) {
     return;
   }
   try {
-    const saved = await api(`${s.base}/${item.id}`, { method: "PATCH", quiet: true, body: { color } });
+    const saved = shownClass(await api(`${s.base}/${item.id}`, { method: "PATCH", quiet: true, body: { color } }));
     replaceClass(s, saved);
     s.live.textContent = t("ui.class.recolored", { name: saved.name, color: saved.color });
   } catch (error) {
@@ -292,7 +293,7 @@ async function recolor(s, item) {
  */
 async function reorder(s, order, keep = {}) {
   try {
-    s.classes = await api(`${s.base}/order`, { method: "PUT", quiet: true, body: { order } });
+    s.classes = (await api(`${s.base}/order`, { method: "PUT", quiet: true, body: { order } })).map(shownClass);
     drawChanged(s, keep);
     return true;
   } catch (error) {
