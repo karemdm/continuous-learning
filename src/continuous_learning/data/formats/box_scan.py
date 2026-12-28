@@ -29,7 +29,7 @@ from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from functools import partial
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
 from xml.etree import ElementTree
 from xml.parsers import expat
@@ -255,7 +255,7 @@ class ImageIndex:
                     target = base.joinpath(*parts)
                     if self._exact(target):
                         return target
-        return self._unique(Path(parts[-1]).name)
+        return self._unique(PureWindowsPath(parts[-1]).name)
 
     def is_ambiguous(self, name: str) -> bool:
         """Tell whether a name found no file only because more than one file has its file name.
@@ -269,7 +269,7 @@ class ImageIndex:
         parts = [part for part in name.replace("\\", "/").split("/") if part not in ("", ".")]
         if not parts or self.find(name) is not None:
             return False
-        return len(self._matches(Path(parts[-1]).name)) > 1
+        return len(self._matches(PureWindowsPath(parts[-1]).name)) > 1
 
     def _exact(self, target: Path) -> bool:
         """Tell whether a file exists under exactly the name it is given, case included.
