@@ -14,6 +14,7 @@ import { t } from "../shell/i18n.js";
 import { measureStatus } from "../shell/measure.js";
 import { showToast } from "../shell/toast.js";
 import { shareRange } from "./evaluate-anomaly.js";
+import { drawRoc } from "./evaluate-roc.js";
 
 /** Each goal: the share asked for at first, the range the field takes in percent, and its words. */
 export const GOALS = {
@@ -141,7 +142,8 @@ function drawThreshold(s, found) {
   }
   const now = found.current ? el("p", { class: "likely-now-line", text: t("ui.threshold.now", catchParams(found.current)) }) : null;
   const measured = el("p", { class: "muted", text: t("ui.threshold.measured", { count: found.n, shown: formatNumber(found.n) }) });
-  return [now, used, drawChosen(s), drawGoal(s, found), measured].filter(Boolean);
+  const curve = found.roc ? drawRoc(found.roc, [{ label: t("ui.threshold.roc_now"), at: found.current }, { label: t("ui.threshold.roc_preview"), at: found.preview }]) : null;
+  return [now, used, drawChosen(s), drawGoal(s, found), curve, measured].filter(Boolean);
 }
 
 /**

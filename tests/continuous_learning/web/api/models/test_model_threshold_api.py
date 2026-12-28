@@ -48,6 +48,9 @@ def test_the_threshold_of_a_version_is_previewed_by_a_goal(client, tmp_path, col
     assert found["status"] == "measured" and found["n"] == 24 and found["abnormal"] == 12
     assert found["current"]["defects_found"]["hits"] < 12
     assert found["preview"]["defects_found"]["hits"] >= 11
+    curve = found["roc"]
+    assert len(curve["flagged"]) == len(curve["found"]) == 25
+    assert curve["found"][-1] == curve["flagged"][-1] == 1
     calm = client.get(f"{base}/threshold", params={"goal": "false_alarms", "target": 0}).json()
     assert calm["preview"]["normal_flagged"]["hits"] == 0
     assert client.get(f"{base}/threshold", params={"goal": "other", "target": 0.5}).status_code == 422
@@ -68,6 +71,6 @@ def test_a_goal_is_kept_with_the_version_and_forgotten(client, tmp_path, colour_
 def test_too_few_images_kept_to_measure_give_no_preview(client, tmp_path, colour_image):
     _, base = anomaly_version(client, tmp_path, colour_image, count=12)
     found = client.get(f"{base}/threshold", params={"goal": "defects", "target": 0.9}).json()
-    assert found["status"] == "not_enough_data" and "preview" not in found
+    assert found["status"] == "not_enough_data" and "preview" not in found and "roc" not in found
     refused = client.put(f"{base}/threshold", json={"goal": "defects", "target": 0.9})
     assert refused.status_code == 409 and refused.json()["params"]["reason"] == "not_enough_data"

@@ -20,6 +20,7 @@ from continuous_learning.ml.anomaly.threshold_choice import (
     enough,
     make_choice,
     preview,
+    roc,
     version_sides,
     write_choice,
 )
@@ -76,8 +77,15 @@ class PreviewOut(BaseModel):
     normal_flagged: ShareOut | None = None
 
 
+class RocOut(BaseModel):
+    """The ROC curve of the images kept to measure, one point per distinct score."""
+
+    flagged: list[float] = Field(description="the share of the Normal images flagged, from 0 to 1")
+    found: list[float] = Field(description="the share of the defect images found, from 0 to 1")
+
+
 class ThresholdOut(BaseModel):
-    """Answer of ``GET .../models/{n}/threshold``; ``current`` and ``preview`` only when measured."""
+    """Answer of ``GET .../models/{n}/threshold``; ``current``, ``roc`` and ``preview`` only when measured."""
 
     model: int
     status: Literal["measured", "not_enough_data"]
@@ -87,6 +95,7 @@ class ThresholdOut(BaseModel):
     floor: int
     similar_to_example: int
     current: CurrentThresholdOut | None = None
+    roc: RocOut | None = None
     preview: PreviewOut | None = None
 
 
@@ -129,7 +138,8 @@ def threshold_of(
 
     Returns:
         ``{model, status, n, normal, abnormal, floor, similar_to_example}``; when ``measured``, ``current``
-        (the threshold of the version with ``at``) and, with a goal, ``preview``
+        (the threshold of the version with ``at``), ``roc`` (``threshold_choice.roc``) and, with a goal,
+        ``preview``
         (``threshold_choice.preview``).
 
     Raises:
@@ -163,6 +173,7 @@ def threshold_of(
     levels = card.get("levels")
     own = levels.get("threshold") if isinstance(levels, dict) else None
     answer["current"] = None if own is None else {"threshold": own, **at(sides, float(own))}
+    answer["roc"] = roc(sides)
     if goal is not None and target is not None:
         answer["preview"] = preview(sides, goal, target)
     return answer

@@ -445,6 +445,8 @@
 .pr-line { stroke: var(--brand); stroke-width: 2; }
 .pr-point { fill: var(--surface); stroke: var(--text); stroke-width: 2; }
 .pr-point-label { fill: var(--text); font-size: 11px; }
+.roc-point-preview { fill: var(--brand); }
+.roc-chance { stroke-dasharray: 4 4; }
 @media (prefers-reduced-motion: reduce) { .box-caption details { transition: none; } }
 .box-classes-table td { white-space: nowrap; }
 .box-classes-table .table-frame { overflow-x: auto; }
