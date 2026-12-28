@@ -1984,7 +1984,8 @@ All of them are in `app.css` (the class colour, the class tag, the picker and th
 - **Drawer** (`.drawer`, `.drawer-head`, `.drawer-body`, `.drawer-foot`): a panel on the right edge, full height, for what
   belongs beside the page: a 48 px header, a scrolling body and a sticky footer with the primary action; a full-screen
   sheet on phones.
-- **Toast** (`.toast`): rare, bottom right (a workspace anchors them above its bottom bar so they never hide a control), 360 px, a 3 px bar in the semantic colour, "Undo" when it can be undone,
+- **Toast** (`.toast`): rare, bottom right (a workspace anchors them above its bottom bar so they never hide a control; with a side panel
+  beside the image they go over the panel, as wide as it, above the controls at its bottom), 360 px, a 3 px bar in the semantic colour, "Undo" when it can be undone,
   5 s and pausing on hover or focus; a warning (the word "Warning" before the text) stays until it is closed;
   errors of a form stay next to the field.
 - **Strip** (`.notice`, `.notice-inline`, `.notice-info`, the import and export cards): a soft fill, a 1 px border of

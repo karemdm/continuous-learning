@@ -473,7 +473,7 @@
           <div id="label-panel-classes">
             <div class="label-picker-host" id="label-picker-host"></div>
             {#- several classes per image: labels the image with none of the classes -#}
-            <button type="button" class="btn btn-secondary label-none" id="label-none" hidden aria-pressed="false" data-i18n-title="ui.label.none.title" title="{{ t['ui.label.none.title'] }}">
+            <button type="button" class="btn btn-secondary label-none" id="label-none" data-toast-floor hidden aria-pressed="false" data-i18n-title="ui.label.none.title" title="{{ t['ui.label.none.title'] }}">
               <span data-i18n="ui.label.none_of_these">{{ t["ui.label.none_of_these"] }}</span>
               <span class="label-none-key" aria-hidden="true">Shift + 0</span>
             </button>
@@ -481,7 +481,7 @@
           <div id="label-panel-info"></div>
         </div>
         {#- under every tab, not only Classes: it also decides where the next image goes after Mark complete -#}
-        <label class="check label-advance-row">
+        <label class="check label-advance-row" data-toast-floor>
           <input type="checkbox" id="label-advance" aria-label="{{ t['ui.label.auto'] }}" data-i18n-aria-label="ui.label.auto">
           <span data-i18n="ui.label.auto">{{ t["ui.label.auto"] }}</span>
         </label>

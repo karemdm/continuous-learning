@@ -15,6 +15,8 @@ const MAX_VISIBLE = 2;
 const ANCHOR_GAP = 8;
 /** The row of answers (Accept, Correct, Reject) of a review: on a phone it sticks above the bottom bar, where a toast would cover it. */
 const ANSWER_ROW = ".label-current:has(.answer-buttons)";
+/** The controls at the bottom of a side panel (a checkbox, a button under a list): the toasts stay above them. */
+const FLOOR = "[data-toast-floor]";
 
 /**
  * Close a toast and stop its timer.
@@ -46,9 +48,20 @@ function pauseToast(s) {
 }
 
 /**
+ * Give the top of the highest control at the bottom of a side panel, or the bottom of the panel when none shows.
+ * @param {HTMLElement} side - the side panel.
+ * @param {DOMRect} panel - its box.
+ * @returns {number} the top, in pixels from the top of the window.
+ */
+function floorTop(side, panel) {
+  const tops = [...side.querySelectorAll(FLOOR)].map((item) => item.getBoundingClientRect()).filter((box) => box.height > 0);
+  return Math.min(panel.bottom, ...tops.map((box) => box.top));
+}
+
+/**
  * Place the toasts above `target`, left aligned with it, and above the answers of a review when they are in view.
- * A side panel that stands beside the target takes them instead: in the bottom corner of the window, as wide as the
- * panel, so they never cover the image.
+ * A side panel that stands beside the target takes them instead: as wide as the panel and just above the controls
+ * at its bottom (the elements with `data-toast-floor`), so they cover neither the image nor those controls.
  * @param {{target: HTMLElement, region: HTMLElement, side: HTMLElement|null}} s - the part of the page, the region
  *   of the toasts and the panel beside it (if any).
  */
@@ -61,9 +74,11 @@ function placeToasts(s) {
   if (beside) {
     region.style.setProperty("--toast-right", `${Math.round(Math.max(window.innerWidth - panel.right, ANCHOR_GAP))}px`);
     region.style.setProperty("--toast-width", `${Math.round(panel.width)}px`);
+    region.style.setProperty("--toast-floor", `${Math.round(window.innerHeight - floorTop(side, panel) + ANCHOR_GAP)}px`);
   } else {
     region.style.removeProperty("--toast-right");
     region.style.removeProperty("--toast-width");
+    region.style.removeProperty("--toast-floor");
   }
   region.style.setProperty("--toast-bottom", `${Math.round(window.innerHeight - box.top + ANCHOR_GAP)}px`);
   region.style.setProperty("--toast-left", `${Math.round(Math.max(box.left, ANCHOR_GAP))}px`);
@@ -168,7 +183,7 @@ export function dismissToastGroups(groups) {
 
 /**
  * Keep the toasts above a part of the page (the bottom bar of a workspace) instead of in the corner, left aligned
- * with it, so they never hide its controls; with a side panel beside it they go to the bottom corner over the panel.
+ * with it, so they never hide its controls; with a side panel beside it they go over the panel, above its bottom controls.
  * @param {HTMLElement} target - the element the toasts stay above.
  * @param {AbortSignal} signal - aborted when the page goes away; the corner position comes back.
  * @param {HTMLElement|null} [side] - the panel beside the target, where the toasts go when there is room for it.
@@ -195,6 +210,7 @@ export function anchorToasts(target, signal, side = null) {
       region.classList.remove("toasts-anchored", "toasts-beside");
       region.style.removeProperty("--toast-right");
       region.style.removeProperty("--toast-width");
+      region.style.removeProperty("--toast-floor");
       region.style.removeProperty("--toast-bottom");
       region.style.removeProperty("--toast-lift");
       region.style.removeProperty("--toast-left");
