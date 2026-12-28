@@ -25,6 +25,7 @@ from continuous_learning.core.errors_ml import WeightsConsentRequired
 from continuous_learning.core.job import Job
 from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.phases import download_progress
+from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.threads import cpu_threads
@@ -40,10 +41,11 @@ from continuous_learning.ml.embeddings.embed import run_embed
 from continuous_learning.ml.envs.devices import AUTO, CPU, DeviceProbe, resolve_device
 from continuous_learning.ml.search.text_cache import clean_query, read_text_vector, write_text_vector
 from continuous_learning.ml.search.text_report import Backbone, choose_backbone
-from continuous_learning.ml.search.towers import TextTower, text_parts
+from continuous_learning.ml.search.towers import TextTower, default_towers, text_parts
 from continuous_learning.paths import WORKERS_DIR
 
 TEXT_SEARCH = "text_search"
+RESUME_TEXT = "search.text"  # how ``resume_text_search`` is named in the ``Resume`` of its job
 WORKER = WORKERS_DIR / "text_tower.py"
 OPERATION = "encode_text"
 VECTORS_FILE = "text.npy"
@@ -279,4 +281,60 @@ def submit_text_search(
     run = partial(
         run_text_search, images, components, devices.python, project_id, backbone, resolved, consent, cleaned
     )
-    return scheduler.submit_once(TEXT_SEARCH, run, project_id, params, lane=resolved)
+    resume = Resume(
+        RESUME_TEXT,
+        {
+            "project_id": project_id,
+            "query": cleaned,
+            "component_id": component_id,
+            "variant_id": backbone.extractor.variant.id,
+            "device": resolved,
+            "consent": consent,
+        },
+    )
+    return scheduler.submit_once(TEXT_SEARCH, run, project_id, params, lane=resolved, resume=resume)
+
+
+def resume_text_search(
+    scheduler: Scheduler,
+    images: Images,
+    components: Components,
+    devices: DeviceProbe,
+    *,
+    project_id: str,
+    query: str,
+    component_id: str,
+    variant_id: str,
+    device: str,
+    consent: bool,
+) -> Job:
+    """Make a text search again after a restart or a cancel, with the text towers of this run of the app.
+
+    Args:
+        scheduler: the job queue.
+        images: the image store.
+        components: the component catalogue.
+        devices: the device probe.
+        project_id: the project.
+        query: the text searched for.
+        component_id: the image component.
+        variant_id: its variant.
+        device: the device it ran on.
+        consent: whether downloading the weights was allowed.
+
+    Returns:
+        The job, made again with its id (``Scheduler.remakes``).
+    """
+    return submit_text_search(
+        scheduler,
+        images,
+        components,
+        devices,
+        default_towers(),
+        project_id,
+        query,
+        component_id,
+        variant_id,
+        device,
+        consent,
+    )

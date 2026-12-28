@@ -4,6 +4,8 @@ from types import SimpleNamespace
 import numpy as np
 from PIL import Image
 
+from continuous_learning.core.queue_file import QUEUE_FILE, read_queue
+from continuous_learning.core.restart import Resume
 from continuous_learning.ml.curation import health_job
 from continuous_learning.ml.curation.health import read_health, write_health
 from continuous_learning.ml.curation.health_job import HEALTH_JOB, run_health, submit_health
@@ -87,3 +89,11 @@ def test_a_job_the_app_queues_says_so_and_a_person_who_asks_meanwhile_follows_it
     by_app = submit_health(idle_queue, images, "p1", by_app=True)
     asked = submit_health(idle_queue, images, "p1")
     assert asked.id == by_app.id and by_app.params == {"by_app": 1}
+
+
+def test_a_waiting_health_job_is_made_again_after_a_restart_with_what_it_was_asked(tmp_path, idle_queue):
+    images, _ = world(tmp_path)
+    job = submit_health(idle_queue, images, "p1", by_app=True)
+    resume = read_queue(idle_queue.workspace.root / QUEUE_FILE)[0][job.id].resume
+    assert resume == Resume(health_job.RESUME_HEALTH, {"project_id": "p1", "by_app": True})
+    assert submit_health(idle_queue, images, **resume.args).id == job.id  # the remake follows the same work

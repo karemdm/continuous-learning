@@ -33,6 +33,7 @@ from continuous_learning.ml.core.resume import (
     drop_forgotten_run,
     settle_all_runs,
 )
+from continuous_learning.ml.curation import health_job, label_check_job, map_job
 from continuous_learning.ml.detection import detect
 from continuous_learning.ml.detection import measure as detect_measure
 from continuous_learning.ml.detection import predict as detect_predict
@@ -43,6 +44,7 @@ from continuous_learning.ml.envs.envs import resolve_ml_python
 from continuous_learning.ml.learning import finetune
 from continuous_learning.ml.learning import learn as memory_learn
 from continuous_learning.ml.learning.auto_learn import AutoMemory
+from continuous_learning.ml.search import text_job
 from continuous_learning.ml.segmentation import measuring, sam, segment
 from continuous_learning.ml.segmentation import predict as segment_predict
 from continuous_learning.ml.segmentation.sam_helper import SamHelpers
@@ -179,6 +181,12 @@ def add_remakes(
         memory_learn.RESUME_LEARN: partial(
             memory_learn.resume_learn, scheduler, images, labels, components, devices
         ),
+        map_job.RESUME_MAP: partial(map_job.submit_map, scheduler, images, devices),
+        health_job.RESUME_HEALTH: partial(health_job.submit_health, scheduler, images),
+        label_check_job.RESUME_LABEL_CHECK: partial(
+            label_check_job.submit_label_check, scheduler, images, labels
+        ),
+        text_job.RESUME_TEXT: partial(text_job.resume_text_search, scheduler, images, components, devices),
         embed.RESUME_EMBED: partial(embed.submit_embed, scheduler, images, components, devices),
         sam.RESUME_ENCODE: partial(sam.submit_encode, scheduler, images, components, devices),
     }
