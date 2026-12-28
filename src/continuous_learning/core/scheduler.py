@@ -35,7 +35,13 @@ from dataclasses import replace
 from continuous_learning.core.disk_space import WRITING_KINDS, require_free_space
 from continuous_learning.core.errors import UNKNOWN_CODE, AppError, Params
 from continuous_learning.core.errors_install import MlEnvBusy
-from continuous_learning.core.errors_jobs import JobActive, JobFinished, JobNotFound
+from continuous_learning.core.errors_jobs import (
+    JobActive,
+    JobFinished,
+    JobNotFound,
+    JobNotResumable,
+    JobTwinActive,
+)
 from continuous_learning.core.finish_listeners import FinishListeners
 from continuous_learning.core.job import (
     ACTIVE_STATES,
@@ -100,6 +106,7 @@ class Scheduler:
         self._entries: dict[str, Entry] = {}
         self._threads: dict[str, threading.Thread] = {}
         self.finished: FinishListeners[Job] = FinishListeners()  # told after each job ends (``finished.add``)
+        self.forgotten: FinishListeners[Job] = FinishListeners()  # told after a job leaves the history
         self.remakes = Remakes(self._cond)  # makes the jobs of queue.json again (``add`` before ``start``)
         self._started = False
         self._stopping = False
@@ -396,6 +403,7 @@ class Scheduler:
             else:
                 entry.job.state = CANCELLED
                 entry.job.finished = utc_now()
+                entry.job.resumable = entry.resume is not None
                 cleanup, entry.cleanup = entry.cleanup, None
                 prune(self._entries)
                 self._save()
@@ -405,6 +413,47 @@ class Scheduler:
             clean_up(cleanup)
             self.finished.call(entry.job)
         return view
+
+    def resume(self, job_id: str) -> Job:
+        """Put a cancelled or interrupted job back in the queue, so it goes on from where it stopped.
+
+        The job keeps its id and with it its run folder: its function makes the run again when the lane takes
+        it (``core/restart.py``), and the worker keeps what the earlier attempts finished.
+
+        Args:
+            job_id: the job id.
+
+        Returns:
+            The job, ``queued``.
+
+        Raises:
+            JobNotFound: if there is no such job.
+            JobActive: if the job is still waiting or running.
+            JobNotResumable: if it ended done or failed for another reason, or cannot be made again.
+            JobTwinActive: if another job doing the same work is waiting or running.
+        """
+        with self._cond:
+            entry = self._entry(job_id)
+            job = entry.job
+            if job.state not in FINISHED_STATES:
+                raise JobActive(job_id, job.state)
+            if not job.resumable or not self.remakes.knows(entry.resume):
+                raise JobNotResumable(job_id)
+            twin = self.find_active(job.kind, job.project, job.params)
+            if twin is not None:
+                raise JobTwinActive(job_id, twin.id)
+            job.earlier_seconds += ran_seconds(job.started, job.finished or utc_now())
+            job.state, job.started, job.finished, job.result = QUEUED, None, None, None
+            job.error_code, job.error_params, job.cancel_requested, job.resumable = None, {}, False, False
+            job.done, job.total, job.phase, job.kept, job.eta_seconds = 0, 0, None, 0, None
+            job.resumed += 1  # the Runs and Activity screens tell it went on from where it stopped
+            entry.run, entry.cleanup, entry.steps = None, None, {}
+            entry.app_stop = entry.cancel_requested = entry.cancel_seen = False
+            if self._started and not self._stopping:
+                self._start_lane(job.lane)
+            self._save()
+            self._cond.notify_all()
+            return self._view(entry)
 
     def forget(self, job_id: str) -> Job:
         """Take a finished job out of the history.
@@ -426,6 +475,7 @@ class Scheduler:
             view = self._view(entry)
             del self._entries[job_id]
             self._save()
+        self.forgotten.call(view)
         return view
 
     def forget_finished(self, project: str | None = None) -> tuple[str, ...]:
@@ -438,16 +488,18 @@ class Scheduler:
             The ids taken out, oldest first.
         """
         with self._cond:
-            gone = tuple(
-                key
-                for key, entry in self._entries.items()
+            gone = [
+                self._view(entry)
+                for entry in self._entries.values()
                 if entry.job.state in FINISHED_STATES and (project is None or entry.job.project == project)
-            )
-            for key in gone:
-                del self._entries[key]
+            ]
+            for job in gone:
+                del self._entries[job.id]
             if gone:
                 self._save()
-        return gone
+        for job in gone:
+            self.forgotten.call(job)
+        return tuple(job.id for job in gone)
 
     def wait(self, job_id: str, timeout: float | None = None) -> Job:
         """Block until a job is finished (or the timeout passes).

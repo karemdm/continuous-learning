@@ -33,7 +33,7 @@ const words = {
   "ui.activity.state.done": "Done", "ui.activity.state.failed": "Failed", "ui.activity.state.cancelled": "Cancelled",
   "ui.activity.result.added": "{count} added", "ui.activity.result.duplicates.one": "{count} duplicate",
   "ui.activity.result.duplicates.other": "{count} duplicates",
-  "ui.activity.cancel": "Cancel", "ui.activity.panel.active": "Running and waiting", "ui.activity.panel.ended": "Recently ended",
+  "ui.activity.cancel": "Cancel", "ui.activity.resume": "Resume", "ui.activity.panel.active": "Running and waiting", "ui.activity.panel.ended": "Recently ended",
   "ui.models.run.left": "about {time} left", "ui.activity.cancelling": "Canceling…", "ui.activity.running.one": "{count} running", "ui.activity.running.other": "{count} running",
   "error.disk_full": "Disk is full", "error.unknown": "Unexpected {code}",
   "ui.activity.kind.ml_install_extra": "Install of {name}", "ui.components.name.sam": "SAM 2.1",
@@ -274,6 +274,32 @@ def test_a_running_job_shows_its_progress_and_cancel_asks_the_queue_and_reads_it
     )
     assert shown["rows"] == 3 and shown["bar"] == ["1", "4"] and shown["cancels"] == ["Cancel", "Cancel"]
     assert shown["asked"] == ["/api/jobs/j1/cancel"] and shown["after"] == 1
+
+
+@needs_node
+def test_a_job_that_kept_what_it_did_offers_resume_which_asks_the_queue_and_reads_it_again():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        await start([
+          job({ id: "j1", state: "cancelled", resumable: true }),
+          job({ id: "j2", state: "failed", resumable: false }),
+        ]);
+        const buttons = list.querySelectorAll(".activity-resume").map((node) => node.closest("li").dataset.jobId);
+        const asked = [];
+        const fetched = globalThis.fetch;
+        globalThis.fetch = async (path, init) => {
+          if (init?.method === "POST") { asked.push(String(path)); jobs = [job({ id: "j1", state: "queued" })]; }
+          return fetched(path, init);
+        };
+        list.querySelector(".activity-resume").click();
+        await settle();
+        return { buttons, text: list.querySelector(".activity-cancel")?.textContent, asked, after: rows().map((row) => row.state) };
+        """,
+    )
+    assert shown["buttons"] == ["j1"] and shown["asked"] == ["/api/jobs/j1/resume"]
+    assert shown["after"] == ["queued"] and shown["text"] == "Cancel"
 
 
 @needs_node

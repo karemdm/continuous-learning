@@ -24,6 +24,20 @@ class JobActive(AppError):
         super().__init__("job_active", {"job": job_id, "state": state})
 
 
+class JobNotResumable(AppError):
+    """The job cannot go on from where it stopped: it ended done or failed, or it keeps nothing to go on."""
+
+    def __init__(self, job_id: str) -> None:
+        super().__init__("job_not_resumable", {"job": job_id})
+
+
+class JobTwinActive(AppError):
+    """The job cannot be resumed while another job doing the same work waits or runs."""
+
+    def __init__(self, job_id: str, twin: str) -> None:
+        super().__init__("job_twin_active", {"job": job_id, "twin": twin})
+
+
 class TaskNotFound(AppError):
     """The project has no task with this id (it may have been deleted)."""
 

@@ -30,6 +30,7 @@ from continuous_learning.ml.core.resume import (
     clean_interrupted,
     close_ended_run,
     drop_finished_run,
+    drop_forgotten_run,
     settle_all_runs,
 )
 from continuous_learning.ml.detection import detect
@@ -275,6 +276,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             partial(clear_after_learning, app_settings, scheduler, workspace.root, images, families)
         )
         scheduler.finished.add(partial(drop_finished_run, workspace.root))  # failed jobs leave no run folder
+        scheduler.forgotten.add(partial(drop_forgotten_run, workspace.root))  # nor a cleared resumable job
         scheduler.finished.add(partial(close_ended_run, projects))  # a run whose job crashed is ended
         projects.add_busy_source(
             scheduler.busy_reasons

@@ -23,6 +23,7 @@ from continuous_learning.ml.core.resume import (
     clean_interrupted,
     close_ended_run,
     drop_finished_run,
+    drop_forgotten_run,
     drop_run,
     settle_all_runs,
 )
@@ -206,12 +207,12 @@ def test_an_interrupted_prediction_resumes_from_the_images_it_had_written(kits, 
     assert done.done == done.total == len(unlabelled)  # the bar counted the images kept as done
 
 
-def test_a_job_stopped_by_a_person_removes_its_run_folder_and_one_stopped_by_the_app_keeps_it(tmp_path):
+def test_a_job_that_can_go_on_later_keeps_its_run_folder_when_it_stops_and_another_removes_it(tmp_path):
     folder = tmp_path / "runs" / "j0001"
     folder.mkdir(parents=True)
-    drop_run(folder, SimpleNamespace(resumes_later=lambda: True))
+    drop_run(folder, SimpleNamespace(keeps_files=lambda: True))
     assert folder.is_dir()
-    drop_run(folder, SimpleNamespace(resumes_later=lambda: False))
+    drop_run(folder, SimpleNamespace(keeps_files=lambda: False))
     assert not folder.exists()
 
 
@@ -231,6 +232,16 @@ def test_a_job_that_ended_in_any_way_loses_its_run_folder(tmp_path):
     drop_finished_run(tmp_path, job_in("failed", 9, "unknown"))  # no folder: nothing to do
 
 
+def test_a_job_a_person_may_resume_keeps_its_run_folder_until_it_leaves_the_history(tmp_path):
+    folder = run_dir(tmp_path, "j0001")
+    (folder / "out").mkdir(parents=True)
+    cancelled = replace(job_in("cancelled", 1), resumable=True)
+    drop_finished_run(tmp_path, cancelled)
+    assert folder.is_dir()
+    drop_forgotten_run(tmp_path, cancelled)
+    assert not folder.exists()
+
+
 def test_at_start_what_the_jobs_that_do_not_resume_left_is_removed_and_a_version_is_never(tmp_path):
     with Workspace.open(tmp_path / "ws") as workspace:
         projects = Projects(workspace)
@@ -241,6 +252,7 @@ def test_at_start_what_the_jobs_that_do_not_resume_left_is_removed_and_a_version
             job_in("done", 3),
             job_in("cancelled", 4),
             job_in("failed", 5, "worker_crashed"),
+            replace(job_in("cancelled", 6), resumable=True),  # a person may resume it
         ]
         for job in jobs:
             run_dir(workspace.root, job.id).mkdir(parents=True)
@@ -250,9 +262,10 @@ def test_at_start_what_the_jobs_that_do_not_resume_left_is_removed_and_a_version
         reserve_number(project_dir, "j0002")  # m2: its job goes back to the queue
         reserve_number(project_dir, "j0003")  # m3: finished
         write_card(project_dir, 3, {"type": SEGMENTATION})
+        reserve_number(project_dir, "j0006")  # m4: its job may still be resumed
         removed = clean_interrupted(workspace.root, projects, jobs)
-        assert sorted(path.name for path in (workspace.root / "runs").iterdir()) == ["j0002"]
-        assert numbers(project_dir) == [2, 3] and len(removed) == 7
+        assert sorted(path.name for path in (workspace.root / "runs").iterdir()) == ["j0002", "j0006"]
+        assert numbers(project_dir) == [2, 3, 4] and len(removed) == 7
         assert read_card(project_dir, 3)["number"] == 3
 
 

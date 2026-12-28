@@ -46,13 +46,16 @@ class Job:
         eta_seconds: seconds left; only set on a running job after 5 s and 5% of the work, else None. It is
             computed when the job is read and never stored.
         device: the device a heavy job runs on (``cpu``, ``mps``, ``cuda:N``), None for a light job.
-        resumed: how many times the app ended while the job ran and it went back to the queue (restart.py).
+        resumed: how many times the job went on after it stopped: the app ended while it ran and it went back
+            to the queue (restart.py), or a person resumed it after a cancel or an interruption.
         cancel_requested: a person asked to cancel the running job; it is still ``running`` until it stops.
         crashes: how many times the job was found running after the app ended abruptly (a clean stop does not
             count); only these use up the one crash restart (restart.py). A file written before the counter
             gives ``resumed``, so a job that already used its restart does not get a second one.
         earlier_seconds: seconds the earlier attempts ran before the job went back to the queue; the whole run
             took this and ``finished - started``.
+        resumable: the job was cancelled or interrupted and can go on from where it stopped when a person asks
+            (``Scheduler.resume``): it has a ``Resume`` and keeps its run folder until then.
     """
 
     id: str
@@ -78,6 +81,7 @@ class Job:
     cancel_requested: bool = False
     crashes: int = 0
     earlier_seconds: int = 0
+    resumable: bool = False
 
     def to_json(self) -> JsonObject:
         """Give the shape written to ``queue.json`` (without the ETA).
@@ -104,6 +108,7 @@ class Job:
             "cancel_requested": self.cancel_requested,
             "crashes": self.crashes,
             "earlier_seconds": self.earlier_seconds,
+            "resumable": self.resumable,
         }
 
     @classmethod
@@ -148,4 +153,5 @@ class Job:
             cancel_requested=data.get("cancel_requested") is True,
             crashes=int(data.get("crashes", resumed)),  # before the counter, resumed was it
             earlier_seconds=int(data.get("earlier_seconds", 0)),
+            resumable=data.get("resumable") is True,
         )

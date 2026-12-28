@@ -1341,8 +1341,14 @@ with that code.
   that was still running.
 - **Work kept.** The run folder of a job that resumes is kept, so its worker finds the files it had written:
   a prediction skips the images whose file or line is whole (section 6) and counts them as done in its progress,
-  with `kept` (Activity: "Resumed after the app was restarted: 24 of 72 were already done"). The cancel file of
+  with `kept` (Activity: "Resumed where it stopped: 24 of 72 were already done"). The cancel file of
   the first attempt is removed before the worker starts again.
+- **Resume by a person.** A job queued with a `Resume` that a person cancelled, or that ended `interrupted`, is
+  `resumable`: it keeps its `resume` in `queue.json` and its run folder (`JobContext.keeps_files`).
+  `POST /api/jobs/{id}/resume`, `continuous-learning jobs resume JOB` and **Resume** in Activity
+  (`Scheduler.resume`) put it back in the queue with the same id, so it goes on as after a restart. They are
+  refused (409 `job_not_resumable`) for any other job, and (409 `job_twin_active`) while another job does the
+  same work. The folder goes when the job leaves the history (`drop_forgotten_run`) or ends otherwise.
 - **Checkpoints.** A fine-tuning (`ml/workers/_checkpoint.py`, in `finetune.py`, `det_finetune.py`,
   `ins_finetune.py`, `ins_finetune_rfdetr.py` and `sem_finetune.py`) writes at the end of every epoch
   `out/checkpoint/last.pt` in its run folder, whole or not at all (a `.part` file renamed into place, only the
@@ -1355,9 +1361,10 @@ with that code.
   (NumPy only, no optimiser) never writes one. The checkpoint is removed once the weights are written; a stop
   keeps it with the run folder.
 - **Cleanup at the end** (`drop_finished_run`, a finish listener of the scheduler): every job that ended, done,
-  failed or cancelled, loses its run folder; a failed worker leaves the end of its log in the error of the job.
+  failed or cancelled, loses its run folder unless it is `resumable`; a failed worker leaves the end of its log in
+  the error of the job.
 - **Cleanup at start** (`clean_interrupted`, before any job runs): every folder of `runs/` that no job going back
-  to the queue owns, and the version folders without a card whose job does not resume (4.1). A
+  to the queue or still `resumable` owns, and the version folders without a card of the other jobs (4.1). A
   version with a card is never removed; when a folder does not say which job made it and holds files, it stays.
   Then `settle_all_runs` brings the run logs of every project up to date (Runs, above).
 
@@ -1523,7 +1530,7 @@ the route.
 | `versions --project ID [--type T] --current N` | `POST .../types/{type}/models/{n}/current` (follows the job that writes its suggestions) |
 | `suggest --project ID [--type T]` | `POST .../types/{type}/predict` (the current version on the images nobody labeled; no new version) |
 | `notes list --project ID [--type T] [--state open\|resolved\|all] [--task N [--job N]]` | `GET .../types/{type}/notes` (open ones by default) |
-| `jobs list [--project ID] [--state S]... [--kind K]... [--limit N]`, `jobs cancel JOB`, `jobs wait JOB`, `jobs clear [--project ID]` | `GET /jobs`, `POST /jobs/{id}/cancel`, `GET /jobs/{id}` until it ends, `DELETE /jobs` |
+| `jobs list [--project ID] [--state S]... [--kind K]... [--limit N]`, `jobs cancel JOB`, `jobs resume JOB [--no-wait]`, `jobs wait JOB`, `jobs clear [--project ID]` | `GET /jobs`, `POST /jobs/{id}/cancel`, `POST /jobs/{id}/resume`, `GET /jobs/{id}` until it ends, `DELETE /jobs` |
 | `trash list`, `trash restore ID [--name NAME]`, `trash purge ID\|--all` | `GET /trash`, `POST /trash/{id}/restore`, `DELETE /trash/{id}`, `POST /storage/trash/clear` |
 | `export --project ID FOLDER [--scope] [--layout] [--format] [--output] [--reference]` | `POST /projects/{id}/export` (a new or empty folder; nothing is overwritten) |
 | `export --project ID FOLDER --training-set [--type T] [--format] [--output]` | `POST /projects/{id}/export/training-set` (train, val and test with the default split) |

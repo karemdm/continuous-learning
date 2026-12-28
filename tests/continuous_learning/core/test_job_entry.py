@@ -62,6 +62,17 @@ def test_only_a_stop_by_the_app_of_a_job_that_can_be_made_again_resumes_later():
     assert not context.resumes_later()
 
 
+def test_a_job_that_can_be_made_again_keeps_its_files_when_a_person_cancels_it_too():
+    entry = running()
+    context = JobContext(Reporter(), entry)
+    entry.cancel_requested = True
+    assert not context.keeps_files()
+    entry.resume = Resume("demo", {})
+    assert context.keeps_files() and not context.resumes_later()
+    entry.cancel_requested = False
+    assert not context.keeps_files()
+
+
 def test_no_eta_before_5_seconds_and_5_percent_or_for_a_job_that_does_not_run():
     entry = running()
     report(entry, 50, 100, None, 1000.0)

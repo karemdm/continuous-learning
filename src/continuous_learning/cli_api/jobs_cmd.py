@@ -1,4 +1,4 @@
-"""``continuous-learning jobs``: list the jobs of the queue, cancel or wait for one, clear the finished."""
+"""``continuous-learning jobs``: list the jobs, cancel, resume or wait for one, clear the finished."""
 
 import argparse
 from typing import Any
@@ -6,6 +6,7 @@ from urllib.parse import urlencode
 
 from continuous_learning.cli_api.jobs import STATE_WORDS, job_text, kind_name, progress_line, wait_for_job
 from continuous_learning.cli_api.runner import (
+    add_no_wait_option,
     columns_text,
     common_options,
     id_segment,
@@ -26,13 +27,13 @@ KINDS = tuple(sorted(NAMED - SHOWN_ONLY))
 
 
 def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    """Add ``jobs`` with its ``list`` (the default), ``cancel``, ``wait`` and ``clear`` commands.
+    """Add ``jobs`` with its ``list`` (the default), ``cancel``, ``resume``, ``wait`` and ``clear`` commands.
 
     Args:
         commands: the sub-parsers of the program.
     """
     jobs = commands.add_parser(
-        "jobs", parents=[common_options()], help="list, cancel or wait for the jobs of the queue"
+        "jobs", parents=[common_options()], help="list, cancel, resume or wait for the jobs of the queue"
     )
     actions = jobs.add_subparsers(dest="action", metavar="action")
     jobs.set_defaults(action="list", project=None, state=None, kind=None, limit=DEFAULT_LIMIT)
@@ -59,11 +60,17 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         default=DEFAULT_LIMIT,
         help=f"at most this many, from 1 to {MAX_LIMIT} (default: {DEFAULT_LIMIT})",
     )
-    for name, text in (("cancel", "cancel a job"), ("wait", "wait until a job ends, showing its progress")):
+    for name, text in (
+        ("cancel", "cancel a job"),
+        ("resume", "resume a cancelled or interrupted job from where it stopped, showing its progress"),
+        ("wait", "wait until a job ends, showing its progress"),
+    ):
         action = actions.add_parser(
             name, parents=[common_options(True)], help=text, description=f"{text.capitalize()}."
         )
         action.add_argument("job", metavar="JOB", help="the job id, for example j0012")
+        if name == "resume":
+            add_no_wait_option(action)
     clear = actions.add_parser(
         "clear",
         parents=[common_options(True)],
@@ -136,6 +143,20 @@ def cancel_job(transport: Transport, args: argparse.Namespace) -> object:
         of the command).
     """
     return {"job": transport.call("POST", f"/api/jobs/{id_segment(args.job)}/cancel")}
+
+
+def resume_job(transport: Transport, args: argparse.Namespace) -> object:
+    """Ask the API to put a cancelled or interrupted job back in the queue, and follow it.
+
+    Args:
+        transport: the connection to the API.
+        args: the parsed options (``job``, ``no_wait``).
+
+    Returns:
+        The job when it ended, or as queued again with ``--no-wait``.
+    """
+    job = transport.call("POST", f"/api/jobs/{id_segment(args.job)}/resume")
+    return job if args.no_wait else wait_for_job(transport, job)
 
 
 def wait_job(transport: Transport, args: argparse.Namespace) -> object:
@@ -233,16 +254,18 @@ def clear_text(result: object) -> str:
 
 
 def run(args: argparse.Namespace) -> int:
-    """Run ``jobs list``, ``jobs cancel``, ``jobs wait`` or ``jobs clear``.
+    """Run ``jobs list``, ``jobs cancel``, ``jobs resume``, ``jobs wait`` or ``jobs clear``.
 
     Args:
         args: the parsed options.
 
     Returns:
-        The exit code (1 when ``wait`` saw the job fail or be cancelled).
+        The exit code (1 when ``wait`` or ``resume`` saw the job fail or be cancelled).
     """
     if args.action == "cancel":
         return run_command(args, cancel_job, cancel_text)
+    if args.action == "resume":
+        return run_command(args, resume_job, job_text)
     if args.action == "wait":
         return run_command(args, wait_job, job_text)
     if args.action == "clear":

@@ -1,7 +1,8 @@
 /**
  * The activity button of the top bar: how many jobs of the queue are running or waiting (the badge) and, in a small
  * panel under it that opens on any screen, up to 5 of those jobs (what and which step, which project, how far, the time
- * left, with Cancel), the last 3 that ended (done, failed or cancelled, each linking to where its result shows) and a
+ * left, with Cancel), the last 3 that ended (done, failed or cancelled, each linking to where its result shows, with
+ * Resume when a cancelled or interrupted one can go on from where it stopped) and a
  * link to the Activity page (`pages/activity.js`), where the history, the filters and the versions live. While the
  * panel is open the queue is read every few seconds; closed, only the count is, more slowly. A failed request is
  * ignored, the next one tries again.
@@ -14,7 +15,7 @@ import { api, codeText, quietly } from "./api.js";
 import { el } from "./dom.js";
 import { formatDate, formatDuration, formatNumber } from "./format.js";
 import { hasText, t } from "./i18n.js";
-import { cancelJob } from "./poll.js";
+import { cancelJob, resumeJob } from "./poll.js";
 import { modelsHref, projectHref } from "./routes.js";
 
 const EVERY_MS = 3000;
@@ -380,6 +381,33 @@ async function cancelAndRefresh(job, afterCancel) {
 }
 
 /**
+ * Build the row of a job that ended, in the panel and on the Activity page: the row of the page and, for a cancelled or
+ * interrupted job that kept what it had done, Resume, which puts it back in the queue to go on from where it stopped.
+ * @param {Object} job - the job of the API.
+ * @param {Function} [afterResume] - called once the queue was read again after Resume (the page draws its list again).
+ * @returns {HTMLElement} the list item.
+ */
+export function endedRow(job, afterResume = () => undefined) {
+  const row = jobRow(job);
+  if (job.resumable) {
+    row.append(el("button", { type: "button", class: "btn btn-ghost btn-sm activity-resume", text: t("ui.activity.resume"), onclick: () => resumeAndRefresh(job, afterResume) }));
+  }
+  return row;
+}
+
+/**
+ * Ask the queue to resume a job and read it again; a refusal (the same work already runs...) shows as a toast.
+ * @param {{id: string}} job - the job of the API.
+ * @param {Function} afterResume - called when the queue was read again.
+ * @returns {Promise<void>} resolves when the queue was read again.
+ */
+async function resumeAndRefresh(job, afterResume) {
+  await resumeJob(job.id).catch(() => null);
+  await refreshActivity(true);
+  afterResume();
+}
+
+/**
  * Make the controls of a row of the panel reachable with the arrow keys, and mark the row by its job.
  * @param {HTMLElement} row - the list item.
  * @param {{id: string}} job - the job of the API.
@@ -410,7 +438,7 @@ function panelItems() {
   const live = active.slice(0, MAX_LIVE).map((job) => reachable(liveRow(job), job));
   const items = [groupHeading("ui.activity.panel.active"), ...(live.length > 0 ? live : [el("li", { class: "menu-empty muted", text: t("ui.activity.none") })])];
   if (ended.length > 0) {
-    items.push(groupHeading("ui.activity.panel.ended"), ...ended.slice(0, MAX_ENDED).map((job) => reachable(jobRow(job), job, true)));
+    items.push(groupHeading("ui.activity.panel.ended"), ...ended.slice(0, MAX_ENDED).map((job) => reachable(endedRow(job), job, true)));
   }
   return items;
 }

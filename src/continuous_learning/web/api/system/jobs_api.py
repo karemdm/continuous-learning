@@ -1,4 +1,4 @@
-"""Routes of the job queue: the interface polls these for progress and sends the cancel."""
+"""Routes of the job queue: the interface polls these for progress and sends the cancel and the resume."""
 
 from typing import Annotated, Any, Literal
 
@@ -44,10 +44,12 @@ class JobOut(BaseModel):
     shown in the language of the reader.
 
     ``device`` is the device a heavy job runs on (its lane), null for a light job. ``resumed`` counts the
-    times the job went back to the queue because the app ended abruptly while it ran (it then went on from
-    where it stopped). ``ahead`` (only in ``GET /api/jobs/{id}``) counts the jobs a queued job waits for in
-    its lane: the running one and those queued before it. ``cancel_requested`` is true once a person asked to
-    cancel a running job: it is still ``running`` until its next check; screens show it as cancelling.
+    times the job went on from where it stopped: the app ended while it ran and it went back to the queue,
+    or a person resumed it. ``resumable`` is true for a cancelled or interrupted job that keeps what it had
+    done and can go on from there (``POST /api/jobs/{id}/resume``). ``ahead`` (only in
+    ``GET /api/jobs/{id}``) counts the jobs a queued job waits for in its lane: the running one and those
+    queued before it. ``cancel_requested`` is true once a person asked to cancel a running job: it is still
+    ``running`` until its next check; screens show it as cancelling.
     ``earlier_seconds`` is how long the attempts before the last one ran: a run took this plus
     ``finished - started``.
     """
@@ -70,6 +72,7 @@ class JobOut(BaseModel):
     resumed: int = 0
     cancel_requested: bool = False
     earlier_seconds: int = 0
+    resumable: bool = False
     ahead: int = 0
 
 
@@ -115,6 +118,7 @@ def job_out(job: Job, ahead: int = 0) -> JobOut:
         resumed=job.resumed,
         cancel_requested=job.cancel_requested,
         earlier_seconds=job.earlier_seconds,
+        resumable=job.resumable,
         ahead=ahead,
     )
 
@@ -209,6 +213,23 @@ def cancel_job(job_id: str, scheduler: SchedulerDep) -> JobOut:
         409 ``job_finished`` when it already ended.
     """
     return job_out(scheduler.cancel(job_id))
+
+
+@router.post("/jobs/{job_id}/resume")
+def resume_job(job_id: str, scheduler: SchedulerDep) -> JobOut:
+    """Put a cancelled or interrupted job back in the queue, to go on from the phase and item it reached.
+
+    Args:
+        job_id: the job id.
+        scheduler: the job queue.
+
+    Returns:
+        The job, ``queued`` with the same id; 404 ``job_not_found``, 409 ``job_active`` while it waits or
+        runs, 409 ``job_not_resumable`` when it is not ``resumable``, or 409 ``job_twin_active`` while
+        another job does the same work.
+    """
+    job = scheduler.resume(job_id)
+    return job_out(job, scheduler.ahead(job_id))
 
 
 @router.post("/jobs/{job_id}/keep-best")

@@ -38,6 +38,8 @@ def test_the_resume_is_kept_in_the_queue_until_the_job_is_finished():
     resume = Resume("x", {"a": 1})
     assert stored(JOB, resume)["resume"] == {"name": "x", "args": {"a": 1}}
     assert stored({**JOB, "finished": "2026-01-01T00:00:00+00:00"}, resume)["resume"] is None
+    ended = {**JOB, "finished": "2026-01-01T00:00:00+00:00", "resumable": True}  # a person may resume it
+    assert stored(ended, resume)["resume"] == {"name": "x", "args": {"a": 1}}
     assert stored(JOB, None) == {**JOB, "resume": None}
 
 

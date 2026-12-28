@@ -26,7 +26,7 @@ def fake_context(resumes: bool) -> SimpleNamespace:
     Returns:
         The context.
     """
-    return SimpleNamespace(job_id="j0001", resumes_later=lambda: resumes)
+    return SimpleNamespace(job_id="j0001", keeps_files=lambda: resumes)
 
 
 def test_the_spec_names_the_family_its_variant_and_the_operation():

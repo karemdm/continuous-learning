@@ -13,7 +13,7 @@
  */
 
 import { eventRow } from "../shell/activity-versions.js";
-import { ACTIVE, FILTERS, FILTER_TEXTS, jobRow, liveRow, projectOf, rememberNames } from "../shell/activity.js";
+import { ACTIVE, FILTERS, FILTER_TEXTS, endedRow, liveRow, projectOf, rememberNames } from "../shell/activity.js";
 import { api } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
@@ -160,7 +160,7 @@ async function drawJobs(s, quiet) {
   if (asked !== choiceHref(s.choice) || !s.list.isConnected) {
     return;
   }
-  s.list.replaceChildren(...answer.jobs.map((job) => (ACTIVE.includes(job.state) ? liveRow(job, () => drawJobs(s, true)) : jobRow(job))));
+  s.list.replaceChildren(...answer.jobs.map((job) => (ACTIVE.includes(job.state) ? liveRow(job, () => drawJobs(s, true)) : endedRow(job, () => drawJobs(s, true)))));
   s.clear.disabled = answer.jobs.length === 0;  // nothing to clear in an empty list
   if (answer.jobs.length === 0) showMessage(s, emptyText(s.choice));
   drawPager(s, answer.jobs.length, answer.total ?? answer.jobs.length);
