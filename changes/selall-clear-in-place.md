@@ -1,1 +1,0 @@
-- The "Select all shown" button on Data > Images turns into "Clear selection" in the same place once every shown image is selected.

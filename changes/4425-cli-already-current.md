@@ -1,1 +1,0 @@
-- `versions --current N` on the version that is already current queues no job and says it is already current.

@@ -1,1 +1,0 @@
-- Internal: an image name with a drive in a later part is matched by the same file name on Linux and Windows.

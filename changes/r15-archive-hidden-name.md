@@ -1,1 +1,0 @@
-- Importing a project archive whose name has an invisible character no longer fails: the project takes the name without it, and the import result says it was renamed.

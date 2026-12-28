@@ -1,1 +1,0 @@
-- Label of detection and segmentation says "Learn again" once a version exists, as Models > Train does.

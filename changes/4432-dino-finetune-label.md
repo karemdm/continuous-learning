@@ -1,1 +1,0 @@
-- The size of the DINOv2 fine-tuning family is labelled ViT-B/14, so the name no longer repeats DINOv2.

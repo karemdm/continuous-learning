@@ -1,1 +1,0 @@
-- Label: in the Boxes and Shapes tabs, the Reject button of the selected suggestion no longer covers its level.

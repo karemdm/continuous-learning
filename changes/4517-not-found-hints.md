@@ -1,1 +1,0 @@
-- The error for a missing project points to the Trash, and the one for a missing annotation type says where to add it.

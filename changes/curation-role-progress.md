@@ -1,1 +1,0 @@
-- Keeping many images to measure, or teaching with them, in Curation now goes in pieces and the dialog says how many images are done.

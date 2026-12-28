@@ -1,1 +1,0 @@
-- Boxes and shapes: Train, the CLI and the server now start on the same family, the first that can train as installed (the one recommended on the device, else by group, never one that needs an extra that is missing).

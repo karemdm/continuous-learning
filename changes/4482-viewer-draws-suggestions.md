@@ -1,1 +1,0 @@
-- The image viewer of Data draws the boxes and shapes a model suggested (dashed, never filled), as the grid does, while **Show labels** is on.

@@ -1,1 +1,0 @@
-- The outlines drawn on the thumbnails of Data have a light halo, so they show on a dark or a busy picture in every thumbnail size.

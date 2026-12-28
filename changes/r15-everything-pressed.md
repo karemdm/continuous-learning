@@ -1,1 +1,0 @@
-- Label of boxes and shapes: Show everything is no longer shown pressed while Geometry issues lists the images, and the Compare toggle names its key W.

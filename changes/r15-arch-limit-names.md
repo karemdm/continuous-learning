@@ -1,1 +1,0 @@
-- Internal: the ids of one API call have their own limit name in the JS, apart from the ids of an address; docstrings name the limits the code uses.

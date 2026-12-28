@@ -1,1 +1,0 @@
-- The `--open` option of `serve` opens the browser only once the server is listening, however long the start takes.

@@ -1,1 +1,0 @@
-- The project list, its tiles and the class list of the overview show the first defect class of an anomaly project in the language of the screen (Defeito in Portuguese).

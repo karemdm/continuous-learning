@@ -1,1 +1,0 @@
-- Curation groups call an image with boxes or shapes that nobody marked complete "In progress", not "No label", and suggest keeping it before an image with no label.

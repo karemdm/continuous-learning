@@ -1,1 +1,0 @@
-- The list of three sizes after a click-to-segment click no longer repeats the key hint, so it is smaller and leaves the mask uncovered more often.

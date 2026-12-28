@@ -11,6 +11,89 @@ Until a release, each change is a fragment in [`changes/`](changes/README.md), o
 
 ## Unreleased
 
+## 0.5.14 - 2026-12-28
+
+- The error for a missing project points to the Trash, and the one for a missing annotation type says where to add it.
+- A learn job that was suggesting labels when the app was restarted now resumes from the images it had already done, for the detection by-example families. Activity and the run say how many were kept.
+- Each project remembers its own folders in Import a folder, Import a labeled dataset and the import of boxes and shapes; a new project starts with an empty field.
+- A project archive that lists a file an export never writes (another kind of file, or one in another folder) is refused before anything is imported.
+- The role of an image (taught, kept to measure, in progress, unlabeled) is decided by one rule that Data, Curation and the reports share, and the images list filters by it with the same names Curation uses (`role=taught|measure|in_progress|unlabeled`).
+- The Activity panel lists cancelled jobs among the recently ended ones, and a job that ended no longer keeps the note that it started again after a restart.
+- The thumbnails of Curation (its gallery and the grid under the map) draw the boxes and shapes of the images and the dashed suggestions, as in Images; the gallery has the same **Show labels** switch.
+- The image viewer of Data draws the boxes and shapes a model suggested (dashed, never filled), as the grid does, while **Show labels** is on.
+- Curation shows an image with boxes or shapes that is not marked complete as In progress on the map, in its legend, in the selection summary and in the gallery chips, as in the groups.
+- Curation: in a group of copies, a click on a thumbnail chooses the image that stays (the app suggests one), and "Move the others to the trash" removes the other copies from the project, with an Undo; groups of similar images no longer mark an image that stays.
+- The list of three sizes after a click-to-segment click no longer repeats the key hint, so it is smaller and leaves the mask uncovered more often.
+- Curation: a check with no count shows a dash and says what gives it, instead of "Not run"; the health checks run by themselves on images never measured; Possible mislabels has no chip on a type it cannot check.
+- Curation groups call an image with boxes or shapes that nobody marked complete "In progress", not "No label", and suggest keeping it before an image with no label.
+- In Portuguese the default defect class of an anomaly project shows as Defeito on Label, Data and Settings too, as it does in the project lists.
+- The image viewer of Data reads each image again as it shows it, so a label saved in another tab since the page opened is told and drawn (no more old suggestion over a labelled image), and its tile in the grid follows.
+- The Duration of a version learned from examples counts the embedding that came before it, not only the learning.
+- Label forgets a kept task or job that no longer exists, so it stops asking for it at every opening.
+- The delete dialog of a version counts the suggestions it removes without the images kept to measure, as the card of the version does.
+- Ctrl+Z removes the last click-to-segment point while points are being placed, as Backspace does.
+- The toasts of flagging an image and of removing the flag end with a period.
+- Models reads the family catalogue once when it opens, not twice.
+- The size of the DINOv2 fine-tuning family is labelled ViT-B/14, so the name no longer repeats DINOv2.
+- The progress of a training in the terminal names its epoch, for example `epoch 2 of 60`, as the Models screen does.
+- `versions --current N` on the version that is already current queues no job and says it is already current.
+- The `learn` command of boxes and shapes with no `--family` trains with the same family the Train screen picks when the recommended one is not installed, instead of failing.
+- Activity: Clear finished jobs is disabled while the list is empty.
+- Activity: "Clear finished jobs" moves to the top of the page; the filters and the project share one row.
+- The `--format` of `import boxes` and of `export` is checked by the command line, as the one of `import shapes` already was: a wrong value is a usage error that lists the formats.
+- The `import` command also counts the images that kept a different label and the files listed twice, skipped or not found.
+- Command line: `jobs list` and `jobs clear` refuse an unknown project, `--type` names the types of the project when it lacks one, and an import writes why boxes or shapes were refused.
+- `export --model` ends by naming the ONNX files, their folder and whether the exported file was checked against the version.
+- The `learn` and `suggest` commands no longer write "done" when their embedding step ends; only the end of the whole action says done.
+- `versions --current`, `measure --model` and `export --model` refuse a version number below 1 by naming the option, like `--epochs`.
+- Comparing two versions that gave the same answer to every image says they learned the same thing, instead of asking for more images.
+- Keeping many images to measure, or teaching with them, in Curation now goes in pieces and the dialog says how many images are done.
+- Curation counts an image whose boxes or shapes are marked complete as taught (in the selection line and Colour by role) and names the classes of its objects.
+- Curation: the name of each check stands out on its tile.
+- Boxes and shapes: Train, the CLI and the server now start on the same family, the first that can train as installed (the one recommended on the device, else by group, never one that needs an extra that is missing).
+- The project list, its tiles and the class list of the overview show the first defect class of an anomaly project in the language of the screen (Defeito in Portuguese).
+- Data: a Curation selection opened in Images is named "Curation selection" whatever its size, not "images from a link".
+- Label of detection and segmentation says "Learn again" once a version exists, as Models > Train does.
+- `learn --epochs` with no `--family` on a type whose default family does not train says to name a fine-tuning family, instead of naming the type as a family.
+- Models > Versions: the Macro-F1 column head shows its explanation again, and the Macro-F1 glosses and chart titles start with a capital in both languages.
+- The embed job stores the similarity map layout and its clusters when it ends, so the first time the map is opened it no longer clusters inside the request.
+- Overview says how many images are kept to measure when the goal is short and no image is left to label, and offers to use them as examples instead of only importing.
+- Label: Accept the Likely leaves out the images whose suggestion was marked wrong in the sample; they stay to review one by one.
+- Importing a project archive whose name has an invisible character no longer fails: the project takes the name without it, and the import result says it was renamed.
+- Project archives leave out the stored layouts of the similarity map, which the app makes again.
+- Importing boxes, an image name with a drive inside it (`sub/D:a.jpg`) is looked for only by its file name in the chosen folders.
+- Label of boxes and shapes: Show everything is no longer shown pressed while Geometry issues lists the images, and the Compare toggle names its key W.
+- Label: in Check labels the bar says "Flag for review" like the Info tab, and both buttons show the Shift + M shortcut.
+- Shortcuts: g then s opens the Settings of the open project, like the other g shortcuts.
+- The message for a tag, view or region name with a hidden character no longer mentions dots, which only apply to project, class and task names.
+- The import report counts "Masks found" and says they label no image (Segmentation reads them in Classes of the masks, Anomaly shows them as the defect region), instead of calling them segmentation masks in every project.
+- The Learn button of Label and Data and the next step of Overview count an image of several classes once ("Learn from 30 examples" for 30 labeled images, not the sum of the classes).
+- The legend of the similarity map lists the classes in their order, then the images kept to measure, then those with none.
+- The outlines drawn on the thumbnails of Data have a light halo, so they show on a dark or a busy picture in every thumbnail size.
+- Curation: changing a region's images or putting a deleted region back keeps only images of the project, and a region's layout must be one the map made.
+- Label: in the Boxes and Shapes tabs, the Reject button of the selected suggestion no longer covers its level.
+- The toggle of the Data toolbar and the check of the image viewer have one name, Show labels (Mostrar rótulos).
+- The Data and Curation grids read the images shown again when the tab becomes visible, and the Curation viewer reads each image again, so a label saved in another tab shows without a reload.
+- Label: the tag of a suggested box or mask that touches the top of the image sits inside it instead of being cut off.
+- Label: messages over the side panel stay above the "Go to the next image" checkbox and "None of these" instead of covering them.
+- A file read while it is being replaced on Windows is read again instead of being called damaged.
+- The "Select all shown" button on Data > Images turns into "Clear selection" in the same place once every shown image is selected.
+- The `--open` option of `serve` opens the browser only once the server is listening, however long the start takes.
+- On a phone the Overview tasks keep Show images and Label, and a task or job count reads "200 images" where the column heads are hidden.
+- Data: a saved filter also keeps Flagged, Open notes, Checked and Not checked.
+- Runs counts suggestions in boxes or masks with the unit; the Precision card footer reads like the other metric cards; the research-only note is not repeated.
+- Internal: the clusters of the Curation map are found in about half the time at 10,000 images, with the same result.
+- Internal: the map job keeps the clusters it already made for the same images and clustering instead of clustering again.
+- Internal: the ids of one API call have their own limit name in the JS, apart from the ids of an address; docstrings name the limits the code uses.
+- Internal: a CSV text cell that starts with a tab or a carriage return is written as text, like one that starts with a formula sign.
+- Internal: the Data page reads the jobs of a task once while it opens; the scope bar and the Tasks panel share that read.
+- Internal: an image name with a drive in a later part is matched by the same file name on Linux and Windows.
+- Internal: a test assert is formatted on one line.
+- Internal: changing or deleting a region by the id of the kept Images selection answers 404, as the list does not hold it.
+- Internal: the types of a project are read even when an answer lists a type with no classes.
+- Internal: the two JS readers of a selection have names that say what they read (readSelectedImages, readSelectionSummary).
+- Internal: the browser tests follow the Select all button that becomes Clear and the Curation check that runs by itself.
+
 ## 0.5.13 - 2026-12-28
 
 - Export folder fields show one example path, the one of the system the browser runs on, so it fits a phone.

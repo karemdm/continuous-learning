@@ -1,1 +1,0 @@
-- The Duration of a version learned from examples counts the embedding that came before it, not only the learning.
