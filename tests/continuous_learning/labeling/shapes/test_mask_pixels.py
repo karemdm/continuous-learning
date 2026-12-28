@@ -5,6 +5,7 @@ import io
 import numpy as np
 import pytest
 from PIL import Image
+from tests.continuous_learning.labeling.shapes.conftest import HEIGHT, WIDTH, disc, grid
 
 from continuous_learning.core.errors_labels import MaskInvalid, MaskTooLarge
 from continuous_learning.labeling.shapes import mask_pixels as shapes_module
@@ -16,18 +17,6 @@ from continuous_learning.labeling.shapes.mask_pixels import (
     rle_decode,
     rle_encode,
 )
-
-WIDTH, HEIGHT = 120, 80
-
-
-def grid():
-    return np.mgrid[:HEIGHT, :WIDTH]
-
-
-def disc(cx, cy, radius):
-    rows, cols = grid()
-    return (cols - cx) ** 2 + (rows - cy) ** 2 < radius**2
-
 
 FIXTURES = {
     "disc": disc(60, 40, 30),

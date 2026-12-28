@@ -2,6 +2,7 @@
 
 import numpy as np
 import pytest
+from tests.continuous_learning.labeling.shapes.conftest import HEIGHT, WIDTH, disc, grid
 
 from continuous_learning.core.errors_labels import ShapeDegenerate, ShapeInvalid
 from continuous_learning.labeling.shapes import geometry as shapes_module
@@ -20,18 +21,6 @@ from continuous_learning.labeling.shapes.geometry import (
     unpinch,
 )
 from continuous_learning.labeling.shapes.mask_pixels import iou
-
-WIDTH, HEIGHT = 120, 80
-
-
-def grid():
-    return np.mgrid[:HEIGHT, :WIDTH]
-
-
-def disc(cx, cy, radius):
-    rows, cols = grid()
-    return (cols - cx) ** 2 + (rows - cy) ** 2 < radius**2
-
 
 FIXTURES = {
     "disc": disc(60, 40, 30),
