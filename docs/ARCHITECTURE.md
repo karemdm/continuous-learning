@@ -1344,7 +1344,7 @@ with that code.
   with `kept` (Activity: "Resumed where it stopped: 24 of 72 were already done"). The cancel file of
   the first attempt is removed before the worker starts again.
 - **Jobs of Data.** The map, the health check, the label check and the text search are made again from the
-  start (what they write is cached per image, so little is done twice).
+  start; the health check keeps the images it had measured and the text search the embeddings in the cache.
 - **Work in two steps.** A learning from examples and the prediction of a version of examples first queue the
   embedding of the images that have none, and that job queues the next one when it ends. Both jobs share one
   `Resume` whose `step` names the job to make again (`ml/learning/learn_resume.py`): the embedding keeps the
