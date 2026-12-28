@@ -31,6 +31,7 @@ from continuous_learning.core.errors_projects import (
     ServerOnOtherHost,
     ServerOnOtherPort,
     TypeChoiceNeeded,
+    TypeNotInProject,
     WorkspaceInUse,
 )
 
@@ -222,21 +223,24 @@ def resolve_type(transport: Transport, args: argparse.Namespace) -> str:
         args: the parsed options (``project`` and ``type``, None when it was not given).
 
     Returns:
-        ``--type`` when it was given; else the only type of the project, or classification when the project
-        has several and one of them is classification.
+        ``--type`` when the project has it; else the only type of the project, or classification when the
+        project has several and one of them is classification.
 
     Raises:
+        TypeNotInProject: if ``--type`` names a type the project does not have; the error lists its types.
         TypeChoiceNeeded: if the project has several types, none of them classification.
     """
-    if args.type is None:
-        project = transport.call("GET", f"/api/projects/{id_segment(args.project)}")
-        types = [str(item) for item in project.get("types", [])] if isinstance(project, dict) else []
-        if len(types) == 1:
-            args.type = types[0]
-        elif DEFAULT_TYPE in types or not types:
-            args.type = DEFAULT_TYPE
-        else:
-            raise TypeChoiceNeeded(", ".join(types))
+    project = transport.call("GET", f"/api/projects/{id_segment(args.project)}")
+    types = [str(item) for item in project.get("types", [])] if isinstance(project, dict) else []
+    if args.type is not None:
+        if types and args.type not in types:
+            raise TypeNotInProject(str(args.type), ", ".join(types))
+    elif len(types) == 1:
+        args.type = types[0]
+    elif DEFAULT_TYPE in types or not types:
+        args.type = DEFAULT_TYPE
+    else:
+        raise TypeChoiceNeeded(", ".join(types))
     return str(args.type)
 
 

@@ -134,9 +134,26 @@ def test_the_end_of_an_import_or_an_export_is_one_line_with_its_counts(monkeypat
     shapes = {"counts": {"added": 8}, "labels": {"objects": 1, "boxes": 0}}
     assert job_text(job("j3", "done", shapes, kind="import_images")).endswith(": 8 added, 1 shape")
     polygons = {"counts": {"added": 8}, "labels": {"refused": {"box_shape": 29, "box_invalid": 1}}}
-    assert job_text(job("j4", "done", polygons, kind="import_images")).endswith(": 8 added, 30 boxes refused")
+    assert job_text(job("j4", "done", polygons, kind="import_images")).splitlines() == [
+        "Importing images: done (job j4): 8 added, 30 boxes refused",
+        "  29 polygons or other shapes",
+        "  1 box that is not four numbers",
+    ]
     kinds = {"counts": {"added": 1}, "labels": {"shapes": True, "objects": 0, "refused": {"shape_kind": 1}}}
-    assert job_text(job("j5", "done", kinds, kind="import_images")).endswith(": 1 added, 1 shape refused")
+    assert job_text(job("j5", "done", kinds, kind="import_images")).endswith(
+        ": 1 added, 1 shape refused\n  1 box, point or other shape"
+    )
+    items = [{"image": f"{n}.jpg", "reason": "box_outside"} for n in "abcd"] + [
+        {"image": "a.jpg", "reason": "box_outside"}
+    ]
+    outside = {
+        "counts": {"added": 1},
+        "labels": {"refused": {"box_outside": 5, "box_degenerate": 1}, "refused_items": items},
+    }
+    assert job_text(job("j7", "done", outside, kind="import_images")).splitlines()[1:] == [
+        "  5 boxes outside the image (a.jpg, b.jpg, c.jpg, ...)",
+        "  1 box with no area",
+    ]
     csv = {"counts": {"added": 0, "duplicates": 6}, "labels": {"kept": 6, "in_import": 1, "missing_count": 2}}
     assert job_text(job("j6", "done", csv, kind="import_images")).endswith(
         ": 0 added, 6 duplicates, 6 kept their label, 1 listed twice, 2 not found"

@@ -25,7 +25,7 @@ from continuous_learning.cli_api.runner import (
 )
 from continuous_learning.cli_api.transport import ApiError
 from continuous_learning.core.config import ENV_HOME, ENV_PORT
-from continuous_learning.core.errors_projects import TypeChoiceNeeded, WorkspaceInUse
+from continuous_learning.core.errors_projects import TypeChoiceNeeded, TypeNotInProject, WorkspaceInUse
 from continuous_learning.core.workspace import Workspace
 
 
@@ -70,7 +70,7 @@ class ProjectOf:
 @pytest.mark.parametrize(
     ("given", "types", "expected"),
     [
-        ("detection", ["classification"], "detection"),
+        ("detection", ["classification", "detection"], "detection"),
         (None, ["anomaly"], "anomaly"),
         (None, ["segmentation", "classification"], "classification"),
     ],
@@ -81,6 +81,14 @@ def test_the_type_is_the_one_given_else_the_only_one_of_the_project_else_classif
     args = argparse.Namespace(project="p1", type=given)
     assert resolve_type(ProjectOf(types), args) == expected
     assert args.type == expected
+
+
+def test_a_type_the_project_does_not_have_is_refused_with_the_ones_it_has():
+    with pytest.raises(TypeNotInProject) as raised:
+        resolve_type(
+            ProjectOf(["classification", "detection"]), argparse.Namespace(project="p1", type="anomaly")
+        )
+    assert raised.value.params == {"type": "anomaly", "available": "classification, detection"}
 
 
 def test_several_types_with_no_classification_ask_to_name_one():

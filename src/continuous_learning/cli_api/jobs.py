@@ -189,9 +189,9 @@ def import_counts(result: dict[str, Any]) -> list[str]:
 
     Returns:
         The images added (always), the duplicates, refused, ignored and masks, then the labels, boxes and
-        shapes set, the boxes or shapes refused (``--json`` gives the reasons), the classes made, the images
-        that kept a different label, the files listed twice, skipped or not found, each only when there are
-        some.
+        shapes set, the boxes or shapes refused (``refused_lines`` gives the reasons), the classes made, the
+        images that kept a different label, the files listed twice, skipped or not found, each only when
+        there are some.
     """
     counts = result.get("counts") or {}
     labels = result.get("labels") or {}
@@ -213,6 +213,36 @@ def import_counts(result: dict[str, Any]) -> list[str]:
         ]
     )
     return parts
+
+
+SHOWN_FILES = 3  # the file names listed with each reason of a refusal
+
+
+def refused_lines(result: dict[str, Any]) -> list[str]:
+    """Write why an import refused boxes or shapes: each reason with its count and a few file names.
+
+    Args:
+        result: the result of an ``import_images`` job.
+
+    Returns:
+        One indented line per reason (``  2 boxes outside the image (a.jpg, b.jpg)``), the most frequent
+        first; nothing when none was refused.
+    """
+    labels = result.get("labels") or {}
+    words = texts("en")
+    prefix = "ui.shapeimport" if labels.get("shapes") else "ui.boximport"
+    lines = []
+    for reason, count in sorted((labels.get("refused") or {}).items(), key=lambda pair: -pair[1]):
+        number = "one" if count == 1 else "other"
+        text = words.get(f"{prefix}.reason.{reason}.{number}", "{count} " + reason).replace(
+            "{count}", str(count)
+        )
+        images = list(
+            dict.fromkeys(str(i["image"]) for i in labels.get("refused_items") or [] if i["reason"] == reason)
+        )
+        names = ", ".join([*images[:SHOWN_FILES], *(["..."] if len(images) > SHOWN_FILES else [])])
+        lines.append(f"  {text} ({names})" if names else f"  {text}")
+    return lines
 
 
 def imported_nothing(job: dict[str, Any]) -> bool:
@@ -338,6 +368,8 @@ def job_text(job: object) -> str:
     parts = summary(job["result"]) if summary and job["state"] == "done" and job.get("result") else []
     if parts:
         line = f"{line}: {', '.join(parts)}"
+    if job["kind"] == "import_images" and job["state"] == "done":
+        line = "\n".join([line, *refused_lines(job.get("result") or {})])
     if not job.get("error_code"):
         return line
     return f"{line}\n{message(job['error_code'], job.get('error_params') or {}, chosen_language())}"

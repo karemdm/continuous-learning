@@ -9,6 +9,8 @@ class FakeTransport:
         self.calls = []
 
     def call(self, method, path, body=None):
+        if path == "/api/projects/p1":
+            return {"types": ["detection", "classification"]}
         self.calls.append((method, path, body))
         return {"notes": [], "open": 0}
 

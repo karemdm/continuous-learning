@@ -91,6 +91,20 @@ def limit_argument(value: str) -> int:
     return int(value)
 
 
+def check_project(transport: Transport, args: argparse.Namespace) -> None:
+    """Make sure the project of ``--project`` exists, as the other commands do.
+
+    Args:
+        transport: the connection to the API.
+        args: the parsed options (``project``, None when it was not given).
+
+    Raises:
+        ApiError: ``project_not_found`` when the API does not know the project.
+    """
+    if args.project:
+        transport.call("GET", f"/api/projects/{id_segment(args.project)}")
+
+
 def list_jobs(transport: Transport, args: argparse.Namespace) -> object:
     """Ask the API for the jobs.
 
@@ -102,6 +116,7 @@ def list_jobs(transport: Transport, args: argparse.Namespace) -> object:
         The answer of ``GET /api/jobs``.
     """
     query: list[tuple[str, str]] = [("limit", str(args.limit))]
+    check_project(transport, args)
     if args.project:
         query.append(("project", args.project))
     query += [("state", state) for state in args.state or []]
@@ -146,6 +161,7 @@ def clear_jobs(transport: Transport, args: argparse.Namespace) -> object:
     Returns:
         The answer of ``DELETE /api/jobs``: the ids taken out.
     """
+    check_project(transport, args)
     suffix = f"?{urlencode({'project': args.project})}" if args.project else ""
     return transport.call("DELETE", f"/api/jobs{suffix}")
 

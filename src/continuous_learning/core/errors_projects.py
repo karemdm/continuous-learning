@@ -228,6 +228,13 @@ class TypeNotFound(AppError):
         super().__init__("type_not_found", {"type": annotation_type})
 
 
+class TypeNotInProject(AppError):
+    """A command named an annotation type the project does not have (the error lists the ones it has)."""
+
+    def __init__(self, annotation_type: str, available: str) -> None:
+        super().__init__("type_not_in_project", {"type": annotation_type, "available": available})
+
+
 class TypeChoiceNeeded(AppError):
     """The project has several annotation types a command applies to, and none was named."""
 
