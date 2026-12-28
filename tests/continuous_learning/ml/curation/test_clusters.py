@@ -1,6 +1,13 @@
 import numpy as np
 
-from continuous_learning.ml.curation.clusters import biggest_first, cluster, join_noise, kmeans, silhouette
+from continuous_learning.ml.curation.clusters import (
+    biggest_first,
+    cluster,
+    join_noise,
+    kmeans,
+    means_by_cluster,
+    silhouette,
+)
 
 
 def blobs(per=15, centres=((0, 0), (10, 0), (0, 10), (10, 10)), seed=0):
@@ -64,3 +71,13 @@ def test_noise_joins_the_nearest_cluster_and_the_biggest_comes_first():
     assert join_noise(x, labels).tolist() == [0, 0, 0, 1, 1, 1, 0]
     assert join_noise(x, np.full(7, -1)).tolist() == [0] * 7
     assert biggest_first(np.array([1, 1, 0, 2, 2, 2])).tolist() == [1, 1, 2, 0, 0, 0]
+
+
+def test_the_centres_move_to_the_mean_of_their_points_and_an_empty_cluster_stays():
+    x = np.random.default_rng(2).normal(size=(40, 3))
+    assigned = np.array([0, 2, 3] * 13 + [3])  # no point in cluster 1
+    middle = np.full((4, 3), 7.0)
+    means_by_cluster(x, assigned, middle)
+    for number in (0, 2, 3):
+        assert np.allclose(middle[number], x[assigned == number].mean(axis=0), rtol=0, atol=1e-12)
+    assert (middle[1] == 7.0).all()

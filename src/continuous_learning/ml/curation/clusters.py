@@ -18,51 +18,72 @@ STARTS = 10  # starts of k-means; the one with the lowest inertia is kept
 SEED = 0
 
 
-def squared_distances(x: np.ndarray, centres: np.ndarray) -> np.ndarray:
+def squared_distances(x: np.ndarray, centres: np.ndarray, squares: np.ndarray | None = None) -> np.ndarray:
     """Give the squared distance of every point to every centre.
 
     Args:
         x: ``(n, dim)``.
         centres: ``(k, dim)``.
+        squares: ``(x**2).sum(axis=1)`` when the caller has it already (k-means asks for it many times).
 
     Returns:
         ``(n, k)``.
     """
-    return np.asarray((x**2).sum(axis=1)[:, None] - 2.0 * x @ centres.T + (centres**2).sum(axis=1)[None, :])
+    own = (x**2).sum(axis=1) if squares is None else squares
+    return np.asarray(own[:, None] - 2.0 * x @ centres.T + (centres**2).sum(axis=1)[None, :])
 
 
-def kmeans_start(x: np.ndarray, k: int, rng: np.random.Generator) -> tuple[np.ndarray, float]:
+def means_by_cluster(x: np.ndarray, assigned: np.ndarray, middle: np.ndarray) -> None:
+    """Move each centre to the mean of its points (a centre with no point stays where it is).
+
+    The result is ``x[assigned == number].mean(axis=0)`` for each centre, to the last rounding.
+
+    Args:
+        x: ``(n, dim)`` float64.
+        assigned: the cluster of each point.
+        middle: ``(k, dim)`` the centres; changed in place.
+    """
+    order = np.argsort(assigned, kind="stable")
+    sizes = np.bincount(assigned, minlength=len(middle))
+    filled = np.flatnonzero(sizes)
+    firsts = (np.cumsum(sizes) - sizes)[filled]
+    middle[filled] = np.add.reduceat(x[order], firsts, axis=0) / sizes[filled][:, None]
+
+
+def kmeans_start(
+    x: np.ndarray, k: int, rng: np.random.Generator, squares: np.ndarray | None = None
+) -> tuple[np.ndarray, float]:
     """Run one start of k-means (k-means++ start, Lloyd steps).
 
     Args:
         x: ``(n, dim)`` float64.
         k: the number of clusters, at most ``n``.
         rng: the seeded generator.
+        squares: ``(x**2).sum(axis=1)``, made here when not given.
 
     Returns:
         The cluster of each point, ``(n,)`` ints in ``0..k-1``, and the inertia (the sum of the squared
         distances of the points to their centre).
     """
+    squares = (x**2).sum(axis=1) if squares is None else squares
     centres = [x[rng.integers(len(x))]]
     nearest = np.full(len(x), np.inf)
     for _ in range(1, k):
         # the distance to the nearest centre so far: only the newest centre can bring it down
-        nearest = np.minimum(nearest, np.maximum(squared_distances(x, centres[-1][None, :])[:, 0], 0.0))
+        newest = squared_distances(x, centres[-1][None, :], squares)[:, 0]
+        nearest = np.minimum(nearest, np.maximum(newest, 0.0))
         total = nearest.sum()
         index = rng.choice(len(x), p=nearest / total) if total > 0 else rng.integers(len(x))
         centres.append(x[index])
     middle = np.array(centres)
     assigned = np.zeros(len(x), dtype=np.int64)
     for step in range(ITERATIONS):
-        found = squared_distances(x, middle).argmin(axis=1)
+        found = squared_distances(x, middle, squares).argmin(axis=1)
         if step and np.array_equal(found, assigned):
             break
         assigned = found
-        for number in range(k):
-            members = x[assigned == number]
-            if len(members):
-                middle[number] = members.mean(axis=0)
-    distances = np.maximum(squared_distances(x, middle), 0.0)
+        means_by_cluster(x, assigned, middle)
+    distances = np.maximum(squared_distances(x, middle, squares), 0.0)
     return assigned, float(distances[np.arange(len(x)), assigned].sum())
 
 
@@ -82,9 +103,10 @@ def kmeans(x: np.ndarray, k: int, seed: int = SEED, starts: int = STARTS) -> np.
         The cluster of each point, ``(n,)`` ints in ``0..k-1``.
     """
     rng = np.random.default_rng(seed)
+    squares = (x**2).sum(axis=1)
     best, lowest = np.zeros(len(x), dtype=np.int64), np.inf
     for _ in range(max(starts, 1)):
-        assigned, inertia = kmeans_start(x, k, rng)
+        assigned, inertia = kmeans_start(x, k, rng, squares)
         if inertia < lowest:
             best, lowest = assigned, inertia
     return best
