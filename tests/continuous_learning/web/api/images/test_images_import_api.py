@@ -3,33 +3,15 @@
 import threading
 
 import pytest
-from PIL import Image
+from tests.continuous_learning.web.api.images.conftest import create, import_folder, write_mask
 from tests.continuous_learning.web.conftest import wait_for_job
 
 WAIT = 10
 
 
-def create(client, name="Flowers"):
-    response = client.post("/api/projects", json={"name": name})
-    assert response.status_code == 201, response.text
-    return response.json()["id"]
-
-
 @pytest.fixture
 def pid(client):
     return create(client)
-
-
-@pytest.fixture
-def folder(tmp_path, make_image):
-    root = tmp_path / "photos"
-    for number in range(4):
-        make_image(root / f"{number}.jpg", seed=number, size=(120, 80))
-    return root
-
-
-def import_folder(client, pid, path, **headers):
-    return client.post(f"/api/projects/{pid}/images/import-folder", json={"path": str(path)}, headers=headers)
 
 
 def test_import_folder_queues_a_job_whose_result_has_the_counts(client, pid, folder):
@@ -106,12 +88,6 @@ def test_upload_into_a_missing_project_is_404(client, tmp_path, make_image):
         "/api/projects/p0042/images/upload", files=[("files", ("a.png", data, "image/png"))]
     )
     assert response.status_code == 404
-
-
-def write_mask(path, size=(120, 80)):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    Image.new("L", size, 0).save(path)
-    return path
 
 
 def test_upload_pairs_masks_and_detection_can_be_off(client, pid, tmp_path, make_image):
