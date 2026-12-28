@@ -64,10 +64,11 @@ def test_a_version_that_made_no_suggestion_has_no_line_of_levels():
     # every image labeled or kept to measure: "Suggestions (Likely: 0 · Uncertain: 0 · Don't know: 0)"
     expression = (
         "[suggestionsLine({n: 0, likely: 0, uncertain: 0, dont_know: 0}), suggestionsLine(null),"
-        " suggestionsLine({n: 2})]"
+        " suggestionsLine({n: 2}), suggestionsLine({n: 2, boxes: 30}), suggestionsLine({n: 2, masks: 3})]"
     )
-    empty, none, two = node_json(("shell", "measure.js"), "suggestionsLine", expression)
+    empty, none, two, boxes, masks = node_json(("shell", "measure.js"), "suggestionsLine", expression)
     assert empty == "" and none == "" and two == "ui.models.runs.levels"
+    assert boxes == "ui.models.runs.levels_boxes" and masks == "ui.models.runs.levels_masks"
 
 
 @needs_node
