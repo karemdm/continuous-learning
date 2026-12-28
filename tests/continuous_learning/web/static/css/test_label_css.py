@@ -230,6 +230,9 @@ def test_the_queue_toolbar_is_one_row_from_1280_px_and_the_order_explanation_wai
     # the levels and Accept the Likely stay one block, so the button never wraps alone
     assert ".review-row-upper { display: contents; }" in wide and ".review-row-lower { order: 1; }" in wide
     assert ".review-row-lower:has" not in wide
+    # a row below 1800 px drops the icons of the levels and the word Order: pt keeps Check labels on the row
+    lean = css[css.index("@container review (max-width: 1799px)") :].split("\n}\n")[0]
+    assert ".chip-level .suggest-icon" in lean and ".review-order-label" in lean
     script = read_static("js", "components", "review", "review-filter.js")
     assert "createPopover" in script and "review-order-help" in script
 
