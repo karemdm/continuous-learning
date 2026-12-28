@@ -447,6 +447,7 @@
   "ui.project.change_type.none": "O projeto já tem todos os tipos disponíveis.",
   "ui.project.multi_label.label": "Várias classes por imagem",
   "ui.project.multi_label.help": "Cada imagem pode ter qualquer número de classes, ou nenhuma. Só pode mudar enquanto o tipo não tem rótulos.",
+  "ui.project.multi_label.locked": "Fixo: este projeto já tem rótulos ou versões. Para usar a outra opção, crie um projeto novo.",
   "ui.project.multi_label.on": "As imagens agora podem ter várias classes.",
   "ui.project.multi_label.off": "As imagens agora têm uma classe cada.",
   "ui.project.change_type.locked": "Tem rótulos ou versões",
