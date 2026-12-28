@@ -1,0 +1,1 @@
+- Data: a Curation selection opened in Images is named "Curation selection" whatever its size, not "images from a link".

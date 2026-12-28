@@ -5,7 +5,8 @@
  * best first, and the text it searched (`&text=`), so the chip then names the search. A selection of Curation too long
  * for the address comes as a saved region (`?region=r3`), or as the selection Curation keeps for Images
  * (`?region=selection`): the list asks the server for the images it holds and the chip names the region or says
- * "Curation selection". It composes with every other filter of the page.
+ * "Curation selection"; a shorter one comes as ids marked `&from=curation`, so the chip says the same. It composes
+ * with every other filter of the page.
  * @module components/ids-chip
  */
 
@@ -21,6 +22,10 @@ export const TEXT_KEY = "text";
 
 /** The query key of the address that holds the saved region whose images the list shows. */
 export const REGION_KEY = "region";
+
+/** The query key that says where the ids of the address come from, and its value for a selection of Curation. */
+export const FROM_KEY = "from";
+export const FROM_CURATION = "curation";
 
 /** The region id of the selection Curation keeps for Images (one at a time, not a region of the list). */
 export const KEPT_SELECTION = "selection";
@@ -57,6 +62,15 @@ export function regionFromRoute(hash) {
 }
 
 /**
+ * Tell whether the ids of the address are a selection of Curation (`&from=curation`).
+ * @param {string} hash - `window.location.hash`.
+ * @returns {boolean} true when Curation sent them.
+ */
+export function curationFromRoute(hash) {
+  return readQuery(hash)[FROM_KEY] === FROM_CURATION;
+}
+
+/**
  * Turn the filter into the query parameter of the images list.
  * @param {string[]} ids - the ids of the filter.
  * @param {string} [region] - the saved region they are the images of ("" for none): it goes instead of the ids.
@@ -75,11 +89,11 @@ export function idsQuery(ids, region = "") {
  * @param {string[]} ids - the ids of the filter.
  * @param {string} [text] - the text of the search by text that gave them ("" for a link).
  * @returns {string} the same address with `ids=` (and `text=`) set, or without the keys when there is no id; the
- *   region of a link goes either way.
+ *   region of a link and the mark of a Curation selection go either way.
  */
 export function routeWithIds(hash, ids, text = "") {
   const kept = withQueryKey(withQueryKey(hash, IDS_KEY, ids.join(",")), TEXT_KEY, ids.length > 0 ? text : "");
-  return withQueryKey(kept, REGION_KEY, "");
+  return withQueryKey(withQueryKey(kept, REGION_KEY, ""), FROM_KEY, "");
 }
 
 /**
@@ -121,7 +135,7 @@ function paintChip(chip) {
  * @param {Object} options - how it works.
  * @param {Function} options.onClear - called when the person clears the filter.
  * @returns {Object} the chip: `element`, `set(ids, text, region)` (show the ids, named by the text of the search that
- *   gave them, or by the region they are the images of, `{name}` with a null name for the selection Curation keeps;
+ *   gave them, or by the region they are the images of, `{name}` with a null name for a selection of Curation;
  *   hide it when there are none) and `refresh()`
  *   (write its texts again after a language change).
  */

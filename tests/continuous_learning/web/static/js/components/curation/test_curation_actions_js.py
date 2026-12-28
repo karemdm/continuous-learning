@@ -192,7 +192,7 @@ def test_open_in_images_puts_the_ids_in_the_address_or_a_kept_selection_when_the
         return { few, chosen, scoped, fresh, posted, toasts: saved };
         """,
     )
-    assert shown["few"] == "#/p/p/data?ids=a,b"
+    assert shown["few"] == "#/p/p/data?ids=a,b&from=curation"
     assert shown["chosen"] == "#/p/p/data?region=r1"
     assert shown["scoped"] == shown["fresh"] == "#/p/p/data?region=selection"
     assert shown["posted"] == [["PUT", "/api/projects/p/curation/regions/selection", 501]] * 2

@@ -11,7 +11,7 @@ import { projectJobs } from "../../shell/poll.js";
 import { showToast } from "../../shell/toast.js";
 import { BOX_TYPES, SHAPE_TYPES, isObjectType } from "../../shell/types.js";
 import { createFilterBar } from "../filter-bar.js";
-import { createIdsChip, idsQuery } from "../ids-chip.js";
+import { createIdsChip, curationFromRoute, idsQuery } from "../ids-chip.js";
 import { createImageSearch, searchQuery } from "../image-search.js";
 import { createTextSearch } from "../text-search.js";
 import { createExportCard } from "../export-card.js";
@@ -97,7 +97,7 @@ export function buildTop(s) {
   }
   q("#data-text-status").append(s.textSearch.status);
   s.idsChip = createIdsChip({ onClear: () => setIds(s, []) });
-  s.idsChip.set(s.ids, s.idsText);
+  s.idsChip.set(s.ids, s.idsText, curationFromRoute(window.location.hash) ? { name: null } : null);  // a Curation selection, not a link
   q("#data-ids").append(s.idsChip.element);
   if (s.region !== "") {
     readRegionIds(s);

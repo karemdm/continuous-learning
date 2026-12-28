@@ -39,3 +39,14 @@ def test_a_region_of_a_link_goes_to_the_list_instead_of_the_ids_and_leaves_with_
     )
     result = node_json(("components", "ids-chip.js"), "idsQuery, regionFromRoute, routeWithIds", expression)
     assert result == ["r3", "", {"region": "r3"}, {}, "#/p/p0001/data?class=c001"]
+
+
+@needs_node
+def test_the_ids_curation_sent_are_marked_so_until_the_ids_change():
+    expression = (
+        "[curationFromRoute('#/p/p0001/data?ids=a1&from=curation'),"
+        " curationFromRoute('#/p/p0001/data?ids=a1'),"
+        " routeWithIds('#/p/p0001/data?ids=a1&from=curation', ['b2'])]"
+    )
+    result = node_json(("components", "ids-chip.js"), "curationFromRoute, routeWithIds", expression)
+    assert result == [True, False, "#/p/p0001/data?ids=b2"]
