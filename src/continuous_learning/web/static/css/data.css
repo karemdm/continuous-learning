@@ -420,6 +420,7 @@
 .lightbox-plate { position: absolute; transform: translateY(-100%); display: inline-flex; align-items: center; gap: var(--space-1); max-inline-size: 50%; padding: 0 var(--space-1); background: var(--halo-inner); color: var(--on-class-light); font-size: var(--text-sm); font-weight: 600; line-height: 1.5; white-space: nowrap; }
 .lightbox-plate-name { overflow: hidden; text-overflow: ellipsis; }
 .lightbox-plate.is-inside { transform: none; }
+.lightbox-plate.is-suggested { border: var(--suggest-dash-w) dashed var(--on-class-light); }  /* a guess of a model, as its dashed box: never a label */
 .lightbox-tools { display: flex; align-items: center; gap: var(--space-3); flex-shrink: 0; }
 .lightbox-toggle { display: inline-flex; align-items: center; gap: var(--space-2); min-block-size: 44px; cursor: pointer; white-space: nowrap; }
 .lightbox-nav { min-inline-size: 3rem; min-block-size: 4rem; padding-inline: var(--space-2); }
