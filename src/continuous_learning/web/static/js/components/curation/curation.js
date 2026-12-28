@@ -264,7 +264,7 @@ function show(s, on) {
     s.loaded = true;
     const place = takeCurationPlace(s.project.id);  // coming back from Label: the same check, scope and limits
     if (place !== null) {
-      Object.assign(s, { check: place.check, task: place.task, limits: { ...place.limits } });
+      Object.assign(s, { check: place.check, checkPicked: true, task: place.task, limits: { ...place.limits } });
     }
     reload(s).then(() => place !== null && restorePlace(s, place));
     attachHealth(s, healthHooks(s));
@@ -420,6 +420,7 @@ function paintChecks(s) {
  */
 function setCheck(s, check) {
   s.check = check;
+  s.checkPicked = true;
   paint(s);
   s.panel.scrollIntoView?.({ block: "nearest" });  // the panel sits under the map: a tile brings it into view
 }

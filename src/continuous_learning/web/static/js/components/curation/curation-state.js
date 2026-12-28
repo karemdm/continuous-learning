@@ -50,6 +50,7 @@ export function createState({ project, classes, getTasks, getTotal, onChanged = 
     visible: false,
     loaded: false,
     check: "leaks",
+    checkPicked: false,  // the person pressed a tile (or came back to a check): the tiles no longer choose it
     task: null,
     parts: { findings: null, labelCheck: null, health: null, excluded: null },
     excludedView: freshExcluded(),

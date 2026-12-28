@@ -51,7 +51,7 @@ def test_a_tile_is_drawn_for_each_check_and_one_with_no_count_shows_a_dash():
     assert shown["figure"] == "\u2013"
     assert shown["pending"] is True
     assert shown["label"] == "ui.curation.check.leaks"
-    assert shown["tone"] == "danger"
+    assert shown["tone"] == "neutral"  # no count yet: no alarm colour
     assert shown["bar"] == "inline-size:0%"
     assert shown["unknown"] is True  # no count yet: the empty track is hidden, not read as "none found"
 
@@ -233,3 +233,58 @@ def test_a_tile_with_no_count_says_what_gives_it_and_a_check_the_type_lacks_has_
     assert shown["unread"] == "ui.curation.unavailable"
     assert shown["find"] == "ui.curation.tile_use"  # what gives the count, not what the check finds
     assert shown["tiles"] == 9 and shown["mislabels"] is None
+
+
+@needs_node
+def test_the_icon_warns_only_when_a_check_found_something():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const row = draw(makeState({ parts: { ...noParts, findings: answer({ duplicates: 2 }) } }));
+        return ["leaks", "duplicates"].map((check) => tileOf(row, check).getAttribute("data-tone"));
+        """,
+    )
+    assert shown == ["neutral", "warn"]
+
+
+@needs_node
+def test_a_check_waiting_for_the_embeddings_says_what_it_finds_not_how_to_embed():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const waiting = { ready: false, counts: none, images: none };
+        const row = draw(makeState({ parts: { ...noParts, findings: waiting } }));
+        const leaks = tileOf(row, "leaks");
+        return {
+          find: leaks.querySelector(".cur-tile-find").textContent,
+          title: leaks.title,
+          pending: leaks.classList.contains("is-pending"),
+          blurry: tileOf(row, "blurry").querySelector(".cur-tile-find").textContent,
+        };
+        """,
+    )
+    assert shown["find"] == "ui.curation.find.leaks"  # the embeddings card says once how to embed
+    assert shown["title"] == "ui.curation.find.leaks: ui.curation.tile_use"
+    assert shown["pending"] is True
+    assert shown["blurry"] == "ui.curation.tile_use"  # a check with another way to run still says it
+
+
+@needs_node
+def test_the_first_check_shown_is_one_that_found_something_until_a_tile_is_pressed():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const waiting = { ready: false, counts: none, images: none };
+        const fresh = makeState({ parts: { ...noParts, findings: waiting, excluded: { total: 0 } } });
+        draw(fresh);
+        const found = makeState({ parts: { ...noParts, findings: answer({ similar: 3 }, true) } });
+        draw(found);
+        const chosen = makeState({ check: "picks", checkPicked: true, parts: found.parts });
+        draw(chosen);
+        return [fresh.check, fresh.checkPicked, found.check, found.checkPicked, chosen.check];
+        """,
+    )
+    assert shown == ["excluded", False, "similar", True, "picks"]

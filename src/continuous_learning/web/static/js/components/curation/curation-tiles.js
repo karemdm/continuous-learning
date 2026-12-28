@@ -1,7 +1,9 @@
 /**
  * The tiles of Curation: one button per check with its count and its share, each a toggle that makes it the
  * active check. A check with no count yet shows a dash and says what gives it (a button, or why it cannot count),
- * so the row never moves; a check that does not apply to the annotation type has no tile.
+ * except the checks that wait for the embeddings, which the embeddings card names once; so the row never moves. The
+ * icon takes the colour of a warning only when the check found something, and the check shown first is one with a
+ * count. A check that does not apply to the annotation type has no tile.
  * @module components/curation/curation-tiles
  */
 
@@ -18,6 +20,23 @@ const GROUP_CHECKS = new Set(["leaks", "duplicates", "similar"]);
 const NO_COUNT = "\u2013";  // the figure of a check with no count yet
 
 /**
+ * Tell whether a check has no count only because the images are not embedded yet.
+ * @param {Object} s - the state of the tab.
+ * @param {string} check - the check.
+ * @returns {boolean} true when embedding the images would give it its count.
+ */
+function needsEmbeddings(s, check) {
+  const { findings, labelCheck } = s.parts;
+  if (check in HEALTH_ISSUES || check === "excluded") {
+    return false;
+  }
+  if (check === "mislabels") {
+    return labelCheck?.reason === "not_embedded";
+  }
+  return findings !== null && !findings.ready;
+}
+
+/**
  * Say what gives a check its count while it has none: the button to press, or why it cannot count.
  * @param {Object} s - the state of the tab.
  * @param {string} check - the check.
@@ -29,16 +48,34 @@ export function pendingText(s, check) {
   if (check in HEALTH_ISSUES) {
     return use("ui.curation.health_run");
   }
-  if (check === "mislabels" && labelCheck?.reason !== "not_embedded") {
+  if (needsEmbeddings(s, check)) {
+    return use("ui.curation.embed_run");
+  }
+  if (check === "mislabels") {
     return t(labelCheck?.reason === "not_enough" ? "ui.curation.mislabels_not_enough" : "ui.curation.unavailable");
   }
-  if (check === "excluded" || (findings === null && check !== "mislabels")) {
+  if (check === "excluded" || findings === null) {
     return t("ui.curation.unavailable");
   }
-  if (check === "similar" && findings.ready) {
-    return t("ui.curation.similar_not_ready");
+  return check === "similar" ? t("ui.curation.similar_not_ready") : use("ui.curation.picks_run");
+}
+
+/**
+ * Choose the check shown first while the person has not pressed a tile: the first one that found something, else
+ * the first one that has a count, so the list under the tiles never opens on a check that has not run.
+ * @param {Object} s - the state of the tab.
+ * @param {string[]} shown - the checks that have a tile, in order.
+ * @param {Object<string, number|null>} counts - the count of each check.
+ */
+function settleCheck(s, shown, counts) {
+  if (s.checkPicked) {
+    return;
   }
-  return check === "picks" && findings.ready ? use("ui.curation.picks_run") : use("ui.curation.embed_run");
+  const found = shown.find((check) => counts[check] > 0) ?? shown.find((check) => counts[check] !== null);
+  if (found !== undefined) {
+    s.check = found;
+    s.checkPicked = counts[found] > 0;  // once a check found something the choice stays, even when others count later
+  }
 }
 
 /**
@@ -74,11 +111,13 @@ function tile(s, check, count, onPick) {
   const checking = check === "mislabels" && s.parts.labelCheck?.reason === "checking";
   const running = count === null && (checking || (Boolean(s.healthJob) && check in HEALTH_ISSUES));
   const figure = count === null ? (running ? t("ui.curation.running") : NO_COUNT) : formatNumber(count);
-  const find = count === null && !running ? pendingText(s, check) : checkFind(check);  // the card says what gives the count
+  // a check waiting for the embeddings says what it finds: the embeddings card above says once how to make them
+  const waiting = count === null && !running && !needsEmbeddings(s, check);
+  const find = waiting ? pendingText(s, check) : checkFind(check);
   const attributes = {
     type: "button",
-    class: `cur-tile${count === 0 ? " is-empty" : ""}`,
-    "data-tone": TONES[check],
+    class: `cur-tile${count === 0 ? " is-empty" : ""}${count === null && !running ? " is-pending" : ""}`,
+    "data-tone": count > 0 ? TONES[check] : "neutral",  // the colour of a warning only when the check found something
     "aria-busy": running ? "true" : null,
     "data-check": check,
     title: tileTitle(s, check, count),
@@ -109,5 +148,6 @@ export function drawTiles(s, row, onPick) {
     row.removeAttribute("aria-busy");
   }
   const shown = CHECKS.filter((check) => check !== "mislabels" || s.parts.labelCheck?.supported !== false);  // not for this type
+  settleCheck(s, shown, counts);
   row.replaceChildren(...shown.map((check) => tile(s, check, counts[check], onPick)));
 }

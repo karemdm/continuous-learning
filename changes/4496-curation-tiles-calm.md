@@ -1,0 +1,1 @@
+- Curation tiles: a check waiting for the embeddings says what it finds (the embeddings card says once how to make them), its tile is drawn as not run yet, the icon takes the colour of a warning only when the check found something, and the check shown first is one with results.

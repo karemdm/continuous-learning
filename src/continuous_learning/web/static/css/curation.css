@@ -20,6 +20,9 @@
 .cur-tile[data-tone="danger"] .cur-tile-icon { color: var(--danger); }
 .cur-tile[data-tone="warn"] .cur-tile-icon { color: var(--warn); }
 .cur-tile[data-tone="info"] .cur-tile-icon { color: var(--info); }
+.cur-tile[data-tone="neutral"] .cur-tile-icon { color: var(--text-2); }  /* nothing found, or no count yet: no alarm */
+.cur-tile.is-pending:not([aria-pressed="true"]) { background: transparent; border-style: dashed; border-color: var(--border-strong); }  /* no count yet: unlike a check that found 0 */
+.cur-tile.is-pending .cur-tile-label { color: var(--text-2); }
 .cur-tile-text { display: grid; line-height: 1.2; }
 .cur-tile-count { font-family: var(--mono); font-size: var(--text-lg); font-weight: 600; }
 .cur-tile-count.is-pending { color: var(--text-2); }  /* the dash of a check with no count yet */
