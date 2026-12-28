@@ -228,4 +228,28 @@ def test_an_image_read_again_takes_a_label_saved_elsewhere_whatever_the_filter()
     )
     assert shown["other"] is None and shown["same"] is None  # nothing changed: nothing to tell
     assert shown["label"] == shown["kept"] == "c1"
-    assert shown["query"] == ["ids", "image_state", "type"] and shown["ids"] == "i3"
+    assert shown["query"] == ["ids", "image_state", "limit", "type"] and shown["ids"] == "i3"
+
+
+@needs_node
+def test_the_images_shown_are_read_again_in_one_request_and_only_those_that_changed_are_painted():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        await mod.loadPage(s, 0);
+        mod.draw(s);
+        globalThis.fetch = async (url) => {
+          asked.push(decodeURIComponent(url));
+          const items = [{ id: "i1", name: "n1", width: 10, height: 10, label: { class_id: "c1", source: "human" } }];
+          return { ok: true, status: 200, json: async () => ({ items, total: 1 }), headers: new Headers() };
+        };
+        const before = asked.length;
+        await mod.readShownAgain(s);
+        const query = new URLSearchParams(asked.at(-1).split("?")[1]);
+        return { requests: asked.length - before, ids: query.get("ids").split(",").length,
+          drawn: s.drawn.to - s.drawn.from, label: s.images[1].label.class_id };
+        """,
+    )
+    assert shown["requests"] == 1 and shown["ids"] == shown["drawn"] > 1
+    assert shown["label"] == "c1"

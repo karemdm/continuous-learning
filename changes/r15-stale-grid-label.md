@@ -1,0 +1,1 @@
+- The Data and Curation grids read the images shown again when the tab becomes visible, and the Curation viewer reads each image again, so a label saved in another tab shows without a reload.

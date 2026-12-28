@@ -394,19 +394,26 @@ export async function ensureImage(s, index) {
 }
 
 /**
- * Read the image of a position again, so the grid follows a label saved elsewhere since its page was read (Label in
- * another tab, the CLI): the image only, in the same annotation type, whatever the filter, and its tile is painted
- * again.
+ * Read images of the grid again, so it follows a label saved elsewhere since their page was read (Label in another
+ * tab, the CLI): the images only, in the same annotation type, whatever the filter, in one request; the tile of each
+ * one that changed is painted again.
  * @param {Object} s - the state of the grid.
- * @param {number} index - the position.
- * @returns {Promise<Object|null>} the image as it is now when it changed; null when it did not, or cannot be read.
+ * @param {number[]} indexes - the positions (the images of the first one's state are read, at most 500).
+ * @returns {Promise<Map<number, Object>>} the images as they are now, by position, only those that changed.
  */
-export async function readAgain(s, index) {
-  const image = s.images[index];
-  if (!image) {
-    return null;
+async function readImagesAgain(s, indexes) {
+  const changed = new Map();
+  const known = indexes.filter((index) => s.images[index]).slice(0, IDS_PAGE);
+  if (known.length === 0) {
+    return changed;
   }
-  const query = new URLSearchParams({ ids: image.id, image_state: image.image_state ?? "active" });
+  const state = s.images[known[0]].image_state ?? "active";
+  const same = known.filter((index) => (s.images[index].image_state ?? "active") === state);
+  const query = new URLSearchParams({
+    ids: same.map((index) => s.images[index].id).join(","),
+    image_state: state,
+    limit: String(same.length),
+  });
   for (const key of ["type", "show_reference"]) {
     if (s.scope[key] !== undefined) {
       query.set(key, s.scope[key]);
@@ -415,21 +422,50 @@ export async function readAgain(s, index) {
   if (s.filter.includeReference) {
     query.set("include_reference", "true");
   }
-  let fresh;
+  const before = new Map(same.map((index) => [index, s.images[index]]));
+  let items;
   try {
-    fresh = (await api(`/api/projects/${s.projectId}/images?${query}`, { quiet: true })).items[0];
+    items = (await api(`/api/projects/${s.projectId}/images?${query}`, { quiet: true })).items;
   } catch (error) {
-    return null;  // what the grid has stays
+    return changed;  // what the grid has stays
   }
-  if (fresh?.id !== image.id || s.images[index] !== image || JSON.stringify(fresh) === JSON.stringify(image)) {
-    return null;
+  const fresh = new Map(items.map((image) => [image.id, image]));
+  for (const [index, image] of before) {
+    const now = fresh.get(image.id);
+    if (!now || s.images[index] !== image || JSON.stringify(now) === JSON.stringify(image)) {
+      continue;
+    }
+    s.images[index] = now;
+    changed.set(index, now);
+    const cell = cellAt(s, index);
+    if (cell) {
+      paintClass(cell, now, s.classes, SHAPE_TYPES.has(s.scope.type));
+    }
   }
-  s.images[index] = fresh;
-  const cell = cellAt(s, index);
-  if (cell) {
-    paintClass(cell, fresh, s.classes, SHAPE_TYPES.has(s.scope.type));
+  return changed;
+}
+
+/**
+ * Read the image of a position again (see `readImagesAgain`).
+ * @param {Object} s - the state of the grid.
+ * @param {number} index - the position.
+ * @returns {Promise<Object|null>} the image as it is now when it changed; null when it did not, or cannot be read.
+ */
+export async function readAgain(s, index) {
+  return (await readImagesAgain(s, [index])).get(index) ?? null;
+}
+
+/**
+ * Read again the images whose tiles are drawn, so a label saved elsewhere shows when the tab is back.
+ * @param {Object} s - the state of the grid.
+ * @returns {Promise<void>}
+ */
+export async function readShownAgain(s) {
+  const indexes = [];
+  for (let index = s.drawn.from; index < s.drawn.to; index++) {
+    indexes.push(index);
   }
-  return fresh;
+  await readImagesAgain(s, indexes);
 }
 
 /**
