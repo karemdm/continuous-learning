@@ -200,3 +200,11 @@ def test_job_size_that_is_not_a_number_gets_the_message_of_the_other_numbers(cap
         main(["import", "images", "--project", "p0001", str(tmp_path), "--job-size", "x"])
     assert exit_info.value.code == 2
     assert "argument --job-size: a whole number of 1 or more" in capsys.readouterr().err
+
+
+def test_a_format_the_command_does_not_know_is_a_usage_error(capsys, tmp_path):
+    for kind in ("boxes", "shapes"):
+        with pytest.raises(SystemExit) as exit_info:
+            main(["import", kind, "--project", "p1", "--format", "zzz", str(tmp_path)])
+        assert exit_info.value.code == 2
+    assert "invalid choice: 'zzz'" in capsys.readouterr().err
