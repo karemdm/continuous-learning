@@ -18,6 +18,7 @@ from continuous_learning.data.media.exclusions import excluded_in
 from continuous_learning.labeling.classes.constants import (
     BOX_TYPES,
     CLASSIFIER_TYPES,
+    OBJECT_TYPES,
     SHAPE_TYPES,
 )
 from continuous_learning.labeling.classes.label_index import LabelEntry
@@ -25,16 +26,17 @@ from continuous_learning.ml.anomaly import learn as anomaly_learn
 from continuous_learning.ml.anomaly import learn_state as anomaly_state
 from continuous_learning.ml.anomaly.choice import ANOMALY_FAMILY
 from continuous_learning.ml.catalog.families import families_to_reinstall
-from continuous_learning.ml.catalog.family_type import check_family_type
+from continuous_learning.ml.catalog.family_type import check_family_type, default_family
 from continuous_learning.ml.core.finetune_data import open_entries
 from continuous_learning.ml.detection import derived
+from continuous_learning.ml.detection.choice import is_detector
 from continuous_learning.ml.detection.state import box_learn_state
 from continuous_learning.ml.learning.advice import finetune_advice
 from continuous_learning.ml.learning.learn import FAMILY_ID, submit_learn
 from continuous_learning.ml.learning.memory_family import memory_family
 from continuous_learning.ml.learning.state import LearnState, learn_state
 from continuous_learning.ml.segmentation.derived import coverage, is_stale
-from continuous_learning.ml.segmentation.state import segment_learn_state
+from continuous_learning.ml.segmentation.state import is_segmenter, segment_learn_state
 from continuous_learning.ml.versions.card_warnings import shown_warnings
 from continuous_learning.ml.versions.data_state import data_changed, labels_fingerprint
 from continuous_learning.ml.versions.model_export import is_exportable
@@ -205,7 +207,8 @@ def models(
         own is doing (``off``, ``counting``, ``queued``, ... see ``AutoOut``; None for boxes). For a type of
         boxes the state has ``derived``: ``{available, reason, model}`` (is ``det-derived-regions`` offered);
         for polygons and masks ``{model, reference, answered}``: how many images kept to measure the current
-        detection version answered (``ml/segmentation/derived.py``, ``coverage``).
+        detection version answered (``ml/segmentation/derived.py``, ``coverage``). For boxes and shapes it
+        also has ``default_family``: the family a training uses when none is named.
     """
     if annotation_type in BOX_TYPES:
         state = box_learn_state(images, labels, project_id, annotation_type)
@@ -247,10 +250,48 @@ def models(
                 "advice": advice,
                 "auto": auto_out(request, project_id, annotation_type),
                 "derived": source,
+                "default_family": default_family_of(images, families, devices, project_id, annotation_type)
+                if annotation_type in OBJECT_TYPES
+                else None,
             }
         ),
         current=read_current(project_dir, annotation_type),
         suggesting=suggesting_version(project_dir, annotation_type),
+    )
+
+
+def default_family_of(
+    images: ImagesDep,
+    families: FamiliesDep,
+    devices: DevicesDep,
+    project_id: str,
+    annotation_type: str,
+) -> str:
+    """Give the family a training of boxes or shapes uses when the request names none.
+
+    Args:
+        images: the image store.
+        families: the family catalogue.
+        devices: the device probe.
+        project_id: the project.
+        annotation_type: the annotation type (boxes or shapes).
+
+    Returns:
+        The family id (``ml/catalog/family_type.default_family``).
+    """
+    source = (
+        derived.availability(
+            images.projects.get(project_id), images.projects.path_of(project_id), families, annotation_type
+        )
+        if annotation_type in BOX_TYPES
+        else None
+    )
+    return default_family(
+        families,
+        devices.get(),
+        annotation_type,
+        bool(source and source["available"]),
+        is_detector if annotation_type in BOX_TYPES else is_segmenter,
     )
 
 

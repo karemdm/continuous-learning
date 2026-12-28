@@ -61,6 +61,7 @@ from continuous_learning.web.api.deps import (
     SchedulerDep,
     VersionNumber,
 )
+from continuous_learning.web.api.models.learn_api import default_family_of
 from continuous_learning.web.api.models.model_schemas import (
     CardOut,
     ClearedRunsOut,
@@ -119,9 +120,13 @@ def train(
         ``device_unavailable``; 422 ``family_not_of_type`` (a family of another type),
         ``family_not_trainable``, ``family_params_invalid``, ``family_param_out_of_range`` or
         ``type_not_available``; 503 ``ml_python_unavailable``. With no family the type trains with its
-        default trainer.
+        default family (boxes and shapes: the first that can train now, ``family_type.default_family``).
     """
-    family = body.family or default_trainer(annotation_type)
+    family = body.family or (
+        default_family_of(images, families, devices, project_id, annotation_type)
+        if annotation_type in OBJECT_TYPES
+        else default_trainer(annotation_type)
+    )
     if annotation_type in CLASSIFIER_TYPES | OBJECT_TYPES:
         check_family_type(families, family, annotation_type)  # a family of another type says so
     if annotation_type in SHAPE_TYPES:

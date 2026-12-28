@@ -61,6 +61,7 @@ class LearnStateOut(BaseModel):
     advice: dict[str, Any] | None = None
     auto: AutoOut | None = None
     derived: dict[str, Any] | None = None
+    default_family: str | None = None
 
 
 class ModelsOut(BaseModel):

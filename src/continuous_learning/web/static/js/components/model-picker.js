@@ -104,7 +104,8 @@ function createState(options) {
   const s = { ...options, list, kind: options.kind, way: "all", placing: false, form: null, numbers: stepNumbers(), grouped: !objects && shouldGroup(list) };
   s.asked = readChoice(options.query, list);
   const wanted = list.find((item) => item.id === s.asked.network && reasonOf(s, item) === null) ?? null;
-  s.family = wanted ?? recommendedOf(s, list);
+  const named = objects ? list.find((item) => item.id === options.state?.default_family && reasonOf(s, item) === null) : null;  // the server's rule
+  s.family = wanted ?? named ?? recommendedOf(s, list);
   s.group = s.family ? groupOf(s.family) : (list[0] ? groupOf(list[0]) : null);
   s.variant = s.family ? defaultsFor(s.family, s.kind).variant : "";
   s.summary = el("p", { class: "picker-summary" });

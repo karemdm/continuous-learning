@@ -64,21 +64,6 @@ def test_detection_trains_the_default_family_of_the_server_by_default():
     assert "family" not in body and body["variant"] == "small-vitb14"
 
 
-def test_detection_falls_back_to_a_usable_family_when_the_recommended_one_cannot_train(monkeypatch):
-    families = [
-        {"id": "det-derived-regions", "approach": "derived", "status": "installed"},
-        {"id": "det-matching-ntt", "recommended_for": ["cpu"], "status": "needs_extra"},
-        {"id": "det-finetune-dfine", "status": "licence_gate"},
-        {"id": "det-finetune-deimv2", "status": "ok"},
-    ]
-    monkeypatch.setitem(FAMILIES, "detection", families)
-    _, _, body = run_learn("--type", "detection")
-    assert body["family"] == "det-finetune-deimv2"
-    families[1]["status"] = "installed"
-    _, _, body = run_learn("--type", "detection")
-    assert "family" not in body  # the recommended family is usable: the server takes it
-
-
 def test_segmentation_trains_and_a_chosen_family_overrides():
     _, path, body = run_learn("--type", "segmentation")
     assert path.endswith("/segmentation/train") and "family" not in body
