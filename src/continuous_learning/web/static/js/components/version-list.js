@@ -35,7 +35,7 @@ export function createVersionList(ctx) {
   s.table = el("div", { class: "table-frame versions-table" });
   s.detail = el("div", { class: "runs-detail" });
   s.compare = createComparePanel(ctx);
-  s.weights = createWeightsClear();
+  s.weights = createWeightsClear(() => ctx.info().models.length > 0);
   // the report of "Don't know" images exists only for classification: no request for the other types
   s.unknown = ctx.project.type === CLASSIFICATION ? createUnknownPanel({ project: ctx.project }) : null;
   s.actions = {
