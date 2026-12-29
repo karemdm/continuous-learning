@@ -33,6 +33,7 @@ from continuous_learning.labeling.classes.filters import (
     sort_useful,
     status_filter,
     suggests_any_class,
+    teaching_per_class,
 )
 from continuous_learning.labeling.classes.label_index import (
     LabelEntry,
@@ -230,6 +231,7 @@ def summarize(
         boxes.update(dict(entry.boxes))
     # an image whose suggestions wait for an answer is in review, not labeled (as in ``review_counts``)
     labeled = sum(1 for entry in found if entry.labeled and not is_pending(entry))
+    teaching = teaching_per_class(found)
     return LabelSummary(
         annotation_type=annotation_type,
         total_images=len(known),
@@ -240,6 +242,7 @@ def summarize(
         reference=reference_summary(found, class_ids),
         boxes_per_class={class_id: boxes.get(class_id, 0) for class_id in class_ids},
         complete=sum(1 for entry in found if entry.complete),
+        teaching_per_class={class_id: teaching.get(class_id, 0) for class_id in class_ids},
     )
 
 

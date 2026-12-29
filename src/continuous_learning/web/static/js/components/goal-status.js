@@ -21,8 +21,8 @@ const NAMED_MAX = 3;
  * Say which classes are under the goal.
  * @param {string[]} under - the names of the classes under the goal.
  * @param {number} goal - the images wanted per class.
- * @returns {string} "2 classes have fewer than 10 images to learn from: Cat and Dog." (the goal counts
- *   labeled images, also in a type of boxes or shapes, where an image has many objects), or that every class has them.
+ * @returns {string} "2 classes have fewer than 10 images to learn from: Cat and Dog." (the goal counts images that
+ *   teach, also in a type of boxes or shapes, where an image has many objects), or that every class has them.
  */
 function underText(under, goal) {
   const named = under.length > NAMED_MAX ? [...under.slice(0, NAMED_MAX), t("ui.goal.more", { count: formatNumber(under.length - NAMED_MAX) })] : under;
@@ -45,7 +45,7 @@ function noneLeftText({ under, left, kept }) {
 /**
  * Say what the anomaly type has to learn from: its Normal images against the least the suggestions need. The type
  * learns from Normal images only, so no other class is held to a goal.
- * @param {number} normal - the images labeled Normal.
+ * @param {number} normal - the Normal images that teach.
  * @returns {string} "3 Normal images labeled, 5 needed for suggestions", or that they are enough.
  */
 export function normalText(normal) {
@@ -104,13 +104,14 @@ async function readStatus(project, kept) {
     const [goal, summary, pace] = await Promise.all([api(`${base}/goal`, { quiet: true }), api(`${base}/labels/summary`, { quiet: true }), kept.pace === undefined ? readPace(project) : kept.pace]);
     kept.pace = pace;
     const names = new Map((project.classes ?? []).map((item) => [item.id, item.name]));
-    const ids = [...names.keys(), ...Object.keys(summary.per_class).filter((id) => !names.has(id))];
-    const under = ids.filter((id) => id in summary.per_class && summary.per_class[id] < goal.per_class).map((id) => names.get(id) ?? id);
+    const teaching = summary.teaching_per_class;  // the images learning uses: a label accepted in a batch is not one
+    const ids = [...names.keys(), ...Object.keys(teaching).filter((id) => !names.has(id))];
+    const under = ids.filter((id) => id in teaching && teaching[id] < goal.per_class).map((id) => names.get(id) ?? id);
     const normalId = project.type === ANOMALY ? project.classes?.find((item) => item.reserved)?.id : undefined;
-    const normal = normalId === undefined ? null : summary.per_class[normalId] ?? 0;
+    const normal = normalId === undefined ? null : teaching[normalId] ?? 0;
     const reserved = summary.reference?.total ?? 0;
     const left = Math.max(0, summary.total_images - reserved - summary.labeled);
-    return { goal: goal.per_class, under, classes: Object.keys(summary.per_class).length, normal, pace, left, kept: reserved };
+    return { goal: goal.per_class, under, classes: Object.keys(teaching).length, normal, pace, left, kept: reserved };
   } catch {
     return null;
   }

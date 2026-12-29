@@ -130,26 +130,32 @@ export function learnedText(card) {
  * @param {number} newest - the number of the newest version.
  * @param {number} fresh - examples more than the newest version learned from.
  * @param {number|null} current - the current version, or null while none was chosen.
+ * @param {number|null} suggesting - the version the suggestions on the images come from, or null for none.
  * @returns {string} for example "5 new examples since m1. Learning again creates m2 and replaces the suggestions
  *   of the images nobody labeled; your labels are never changed."
  */
-export function againText(newest, fresh, current) {
+export function againText(newest, fresh, current, suggesting) {
   const count = fresh > 0 ? t("ui.learn.again.text", { count: fresh, model: newest }) : t("ui.learn.again.none", { model: newest });
-  return `${count} ${againEffect(newest, current)}`;
+  return `${count} ${againEffect(newest, current, suggesting)}`;
 }
 
 /**
- * Write what learning again does to the suggestions: while no version was made current the next version replaces them;
+ * Write what learning again does to the suggestions: while no version was made current the next version replaces the ones there are;
  * once one is current (the newest included) they stay from it until the next version is made current (labels are
  * never touched).
  * @param {number} newest - the number of the newest version.
  * @param {number|null} current - the current version, or null while none was chosen.
+ * @param {number|null} suggesting - the version the suggestions on the images come from, or null for none (nothing
+ *   to replace).
  * @returns {string} for example "Learning again creates m2 and replaces the suggestions of the images nobody labeled.
  *   Your labels are never changed."
  */
-export function againEffect(newest, current) {
+export function againEffect(newest, current, suggesting) {
   const next = newest + 1;
-  return current === null ? t("ui.learn.again.replaces", { next }) : t("ui.learn.again.keeps", { next, current });
+  if (current !== null) {
+    return t("ui.learn.again.keeps", { next, current });
+  }
+  return t(suggesting === null ? "ui.learn.again.creates" : "ui.learn.again.replaces", { next });
 }
 
 /**

@@ -167,6 +167,7 @@ def test_summary_and_the_images_list_filter_with_real_counts(client, pid, ids):
         "damaged": [],
         "boxes_per_class": {"c001": 0, "c002": 0},
         "complete": 0,
+        "teaching_per_class": {"c001": 1, "c002": 2},
         "suggestions": {
             "total": 4,
             "to_label": 1,

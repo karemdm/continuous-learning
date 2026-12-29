@@ -307,7 +307,7 @@ function paintExamples(s, state, words, boxes, total) {
   if (fine(s) && state.latest !== null) {
     const again = boxes ? t("ui.models.train.again_images", { count: state.new_since_last, model: state.latest }) : t("ui.learn.again.text", { count: state.new_since_last, model: state.latest });
     const since = state.new_since_last > 0 ? again : t(boxes ? "ui.models.train.again_none_images" : "ui.learn.again.none", { model: state.latest });
-    examples.append(el("p", { class: "muted", text: `${since} ${againEffect(state.latest, ctx.info().current ?? null)}` }));
+    examples.append(el("p", { class: "muted", text: `${since} ${againEffect(state.latest, ctx.info().current ?? null, ctx.info().suggesting ?? null)}` }));
   }
   const ref = ctx.reference;
   const missing = ref && ref.total > 0 ? classesNotKept(s.project.classes, state.per_class, ref.per_class) : [];

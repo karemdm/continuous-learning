@@ -24,7 +24,7 @@ def test_the_anomaly_type_never_says_that_classes_are_under_the_goal():
         MODULE,
         """
         globalThis.fetch = async (url) => ({ ok: true, status: 200, headers: new Headers(),
-          json: async () => (String(url).endsWith("/goal") ? { per_class: 5 } : { per_class: { n: 7, d1: 1, d2: 0 } }) });
+          json: async () => (String(url).endsWith("/goal") ? { per_class: 5 } : { per_class: { n: 40, d1: 40, d2: 40 }, teaching_per_class: { n: 7, d1: 1, d2: 0 } }) });
         const line = async (type) => {
           const made = mod.createGoalLine({ id: "p1", type, classes: [{ id: "n", reserved: true }, { id: "d1" }, { id: "d2" }] });
           await made.refresh();
@@ -60,7 +60,7 @@ def test_the_line_names_the_classes_under_the_goal_and_links_to_where_the_goal_i
         + """;
         const counts = { a: 9, b: 1, c: 0, d: 2, e: 3, gone: 0 };
         globalThis.fetch = async (url) => ({ ok: true, status: 200, headers: new Headers(),
-          json: async () => (String(url).includes("i18n") ? book : String(url).endsWith("/goal") ? { per_class: 5 } : { per_class: counts }) });
+          json: async () => (String(url).includes("i18n") ? book : String(url).endsWith("/goal") ? { per_class: 5 } : { per_class: { a: 99, b: 99, c: 99, d: 99, e: 99 }, teaching_per_class: counts }) });
         await (await import("""
         + I18N_URL
         + """)).setLanguage("en", false);
@@ -71,7 +71,8 @@ def test_the_line_names_the_classes_under_the_goal_and_links_to_where_the_goal_i
         return [made.element.textContent, link.getAttribute("href")];
         """,
     )
-    # the classes in the order of the project, three named, the rest counted (a class gone shows its id)
+    # what learning uses decides, not the images accepted in a batch (per_class says 99); the order is the project's
+    # three are named and the rest counted (a class gone shows its id)
     assert shown == [
         "5 classes have fewer than 5 images to learn from: B, C, D, and 2 more. Goal per class",
         "#/p/p1/overview",
@@ -85,7 +86,7 @@ def test_with_no_image_left_to_label_the_line_says_where_more_examples_come_from
         """
         const line = async (summary) => {
           globalThis.fetch = async (url) => ({ ok: true, status: 200, headers: new Headers(),
-            json: async () => (String(url).endsWith("/goal") ? { per_class: 10 } : { per_class: { a: 7 }, ...summary }) });
+            json: async () => (String(url).endsWith("/goal") ? { per_class: 10 } : { per_class: { a: 7 }, teaching_per_class: { a: 7 }, ...summary }) });
           const made = mod.createGoalLine({ id: "p1", type: "classification", classes: [{ id: "a" }] });
           await made.refresh();
           return made.element.textContent;

@@ -360,6 +360,7 @@ class SummaryOut(BaseModel):
     damaged: list[str]
     boxes_per_class: dict[str, int] = {}
     complete: int = 0
+    teaching_per_class: dict[str, int] = {}
     suggestions: ReviewOut | None = None
     status: StatusOut | None = None
     scope: ScopeOut | None = None

@@ -24,7 +24,7 @@ const GOAL_MAX = 10000;
 /**
  * Work out the progress of every class and of the project.
  * @param {Array<{id: string}>} classes - the classes of the type.
- * @param {Object<string, number>} counts - the labeled images per class id.
+ * @param {Object<string, number>} counts - the images that teach per class id.
  * @param {number} goal - the images wanted per class.
  * @returns {{rows: Array<{item: Object, count: number, missing: number}>, done: number, total: number, missing: number}}
  *   the rows (an image counts only up to the goal), what the classes reach together, what they want together and
@@ -43,7 +43,7 @@ function goalProgress(classes, counts, goal) {
  * Tell whether every class held to the goal reached it, as the card "Progress" says "Goal reached" on each row.
  * @param {{type: string}} project - the project and the type worked on.
  * @param {Array<{id: string, reserved?: boolean}>} classes - the classes of the type.
- * @param {Object<string, number>} counts - the labeled images per class id.
+ * @param {Object<string, number>} counts - the images that teach per class id.
  * @param {number} goal - the images wanted per class.
  * @returns {boolean} true when there is a class held to the goal and none misses an image.
  */
@@ -238,7 +238,7 @@ async function saveGoal(host, data, value) {
  * @param {Object} data - what the card needs.
  * @param {Object} data.project - the project (`id` and `type`).
  * @param {Array<{id: string, name: string, color: string}>} data.classes - the classes of the type.
- * @param {Object<string, number>} data.counts - the labeled images per class id.
+ * @param {Object<string, number>} data.counts - the images that teach per class id.
  * @param {number} data.goal - the images wanted per class.
  * @param {Object|null} [data.pace] - the answer of `GET .../pace` (the lines of the pace show with at least 20 labels).
  * @param {number} [data.unlabeled] - the images nobody labeled yet: at zero the row of the whole project links to Data.

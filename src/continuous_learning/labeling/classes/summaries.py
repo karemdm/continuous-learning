@@ -149,6 +149,8 @@ class LabelSummary:
         damaged: ids of images whose label file cannot be read.
         boxes_per_class: boxes per class id, every class included (0 for an annotation type without boxes).
         complete: images marked complete (every object drawn).
+        teaching_per_class: images that teach each class id, every class included: what learning uses, so a
+            bulk-accepted label and an object nobody chose as an example are left out (the goal counts it).
     """
 
     annotation_type: str
@@ -160,6 +162,7 @@ class LabelSummary:
     damaged: tuple[str, ...]
     boxes_per_class: dict[str, int] = field(default_factory=dict)
     complete: int = 0
+    teaching_per_class: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

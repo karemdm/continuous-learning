@@ -16,6 +16,7 @@ from continuous_learning.labeling.classes.constants import (
     ROLE_TAUGHT,
     ROLE_UNLABELED,
 )
+from continuous_learning.labeling.classes.filters import teaching_per_class
 from continuous_learning.labeling.classes.label_index import BOX_REFERENCE, SEPARATOR, SHAPED_ROW, LabelEntry
 from continuous_learning.labeling.classes.review import is_pending
 from continuous_learning.labeling.classes.store import LabelStore
@@ -167,6 +168,7 @@ def scanned_summary(labels, project_id, annotation_type):
         counts.update(class_id for class_id, _ in entry.boxes)
         boxes.update(dict(entry.boxes))
     labeled = sum(1 for entry in found if entry.labeled and not is_pending(entry))
+    teaching = teaching_per_class(found)
     held = Counter(entry.reference for entry in found if entry.in_evaluation)
     if any(entry.reference == BOX_REFERENCE for entry in found):
         held = Counter()
@@ -192,6 +194,7 @@ def scanned_summary(labels, project_id, annotation_type):
         damaged=tuple(damaged),
         boxes_per_class={class_id: boxes.get(class_id, 0) for class_id in class_ids},
         complete=sum(1 for entry in found if entry.complete),
+        teaching_per_class={class_id: teaching.get(class_id, 0) for class_id in class_ids},
     )
 
 
