@@ -1,3 +1,4 @@
+import json
 import re
 
 from tests.continuous_learning.web.page_helpers import read_label_css, read_static
@@ -157,8 +158,9 @@ def test_a_lone_version_number_is_a_tile_and_the_class_note_of_compare_is_inset(
 def test_the_interval_of_a_tile_never_breaks_at_its_dash():
     # on a phone the tiles of Evaluate wrapped "0,97–" and "1,00" on two lines
     for language in ("en", "pt"):
-        words = (STATIC_DIR.parent.parent / "i18n" / f"{language}.json").read_text(encoding="utf-8")
-        assert re.search(r'"ui\.models\.measure\.interval": "[^"]*\{low\}\\u2060–\\u2060\{high\}"', words)
+        path = STATIC_DIR.parent.parent / "i18n" / f"{language}.json"
+        words = json.loads(path.read_text(encoding="utf-8"))
+        assert "{low}\u2060–\u2060{high}" in words["ui.models.measure.interval"]
 
 
 def test_the_table_of_the_images_kept_to_measure_is_as_wide_as_the_measure_below_it():
