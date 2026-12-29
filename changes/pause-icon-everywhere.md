@@ -1,0 +1,1 @@
+- Pause now shows the same pause-bars icon and wording on Models > Train, Learn, Runs and Activity; the stop square stays on real Cancel buttons.

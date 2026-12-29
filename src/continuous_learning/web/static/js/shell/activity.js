@@ -342,7 +342,7 @@ export function liveRow(job, afterPause = () => undefined) {
   }
   const asked = Boolean(job.cancel_requested);
   const text = t(asked ? "ui.activity.pausing" : "ui.activity.pause");
-  row.append(el("button", { type: "button", class: "btn btn-secondary btn-sm activity-cancel", text, disabled: asked, onclick: () => pauseAndRefresh(job, afterPause) }));
+  row.append(el("button", { type: "button", class: "btn btn-secondary btn-sm activity-cancel", disabled: asked, onclick: () => pauseAndRefresh(job, afterPause) }, icon("pause"), el("span", { text })));
   return row;
 }
 
