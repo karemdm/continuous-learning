@@ -1,0 +1,1 @@
+- Models > Versions no longer suggests clearing downloaded weights while the type has no version yet.
