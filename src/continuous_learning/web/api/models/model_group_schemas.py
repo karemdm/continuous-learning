@@ -48,6 +48,7 @@ class GroupsOut(BaseModel):
     resamples: int
     seed: int
     groups: list[GroupRowOut]
+    same_as_classes: bool = False
     sizes: SizesOut | None = None
 
 

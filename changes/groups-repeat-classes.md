@@ -1,0 +1,1 @@
+- Evaluate: when each import batch (or tag) holds one class and each class one group, "By group" says so in one line instead of a table that repeats the measure per class.

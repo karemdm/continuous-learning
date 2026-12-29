@@ -56,6 +56,7 @@ from continuous_learning.ml.measure.by_group import (
     object_parts,
     object_wrong,
     objects_measured,
+    same_as_classes,
     size_of,
 )
 from continuous_learning.ml.measure.by_group_anomaly import (
@@ -263,7 +264,7 @@ def anomaly_rows(
     near: Mapping[str, str],
     resamples: int,
     seed: int,
-) -> tuple[int, list[JsonObject]]:
+) -> tuple[int, list[JsonObject], bool]:
     """Measure a version of the anomaly type by group of images (``by_group_anomaly.py``).
 
     Args:
@@ -280,7 +281,8 @@ def anomaly_rows(
         seed: the seed.
 
     Returns:
-        How many images the version was measured on, and the rows of ``group_rows`` with ``auroc``.
+        How many images the version was measured on, the rows of ``group_rows`` with ``auroc``, and whether
+        the groups are the sides again (``same_as_classes``: one folder of Normal images, one of defects).
 
     Raises:
         GroupsNotAvailable: ``answers_not_kept`` if the version kept no scores.
@@ -292,13 +294,14 @@ def anomaly_rows(
     normal = normal_class(labels.projects.get(project_id), annotation_type)
     scored = scored_images(project_dir, number, kept, normal, parts)
     if not scored:
-        return 0, []
+        return 0, [], False
     named = image_keys(by, [image.image_id for image in scored], records, tags)
     threshold = anomaly_threshold(version_card(project_dir, annotation_type, number))
     score = partial(anomaly_measured, scored, resamples=resamples, seed=seed)
     wrong = partial(anomaly_wrong, scored, threshold)
     every = list(range(len(scored)))
-    return len(scored), group_rows(image_parts(named, by == TAG), score, "auroc", wrong, every)
+    rows = group_rows(image_parts(named, by == TAG), score, "auroc", wrong, every)
+    return len(scored), rows, same_as_classes(named, [str(image.abnormal) for image in scored])
 
 
 def answered_images(
@@ -413,9 +416,10 @@ def group_metrics(
         seed: the seed.
 
     Returns:
-        ``{model, by, metric, unit, measured, similar_to_example, floor, groups, resamples, seed}`` (``floor``
-        per class, or per side for anomaly) and, by size, ``sizes`` (``{names, small_below, large_from}``,
-        the cut-offs as shares of the image).
+        ``{model, by, metric, unit, measured, similar_to_example, floor, groups, same_as_classes, resamples,
+        seed}`` (``floor`` per class, or per side for anomaly; ``same_as_classes`` true when each group is one
+        class and each class one group, so the split repeats the measure per class) and, by size, ``sizes``
+        (``{names, small_below, large_from}``, the cut-offs as shares of the image).
         ``groups`` are the rows of ``by_group.group_rows`` (``group`` the tag, folder or size; None for the
         images without a tag; a much worse group with ``rest``, ``errors`` and ``error_ids``); ``measured``
         the images the version was measured on. The metric is ``macro_f1`` (classification), ``map50``
@@ -442,22 +446,31 @@ def group_metrics(
         "by": by,
         "similar_to_example": left_out,
         "floor": FLOOR_PER_CLASS,
+        "same_as_classes": False,
         "resamples": resamples,
         "seed": seed,
     }
     if by == SIZE:
         result["sizes"] = {"names": list(SIZES), "small_below": SMALL_BELOW, "large_from": LARGE_FROM}
     if annotation_type == ANOMALY:
-        count, rows = anomaly_rows(
+        count, rows, repeats = anomaly_rows(
             labels, records, tags, project_id, annotation_type, number, by, entries, groups, resamples, seed
         )
-        found = {"metric": "auroc", "unit": "images", "measured": count, "groups": rows}
+        found = {
+            "metric": "auroc",
+            "unit": "images",
+            "measured": count,
+            "groups": rows,
+            "same_as_classes": repeats,
+        }
         return {**result, **found, "floor": FLOOR_PER_SIDE}
     if not is_objects:
         answered = answered_images(project_dir, number, entries, groups)
         named = image_keys(by, [image.image_id for image in answered], records, tags)
         rows = classification_rows(answered, named, by == TAG, resamples, seed) if answered else []
-        return {**result, "metric": "macro_f1", "unit": "images", "measured": len(answered), "groups": rows}
+        repeats = same_as_classes(named, [image.truth for image in answered])
+        found = {"metric": "macro_f1", "unit": "images", "measured": len(answered), "groups": rows}
+        return {**result, **found, "same_as_classes": repeats}
     used, classes = object_matches(
         labels, records, project_id, annotation_type, number, entries, groups, by == SIZE
     )

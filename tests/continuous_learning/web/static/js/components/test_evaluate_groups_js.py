@@ -186,3 +186,17 @@ def test_a_single_group_of_every_measured_image_says_there_is_no_rest_to_compare
         """,
     )
     assert shown == [[True, False], [False, True]]
+
+
+@needs_node
+def test_groups_that_are_the_classes_again_say_so_in_one_line_without_a_table():
+    shown = dom_run(
+        MODULE,
+        """
+        const row = (group) => ({ group, n: 12, images: 12, status: "measured", much_worse: false, value_of: "recall", macro_f1: { value: 1, low: 0.8, high: 1 } });
+        const nodes = mod.drawGroups({ by: "batch", metric: "macro_f1", unit: "images", measured: 24, floor: 10, same_as_classes: true, groups: [row("a"), row("b")] }, "p1");
+        const text = nodes.map((node) => node.textContent).join("|");
+        return [nodes.length, text.includes("ui.evaluate.groups.same_as_classes"), nodes.some((node) => node.querySelector?.("table")), text.includes("none_worse")];
+        """,
+    )
+    assert shown == [2, True, False, False]  # n and the one line: no table, no verdict

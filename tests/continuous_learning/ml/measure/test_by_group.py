@@ -57,6 +57,14 @@ def test_images_are_split_by_their_keys_with_a_group_for_the_images_without_one(
     assert bg.image_parts([["x"], ["x"]], untagged=True) == [("x", [0, 1], [])]  # no image without a key
 
 
+def test_groups_that_match_the_classes_one_to_one_repeat_the_measure_per_class():
+    assert bg.same_as_classes([["daisy"], ["daisy"], ["rose"]], ["a", "a", "b"])  # a folder per class
+    assert bg.same_as_classes([["night"], [], []], ["a", "b", "b"])  # the images without a tag are a group
+    assert not bg.same_as_classes([["x"], ["y"], ["y"]], ["a", "a", "b"])  # a group of two classes
+    assert not bg.same_as_classes([["x"], ["y"]], ["a", "a"])  # a class in two groups
+    assert not bg.same_as_classes([["x"], ["x"]], ["a", "a"])  # one group: nothing is split
+
+
 def test_a_classification_group_much_worse_than_the_rest_is_flagged():
     good, bad = answered(15, prefix="d"), answered(15, wrong_every=2, prefix="n")
     images = good + bad
