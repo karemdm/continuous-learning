@@ -188,23 +188,26 @@
 /* ---------- the stage: name, current label, tool rail + image, tools ---------- */
 
 .label-stage-head { display: flex; align-items: center; gap: var(--space-3); min-inline-size: 0; }
-/* the name line and the state strip: two rows, one row on a stage of 1000 px and more. A phone keeps its
+/* the name line and the state strip: one row on a stage of 560 px and more (two rows below). A phone keeps its
    grid of the stage (the wrapper is not a box there) */
 .label-stage-top { display: contents; }
 @media (min-width: 768px) {
   .label-stage-top { container: stage-top / inline-size; display: flex; flex-wrap: wrap; align-items: center; gap: inherit; min-inline-size: 0; }
   .label-stage-top > * { flex: 1 1 100%; }
-}
-/* the geometry warning shares the row of the state strip, so the image keeps its height */
-@container stage-top (max-width: 999px) {
+  /* the geometry warning shares the row of the state strip (and of the name when it fits), so the image keeps its
+     height */
   .label-stage-top:has(> .geo-strip:not([hidden])) > .label-current { flex: 1 1 12rem; }
   .label-stage-top > .geo-strip { flex: 2 1 24rem; }
   .label-stage-top > .geo-strip .geo-text { flex-basis: 6rem; }
 }
-@container stage-top (min-width: 1000px) {
+@container stage-top (min-width: 560px) {
   .label-stage-top > .label-stage-head { flex: 0 1 auto; max-inline-size: 40%; }
   .label-stage-top > .label-current { flex: 1 1 0; }
-  .label-stage-top > :not(.label-stage-head):not(.label-current) { order: 1; }  /* a strip of the held images goes under the row */
+  .label-stage-top > :not(.label-stage-head):not(.label-current):not(.geo-strip) { order: 1; }  /* a strip of the held images goes under the row */
+}
+/* below 1000 px the row has no room for the position and the size: the bar under the image and Info say them */
+@container stage-top (min-width: 560px) and (max-width: 999px) {
+  .label-stage-head > .label-meta { display: none; }
 }
 /* Check labels on classes and anomaly: every image of the walk is labeled, so "Labeled as <class>" joins the row of
    the name (before Saved) and the image starts one row higher; the same on every image, so the image never moves */
@@ -266,7 +269,7 @@
 }
 /* in the Correct state the keys matter more than accepting in bulk: the hint takes the room of the two buttons */
 .label-current:has(.current-editing) > .threshold-actions { display: none; }
-.label-current > .current-how.current-editing { flex-shrink: 20; }  /* the chip keeps its class name; the hint gives way */
+.label-current > .current-how:is(.current-editing, .current-selected) { flex-shrink: 20; }  /* the chip keeps its class name; the hint gives way */
 .label-current:has(.current-editing) .suggest-word { display: none; }  /* the icon still says the level */
 /* with the side panel the strip of a suggestion can be narrower than its parts: tighter buttons, and the chip gives way
    (it ends in an ellipsis) so the accept buttons stay inside the strip */

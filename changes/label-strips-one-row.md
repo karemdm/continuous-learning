@@ -1,0 +1,1 @@
+- Label: the image name and the state of the image share one row above the picture (and the geometry warning joins it when there is room), so the picture is taller on smaller screens.
