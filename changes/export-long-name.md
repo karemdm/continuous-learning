@@ -1,1 +1,0 @@
-- An export folder with a name longer than 255 characters is refused with a clear message on every system.

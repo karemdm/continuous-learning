@@ -1,1 +1,0 @@
-- Data and Curation fill the pixels of a mask on the thumbnails and in the image viewer, for a label and for a suggested mask or region (in a dashed frame), instead of drawing only its box; a suggested polygon keeps its fill.

@@ -1,1 +1,0 @@
-- Settings: Rename several classes at once, pasting a list of names in the order of the classes, with a preview before saving.

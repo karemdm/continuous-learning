@@ -1,1 +1,0 @@
-- A cancelled or interrupted learning, prediction or measure keeps what it had done and can be resumed from where it stopped: Resume in Activity, `continuous-learning jobs resume JOB`, or `POST /api/jobs/{id}/resume`.

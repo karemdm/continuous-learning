@@ -1,1 +1,0 @@
-- Overview: the next step says when a learning is running (with a link to its progress) and, while labeling goes on with a current version, offers to suggest on the images that version has not seen.

@@ -1,1 +1,0 @@
-- Internal: det-owl keeps the stamp of its inputs, and the bench contexts take the count of kept images.

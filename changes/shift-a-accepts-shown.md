@@ -1,1 +1,0 @@
-- Label: Shift+A accepts every suggested box, mask or region the slider shows on the image, Likely or Uncertain (it asks first and Ctrl+Z takes it back), so a version with no Likely suggestion no longer needs one key per box.

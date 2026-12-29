@@ -1,1 +1,0 @@
-- Label: the Info tab no longer says there are no boxes while the label is still being read, and a segmentation image with a geometry warning keeps the name, the shape options and the warning on two lines instead of three.

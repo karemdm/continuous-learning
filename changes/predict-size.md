@@ -1,1 +1,0 @@
-- The prediction of a version builds the way it is made again once for every kind of version.

@@ -1,1 +1,0 @@
-- Evaluate: while the measure of a version has too few images, the threshold, By group and Likely level sections each wait in one line instead of repeating the warning, and the anomaly warning says "defect images" as the rest of the app; on the Likely chart, "Now" on the target level gets one name and no name crosses the 100% line.

@@ -1,1 +1,0 @@
-- Label: the geometry filter is kept in the address, so a reload, Back or a shared link opens it on the same image; an address with only an image opens that image among every image.

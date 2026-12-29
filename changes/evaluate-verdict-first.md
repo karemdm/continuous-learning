@@ -1,1 +1,0 @@
-- Evaluate opens with a plain verdict of the version shown, a caution when the result is perfect, and the next step, for every annotation type.

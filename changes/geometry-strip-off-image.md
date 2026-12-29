@@ -1,1 +1,0 @@
-- Label (boxes, polygons, masks): the geometry warning sits in a strip beside the state of the image instead of covering the top of the picture.

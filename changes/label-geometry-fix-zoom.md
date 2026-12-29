@@ -1,1 +1,0 @@
-- Label: Fix of a geometry issue zooms on the object, and the arrow to the next issue follows it on a zoomed image.

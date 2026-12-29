@@ -1,1 +1,0 @@
-- Notes, flag notes, class and project descriptions, labeling instructions and version notes refuse control, text-direction and invisible characters, as names already did; such characters are dropped from the names of uploaded images.

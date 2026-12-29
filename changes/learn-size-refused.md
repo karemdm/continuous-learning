@@ -1,1 +1,0 @@
-- Learning from examples with a size the network does not offer, or with parameters (only an anomaly family has them), is refused with a clear message instead of an unexpected error.

@@ -1,1 +1,0 @@
-- Label: the answers to a suggestion end the strip above the image, so Accept stays at one place from image to image whatever the length of the class name.

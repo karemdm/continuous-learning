@@ -1,1 +1,0 @@
-- Learn again with nothing new, the Learn hint of Label and Models > Train and the export of results now offer to suggest on the images added after the current version, as Overview does.

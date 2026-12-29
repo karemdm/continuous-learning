@@ -11,6 +11,112 @@ Until a release, each change is a fragment in [`changes/`](changes/README.md), o
 
 ## Unreleased
 
+## 0.5.15 - 2026-12-29
+
+- Settings > Storage keeps the weights of click-to-segment in Label: they count as in use, so neither "Delete unused weights" nor the clean-up after each learning deletes them.
+- Label: on an anomaly project the legend of the difference map floats over the bottom corner of the image, so turning the map on no longer makes the picture smaller.
+- Label: the answers to a suggestion end the strip above the image, so Accept stays at one place from image to image whatever the length of the class name.
+- Label: from 1024 to 1440 px Mark complete keeps its word on the one row of the bottom bar (the fill shows its icon and value), and the polygon hint under a segmentation image keeps the room of two lines instead of three, so the picture is taller.
+- Label: a large image no longer shows on a black canvas while it decodes, and a jump never shows the previous picture in the new image's frame.
+- Data and the side grid of Label dash a suggestion by its level, as the Label screen does (long for Likely, even for Uncertain, dotted for Don't know), on the thumbnails and in the image viewer; the corner mark of a suggested image counts its suggestions; Show everything stays on one line.
+- Data and Curation fill the pixels of a mask on the thumbnails and in the image viewer, for a label and for a suggested mask or region (in a dashed frame), instead of drawing only its box; a suggested polygon keeps its fill.
+- A COCO export marks an image in progress with `"complete": false`, so importing it again keeps it in progress, and the export counts images in progress apart from the labeled ones.
+- An export to a folder whose path is too long, or whose name ends with a dot or a space, is refused before it starts with a message that says so; a failed write names the export folder, not the data folder; the command line refuses an empty path instead of using the current folder.
+- Activity shows the state of a finished job as the same badge as Models > Runs (an icon and a word in the tone of the state).
+- Activity names the versions a comparison weighs ("m2 compared with m1") and says when the app started a job by itself to show a page (the comparison of Versions, the first image check of Curation).
+- Curation tiles: a check waiting for the embeddings says what it finds (the embeddings card says once how to make them), its tile is drawn as not run yet, the icon takes the colour of a warning only when the check found something, and the check shown first is one with results.
+- Activity, errors and hints call background work a process (processo), so job only means a part of a task to label.
+- Activity lists the running and waiting jobs first, then the ended ones by the time they ended, newest first; a cancelled or failed row says how long it ran; the embedding a learning or a suggestion reads first is in the row of that action, which gives the whole time; a running row shows a "Running · 16%" badge and Cancel as a regular small button.
+- The anomaly beginner path says the same thing everywhere: the CLI names the masks kept with the imported images, a learn refused for lack of Normal images also gives the number the suggestions need, and Data asks for defect images to measure an anomaly model.
+- Anomaly: the images kept to measure now help set the Likely levels, so a project imported from a folder with its classes gets Likely Normal and Likely abnormal answers instead of every suggestion Uncertain.
+- Evaluate of an anomaly version draws the ROC curve of the images kept to measure, with the current threshold and the one being tried marked on it.
+- "Suggest again with this version" and `suggest` now work for an anomaly version: it scores the images added after it against its own bank, threshold and levels and writes their suggestions and score maps, with no new version.
+- `continuous-learning import labeled|csv|boxes|shapes` takes `--on-conflict keep|replace`, as the import screen offers: with replace, an image that already has a different label takes the imported one, and the result line counts the images that did.
+- `continuous-learning learn` names the classes its version left out for having too few examples (with how many each has), as a line after the result.
+- The map, the health check, the label check and the text search go on after a restart and can be resumed after a cancel.
+- The dialog that asks to download a model says what its weights are and where they come from in plain words.
+- The preview of a CSV import counts apart the rows whose file is not an image, as the import refuses them, and reads a large CSV much faster.
+- Curation: the map says how many images of the scope are on it and offers to embed the rest; a scope with no embedded image shows an empty state with that action and its checks read as not run instead of 0.
+- Data answers the suggestions of selected images for polygons and masks too, and answers every suggestion of an image, however many it has.
+- Data: in a boxes project, Suggestions to review has "Answer suggestions…" in the selection bar, which accepts or rejects every suggested box of the selected images after one question, with Undo.
+- After an import, Data keeps the progress card until the counts, chips and the Learn button are read again, so no wrong numbers or reasons show for a moment.
+- Data shows a neutral placeholder on each thumbnail until its picture loads, and asks once more for a thumbnail that failed.
+- The Data page shows an import that another tab or the command line started or finished, with its tasks and counts, without a reload.
+- Switching segments in Data no longer shows "N of 0 labeled", thumbnails show no alt text while they load, and the import report does not move the tabs while the pointer is in use.
+- A fine-tuning that goes on from its last epoch after a restart or a resume says in Activity how much of its training was already done.
+- Evaluate: when a version has no numbers for lack of images kept to measure, the In short step now says how many more of each class are missing, and the Help loop lines no longer have two colons.
+- Evaluate: while the measure of a version has too few images, the threshold, By group and Likely level sections each wait in one line instead of repeating the warning, and the anomaly warning says "defect images" as the rest of the app; on the Likely chart, "Now" on the target level gets one name and no name crosses the 100% line.
+- Evaluate of a segmentation project with nothing kept to measure names its import "Import images with polygons or masks", as the dialog it opens.
+- Evaluate opens with a plain verdict of the version shown, a caution when the result is perfect, and the next step, for every annotation type.
+- An export folder with a name longer than 255 characters is refused with a clear message on every system.
+- Export of polygons and masks: an output the chosen format cannot write is off with the reason instead of changing the format, and the folder error waits until the field is edited or the export is tried.
+- Export: the check box to also export the images kept to measure now sits right under the scope that leaves them out.
+- Jobs: an export (project archive, dataset, answers, training set, model) or a project archive import that the app stopped goes on at the next start, and one a person cancelled can be resumed; it is written again from the start, and an archive import keeps the images it had already stored.
+- A learning that stops after it learned its examples (the bank of an anomaly family, the fit of a family by examples) goes on from the next phase instead of learning them again.
+- Notes, flag notes, class and project descriptions, labeling instructions and version notes refuse control, text-direction and invisible characters, as names already did; such characters are dropped from the names of uploaded images.
+- Label (boxes, polygons, masks): the geometry warning sits in a strip beside the state of the image instead of covering the top of the picture.
+- Evaluate: when each import batch (or tag) holds one class and each class one group, "By group" says so in one line instead of a table that repeats the measure per class.
+- The CVAT export help no longer says images still to label come back; a COCO import now tells how many images next to the file the file does not list (they are not imported); the To label tab of boxes and shapes says it also holds the images in progress.
+- Box import preview: when the number of examples per class leaves nothing to measure, only that sentence is shown, not the margin and short-class notes that contradicted the total.
+- A job that starts a model says it is loading the model instead of showing 0 of 0 until the first step.
+- A cancelled or interrupted learning, prediction or measure keeps what it had done and can be resumed from where it stopped: Resume in Activity, `continuous-learning jobs resume JOB`, or `POST /api/jobs/{id}/resume`.
+- The commands that answer without the models (help, stop) no longer load NumPy.
+- The module doc of the kept phase fits the line length.
+- The Data header counts the images kept to measure first and the labeling progress of the others, so the numbers add up; Evaluate "In short" says how many images kept to measure were left out as near-copies of examples, and its caution about a perfect result points to Curation, Leaks.
+- The class list of Label says that the keys stop at the ninth class and the others are found by typing; the third step of a new version is called "Training options" so it no longer shares a word with the size.
+- Label: the geometry filter is kept in the address, so a reload, Back or a shared link opens it on the same image; an address with only an image opens that image among every image.
+- Label: Fix of a geometry issue zooms on the object, and the arrow to the next issue follows it on a zoomed image.
+- Label: the Info tab no longer says there are no boxes while the label is still being read, and a segmentation image with a geometry warning keeps the name, the shape options and the warning on two lines instead of three.
+- Label shows "Loading the image" over the canvas until a picture is there (nothing can be drawn meanwhile); the fill control reads "Fill 0%", not a bare number beside the zoom buttons; the folder import dialog says "Reading the folder" while the server answers.
+- Label reads less on each next image: the suggestion of an image read ahead is not read again when it opens, the project tags are read only when the tag box takes the focus, the open notes of the job only when the job changes or the Notes tab opens, and the next originals are preloaded at a low priority.
+- Label: while the label of an image is still being read, the strip above it no longer says "No boxes".
+- Label: the image name and the state of the image share one row above the picture (and the geometry warning joins it when there is room), so the picture is taller on smaller screens.
+- The Label empty state and header offer “Suggest on the new images” when the current version has not suggested on them, and the texts that point to suggesting name the real route.
+- Label: after "Keep both changes", Undo takes back only what this tab did; the other tab's change stays.
+- The import of a labeled dataset says in plain words which images teach and which are kept to measure, asks what to do with an image that already has a class only when the project has images, and scrolls as one page instead of three nested lists.
+- The "Nothing new to learn" dialog keeps its three buttons on one row at tablet widths.
+- Train no longer says that learning again replaces the suggestions when the newest version is current: they stay from it until the new version is made current.
+- Learning from examples with a size the network does not offer, or with parameters (only an anomaly family has them), is refused with a clear message instead of an unexpected error.
+- The images API names the import batch of an image (`group`) by its folder, never by its full path; the goal line says a class has fewer than N examples to learn from, so it no longer reads against the images kept to measure.
+- A running learning has one name, the one Activity gives it, with the step it reports, on Data, Label, Overview and Models: the learn panel reads "Learning by examples · Reading the training examples" with the count and the time left, so a new step's count never reads as the learning starting again; Overview gives the same line; the steps of a learning by examples stay on reading while it reads its examples; on Label a running learning is one line; while a learning runs, the note before any suggestion says they come when it ends instead of asking to learn first.
+- A single wrong answer among the examples (such as one mislabeled example) no longer removes the Likely level: the thresholds are checked in two sequences, the second starting where one wrong answer can pass, with the same promised precision. Likely now needs at least 30 right answers instead of 25.
+- Models: a learning that goes on after a restart keeps the time its first attempt started in Runs, and a learning by example of boxes counts the examples whose regions it had already found as done.
+- A learning from examples, the embedding it waits for and the prediction of a version of examples now go on after a restart or a **Resume**, from the step where they stopped.
+- Settings: the disabled "Several classes per image" check box now says right under it that the choice is fixed once the project has labels or versions.
+- Overview: the next step says when a learning is running (with a link to its progress) and, while labeling goes on with a current version, offers to suggest on the images that version has not seen.
+- Overview: on a wide screen the Progress bars grow with the card, the notes and the Labels counts reach the right edge, and the Labeled bar spans its card.
+- The prediction of a version builds the way it is made again once for every kind of version.
+- The sidebar, the breadcrumb and the title follow the address at once when another project opens: while it is read they no longer show the project before.
+- Jobs: an export (project archive, dataset, answers, training set, model), a project archive import or a folder import still waiting in the queue when the app stops waits again at the next start instead of failing as interrupted.
+- The note about no images kept to measure says that learning still works and the model is not measured.
+- The "Rename several classes" dialog keeps Rename off until a name changes, lists only the classes that change, opens at line 1 and no longer scrolls the list inside the dialog.
+- Rename several classes: a swap or any permutation of names is saved, in one request.
+- Settings: Rename several classes at once, pasting a list of names in the order of the classes, with a preview before saving.
+- The images a worker kept between attempts as one file each are kept only for the same inputs, under the stamp the kept lines and the training checkpoint now share; the embedding counts the images already embedded as done and kept, so its count is of the whole project.
+- Data > Images "To review": the "Show everything" control is a real button in a fixed place, the kept-to-measure bar no longer repeats while reviewing, and the level chips share one border.
+- A picture larger than the screen gets its screen-sized view at import, so its first open in the lightbox no longer waits about a second, and the outlines of a grid page read their label files side by side.
+- App settings: installed components use the whole row at tablet width, and downloaded weights are named like the Models page, with the versions that need them under the name and the revision in Details.
+- Label: Shift+A accepts every suggested box, mask or region the slider shows on the image, Likely or Uncertain (it asks first and Ctrl+Z takes it back), so a version with no Likely suggestion no longer needs one key per box.
+- Curation checks that are running show their progress (done of total) on the card instead of a bare word; Data uses one wording for "Select all"; the four model sizes sit in a 2 x 2 or 4 x 1 grid and a number stays with its "M"; Evaluate points to the kept images, not an empty queue, when every image is labeled.
+- An EfficientAD or Dinomaly training stopped by a restart or a cancel goes on from its last saved step when the job is resumed, instead of training again from the first step.
+- Settings opens faster on a project with thousands of images: the storage page no longer lists every thumbnail to count the files, and the counts stay right after an import, a clear or a delete.
+- Learn again with nothing new, the Learn hint of Label and Models > Train and the export of results now offer to suggest on the images added after the current version, as Overview does.
+- Box suggestions look the same on every screen: a dashed outline in the class colour, and in the Data grid the suggestion level joins the box count chip.
+- The suggestion count on a thumbnail shows every suggestion of the image, not only the outlines drawn (at most 100).
+- Label: with a narrow side panel (about 1024 px), the messages with Undo sit over the bar under the image, on one row, instead of over the class list.
+- Trash: the note about a running process shows only when the trash has projects, names what runs, links to Activity and no longer repeats itself.
+- Label: when another tab saved the boxes or shapes of an image first, the dialog says what each tab changed (for example "removed 1 box of car") and offers to keep both changes; a tab that comes back draws what another tab saved on the image on screen.
+- A path on a network share that does not answer is refused within two seconds with its own message, instead of blocking the request.
+- Accepting the Likely suggestions where there are none answers at once instead of starting a process that accepts nothing.
+- An image damaged on the disk is left out of a project archive and reported as damaged, so the archive can still be imported.
+- The Versions tab names a version once (the opened card no longer repeats its run) and explains the Likely level where it first appears.
+- Activity names making a version current as "m1 made current", the Export menu names the three parts, the split warnings start closed and Storage says that clearing caches is safe.
+- Importing a YOLO folder with no names file now proposes its numbered classes in numeric order, and says where the names file is looked for.
+- The YOLO import message names where to rename the numbered classes (project Settings, Classes, Rename several).
+- Internal: the make-current flow test expects the request of the suggest toast.
+- Internal: det-owl keeps the stamp of its inputs, and the bench contexts take the count of kept images.
+- Internal: wrap a test line so the lint passes.
+
 ## 0.5.14 - 2026-12-28
 
 - The error for a missing project points to the Trash, and the one for a missing annotation type says where to add it.

@@ -1,1 +1,0 @@
-- Label: while the label of an image is still being read, the strip above it no longer says "No boxes".

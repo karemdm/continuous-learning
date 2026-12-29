@@ -1,1 +1,0 @@
-- Activity, errors and hints call background work a process (processo), so job only means a part of a task to label.
