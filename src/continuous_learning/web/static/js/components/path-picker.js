@@ -145,6 +145,8 @@ function openPicker(s) {
   closeNewFolder(s, false);
   document.body.append(dialog);
   dialog.showModal();
+  s.leave = new AbortController();
+  window.addEventListener("hashchange", () => closePicker(s, false), { signal: s.leave.signal });  // Back must not leave it over the next screen
   s.button.setAttribute("aria-expanded", "true");
   s.rows.focus();
   quickPlaces().then((places) => showPlaces(s, places));
@@ -158,6 +160,7 @@ function openPicker(s) {
  */
 function closePicker(s, refocus) {
   s.token += 1;
+  s.leave?.abort();
   if (!s.dialog?.isConnected) {
     return;
   }
@@ -221,18 +224,23 @@ async function load(s, path, { drives = false, fallback = false, select = null }
  * @param {Object} s - the state of the picker.
  * @param {string} path - the path.
  * @param {boolean} typed - the path was typed or pasted.
+ * @returns {Promise<boolean>} true when the path (or the file in it) is shown; false when it was refused.
  */
 async function goTo(s, path, typed) {
   const plain = path.trim().replace(/^(["'])(.*)\1$/, "$2");
   s.filter.value = "";
-  if ((await load(s, plain)) || !typed || s.mode === "folder") {
-    return;
+  if (await load(s, plain)) {
+    return true;
+  }
+  if (!typed || s.mode === "folder") {
+    return false;
   }
   const refused = s.note.textContent;
   await load(s, folderOf(plain), { select: plain });
   if (s.active < 0) {
     s.note.textContent = refused;
   }
+  return s.active >= 0;
 }
 
 /**

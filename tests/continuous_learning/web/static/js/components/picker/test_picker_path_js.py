@@ -6,7 +6,7 @@ MODULE = ("components", "picker", "picker-path.js")
 
 BAR = """
 const went = [];
-const s = { id: "p", data: { path: "/data/sub" }, rows: document.createElement("ul"), go: (path, typed) => went.push([path, typed]) };
+const s = { id: "p", data: { path: "/data/sub" }, rows: document.createElement("ul"), go: async (path, typed) => (went.push([path, typed]), true) };
 const bar = mod.createPathBar(s);
 document.body.append(bar);
 mod.showPath(s);
@@ -64,6 +64,7 @@ def test_a_click_on_the_free_part_types_a_path_enter_opens_it_and_escape_only_le
         const typing = [s.typed.hidden, s.crumbs.hidden, s.typed.value, document.activeElement === s.typed];
         s.typed.value = "  /data  ";
         key("Enter");
+        await tick();
         const opened = [s.typed.hidden, document.activeElement === s.rows];
         mod.startTyping(s);
         let reached = false;
@@ -88,6 +89,7 @@ def test_a_path_pasted_over_the_whole_field_opens_at_once():
         s.typed.selectionEnd = s.typed.value.length;
         const paste = Object.assign(new Event("paste", { cancelable: true }), { clipboardData: { getData: () => "C:\\\\Photos" } });
         s.typed.dispatchEvent(paste);
+        await tick();
         return { went, hidden: s.typed.hidden };
         """,
     )

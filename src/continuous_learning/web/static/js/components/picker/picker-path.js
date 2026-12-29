@@ -99,19 +99,32 @@ export function startTyping(s) {
  */
 function stopTyping(s) {
   s.typed.hidden = true;
+  s.typed.removeAttribute("aria-invalid");
   s.crumbs.hidden = false;
 }
 
 /**
- * Open the path typed, and leave the field.
- * @param {Object} s - the state of the picker.
+ * Open the path typed, and leave the field; a path that is refused stays in the field, with the reason in the
+ * note, to be corrected.
+ * @param {Object} s - the state of the picker; `s.go(path, true)` resolves to whether the path was shown.
  * @param {string} text - the path.
  */
-function openTyped(s, text) {
-  stopTyping(s);
-  s.rows.focus();
-  if (text.trim() !== "") {
-    s.go(text.trim(), true);
+async function openTyped(s, text) {
+  if (text.trim() === "") {
+    stopTyping(s);
+    s.rows.focus();
+    return;
+  }
+  s.typed.value = text.trim();
+  if (await s.go(text.trim(), true)) {
+    stopTyping(s);
+    s.rows.focus();
+  } else {
+    s.typed.hidden = false;
+    s.crumbs.hidden = true;
+    s.typed.setAttribute("aria-invalid", "true");
+    s.typed.focus();
+    s.typed.select();
   }
 }
 
