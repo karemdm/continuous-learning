@@ -359,8 +359,12 @@
 .canvas-layer .anomaly-map[hidden] { display: none; }
 .canvas-layer .anomaly-region { display: block; inline-size: 100%; block-size: 100%; pointer-events: none; }  /* the picture carries its tint and outline */
 .canvas-layer .anomaly-region[hidden] { display: none; }
-/* the legend of the map sits beside the image, never over it */
-.anomaly-legend { flex: none; align-self: flex-end; inline-size: 12rem; max-inline-size: none; }
+/* the legend of the map floats over the bottom corner of the image, as the view settings do: turning the map on
+   never makes the picture smaller */
+.anomaly-legend { flex: none; inline-size: 12rem; max-inline-size: none; }
+@media (min-width: 768px) {
+  .label-work > .anomaly-legend { position: absolute; z-index: 4; inset-block-end: var(--space-2); inset-inline-end: var(--space-2); padding: var(--space-2) var(--space-3); border-color: var(--control-border); border-radius: var(--radius-md); background: var(--float-bg); box-shadow: var(--elev-2); }
+}
 .anomaly-legend[hidden] { display: none; }
 .anomaly-legend .legend-scale { font-family: inherit; }  /* the words of the ramp in the font of the screen */
 .legend-opacity { display: grid; gap: var(--space-1); }

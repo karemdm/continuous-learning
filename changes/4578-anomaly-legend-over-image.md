@@ -1,0 +1,1 @@
+- Label: on an anomaly project the legend of the difference map floats over the bottom corner of the image, so turning the map on no longer makes the picture smaller.
