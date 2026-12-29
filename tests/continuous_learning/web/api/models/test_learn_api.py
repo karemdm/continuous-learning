@@ -214,6 +214,13 @@ def test_unknown_projects_types_and_bodies_are_refused(client, project):
     assert client.get(f"/api/projects/{project}/types/nothing/models").status_code == 404
 
 
+def test_a_size_the_backbone_does_not_offer_and_parameters_are_refused(client, project, ids):
+    teach(client, project, ids)
+    for body in ({"size": -5}, {"size": 10**9}, {"params": {"a": [1, 1, 1]}}):
+        refused = client.post(f"/api/projects/{project}/{TYPE}/learn", json={"component": "fakenet", **body})
+        assert (refused.status_code, refused.json()["code"]) == (422, "invalid_request"), body
+
+
 def test_the_orientation_option_embeds_the_images_again_for_its_own_variant(client, project, ids):
     teach(client, project, ids)
     learn(client, project)
