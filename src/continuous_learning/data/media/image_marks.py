@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from continuous_learning.core.errors_data import FlagNoteTooLong
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.side_files import SideFormat, SideStore
+from continuous_learning.projects.project_models import refuse_hidden
 from continuous_learning.projects.projects import Projects
 
 MARKS_FILE = "marks.json"
@@ -78,10 +79,12 @@ def flag_note(text: str) -> str:
 
     Raises:
         FlagNoteTooLong: if it has more than ``NOTE_MAX`` characters.
+        HiddenCharacter: if it has a control, text-direction or other invisible character.
     """
     note = " ".join(text.split())
     if len(note) > NOTE_MAX:
         raise FlagNoteTooLong(len(note), NOTE_MAX)
+    refuse_hidden(note)
     return note
 
 

@@ -131,7 +131,8 @@ def add_note(
         notes: the note store.
 
     Returns:
-        The note; 404 ``image_not_found``; 422 ``note_empty`` or ``note_too_long``.
+        The note; 404 ``image_not_found``; 422 ``note_empty``, ``note_too_long`` or
+        ``hidden_character``.
     """
     listed = images.load(project_id)
     if body.image not in listed:

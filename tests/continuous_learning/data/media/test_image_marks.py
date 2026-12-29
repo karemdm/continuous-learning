@@ -3,7 +3,7 @@ import json
 import pytest
 
 from continuous_learning.core.errors_data import FlagNoteTooLong
-from continuous_learning.core.errors_projects import DamagedFile, UnsupportedFormatVersion
+from continuous_learning.core.errors_projects import DamagedFile, HiddenCharacter, UnsupportedFormatVersion
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.image_marks import (
     MARKS_FILE,
@@ -37,6 +37,8 @@ def test_a_note_is_one_clean_line_and_has_a_limit():
         flag_note("x" * (NOTE_MAX + 1))
     assert long.value.code == "flag_note_too_long"
     assert long.value.params == {"length": NOTE_MAX + 1, "max": NOTE_MAX}
+    with pytest.raises(HiddenCharacter):
+        flag_note("a\u202eb")
 
 
 def test_only_checks_at_the_current_rev_count():

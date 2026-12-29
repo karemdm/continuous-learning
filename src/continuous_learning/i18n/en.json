@@ -57,7 +57,7 @@
   "error.type_has_labels": "The annotation type “{type}” has labels on {count} {count:image|images}. Removing it deletes those labels and its classes, and it cannot be undone. To go on, confirm with the number of images ({count}).",
   "error.type_not_empty": "The annotation type “{type}” already has labels, suggestions or model versions, so it cannot change. Create a new project with the type you need and import the same images into it.",
   "error.name_empty": "The name cannot be empty.",
-  "error.hidden_character": "The name cannot have control, text-direction or invisible characters (found: {found}).",
+  "error.hidden_character": "The text cannot have control, text-direction or invisible characters (found: {found}).",
   "error.name_invalid": "The name cannot have control, text-direction or invisible characters, or be only dots (found: {found}).",
   "error.name_too_long": "The name has {length} {length:character|characters}; the most allowed is {max}.",
   "error.text_too_long": "The text has {length} {length:character|characters}; the most allowed is {max}.",

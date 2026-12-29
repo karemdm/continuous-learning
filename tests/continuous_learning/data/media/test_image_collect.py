@@ -63,6 +63,8 @@ def test_check_folder(tmp_path, src, monkeypatch):
 def test_clean_upload_name_and_batch_size():
     assert clean_upload_name("a/b\\c d.png") == "c d.png"
     assert clean_upload_name("   ") == "image"
+    assert clean_upload_name("x.jpg\x00\u202e.png") == "x.jpg.png"
+    assert clean_upload_name("\u200b") == "image"
     assert len(clean_upload_name("x" * 400 + ".png")) == 255
     assert batch_size(10) == BATCH
     assert batch_size(10_000) == 500

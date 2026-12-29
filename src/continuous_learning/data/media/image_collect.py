@@ -19,6 +19,7 @@ from continuous_learning.projects.image_records import (
     Candidate,
     Collected,
 )
+from continuous_learning.projects.project_models import is_hidden
 
 
 def now_group() -> str:
@@ -66,9 +67,11 @@ def clean_upload_name(name: str) -> str:
         name: the name as sent (it may carry a folder, with ``/`` or ``\\``).
 
     Returns:
-        The last part of the name, limited to 255 characters; ``image`` when nothing is left.
+        The last part of the name without control, text-direction or other invisible characters, limited to
+        255 characters; ``image`` when nothing is left.
     """
-    last = PureWindowsPath(PurePosixPath(name).name).name.strip()
+    visible = "".join(char for char in name if not is_hidden(char))
+    last = PureWindowsPath(PurePosixPath(visible).name).name.strip()
     return last[-NAME_MAX:] if last else "image"
 
 

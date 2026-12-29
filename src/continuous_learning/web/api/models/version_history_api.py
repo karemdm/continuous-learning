@@ -76,7 +76,8 @@ def put_note(
         projects: the project store.
 
     Returns:
-        ``{"number", "note"}`` as kept; 404 ``model_not_found``; 422 ``text_too_long`` over 300 characters.
+        ``{"number", "note"}`` as kept; 404 ``model_not_found``; 422 ``text_too_long`` over 300 characters or
+        ``hidden_character``.
     """
     require_type(projects.get(project_id), annotation_type)
     project_dir = projects.path_of(project_id)

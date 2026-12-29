@@ -6,6 +6,7 @@ from dataclasses import replace
 import pytest
 
 from continuous_learning.core.errors_projects import (
+    HiddenCharacter,
     InvalidName,
     LastType,
     MultiLabelNeedsClassification,
@@ -28,6 +29,7 @@ from continuous_learning.projects.project_models import (
     changed_type,
     classes_of,
     clean_name,
+    clean_text,
     name_key,
     next_object_id,
     require_type,
@@ -64,6 +66,13 @@ def test_description_can_be_changed_and_emptied(projects):
     assert projects.edit(project.id, description="").description == ""
     with pytest.raises(TextTooLong):
         projects.edit(project.id, description="d" * (DESCRIPTION_MAX + 1))
+
+
+def test_a_free_text_keeps_its_lines_and_refuses_hidden_characters():
+    assert clean_text(" first\r\n\tsecond ", 50) == "first\r\n\tsecond"
+    for text in ("a\x00b", "a\u202eb", "\u200b\u200b"):
+        with pytest.raises(HiddenCharacter):
+            clean_text(text, 50)
 
 
 def test_edit_with_one_bad_value_changes_nothing(projects):
