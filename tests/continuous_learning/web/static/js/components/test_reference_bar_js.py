@@ -168,3 +168,18 @@ def test_the_line_steps_aside_under_to_review_whose_toggle_counts_the_kept_image
         """
     )
     assert dom_run(MODULE, code) == [False, True, False]
+
+
+@needs_node
+def test_an_anomaly_project_with_nothing_kept_asks_for_defect_images_too():
+    code = (
+        SETUP
+        + """
+        routes["GET /api/projects/p1/types/anomaly/labels/summary"] = {
+          reference: { total: 0, seen: 0, paired: 0, agree: 0 }, labeled: 12 };
+        const { bar } = make({ type: "anomaly" });
+        await bar.reload();
+        return part(bar, ".reference-note").textContent;
+        """
+    )
+    assert dom_run(MODULE, code) == "ui.reference.none_anomaly"
