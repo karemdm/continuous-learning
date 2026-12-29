@@ -1,0 +1,1 @@
+- Label: with a narrow side panel the messages after an answer (and their Undo) sit just under the bar below the image, over the line of the suggestions, so Mark complete, Undo and the image number stay in view.

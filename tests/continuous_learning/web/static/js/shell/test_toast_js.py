@@ -186,7 +186,7 @@ def test_a_side_panel_beside_the_target_takes_the_toasts_over_it():
 
 
 @needs_node
-def test_a_narrow_side_panel_leaves_the_toasts_over_the_bar_under_the_image():
+def test_a_narrow_side_panel_leaves_the_toasts_just_under_the_bar_below_the_image():
     shown = dom_run(
         MODULE,
         SETUP
@@ -201,13 +201,19 @@ def test_a_narrow_side_panel_leaves_the_toasts_over_the_bar_under_the_image():
         const controller = new AbortController();
         mod.anchorToasts(target, controller.signal, side);
         const style = (name) => region.style.getPropertyValue(name);
-        const placed = { over: region.classList.contains("toasts-over"), beside: region.classList.contains("toasts-beside"), width: style("--toast-width"), bottom: style("--toast-bottom") };
+        const placed = { over: region.classList.contains("toasts-over"), beside: region.classList.contains("toasts-beside"), width: style("--toast-width"), top: style("--toast-top") };
         controller.abort();
-        return { placed, after: [region.classList.contains("toasts-over"), style("--toast-width")] };
+        return { placed, after: [region.classList.contains("toasts-over"), style("--toast-width"), style("--toast-top")] };
         """,
     )
-    assert shown["placed"] == {"over": True, "beside": False, "width": "660px", "bottom": "50px"}
-    assert shown["after"] == [False, ""]
+    # under the bar (Mark complete, Undo, the image number stay in view), over the line below it
+    assert shown["placed"] == {"over": True, "beside": False, "width": "660px", "top": "750px"}
+    assert shown["after"] == [False, "", ""]
+
+
+def test_toasts_under_the_bar_stay_inside_the_window():
+    css = read_static("css", "app.css")
+    assert "inset-block: min(var(--toast-top), calc(100vh - 3.5rem)) auto;" in css
 
 
 def test_the_lift_of_the_toasts_is_a_variable_of_the_style_sheet():

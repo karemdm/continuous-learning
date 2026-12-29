@@ -409,7 +409,9 @@ span.chip, .badge {
   inset-inline: auto var(--toast-right, var(--space-4));
   inline-size: var(--toast-width, min(22.5rem, calc(100vw - 2 * var(--space-4))));
 }
-.toasts.toasts-anchored.toasts-over { inline-size: var(--toast-width); }  /* over the bar under the image: one row, off the narrow panel's list */
+/* under the bar below the image, over the line of the suggestions: one row, off the image, the bar and the narrow
+   panel's list; it stays inside the window when that line is at its bottom */
+.toasts.toasts-anchored.toasts-over { inline-size: var(--toast-width); inset-block: min(var(--toast-top), calc(100vh - 3.5rem)) auto; }
 .toast {
   pointer-events: auto;
   display: flex;

@@ -17,7 +17,7 @@ const ANCHOR_GAP = 8;
 const ANSWER_ROW = ".label-current:has(.answer-buttons)";
 /** The controls at the bottom of a side panel (a checkbox, a button under a list): the toasts stay above them. */
 const FLOOR = "[data-toast-floor]";
-/** A side panel narrower than this (in pixels) would wrap a toast into a column: the toasts go over the bar instead. */
+/** A side panel narrower than this (in pixels) would wrap a toast into a column: the toasts go under the bar instead. */
 const NARROW_PANEL = 340;
 
 /**
@@ -64,8 +64,9 @@ function floorTop(side, panel) {
  * Place the toasts above `target`, left aligned with it, and above the answers of a review when they are in view.
  * A side panel that stands beside the target takes them instead: as wide as the panel and just above the controls
  * at its bottom (the elements with `data-toast-floor`), so they cover neither the image nor those controls. A panel
- * too narrow for a toast to read on one row (its list would be covered) leaves them over the target itself, as wide
- * as it, so they cover neither the image nor the list.
+ * too narrow for a toast to read on one row (its list would be covered) leaves them just under the target, as wide
+ * as it, over the line below it (the bar of the suggestions), so they cover neither the image, the list nor the
+ * controls of the target (Mark complete, Undo, the image number).
  * @param {{target: HTMLElement, region: HTMLElement, side: HTMLElement|null}} s - the part of the page, the region
  *   of the toasts and the panel beside it (if any).
  */
@@ -91,8 +92,12 @@ function placeToasts(s) {
       region.style.removeProperty("--toast-width");
     }
   }
-  const bottom = over ? box.bottom : box.top;
-  region.style.setProperty("--toast-bottom", `${Math.round(window.innerHeight - bottom + (over ? 0 : ANCHOR_GAP))}px`);
+  if (over) {
+    region.style.setProperty("--toast-top", `${Math.round(box.bottom)}px`);
+  } else {
+    region.style.removeProperty("--toast-top");
+  }
+  region.style.setProperty("--toast-bottom", `${Math.round(window.innerHeight - box.top + ANCHOR_GAP)}px`);
   region.style.setProperty("--toast-left", `${Math.round(Math.max(box.left, ANCHOR_GAP))}px`);
   // the answers of a review in view (a phone keeps them above the bottom bar): the toasts stay above them
   const answers = document.querySelector(ANSWER_ROW)?.getBoundingClientRect();
@@ -166,7 +171,7 @@ export function showToast(message, { kind = "info", actionLabel, onAction, timeo
     region.querySelectorAll(`.toast[data-group="${group}"]`).forEach((older) => older.remove());
   }
   region.append(toast);
-  // over the bar under the image one row is all there is room for: the newest replaces the older one
+  // under the bar below the image one row is all there is room for: the newest replaces the older one
   const room = region.classList.contains("toasts-over") ? 1 : MAX_VISIBLE;
   while (region.children.length > room) {
     region.firstElementChild.remove();
@@ -226,6 +231,7 @@ export function anchorToasts(target, signal, side = null) {
       region.style.removeProperty("--toast-width");
       region.style.removeProperty("--toast-floor");
       region.style.removeProperty("--toast-bottom");
+      region.style.removeProperty("--toast-top");
       region.style.removeProperty("--toast-lift");
       region.style.removeProperty("--toast-left");
     },
