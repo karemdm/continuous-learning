@@ -188,7 +188,8 @@ def test_review_accepts_corrects_rejects_and_undo_brings_the_image_back(client, 
         record = labels.get(project, image)
         labels.suggest_many(project, [(image, {**record.suggestions[0], "class": "c001", "level": "likely"})])
     summary = f"/api/projects/{project}/{TYPE}/labels/summary"
-    before = client.get(summary).json()["suggestions"]["to_review"]
+    counted = client.get(summary).json()["suggestions"]
+    before = counted["to_review"]
     accepted = review(client, project, ids[6], 0, "accept")
     assert accepted.status_code == 200, accepted.json()
     body = accepted.json()
@@ -200,6 +201,8 @@ def test_review_accepts_corrects_rejects_and_undo_brings_the_image_back(client, 
     assert rejected["class_id"] is None and rejected["suggestions"] == []
     after = client.get(summary).json()["suggestions"]
     assert after["to_review"] == before - 3 and after["labeled"] == 8
+    assert after["to_label"] == counted["to_label"] + 1  # the rejected image is to label again
+    assert after["unseen"] == counted["unseen"]  # but its version saw it: it is not new
     listed = client.get(f"/api/projects/{project}/images", params={"suggested": True}).json()["items"]
     assert not {ids[6], ids[7], ids[8]} & {item["id"] for item in listed}
     for image, rev in ((ids[6], 1), (ids[7], 1), (ids[8], 1)):

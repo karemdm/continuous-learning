@@ -179,6 +179,7 @@ def test_summary_and_the_images_list_filter_with_real_counts(client, pid, ids):
             "batch_accepted": 0,
             "kept": 0,
             "check": 0,
+            "unseen": 1,
             "model": None,  # no version yet
             "orphaned": False,
         },
