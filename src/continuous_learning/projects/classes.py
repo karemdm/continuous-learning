@@ -34,7 +34,7 @@ from continuous_learning.projects.project_models import (
 )
 from continuous_learning.projects.projects import Projects
 
-# The 12 class colours of docs/UX.md 5.4: chosen to be seen on grey industrial images and to stay apart under
+# The 24 class colours of docs/UX.md 5.4: chosen to be seen on grey industrial images and to stay apart under
 # colour-vision deficiency by a wide spread of lightness (tests/rules/test_contrast.py measures both).
 # Assigned in order and reused when all are taken; a class also has a number and a shape code, never colour
 # alone.
@@ -52,6 +52,18 @@ PALETTE: tuple[str, ...] = (
     "#8fd9c8",
     "#6b7a1a",
     "#b06fe0",
+    "#ffbbaa",
+    "#774422",
+    "#66cc55",
+    "#005577",
+    "#ff6677",
+    "#eeccff",
+    "#446644",
+    "#8877aa",
+    "#cc8844",
+    "#bbcc88",
+    "#991188",
+    "#00eeaa",
 )
 COLOR_PATTERN = re.compile(r"#[0-9a-fA-F]{6}")
 

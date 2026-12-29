@@ -326,7 +326,7 @@ In the gallery: the arrows, `Home`, `End`, `PgUp` and `PgDn` move, `Space` ticks
 
 
 **Classes panel**: a form on one line (name, colour, **Add class**), then a dense table with one 36 px row per class
-and no tinted rows: a grip, the colour swatch (click it to change the colour in a dialog with the 12 palette colours,
+and no tinted rows: a grip, the colour swatch (click it to change the colour in a dialog with the 24 palette colours,
 radio buttons, arrow keys; **More colours** opens a continuous picker, see below, or type any `#rrggbb`; "automatic" takes the next palette colour), the name (click it to rename
 in place: Enter saves, Esc cancels), the number of images that have the class, and the buttons **move up**, **move
 down** and **delete**. Reordering works by dragging the grip **and** with the up and down buttons (the keyboard and
@@ -339,7 +339,7 @@ boxes or shapes instead ("5 boxes have the class dog") and **Move 5 boxes to...*
 (`/labels/move`); the list of classes then shows the boxes or shapes of each. `class_in_use` (a race) and `project_busy` are
 still shown with their translated text where the person was working.
 
-**Colour picker** (the same dialog in the new-class form and in Settings > classes): the 12 palette swatches stay the
+**Colour picker** (the same dialog in the new-class form and in Settings > classes): the 24 palette swatches stay the
 quick choice; **More colours** (a button with `aria-expanded`) opens a saturation and brightness area, a hue slider
 and keeps the hex field, all three in step. Each handle is a labelled `role="slider"` with a spoken value (for
 example "Saturation 40%, brightness 80%", "210 degrees"); drag with the mouse or a finger (the pointer is captured,
@@ -2045,9 +2045,12 @@ The application guarantees a readable phone layout and 44 px targets.
 
 ### 5.4 Class palette
 
-The 12 class colours are chosen for three things: contrast against industrial images (mostly mid-grey), separation
-under colour-vision deficiency, and a wide spread of lightness (3 light, 4 dark, 5 medium), which is what keeps
-colours apart for people with colour-vision deficiency. Grey is the "no class / unknown" colour and is not in the
+The 24 class colours are chosen for three things: contrast against industrial images (mostly mid-grey), separation
+under colour-vision deficiency, and a wide spread of lightness, which is what keeps colours apart for people with
+colour-vision deficiency. The first 12 came first; 13 to 24 were added so a project of many classes (a COCO import
+has 80) does not give the same colour to classes that often share an image: each was picked from a grid of the sRGB
+cube as the colour farthest (normal vision) from all the ones before it, with lightness L\* 30 to 88, chroma 25 to
+72 and the rules below, so none is a neon or a near-black or near-white. Grey is the "no class / unknown" colour and is not in the
 palette (a class colour of `#808080` vanishes on a grey image). The palette is `classes.PALETTE` and the
 `--class-N` tokens (one test keeps them equal).
 
@@ -2059,10 +2062,17 @@ palette (a class colour of `#808080` vanishes on a grey image). The palette is `
 | 4 | vermillion | `#d9480f` | 10 | mint | `#8fd9c8` |
 | 5 | pink | `#e377c2` | 11 | olive | `#6b7a1a` |
 | 6 | sky | `#6fc3ff` | 12 | violet | `#b06fe0` |
+| 13 | peach | `#ffbbaa` | 19 | moss | `#446644` |
+| 14 | brown | `#774422` | 20 | grey violet | `#8877aa` |
+| 15 | leaf green | `#66cc55` | 21 | caramel | `#cc8844` |
+| 16 | petrol blue | `#005577` | 22 | sage | `#bbcc88` |
+| 17 | coral | `#ff6677` | 23 | plum | `#991188` |
+| 18 | lavender | `#eeccff` | 24 | aquamarine | `#00eeaa` |
 
 - **Measured** (CIE76 colour difference in Lab, Machado 2009 matrices at severity 1.0, in
-  `tests/rules/test_contrast.py`): the closest pair is 28.6 apart for normal vision, 16.2 for deuteranopia, 14.0 for
-  tritanopia and 6.7 for protanopia (4 vermillion with 11 olive). The test requires 25 for normal vision and 10 under
+  `tests/rules/test_contrast.py`): the closest pair is 28.6 apart for normal vision (5 pink with 12 violet), 6.1 for
+  deuteranopia (13 peach with 24 aquamarine), 10.9 for tritanopia and 6.7 for protanopia (4 vermillion with 11
+  olive). The test requires 25 for normal vision and 10 under
   each simulation, except that a closer pair is accepted when the two colours are 6 or more places apart in palette
   order (4 and 11 are 7 apart: classes are assigned in order, so they rarely sit side by side); no pair may be
   under 5 in any simulation. The palette is the report, not a promise that colour alone tells every pair apart.
@@ -2075,8 +2085,9 @@ palette (a class colour of `#808080` vanishes on a grey image). The palette is `
   (`--selected-on-canvas`, 2.45:1 against a class 1 outline) is told apart from class 1 only by its black and white
   sandwich. Decide whether class 1 should leave the brand hue; nothing was changed yet.
 - **Text on a class colour** is black (`--on-class-dark`) or white (`--on-class-light`), whichever has the higher
-  contrast (`onColor` in `class-chip.js`, the same rule in the test): 4.75 to 16.4 over the 12 colours, at least
-  4.5:1 each. Black is on 2, 3, 4, 5, 6, 7, 10 and 12; white on 1, 8, 9 and 11.
+  contrast (`onColor` in `class-chip.js`, the same rule in the test): 4.75 to 16.4 over the 24 colours, at least
+  4.5:1 each. Black is on 2, 3, 4, 5, 6, 7, 10, 12, 13, 15, 17, 18, 20, 21, 22 and 24; white on 1, 8, 9, 11, 14,
+  16, 19 and 23.
 - **The name is always next to the swatch**: classes carry no icon, shape or number (classes
   appear that nobody planned), so a swatch (`classSwatch`, `.class-swatch`) is a plain colour dot in a ring, and
   every place that shows one (project chips, class list, pickers and their recent row, the current-label chip, the
@@ -2101,7 +2112,7 @@ Semantic tokens above stay. These exist in `tokens.css`:
 `--focus` (blue, 3:1 on every surface) stays for borders of the skip link. The focus ring is the same on every
 element: `outline: 2px solid var(--focus-outer)` at 2 px offset with `box-shadow: 0 0 0 2px var(--focus-inner)`.
 Whatever the background, one of the two tones has at least 3:1 (4.4 at worst, on a mid-grey); the test sweeps all
-greys, the 12 class colours and the area colours. The ring replaced the single blue ring on buttons, thumbnails, the
+greys, the 24 class colours and the area colours. The ring replaced the single blue ring on buttons, thumbnails, the
 queue, the canvas and the picker.
 
 `--conf-low-n` is a dashed ring for "Not enough data" (a dashed ring, no colour value). Uncertainty also has a

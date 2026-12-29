@@ -70,12 +70,15 @@
   --conf-uncertain: var(--warn);
   --conf-unknown:   var(--muted);
 
-  /* user classes: the 12 colours of classes.PALETTE (docs/UX.md 5.4), one value for both themes. They are
+  /* user classes: the 24 colours of classes.PALETTE (docs/UX.md 5.4), one value for both themes. They are
      chosen for grey images and colour-blind separation, so on a surface they are drawn inside a ring
      (--class-ring) next to the class name; text on a class colour is black or white by luminance */
   --class-1:  #1f5fbf;  --class-2:  #f2a900;  --class-3:  #00a37a;  --class-4:  #d9480f;
   --class-5:  #e377c2;  --class-6:  #6fc3ff;  --class-7:  #f5e663;  --class-8:  #3b1f8f;
   --class-9:  #8c1c4f;  --class-10: #8fd9c8;  --class-11: #6b7a1a;  --class-12: #b06fe0;
+  --class-13: #ffbbaa;  --class-14: #774422;  --class-15: #66cc55;  --class-16: #005577;
+  --class-17: #ff6677;  --class-18: #eeccff;  --class-19: #446644;  --class-20: #8877aa;
+  --class-21: #cc8844;  --class-22: #bbcc88;  --class-23: #991188;  --class-24: #00eeaa;
   --class-ring: var(--text);
   --on-class-dark:  #000000;
   --on-class-light: #ffffff;
