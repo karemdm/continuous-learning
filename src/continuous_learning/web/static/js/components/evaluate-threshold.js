@@ -11,7 +11,7 @@ import { api, errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
-import { measureStatus } from "../shell/measure.js";
+import { waitingKey } from "../shell/measure.js";
 import { showToast } from "../shell/toast.js";
 import { shareRange } from "./evaluate-anomaly.js";
 import { drawRoc } from "./evaluate-roc.js";
@@ -154,8 +154,9 @@ async function load(s) {
   if (!s.card) {
     return;
   }
-  if (measureStatus(s.card.measure ?? { status: "none" }) === "none") {
-    s.body.replaceChildren(el("p", { class: "muted", text: t("ui.threshold.not_measured") }));
+  const waiting = waitingKey(s.card.measure, "ui.threshold.not_measured");
+  if (waiting) {
+    s.body.replaceChildren(el("p", { class: "muted", text: t(waiting) }));
     return;
   }
   const key = `${s.card.number}:${s.goal}:${s.percent}`;

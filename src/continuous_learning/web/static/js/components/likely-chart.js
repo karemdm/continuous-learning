@@ -84,6 +84,16 @@ export function edgeAnchor(x, box) {
 }
 
 /**
+ * Place the name of a marker under it, inside the drawing.
+ * @param {number} y - the place of the marker.
+ * @param {{height: number, bottom: number}} box - the size.
+ * @returns {number} the baseline of the name.
+ */
+export function belowMark(y, box) {
+  return Math.min(box.height - box.bottom - 4, y + 20);
+}
+
+/**
  * Draw the axes, the grid and the band and line of the curve.
  * @param {Object} layout - `likelyLayout`.
  * @param {Object} box - the size.
@@ -130,19 +140,22 @@ function drawMarks(layout, box, found) {
     hit.append(tip);
     parts.push(hit);  // no dot on each level: the line carries them, the hit area gives each its tooltip
   }
-  const now = found.current;
-  if (now?.enough && now.accuracy) {
+  const now = found.current?.enough && found.current.accuracy ? found.current : null;
+  const level = target?.reachable ? target.level : null;
+  const same = Boolean(now && level && now.level === level.level);  // one mark, one name: "Now = target level"
+  if (now) {
     const nx = layout.x(now.coverage);
     const ny = layout.y(now.accuracy.value);
     parts.push(svg("polygon", { class: "likely-now", points: `${nx},${ny - 7} ${nx + 7},${ny} ${nx},${ny + 7} ${nx - 7},${ny}` }));
-    parts.push(chartText(t("ui.likely.chart.now"), { x: nx, y: Math.min(box.height - box.bottom - 4, ny + 20), "text-anchor": edgeAnchor(nx, box) }));
+    parts.push(chartText(t(same ? "ui.likely.chart.now_level" : "ui.likely.chart.now"), { x: nx, y: belowMark(ny, box), "text-anchor": edgeAnchor(nx, box) }));
   }
-  const level = target?.reachable ? target.level : null;
-  if (level) {
+  if (level && !same) {
     const gx = layout.x(level.coverage);
     const gy = layout.y(level.accuracy.value);
     parts.push(svg("circle", { class: "likely-goal", cx: gx, cy: gy, r: 7 }));
-    parts.push(chartText(t("ui.likely.chart.level"), { x: gx, y: Math.max(12, gy - 12), "text-anchor": edgeAnchor(gx, box) }));
+    // above its mark, or under it when the mark sits on the top line: a name never crosses a line of the grid
+    const above = gy - 12 >= box.top + 14;
+    parts.push(chartText(t("ui.likely.chart.level"), { x: gx, y: above ? gy - 12 : belowMark(gy, box), "text-anchor": edgeAnchor(gx, box) }));
   }
   return parts;
 }

@@ -15,7 +15,7 @@ import { api, errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
-import { measureStatus, rangeText, setDiffersText } from "../shell/measure.js";
+import { rangeText, setDiffersText, waitingKey } from "../shell/measure.js";
 import { projectHref } from "../shell/routes.js";
 import { isObjectType } from "../shell/types.js";
 import { IDS_KEY, IDS_MAX } from "./ids-chip.js";
@@ -299,8 +299,9 @@ async function loadGroups(s) {
   if (s.number === null) {
     return;
   }
-  if (s.status === "none") {
-    s.body.replaceChildren(el("p", { class: "muted", text: t("ui.evaluate.groups.not_measured") }));
+  if (s.waiting) {
+    s.picker.hidden = true;  // nothing to split yet: no buttons that do nothing
+    s.body.replaceChildren(el("p", { class: "muted", text: t(s.waiting) }));
     return;
   }
   const key = `${s.number}:${s.by}`;
@@ -348,7 +349,7 @@ function pickGrouping(s, by) {
  * @returns {Object} the state: `element` is the section.
  */
 export function createGroups(project, base) {
-  const s = { projectId: project.id, base, by: "batch", number: null, status: "none", cache: new Map(), token: 0 };
+  const s = { projectId: project.id, base, by: "batch", number: null, waiting: null, cache: new Map(), token: 0 };
   s.buttons = groupingsOf(project.type).map((by) => el("button", { type: "button", "data-by": by, "aria-pressed": String(by === s.by), text: t(GROUPINGS[by]), onclick: () => pickGrouping(s, by) }));
   s.body = el("div", { class: "groups-body", "aria-live": "polite" });
   s.picker = el("div", { class: "field" }, el("span", { class: "field-label", id: "evaluate-groups-by", text: t("ui.evaluate.groups.by_label") }), el("div", { class: "segmented", role: "group", "aria-labelledby": "evaluate-groups-by" }, ...s.buttons));
@@ -366,7 +367,7 @@ export function createGroups(project, base) {
 export function showGroups(s, card) {
   s.number = card.number;
   s.measure = card.measure ?? null;
-  s.status = measureStatus(card.measure ?? { status: "none" });
+  s.waiting = card.output === "region_probs" ? null : waitingKey(card.measure, "ui.evaluate.groups.not_measured");
   s.picker.hidden = card.output === "region_probs";  // a version of regions cannot be split: no buttons that do nothing
   loadGroups(s);
 }

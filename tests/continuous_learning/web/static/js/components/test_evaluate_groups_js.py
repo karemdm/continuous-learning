@@ -117,6 +117,25 @@ def test_the_group_by_buttons_are_hidden_while_the_version_cannot_be_split_by_gr
 
 
 @needs_node
+def test_a_version_whose_measure_has_no_number_waits_in_one_line_without_buttons_or_a_request():
+    shown = dom_run(
+        MODULE,
+        """
+        let asked = 0;
+        globalThis.fetch = async (url) => { asked += String(url).includes("/groups") ? 1 : 0; return { ok: true, status: 200, headers: new Headers(), json: async () => ({}) }; };
+        const s = mod.createGroups({ id: "p1", type: "anomaly" }, "/api/projects/p1/types/anomaly");
+        const picker = s.element.querySelector(".segmented").parentElement;
+        mod.showGroups(s, { number: 1, output: "anomaly", measure: { status: "not_enough_data" } });
+        for (let i = 0; i < 10; i += 1) await tick();
+        const short = [picker.hidden, s.body.textContent];
+        mod.showGroups(s, { number: 2, output: "anomaly" });
+        return [...short, s.body.textContent, asked];
+        """,
+    )
+    assert shown == [True, "ui.evaluate.waits_for_measure", "ui.evaluate.groups.not_measured", 0]
+
+
+@needs_node
 def test_a_group_with_one_side_only_says_so_instead_of_the_floor_per_side():
     found = node_json(
         MODULE,
