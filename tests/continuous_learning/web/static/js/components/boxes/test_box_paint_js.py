@@ -228,7 +228,7 @@ root.append(clear);
 const complete = node("button", { class: "btn btn-primary" }, span("label-long"), span("label-short"));
 const withButtons = (boxes, state) => make({
   redo: node("button", {}, span()),
-  fillButton: node("button", {}, span()),
+  fillButton: node("button", {}, span(), span("label-fill-value")),
   fill: 40,
   completeButton: complete,
   editor: { boxes: () => boxes },
@@ -247,13 +247,14 @@ def test_the_buttons_of_the_bar_carry_their_names_and_hints():
         const s = withButtons([], { complete: false });
         mod.paintButtons(s);
         return {
-          fill: [s.fillButton.querySelector("span").textContent, s.fillButton.title],
+          fill: [s.fillButton.querySelector("span").textContent, s.fillButton.title,
+            s.fillButton.querySelector(".label-fill-value").textContent],
           clear: [clear.title, clear.getAttribute("aria-label")],
           redo: s.redo.title,
         };
         """,
     )
-    assert shown["fill"][1] == "ui.boxes.fill_hint"
+    assert shown["fill"][1:] == ["ui.boxes.fill_hint", "40%"]  # the value alone, for a narrow bar
     assert shown["clear"] == ["ui.boxes.delete_hint", "ui.boxes.delete"]
     assert shown["redo"] == "ui.boxes.redo_hint"
 

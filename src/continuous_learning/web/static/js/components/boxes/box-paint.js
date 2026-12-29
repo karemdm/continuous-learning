@@ -38,6 +38,7 @@ export function paintButtons(s) {
   s.q("#label-clear").setAttribute("aria-label", s.say("ui.boxes.delete"));
   const fill = s.say("ui.boxes.fill", { value: formatNumber(s.fill) });  // the word says it is not the zoom
   s.fillButton.querySelector("span").textContent = fill;
+  s.fillButton.querySelector(".label-fill-value").textContent = `${formatNumber(s.fill)}%`;  // the value alone, on a narrow bar
   s.fillButton.setAttribute("aria-label", fill);
   s.fillButton.title = s.say("ui.boxes.fill_hint");
   const state = currentState(s);
