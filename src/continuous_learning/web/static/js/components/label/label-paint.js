@@ -509,6 +509,23 @@ function showAllClasses(s) {
 }
 
 /**
+ * Do what the button of an empty list says: learn, suggest on the new images, show all classes or choose another segment.
+ * @param {Object} s - the state of the editor.
+ * @param {{next: Object|null}} empty - the answer of `emptyList`.
+ */
+export function followEmpty(s, empty) {
+  if (empty.next === null) {
+    s.learn.button.querySelector("button")?.focus();
+  } else if (empty.next.suggest) {
+    void s.learn.suggest();
+  } else if (empty.next.classes) {
+    showAllClasses(s);
+  } else {
+    chooseReview(s, empty.next);
+  }
+}
+
+/**
  * Say why the list is empty, with the one button that helps (the sentence and the button come from `emptyList`).
  * @param {Object} s - the state of the editor.
  */
@@ -518,8 +535,8 @@ export function showListEmpty(s) {
     return;
   }
   const classNames = s.classIds.map((id) => s.byId.get(id)?.name).filter(Boolean);
-  const empty = emptyList({ kind: s.filter.kind, hasModel: s.hasModel, level: s.filter.level ?? null, includeHeld: s.includeHeld, review: s.review, waiting: s.summary?.unlabeled ?? 0, classNames });
-  showEmptyState(s, empty.text, { label: empty.label, onClick: () => (empty.next === null ? s.learn.button.querySelector("button")?.focus() : empty.next.classes ? showAllClasses(s) : chooseReview(s, empty.next)) });
+  const empty = emptyList({ kind: s.filter.kind, hasModel: s.hasModel, level: s.filter.level ?? null, includeHeld: s.includeHeld, review: s.review, waiting: s.summary?.unlabeled ?? 0, classNames, unseen: s.learn.unseen() });
+  showEmptyState(s, empty.text, { label: empty.label, onClick: () => followEmpty(s, empty) });
 }
 
 /**

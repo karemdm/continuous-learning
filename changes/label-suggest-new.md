@@ -1,0 +1,1 @@
+- The Label empty state and header offer “Suggest on the new images” when the current version has not suggested on them, and the texts that point to suggesting name the real route.

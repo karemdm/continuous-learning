@@ -110,6 +110,8 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onStarted
     busy: () => s.running !== null,
     start: () => act(s),
     latest: () => shownModel(s),
+    unseen: () => s.unseen,
+    suggest: () => suggestUnseen(s),
     showFailure: (text, code) => showFailure(s, text, code),
   };
 }
@@ -224,6 +226,23 @@ function paintButton(s, state, newest) {
 }
 
 /**
+ * Offer the suggestion on the images the current version has not seen: next to the Learn button when the model line is
+ * folded away (Label), else in the hint.
+ * @param {Object} s - the state of the panel.
+ * @param {HTMLElement} hint - the hint under the model line.
+ */
+function paintSuggest(s, hint) {
+  s.wrap.querySelector(".learn-suggest")?.remove();
+  hint.querySelector(".learn-suggest")?.remove();
+  const shown = s.unseen && s.running === null && (s.fold || !hint.hidden);
+  if (shown) {
+    const button = suggestButton(s.unseen, () => suggestUnseen(s));
+    button.classList.add("learn-suggest", "btn-sm");
+    (s.fold ? s.wrap : hint).append(button);
+  }
+}
+
+/**
  * Show what the panel knows: the button and its reason, the result line and the hint to learn again.
  * @param {Object} s - the state of the panel.
  */
@@ -242,11 +261,7 @@ function paint(s) {
   const fresh = state?.new_since_last ?? 0;
   hint.hidden = s.toTrain || running !== null || !newest || !state.can_learn;
   hint.querySelector(".learn-hint-text").textContent = hint.hidden ? "" : `${s.compact ? learnedText(newest) : ""} ${againText(newest.number, fresh, info.current ?? null)}`.trim();
-  hint.querySelector(".learn-hint-suggest")?.remove();
-  if (!hint.hidden && fresh === 0 && s.unseen) {
-    hint.append(suggestButton(s.unseen, () => suggestUnseen(s)));
-    hint.lastElementChild.classList.add("learn-hint-suggest", "btn-sm");
-  }
+  paintSuggest(s, hint);
   const auto = s.learnable && state ? state.auto ?? null : null;
   s.autoRow?.update(auto);
   s.autoBar?.update(auto);
