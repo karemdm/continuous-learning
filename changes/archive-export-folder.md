@@ -1,0 +1,1 @@
+- A project archive export keeps its folder: Activity shows it with Copy path, and a paused export resumes while another export of the project to a different folder runs.

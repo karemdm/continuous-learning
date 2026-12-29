@@ -3,7 +3,8 @@
 The requests check what they can at once (the project, the file, the manifest) so a wrong choice is refused
 before anything is queued; the jobs then do the long work and report their progress by file. A cancelled
 export leaves no file and a cancelled import leaves no project (``writer.py``, ``importer.py``). The
-parameters of a job carry the file name only, never its folder. Both go on after a restart or when a person
+parameters of an export carry the file name and its folder, so two exports of one project to different
+folders are different work. Both go on after a restart or when a person
 resumes them (their ``Resume``, ``core/restart.py``): the archive is written again from the start, and an
 import checks the archive again but finds the images it had put in the store.
 """
@@ -111,9 +112,9 @@ def submit_export(
         raise ArchiveExists(str(target))
     require_free_space(target)
     run = partial(run_export, projects, project_id, target, chosen, families)
-    params = {"file": target.name, "images": chosen.images, "weights": chosen.weights}
-    asked = {"project_id": project_id, "target": str(target), **params}
-    asked.pop("file")
+    kept = {"images": chosen.images, "weights": chosen.weights}
+    params = {"file": target.name, "folder": str(target.parent), **kept}
+    asked = {"project_id": project_id, "target": str(target), **kept}
     resume = Resume(RESUME_EXPORT, asked)
     return scheduler.submit(EXPORT_PROJECT, run, project_id, params, resume=resume)
 
