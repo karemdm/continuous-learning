@@ -30,7 +30,7 @@ const words = {
   "ui.activity.kind.import_images.ended": "Imported", "ui.activity.kind.ml_train.ended": "Trained",
   "ui.activity.phase.download": "Downloading the weights", "ui.activity.waiting": "Waiting",
   "ui.activity.restarted": "Started again", "ui.activity.resumed": "Resumed: {done} of {total} done", "ui.activity.none": "Nothing", "ui.activity.none_here": "None here",
-  "ui.models.state.done": "Done", "ui.models.state.failed": "Failed", "ui.models.state.cancelled": "Cancelled",
+  "ui.models.state.done": "Done", "ui.models.state.running": "Running", "ui.models.state.failed": "Failed", "ui.models.state.cancelled": "Cancelled",
   "ui.activity.result.added": "{count} added", "ui.activity.result.duplicates.one": "{count} duplicate",
   "ui.activity.result.duplicates.other": "{count} duplicates",
   "ui.activity.cancel": "Cancel", "ui.activity.resume": "Resume", "ui.activity.panel.active": "Running and waiting", "ui.activity.panel.ended": "Recently ended",
@@ -108,7 +108,7 @@ def test_a_step_of_a_learning_is_named_as_the_learning_opens_its_runs_and_shows_
     first, second = shown["rows"]
     assert first["text"] == "LearningDownloading the weights" and first["project"] == "Cracks"
     assert first["link"].endswith("/runs")
-    assert first["tail"] == "25%" and shown["phase"] == "Downloading the weights"
+    assert first["tail"] == "Running · 25%" and shown["phase"] == "Downloading the weights"
     assert second["text"] == "Import" and second["tail"] == "Waiting"
 
 
@@ -244,6 +244,20 @@ def test_a_finished_job_that_started_again_adds_the_time_of_its_earlier_attempts
         """,
     )
     assert "12 sec" in shown[0] and "2 sec" in shown[1] and "12 sec" not in shown[1]
+
+
+@needs_node
+def test_a_canceled_or_failed_job_says_how_long_it_ran_and_a_running_one_does_not():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const times = { started: "2026-12-18T10:00:00+00:00", finished: "2026-12-18T10:00:02+00:00", earlier_seconds: 10 };
+        return ["cancelled", "failed", "running"]
+          .map((state) => mod.jobRow(job({ kind: "import_images", state, ...times })).querySelector(".activity-kind").textContent);
+        """,
+    )
+    assert "12 sec" in shown[0] and "12 sec" in shown[1] and "sec" not in shown[2]
 
 
 @needs_node
@@ -407,7 +421,7 @@ def test_the_queue_is_read_every_few_seconds_only_while_the_panel_is_open_and_th
     assert shown["closed"] == ["/api/jobs?state=queued&state=running"]  # the badge alone, every fifth tick
     assert shown["open"] == [
         "/api/jobs?state=queued&state=running",
-        "/api/jobs?state=done&state=failed&state=cancelled&limit=3",
+        "/api/jobs?state=done&state=failed&state=cancelled&limit=3&actions=true",
     ]
     assert shown["count"] == "1"
 

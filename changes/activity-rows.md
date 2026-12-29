@@ -1,0 +1,1 @@
+- Activity lists the running and waiting jobs first, then the ended ones by the time they ended, newest first; a cancelled or failed row says how long it ran; the embedding a learning or a suggestion reads first is in the row of that action, which gives the whole time; a running row shows a "Running · 16%" badge and Cancel as a regular small button.

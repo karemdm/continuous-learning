@@ -115,12 +115,16 @@ the **menu** (App settings, with a gear, where the project's Settings have the s
 language toggle and the theme button leave the bar and the menu offers theme (System, Light, Dark) and language
 (Português, English) as choices again. The activity button (a pulse line, never a turning arrow, which reads as reload)
 beats and shows a count while the queue has running or waiting work and lists them: one row per job with what it does and, when the job names it, the step it is in
-("Training the model · Predicting the images"), the project in its own column and the percentage of that step
-(none while the step has no size, as when the server measures or writes a version). The label may wrap; a job that
+("Training the model · Predicting the images"), the project in its own column and a badge with the state and the
+percentage of that step ("Running · 16%"; no percentage while the step has no size, as when the server measures or
+writes a version). The label may wrap; a job that
 names no step, or one the app has no word for, shows only what it does. It reads the queue every few seconds while the
 page is visible. A job that runs or waits has its progress bar, the time left and **Cancel** on the Activity page too, and
 the chip that lists them is named "Running and waiting" like the panel. Under them the panel lists the last 3 jobs that
-ended, cancelled ones included. A cancelled or interrupted job that kept what it had done shows **Resume**, which puts it
+ended, cancelled ones included. The panel and the Activity page list the running and waiting jobs first, then the
+ended ones by the time they ended, newest first, one row per action: the embedding a learning or a suggestion reads
+first is in the row of that action, and every ended row (done, cancelled or failed) says how long it ran, its
+earlier attempts and steps included. A cancelled or interrupted job that kept what it had done shows **Resume**, which puts it
 back in the queue to go on from where it stopped. A job that went on after a restart or a resume says so while it waits
 or runs ("This process stopped before the end and started again", or "Resumed where it stopped: 24 of 72
 were already done" when it kept the images it had done); once it ended, its row says how it ended.

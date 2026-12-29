@@ -6,7 +6,8 @@
  * takes the done, failed and canceled ones of the chosen project out of the history (`DELETE /api/jobs`).
  *
  * The jobs come from `GET /api/jobs` with `limit`, `offset`, `state` and `project`, so a long history is read one page
- * at a time; the page is read again every few seconds while it is visible. The chip Versions lists the history of the
+ * at a time, and `actions`: the running and waiting jobs first, then the ended ones by the time they ended, one row
+ * per action (the embedding a learning reads first is in the row of the learning); the page is read again every few seconds while it is visible. The chip Versions lists the history of the
  * versions of the chosen project (`GET /api/projects/{id}/version-history`), cut into pages here. The chip, the
  * project and the page are kept in the address (`?show=done&project=p0001&page=2`), so Back and a reload keep them.
  * @module pages/activity
@@ -62,6 +63,7 @@ export function choiceHref(choice) {
  */
 export function jobsPath(choice) {
   const query = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String((choice.page - 1) * PAGE_SIZE) });
+  query.set("actions", "true");  // one row per action, by the time each ended
   for (const state of FILTERS[choice.show] ?? []) {
     query.append("state", state);
   }

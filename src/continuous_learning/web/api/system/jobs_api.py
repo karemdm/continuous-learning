@@ -1,5 +1,6 @@
 """Routes of the job queue: the interface polls these for progress and sends the cancel and the resume."""
 
+import dataclasses
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query
@@ -7,7 +8,8 @@ from pydantic import BaseModel
 
 from continuous_learning.core.errors_jobs import JobFinished
 from continuous_learning.core.errors_labels import InvalidRequest
-from continuous_learning.core.job import FINISHED_STATES, RUNNING, Job
+from continuous_learning.core.job import ACTIVE_STATES, FINISHED_STATES, RUNNING, Job
+from continuous_learning.core.restart import ran_seconds
 from continuous_learning.ml.core.run_folder import ask_to_keep_best
 from continuous_learning.ml.core.train_run import TRAIN
 from continuous_learning.projects.project_models import CLASSIFICATION
@@ -77,7 +79,14 @@ class JobOut(BaseModel):
 
 
 class JobListOut(BaseModel):
-    """Answer of ``GET /api/jobs``: a page of the jobs, newest first, and how many match in all."""
+    """Answer of ``GET /api/jobs``: a page of the jobs, newest first, and how many match in all.
+
+    With ``actions`` the page lists the jobs as the person started them: the running and waiting ones
+    first, then the ended ones by the time they ended, newest first; a finished step of a bigger action
+    (the embedding a learning or a suggestion reads first, ``params.step_of``) is left out once the job
+    it queued (``next_job``) is in the history, and the time it ran is added to that job's
+    ``earlier_seconds``.
+    """
 
     jobs: list[JobOut]
     total: int
@@ -123,6 +132,52 @@ def job_out(job: Job, ahead: int = 0) -> JobOut:
     )
 
 
+def step_seconds(step: Job) -> int:
+    """Give how long a step of an action ran, all its attempts added.
+
+    Args:
+        step: the finished step.
+
+    Returns:
+        Whole seconds.
+    """
+    return step.earlier_seconds + ran_seconds(step.started, step.finished or "")
+
+
+def as_actions(jobs: list[Job]) -> list[Job]:
+    """Order the jobs as the person reads them, one per action.
+
+    Args:
+        jobs: the jobs, newest first.
+
+    Returns:
+        The running and waiting jobs first (newest first), then the ended ones by the time they ended, newest
+        first; a finished step whose next job is listed is left out and its time added to that job.
+    """
+    ids = {job.id for job in jobs}
+    steps = {
+        str((job.result or {}).get("next_job")): job
+        for job in jobs
+        if job.params.get("step_of")
+        and job.state in FINISHED_STATES
+        and str((job.result or {}).get("next_job")) in ids
+    }
+    taken = {step.id for step in steps.values()}
+    shown = [
+        dataclasses.replace(job, earlier_seconds=job.earlier_seconds + step_seconds(steps[job.id]))
+        if job.id in steps
+        else job
+        for job in jobs
+        if job.id not in taken
+    ]
+    ended = sorted(
+        (job for job in shown if job.state not in ACTIVE_STATES),
+        key=lambda job: job.finished or "",
+        reverse=True,
+    )
+    return [job for job in shown if job.state in ACTIVE_STATES] + ended
+
+
 @router.get("/jobs")
 def list_jobs(
     scheduler: SchedulerDep,
@@ -131,6 +186,7 @@ def list_jobs(
     kind: Annotated[list[str] | None, Query(max_length=FILTER_MAX)] = None,
     limit: Annotated[int | None, Query(ge=1, le=LIMIT_MAX)] = None,
     offset: Annotated[int, Query(ge=0)] = 0,
+    actions: bool = False,
 ) -> JobListOut:
     """List the jobs (the running and waiting ones and the recent history), newest first.
 
@@ -141,13 +197,15 @@ def list_jobs(
         kind: only the jobs of one of these kinds (``import_images``, ``ml_train``...).
         limit: at most this many jobs; None gives all.
         offset: how many matching jobs to skip first.
+        actions: list them as the person started them, by the time they ended (see ``JobListOut``).
 
     Returns:
         The page of jobs and how many match in all.
     """
+    listed = scheduler.list(project)
     found = [
         job
-        for job in scheduler.list(project)
+        for job in (as_actions(listed) if actions else listed)
         if (not state or job.state in state) and (not kind or job.kind in kind)
     ]
     page = found[offset:] if limit is None else found[offset : offset + limit]
