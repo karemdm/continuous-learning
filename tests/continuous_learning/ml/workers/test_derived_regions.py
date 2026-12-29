@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 
 import numpy as np
-from tests.continuous_learning.ml.workers.conftest import load_worker
+from tests.continuous_learning.ml.workers.conftest import cancel, load_worker
 
 from continuous_learning.ml.catalog.families import Families, resolve_params
 from continuous_learning.ml.workers._protocol import Session
@@ -141,7 +141,7 @@ def test_a_cancel_reports_the_training_as_not_done(detection_contract, tmp_path)
         tmp_path, defaults(), predict=targets, class_map=CLASS_MAP, source=source_spec(tmp_path / "src")
     )
     cancelled, _ = contract.session()
-    cancelled.request_cancel()
+    cancel(cancelled)
     assert worker.Family(spec).fit(cancelled)["trained"] is False
 
 

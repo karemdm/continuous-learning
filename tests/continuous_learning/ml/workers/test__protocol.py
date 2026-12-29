@@ -115,13 +115,6 @@ def test_a_stop_file_asks_a_training_to_stop_but_is_not_a_cancel(tmp_path):
     assert Session("j1", io.StringIO()).stopping() is False
 
 
-def test_a_session_without_cancel_file_is_cancelled_only_from_inside():
-    session = Session("j1", io.StringIO())
-    assert session.cancelled() is False
-    session.request_cancel()
-    assert session.cancelled() is True
-
-
 def test_process_id_and_stdout_session():
     assert _protocol.process_id() > 0
     assert isinstance(_protocol.stdout_session("j1", None), Session)

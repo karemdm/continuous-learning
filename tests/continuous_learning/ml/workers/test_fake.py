@@ -3,6 +3,7 @@ import json
 
 import numpy as np
 import pytest
+from tests.continuous_learning.ml.workers.conftest import cancel
 
 from continuous_learning.ml.workers._protocol import Session
 from continuous_learning.ml.workers.fake import Family, fake_vector
@@ -26,7 +27,7 @@ def test_self_check_passes_and_reports_progress():
 
 def test_self_check_stops_when_cancelled():
     session = Session("j1", io.StringIO())
-    session.request_cancel()
+    cancel(session)
     assert Family({}).self_check(session)["steps"] == 0
 
 

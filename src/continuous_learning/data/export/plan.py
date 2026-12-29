@@ -555,37 +555,6 @@ def plan_picked(
     return ExportPlan(project, options, items, listed_tasks, held_back)
 
 
-def plan_export(
-    images: Images,
-    labels: Labels,
-    project_id: str,
-    options: ExportOptions,
-    tasks: Tasks | None = None,
-    tags: Tags | None = None,
-) -> ExportPlan:
-    """Decide which files go where, without writing anything (``pick_export`` then ``plan_picked``).
-
-    Args:
-        images: the image store.
-        labels: the label store.
-        project_id: the project id.
-        options: what to export.
-        tasks: the task store; with it the manifest records the tasks, and ``options.task`` can limit the
-            export to one task.
-        tags: the tag store; with it the CSV of ``labels.csv`` gets a column of the tags of each image (COCO,
-            YOLO and CVAT ignore tags).
-
-    Returns:
-        The plan.
-
-    Raises:
-        ProjectNotFound, TaskNotFound, TypeNotFound, TypeNotAvailable, ExportFormatType, ExportOutputFormat,
-        NothingToExport: see ``pick_export``.
-    """
-    picked = pick_export(images, labels, project_id, options, tasks)
-    return plan_picked(images, labels, picked, options, tasks, tags)
-
-
 def _shape_item(
     item: JsonObject, number: int, folder: Path, image_id: str, exact: bool
 ) -> shape_formats.ShapeItem:

@@ -5,6 +5,7 @@ import threading
 from pathlib import PurePosixPath
 
 import pytest
+from tests.continuous_learning.data.conftest import plan_export
 from tests.continuous_learning.data.export.conftest import (
     NAMES,
     WAIT,
@@ -27,7 +28,6 @@ from continuous_learning.data.export.plan import (
     export_args,
     image_file_name,
     options_of,
-    plan_export,
     safe_name,
 )
 from continuous_learning.data.importing.classification.labeled_folder import ROOT

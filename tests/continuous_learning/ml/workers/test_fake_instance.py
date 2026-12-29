@@ -5,7 +5,7 @@ import sys
 
 import numpy as np
 from PIL import Image
-from tests.continuous_learning.ml.workers.conftest import load_worker
+from tests.continuous_learning.ml.workers.conftest import cancel, load_worker
 
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core.runner import RUN_SCRIPT
@@ -77,7 +77,7 @@ def test_scoring_by_fit_gives_the_best_score_to_the_mask_that_overlaps_the_mean_
 
 def test_self_check_stops_when_cancelled():
     live = Session("j1", io.StringIO())
-    live.request_cancel()
+    cancel(live)
     assert Family({}).self_check(live) == {"ok": False, "steps": 0, "checks": []}
 
 

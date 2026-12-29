@@ -4,7 +4,7 @@ import shutil
 
 import numpy as np
 from PIL import Image
-from tests.continuous_learning.ml.workers.conftest import load_worker
+from tests.continuous_learning.ml.workers.conftest import cancel, load_worker
 
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.segmentation.mask_predictions import read_regions, region_class_map
@@ -54,7 +54,7 @@ def test_a_family_without_the_classes_of_the_job_uses_the_ones_of_the_model(tmp_
 
 def test_self_check_stops_when_cancelled():
     live = Session("j1", io.StringIO())
-    live.request_cancel()
+    cancel(live)
     assert Family({}).self_check(live) == {"ok": False, "steps": 0, "checks": []}
 
 

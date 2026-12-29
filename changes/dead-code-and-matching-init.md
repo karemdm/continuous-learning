@@ -1,0 +1,1 @@
+- Internal: unused export planning and worker cancel code removed, and the detection workers share one reading of their matching settings.

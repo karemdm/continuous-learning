@@ -104,8 +104,17 @@ class Family(_sam_dino.SamDino):  # type: ignore[misc]  # a neighbour module, no
     def __init__(self, spec: dict[str, Any]) -> None:
         super().__init__(spec)
         params: dict[str, Any] = spec.get("params") or {}
-        self.seed = int(spec.get("seed") or params.get("seed") or 0)
         self.points_per_side = int(params.get("points_per_side", _sam_masks.DEFAULT_POINTS_PER_SIDE))
+        self.read_matching(spec)
+
+    def read_matching(self, spec: dict[str, Any]) -> None:
+        """Read what a family that matches regions with references takes from the spec (``det_owl`` too).
+
+        Args:
+            spec: the content of ``spec.json``.
+        """
+        params: dict[str, Any] = spec.get("params") or {}
+        self.seed = int(spec.get("seed") or params.get("seed") or 0)
         self.top_k = int(params.get("top_k_exemplars", 5))
         self.fixed_threshold = _number(params.get("score_threshold"))
         self.fixed_nms = _number(params.get("nms_iou"))

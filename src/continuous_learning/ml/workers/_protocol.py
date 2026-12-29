@@ -211,7 +211,7 @@ class Session:
         """Tell whether the server asked the worker to stop.
 
         Returns:
-            True once the cancel file exists (or ``request_cancel`` was called); it stays True.
+            True once the cancel file exists; it stays True.
         """
         if not self._cancel.is_set() and self._cancel_file and os.path.exists(self._cancel_file):
             self._cancel.set()
@@ -224,10 +224,6 @@ class Session:
             True once the cancel file or the stop file exists.
         """
         return self.cancelled() or bool(self._stop_file and os.path.exists(self._stop_file))
-
-    def request_cancel(self) -> None:
-        """Mark the session as cancelled from inside the worker."""
-        self._cancel.set()
 
 
 def stdout_session(job: str, cancel_file: str | None, stop_file: str | None = None) -> Session:
