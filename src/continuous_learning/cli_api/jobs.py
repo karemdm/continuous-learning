@@ -19,8 +19,9 @@ def kind_name(kind: str, params: dict[str, Any] | None = None) -> str:
     Args:
         kind: the kind of the job, for example ``import_images``.
         params: the params of the job; ``extra`` names the component an installation or a removal is about,
-            ``step_of`` the action a step belongs to (a job that reads the images for a learning is named
-            as the learning).
+            ``a``, ``b`` and ``model`` the versions a comparison or a making current is about, ``step_of``
+            the action a step belongs to (a job that reads the images for a learning is named as the
+            learning).
 
     Returns:
         The name of the activity, for example ``Importing images`` or ``Installing SAM 2.1``; the kind in
@@ -31,8 +32,12 @@ def kind_name(kind: str, params: dict[str, Any] | None = None) -> str:
     text = english.get(f"ui.activity.kind.{kind}")
     if not text:
         return kind.replace("_", " ").capitalize()
-    extra = str((params or {}).get("extra", ""))
-    return text.replace("{name}", english.get(f"ui.components.name.{extra}", extra))
+    params = params or {}
+    extra = str(params.get("extra", ""))
+    text = text.replace("{name}", english.get(f"ui.components.name.{extra}", extra))
+    for key in ("a", "b", "model"):  # the versions a comparison or a making current is about
+        text = text.replace("{" + key + "}", str(params.get(key, "")))
+    return text
 
 
 # The units a reader cannot tell from the step, so the line names them.

@@ -5,6 +5,7 @@ from continuous_learning.cli_api.jobs import (
     imported_nothing,
     job_failed,
     job_text,
+    kind_name,
     progress_line,
     read_run,
     wait_for_job,
@@ -261,3 +262,8 @@ def test_a_component_job_is_named_after_its_component_whatever_its_state():
     assert progress_line(removed) == "Removing custom: done"
     reading = {**job("j3", "running", kind="ml_embed"), "params": {"step_of": "learn_and_suggest"}}
     assert progress_line(reading).startswith("Learning and suggesting")  # a step is named as its action
+
+
+def test_a_job_about_versions_names_them():
+    assert kind_name("ml_apply_model", {"model": 3}) == "Making m3 current"
+    assert kind_name("ml_compare", {"a": 1, "b": 2}) == "Comparing m2 with m1"
