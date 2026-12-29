@@ -1,0 +1,1 @@
+- Internal: the folder listing of the picker gives the time and size of each entry, lists images or any file, and `GET /api/browse/places` gives the quick places (home, Desktop, Documents, Downloads, Pictures from the real folders of each system, drives, mounted volumes, /data).

@@ -4,7 +4,8 @@ import pytest
 
 from continuous_learning.core import folder_browse
 from continuous_learning.core.errors_data import FolderNotFound, FolderNotReadable
-from continuous_learning.core.folder_browse import MAX_ENTRIES, browse
+from continuous_learning.core.folder_browse import FILE_KINDS, MAX_ENTRIES, browse
+from continuous_learning.projects.image_records import EXTENSIONS
 
 
 @pytest.fixture
@@ -100,3 +101,18 @@ def test_a_listing_says_whether_the_folder_has_anything_in_it(tmp_path):
     (tmp_path / "files" / ".hidden").write_text("x", encoding="utf-8")
     assert browse(str(tmp_path / "empty"), home=tmp_path).empty is True
     assert browse(str(tmp_path / "files"), home=tmp_path).empty is False
+
+
+def test_files_carry_their_size_and_time_and_folders_their_time_only(tree):
+    listing = browse(str(tree), "csv", home=tree)
+    folder, csv = listing.entries[0], listing.entries[-1]
+    assert folder.size is None and folder.modified
+    assert csv.size == (tree / "labels.CSV").stat().st_size and csv.modified.endswith("+00:00")
+
+
+def test_images_are_the_ones_an_import_reads_and_all_lists_every_file(tree):
+    (tree / "photo.JPG").write_bytes(b"x")
+    assert names(browse(str(tree), "images", home=tree))[-1] == ("photo.JPG", "file")
+    assert FILE_KINDS["images"] == EXTENSIONS
+    listed = [name for name, kind in names(browse(str(tree), "all", home=tree)) if kind == "file"]
+    assert listed == ["boxes.json", "labels.CSV", "notes.txt", "photo.JPG"]

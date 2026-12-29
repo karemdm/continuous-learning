@@ -2,22 +2,32 @@
 
 A web page cannot read a real path from the computer, so the dialogs ask the server (which runs on that
 computer) to list the folder the person is looking at. The listing is read-only and shallow: the subfolders of
-one folder and, when a kind of file is wanted, the files of that kind; no size, date, owner or content. Hidden
-and system folders are left out, so what is shown is what a file manager shows by default. Only a folder the
-person browses to is listed: a path must be absolute, and nothing below it is read until the person opens it.
+one folder and, when a kind of file is wanted, the files of that kind, each with the time it changed and, for
+a file, its size; no owner or content. Hidden and system folders are left out, so what is shown is what a file
+manager shows by default. Only a folder the person browses to is listed: a path must be absolute, and nothing
+below it is read until the person opens it.
 """
 
 import os
 import stat
 import string
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 from continuous_learning.core.errors_data import FolderNotFound, FolderNotReadable
 from continuous_learning.core.system_folders import system_roots
 
-# The kinds of file the picker can ask for, and the extension of each
-FILE_KINDS: dict[str, str] = {"csv": ".csv", "json": ".json", "xml": ".xml", "zip": ".zip"}
+# The kinds of file the picker can ask for, and their extensions ("all": any file). The images are the ones an
+# import reads (``projects.image_records.EXTENSIONS``, a layer above this one).
+FILE_KINDS: dict[str, tuple[str, ...]] = {
+    "images": (".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp"),
+    "csv": (".csv",),
+    "json": (".json",),
+    "xml": (".xml",),
+    "zip": (".zip",),
+    "all": (),
+}
 # A folder with more entries than this is cut, and the listing says so
 MAX_ENTRIES = 2000
 FOLDER = "folder"
@@ -27,11 +37,17 @@ _HIDDEN_OR_SYSTEM = getattr(stat, "FILE_ATTRIBUTE_HIDDEN", 0) | getattr(stat, "F
 
 @dataclass(frozen=True)
 class FolderEntry:
-    """One line of a listing: a subfolder, a drive or a wanted file."""
+    """One line of a listing: a subfolder, a drive or a wanted file.
+
+    ``modified`` is the time it last changed (ISO 8601, UTC; None for a drive or when the system does not say)
+    and ``size`` the size of a file in bytes (None for a folder).
+    """
 
     name: str
     path: str
     kind: str
+    modified: str | None = None
+    size: int | None = None
 
 
 @dataclass(frozen=True)
@@ -86,12 +102,13 @@ def _is_hidden(entry: os.DirEntry[str], system: set[str]) -> bool:
     return bool(attributes & _HIDDEN_OR_SYSTEM) or os.path.normcase(entry.path) in system
 
 
-def _entry_kind(entry: os.DirEntry[str], extension: str | None) -> str | None:
+def _entry_kind(entry: os.DirEntry[str], extensions: tuple[str, ...] | None) -> str | None:
     """Say whether a directory entry belongs in the listing.
 
     Args:
         entry: the directory entry.
-        extension: the extension of the wanted files (with the dot), or None when only folders are wanted.
+        extensions: the extensions of the wanted files (with the dot; empty for any file), or None when only
+            folders are wanted.
 
     Returns:
         ``folder``, ``file`` or None when it is neither a folder nor a wanted file.
@@ -99,19 +116,37 @@ def _entry_kind(entry: os.DirEntry[str], extension: str | None) -> str | None:
     try:
         if entry.is_dir():
             return FOLDER
-        if extension is not None and entry.name.lower().endswith(extension) and entry.is_file():
+        if extensions is not None and entry.name.lower().endswith(extensions or "") and entry.is_file():
             return FILE
     except OSError:
         return None
     return None
 
 
-def _scan(folder: str, extension: str | None) -> tuple[list[FolderEntry], bool, bool]:
+def _details(entry: os.DirEntry[str], kind: str) -> FolderEntry:
+    """Make the line of one entry, with the time it changed and the size of a file.
+
+    Args:
+        entry: the directory entry.
+        kind: ``folder`` or ``file``.
+
+    Returns:
+        The line; without time and size when the system does not give them.
+    """
+    try:
+        info = entry.stat()
+    except OSError:
+        return FolderEntry(entry.name, entry.path, kind)
+    modified = datetime.fromtimestamp(info.st_mtime, UTC).isoformat(timespec="seconds")
+    return FolderEntry(entry.name, entry.path, kind, modified, info.st_size if kind == FILE else None)
+
+
+def _scan(folder: str, extensions: tuple[str, ...] | None) -> tuple[list[FolderEntry], bool, bool]:
     """Read one folder.
 
     Args:
         folder: the absolute path.
-        extension: the extension of the wanted files, or None.
+        extensions: the extensions of the wanted files (empty for any file), or None.
 
     Returns:
         The entries (folders first, each group by name without case), whether the folder was cut and
@@ -124,22 +159,23 @@ def _scan(folder: str, extension: str | None) -> tuple[list[FolderEntry], bool, 
     if not os.path.isdir(folder):
         raise FolderNotFound(folder)
     system = {os.path.normcase(str(root.resolve())) for root in system_roots()}
-    found: list[FolderEntry] = []
+    found: list[tuple[os.DirEntry[str], str]] = []
     empty = True
     try:
         with os.scandir(folder) as scan:
             for entry in scan:
                 empty = False
-                kind = _entry_kind(entry, extension)
+                kind = _entry_kind(entry, extensions)
                 if kind is None or (kind == FOLDER and _is_hidden(entry, system)):
                     continue
                 if kind == FILE and entry.name.startswith("."):
                     continue
-                found.append(FolderEntry(entry.name, entry.path, kind))
+                found.append((entry, kind))
     except OSError as problem:
         raise FolderNotReadable(folder) from problem
-    found.sort(key=lambda item: (item.kind != FOLDER, item.name.casefold()))
-    return found[:MAX_ENTRIES], len(found) > MAX_ENTRIES, empty
+    found.sort(key=lambda item: (item[1] != FOLDER, item[0].name.casefold()))
+    kept = [_details(entry, kind) for entry, kind in found[:MAX_ENTRIES]]
+    return kept, len(found) > MAX_ENTRIES, empty
 
 
 def browse(
@@ -162,13 +198,13 @@ def browse(
     """
     base = str(home if home is not None else Path.home())
     roots = list_drives()
-    extension = FILE_KINDS.get(files) if files else None
+    extensions = FILE_KINDS.get(files) if files else None
     if drives and roots:
         return Listing("", None, base, roots, [FolderEntry(root, root, FOLDER) for root in roots], False)
     wanted = path or base
     if not os.path.isabs(wanted):
         raise FolderNotFound(wanted)
     folder = os.path.normpath(wanted)
-    entries, truncated, empty = _scan(folder, extension)
+    entries, truncated, empty = _scan(folder, extensions)
     parent = os.path.dirname(folder)
     return Listing(folder, parent if parent != folder else None, base, roots, entries, truncated, empty)
