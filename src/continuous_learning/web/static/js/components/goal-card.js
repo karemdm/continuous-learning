@@ -107,7 +107,7 @@ function classLink(item, unlabeled) {
  * @returns {HTMLElement} the link.
  */
 function dataLink(kept = 0) {
-  return el("a", { class: "btn btn-link btn-sm", href: sectionHref("data"), text: t(kept > 0 ? "ui.goal.use_kept" : "ui.next.images.action") });
+  return el("a", { class: "btn btn-link btn-sm", href: sectionHref("data"), title: kept > 0 ? t("ui.goal.use_kept_help") : null, text: t(kept > 0 ? "ui.goal.use_kept" : "ui.next.images.action") });
 }
 
 /**

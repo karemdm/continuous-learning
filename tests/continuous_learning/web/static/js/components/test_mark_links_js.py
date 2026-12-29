@@ -56,7 +56,11 @@ def test_the_overview_rows_open_the_grid_filtered_by_the_flag_or_the_check():
     assert shown["notChecked"] == {"kind": "labeled", "classIds": [], "marks": {"checked": False}}
     assert shown["flagged"] == {"kind": "all", "classIds": [], "marks": {"flagged": True}}
     assert shown["notes"] == {"kind": "all", "classIds": [], "marks": {"notes": True}}
-    assert shown["help"] == [None, "ui.project.labels.flagged_help", "ui.project.labels.notes_help"]
+    assert shown["help"] == [
+        "ui.project.labels.not_checked_help",
+        "ui.project.labels.flagged_help",
+        "ui.project.labels.notes_help",
+    ]
     assert shown["check"]["check"] == "all"
 
 

@@ -462,6 +462,26 @@ def test_after_a_learning_the_overview_says_how_good_the_newest_version_is():
 
 
 @needs_node
+def test_the_first_version_step_says_why_it_had_nothing_to_suggest_on():
+    """Every image a person can label is labeled: the step names the images kept to measure, never its suggestions."""
+    shown = dom_run(
+        MODULE,
+        SUMMARY
+        + """
+        await words();
+        const kept = await mount({ images: 200, labeled: 70, references: 130, models: [{ number: 1 }] });
+        const none = await mount({ images: 10, labeled: 10, models: [{ number: 1 }] });
+        return [kept.text, none.text];
+        """,
+    )
+    assert "130" in shown[0] and "m1" in shown[0] and "130" not in shown[1]
+    for lang in ("en", "pt"):
+        words = texts(lang)
+        assert "{references}" in words["ui.next.version.text_references"]
+        assert "{references}" not in words["ui.next.version.text"]
+
+
+@needs_node
 def test_each_task_row_has_open_and_label_side_by_side_with_no_menu():
     shown = dom_run(
         MODULE,

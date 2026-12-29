@@ -50,7 +50,7 @@ export function markRows(marks, project, row) {
     rows.push(row("none", t("ui.project.labels.not_checked"), marks.not_checked, [
       { text: t("ui.project.labels.show_not_checked"), onClick: () => openMarkedData(project.id, "labeled", { checked: false }) },
       { text: t("ui.check.open"), title: t("ui.check.open_help"), onClick: () => openCheck(project.id) },
-    ]));
+    ], t("ui.project.labels.not_checked_help")));
   }
   if (marks.flagged > 0) {
     rows.push(row("none", t("ui.project.labels.flagged"), marks.flagged, { text: t("ui.project.labels.show_flagged"), onClick: () => openMarkedData(project.id, "all", { flagged: true }) }, t("ui.project.labels.flagged_help")));
