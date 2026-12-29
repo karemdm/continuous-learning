@@ -59,6 +59,7 @@
 .pick-reason:empty { display: none; }
 .picker-badges { display: inline-flex; flex-wrap: wrap; gap: var(--space-1); }
 .picker-step .pick-list:has(.pick-row-small) { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }  /* the sizes share the row */
+.picker-step .pick-list:has(.pick-row-small:nth-child(4):last-child) { grid-template-columns: repeat(2, 1fr); }  /* four sizes: 2 x 2, never 3 + 1 or a column too narrow for the text */
 .pick-row-small { min-block-size: 72px; }
 .pick-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-2); inline-size: 100%; }
 .pick-row-small .pick-body { align-items: flex-start; flex-direction: column; gap: var(--space-0_5); }

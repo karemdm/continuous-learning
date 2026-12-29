@@ -314,10 +314,10 @@ def test_a_long_list_offers_every_image_of_the_list_not_only_the_page_read():
         [
             "matching",
             False,
-            "ui.data.selection.select_matching",
+            "ui.data.selection.select_all",
             True,
         ],  # the count of the list, not of the page read
-        ["matching", False, "ui.data.selection.select_matching", False],  # a part: the bar clears
+        ["matching", False, "ui.data.selection.select_all", False],  # a part: the bar clears
         ["clear", False, "ui.data.selection.clear", True],  # every match is selected: the button clears
         ["clear", False, "ui.data.selection.clear", True],  # a short list has no more to take
     ]

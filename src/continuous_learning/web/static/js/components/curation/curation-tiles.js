@@ -105,12 +105,15 @@ function tileTitle(s, check, count) {
  */
 function tile(s, check, count, onPick) {
   const total = Math.max(1, s.getTotal());
-  const share = count === null ? 0 : Math.min(100, Math.round((100 * count) / total));
-  // no share before the check counted: an empty track would read as "none found"
-  const bar = el("span", { class: `cur-tile-bar${count === null ? " is-unknown" : ""}`, "aria-hidden": "true" }, el("span", { style: `inline-size:${share}%` }));
   const checking = check === "mislabels" && s.parts.labelCheck?.reason === "checking";
   const running = count === null && (checking || (Boolean(s.healthJob) && check in HEALTH_ISSUES));
-  const figure = count === null ? (running ? t("ui.curation.running") : NO_COUNT) : formatNumber(count);
+  const done = running && !checking ? s.healthJob.progress ?? {} : {};
+  const measured = done.total > 0;  // the job says how far it is: the tile shows it, not a word
+  const share = measured ? Math.min(100, Math.round((100 * done.done) / done.total)) : count === null ? 0 : Math.min(100, Math.round((100 * count) / total));
+  // no share before the check counted: an empty track would read as "none found"
+  const bar = el("span", { class: `cur-tile-bar${count === null && !measured ? " is-unknown" : ""}`, "aria-hidden": "true" }, el("span", { style: `inline-size:${share}%` }));
+  const runningFigure = measured ? `${formatNumber(done.done)} / ${formatNumber(done.total)}` : t("ui.curation.running");
+  const figure = count === null ? (running ? runningFigure : NO_COUNT) : formatNumber(count);
   // a check waiting for the embeddings says what it finds: the embeddings card above says once how to make them
   const waiting = count === null && !running && !needsEmbeddings(s, check);
   const find = waiting ? pendingText(s, check) : checkFind(check);
