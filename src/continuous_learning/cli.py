@@ -23,6 +23,7 @@ from continuous_learning.cli_api import (
     learn_cmd,
     notes_cmd,
     projects_cmd,
+    runs_cmd,
     stop_cmd,
     trash_cmd,
     versions_cmd,
@@ -140,6 +141,7 @@ def build_parser() -> argparse.ArgumentParser:
     import_cmd.add_parser(commands)
     learn_cmd.add_parser(commands)
     versions_cmd.add_parser(commands)
+    runs_cmd.add_parser(commands)
     export_cmd.add_parser(commands)
     notes_cmd.add_parser(commands)
     jobs_cmd.add_parser(commands)
@@ -427,6 +429,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return export_cmd.run(args)
     if args.command in ("versions", "suggest"):
         return versions_cmd.run(args)
+    if args.command == "runs":
+        return runs_cmd.run(args)
     if args.command == "notes":
         return notes_cmd.run(args)
     if args.command == "jobs":

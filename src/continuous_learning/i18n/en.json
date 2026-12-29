@@ -244,6 +244,7 @@
   "error.likely_level_not_on_curve": "This level is not on the curve of m{model}: choose one of its levels with enough answers, from {low} to {high}.",
   "error.coverage_not_available": "The coverage of m{model} cannot be drawn: it kept no answers, or its type has no Likely level.",
   "error.run_not_found": "There is no run {job} for this type.",
+  "error.run_not_deletable": "Run {job} made a version, so it cannot be deleted here. Delete the version instead.",
   "area.projects": "Projects",
   "area.overview": "Overview",
   "area.data": "Data",

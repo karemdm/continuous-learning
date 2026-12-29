@@ -357,6 +357,13 @@ class RunNotFound(AppError):
         super().__init__("run_not_found", {"job": job})
 
 
+class RunNotDeletable(AppError):
+    """Only a cancelled or failed run can be deleted: a finished one belongs to its version."""
+
+    def __init__(self, job: str, state: str) -> None:
+        super().__init__("run_not_deletable", {"job": job, "state": state})
+
+
 class ModelNotFound(AppError):
     """No model version has this number in the annotation type."""
 

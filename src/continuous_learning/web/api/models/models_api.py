@@ -9,7 +9,8 @@ same reference images; a fine-tuned version, a memory version with its head or a
 dense head or a fine-tuned network is exported to ONNX with ``POST .../models/{n}/export``.
 """
 
-from typing import Annotated
+from pathlib import Path
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, status
 
@@ -24,6 +25,7 @@ from continuous_learning.labeling.classes.constants import (
 )
 from continuous_learning.ml.catalog.family_type import check_family_type, default_trainer
 from continuous_learning.ml.core.delete import delete_version, version_impact
+from continuous_learning.ml.core.run_delete import STOPPED_RUNS, delete_run, delete_stopped_runs, run_bytes
 from continuous_learning.ml.detection import detect
 from continuous_learning.ml.detection import measure as detect_measure
 from continuous_learning.ml.detection import predict as detect_predict
@@ -67,6 +69,7 @@ from continuous_learning.web.api.models.model_schemas import (
     ClearedRunsOut,
     CurrentOut,
     DeletedModelOut,
+    DeletedRunsOut,
     ImpactOut,
     MeasureIn,
     ModelExportIn,
@@ -210,11 +213,12 @@ def runs(
         (loss and checking score per epoch of a training), ``epochs`` and ``best``, the version made
         (``model``, ``model_exists``) with what it measured and suggested (from its card), ``resumed`` (how
         many times the app was restarted while its job ran and the job started again), ``progress``,
-        ``eta_seconds`` and ``cancel_requested`` while its job runs (``live_progress``); ``total`` and
-        ``next``.
+        ``eta_seconds`` and ``cancel_requested`` while its job runs (``live_progress``), ``kept_bytes`` for a
+        cancelled or failed run (what deleting it frees); ``total`` and ``next``.
     """
     require_type(images.projects.get(project_id), annotation_type)
     project_dir = images.projects.path_of(project_id)
+    root = images.projects.workspace.root
     jobs = scheduler.list(project_id)
     restarted = {job.id: job.resumed for job in jobs if job.resumed}
     embedding = embedding_starts(jobs)
@@ -237,6 +241,7 @@ def runs(
                     "started": embedding.get(str(row.get("job")), row.get("started")),
                     "history": full.get(str(row.get("job")), []),
                     "resumed": restarted.get(str(row.get("job")), 0),
+                    **kept_bytes(root, project_dir, row),
                     **live.get(str(row.get("job")), {}),
                 }
             )
@@ -263,6 +268,76 @@ def clear_runs(project_id: str, annotation_type: CheckedTypeDep, images: ImagesD
     with images.projects.lock(project_id):
         numbers = {int(card["number"]) for card in list_cards(project_dir, annotation_type)}
         return ClearedRunsOut(removed=clear_deleted_runs(project_dir, annotation_type, numbers))
+
+
+@router.delete(TYPE_PATH + "/runs/stopped")
+def delete_stopped(
+    project_id: str, annotation_type: CheckedTypeDep, images: ImagesDep, scheduler: SchedulerDep
+) -> DeletedRunsOut:
+    """Delete every cancelled or failed run of a type with what it owns (``ml/core/resume.py``).
+
+    A run whose job waits or runs again stays.
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        images: the image store.
+        scheduler: the job queue.
+
+    Returns:
+        How many runs were deleted and the bytes freed.
+    """
+    project_dir = images.projects.path_of(project_id)
+    with images.projects.lock(project_id):
+        freed = delete_stopped_runs(scheduler, images.projects.workspace.root, project_dir, annotation_type)
+    return DeletedRunsOut(removed=len(freed), freed=sum(freed))
+
+
+@router.delete(TYPE_PATH + "/runs/{job}")
+def delete_one_run(
+    project_id: str, annotation_type: CheckedTypeDep, job: str, images: ImagesDep, scheduler: SchedulerDep
+) -> DeletedRunsOut:
+    """Delete a cancelled or failed run with what it owns: Activity row, working files, checkpoint, log.
+
+    Downloaded weights, embeddings, thumbnails and versions stay.
+
+    Args:
+        project_id: the project.
+        annotation_type: the annotation type.
+        job: the job of the run.
+        images: the image store.
+        scheduler: the job queue.
+
+    Returns:
+        One run deleted and the bytes freed; 404 ``run_not_found``, 409 ``job_active`` while its job waits or
+        runs, 409 ``run_not_deletable`` for a run that made a version.
+
+    Raises:
+        RunNotFound: if the type has no run with this job.
+    """
+    project_dir = images.projects.path_of(project_id)
+    with images.projects.lock(project_id):
+        found = next((run for run in list_runs(project_dir, annotation_type) if run.get("job") == job), None)
+        if found is None:
+            raise RunNotFound(job)
+        freed = delete_run(scheduler, images.projects.workspace.root, project_dir, found)
+    return DeletedRunsOut(removed=1, freed=freed)
+
+
+def kept_bytes(root: Path, project_dir: Path, run: dict[str, Any]) -> dict[str, int]:
+    """Give what deleting a cancelled or failed run frees, for the row of the run.
+
+    Args:
+        root: the workspace.
+        project_dir: the project folder.
+        run: the row of the run.
+
+    Returns:
+        ``{"kept_bytes": n}`` for a cancelled or failed run, else nothing.
+    """
+    if run.get("state") not in STOPPED_RUNS:
+        return {}
+    return {"kept_bytes": run_bytes(root, project_dir, str(run.get("job")))}
 
 
 @router.get(TYPE_PATH + "/runs/{job}")
@@ -293,6 +368,7 @@ def get_run(
     summary = run_summary(found, cards)
     row = {
         **summary,
+        **kept_bytes(images.projects.workspace.root, project_dir, summary),
         "started": embedding_starts(jobs).get(job, summary.get("started")),
         "history": found.get("history", []),
     }
