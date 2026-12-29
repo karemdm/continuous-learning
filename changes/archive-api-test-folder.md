@@ -1,0 +1,1 @@
+- Internal: the archive API test checks the export folder kept in the job.
