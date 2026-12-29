@@ -264,7 +264,9 @@ class Family:
                 targets.append((centres, kept))
             if pixels:
                 losses.extend(self.batches.train(self.engine, session, np.stack(pixels), targets))
-            session.progress(PHASE_TRAIN, *self.batches.progress(epoch, epochs), "batches")
+            session.progress(
+                PHASE_TRAIN, *self.batches.progress(epoch, epochs), "batches", kept=self.batches.kept()
+            )
         self.engine.end_epoch()
         return losses
 

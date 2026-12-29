@@ -199,6 +199,14 @@ def test_the_progress_counts_batches_of_the_asked_size_and_never_moves_back(monk
     assert [done for done, _ in marks] == sorted(done for done, _ in marks)
 
 
+def test_the_kept_batches_are_those_of_the_epochs_restored_from_a_checkpoint():
+    batches = Batches(4, "cpu")
+    next(iter(batches.of(list(range(10)))))  # the epoch has 10 rows
+    assert batches.kept() == 0  # a training from the start kept nothing
+    batches.kept_epochs = 2
+    assert batches.kept() == 6 and batches.kept() <= batches.progress(3, 3)[0]
+
+
 def test_out_of_memory_is_told_by_the_name_of_the_error_or_its_text():
     assert is_out_of_memory(OutOfMemoryError("x"))
     assert is_out_of_memory(RuntimeError("CUDA out of memory. Tried to allocate 2.00 GiB"))

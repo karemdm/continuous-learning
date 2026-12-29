@@ -355,7 +355,9 @@ class Family:
                 break
             views = np.stack([augment(pixels[item], rng, level, rotations) for item in chosen])
             losses.extend(self.batches.run(self.learn_batch, session, model, step, views, labels[chosen]))
-            session.progress("train", *self.batches.progress(epoch[0], epoch[1]), "batches")
+            session.progress(
+                "train", *self.batches.progress(epoch[0], epoch[1]), "batches", kept=self.batches.kept()
+            )
         return losses
 
     def learn_batch(self, model: Any, step: tuple[Any, Any], views: np.ndarray, classes: np.ndarray) -> float:

@@ -246,7 +246,7 @@ class Family:
                 masks.append(labels)
             if pixels:
                 losses.extend(self.batches.train(self.engine, session, np.stack(pixels), np.stack(masks)))
-            session.progress(PHASE_TRAIN, *self.batches.progress(epoch, epochs))
+            session.progress(PHASE_TRAIN, *self.batches.progress(epoch, epochs), kept=self.batches.kept())
         self.engine.end_epoch()
         return losses
 

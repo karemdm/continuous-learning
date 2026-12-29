@@ -74,6 +74,7 @@ def test_the_state_of_an_epoch_comes_back_whole_and_goes_on_as_in_one_run(tmp_pa
         4,
     )
     assert saved["best"][:2] == (0.75, 1) and saved["extra"] == {"rng": {"a": 2**70}}
+    assert again.kept_epochs == 1  # the progress says the first epoch was already done
     assert torch.equal(torch.rand(2), expected)
     assert 3.0 <= resumable.carried <= resumable.seconds()  # the time before the stop stays
     step(torch, model, optimizer, schedule)

@@ -230,7 +230,9 @@ class Family:
                     targets.append(one[1])
             if images:
                 losses.extend(self.batches.train(self.engine, session, images, targets))
-            session.progress(PHASE_TRAIN, *self.batches.progress(epoch, epochs), "batches")
+            session.progress(
+                PHASE_TRAIN, *self.batches.progress(epoch, epochs), "batches", kept=self.batches.kept()
+            )
         self.engine.end_epoch()
         return losses
 

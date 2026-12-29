@@ -218,6 +218,7 @@ class Resumable:
                 setattr(self.engine, name, int(value))
         if self.batches is not None:
             self.batches.restore(state.get("batches") or {}, session)
+            self.batches.kept_epochs = int(state["epoch"])  # its progress says these were already done
         set_rng_state(state["rng"])
         self.carried = float(state.get("seconds", 0.0))
         best = state.get("best")
