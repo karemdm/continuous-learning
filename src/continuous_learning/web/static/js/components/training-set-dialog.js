@@ -109,7 +109,7 @@ export function previewTable(preview, type = "") {
 
 /**
  * Write the warning about the classes with too few images in a part, one line per class; past `FEW_SHOWN` classes
- * the rest is folded.
+ * the rest is folded, and the whole warning is closed until the person opens it.
  * @param {Object} preview - the answer of the preview.
  * @returns {HTMLElement|null} the warning, or null when every class has enough.
  */
@@ -126,7 +126,7 @@ export function fewWarning(preview) {
   const rest = items.splice(FEW_SHOWN);
   const more = rest.length > 0 ? el("details", { class: "export-written" }, el("summary", { text: t("ui.trainset.few.more", { count: rest.length }) }), el("ul", {}, ...rest)) : null;
   const empty = preview.empty.length > 0 ? el("p", { text: t("ui.trainset.few.empty", { classes: [...new Set(preview.empty.map((item) => names.get(item.class) ?? item.class))].join(", ") }) }) : null;
-  return el("div", { class: "trainset-warning", role: "note" }, el("p", { text: t("ui.trainset.few.title", { minimum: preview.minimum }) }), el("ul", {}, ...items), more, empty);
+  return el("details", { class: "trainset-warning", role: "note" }, el("summary", { text: t("ui.trainset.few.title", { minimum: preview.minimum }) }), el("ul", {}, ...items), more, empty);
 }
 
 /**

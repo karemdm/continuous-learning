@@ -126,7 +126,7 @@ function nameKindOf(job) {
 function nameParams(job) {
   const extra = String(job.params?.extra ?? "");
   const key = `ui.components.name.${extra}`;
-  return { name: hasText(key) ? t(key) : extra, a: job.params?.a, b: job.params?.b };
+  return { name: hasText(key) ? t(key) : extra, a: job.params?.a, b: job.params?.b, model: job.params?.model };
 }
 
 /**

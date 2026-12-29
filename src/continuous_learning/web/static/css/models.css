@@ -620,6 +620,7 @@
 .trainset-few .icon { display: inline-block; inline-size: var(--icon-sm); block-size: var(--icon-sm); margin-inline-end: var(--space-1); vertical-align: -2px; }
 .trainset-warning { padding: var(--space-2) var(--space-3); border: 1px solid color-mix(in srgb, var(--warn) 40%, transparent); border-radius: var(--radius-sm); background: var(--warn-soft); }
 .trainset-warning p, .trainset-warning ul { margin: 0; }
+.trainset-warning summary { cursor: pointer; }
 .trainset-warning ul { padding-inline-start: var(--space-5); }
 .version-data-link { justify-self: start; display: inline-flex; align-items: center; gap: var(--space-1); min-block-size: 44px; }
 @media (max-width: 479px) { .trainset-shares { gap: var(--space-2); } }
