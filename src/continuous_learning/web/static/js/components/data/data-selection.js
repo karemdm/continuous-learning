@@ -25,6 +25,8 @@ import { refreshData } from "./data-review.js";
 import { lightboxTags } from "./data-tags.js";
 import { openTrash } from "./data-trash.js";
 
+const UNDO_MS = 8000;  // how long the toast of a move to the trash offers Undo
+
 /**
  * Open the lightbox on an image of the grid.
  * @param {Object} s - the state of the page.
@@ -106,7 +108,11 @@ async function removeImages(s, ids, failure, forGood) {
     s.tasksStale = true;  // the progress waits for the tasks read again: their counts still hold the removed images
     refreshData(s, false);  // the counts leave the removed images out
     window.setTimeout(() => s.grid.state().loaded > 0 && s.grid.focusIndex(s.grid.activeIndex()), 0);  // the button that opened this is gone
-    showToast(t(forGood ? "ui.data.remove.done" : "ui.data.trash.moved", { count: removed.length }), { kind: "ok" });
+    if (forGood) {
+      showToast(t("ui.data.remove.done", { count: removed.length }), { kind: "ok" });
+    } else {
+      showToast(t("ui.data.trash.moved", { count: removed.length }), { kind: "ok", actionLabel: t("ui.label.undo"), timeout: UNDO_MS, onAction: () => untrash(s, removed) });
+    }
     return undefined;
   } catch (error) {
     if (!(error instanceof ApiError)) {
@@ -114,6 +120,25 @@ async function removeImages(s, ids, failure, forGood) {
     }
     failure.textContent = errorText(error);
     return false;
+  }
+}
+
+/**
+ * Bring the images just moved to the trash back (the Undo of its toast) and read the page again.
+ * @param {Object} s - the state of the page.
+ * @param {string[]} ids - the images.
+ * @returns {Promise<void>} resolves when they are back, or when the API refused (said in a toast).
+ */
+async function untrash(s, ids) {
+  try {
+    const back = await sendInPieces(ids, async (piece) => (await api(`/api/projects/${s.project.id}/images/trash/restore`, { method: "POST", body: { ids: piece }, quiet: true })).ids);
+    refreshData(s);
+    showToast(t("ui.data.trash.restored", { count: back.length }), { kind: "ok" });
+  } catch (error) {
+    if (!(error instanceof ApiError)) {
+      throw error;
+    }
+    showToast(errorText(error), { kind: "error" });
   }
 }
 

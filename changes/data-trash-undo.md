@@ -1,0 +1,1 @@
+- Data: the toast of a move to the trash offers Undo, and the Trash button sits at the start of the header buttons, so Import and Export no longer move when it appears.
