@@ -8,6 +8,8 @@
 const WORLD = 2.2;  // the box of the map plus a margin, in map units
 export const MAX_ZOOM = 40;
 export const MIN_ZOOM = 0.5;
+const FIT_MARGIN = 0.06;  // the share of the canvas left free on each side of the points when the map fits them
+const MIN_SPAN = 0.2;  // map units: a map of one point or a line of points is not zoomed in without end
 const LASSO_POINTS = 24;  // the most points a saved lasso keeps
 const SHAPES = new WeakMap();  // the clusters of each map read, worked out once (a new read is a new object)
 
@@ -17,6 +19,28 @@ const SHAPES = new WeakMap();  // the clusters of each map read, worked out once
  */
 export function homeView() {
   return { zoom: 1, x: 0, y: 0 };
+}
+
+/**
+ * Make the view that shows every point of a map as large as the canvas allows, with a margin: the layout of a
+ * small or uneven dataset can fill only part of the box of the map, which would leave most of the canvas empty.
+ * @param {{x?: number[], y?: number[]}|null} data - the map read (its points in map units).
+ * @param {{width: number, height: number}} size - the canvas size.
+ * @returns {{zoom: number, x: number, y: number}} the view; the home view when there are no points.
+ */
+export function fittedView(data, size) {
+  const xs = data?.x ?? [];
+  const ys = data?.y ?? [];
+  if (xs.length === 0 || size.width <= 0 || size.height <= 0) {
+    return homeView();
+  }
+  const [left, right, bottom, top] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  const scale = baseScale(size);
+  const room = 1 - FIT_MARGIN * 2;
+  const wide = (size.width * room) / (Math.max(right - left, MIN_SPAN) * scale);
+  const tall = (size.height * room) / (Math.max(top - bottom, MIN_SPAN) * scale);
+  const zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.min(wide, tall)));
+  return { zoom, x: -(left + right) / 2, y: -(bottom + top) / 2 };
 }
 
 /**

@@ -23,6 +23,18 @@ def test_a_cluster_number_sits_inside_a_wide_cluster_and_beside_a_thin_or_tiny_o
     assert single["x"] > 50 and single["y"] == 60
 
 
+@needs_node
+def test_a_cluster_number_moves_down_while_it_would_cover_another_and_stays_when_the_room_is_free():
+    expression = (
+        "(() => { const placed = [];"
+        " return [freePlate(placed, { x: 100, y: 50 }, 20), freePlate(placed, { x: 104, y: 52 }, 20),"
+        " freePlate(placed, { x: 102, y: 49 }, 20), freePlate(placed, { x: 300, y: 50 }, 20)]; })()"
+    )
+    first, second, third, apart = node_json(MODULE, "freePlate", expression)
+    assert first == {"x": 100, "y": 50} and apart == {"x": 300, "y": 50}
+    assert second["y"] >= 50 + 15 and third["y"] >= second["y"] + 15  # each below the plates it would cover
+
+
 DRAW = """
 globalThis.getComputedStyle = () => ({ getPropertyValue: () => "#123456" });
 const draw = (over = {}) => {

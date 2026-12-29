@@ -187,6 +187,25 @@ export function clusterLabelSpot(screen, width, height) {
 }
 
 /**
+ * Move the plate of a cluster number down, a line at a time, while it would cover a plate already drawn, so two
+ * clusters that sit close never show one number over the other.
+ * @param {Array<{x: number, y: number, w: number}>} placed - the plates drawn so far (centre and width); the new one
+ *   is added.
+ * @param {{x: number, y: number}} spot - the centre wanted.
+ * @param {number} width - the width of the plate.
+ * @returns {{x: number, y: number}} the centre to use.
+ */
+export function freePlate(placed, spot, width) {
+  const free = { ...spot };
+  const covers = (item) => Math.abs(item.x - free.x) < (item.w + width) / 2 + 2 && Math.abs(item.y - free.y) < LABEL_LINE + 2;
+  for (let tries = 0; tries < placed.length + 1 && placed.some(covers); tries += 1) {
+    free.y += LABEL_LINE + 2;
+  }
+  placed.push({ x: free.x, y: free.y, w: width });
+  return free;
+}
+
+/**
  * Draw the outline of each cluster of three points or more.
  * @param {CanvasRenderingContext2D} ctx - the canvas context.
  * @param {Object} m - the map state.
@@ -206,7 +225,7 @@ function drawClusters(ctx, m, palette) {
 
 /**
  * Draw the number of every cluster on a plate of the surface colour, above the points, so it reads on a thin
- * outline and for a cluster too small to have one.
+ * outline and for a cluster too small to have one; a plate that would cover another moves down.
  * @param {CanvasRenderingContext2D} ctx - the canvas context.
  * @param {Object} m - the map state.
  * @param {Object} palette - the colours.
@@ -215,11 +234,12 @@ function drawClusterNumbers(ctx, m, palette) {
   ctx.font = "bold 12px sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
+  const placed = [];
   for (const [number, { hull }] of clusterShapes(m.data)) {
     const text = String(number + 1);
     const width = ctx.measureText(text).width + PLATE_PAD * 2;
     const screen = hull.map(([x, y]) => toScreen(m.view, m.size, x, y));  // the hull spans the box of the points
-    const spot = clusterLabelSpot(screen, width, LABEL_LINE);
+    const spot = freePlate(placed, clusterLabelSpot(screen, width, LABEL_LINE), width);
     ctx.fillStyle = palette.surface;
     ctx.strokeStyle = m.focusCluster === number ? palette.brand : palette.border;
     ctx.lineWidth = 1;

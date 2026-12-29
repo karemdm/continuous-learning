@@ -13,7 +13,7 @@ import { t } from "../../shell/i18n.js";
 import { readSetting, writeSetting } from "../../shell/store.js";
 import { createPopover } from "../popover.js";
 import { clusteringPart } from "./map-clustering.js";
-import { homeView, zoomAt } from "./map-geometry.js";
+import { fittedView, zoomAt } from "./map-geometry.js";
 
 /** The tools, their icon and their key. */
 export const TOOLS = [
@@ -246,11 +246,12 @@ export function setTool(m, tool) {
 }
 
 /**
- * Come back to the whole map.
+ * Come back to the whole map: every point, as large as the canvas allows.
  * @param {Object} m - the map state.
  */
 function fitView(m) {
-  m.view = homeView();
+  m.fit = fittedView(m.data, m.size);
+  m.view = m.fit;
   m.hooks.repaint();
 }
 
