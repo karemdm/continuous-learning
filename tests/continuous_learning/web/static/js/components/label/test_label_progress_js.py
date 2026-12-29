@@ -20,10 +20,15 @@ def test_the_label_header_says_the_progress_with_the_shared_sentence():
         const block = mod.createLabelProgress({{ classes: [] }});
         block.update({{ total_images: 15, labeled: 9, unlabeled: 6, per_class: {{}} }});
         const bar = block.element.querySelector(".progress-bar");
-        return [bar.getAttribute("aria-valuetext") === progress.progressSentence(9, 15), block.element.querySelector(".progress-text").textContent === progress.progressSentence(9, 15)];
+        const sentence = progress.progressSentence(9, 15);
+        const text = () => block.element.querySelector(".progress-text").textContent;
+        const plain = [bar.getAttribute("aria-valuetext") === sentence, text() === sentence];
+        block.update({{ total_images: 9, labeled: 9, unlabeled: 0, kept: 13, per_class: {{}} }});
+        return [...plain, text() === `${{progress.progressSentence(9, 9)}} · ui.data.count.references`];
         """,
     )
-    assert shown == [True, True]
+    # the images kept to measure are said next to the count, so 100% does not read as every image
+    assert shown == [True, True, True]
 
 
 def test_the_other_screens_say_the_progress_with_the_same_function():

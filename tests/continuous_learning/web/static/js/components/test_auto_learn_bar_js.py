@@ -52,7 +52,7 @@ def test_the_auto_learn_bar_opens_a_dialog_popover_with_its_content_and_hides_wi
         MODULE,
         BAR
         + """
-        const out = { hidden: bar.element.hidden, popup: button.getAttribute("aria-haspopup") };
+        const out = { hidden: bar.element.hidden, popup: button.getAttribute("aria-haspopup"), hint: button.title };
         bar.update({ enabled: true, state: "pinned" });
         button.click();
         out.open = [panel.hidden, button.getAttribute("aria-expanded"), panel.contains(row)];
@@ -63,6 +63,7 @@ def test_the_auto_learn_bar_opens_a_dialog_popover_with_its_content_and_hides_wi
         """,
     )
     assert shown["hidden"] is True and shown["popup"] == "dialog"
+    assert shown["hint"] == "ui.learn.auto.bar.hint"  # what the setting does, before it is opened
     assert shown["open"] == [False, "true", True]
     assert "is-attention" in shown["state"]
     assert shown["closed"] == [True, True]

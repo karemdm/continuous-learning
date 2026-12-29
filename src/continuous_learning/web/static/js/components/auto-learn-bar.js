@@ -51,8 +51,8 @@ function fitPanel(s) {
 
 /**
  * Draw the words of the button.
- * @param {{auto: Object|null, label: HTMLElement, state: HTMLElement, set: HTMLElement, panel: HTMLElement}} s - the
- *   state of the bar and its parts.
+ * @param {{auto: Object|null, label: HTMLElement, state: HTMLElement, set: HTMLElement, button: HTMLElement, panel: HTMLElement}} s -
+ *   the state of the bar and its parts (the button says in its tooltip what the setting does).
  */
 function paintBar(s) {
   const shown = barState(s.auto);
@@ -60,6 +60,7 @@ function paintBar(s) {
   s.state.replaceChildren(...(shown.attention ? [el("span", { class: "auto-bar-warn", "aria-hidden": "true" }, icon("warning"))] : []), el("span", { text: t(shown.key) }));
   s.state.classList.toggle("is-attention", shown.attention);
   s.set.textContent = t("ui.learn.auto.bar.set_up");
+  s.button.title = t("ui.learn.auto.bar.hint");
   s.panel.setAttribute("aria-label", t("ui.learn.auto.title"));
 }
 
@@ -79,7 +80,7 @@ export function createAutoLearnBar({ content }) {
   const button = el("button", { type: "button", class: "btn btn-ghost auto-bar-button", "aria-haspopup": "dialog", "aria-controls": panelId }, label, state, el("span", { class: "auto-bar-dot", "aria-hidden": "true", text: "·" }), set);
   const panel = el("div", { class: "auto-pop", id: panelId, role: "dialog", hidden: true }, ...content);
   const element = el("div", { class: "auto-bar", hidden: true }, button, panel);
-  const s = { auto: null, label, state, set, panel, element };
+  const s = { auto: null, label, state, set, button, panel, element };
   const popover = createPopover({ wrapper: element, button, panel, onOpen: () => fitPanel(s) });
 
   paintBar(s);

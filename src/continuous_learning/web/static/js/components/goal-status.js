@@ -31,6 +31,18 @@ function underText(under, goal) {
 }
 
 /**
+ * Say, after the classes under the goal, that no image is left to label and where more examples come from.
+ * @param {{under: string[], left: number, kept: number}} status - the numbers (see `readStatus`).
+ * @returns {string} the sentence with a space before it, or "" when every class has its examples or images are left.
+ */
+function noneLeftText({ under, left, kept }) {
+  if (under.length === 0 || left !== 0) {
+    return "";
+  }
+  return ` ${t(kept > 0 ? "ui.goal.none_left_kept" : "ui.goal.none_left")}`;
+}
+
+/**
  * Say what the anomaly type has to learn from: its Normal images against the least the suggestions need. The type
  * learns from Normal images only, so no other class is held to a goal.
  * @param {number} normal - the images labeled Normal.
@@ -81,9 +93,10 @@ export async function readPace(project) {
  * @param {Object} project - the project (`id` and `type`).
  * @param {{pace: Object|null|undefined}} kept - the pace read before (it reads the recent label files, so it is read once per
  *   line, not at every refresh of the counts); `undefined` reads it now.
- * @returns {Promise<{goal: number, under: string[], classes: number, normal: number|null, pace: Object|null}|null>} the
- *   numbers (`under`: the names of the classes under the goal, in the order of the project; `normal`: the images
- *   labeled Normal, for the anomaly type only), or null when they cannot be read.
+ * @returns {Promise<{goal: number, under: string[], classes: number, normal: number|null, pace: Object|null, left: number, kept: number}|null>}
+ *   the numbers (`under`: the names of the classes under the goal, in the order of the project; `normal`: the images
+ *   labeled Normal, for the anomaly type only; `left`: the images still to label; `kept`: the images kept to
+ *   measure), or null when they cannot be read.
  */
 async function readStatus(project, kept) {
   try {
@@ -95,7 +108,9 @@ async function readStatus(project, kept) {
     const under = ids.filter((id) => id in summary.per_class && summary.per_class[id] < goal.per_class).map((id) => names.get(id) ?? id);
     const normalId = project.type === ANOMALY ? project.classes?.find((item) => item.reserved)?.id : undefined;
     const normal = normalId === undefined ? null : summary.per_class[normalId] ?? 0;
-    return { goal: goal.per_class, under, classes: Object.keys(summary.per_class).length, normal, pace };
+    const reserved = summary.reference?.total ?? 0;
+    const left = Math.max(0, summary.total_images - reserved - summary.labeled);
+    return { goal: goal.per_class, under, classes: Object.keys(summary.per_class).length, normal, pace, left, kept: reserved };
   } catch {
     return null;
   }
@@ -113,7 +128,7 @@ async function readStatus(project, kept) {
 async function drawLine(project, element, withPace, kept) {
   const status = await readStatus(project, kept);
   const none = !status || status.classes === 0;
-  const sentence = none ? "" : status.normal === null ? underText(status.under, status.goal) : normalText(status.normal);
+  const sentence = none ? "" : status.normal === null ? `${underText(status.under, status.goal)}${noneLeftText(status)}` : normalText(status.normal);
   const link = !none && status.normal === null ? [" ", el("a", { href: projectHref(project.id), text: t("ui.goal.field") })] : [];
   const pace = !none && withPace ? paceText(status.pace) : "";
   element.replaceChildren(sentence, ...link, pace ? ` ${pace}` : "");
