@@ -290,7 +290,7 @@ def test_the_review_bar_wraps_and_the_toast_stays_above_the_toolbar():
     assert ".box-threshold { display: flex; flex-wrap: wrap;" in label
     assert (
         "@container (max-width: 800px)" in label
-        and ".label-current > .suggest-chip { flex: 0 0 auto;" in label
+        and ".label-current > .suggest-chip { max-inline-size: 14rem;" in label
     )
     toast = read_static("js", "shell", "toast.js")
     assert "new MutationObserver(place)" in toast  # the toolbar can move when the bar below it grows a row
@@ -390,10 +390,14 @@ def test_the_answers_end_the_strip_so_accept_does_not_move_with_the_class_name()
 
 
 def test_the_class_chip_of_the_review_strip_keeps_its_name_on_a_narrow_strip():
-    # the buttons squeezed the chip to one letter; it now keeps its width
+    # the answers squeezed the chip to one letter: they take their short words and the file name gives way
     css = read_label_css()
-    assert ".label-current > .suggest-chip { flex: 0 0 auto; max-inline-size: 14rem;" in css
+    assert ".label-current > .suggest-chip { max-inline-size: 14rem;" in css
     assert ".label-current > .suggest-chip .suggest-word { display: none; }" in css
+    head = ".label-stage-top:has(> .label-current > .answer-buttons) > .label-stage-head"
+    assert f"{head} {{ max-inline-size: 28%; }}" in css
+    assert "@container (max-width: 640px) {\n  .answer-buttons .answer-long { display: none; }" in css
+    assert ".answer-buttons .answer-short { display: inline; }" in css
 
 
 def test_the_segmentation_hud_stays_on_one_line_and_clear_of_the_card_and_the_tool_grid():

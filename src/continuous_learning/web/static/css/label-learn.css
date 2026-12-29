@@ -326,6 +326,10 @@
 @container (max-width: 760px) {
   .label-current:has(.answer-buttons) > .current-state { display: none; }
 }
+@container (max-width: 640px) {
+  .answer-buttons .answer-long { display: none; }
+  .answer-buttons .answer-short { display: inline; }
+}
 @container (max-width: 560px) {
   .answer-buttons .answer-pick { display: none; }
 }

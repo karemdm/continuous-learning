@@ -377,7 +377,12 @@ function answerButtons(s, guessed) {
   const rejecting = other
     ? [
       el("button", { type: "button", class: "btn btn-secondary answer-other", text: t("ui.review.it_is", { name: other.name }), title: t("ui.review.it_is_key", { name: other.name }), onclick: () => reject(s) }),
-      el("button", { type: "button", class: "btn btn-ghost answer-send", text: t("ui.review.send_to_label"), title: t("ui.review.send_to_label_title"), onclick: () => sendToLabel(s) }),
+      el(
+        "button",
+        { type: "button", class: "btn btn-ghost answer-send", title: t("ui.review.send_to_label_title"), onclick: () => sendToLabel(s) },
+        el("span", { class: "answer-long", text: t("ui.review.send_to_label") }),
+        el("span", { class: "answer-short", text: t("ui.review.reject") }),
+      ),
     ]
     : [guessed ? el("button", { type: "button", class: "btn btn-secondary", text: t("ui.review.reject"), title: t("ui.review.reject_key"), onclick: () => reject(s) }) : null];
   return el(
