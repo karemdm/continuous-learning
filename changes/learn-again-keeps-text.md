@@ -1,0 +1,1 @@
+- Train no longer says that learning again replaces the suggestions when the newest version is current: they stay from it until the new version is made current.

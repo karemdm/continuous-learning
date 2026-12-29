@@ -539,7 +539,7 @@ def test_once_a_version_exists_a_fine_tuning_says_what_learning_again_does_and_l
         const again = (side) => [...side.querySelectorAll("p")].find((p) => p.textContent.startsWith("ui.learn.again"));
         const read = ({ start, side }) => [start.textContent, again(side)?.textContent ?? null];
         const last = ({ side }) => again(side) === again(side).parentElement.lastElementChild;  // after the classes
-        return [read(await panelOf()), read(await panelOf({ latest: 3 })), read(await panelOf({ latest: 3, fresh: 2, current: 1 })), last(await panelOf({ latest: 3 }))];
+        return [read(await panelOf()), read(await panelOf({ latest: 3 })), read(await panelOf({ latest: 3, fresh: 2, current: 1 })), last(await panelOf({ latest: 3 })), read(await panelOf({ latest: 3, current: 3 }))];
         """,
     )
     assert shown[0][0].endswith("ui.models.train.start") and shown[0][1] is None
@@ -548,6 +548,7 @@ def test_once_a_version_exists_a_fine_tuning_says_what_learning_again_does_and_l
     assert shown[1][0].endswith("ui.learn.button_again")
     assert shown[2][1] == "ui.learn.again.text ui.learn.again.keeps"
     assert shown[2][0].endswith("ui.learn.button_again_new")
+    assert shown[4][1] == "ui.learn.again.none ui.learn.again.keeps"  # the newest is current: it keeps them
 
 
 @needs_node

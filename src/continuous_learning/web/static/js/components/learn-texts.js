@@ -123,8 +123,9 @@ export function againText(newest, fresh, current) {
 }
 
 /**
- * Write what learning again does to the suggestions: the next version replaces them, unless another version was made
- * current (labels are never touched).
+ * Write what learning again does to the suggestions: while no version was made current the next version replaces them;
+ * once one is current (the newest included) they stay from it until the next version is made current (labels are
+ * never touched).
  * @param {number} newest - the number of the newest version.
  * @param {number|null} current - the current version, or null while none was chosen.
  * @returns {string} for example "Learning again creates m2 and replaces the suggestions of the images nobody labeled.
@@ -132,7 +133,7 @@ export function againText(newest, fresh, current) {
  */
 export function againEffect(newest, current) {
   const next = newest + 1;
-  return current === null || current === newest ? t("ui.learn.again.replaces", { next }) : t("ui.learn.again.keeps", { next, current });
+  return current === null ? t("ui.learn.again.replaces", { next }) : t("ui.learn.again.keeps", { next, current });
 }
 
 /**

@@ -44,12 +44,12 @@ def test_once_a_model_exists_the_learn_button_says_it_learns_again_and_the_hint_
         return [mod.learnLabel(s, null), mod.learnLabel(s, { number: 2 }), mod.againText(2, 5, null), mod.againText(2, 0, 1),
           mod.learnLabel(s, { number: 2 }, { new_since_last: 5 }),
           mod.learnLabel(s, null, { per_class: { a: 1 }, support: 1 }), mod.learnLabel(s, null, { per_class: { a: 10, b: 20 }, support: 30 }),
-          mod.learnLabel(s, null, { per_class: { a: 13, b: 14, c: 14 }, support: 30 })];
+          mod.learnLabel(s, null, { per_class: { a: 13, b: 14, c: 14 }, support: 30 }), mod.againText(2, 0, 2)];
         """,
     )
     assert shown[:2] == ["Learn from examples", "Learn again"]
     assert shown[4] == "Learn again · 5 new"
-    assert shown[5:] == [
+    assert shown[5:8] == [
         "Learn from 1 example",
         "Learn from 30 examples",
         "Learn from 30 examples",
@@ -59,6 +59,7 @@ def test_once_a_model_exists_the_learn_button_says_it_learns_again_and_the_hint_
     )
     assert shown[3].startswith("No new examples since m2.") and "make m3 current" in shown[3]
     assert "labels are never changed" in shown[2].lower()
+    assert "stay from m2 until you make m3 current" in shown[8]  # the newest is current: it keeps them
 
 
 @needs_node

@@ -108,7 +108,8 @@ asks for the consent to download the weights the first time). Every image nobody
 `suggestions` of its label file: class, score, level, margin, the three best classes and the three nearest
 examples; labels, provenance and `rev` are never touched. The card `models/m<N>/card.json` of the project (family,
 head and its thresholds, examples per class, the fingerprint of the support, the numbers measured) is written once
-and never changed; learning again after new labels makes the next card and replaces the suggestions.
+and never changed; learning again after new labels makes the next card, which replaces the suggestions only while no
+version is current (a current version keeps writing them until another is made current).
 
 **Reviewing.** `POST .../suggestions/{image}/review` answers the suggestion of an image with one op: `accept`
 turns it into a `confirmed` label, `correct` with another class makes a `corrected` one, and `reject` moves the
