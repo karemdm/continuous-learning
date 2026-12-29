@@ -159,9 +159,13 @@ export function paintStrip(s) {
   }
   const current = s.byId.get(s.currentId);
   const state = currentState(s);
-  const known = state ? imageState(s, state) : null;
-  const word = known ? el("span", { class: "box-state" }, icon(known.icon), el("span", { text: s.say(known.key) })) : null;
-  if (state && count === 0) {
+  if (!state) {
+    holder.replaceChildren();  // the label is still being read: no count yet, rather than a wrong "No boxes"
+    return;
+  }
+  const known = imageState(s, state);
+  const word = el("span", { class: "box-state" }, icon(known.icon), el("span", { text: s.say(known.key) }));
+  if (count === 0) {
     // the state says it: Not labeled, or No object; an image with nothing to find is marked with Mark
     // complete (Ctrl+Enter), the one button for it
     holder.replaceChildren(...[word, state.complete ? null : firstBoxHint(s, current, true), state.complete ? null : newBoxClass(s, current)].filter(Boolean));

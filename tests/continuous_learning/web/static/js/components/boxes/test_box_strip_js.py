@@ -1,3 +1,4 @@
+# ruff: noqa: E501 (lines of JavaScript)
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node
 
@@ -281,3 +282,38 @@ def test_rejected_boxes_are_grouped_by_class_with_the_newest_model_and_forgotten
     )
     assert shown["rows"] == [["cat", 2, "2026-02-01", 2]]
     assert shown["empty"] == [[], []]
+
+
+@needs_node
+def test_the_strip_says_nothing_until_the_label_of_the_image_is_read():
+    shown = dom_run(
+        MODULE,
+        """
+        const quiet = () => new Proxy(function () {}, {
+          get: (target, key) => (key === Symbol.toPrimitive ? () => 0 : key === "then" ? undefined : quiet()),
+          apply: () => quiet(),
+        });
+        const soft = (part) => new Proxy(part, { get: (target, key) => (key in target ? target[key] : quiet()) });
+        const holder = document.createElement("div");
+        const nodes = new Map();
+        const q = (selector) => (selector === "#label-current" ? holder : nodes.get(selector) ?? nodes.set(selector, document.createElement("button")).get(selector));
+        let state = null;
+        const image = { id: "i1", name: "a.jpg", width: 5120, height: 3840 };
+        const s = soft({
+          q, say: (key, params) => (params ? `${key}:${params.count}` : key), shaped: false, hintKey: "hint", byId: new Map(), copies: new Map(),
+          queue: soft({ current: () => image, index: () => 0, state: () => ({ total: 1 }) }),
+          session: soft({ state: () => state, canRedo: () => false, isStaged: () => false }),
+          editor: soft({ selected: () => null, selectedIds: () => [] }),
+          shapes: { count: () => 0 },
+          review: soft({ selected: () => null, active: () => false, revealed: () => true, canRedoEdit: () => false }),
+          info: { update() {} },
+          filter: "labeled",
+        });
+        mod.paintStrip(s);
+        const reading = holder.textContent;
+        state = { boxes: [], complete: false, absent: [] };
+        mod.paintStrip(s);
+        return { reading, read: holder.querySelector(".box-state").textContent };
+        """,
+    )
+    assert shown == {"reading": "", "read": "ui.boxes.state.not_labeled"}
