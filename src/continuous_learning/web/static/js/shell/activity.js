@@ -211,10 +211,12 @@ function exportResult(job) {
 /**
  * Give the whole folder a finished job wrote to, to read and copy.
  * @param {Object} job - the job of the API.
- * @returns {string} the path, or "" for a job that is not done or wrote no folder.
+ * @returns {string} the path, or "" for a job that is not done or wrote no folder; a project archive keeps its
+ *   folder in its parameters.
  */
 function writtenFolder(job) {
-  return job.state === "done" && typeof job.result?.folder === "string" ? job.result.folder : "";
+  const folder = job.kind === "export_project" ? job.params?.folder : job.result?.folder;
+  return job.state === "done" && typeof folder === "string" ? folder : "";
 }
 
 /**
