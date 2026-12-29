@@ -195,9 +195,12 @@ def test_images_left_out_as_near_duplicates_are_not_counted_as_kept_since_the_ve
 def test_a_measure_says_how_many_more_images_each_class_needs_to_reach_the_floor():
     classes = "{floor: 10, classes: [{class: 'a', n: 8}, {class: 'b', n: 10}, {class: 'c', instances: 7}]}"
     sides = "{floor: 10, normal: 12, abnormal: 4}"
-    expression = (
-        f"[missingText({classes}, {{a: 'Defect'}}), missingText({sides}, {{}}), missingText({{floor: 10}}, {{}})]"
-    )
+    calls = [
+        f"missingText({classes}, {{a: 'Defect'}})",
+        f"missingText({sides}, {{}})",
+        "missingText({floor: 10}, {})",
+    ]
+    expression = f"[{', '.join(calls)}]"
     found = node_json(("shell", "measure.js"), "missingText", expression)
     assert found[0].count("ui.evaluate.next.missing_") == 2
     assert "ui.evaluate.next.missing_defect" in found[1]
