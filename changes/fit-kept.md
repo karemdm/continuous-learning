@@ -1,0 +1,1 @@
+- A learning that stops after it learned its examples (the bank of an anomaly family, the fit of a family by examples) goes on from the next phase instead of learning them again.

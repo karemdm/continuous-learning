@@ -95,6 +95,7 @@ from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.weights import ensure_weights, require_consent_all
 from continuous_learning.ml.core.finetune_data import items_of, open_entries
 from continuous_learning.ml.core.operation import operation_spec
+from continuous_learning.ml.core.resume import drop_run
 from continuous_learning.ml.core.review_counts import held_back
 from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.core.runner import Limits, run_worker
@@ -215,7 +216,8 @@ def run_learn(
 
     Returns:
         What ``learn_steps`` returns. The run log (kind ``memory``) is written at the start, at each step and
-        at the end, ``failed`` with the code of the error; the run folder is always removed.
+        at the end, ``failed`` with the code of the error; the run folder is removed unless the job stops to
+        go on later (``drop_run``).
 
     Raises:
         NotEnoughNormal: if no image is labelled Normal when the job starts.
@@ -233,7 +235,7 @@ def run_learn(
         log.write(state=FAILED, finished=utc_now(), error=error.code, error_params=error.public_params)
         raise
     finally:
-        shutil.rmtree(folder, ignore_errors=True)
+        drop_run(folder, context)  # kept when the job stops to go on later
     if result["cancelled"]:
         if not context.resumes_later():  # the run log stays running for the job that goes on
             log.write(state=CANCELLED, finished=utc_now())

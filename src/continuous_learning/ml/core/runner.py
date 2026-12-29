@@ -20,6 +20,8 @@ watch the time. stderr goes to a log file. Outcomes:
 - a malformed line -> the process tree is stopped and ``worker_protocol`` is raised
   (``worker_protocol_mismatch`` when ``hello`` names another protocol version).
 - the process ends without ``done`` or ``error`` -> ``worker_crashed`` with the last log lines, tokens masked.
+- an operation an earlier attempt of the job ended (``fit``) -> its kept answer, with no worker
+  (``ml/core/kept_phase.py``).
 - cancel (``context.cancelled()``) -> the file ``cancel`` is created in the run folder (the worker checks it
   between steps); a worker that has not ended ``Limits.cancel_grace`` seconds later is stopped with its whole
   process tree (``psutil``). The worker's stdin is not used.
@@ -56,6 +58,7 @@ from continuous_learning.core.errors_ml import (
 from continuous_learning.core.phases import LOAD, announce
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import WORKSPACE_FILE
+from continuous_learning.ml.core.kept_phase import LastProgress, keep, kept, kept_path, report_kept
 from continuous_learning.ml.core.protocol import (
     CANCEL_FILE,
     DONE,
@@ -511,6 +514,12 @@ def run_worker(
         WorkerProtocolMismatch: the worker speaks another protocol version.
         WorkerCrashed: the process ended without a final line, or could not be started.
     """
+    keeping = kept_path(run_dir, spec)
+    earlier = None if keeping is None else kept(keeping, spec)
+    if earlier is not None:  # an earlier attempt of the job ended this operation: its answer stands
+        report_kept(context, earlier["progress"])
+        return Outcome(earlier["result"], cancelled=False)
+    watch = LastProgress(on_message)
     limits = limits or default_limits(run_dir)
     cancel_file = run_dir / CANCEL_FILE
     cancel_file.unlink(missing_ok=True)  # left by an earlier attempt the app stopped: this one resumes
@@ -540,7 +549,7 @@ def run_worker(
             )
         except OSError as error:
             raise WorkerCrashed(None, mask_secrets(str(error))) from error
-        run = _Run(process, context, limits, on_message, cancel_file)
+        run = _Run(process, context, limits, watch, cancel_file)
         assert process.stdout is not None
         reader = threading.Thread(
             target=pump, args=(process.stdout, run.lines), name="worker-stdout", daemon=True
@@ -560,7 +569,10 @@ def run_worker(
             exit_code = run.wait_exit()
         _close(process)
         reader.join(limits.exit_grace)
-    return _outcome(run, exit_code, log_path)
+    outcome = _outcome(run, exit_code, log_path)
+    if keeping is not None and not outcome.cancelled and not context.cancelled():
+        keep(keeping, spec, outcome.result, watch.last)
+    return outcome
 
 
 def _close(process: "subprocess.Popen[bytes]") -> None:

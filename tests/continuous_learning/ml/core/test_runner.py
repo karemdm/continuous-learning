@@ -479,3 +479,25 @@ def test_a_crash_whose_log_says_the_memory_ran_out_is_out_of_memory(tmp_path):
     log.write_text("Traceback\nMemoryError\n")
     with pytest.raises(WorkerOutOfMemory):
         runner._outcome(make_run([]), 1, log)
+
+
+def test_a_fit_an_earlier_attempt_ended_is_not_run_again_while_its_inputs_are_the_same(tmp_path):
+    dataset = tmp_path / "train.jsonl"
+    dataset.write_text(json.dumps({"objects": [{"kind": "box", "class": "a", "bbox": [1, 2, 3, 4]}]}) + "\n")
+    image = tmp_path / "i1.jpg"
+    image.write_bytes(b"x")
+    inputs = {"dataset": str(dataset), "classes": ["a"], "predict": [{"id": "i1", "path": str(image)}]}
+    fit = {
+        **spec("fit", family="fake-detect", worker=str(runner.WORKERS_DIR / "fake_detect.py")),
+        "inputs": inputs,
+        "out_dir": "out",
+    }
+    first = run_worker(PYTHON, fit, tmp_path / "run", Context(), FAST)
+    assert first.hello and first.result["trained"] is True
+    context = Context()
+    again = run_worker(PYTHON, fit, tmp_path / "run", context, FAST)
+    assert again.hello == {} and again.result == first.result  # no worker started
+    assert context.phases == [("predict", "items")] and context.kept == [1] and context.updates == [(1, 1)]
+    dataset.write_text(json.dumps({"objects": [{"kind": "box", "class": "a", "bbox": [0, 0, 2, 2]}]}) + "\n")
+    changed = run_worker(PYTHON, fit, tmp_path / "run", Context(), FAST)
+    assert changed.hello  # other examples: learned again
