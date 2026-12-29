@@ -1,8 +1,10 @@
+import hashlib
 import json
 
 from continuous_learning.archive.media import (
     StoredFile,
     family_licences,
+    is_intact,
     read_records,
     store_files,
     version_weights,
@@ -44,6 +46,14 @@ def test_store_files_lists_originals_then_masks_once_and_counts_the_missing(tmp_
         StoredFile(f"images/masks/{mask}.png", store / "masks" / "bb" / f"{mask}.png"),
     ]
     assert missing == 4
+
+
+def test_a_store_file_is_intact_while_its_bytes_give_its_name(tmp_path):
+    name = hashlib.sha256(b"photo").hexdigest()[:16] + ".jpg"
+    item = StoredFile(f"images/{name}", write(tmp_path / name, b"photo"))
+    assert is_intact(item)
+    write(item.path, b"phot")
+    assert not is_intact(item)
 
 
 def test_weights_take_the_licences_of_the_card_or_of_the_family(tmp_path):

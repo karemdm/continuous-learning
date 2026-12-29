@@ -147,6 +147,16 @@ def test_images_come_with_the_archive_into_another_store(kit, tmp_path):
         assert store_files(workspace.root) == store_files(kit.scheduler.workspace.root)
 
 
+def test_an_image_damaged_on_the_disk_is_left_out_and_said_damaged_not_missing(kit, tmp_path):
+    damaged = sorted((kit.scheduler.workspace.root / "store").glob("*/*.*"))[0]
+    damaged.write_bytes(damaged.read_bytes()[:100])
+    write_archive(kit.projects, kit.pid, tmp_path / "a.zip", ArchiveOptions(images=True))
+    with Workspace.open(tmp_path / "other") as workspace:
+        report = import_archive(Projects(workspace), tmp_path / "a.zip", no_progress, never)
+        assert report.restored["images"] == len(kit.images.load(kit.pid)) - 1
+        assert report.skipped["image_damaged"] == 1 and "images_missing" not in report.skipped
+
+
 def test_a_refused_archive_changes_nothing(kit, tmp_path):
     write_archive(kit.projects, kit.pid, tmp_path / "a.zip", ArchiveOptions(images=True))
     with zipfile.ZipFile(tmp_path / "a.zip") as source, zipfile.ZipFile(tmp_path / "bad.zip", "w") as target:

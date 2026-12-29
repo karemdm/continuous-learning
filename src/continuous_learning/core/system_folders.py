@@ -1,4 +1,4 @@
-"""Telling that a folder chosen for an import or an export is a system folder or the root of a drive.
+r"""Telling that a folder chosen for an import or an export is a system folder or the root of a drive.
 
 Importing the Windows folder or exporting into ``/usr`` is almost always a slip: the import would walk
 hundreds of thousands of files that are not photos, and the export may be refused or may mix files with
@@ -6,18 +6,24 @@ the system's.
 It is not forbidden (someone may keep photos in a folder under ``/usr/share``): the API answers with a
 warning code (``folder_is_system`` or ``folder_is_drive_root``) unless the request says it was confirmed, and
 the interface asks the person to press the button again. Every typed path is a full path
-(``absolute_path``): a relative one would be read from, or written to, where the app runs.
+(``absolute_path``): a relative one would be read from, or written to, where the app runs. A path on a
+network share (``\\host\share``) is refused at once when the share does not answer within
+``SHARE_TIMEOUT`` seconds, instead of blocking the request while Windows gives up on it.
 """
 
 import os
-from pathlib import Path
+import threading
+from pathlib import Path, PurePath
 
 from continuous_learning.core.errors_data import (
     ExportFolderInsideWorkspace,
     FolderIsDriveRoot,
     FolderIsSystem,
     FolderNotAbsolute,
+    PathUnreachable,
 )
+
+SHARE_TIMEOUT = 2.0  # seconds a network share has to answer
 
 # Folders that belong to the operating system, with everything below them (Linux, macOS)
 POSIX_SYSTEM: tuple[str, ...] = (
@@ -110,6 +116,37 @@ def ensure_outside_workspace(folder: Path, workspace_root: Path, typed: str) -> 
         raise ExportFolderInsideWorkspace(typed)
 
 
+def _probe_share(share: str, answer: list[bool]) -> None:
+    r"""Look at a network share (run in a thread, as Windows may take many seconds to give up on one).
+
+    Args:
+        share: the share, ``\\host\share``.
+        answer: receives whether it exists.
+    """
+    answer.append(os.path.exists(share))
+
+
+def require_reachable(path: PurePath, typed: str) -> None:
+    """Refuse a path on a network share that does not answer in time; any other path passes untouched.
+
+    Args:
+        path: the path, absolute.
+        typed: the path as typed, for the error.
+
+    Raises:
+        PathUnreachable: if its share does not answer within ``SHARE_TIMEOUT`` seconds, or does not exist.
+    """
+    share = path.drive
+    if not share.startswith(("\\\\", "//")):
+        return
+    answer: list[bool] = []
+    probe = threading.Thread(target=_probe_share, args=(share, answer), daemon=True)
+    probe.start()
+    probe.join(SHARE_TIMEOUT)
+    if not answer or not answer[0]:
+        raise PathUnreachable(typed)
+
+
 def absolute_path(typed: str) -> Path:
     """Read a typed folder or file, which must be a full path (``~`` is expanded).
 
@@ -121,10 +158,12 @@ def absolute_path(typed: str) -> Path:
 
     Raises:
         FolderNotAbsolute: if it is relative (it would be read from where the app runs).
+        PathUnreachable: if it is on a network share that does not answer.
     """
     path = Path(typed).expanduser()
     if not path.is_absolute():
         raise FolderNotAbsolute(typed)
+    require_reachable(path, typed)
     return path
 
 
@@ -138,7 +177,9 @@ def ensure_confirmed(path: str, confirmed: bool) -> None:
     Raises:
         FolderIsDriveRoot: if it is the root of a drive and ``confirmed`` is False.
         FolderIsSystem: if it is a system folder (or in one) and ``confirmed`` is False.
+        PathUnreachable: if it is on a network share that does not answer.
     """
+    require_reachable(Path(path).expanduser(), path)
     if confirmed:
         return
     kind = folder_warning(path)

@@ -35,6 +35,13 @@ class FolderHasNoImage(AppError):
         super().__init__("folder_has_no_image")
 
 
+class PathUnreachable(AppError):
+    """A typed path is on a network share that does not answer (the wait would block the request)."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("path_unreachable", {"path": path})
+
+
 class FolderNotReadable(AppError):
     """The folder to import exists but this program may not read it."""
 

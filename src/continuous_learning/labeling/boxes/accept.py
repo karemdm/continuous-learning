@@ -51,6 +51,24 @@ def pending_pool(
     return labels.pending_box_suggestions(project_id, annotation_type, only)
 
 
+def has_likely(pool: PendingPool, leave_out: Collection[str] = frozenset()) -> bool:
+    """Tell whether a batch accept would find anything to accept.
+
+    Args:
+        pool: the suggestions of the images pending review (``pending_pool``).
+        leave_out: images not to accept.
+
+    Returns:
+        True when an image not left out has a Likely suggestion.
+    """
+    return any(
+        item.get("level") == LIKELY
+        for image_id, suggestions in pool
+        if image_id not in leave_out
+        for item in suggestions
+    )
+
+
 def job_kind(annotation_type: str) -> str:
     """Name the job that accepts the Likely suggestions of an annotation type.
 

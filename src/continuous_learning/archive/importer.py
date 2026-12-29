@@ -30,7 +30,7 @@ from pathlib import Path
 
 from continuous_learning.archive.contents import weight_files
 from continuous_learning.archive.manifest import CHUNK, PROJECT_PREFIX, Counter
-from continuous_learning.archive.media import IMAGES_PREFIX, MASKS_PREFIX, read_records
+from continuous_learning.archive.media import IMAGE_DAMAGED, IMAGES_PREFIX, MASKS_PREFIX, read_records
 from continuous_learning.archive.reader import ArchiveManifest, open_zip, safe_name, verify
 from continuous_learning.archive.remap import JobRemap, job_ids, run_file_job
 from continuous_learning.archive.writer import Progress
@@ -471,7 +471,7 @@ def report_of(job: ArchiveImport, project_id: str, name: str) -> ImportReport:
     present, missing = missing_images(project_dir, job.projects.workspace.root)
     restored = {**job.counter.counts, "images": present}
     skipped = {key: int(value) for key, value in (job.manifest.data.get("skipped") or {}).items()}
-    skipped["images_missing"] = missing
+    skipped["images_missing"] = max(missing - skipped.get(IMAGE_DAMAGED, 0), 0)  # a damaged one is said so
     skipped["weights_missing"] = missing_weights(project_dir)
     renamed = name != str(job.manifest.project.get("name") or "")
     kept = {key: value for key, value in skipped.items() if value}

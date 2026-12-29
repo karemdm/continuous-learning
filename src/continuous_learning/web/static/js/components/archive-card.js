@@ -37,6 +37,7 @@ const SKIP_TEXT = {
   unknown: "ui.archive.skip.unknown",
   damaged: "ui.archive.skip.damaged",
   image_missing: "ui.archive.skip.image_missing",
+  image_damaged: "ui.archive.skip.image_damaged",
   images_missing: "ui.archive.skip.images_missing",
   weights_missing: "ui.archive.skip.weights_missing",
 };

@@ -31,8 +31,10 @@ from continuous_learning.archive.manifest import (
     json_object,
 )
 from continuous_learning.archive.media import (
+    IMAGE_DAMAGED,
     IMAGE_MISSING,
     StoredFile,
+    is_intact,
     read_records,
     store_files,
     version_weights,
@@ -313,7 +315,10 @@ class ArchiveWriter:
             if cancelled():
                 return False
             try:
-                self.put_file(item.name, item.path)
+                if is_intact(item):
+                    self.put_file(item.name, item.path)
+                else:  # its bytes changed on the disk: an import would refuse the whole archive
+                    self.manifest.skip(IMAGE_DAMAGED)
             except FileNotFoundError:  # removed from the store meanwhile
                 self.manifest.skip(IMAGE_MISSING)
             progress(done, total, IMAGES)
