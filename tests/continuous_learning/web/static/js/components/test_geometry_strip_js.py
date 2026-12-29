@@ -28,7 +28,7 @@ const fixed = [];
 const s = {
   base: "/api/projects/p1/types/detection", signal: new AbortController().signal,
   q: (selector) => page.querySelector(selector),
-  canvas: { element: document.createElement("div"), layer: () => work },
+  canvas: { element: document.createElement("div"), layer: () => work, zoom: () => 1, frame: () => undefined },
   editor: { boxes: () => [{ id: "b1", class_id: "c1", bbox: [0, 0, 0.5, 0.5] }, { id: "b2", class_id: "c1", bbox: [0, 0, 0.5, 0.5] }] },
   byId: new Map([["c1", { name: "Cat" }]]),
   onGeometryFix: (id) => fixed.push(id),
@@ -203,3 +203,29 @@ def test_a_box_gets_a_frame_a_polygon_its_contour_and_a_mask_four_corners():
     assert shown["mask"] == "geo-box geo-corners"
     css = read_static("css", "checks.css")
     assert ".geo-box.geo-corners {" in css and ".geo-box-other .geo-line { stroke-dasharray:" in css
+
+
+@needs_node
+def test_the_next_issue_moves_a_zoomed_view_to_its_object():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const framed = [];
+        let zoom = 1;
+        Object.assign(s.canvas, { zoom: () => zoom, frame: (area) => framed.push(area) });
+        s.editor.boxes = () => [{ id: "b1", class_id: "c1", bbox: [0, 0, 0.1, 0.1] }, { id: "b2", class_id: "c1", bbox: [0.5, 0.5, 0.1, 0.1] }];
+        globalThis.fetch = async () => ({ ok: true, status: 200, headers: new Headers(), json: async () => ({ issues: [
+          { object_id: "b1", kind: "tiny", values: { share: 0.0003, limit: 0.0005 }, ignored: false },
+          { object_id: "b2", kind: "tiny", values: { share: 0.0003, limit: 0.0005 }, ignored: false },
+        ] }) });
+        mod.buildGeometryStrip(s);
+        await mod.readIssues(s, "i1");
+        const next = page.querySelector(".geo-next");
+        next.click();  // fitted: the view stays
+        zoom = 3;
+        next.click();
+        return framed;
+        """,
+    )
+    assert shown == [[0, 0, 0.1, 0.1]]

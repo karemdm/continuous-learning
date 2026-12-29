@@ -173,3 +173,25 @@ def test_the_original_replaces_the_thumbnail_only_once_it_is_decoded():
         """,
     )
     assert shown == ["t.jpg", "a.jpg"]
+
+
+@needs_node
+def test_framing_a_small_object_zooms_on_it_and_centres_it_and_a_large_one_stays_fitted():
+    shown = dom_run(
+        MODULE,
+        CANVAS
+        + """
+        panel(400, 300);
+        canvas.frame([0.5, 0.5, 0.1, 0.1]);
+        const empty = canvas.zoom();
+        canvas.show({ thumb: "t.jpg", src: "a.jpg", alt: "a", width: 400, height: 300 });
+        canvas.frame([0.75, 0.25, 0.015625, 0.015625]);
+        const stage = canvas.element.querySelector(".canvas-stage").style.transform;
+        const small = canvas.zoom();
+        canvas.frame([0, 0, 1, 1]);
+        return { empty, small, stage, large: canvas.zoom() };
+        """,
+    )
+    # the object (6 x 5 px at fit) takes 40% of the panel, up to the largest zoom, its centre in the middle
+    assert shown["empty"] == 1 and shown["small"] == 12 and shown["large"] == 1
+    assert shown["stage"] == "translate(-3437.5px, -778.125px) scale(12)"
