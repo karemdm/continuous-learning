@@ -208,3 +208,17 @@ def test_a_format_the_command_does_not_know_is_a_usage_error(capsys, tmp_path):
             main(["import", kind, "--project", "p1", "--format", "zzz", str(tmp_path)])
         assert exit_info.value.code == 2
     assert "invalid choice: 'zzz'" in capsys.readouterr().err
+
+
+def test_on_conflict_replace_goes_to_the_apply_only_and_images_have_no_such_option(tmp_path):
+    args = build_parser().parse_args(
+        ["import", "shapes", "--project", "p1", "--on-conflict", "replace", "--no-wait", str(tmp_path)]
+    )
+    transport = PreviewTransport()
+    start_import(transport, args)
+    (_, _, asked), (_, _, body) = transport.calls
+    assert "conflicts" not in asked and body["conflicts"] == "replace"
+    parser = build_parser()
+    assert "conflicts" not in body_of(parser.parse_args(["import", "boxes", "--project", "p1", "f"]))
+    with pytest.raises(SystemExit):
+        parser.parse_args(["import", "images", "--project", "p1", "--on-conflict", "keep", "f"])

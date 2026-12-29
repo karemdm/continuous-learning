@@ -1,0 +1,1 @@
+- `continuous-learning import labeled|csv|boxes|shapes` takes `--on-conflict keep|replace`, as the import screen offers: with replace, an image that already has a different label takes the imported one, and the result line counts the images that did.

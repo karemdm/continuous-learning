@@ -216,6 +216,7 @@ NOUNS = {
     "shapes_refused": ("shape refused", "shapes refused"),
     "classes": ("class made", "classes made"),
     "kept": ("kept its label", "kept their label"),
+    "replaced": ("took the imported label", "took the imported label"),
     "in_import": ("listed twice", "listed twice"),
     "skipped": ("skipped", "skipped"),
     "missing": ("not found", "not found"),
@@ -243,8 +244,8 @@ def import_counts(result: dict[str, Any]) -> list[str]:
     Returns:
         The images added (always), the duplicates, refused, ignored and masks, then the labels, boxes and
         shapes set, the boxes or shapes refused (``refused_lines`` gives the reasons), the classes made, the
-        images that kept a different label, the files listed twice, skipped or not found, each only when
-        there are some.
+        images that took the imported label instead of theirs, the images that kept a different label, the
+        files listed twice, skipped or not found, each only when there are some.
     """
     counts = result.get("counts") or {}
     labels = result.get("labels") or {}
@@ -260,6 +261,7 @@ def import_counts(result: dict[str, Any]) -> list[str]:
             (labels.get("objects", 0), "shapes"),
             (refused, "shapes_refused" if labels.get("shapes") else "boxes_refused"),
             (len(labels.get("classes_created") or []), "classes"),
+            (labels.get("replaced", 0), "replaced"),
             (labels.get("kept", 0), "kept"),
             (labels.get("in_import", 0), "in_import"),
             (labels.get("skipped", 0), "skipped"),
