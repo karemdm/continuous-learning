@@ -203,6 +203,32 @@ def test_a_refused_folder_shows_home_with_the_reason_and_a_pasted_file_path_sele
 
 
 @needs_node
+def test_a_new_address_closes_the_window_and_a_mistyped_path_stays_in_the_field_with_its_reason():
+    shown = dom_run(
+        MODULE,
+        SERVER
+        + """
+        make();
+        await open();
+        document.querySelector("#p-edit").click();
+        const field = document.querySelector("#p-typed");
+        field.value = "/gone";
+        key(field, "Enter");
+        await settle();
+        const refused = [field.hidden, field.value, field.getAttribute("aria-invalid"), document.querySelector("#p-note").textContent];
+        field.value = "/data";
+        key(field, "Enter");
+        await settle();
+        const fixed = [field.hidden, field.getAttribute("aria-invalid"), crumbs()];
+        window.dispatchEvent(new Event("hashchange"));
+        return { refused, fixed, open: dialog() !== null };
+        """,
+    )
+    assert shown["refused"][:3] == [False, "/gone", "true"] and "folder_not_found" in shown["refused"][3]
+    assert shown["fixed"] == [True, None, ["/", "data"]] and shown["open"] is False
+
+
+@needs_node
 def test_with_an_empty_field_the_picker_starts_at_the_recent_folder_of_its_kind():
     shown = dom_run(
         MODULE,

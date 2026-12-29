@@ -1,0 +1,1 @@
+- The Browse window now closes when the address changes (browser Back or Forward), and a path typed in it that is refused stays in the field, with the reason, so it can be corrected.
