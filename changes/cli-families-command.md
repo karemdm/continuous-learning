@@ -1,0 +1,1 @@
+- New command `continuous-learning families` lists the ids that `learn --family` takes, and `learn --help` points to it instead of to an HTTP route.

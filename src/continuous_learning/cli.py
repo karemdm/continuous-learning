@@ -18,6 +18,7 @@ from continuous_learning import __version__
 from continuous_learning.cli_api import (
     archive_cmd,
     export_cmd,
+    families_cmd,
     import_cmd,
     jobs_cmd,
     learn_cmd,
@@ -140,6 +141,7 @@ def build_parser() -> argparse.ArgumentParser:
     projects_cmd.add_parser(commands)
     import_cmd.add_parser(commands)
     learn_cmd.add_parser(commands)
+    families_cmd.add_parser(commands)
     versions_cmd.add_parser(commands)
     runs_cmd.add_parser(commands)
     export_cmd.add_parser(commands)
@@ -439,6 +441,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return trash_cmd.run(args)
     if args.command == "archive":
         return archive_cmd.run(args)
+    if args.command == "families":
+        return families_cmd.run(args)
     if args.command in ("learn", "measure"):
         return learn_cmd.run(args)
     parser.print_help()
