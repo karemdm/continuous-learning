@@ -73,6 +73,6 @@ def test_the_line_names_the_classes_under_the_goal_and_links_to_where_the_goal_i
     )
     # the classes in the order of the project, three named, the rest counted (a class gone shows its id)
     assert shown == [
-        "5 classes have fewer than 5 examples to learn from: B, C, D, and 2 more. Goal per class",
+        "5 classes have fewer than 5 images to learn from: B, C, D, and 2 more. Goal per class",
         "#/p/p1/overview",
     ]
