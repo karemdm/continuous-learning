@@ -137,7 +137,8 @@ class MapOut(BaseModel):
 
     Before the map can be drawn only the first keys come, with the ``reason``; once ``ready``, the layout,
     the clustering and one column per point attribute (``ids``, ``x``, ``y``, ``cluster``, ``role``,
-    ``label``, ``task``, ``group``) and the ``clusters`` (``id``, ``size``, dominant ``class``, ``share``).
+    ``label``, ``task``, ``group``) and the ``clusters`` (``id``, ``size``, dominant ``class``, ``share``);
+    ``count`` is the embedded images of the scope on the map and ``total`` all its images.
     """
 
     ready: bool
@@ -145,6 +146,7 @@ class MapOut(BaseModel):
     method: str | None
     fresh: bool
     count: int
+    total: int = 0
     umap: dict[str, bool]
     layout: str | None = None
     clustering: dict[str, Any] | None = None
