@@ -36,7 +36,7 @@ import { icon } from "../shell/icons.js";
 import { t } from "../shell/i18n.js";
 import { learnsKind, visibleFamilies } from "../shell/families.js";
 import { startLoading } from "../shell/loading.js";
-import { allLeftOut, curvePoints, isUnscored, keptSince, measureN, measureStatus, shortByNearCopies } from "../shell/measure.js";
+import { allLeftOut, curvePoints, isUnscored, keptSince, measureN, measureStatus, missingText, shortByNearCopies } from "../shell/measure.js";
 import { modelsHref, projectHref } from "../shell/routes.js";
 import { ANOMALY, BOX_TYPES, SHAPE_TYPES, isObjectType, labeledImportKey, typePath, withTypes } from "../shell/types.js";
 
@@ -115,16 +115,20 @@ function lackingClasses(measure) {
  * @param {Object|undefined} measure - the measure of the version shown.
  * @param {string[]} short - the classes below the floor once the near-duplicates of an example are left out.
  * @param {string} type - the annotation type (only the types of objects count reference boxes).
+ * @param {string} missing - what is missing to measure (`missingText`), or "" when unknown.
  * @returns {string} the i18n key.
  */
-function reserveKey(measure, short, type) {
+function reserveKey(measure, short, type, missing) {
   if (allLeftOut(measure)) {
     return "ui.evaluate.next.reserve_other";
   }
   if (isObjectType(type) && short.length === 0 && lackingClasses(measure).length > 0) {
     return "ui.evaluate.next.reserve_boxes";
   }
-  return short.length > 0 ? "ui.evaluate.next.reserve_near" : "ui.evaluate.next.reserve";
+  if (short.length > 0) {
+    return "ui.evaluate.next.reserve_near";
+  }
+  return missing ? "ui.evaluate.next.reserve_missing" : "ui.evaluate.next.reserve";
 }
 
 /**
@@ -137,7 +141,7 @@ function reserveKey(measure, short, type) {
 function nearParams(project, measure, short) {
   const names = new Map((project.classes ?? []).map((item) => [item.id, item.name]));
   const lacking = short.length > 0 ? short : lackingClasses(measure);
-  return { classes: formatList(lacking.map((id) => names.get(id) ?? id)), count: lacking.length, left: formatNumber(measure?.similar_to_example ?? 0), floor: formatNumber(measure?.floor ?? 0) };
+  return { classes: formatList(lacking.map((id) => names.get(id) ?? id)), count: lacking.length, left: formatNumber(measure?.similar_to_example ?? 0), missing: missingText(measure, Object.fromEntries(names)), floor: formatNumber(measure?.floor ?? 0) };
 }
 
 /**
@@ -163,11 +167,12 @@ function drawNext(project, card, suggesting, cards, kept, unlabeled) {
   // kept to measure): images kept since need a new version (the ones it left out as near-duplicates were there)
   const newer = !isObjectType(project.type) && !allLeftOut(card.measure) && keptSince(card.measure, reference);
   const short = shortByNearCopies(card.measure, kept?.per_class ?? {});
+  const params = nearParams(project, card.measure, short);
   const step = evaluateNext({ status, shown: card.number, current: suggesting, measured, missed, newer });
   // the sentence, the address and the button of each step
   const target = {
     learn_again: ["ui.evaluate.next.learn_again", modelsHref(project.id, "train"), "ui.evaluate.next.open_train"],
-    reserve: [reserveKey(card.measure, short, project.type), reserveHref(), "ui.evaluate.next.open_data"],
+    reserve: [reserveKey(card.measure, short, project.type, params.missing), reserveHref(), "ui.evaluate.next.open_data"],
     missed: ["ui.evaluate.next.missed", projectHref(project.id, "label"), "ui.next.open_label"],
     current: ["ui.evaluate.next.current", modelsHref(project.id, "versions"), "ui.evaluate.next.open_versions"],
     label: unlabeled === 0 && reference > 0
@@ -180,7 +185,7 @@ function drawNext(project, card, suggesting, cards, kept, unlabeled) {
   return el(
     "section",
     { class: "next-step evaluate-next", "aria-labelledby": "evaluate-next-title" },
-    el("div", { class: "next-step-text" }, el("h2", { class: "section-title", id: "evaluate-next-title", text: t("ui.evaluate.summary.title") }), ...said, el("p", { text: t(target[0], { model: card.number, n: measureN(card.measure), kept: reference ?? 0, ...nearParams(project, card.measure, short), ...foundOf(card) }) })),
+    el("div", { class: "next-step-text" }, el("h2", { class: "section-title", id: "evaluate-next-title", text: t("ui.evaluate.summary.title") }), ...said, el("p", { text: t(target[0], { model: card.number, n: measureN(card.measure), kept: reference ?? 0, ...params, ...foundOf(card) }) })),
     el("div", { class: "next-step-actions" }, el("a", { class: "btn btn-secondary", href: target[1], text: t(target[2]) })),
   );
 }
