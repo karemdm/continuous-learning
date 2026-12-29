@@ -13,8 +13,10 @@ columns are proposed (``CsvScan.guessed`` is then False, so the interface can sa
 look) and the person picks the right ones.
 
 A path is relative to the folder of the CSV unless it is absolute (a Windows backslash in a relative path is
-read as ``/`` elsewhere). Rows whose file does not exist are not imported and are reported by name; rows with
-an empty file are skipped; a row with an empty class has no class (it is counted apart and not imported).
+read as ``/`` elsewhere): a CSV may list images anywhere, as the person chose the CSV. A row whose file is not
+an image by its extension is left out and counted apart (``Scan.ignored``), as the import would refuse it;
+rows whose file does not exist are not imported and are reported by name; rows with an empty file are
+skipped; a row with an empty class has no class (it is counted apart and not imported).
 Segmentation masks are not looked for in a CSV: every listed file is an image. The ``labels.csv`` of an export
 of this app gives an image kept to measure no class and its class in ``reference_class_name``
 (``reference_class`` in an older export): such a row takes that class and is listed in ``Scan.measure``, so it
@@ -50,7 +52,7 @@ from continuous_learning.data.export.plan import REFERENCE_NAME_COLUMNS, TAGS_CO
 from continuous_learning.data.importing.classification.labeled_names import NONE_NAME, normalize_name
 from continuous_learning.data.importing.classification.labeled_plan import Scan
 from continuous_learning.labeling.classes.label_index import LIST_SEPARATOR
-from continuous_learning.projects.image_records import Candidate
+from continuous_learning.projects.image_records import EXTENSIONS, IGNORED_KEPT, Candidate
 
 ENCODING = "utf-8-sig"  # reads UTF-8 with or without the byte order mark
 FALLBACK_ENCODING = "cp1252"  # what Excel writes on a Portuguese Windows
@@ -253,6 +255,28 @@ def resolve_path(cell: str, folder: Path) -> Path:
     return folder / (cell.replace("\\", "/") if os.sep == "/" else cell)
 
 
+def file_exists(folder: str, name: str, listings: dict[str, frozenset[str]]) -> bool:
+    """Tell whether a file exists, reading each folder once (a large CSV lists many files of few folders).
+
+    Args:
+        folder: the folder of the file.
+        name: the name of the file.
+        listings: the names of the files of each folder read so far, by folder; filled as folders are read.
+
+    Returns:
+        True when the folder lists the file, or when the file is there under another case of its name.
+    """
+    names = listings.get(folder)
+    if names is None:
+        try:
+            with os.scandir(folder) as entries:
+                names = frozenset(os.path.normcase(entry.name) for entry in entries if entry.is_file())
+        except OSError:
+            names = frozenset()
+        listings[folder] = names
+    return os.path.normcase(name) in names or (bool(names) and os.path.isfile(os.path.join(folder, name)))
+
+
 def read_header(path: Path, delimiter: str | None = None) -> Header:
     """Read the first line of a CSV.
 
@@ -352,6 +376,8 @@ def scan_csv(
     tags: dict[int, tuple[str, ...]] = {}
     sets: dict[int, tuple[str, ...]] = {}
     missing: list[str] = []
+    ignored: list[str] = []
+    listings: dict[str, frozenset[str]] = {}
     rows = 0
     try:
         with read_text(path) as handle:
@@ -365,10 +391,14 @@ def scan_csv(
                 if not cell:
                     continue
                 target = resolve_path(cell, path.parent)
-                if not target.is_file():
+                if target.suffix.lower() not in EXTENSIONS:
+                    ignored.append(cell)
+                    continue
+                folder, base = os.path.split(target)
+                if not file_exists(folder, base, listings):
                     missing.append(cell)
                     continue
-                candidates.append(Candidate(target, target.name, str(target.parent)))
+                candidates.append(Candidate(target, base, folder))
                 name = _cell(row, class_at)
                 if not name and (name := _cell(row, reference_at)):
                     measure.add(len(keys))
@@ -381,7 +411,9 @@ def scan_csv(
                 keys.append(name or None)
     except csv.Error as error:
         raise TableNotReadable(str(path)) from error
-    scan = Scan(candidates, keys, 0, missing, frozenset(measure), tags, sets)
+    scan = Scan(
+        candidates, keys, len(ignored), missing, frozenset(measure), tags, sets, tuple(ignored[:IGNORED_KEPT])
+    )
     return CsvScan(scan, header, file_name, class_name, rows, found)
 
 
