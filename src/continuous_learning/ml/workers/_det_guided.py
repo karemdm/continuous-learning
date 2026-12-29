@@ -3,7 +3,8 @@
 The automatic masks of an image are found once and never change, so an object SAM did not cut there could
 never be suggested. The guided regions are the masks of SAM prompted at the patches that look most like the
 exemplars (``_matching.guided_points``); of the three masks of a prompt, the most alike is kept. They depend
-on the exemplars of the run, so they are never cached.
+on the exemplars of the run, so they are never cached. When the masks are not kept, they stay at the working
+size of the automatic masks (``_sam_masks.working_size``) and only their boxes are scaled to the image.
 """
 
 from typing import Any
@@ -40,6 +41,33 @@ def empty_regions(dim: int) -> dict[str, np.ndarray]:
     return {"boxes": np.zeros((0, 4), dtype=np.float32), "vectors": np.zeros((0, dim), dtype=np.float32)}
 
 
+def point_masks(
+    sam: Any,
+    found: dict[str, np.ndarray],
+    size: tuple[int, int],
+    pixel: np.ndarray,
+    mask_size: tuple[int, int],
+) -> list[np.ndarray]:
+    """Decode the three masks of one point prompt, at the size of the image or at a smaller working size.
+
+    Args:
+        sam: the SAM network (``decode`` and ``decode_points``).
+        found: the SAM features of the image.
+        size: ``(height, width)`` of the image.
+        pixel: the point ``(1, 2)`` as ``(x, y)`` in pixels.
+        mask_size: ``(height, width)`` of the masks.
+
+    Returns:
+        The masks that are not empty.
+    """
+    if mask_size == size:
+        masks, _ = sam.decode(found, size, pixel, np.ones(1, np.int32), None, True)
+    else:
+        logits, _ = sam.decode_points(found, size, pixel)
+        masks = [_sam_masks.upscale(item, *mask_size) for item in logits[0]]
+    return [mask for mask in masks if mask.any()]
+
+
 def prompted_regions(
     sam: Any,
     found: dict[str, np.ndarray],
@@ -64,6 +92,7 @@ def prompted_regions(
         ``{boxes (G, 4) relative, vectors (G, D)}`` and ``masks`` when kept.
     """
     height, width = size
+    mask_size = size if keep_masks else _sam_masks.working_size(height, width, _sam_masks.WORK_SIDE)
     shape = (int(grid.shape[0]), int(grid.shape[1]))
     boxes: list[list[float]] = []
     vectors: list[np.ndarray] = []
@@ -72,13 +101,12 @@ def prompted_regions(
         pixel = np.asarray(
             [[(col + 0.5) / shape[1] * width, (row + 0.5) / shape[0] * height]], dtype=np.float32
         )
-        masks, _ = sam.decode(found, (height, width), pixel, np.ones(1, np.int32), None, True)
-        kept = [mask for mask in masks if mask.any()]
+        kept = point_masks(sam, found, size, pixel, mask_size)
         if not kept:
             continue
         pooled = np.stack([_matching.pool(grid, _matching.mask_weights(mask, shape)) for mask in kept])
         best = int(np.argmax((pooled @ exemplars.T).max(axis=1)))  # of the part and the whole, the most alike
-        box = np.asarray(_sam_masks.mask_box(kept[best]), dtype=np.float32)
+        box = np.asarray(_sam_masks.scaled_box(_sam_masks.mask_box(kept[best]), mask_size, size), np.float32)
         boxes.append(relative_box(box, height, width))
         vectors.append(pooled[best])
         chosen.append(kept[best])
