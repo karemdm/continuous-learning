@@ -1,0 +1,1 @@
+- Switching segments in Data no longer shows "N of 0 labeled", thumbnails show no alt text while they load, and the import report does not move the tabs while the pointer is in use.

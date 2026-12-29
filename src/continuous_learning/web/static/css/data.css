@@ -384,7 +384,7 @@
 .thumb:has(.thumb-check):is(.has-suggestion, .is-reference, .is-labeled, .has-marks) .thumb-name { padding-inline-start: calc(6px + var(--thumb-check-size) + var(--space-1_5)); }
 .thumb-broken { display: none; position: absolute; inset: 0; place-items: center; color: var(--muted); }
 .thumb.is-broken .thumb-broken { display: grid; }
-.thumb.is-broken .thumb-img { visibility: hidden; }
+.thumb:is(.is-broken, .is-loading) .thumb-img { visibility: hidden; }  /* no alt text over the placeholder */
 .thumb.is-loading { background: var(--surface-3); }  /* a neutral placeholder while the picture comes */
 @media (prefers-reduced-motion: no-preference) {
   .thumb.is-loading { animation: thumb-pulse 1.4s ease-in-out infinite; }

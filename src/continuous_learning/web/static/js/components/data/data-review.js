@@ -71,8 +71,8 @@ export function showFilter(s) {
   keepSegmentInRoute(s.filter);
   keepClassesInRoute(s.filter, s.classes);
   s.filters.set(s.filter);
+  s.grid.reload(s.filter);  // first: the page must not count a list of the old filter as the whole project
   paint(s);
-  s.grid.reload(s.filter);
   readReview(s);
   readCounts(s);  // Flagged, Checked and Not checked count the classes chosen
 }
@@ -113,8 +113,8 @@ export function onFilterChange(s, next) {
   if (!FILTER_SEGMENTS.has(s.filter.kind) && s.filter.kind !== "status") {
     s.reviewFilter.set({ segment: null, level: null });
   }
+  s.grid.reload(s.filter);  // first: the page must not count a list of the old filter as the whole project
   paint(s);
-  s.grid.reload(s.filter);
   readReview(s);  // the counts of the segments are of the classes chosen
   readCounts(s);  // and so are the ones of the marks
 }

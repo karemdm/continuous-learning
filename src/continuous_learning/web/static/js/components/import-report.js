@@ -26,6 +26,22 @@ const DOCK_AFTER_MS = 10000;
 /** Time that toast stays before it goes away, as any other toast does (ms). */
 const TOAST_STAY_MS = 8000;
 
+/** How long the pointer must rest before the report leaves the page: the tabs under it move up (ms). */
+const POINTER_REST_MS = 2000;
+
+let lastPointerMove = 0;
+let watching = false;
+
+/** Note when the pointer moves (started with the first report, never when the module loads). */
+function watchPointer() {
+  if (!watching) {
+    watching = true;
+    document.addEventListener("pointermove", () => {
+      lastPointerMove = Date.now();
+    }, { passive: true });
+  }
+}
+
 /** The width from which the docked report is drawn as a toast (the same as the stylesheet). */
 const TOAST_WIDTH = "(min-width: 768px)";
 
@@ -49,7 +65,7 @@ function closeWhenIdle(section, onDismiss) {
 
 /**
  * Move a clean report out of the page into a toast, once nobody is using it: while the pointer or the focus is on
- * it, or its details are open, it waits another while. A report taken off the page stops waiting. Where the
+ * it, or its details are open, or the pointer moved a moment ago, it waits another while. A report taken off the page stops waiting. Where the
  * report is a toast (not on a phone) it then goes away after a while.
  * @param {HTMLElement} section - the report.
  * @param {HTMLElement} more - its details.
@@ -61,6 +77,10 @@ function dockWhenIdle(section, more, onDismiss) {
   }
   if (!more.hidden || section.matches(":hover, :focus-within")) {
     setTimeout(() => dockWhenIdle(section, more, onDismiss), DOCK_AFTER_MS);
+    return;
+  }
+  if (Date.now() - lastPointerMove < POINTER_REST_MS) {
+    setTimeout(() => dockWhenIdle(section, more, onDismiss), POINTER_REST_MS);  // the page moves under a pointer in use
     return;
   }
   section.classList.add("report-docked");
@@ -356,6 +376,7 @@ export function createImportReport(report, { skipped = 0, onShowNew, onDismiss, 
     more,
   );
   if (tone === "ok" || tone === "info") {
+    watchPointer();
     setTimeout(() => dockWhenIdle(section, more, onDismiss), DOCK_AFTER_MS);
   }
   return section;
