@@ -261,6 +261,29 @@ class AnomalyChecks:
         steps = [line for line in lines if line["type"] == "progress" and line["phase"] == "score"]
         assert steps[0].get("kept", 0) == 0
 
+    def fit_resumes(self, kept_bank: bool = True, **fit_options) -> None:
+        """A fit that runs again after a stop scores only the Normal images an earlier attempt left.
+
+        With ``kept_bank`` the bank of the earlier attempt is not written again either.
+        """
+        asked = self.spec("fit", {"images": images(self.folder, 3)}, **fit_options)
+        assert self.run(self.python, self.folder, asked)[0] == 0
+        out = self.folder / "out"
+        first = np.load(out / "normal_scores.npy")
+        written = (out / "bank.npz").stat().st_mtime_ns
+        (out / "normal_scored" / "i1.npz").unlink()  # the image a stop left unscored
+        code, lines = self.run(self.python, self.folder, asked)
+        assert code == 0, lines
+        steps = [line for line in lines if line["type"] == "progress" and line["phase"] == "normal_scores"]
+        assert (steps[0]["done"], steps[0]["kept"]) == (2, 2)
+        assert (steps[-1]["done"], steps[-1]["total"]) == (3, 3)
+        assert np.allclose(np.load(out / "normal_scores.npy"), first, atol=1e-5)
+        assert ((out / "bank.npz").stat().st_mtime_ns == written) is kept_bank
+        asked["seed"] = 1  # other settings: nothing kept
+        code, lines = self.run(self.python, self.folder, asked)
+        steps = [line for line in lines if line["type"] == "progress" and line["phase"] == "normal_scores"]
+        assert steps[0].get("kept", 0) == 0
+
 
 @pytest.fixture
 def anomaly_checks(python, tmp_path):

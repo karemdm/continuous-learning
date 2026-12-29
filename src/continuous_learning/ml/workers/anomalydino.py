@@ -18,7 +18,8 @@ optional), ``inputs.bank`` (``predict``: the ``bank.npz`` of a ``fit``), ``devic
   against the bank without itself and without its near-duplicate group (leave one out):
   ``out/normal_scores.npy`` and ``out/normal_ids.json``, which is what the server chooses the threshold from.
   ``out/normal_vectors.npy`` (float16) is the global embedding of each Normal image (its L2-normalised class
-  token), in the order of the ``ids`` of the bank.
+  token), in the order of the ``ids`` of the bank. Each leave-one-out score is kept as soon as it is made
+  (``_kept_fit.py``): a job that resumes scores only the groups left.
 - ``predict``: every image gets its patch score map ``out/anomaly/<image id>.npy`` (float16, the patch grid)
   and its image score in ``out/image_scores.npy`` (float32, in the order of ``out/ids.json``), and its global
   embedding in ``out/vectors.npy`` (float16, same order), which the server orders the images with. The images
@@ -38,11 +39,12 @@ from typing import Any
 import _anomaly
 import _common
 import _embedding
+import _kept_fit
 import _kept_scores
 import numpy as np
 import timm
 import torch
-from _common import BANK_FILE, FIT_PHASE, LOO_PHASE, NORMAL_VECTORS_FILE
+from _common import BANK_FILE, FIT_PHASE, NORMAL_VECTORS_FILE
 
 DEFAULT_RESOLUTION = 448
 BANK_CHUNK = 32768  # bank rows compared at once (patches x chunk x 4 bytes of similarities)
@@ -79,6 +81,7 @@ class Family:
         self.images: list[dict[str, Any]] = list(inputs.get("images") or [])
         self.bank_path = inputs.get("bank")
         self.stamp = _kept_scores.predict_stamp(spec)
+        self.fit_stamp = _common.inputs_stamp(spec)  # what the bank and the scores of a ``fit`` depend on
         self.model: Any = None
 
     def load(self) -> float:
@@ -343,7 +346,13 @@ class Family:
             masked=np.asarray(masked),
         )
         np.save(self.out_dir / NORMAL_VECTORS_FILE, self.stack_vectors(vectors))
-        normal_scores = self.leave_one_out(session, tokens, groups, owners, stacked, shape, masked)
+        bank = torch.from_numpy(stacked).to(self.device)
+        score_group = partial(
+            self.group_scores, tokens, groups, np.asarray(groups)[owners], shape, masked, bank
+        )
+        normal_scores = _kept_fit.leave_one_group_out(
+            session, self.out_dir, self.fit_stamp, ids, groups, score_group
+        )
         np.save(self.out_dir / "normal_scores.npy", normal_scores)
         loo_ids = ids if len(normal_scores) else []
         (self.out_dir / "normal_ids.json").write_text(json.dumps(loo_ids), encoding="utf-8")
@@ -357,42 +366,32 @@ class Family:
             "device": self.device,
         }
 
-    def leave_one_out(
+    def group_scores(
         self,
-        session: Any,
         tokens: list[np.ndarray],
         groups: list[str],
-        owners: np.ndarray,
-        stacked: np.ndarray,
+        group_of_row: np.ndarray,
         shape: tuple[int, int],
         masked: bool,
-    ) -> np.ndarray:
-        """Score every Normal image against the bank of the other groups.
+        bank: Any,
+        members: list[int],
+    ) -> list[float]:
+        """Score the Normal images of one group against the rows of the bank of the other groups.
 
         Args:
-            session: the protocol session.
             tokens: the tokens of each Normal image.
             groups: the near-duplicate group of each.
-            owners: the image of each bank row.
-            stacked: the bank, float32 ``(rows, dim)``.
+            group_of_row: the group of each bank row.
             shape: the patch grid.
             masked: whether the foreground mask is used.
+            bank: the bank on the device, float32 ``(rows, dim)``.
+            members: the indices of the images of the group.
 
         Returns:
-            float32 ``(n,)``, empty when every Normal image is in one group (nothing to compare with).
+            The image score of each member, in order.
         """
-        group_of_row = np.asarray(groups)[owners]
-        if len(set(groups)) < 2:
-            return np.zeros(0, dtype=np.float32)
-        bank = torch.from_numpy(stacked).to(self.device)
-        scores = np.zeros(len(tokens), dtype=np.float32)
-        for index, item in enumerate(tokens):
-            if session.cancelled():
-                break
-            keep = torch.from_numpy(group_of_row != groups[index]).to(self.device)
-            scores[index] = self.score(item, shape, masked, bank, keep)[1]
-            session.progress(LOO_PHASE, index + 1, len(tokens))
-        return scores
+        keep = torch.from_numpy(group_of_row != groups[members[0]]).to(self.device)
+        return [self.score(tokens[index], shape, masked, bank, keep)[1] for index in members]
 
     def predict(self, session: Any) -> dict[str, Any]:
         """Score the images of the spec against the bank of a ``fit`` (``score_all``).

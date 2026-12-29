@@ -16,7 +16,8 @@ with random weights.
   Each Normal image is also scored against the rows of the bank that come from other near-duplicate groups
   (leave one out): ``out/normal_scores.npy`` and ``out/normal_ids.json``, which is what the server chooses the
   threshold from; ``out/normal_vectors.npy`` is the global embedding of each Normal image (its L2-normalised
-  mean feature).
+  mean feature). The bank and each leave-one-out score are kept as soon as they are made (``_kept_fit.py``): a
+  job that resumes builds neither again.
 - ``predict``: every image gets its patch score map ``out/anomaly/<image id>.npy`` (float16, the patch grid),
   its image score (the largest patch score) in ``out/image_scores.npy``, and its global embedding in
   ``out/vectors.npy``; the ids are in ``out/ids.json``. Each answer is kept as soon as it is made, as in
@@ -29,9 +30,10 @@ from functools import partial
 from typing import Any
 
 import _coreset
+import _kept_fit
 import numpy as np
 import torch
-from _common import BANK_FILE, FIT_PHASE, LOO_PHASE, NORMAL_VECTORS_FILE
+from _common import FIT_PHASE, NORMAL_VECTORS_FILE
 from _resnet_patches import ResNetFamily
 
 DEFAULT_RESOLUTION = 256
@@ -138,31 +140,26 @@ class Family(ResNetFamily):  # type: ignore[misc]
         read, tokens, vectors = self.read(session, FIT_PHASE)
         if not read:
             raise ValueError("no Normal image could be read")
-        owners = np.repeat(np.arange(len(read), dtype=np.int32), [len(item) for item in tokens])
-        stacked = np.concatenate(tokens)
-        chosen = _coreset.greedy_coreset(stacked, _coreset.target_count(len(stacked), self.ratio), self.seed)
-        rows = stacked[chosen]
-        bank_owners = owners[chosen]
+        patches = sum(len(item) for item in tokens)
         self.out_dir.mkdir(parents=True, exist_ok=True)
         ids = [str(item["id"]) for item in read]
         groups = [str(item.get("group") or item["id"]) for item in read]
-        np.savez(
-            self.out_dir / BANK_FILE,
-            tokens=rows,
-            owners=bank_owners,
-            ids=np.asarray(ids),
-            grid=np.asarray(shape, dtype=np.int32),
-            masked=np.asarray(False),
-        )
+        kept = _kept_fit.kept_bank(self.out_dir, self.fit_stamp, ids)
+        if kept is None:
+            kept = self.coreset_bank(tokens, ids, shape)
+        rows, bank_owners = kept["tokens"], kept["owners"]
         np.save(self.out_dir / NORMAL_VECTORS_FILE, self.stack_vectors(vectors))
-        normal_scores = self.coreset_leave_one_out(session, tokens, groups, bank_owners, rows, shape)
+        score_group = partial(self.group_scores, tokens, groups, bank_owners, rows, shape)
+        normal_scores = _kept_fit.leave_one_group_out(
+            session, self.out_dir, self.fit_stamp, ids, groups, score_group
+        )
         np.save(self.out_dir / "normal_scores.npy", normal_scores)
         loo_ids = ids if len(normal_scores) else []
         (self.out_dir / "normal_ids.json").write_text(json.dumps(loo_ids), encoding="utf-8")
         return {
             "normal_images": len(read),
             "skipped": [item["id"] for item in self.images if item not in read],
-            "patches": int(stacked.shape[0]),
+            "patches": int(patches),
             "bank_rows": int(rows.shape[0]),
             "grid": list(shape),
             "foreground_mask": False,
@@ -170,43 +167,60 @@ class Family(ResNetFamily):  # type: ignore[misc]
             "device": self.device,
         }
 
-    def coreset_leave_one_out(
+    def coreset_bank(
+        self, tokens: list[np.ndarray], ids: list[str], shape: tuple[int, int]
+    ) -> dict[str, Any]:
+        """Shrink the patches of the Normal images by the coreset and write the bank (``_kept_fit``).
+
+        Args:
+            tokens: the patches of each Normal image.
+            ids: the id of each.
+            shape: the patch grid.
+
+        Returns:
+            The arrays of ``bank.npz`` by name.
+        """
+        owners = np.repeat(np.arange(len(tokens), dtype=np.int32), [len(item) for item in tokens])
+        stacked = np.concatenate(tokens)
+        chosen = _coreset.greedy_coreset(stacked, _coreset.target_count(len(stacked), self.ratio), self.seed)
+        arrays = {
+            "tokens": stacked[chosen],
+            "owners": owners[chosen],
+            "ids": np.asarray(ids),
+            "grid": np.asarray(shape, dtype=np.int32),
+            "masked": np.asarray(False),
+        }
+        _kept_fit.save_bank(self.out_dir, self.fit_stamp, **arrays)
+        return arrays
+
+    def group_scores(
         self,
-        session: Any,
         tokens: list[np.ndarray],
         groups: list[str],
         bank_owners: np.ndarray,
         rows: np.ndarray,
         shape: tuple[int, int],
-    ) -> np.ndarray:
-        """Score every Normal image against the rows of the coreset that come from the other groups.
+        members: list[int],
+    ) -> list[float]:
+        """Score the Normal images of one group against the rows of the coreset from the other groups.
 
         Args:
-            session: the protocol session.
             tokens: the patches of each Normal image.
             groups: the near-duplicate group of each.
             bank_owners: the image each row of the coreset comes from.
             rows: the coreset, float32 ``(rows, dim)``.
             shape: the patch grid.
+            members: the indices of the images of the group.
 
         Returns:
-            float32 ``(n,)``, empty when every Normal image is in one group (nothing to compare with); an
-            image whose group owns the whole coreset scores 0.
+            The image score of each member, in order; 0 when its group owns the whole coreset.
         """
-        if len(set(groups)) < 2:
-            return np.zeros(0, dtype=np.float32)
-        group_of_row = np.asarray(groups)[bank_owners]
+        allowed = np.asarray(groups)[bank_owners] != groups[members[0]]
+        if not allowed.any():
+            return [0.0] * len(members)
         bank = torch.from_numpy(rows).to(self.device)
-        scores = np.zeros(len(tokens), dtype=np.float32)
-        for index, item in enumerate(tokens):
-            if session.cancelled():
-                break
-            allowed = group_of_row != groups[index]
-            if allowed.any():
-                keep = torch.from_numpy(allowed).to(self.device)
-                scores[index] = float(self.patch_map(item, shape, bank, keep).max())
-            session.progress(LOO_PHASE, index + 1, len(tokens))
-        return scores
+        keep = torch.from_numpy(allowed).to(self.device)
+        return [float(self.patch_map(tokens[index], shape, bank, keep).max()) for index in members]
 
     def predict(self, session: Any) -> dict[str, Any]:
         """Score the images of the spec against the bank of a ``fit`` (``score_all``).

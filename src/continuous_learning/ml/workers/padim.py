@@ -16,7 +16,8 @@ and ``batch_size``; ``spec["test"]["random_weights"]`` (tests only) builds the n
   is also scored against the Gaussians of the images of the other near-duplicate groups (leave one out,
   exact: the moments of its group are subtracted): ``out/normal_scores.npy`` and ``out/normal_ids.json``,
   which is what the server chooses the threshold from; ``out/normal_vectors.npy`` is the global embedding of
-  each Normal image (its L2-normalised mean feature).
+  each Normal image (its L2-normalised mean feature). The bank and each leave-one-out score are kept as soon
+  as they are made (``_kept_fit.py``): a job that resumes builds neither again.
 - ``predict``: every image gets its patch score map ``out/anomaly/<image id>.npy`` (float16, the patch
   grid), its image score (the largest patch score) in ``out/image_scores.npy``, and its global embedding in
   ``out/vectors.npy``; the ids are in ``out/ids.json``. Each answer is kept as soon as it is made, as in
@@ -29,9 +30,10 @@ from functools import partial
 from typing import Any
 
 import _gaussian
+import _kept_fit
 import numpy as np
 import torch
-from _common import BANK_FILE, FIT_PHASE, LOO_PHASE, NORMAL_VECTORS_FILE
+from _common import FIT_PHASE, NORMAL_VECTORS_FILE
 from _resnet_patches import ResNetFamily
 
 DEFAULT_RESOLUTION = 256
@@ -119,21 +121,26 @@ class Family(ResNetFamily):  # type: ignore[misc]
         total = _gaussian.empty(shape[0] * shape[1], len(self.indices))
         for item in tokens:
             total = total + _gaussian.moments(item)
-        mean, inverse = _gaussian.gaussian(total, self.invert)
         self.out_dir.mkdir(parents=True, exist_ok=True)
         ids = [str(item["id"]) for item in read]
         groups = [str(item.get("group") or item["id"]) for item in read]
-        np.savez(
-            self.out_dir / BANK_FILE,
-            mean=mean,
-            inverse=inverse,
-            indices=self.indices,
-            ids=np.asarray(ids),
-            grid=np.asarray(shape, dtype=np.int32),
-            masked=np.asarray(False),
-        )
+        if _kept_fit.kept_bank(self.out_dir, self.fit_stamp, ids) is None:
+            mean, inverse = _gaussian.gaussian(total, self.invert)
+            _kept_fit.save_bank(
+                self.out_dir,
+                self.fit_stamp,
+                mean=mean,
+                inverse=inverse,
+                indices=self.indices,
+                ids=np.asarray(ids),
+                grid=np.asarray(shape, dtype=np.int32),
+                masked=np.asarray(False),
+            )
         np.save(self.out_dir / NORMAL_VECTORS_FILE, self.stack_vectors(vectors))
-        normal_scores = self.leave_one_group_out(session, tokens, groups, total)
+        score_group = partial(self.group_scores, tokens, total)
+        normal_scores = _kept_fit.leave_one_group_out(
+            session, self.out_dir, self.fit_stamp, ids, groups, score_group
+        )
         np.save(self.out_dir / "normal_scores.npy", normal_scores)
         loo_ids = ids if len(normal_scores) else []
         (self.out_dir / "normal_ids.json").write_text(json.dumps(loo_ids), encoding="utf-8")
@@ -169,37 +176,24 @@ class Family(ResNetFamily):  # type: ignore[misc]
             torch.set_num_threads(threads)
         return result
 
-    def leave_one_group_out(
-        self, session: Any, tokens: list[np.ndarray], groups: list[str], total: _gaussian.Moments
-    ) -> np.ndarray:
-        """Score every Normal image against the Gaussians of the images of the other groups.
+    def group_scores(
+        self, tokens: list[np.ndarray], total: _gaussian.Moments, members: list[int]
+    ) -> list[float]:
+        """Score the Normal images of one group against the Gaussians of the images of the other groups.
 
         Args:
-            session: the protocol session.
             tokens: the features of each Normal image, float32 ``(positions, features)``.
-            groups: the near-duplicate group of each.
             total: the moments of all the Normal images.
+            members: the indices of the images of the group.
 
         Returns:
-            float32 ``(n,)``, empty when every Normal image is in one group (nothing to compare with).
+            The image score of each member, in order.
         """
-        if len(set(groups)) < 2:
-            return np.zeros(0, dtype=np.float32)
-        scores = np.zeros(len(tokens), dtype=np.float32)
-        done = 0
-        for group in dict.fromkeys(groups):
-            if session.cancelled():
-                break
-            members = [index for index, name in enumerate(groups) if name == group]
-            rest = total
-            for index in members:
-                rest = rest - _gaussian.moments(tokens[index])
-            mean, inverse = _gaussian.gaussian(rest, self.invert)
-            for index in members:
-                scores[index] = float(_gaussian.mahalanobis(tokens[index], mean, inverse).max())
-            done += len(members)
-            session.progress(LOO_PHASE, done, len(tokens))
-        return scores
+        rest = total
+        for index in members:
+            rest = rest - _gaussian.moments(tokens[index])
+        mean, inverse = _gaussian.gaussian(rest, self.invert)
+        return [float(_gaussian.mahalanobis(tokens[index], mean, inverse).max()) for index in members]
 
     def predict(self, session: Any) -> dict[str, Any]:
         """Score the images of the spec against the Gaussians of a ``fit`` (``score_all``).
