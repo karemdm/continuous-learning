@@ -125,7 +125,7 @@ export function folderDialog(projectId, tasks, onStarted, offerMasks = true, ope
     value: readSetting(`${STORAGE_KEY}:${projectId}`, ""),
     "aria-describedby": "folder-help folder-error",
   });
-  const picker = createPathPicker({ input, id: "folder-picker" });
+  const picker = createPathPicker({ input, id: "folder-picker", types: ["images"] });
   const hint = openLabeled === null ? null : createFolderHint({ input, onLabeled: () => closeThenOpen(() => dialog.close(), openLabeled) });
   const error = el("p", { class: "field-error", id: "folder-error", role: "alert" });
   const reading = el("p", { class: "muted", id: "folder-reading", role: "status" });

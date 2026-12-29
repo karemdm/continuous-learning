@@ -39,7 +39,7 @@ def test_the_path_can_be_browsed_for_a_folder_but_not_made_there():
         return [requests.at(-1).url, document.querySelector("#folder-picker-new").hidden];
         """,
     )
-    assert shown == ["/api/browse?path=%2Fdata&drives=false", True]
+    assert shown == ["/api/browse?path=%2Fdata&drives=false&files=images", True]
 
 
 @needs_node

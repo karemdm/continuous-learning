@@ -36,7 +36,7 @@ function createSourceState(kind, project, onStarted, previous, tasks) {
     return { format, input, label: el("label", { class: "check", for: input.id }, input, el("span", { text: text(`format.${format}`) })) };
   });
   const images = el("input", { class: "input", id: "boxes-images", type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", "aria-describedby": "boxes-images-help" });
-  const imagesPicker = createPathPicker({ input: images, id: "boxes-images-picker" });
+  const imagesPicker = createPathPicker({ input: images, id: "boxes-images-picker", types: ["images"] });
   const imagesField = el(
     "div",
     { class: "field" },

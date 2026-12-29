@@ -111,7 +111,7 @@ export function openLabeledImport(project, onStarted, previous = null, tasks = [
     return { kind, input, label: el("label", { class: "check", for: input.id }, input, el("span", { text: t(KIND_TEXT[kind]) })) };
   });
   const path = el("input", { class: "input", id: "labeled-path", type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", "aria-describedby": "labeled-help labeled-error" });
-  const picker = createPathPicker({ input: path, id: "labeled-picker", mode: state.kind });
+  const picker = createPathPicker({ input: path, id: "labeled-picker", mode: state.kind, types: ["images"] });
   const label = el("label", { class: "field-label", for: "labeled-path" });
   const help = el("p", { class: "muted", id: "labeled-help" });
   const error = el("p", { class: "field-error", id: "labeled-error", role: "alert" });
