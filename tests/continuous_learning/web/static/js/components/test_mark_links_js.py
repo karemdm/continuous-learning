@@ -31,7 +31,7 @@ def test_the_overview_rows_open_the_grid_filtered_by_the_flag_or_the_check():
         MODULE,
         LINKS
         + """
-        const row = (kind, name, count, link, help) => ({ name, count, help, links: [link].flat() });
+        const row = (name, count, link, help) => ({ name, count, help, links: [link].flat() });
         const rows = mod.markRows({ flagged: 2, not_checked: 5, open_notes: 3 }, project, row);
         const out = { names: rows.map((r) => [r.name, r.count, r.links.length]), none: mod.markRows(null, project, row).length,
           quiet: mod.markRows({ flagged: 0, not_checked: 0, open_notes: 0 }, project, row).length };

@@ -28,25 +28,23 @@ const rows = () => host.querySelectorAll(".labels-row").map((row) => [row.queryS
 
 
 @needs_node
-def test_the_overview_labels_card_is_a_four_column_grid_without_its_own_legend():
+def test_the_overview_labels_card_is_a_three_column_grid_without_its_own_legend():
     shown = dom_run(
         MODULE,
         CARD
         + """
         mod.drawLabels(host, review, "p1");
-        const markers = host.querySelectorAll(".labels-row").map((row) => row.querySelector(".labels-marker").children.length);
         const cells = host.querySelector(".labels-row").children.map((cell) => cell.className);
-        return { markers, cells, legend: host.querySelector(".provenance-legend") };
+        return { cells, legend: host.querySelector(".provenance-legend") };
         """,
     )
-    # a sample for a person and for a suggestion; To label: an empty marker cell
-    assert shown["markers"] == [1, 1, 0] and shown["legend"] is None
+    assert shown["legend"] is None  # no icon on any row: every name starts at the same x
     assert shown["cells"] == ["labels-name", "labels-count num", "labels-link"]
     css = read_static("css", "projects.css")
     # one grid for the whole list: every row is a subgrid, so the counts and links of all the rows line up
-    assert ".labels-list { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto auto;" in css
+    assert ".labels-list { display: grid; grid-template-columns: minmax(0, 1fr) auto auto;" in css
     assert ".labels-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid;" in css
-    assert ".labels-link { grid-column: 2 / -1;" in css  # under the name on a phone
+    assert ".labels-link { grid-column: 1 / -1;" in css  # under the name on a phone
 
 
 @needs_node
@@ -72,7 +70,7 @@ def test_the_card_without_review_counts_shows_only_the_marks_and_none_when_nothi
         + """
         mod.drawLabels(host, null, "p1", []);
         const empty = host.hidden;
-        const mark = mod.labelsRow("none", "Not checked", 2, [{ text: "Show", onClick() {} }, { text: "Check", onClick() {} }]);
+        const mark = mod.labelsRow("Not checked", 2, [{ text: "Show", onClick() {} }, { text: "Check", onClick() {} }]);
         mod.drawLabels(host, null, "p1", [mark]);
         return { empty, drawn: rows() };
         """,
