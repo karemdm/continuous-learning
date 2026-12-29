@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from continuous_learning.labeling.shapes import crossing
 from continuous_learning.labeling.shapes.crossing import crossings, rings_cross
 
 SQUARE = [(0.1, 0.1), (0.5, 0.1), (0.5, 0.5), (0.1, 0.5)]
@@ -41,6 +42,16 @@ def test_an_edge_touching_another_edge_counts_and_edges_sharing_a_vertex_do_not(
 def test_a_ring_with_a_long_edge_over_many_vertices_is_checked_fast():
     ring = [(np.cos(a), np.sin(a)) for a in np.linspace(0, 2 * np.pi, 2000, endpoint=False)]
     assert crossings(ring) == 0
+
+
+def test_crossings_counts_the_same_when_the_pairs_are_split_into_blocks(monkeypatch):
+    rng = np.random.default_rng(3)
+    ring = [tuple(point) for point in rng.random((60, 2))]
+    whole = crossings(ring)
+    monkeypatch.setattr(crossing, "PAIRS_PER_BLOCK", 7)
+    assert whole > 0
+    assert crossings(ring) == whole
+    assert crossings([(0, 0), (1, 1), (1, 0), (0, 1)]) == 1
 
 
 def test_rings_cross_finds_a_hole_that_touches_the_outline_and_a_ring_that_crosses_itself():

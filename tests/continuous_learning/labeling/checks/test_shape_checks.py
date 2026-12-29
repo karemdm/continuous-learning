@@ -4,11 +4,12 @@ from tests.continuous_learning.labeling.conftest import kinds
 
 from continuous_learning.labeling.checks.issues import ISLANDS, SELF_INTERSECTION, TINY, Limits
 from continuous_learning.labeling.checks.shape_checks import (
+    filled_share,
     parts_issues,
     polygon_issues,
     polygon_share,
 )
-from continuous_learning.labeling.shapes.geometry import Polygon
+from continuous_learning.labeling.shapes.geometry import Polygon, polygon_to_mask
 from continuous_learning.labeling.shapes.mask_parts import part_sizes
 
 LIMITS = Limits()
@@ -32,6 +33,14 @@ def test_the_share_of_a_polygon_is_its_outer_ring_minus_its_holes():
     assert polygon_share(Polygon(tuple(SQUARE), (tuple(hole),))) == pytest.approx(0.15)
     assert polygon_share(Polygon(tuple(SQUARE[:2]))) == 0.0
     assert polygon_share(Polygon(tuple(SQUARE[::-1]))) == pytest.approx(0.16)
+
+
+def test_the_filled_share_counts_the_pixels_of_the_whole_image():
+    bow = Polygon(((0.2, 0.3), (0.7, 0.9), (0.7, 0.3), (0.2, 0.9)))
+    for width, height in [(101, 37), (640, 480)]:
+        expected = np.count_nonzero(polygon_to_mask(bow, width, height)) / (width * height)
+        assert filled_share(bow, width, height) == expected
+    assert filled_share(bow, 0, 10) == 0.0
 
 
 def test_a_tiny_polygon_is_found_with_its_area_and_pixels():
