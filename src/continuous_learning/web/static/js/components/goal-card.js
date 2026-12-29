@@ -40,6 +40,30 @@ function goalProgress(classes, counts, goal) {
 }
 
 /**
+ * Tell whether every class held to the goal reached it, as the card "Progress" says "Goal reached" on each row.
+ * @param {{type: string}} project - the project and the type worked on.
+ * @param {Array<{id: string, reserved?: boolean}>} classes - the classes of the type.
+ * @param {Object<string, number>} counts - the labeled images per class id.
+ * @param {number} goal - the images wanted per class.
+ * @returns {boolean} true when there is a class held to the goal and none misses an image.
+ */
+export function goalReached(project, classes, counts, goal) {
+  const held = goalClasses(project, classes);
+  return held.length > 0 && goalProgress(held, counts, goal).missing === 0;
+}
+
+/**
+ * Give the classes held to the goal: the Normal class of the anomaly type (it learns from Normal images only), every
+ * class of the other types.
+ * @param {{type: string}} project - the project and the type worked on.
+ * @param {Array<{reserved?: boolean}>} classes - the classes of the type.
+ * @returns {Array<Object>} the classes the card measures against the goal.
+ */
+function goalClasses(project, classes) {
+  return project.type === ANOMALY ? classes.filter((item) => item.reserved) : classes;
+}
+
+/**
  * Build a thin bar with its words.
  * @param {number} done - what is reached.
  * @param {number} total - what is wanted.
@@ -223,7 +247,7 @@ async function saveGoal(host, data, value) {
 export function drawGoalCard(host, data) {
   const { project, counts, goal, pace, unlabeled, kept = 0 } = data;
   // the anomaly type learns from Normal images only: the defects show their labeled images without a goal
-  const classes = project.type === ANOMALY ? data.classes.filter((item) => item.reserved) : data.classes;
+  const classes = goalClasses(project, data.classes);
   const defects = project.type === ANOMALY ? data.classes.filter((item) => !item.reserved) : [];
   host.hidden = classes.length === 0;
   if (host.hidden) {

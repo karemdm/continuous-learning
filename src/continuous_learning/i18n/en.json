@@ -2674,6 +2674,8 @@
   "ui.next.keep.title": "Keep labeling",
   "ui.next.keep.text": "{labeled} of {total} {total:image|images} {labeled:is|are} labeled ({percent}). {left} to go.",
   "ui.next.keep.text_references": "{summary}. {left} to go.",
+  "ui.next.goal.title": "Ready to learn",
+  "ui.next.goal.text": "Every class reached its goal: {summary}. Learn now to get suggestions, or keep labeling to teach from more examples.",
   "ui.next.measure.title": "Every image is kept to measure",
   "ui.next.measure.text": "{all:The only image keeps|All {all} images keep} a reference label that measures the model. Add images to teach from in Data.",
   "ui.next.ready.title": "Ready to learn",
