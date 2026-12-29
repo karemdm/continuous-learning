@@ -14,7 +14,8 @@ watch the time. stderr goes to a log file. Outcomes:
 - more than ``Limits.max_seconds`` since the start (``job_max_minutes`` of the settings of the workspace,
   ``core/app_settings.py``; 0 for no limit) -> the process tree is stopped and ``worker_time_limit`` is
   raised.
-- an out-of-memory error, reported or in the last log lines of a crash -> ``worker_out_of_memory``.
+- an out-of-memory error, reported or in the last log lines of a crash -> ``worker_out_of_memory``, or
+  ``worker_out_of_gpu_memory`` when the memory of the GPU ran out.
 - only ``heartbeat`` lines for ``Limits.stall`` seconds -> the worker is alive but stuck: the process tree is
   stopped and ``worker_stalled`` is raised.
 - a malformed line -> the process tree is stopped and ``worker_protocol`` is raised
@@ -94,6 +95,10 @@ STDERR_LINES = 20  # lines of the log kept in ``worker_crashed``
 KILL_TIMEOUT = 5.0  # seconds to wait for terminated processes before killing them
 SECRET = re.compile(r"hf_[A-Za-z0-9]+")
 OUT_OF_MEMORY = re.compile(r"\b(?:MemoryError|OutOfMemoryError)\b|out of memory", re.IGNORECASE)
+# torch raises ``OutOfMemoryError`` only for a GPU; its message names the backend (CUDA, MPS, HIP, XPU)
+GPU_OUT_OF_MEMORY = re.compile(
+    r"\bOutOfMemoryError\b|\b(?:CUDA|MPS|HIP|XPU)\b[^\n]*out of memory", re.IGNORECASE
+)
 # Windows: no console window for the worker when the server runs without one.
 CREATION_FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0) if sys.platform == "win32" else 0
 
@@ -235,16 +240,19 @@ def pump(stream: IO[bytes], lines: "queue.Queue[bytes | None]") -> None:
         lines.put(None)
 
 
-def out_of_memory(*texts: str) -> bool:
-    """Tell whether an exception name or a log says the worker ran out of memory.
+def out_of_memory(*texts: str) -> WorkerOutOfMemory | None:
+    """Tell whether an exception name or a log says the worker ran out of memory, and of which memory.
 
     Args:
         texts: exception names, messages or log lines.
 
     Returns:
-        True for ``MemoryError``, ``OutOfMemoryError`` or a text that says "out of memory".
+        The error for ``MemoryError``, ``OutOfMemoryError`` or a text that says "out of memory" (of the GPU
+        when the text names it), else None.
     """
-    return any(OUT_OF_MEMORY.search(text) for text in texts)
+    if not any(OUT_OF_MEMORY.search(text) for text in texts):
+        return None
+    return WorkerOutOfMemory(gpu=any(GPU_OUT_OF_MEMORY.search(text) for text in texts))
 
 
 def failure(message: Message) -> AppError:
@@ -258,10 +266,9 @@ def failure(message: Message) -> AppError:
         ``worker_error`` line, whose ``params.error`` names the exception).
     """
     code = str(message.fields["code"])
-    if code == WORKER_ERROR and out_of_memory(
-        str(message.fields["params"].get("error", "")), str(message.fields["message"])
-    ):
-        return WorkerOutOfMemory()
+    memory = out_of_memory(str(message.fields["params"].get("error", "")), str(message.fields["message"]))
+    if code == WORKER_ERROR and memory is not None:
+        return memory
     if code in ERROR_CODES and code != WORKER_ERROR:
         return AppError(code, dict(message.fields["params"]))
     if code == WORKER_ERROR:
@@ -612,6 +619,7 @@ def _outcome(run: _Run, exit_code: int | None, log_path: Path) -> Outcome:
     if run.cancel_sent_at is not None:
         return Outcome({}, True, run.hello, run.warnings)
     tail = log_tail(log_path)
-    if out_of_memory(tail):
-        raise WorkerOutOfMemory()
+    memory = out_of_memory(tail)
+    if memory is not None:
+        raise memory
     raise WorkerCrashed(exit_code, tail)

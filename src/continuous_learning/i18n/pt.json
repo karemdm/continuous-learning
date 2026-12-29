@@ -157,6 +157,7 @@
   "error.worker_timeout": "O modelo parou de responder e foi interrompido. Tente de novo; se acontecer outra vez, reinicie o app.",
   "error.worker_time_limit": "O processo passou do limite definido em Configurações ({minutes} min) e foi interrompido. Aumente o limite ou deixe 0 para não ter limite.",
   "error.worker_out_of_memory": "O processo ficou sem memória. Feche outros programas ou escolha um modelo ou tamanho de imagem menor e tente de novo.",
+  "error.worker_out_of_gpu_memory": "A GPU ficou sem memória. Outro processo (um job de outro app ou um programa) pode estar ocupando parte dela: feche-o ou escolha um modelo ou tamanho de imagem menor e tente de novo.",
   "error.worker_stalled": "O modelo ficou muito tempo sem avançar e foi interrompido. Tente de novo; se acontecer outra vez, reinicie o app.",
   "error.worker_protocol": "O modelo deu uma resposta que o app não entende e foi interrompido. Tente de novo; se acontecer outra vez, reinicie o app.",
   "error.worker_protocol_mismatch": "O ambiente dos modelos não combina com esta versão do app. Instale os componentes de novo e tente outra vez.",
