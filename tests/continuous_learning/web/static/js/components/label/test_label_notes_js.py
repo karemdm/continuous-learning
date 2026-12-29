@@ -57,6 +57,30 @@ def test_label_notes_list_write_and_resolve_the_notes_of_the_image_and_of_the_jo
 
 
 @needs_node
+def test_the_next_image_of_the_same_job_reads_only_its_own_notes_and_the_tab_reads_the_job_again():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+        s.notes.show({ id: "i1" });
+        await settle();
+        requests.splice(0);
+        s.notes.show({ id: "i2" });
+        await settle();
+        const next = requests.splice(0);
+        s.notes.open();
+        await settle();
+        return { next, opened: requests };
+        """,
+    )
+    assert shown["next"] == [["GET", "/notes?image=i2", None]]
+    assert shown["opened"] == [
+        ["GET", "/notes?image=i2", None],
+        ["GET", "/notes?task=3&job=2&state=open", None],
+    ]
+
+
+@needs_node
 def test_shift_t_and_the_note_button_open_the_notes_tab():
     shown = dom_run(
         MODULE,

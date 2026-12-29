@@ -23,15 +23,33 @@ import { typePath } from "../../shell/types.js";
  */
 
 /**
- * Create the reader of suggestions of a project type. It keeps each suggestion it read until `forget` or `clear`;
- * an answer without one is not kept, so an image seen in "To label" shows the suggestion a learning (or an undo in
- * another tab) gave it later, when it opens again in "Suggestions to review".
+ * Read the suggestion of an image into the reader: an error is not kept, so the next look reads again.
+ * @param {Map<string, Promise<Suggestion|null>>} known - the answers read so far, by image and reference flag.
+ * @param {string} key - the key of this answer.
+ * @param {string} url - the address of the suggestion.
+ * @returns {Promise<Suggestion|null>} the answer, null when it could not be read.
+ */
+function read(known, key, url) {
+  const reading = api(url, { quiet: true }).catch(() => {
+    known.delete(key);
+    return null;
+  });
+  known.set(key, reading);
+  return reading;
+}
+
+/**
+ * Create the reader of suggestions of a project type. It keeps each suggestion it read until `forget` or `clear`.
+ * An answer without one is kept only until the image it was read for opens: an image seen in "To label" shows the
+ * suggestion a learning (or an undo in another tab) gave it later, when it opens again in "Suggestions to review",
+ * and a neighbour read ahead is not read a second time when it opens.
  * @param {Object} options - how it works.
  * @param {string} options.projectId - the project.
  * @param {string} options.type - the annotation type.
- * @returns {{load: Function, forget: Function, clear: Function}} `load(imageId, includeReference)` gives the suggestion
- *   (null when it could not be read; the suggestion of an image kept to measure only with `includeReference`),
- *   `forget(imageId)` drops one (it was labeled), `clear()` drops all (a new model).
+ * @returns {{load: Function, prefetch: Function, forget: Function, clear: Function}} `load(imageId, includeReference)`
+ *   gives the suggestion of the image that opens (null when it could not be read; the suggestion of an image kept to
+ *   measure only with `includeReference`), `prefetch(imageId)` reads ahead the one of a neighbour, `forget(imageId)`
+ *   drops one (it was labeled), `clear()` drops all (a new model).
  */
 export function createSuggestions({ projectId, type }) {
   const base = typePath(projectId, type);
@@ -40,24 +58,19 @@ export function createSuggestions({ projectId, type }) {
   return {
     load(imageId, includeReference = false) {
       const key = `${imageId}|${includeReference ? 1 : 0}`;
-      if (!known.has(key)) {
-        known.set(
-          key,
-          api(`${base}/suggestions/${imageId}${includeReference ? "?include_reference=true" : ""}`, { quiet: true }).then(
-            (found) => {
-              if (!found.has_suggestion) {
-                known.delete(key);  // none now is not none later: a learning or an undo can give it one
-              }
-              return found;
-            },
-            () => {
-              known.delete(key);
-              return null;
-            },
-          ),
-        );
+      const url = `${base}/suggestions/${imageId}${includeReference ? "?include_reference=true" : ""}`;
+      const reading = known.get(key) ?? read(known, key, url);
+      reading.then((found) => {
+        if (!found?.has_suggestion && known.get(key) === reading) {
+          known.delete(key);  // none now is not none later: a learning or an undo can give it one
+        }
+      });
+      return reading;
+    },
+    prefetch(imageId) {
+      if (!known.has(`${imageId}|0`)) {
+        read(known, `${imageId}|0`, `${base}/suggestions/${imageId}`);
       }
-      return known.get(key);
     },
     forget(imageId) {
       known.delete(`${imageId}|0`);

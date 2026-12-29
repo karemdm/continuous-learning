@@ -42,7 +42,7 @@ export function reviewViewApi(s) {
     },
     revealed: (id) => s.revealed.has(id),
     prefetch(id) {
-      s.reader.load(id);
+      s.reader.prefetch(id);
     },
     clear: () => clear(s),
     setImage: (width, height) => setImage(s, width, height),

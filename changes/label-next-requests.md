@@ -1,0 +1,1 @@
+- Label reads less on each next image: the suggestion of an image read ahead is not read again when it opens, the project tags are read only when the tag box takes the focus, the open notes of the job only when the job changes or the Notes tab opens, and the next originals are preloaded at a low priority.

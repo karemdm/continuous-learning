@@ -134,22 +134,27 @@ function paintButton(n, count) {
 }
 
 /**
- * Read the notes of the image on screen and the open notes of the job, then draw them.
+ * Read the notes of the image on screen and the open notes of the job, then draw them. The open notes of the job are
+ * read again only when asked (a note written or resolved, the tab opened) or when the job changed: the next image
+ * of the same job does not change them.
  * @param {Object} n - the notes.
+ * @param {boolean} [all] - read the open notes of the job too, even when the job is the same.
  */
-async function read(n) {
+async function read(n, all = true) {
   const image = n.image;
   const scope = n.scope();
+  const job = notesUrl(n, { ...(scope ? scopeQuery(scope) : {}), state: "open" });
   try {
     const [mine, others] = await Promise.all([
       image ? api(notesUrl(n, { image: image.id }), { quiet: true }) : { notes: [] },
-      api(notesUrl(n, { ...(scope ? scopeQuery(scope) : {}), state: "open" }), { quiet: true }),
+      all || job !== n.othersUrl ? api(job, { quiet: true }) : { notes: n.others },
     ]);
     if (image !== n.image) {
       return;  // another image came on screen meanwhile
     }
     n.notes = mine.notes;
     n.others = others.notes;
+    n.othersUrl = job;
     n.failure.textContent = "";
   } catch (error) {
     if (!(error instanceof ApiError)) {
@@ -277,7 +282,7 @@ function none() {
  *   shapes speaks of the image only).
  */
 function createLabelNotes({ projectId, type, scope, selected = null, describeShape = null, onOpen, onOpenImage, onCount = null, onLeave = null }) {
-  const n = { projectId, type, scope, withShapes: selected !== null, selected: selected ?? none, describeShape: describeShape ?? none, onOpenImage, onCount: onCount ?? none, onLeave: onLeave ?? none, image: null, notes: [], others: [], key: "Shift + T" };
+  const n = { projectId, type, scope, withShapes: selected !== null, selected: selected ?? none, describeShape: describeShape ?? none, onOpenImage, onCount: onCount ?? none, onLeave: onLeave ?? none, image: null, notes: [], others: [], othersUrl: null, key: "Shift + T" };
   build(n);
   n.button.addEventListener("click", () => openNotes(n, onOpen));
   paint(n);
@@ -307,7 +312,7 @@ function showImage(n, image) {
   n.input.value = "";
   n.failure.textContent = "";
   paint(n);
-  read(n);
+  read(n, false);
 }
 
 /**
@@ -319,6 +324,7 @@ function openNotes(n, onOpen) {
   onOpen();
   paint(n);
   n.input.focus();
+  read(n);  // a note written in another tab since shows
 }
 
 /**
