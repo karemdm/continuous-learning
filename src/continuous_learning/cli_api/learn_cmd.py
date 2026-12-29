@@ -1,6 +1,7 @@
 """``continuous-learning learn`` and ``measure``: a learn round and the measure of a version."""
 
 import argparse
+from typing import Any
 
 from continuous_learning.cli_api.jobs import job_text, wait_for_job
 from continuous_learning.cli_api.runner import (
@@ -13,7 +14,7 @@ from continuous_learning.cli_api.runner import (
     resolve_type,
     run_command,
 )
-from continuous_learning.cli_api.transport import Transport
+from continuous_learning.cli_api.transport import ApiError, Transport
 from continuous_learning.core.errors_ml import EpochsNeedFinetune, FamilyNotOfType, FamilyNotTrainable
 from continuous_learning.core.errors_projects import TypeChoiceNeeded
 from continuous_learning.labeling.classes.constants import OBJECT_TYPES
@@ -163,7 +164,7 @@ def start_learn(transport: Transport, args: argparse.Namespace) -> object:
         args: the parsed options.
 
     Returns:
-        The job when it ended, or as queued with ``--no-wait``.
+        The job when it ended (``with_left_out``), or as queued with ``--no-wait``.
 
     Raises:
         FamilyNotTrainable: if ``--epochs`` is given and the family named learns from the examples.
@@ -182,10 +183,56 @@ def start_learn(transport: Transport, args: argparse.Namespace) -> object:
         body["params"] = {"epochs": args.epochs}
     if args.again and route == "learn":
         body["again"] = True
-    job = transport.call(
-        "POST", f"/api/projects/{id_segment(args.project)}/types/{id_segment(args.type)}/{route}", body
-    )
-    return job if args.no_wait else wait_for_job(transport, job)
+    base = f"/api/projects/{id_segment(args.project)}/types/{id_segment(args.type)}"
+    job = transport.call("POST", f"{base}/{route}", body)
+    return job if args.no_wait else with_left_out(transport, base, wait_for_job(transport, job))
+
+
+def with_left_out(transport: Transport, base: str, job: dict[str, Any]) -> dict[str, Any]:
+    """Add to a finished learn round the classes its version left out for having too few examples.
+
+    A family that trains needs at least ``needs.min_per_class`` examples of a class; the card of the
+    version lists the classes under it (``support.left_out``) with their counts.
+
+    Args:
+        transport: the connection to the API.
+        base: the address of the annotation type.
+        job: the job that ended.
+
+    Returns:
+        The job, with ``left_out`` (class name to its examples) when the version left classes out; the job as
+        it was when it made no version or the card or the classes cannot be read.
+    """
+    number = (job.get("result") or {}).get("model") if job.get("state") == "done" else None
+    if not isinstance(number, int):
+        return job
+    try:
+        card = transport.call("GET", f"{base}/models/{number}")
+        left = (card.get("support") or {}).get("left_out") if isinstance(card, dict) else None
+        if not left:
+            return job
+        found = transport.call("GET", f"{base}/classes")
+    except ApiError:
+        return job
+    names = {item["id"]: item["name"] for item in found.get("classes", [])} if isinstance(found, dict) else {}
+    return {**job, "left_out": {names.get(key, key): count for key, count in left.items()}}
+
+
+def learn_text(job: object) -> str:
+    """Write the end of a learn round, then the classes its version left out.
+
+    Args:
+        job: the job that ended (``with_left_out``).
+
+    Returns:
+        The line of ``job_text``, then for example ``Left out for too few examples: Bolt (12), Nut (4)``.
+    """
+    line = job_text(job)
+    left = job.get("left_out") if isinstance(job, dict) else None
+    if not left:
+        return line
+    listed = ", ".join(f"{name} ({count})" for name, count in left.items())
+    return f"{line}\nLeft out for too few examples: {listed}"
 
 
 def measure_type(transport: Transport, project_id: str) -> str:
@@ -239,4 +286,4 @@ def run(args: argparse.Namespace) -> int:
     """
     if args.command == "measure":
         return run_command(args, start_measure, job_text)
-    return run_command(args, start_learn, job_text)
+    return run_command(args, start_learn, learn_text)

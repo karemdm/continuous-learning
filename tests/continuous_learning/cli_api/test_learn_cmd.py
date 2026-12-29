@@ -1,7 +1,8 @@
 import pytest
 
 from continuous_learning.cli import build_parser
-from continuous_learning.cli_api.learn_cmd import start_learn, start_measure
+from continuous_learning.cli_api.learn_cmd import learn_text, start_learn, start_measure, with_left_out
+from continuous_learning.cli_api.transport import ApiError
 from continuous_learning.core.errors_ml import EpochsNeedFinetune, FamilyNotOfType, FamilyNotTrainable
 from continuous_learning.core.errors_projects import TypeChoiceNeeded, TypeNotInProject
 
@@ -156,3 +157,29 @@ def test_a_type_the_project_lacks_is_refused_with_the_types_it_has():
     with pytest.raises(TypeNotInProject) as raised:
         run_learn("--type", "other")
     assert "classification, detection, segmentation, anomaly" in raised.value.translate("en")
+
+
+class CardTransport:
+    def __init__(self, left_out, refuse=False):
+        self.left_out = left_out
+        self.refuse = refuse
+
+    def call(self, method, path, body=None):
+        if self.refuse:
+            raise ApiError(404, "model_not_found", "gone")
+        if path.endswith("/classes"):
+            return {"classes": [{"id": "c001", "name": "Bolt"}]}
+        return {"number": 3, "support": {"left_out": self.left_out}}
+
+
+def test_a_learn_round_names_the_classes_its_version_left_out():
+    done = {"id": "j1", "kind": "ml_train", "state": "done", "result": {"model": 3}}
+    base = "/api/projects/p0001/types/detection"
+    job = with_left_out(CardTransport({"c001": 12, "c009": 4}), base, done)
+    assert job["left_out"] == {"Bolt": 12, "c009": 4}  # a class gone since keeps its id
+    assert learn_text(job).endswith("\nLeft out for too few examples: Bolt (12), c009 (4)")
+    assert with_left_out(CardTransport({}), base, done) == done
+    assert with_left_out(CardTransport({"c001": 1}, refuse=True), base, done) == done
+    failed = {**done, "state": "failed", "result": None}
+    assert with_left_out(CardTransport({"c001": 1}), base, failed) == failed
+    assert "Left out" not in learn_text(done)
