@@ -1,4 +1,4 @@
-"""The listing behind the Browse button of the path fields, and the new folder of the export dialogs."""
+"""The listing behind the Browse button of the path fields, its quick places and the new folder of exports."""
 
 from typing import Literal
 
@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from continuous_learning.core.folder_browse import browse
 from continuous_learning.core.folder_create import create_folder
+from continuous_learning.core.quick_places import quick_places
 from continuous_learning.web.api.deps import ProjectsDep
 from continuous_learning.web.api.projects.projects_api import Strict
 from continuous_learning.web.api.typed_path import OptionalTypedPath, TypedPath
@@ -15,11 +16,13 @@ router = APIRouter(prefix="/api")
 
 
 class EntryOut(BaseModel):
-    """A subfolder, a drive or a wanted file of the listing."""
+    """A subfolder, a drive or a wanted file of the listing, with the time it changed and a file's size."""
 
     name: str
     path: str
     kind: str
+    modified: str | None
+    size: int | None
 
 
 class BrowseOut(BaseModel):
@@ -32,6 +35,24 @@ class BrowseOut(BaseModel):
     entries: list[EntryOut]
     truncated: bool
     empty: bool
+
+
+class PlaceOut(BaseModel):
+    """A quick place of the picker.
+
+    ``key`` says what it is (``home``, ``desktop``, ``documents``, ``downloads``, ``pictures``, ``drive``,
+    ``volume`` or ``data``), ``name`` is the end of its path.
+    """
+
+    key: str
+    name: str
+    path: str
+
+
+class PlacesOut(BaseModel):
+    """Answer of ``GET /api/browse/places``."""
+
+    places: list[PlaceOut]
 
 
 class NewFolderIn(Strict):
@@ -50,7 +71,7 @@ class NewFolderOut(BaseModel):
 @router.get("/browse")
 def browse_folder(
     path: OptionalTypedPath = "",
-    files: Literal["csv", "json", "xml", "zip"] | None = None,
+    files: Literal["images", "csv", "json", "xml", "zip", "all"] | None = None,
     drives: bool = False,
 ) -> BrowseOut:
     """List the subfolders of one folder, and its files of one kind when asked.
@@ -60,7 +81,8 @@ def browse_folder(
     Args:
         path: the absolute path of the folder, as typed or pasted (quotes around it are dropped); empty
             starts at the home folder.
-        files: ``csv``, ``json``, ``xml`` or ``zip`` to list the files with that extension too.
+        files: ``images``, ``csv``, ``json``, ``xml`` or ``zip`` to list the files of that kind too,
+            ``all`` to list every file.
         drives: true to list the drives (Windows) instead of a folder.
 
     Returns:
@@ -76,10 +98,26 @@ def browse_folder(
         parent=listing.parent,
         home=listing.home,
         drives=listing.drives,
-        entries=[EntryOut(name=item.name, path=item.path, kind=item.kind) for item in listing.entries],
+        entries=[
+            EntryOut(name=item.name, path=item.path, kind=item.kind, modified=item.modified, size=item.size)
+            for item in listing.entries
+        ],
         truncated=listing.truncated,
         empty=listing.empty,
     )
+
+
+@router.get("/browse/places")
+def browse_places() -> PlacesOut:
+    """List the quick places of the picker: home, the folders of the person, the drives, the mounted volumes.
+
+    Only folders that exist are given; nothing inside them is read.
+
+    Returns:
+        The places, in the order the picker shows them.
+    """
+    found = quick_places()
+    return PlacesOut(places=[PlaceOut(key=item.key, name=item.name, path=item.path) for item in found])
 
 
 @router.post("/browse/folder", status_code=201)

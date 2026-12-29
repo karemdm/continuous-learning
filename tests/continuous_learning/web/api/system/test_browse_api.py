@@ -1,6 +1,8 @@
 import pytest
 
 from continuous_learning.core import folder_browse
+from continuous_learning.core.quick_places import Place
+from continuous_learning.web.api.system import browse_api
 
 
 @pytest.fixture
@@ -73,3 +75,16 @@ def test_a_new_folder_is_refused_with_a_clear_code(client, tree):
         answer = client.post("/api/browse/folder", json=body)
         assert (answer.status_code, answer.json()["code"]) == (status, code)
     assert not (tree.parent / "up").exists() and not (workspace / "new").exists()
+
+
+def test_files_carry_their_size_and_time(client, tree):
+    body = client.get("/api/browse", params={"path": str(tree), "files": "csv"}).json()
+    folder, csv = body["entries"]
+    assert folder["size"] is None and folder["modified"]
+    assert csv["size"] == (tree / "labels.csv").stat().st_size
+
+
+def test_the_quick_places_are_listed(client, tree, monkeypatch):
+    monkeypatch.setattr(browse_api, "quick_places", lambda: [Place("home", "me", str(tree))])
+    expected = {"places": [{"key": "home", "name": "me", "path": str(tree)}]}
+    assert client.get("/api/browse/places").json() == expected
