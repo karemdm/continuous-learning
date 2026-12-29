@@ -22,10 +22,11 @@ export function progressFraction(labeled, total) {
  * Say the progress of labelling in words.
  * @param {number} labeled - images with a label.
  * @param {number} total - all the images.
+ * @param {string} [key] - the text: of all the images, or `ui.label.progress.rest` of those not kept to measure.
  * @returns {string} for example "59 of 128 labeled (46%)".
  */
-export function progressSentence(labeled, total) {
-  return t("ui.label.progress.text", { count: total, labeled: formatNumber(labeled), total: formatNumber(total), percent: formatPercent(progressFraction(labeled, total)) });
+export function progressSentence(labeled, total, key = "ui.label.progress.text") {
+  return t(key, { count: total, labeled: formatNumber(labeled), total: formatNumber(total), percent: formatPercent(progressFraction(labeled, total)) });
 }
 
 /**

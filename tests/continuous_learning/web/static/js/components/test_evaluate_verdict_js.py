@@ -5,7 +5,7 @@ from tests.continuous_learning.web.page_helpers import needs_node
 from continuous_learning.core.errors import texts
 
 MODULE = ("components", "evaluate-verdict.js")
-KEYS = ("right", "anomaly", "score", "perfect")
+KEYS = ("right", "anomaly", "score", "perfect", "left_out")
 
 
 @needs_node
@@ -43,3 +43,16 @@ def test_the_sentences_exist_in_both_languages_with_their_values():
         assert "{right}" in found["ui.evaluate.verdict.right"]
         assert "{flagged}" in found["ui.evaluate.verdict.anomaly"]
         assert "{metric}" in found["ui.evaluate.verdict.score"]
+        assert "{shown}" in found["ui.evaluate.verdict.left_out"]
+
+
+@needs_node
+def test_the_verdict_says_how_many_images_kept_to_measure_were_left_out():
+    shown = dom_run(
+        MODULE,
+        """
+        const measure = { status: "measured", primary: "macro_f1", n: 127, accuracy: { value: 1 }, similar_to_example: 3 };
+        return [mod.verdictOf({ number: 1, measure }).text, mod.verdictOf({ number: 1, measure: { status: "none", similar_to_example: 3 } })];
+        """,
+    )
+    assert shown == ["ui.evaluate.verdict.right ui.evaluate.verdict.left_out", None]

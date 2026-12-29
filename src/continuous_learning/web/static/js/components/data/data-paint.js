@@ -233,9 +233,15 @@ function paintContext(s, importing, shown) {
     project.textContent = `${images} · ${tasks}`;  // the labeled count is the whole project's: it does not sit next to a filtered count, nor next to old task counts
     return;
   }
-  const text = t("ui.data.context", { images, tasks, progress: progressSentence(labeledTotal, labelableImages(s.projectImages, references)) });
-  // the images kept to measure are not in the progress: say where they went
-  project.textContent = references > 0 ? `${text} · ${t("ui.data.count.references", { number: formatNumber(references) })}` : text;
+  const labelable = labelableImages(s.projectImages, references);
+  if (references === 0) {
+    project.textContent = t("ui.data.context", { images, tasks, progress: progressSentence(labeledTotal, labelable) });
+    return;
+  }
+  // the images kept to measure come first and the progress counts the others, so the numbers add up to the images
+  const kept = t("ui.data.count.references", { number: formatNumber(references) });
+  const rest = labelable > 0 ? ` · ${progressSentence(labeledTotal, labelable, "ui.label.progress.rest")}` : "";
+  project.textContent = t("ui.data.context", { images, tasks, progress: `${kept}${rest}` });
 }
 
 /**
