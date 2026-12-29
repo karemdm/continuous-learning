@@ -94,3 +94,30 @@ def test_self_check(anomaly_checks):
 
 def test_predict_with_no_image_writes_empty_results(anomaly_checks, tmp_path):
     anomaly_checks(run, spec).empty_predict({"images": images(tmp_path, 2)}, 384, mask="off")
+
+
+def test_predict_that_resumes_scores_only_the_images_an_earlier_attempt_left(python, tmp_path):
+    normal = images(tmp_path, 2)
+    assert run(python, tmp_path, spec("fit", {"images": normal}, mask="off"))[0] == 0
+    asked = spec(
+        "predict", {"images": images(tmp_path, 3, start=10), "bank": str(tmp_path / "out" / "bank.npz")}
+    )
+    predict_dir = tmp_path / "predict"
+    predict_dir.mkdir()
+    assert run(python, predict_dir, asked)[0] == 0
+    first = np.load(predict_dir / "out" / "image_scores.npy")
+    (predict_dir / "out" / "scored" / "i11.npz").unlink()  # the image a stop left unscored
+    code, lines = run(python, predict_dir, asked)
+    assert code == 0, lines
+    steps = [line for line in lines if line["type"] == "progress" and line["phase"] == "score"]
+    assert (steps[0]["done"], steps[0]["kept"]) == (2, 2) and (steps[-1]["done"], steps[-1]["total"]) == (
+        3,
+        3,
+    )
+    assert lines[-1]["result"]["scored"] == 3
+    assert np.allclose(np.load(predict_dir / "out" / "image_scores.npy"), first, atol=1e-5)
+    asked["params"]["k"] = 2  # other settings: nothing kept
+    code, lines = run(python, predict_dir, asked)
+    assert [line.get("kept", 0) for line in lines if line["type"] == "progress" and line["phase"] == "score"][
+        0
+    ] == 0
