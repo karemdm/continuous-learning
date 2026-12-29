@@ -56,7 +56,10 @@ def test_change_version_makes_an_earlier_version_current_with_the_make_current_f
     assert shown["one"] is True and shown["shown"] is False
     assert shown["marked"] == [True, False]  # the current version cannot be chosen
     assert shown["asked"] is True and shown["changed"] == 1
-    assert shown["requests"] == ["POST /api/projects/p1/types/classification/models/1/current"]
+    assert shown["requests"] == [
+        "POST /api/projects/p1/types/classification/models/1/current",
+        "GET /api/projects/p1/types/classification/models",  # the toast offers to suggest on new images
+    ]
 
 
 @needs_node
