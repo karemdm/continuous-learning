@@ -1,0 +1,54 @@
+# ruff: noqa: E501 (lines of JavaScript)
+from tests.continuous_learning.web.dom_stub import dom_run
+from tests.continuous_learning.web.page_helpers import needs_node
+
+MODULE = ("components", "suggest-new.js")
+
+SETUP = """
+const toasts = document.createElement("div");
+toasts.setAttribute("id", "toasts");
+document.body.append(toasts);
+const requests = [];
+let to_label = 5;
+globalThis.fetch = async (url, init = {}) => {
+  requests.push([init.method ?? "GET", String(url)]);
+  const body = String(url).endsWith("/labels/summary") ? { suggestions: { to_label } } : String(url).endsWith("/models") ? { models: [card], current: 1 } : { id: "j1" };
+  return { ok: true, status: 200, headers: new Headers(), json: async () => body };
+};
+const card = { number: 1, type: "classification", artefact: { kind: "head" } };
+const base = "/api/projects/p0001/types/classification";
+"""
+
+
+@needs_node
+def test_the_unseen_images_are_those_waiting_for_a_suggestion_of_a_current_version_that_answers():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const found = await mod.readUnseen(base, { models: [card], current: 1 });
+        const none = await mod.readUnseen(base, { models: [card], current: null });
+        const memory = await mod.readUnseen(base, { models: [{ ...card, artefact: { kind: "centroids" } }], current: 1 });
+        to_label = 0;
+        const nothing = await mod.readUnseen(base, { models: [card], current: 1 });
+        return { found, none, memory, nothing };
+        """,
+    )
+    assert shown == {"found": {"model": 1, "count": 5}, "none": None, "memory": None, "nothing": None}
+
+
+@needs_node
+def test_the_action_asks_the_current_version_to_suggest_and_says_so():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const action = await mod.suggestAction(base);
+        await action.onAction();
+        const posted = requests.filter(([method]) => method === "POST");
+        return { label: action.actionLabel, posted, toast: document.querySelector("#toasts").textContent };
+        """,
+    )
+    assert shown["label"] == "ui.next.suggest.action"
+    assert shown["posted"] == [["POST", "/api/projects/p0001/types/classification/predict"]]
+    assert "ui.next.suggest.started" in shown["toast"]

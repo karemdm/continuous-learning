@@ -14,6 +14,7 @@ import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { createAutoLearnBar } from "./auto-learn-bar.js";
 import { createAutoLearnRow } from "./auto-learn-row.js";
 import { askLearnAgain } from "./learn-again.js";
+import { readUnseen, suggestButton, suggestOnNew } from "./suggest-new.js";
 import { createInstallBox } from "./install-extra.js";
 import { askConsent } from "./learn-consent.js";
 import { createVersionSwitch, paintFold } from "./learn-fold.js";
@@ -142,6 +143,7 @@ function buildElements(s, primary, autoLearn) {
   s.cancel = el("button", { type: "button", class: "btn btn-secondary", onclick: () => stop(s) }, icon("stop"), el("span"));
   s.line = el("p", { class: "learn-line" });
   s.hint = el("p", { class: "learn-hint", hidden: true }, el("span", { class: "learn-hint-text" }));
+  s.unseen = null;  // the current version and the images it has not suggested for (see `readUnseen`)
   s.live = el("p", { class: "sr-only", role: "status" });
   s.autoRow = autoLearn ? createAutoLearnRow({ base: s.base, signal: s.signal, normal: s.type === ANOMALY, onSaved: () => refresh(s), onOpenVersions: (number) => openVersion(s, number), onLearnOnce: () => act(s) }) : null;
   s.failed = el("div", { class: "notice notice-danger learn-failure", role: "alert", hidden: true });
@@ -240,6 +242,11 @@ function paint(s) {
   const fresh = state?.new_since_last ?? 0;
   hint.hidden = s.toTrain || running !== null || !newest || !state.can_learn;
   hint.querySelector(".learn-hint-text").textContent = hint.hidden ? "" : `${s.compact ? learnedText(newest) : ""} ${againText(newest.number, fresh, info.current ?? null)}`.trim();
+  hint.querySelector(".learn-hint-suggest")?.remove();
+  if (!hint.hidden && fresh === 0 && s.unseen) {
+    hint.append(suggestButton(s.unseen, () => suggestUnseen(s)));
+    hint.lastElementChild.classList.add("learn-hint-suggest", "btn-sm");
+  }
   const auto = s.learnable && state ? state.auto ?? null : null;
   s.autoRow?.update(auto);
   s.autoBar?.update(auto);
@@ -373,6 +380,7 @@ async function refresh(s, fresh = true) {
     const query = modelsQuery(type, panelOptions(s));
     const known = fresh || query !== "" ? null : s.known?.();
     s.info = s.learnable ? known ?? await api(`${base}/models${query}`, { quiet: true }) : { models: [], state: null };
+    s.unseen = s.learnable ? await readUnseen(base, s.info) : null;
     if (type === ANOMALY && s.learnable) {
       s.normalId = (await api(`${base}/classes`, { quiet: true })).classes.find((item) => item.reserved === true)?.id ?? null;
     }
@@ -538,7 +546,10 @@ async function start(s, consent, again = false) {
       paint(s);
       const chosen = panelOptions(s);
       const weights = error.code === "weights_consent_required";
-      if (await (weights ? askConsent(error.params, "ui.learn.consent.accept", error.params?.label || variantLabel(s.families, chosen.family, chosen.variant)) : askLearnAgain(error.params))) {
+      const answer = await (weights ? askConsent(error.params, "ui.learn.consent.accept", error.params?.label || variantLabel(s.families, chosen.family, chosen.variant)) : askLearnAgain(error.params, s.unseen));
+      if (answer === "suggest") {
+        await suggestUnseen(s);
+      } else if (answer) {
         await start(s, consent || weights, again || !weights);
       }
       return;
@@ -546,6 +557,20 @@ async function start(s, consent, again = false) {
     keepFailure(s, error);
   }
   await finish(s, ended);
+}
+
+/**
+ * Ask the current version to suggest for the images it has not seen, then read the versions again.
+ * @param {Object} s - the state of the panel.
+ * @returns {Promise<void>} resolves when the job was accepted (a refusal is shown by the request).
+ */
+async function suggestUnseen(s) {
+  try {
+    await suggestOnNew(s.base, s.unseen.model);
+  } catch {
+    return;  // the request already showed why
+  }
+  await refresh(s);
 }
 
 /**
