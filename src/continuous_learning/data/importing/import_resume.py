@@ -1,23 +1,37 @@
-"""What a folder import keeps when it stops and will go on, so its next attempt does not start again.
+"""What an import keeps when it stops and will go on, so its next attempt does not start again.
 
-A folder import that stops because the app closes or a person cancels it (``JobContext.keeps_files``)
-writes ``runs/<job id>/import.json``: the files it finished, by path, and its report. The next attempt of the
-same job leaves those files out, counts them as done and kept, and adds its own report to theirs; the task the
+An import that stops because the app closes or a person pauses it (``JobContext.keeps_files``) writes
+``runs/<job id>/import.json``: the files it finished, by path, and its report. The next attempt of the same
+job leaves those files out, counts them as done and kept, and adds its own report to theirs; the task the
 earlier attempt put its images in stays open for the images that follow. The run folder goes with the job
 (``ml/core/resume.py``).
+
+The files a browser uploaded are moved into ``runs/<job id>/uploads`` as soon as the job is queued, with
+``files.json``, the name, group and folder of each one (``list_uploads``), so a job that goes on after a
+restart or a pause finds them there.
 """
 
 import json
+import os
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from continuous_learning.core.job_entry import run_dir
 from continuous_learning.core.storage import JsonObject, write_json
-from continuous_learning.projects.image_records import Added, Candidate, Duplicate, ImportReport, Refusal
+from continuous_learning.projects.image_records import (
+    Added,
+    Candidate,
+    Duplicate,
+    ImportReport,
+    Refusal,
+    Spooled,
+)
 
 EARLIER_FILE = "import.json"
 FORMAT_VERSION = 1
+UPLOADS_DIR = "uploads"  # in the run folder: the files a browser uploaded, until the import is over
+LISTING_FILE = "files.json"  # in the folder of the uploads: what each file is
 
 
 @dataclass(frozen=True)
@@ -127,3 +141,62 @@ def keep_earlier(path: Path, earlier: Earlier, candidates: Sequence[Candidate], 
         "task": report.task,
     }
     write_json(path, data)
+
+
+def uploads_folder(workspace_root: Path, job_id: str) -> Path:
+    """Name the folder that holds the files a browser uploaded for an import job.
+
+    Args:
+        workspace_root: the workspace.
+        job_id: the job.
+
+    Returns:
+        ``runs/<job id>/uploads``.
+    """
+    return run_dir(workspace_root, job_id) / UPLOADS_DIR
+
+
+def list_uploads(spooled: Spooled) -> None:
+    """Write beside the uploaded files what each one is (``files.json``), so they can be read again anywhere.
+
+    Args:
+        spooled: the files copied by ``Images.spool_uploads``, all in ``spooled.folder``.
+    """
+    rows = [[item.path.name, item.name, item.group, item.source, item.folder] for item in spooled.candidates]
+    write_json(spooled.folder / LISTING_FILE, {"format_version": FORMAT_VERSION, "files": rows})
+
+
+def settle_uploads(spooled: Path, folder: Path) -> None:
+    """Move the uploaded files into the run folder of their job, once (the first caller moves them).
+
+    Args:
+        spooled: the temporary folder they were copied to.
+        folder: ``uploads_folder`` of the job.
+    """
+    if folder.is_dir():
+        return
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        os.replace(spooled, folder)
+    except OSError:
+        if not folder.is_dir():  # not moved by another caller at the same moment
+            raise
+
+
+def read_uploads(folder: Path) -> list[Candidate]:
+    """Read the uploaded files of a job, in the order they were sent.
+
+    Args:
+        folder: ``uploads_folder`` of the job.
+
+    Returns:
+        The files to import; none when the folder or its listing is gone.
+    """
+    try:
+        rows = json.loads((folder / LISTING_FILE).read_text(encoding="utf-8"))["files"]
+        return [
+            Candidate(folder / str(row[0]), str(row[1]), str(row[2]), str(row[3]), str(row[4]))
+            for row in rows
+        ]
+    except (OSError, ValueError, TypeError, KeyError, IndexError):
+        return []

@@ -6,10 +6,21 @@ from continuous_learning.data.importing.import_resume import (
     Earlier,
     earlier_file,
     keep_earlier,
+    list_uploads,
     merged,
     read_earlier,
+    read_uploads,
+    settle_uploads,
+    uploads_folder,
 )
-from continuous_learning.projects.image_records import Added, Candidate, Duplicate, ImportReport, Refusal
+from continuous_learning.projects.image_records import (
+    Added,
+    Candidate,
+    Duplicate,
+    ImportReport,
+    Refusal,
+    Spooled,
+)
 
 
 def candidates(tmp_path: Path, count: int) -> list[Candidate]:
@@ -56,3 +67,19 @@ def test_the_report_of_an_attempt_adds_to_the_earlier_one(tmp_path: Path):
     assert [item.id for item in whole.added] == ["a", "b"] and len(whole.duplicates) == 1
     assert (whole.masks, whole.masks_unsure) == (1, 2)  # unsure masks are of the whole folder, found once
     assert whole.task == {"id": 1, "images": 2}
+
+
+def test_uploads_move_once_into_the_run_folder_and_read_back_anywhere(tmp_path: Path):
+    spool = tmp_path / "tmp" / "upload-1"
+    spool.mkdir(parents=True)
+    (spool / "00001.png").write_bytes(b"x")
+    files = [Candidate(spool / "00001.png", "a.png", "2026", "photos/a.png", "photos")]
+    list_uploads(Spooled(spool, files))
+    folder = uploads_folder(tmp_path, "j0001")
+    settle_uploads(spool, folder)
+    settle_uploads(spool, folder)  # the second caller finds them moved
+    assert not spool.exists() and (folder / "00001.png").read_bytes() == b"x"
+    assert read_uploads(folder) == [
+        Candidate(folder / "00001.png", "a.png", "2026", "photos/a.png", "photos")
+    ]
+    assert read_uploads(tmp_path / "gone") == []

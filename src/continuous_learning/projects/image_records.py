@@ -260,7 +260,7 @@ class Spooled:
     """Uploaded files copied to disk, waiting for the import.
 
     Attributes:
-        folder: the temporary folder that holds them; remove it when the import is over.
+        folder: the temporary folder that holds them, until the import job moves it into its run folder.
         candidates: the files to import.
     """
 

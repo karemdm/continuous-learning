@@ -204,6 +204,7 @@ def add_remakes(
         archive_jobs.RESUME_EXPORT: partial(archive_jobs.resume_export, scheduler, projects, families),
         archive_jobs.RESUME_IMPORT: partial(archive_jobs.resume_import, scheduler, projects),
         import_jobs.RESUME_FOLDER: partial(import_jobs.resume_import_folder, scheduler, images, tasks),
+        import_jobs.RESUME_UPLOADS: partial(import_jobs.resume_import_uploads, scheduler, images, tasks),
         dataset_export.RESUME_DATASET: partial(
             export_remakes.resume_dataset, scheduler, images, labels, tasks
         ),
