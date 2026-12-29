@@ -19,6 +19,7 @@ const MEDIUM_MS = 1000;
 const SLOW_MS = 2000;
 const FAST_ANSWERS = 6;  // answers read at the fast pace: the first three seconds
 const MEDIUM_ANSWERS = 30;  // then answers read every second: the first half minute
+const PROJECT_ENDED = 50;  // the ended jobs of a project read: an upload of 10,000 files sent in 50 batches reports whole
 
 /** The poller of each job followed now, by job id: a page asks the server once per answer, however many listen. */
 const followed = new Map();
@@ -220,15 +221,20 @@ export async function cancelFollowedJob(s) {
 }
 
 /**
- * Read the jobs of a project, newest first. The parts of a page that open together (the import, the export and
- * the Learn button of Data) share one request while it is waiting for its answer.
+ * Read the jobs of a project: those queued or running, then the last ones that ended (at most `PROJECT_ENDED`), newest
+ * first. The parts of a page that open together (the import, the export and the Learn button of Data) share one read
+ * while it is waiting for its answer.
  * @param {string} projectId - the project.
  * @returns {Promise<Object[]>} the jobs as the API gives them; do not change the list, other readers share it.
  */
 export function projectJobs(projectId) {
   let read = listing.get(projectId);
   if (read === undefined) {
-    read = api(`/api/jobs?project=${encodeURIComponent(projectId)}`, { quiet: true }).then((answer) => answer.jobs);
+    const project = `/api/jobs?project=${encodeURIComponent(projectId)}`;
+    read = Promise.all([
+      api(`${project}&state=queued&state=running`, { quiet: true }),
+      api(`${project}&state=done&state=failed&state=cancelled&limit=${PROJECT_ENDED}`, { quiet: true }),
+    ]).then(([live, ended]) => [...live.jobs, ...ended.jobs]);
     listing.set(projectId, read);
     read.finally(() => listing.delete(projectId)).catch(() => undefined);
   }

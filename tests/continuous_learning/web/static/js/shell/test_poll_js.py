@@ -171,18 +171,18 @@ def test_the_active_job_is_the_first_unfinished_one_that_matches():
         PAGE
         + """
 answers = [{ body: { jobs: [
-  { id: "a", state: "done", kind: "import" }, { id: "b", state: "running", kind: "train" },
-  { id: "c", state: "queued", kind: "import" }, { id: "d", state: "running", kind: "import" },
-] } }];
+  { id: "b", state: "running", kind: "train" }, { id: "c", state: "queued", kind: "import" },
+  { id: "d", state: "running", kind: "import" },
+] } }, { body: { jobs: [{ id: "a", state: "done", kind: "import" }] } }];
 const found = await mod.findActiveJob("p 1/x", (item) => item.kind === "import");
-answers = [{ body: { jobs: [{ id: "a", state: "failed", kind: "import" }] } }];
+answers = [{ body: { jobs: [] } }, { body: { jobs: [{ id: "a", state: "failed", kind: "import" }] } }];
 const none = await mod.findActiveJob("p1", () => true);
 return { found: found.id, none, url: urls[0] };
 """,
     )
     assert seen["found"] == "c"
     assert seen["none"] is None
-    assert seen["url"] == "/api/jobs?project=p%201%2Fx"
+    assert seen["url"] == "/api/jobs?project=p%201%2Fx&state=queued&state=running"
 
 
 @needs_node
@@ -288,13 +288,18 @@ def test_reads_of_the_jobs_of_a_project_share_one_request_while_it_waits_for_its
         MODULE,
         PAGE
         + """
-answers = [{ body: { jobs: [{ id: "a" }] } }, { body: { jobs: [{ id: "b" }] } }];
+answers = [
+  { body: { jobs: [{ id: "a" }] } }, { body: { jobs: [{ id: "x" }] } },
+  { body: { jobs: [] } }, { body: { jobs: [{ id: "y" }] } },
+];
 const [first, second] = await Promise.all([mod.projectJobs("p1"), mod.projectJobs("p1")]);
 const later = await mod.projectJobs("p1");
-return { first: first[0].id, second: second[0].id, later: later[0].id, urls };
+return { first: first.map((job) => job.id), second: second[0].id, later: later[0].id, urls };
 """,
     )
-    assert seen == {"first": "a", "second": "a", "later": "b", "urls": ["/api/jobs?project=p1"] * 2}
+    live = "/api/jobs?project=p1&state=queued&state=running"
+    ended = "/api/jobs?project=p1&state=done&state=failed&state=cancelled&limit=50"
+    assert seen == {"first": ["a", "x"], "second": "a", "later": "y", "urls": [live, ended] * 2}
 
 
 @needs_node
