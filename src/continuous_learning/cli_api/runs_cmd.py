@@ -1,4 +1,4 @@
-"""``continuous-learning runs``: list the learnings of a type, delete a cancelled or failed one."""
+"""``continuous-learning runs``: list the learnings of a type, delete a paused, canceled or failed one."""
 
 import argparse
 from typing import Any
@@ -29,19 +29,23 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     runs = commands.add_parser(
         "runs",
         parents=project_options(),
-        help="list the learnings of a type; delete a cancelled or failed one",
+        help="list the learnings of a type; delete a paused, canceled or failed one",
         description=(
-            "List the learnings of a type, newest first. --delete JOB deletes a cancelled or failed one with"
-            " what it owns (its row in the jobs list, working files, checkpoint and log);"
+            "List the learnings of a type, newest first. --delete JOB deletes a paused, canceled or failed"
+            " one with what it owns (its row in the jobs list, working files, checkpoint and log);"
             " --delete-stopped deletes all of them. Downloaded weights, embeddings, thumbnails and versions"
             " stay."
         ),
     )
     add_type_option(runs)
     remove = runs.add_mutually_exclusive_group()
-    remove.add_argument("--delete", default=None, metavar="JOB", help="delete this cancelled or failed run")
     remove.add_argument(
-        "--delete-stopped", action="store_true", help="delete every cancelled or failed run of the type"
+        "--delete", default=None, metavar="JOB", help="delete this paused, canceled or failed run"
+    )
+    remove.add_argument(
+        "--delete-stopped",
+        action="store_true",
+        help="delete every paused, canceled or failed run of the type",
     )
 
 
@@ -87,7 +91,7 @@ def list_runs(transport: Transport, args: argparse.Namespace) -> object:
 
 
 def delete_runs(transport: Transport, args: argparse.Namespace) -> object:
-    """Ask the API to delete one cancelled or failed run, or all of them.
+    """Ask the API to delete one paused, canceled or failed run, or all of them.
 
     Args:
         transport: the connection to the API.

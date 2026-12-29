@@ -58,6 +58,25 @@ def test_list_sends_the_filters_and_the_limit():
     ]
 
 
+def test_list_takes_the_state_words_it_prints_and_the_api_names():
+    args = build_parser().parse_args(
+        ["jobs", "list", "--state", "waiting", "--state", "cancelled", "--state", "paused"]
+    )
+    assert args.state == ["waiting", "canceled", "paused"]
+    transport = FakeTransport([{"jobs": [], "total": 0}])
+    list_jobs(transport, args)
+    assert transport.calls == [("GET", "/api/jobs?limit=20&state=queued&state=cancelled")]
+
+
+def test_list_tells_a_paused_job_from_a_canceled_one():
+    paused, canceled = job("j0002", "cancelled", resumable=True), job("j0001", "cancelled", resumable=False)
+    args = build_parser().parse_args(["jobs", "list", "--state", "paused", "--limit", "1"])
+    transport = FakeTransport([{"jobs": [paused, canceled, paused], "total": 4}])
+    answer = list_jobs(transport, args)
+    assert transport.calls == [("GET", "/api/jobs?limit=500&state=cancelled")]
+    assert answer == {"jobs": [paused], "total": 3}  # one past the page of the API may be paused too
+
+
 @pytest.mark.parametrize(
     "argv",
     [["jobs", "--port", "8126"], ["jobs", "--port", "8126", "list"], ["jobs", "list", "--port", "8126"]],

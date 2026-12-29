@@ -16,7 +16,9 @@ from continuous_learning.cli_api.runner import (
 from continuous_learning.cli_api.transport import Transport
 from continuous_learning.core.errors import texts
 
-STATES = ("queued", "running", "done", "failed", "cancelled")
+STATES = ("waiting", "running", "done", "failed", "canceled", "paused")  # the words the list prints
+API_STATES = {"waiting": "queued", "canceled": "cancelled", "paused": "cancelled"}  # the others are the same
+OLD_WORDS = {"queued": "waiting", "cancelled": "canceled"}  # the API names, still taken
 HEADER = ("ID", "Project", "State", "Created", "Activity")
 DEFAULT_LIMIT = 20
 MAX_LIMIT = 500  # the most the API gives in one answer (``LIMIT_MAX`` of ``web/api/system/jobs_api.py``)
@@ -48,7 +50,14 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         description="List the jobs, newest first.",
     )
     listing.add_argument("--project", default=None, metavar="ID", help="only the jobs of this project")
-    listing.add_argument("--state", action="append", choices=STATES, default=None, help="repeat for several")
+    listing.add_argument(
+        "--state",
+        action="append",
+        type=state_argument,
+        choices=STATES,
+        default=None,
+        help="repeat for several (paused: a canceled job that kept its work)",
+    )
     listing.add_argument(
         "--kind",
         action="append",
@@ -120,23 +129,47 @@ def check_project(transport: Transport, args: argparse.Namespace) -> None:
         transport.call("GET", f"/api/projects/{id_segment(args.project)}")
 
 
+def state_argument(value: str) -> str:
+    """Read a ``--state`` word, taking the API names ``queued`` and ``cancelled`` too.
+
+    Args:
+        value: the word typed.
+
+    Returns:
+        The word the list prints for that state.
+    """
+    return OLD_WORDS.get(value, value)
+
+
 def list_jobs(transport: Transport, args: argparse.Namespace) -> object:
-    """Ask the API for the jobs.
+    """Ask the API for the jobs, in the states chosen by the words the list prints.
+
+    ``paused`` and ``canceled`` are both ``cancelled`` for the API: when only one of them is chosen, the
+    command asks for the most the API gives and keeps the jobs whose word matches.
 
     Args:
         transport: the connection to the API.
         args: the parsed options (``project``, ``state``, ``kind``, ``limit``).
 
     Returns:
-        The answer of ``GET /api/jobs``.
+        The answer of ``GET /api/jobs``, with only the jobs of the chosen words.
     """
-    query: list[tuple[str, str]] = [("limit", str(args.limit))]
+    words = set(args.state or [])
+    split = len(words & {"paused", "canceled"}) == 1
+    query: list[tuple[str, str]] = [("limit", str(MAX_LIMIT if split else args.limit))]
     check_project(transport, args)
     if args.project:
         query.append(("project", args.project))
-    query += [("state", state) for state in args.state or []]
+    query += [
+        ("state", state) for state in dict.fromkeys(API_STATES.get(word, word) for word in args.state or [])
+    ]
     query += [("kind", kind) for kind in args.kind or []]
-    return transport.call("GET", f"/api/jobs?{urlencode(query)}")
+    answer = transport.call("GET", f"/api/jobs?{urlencode(query)}")
+    if not split:
+        return answer
+    found = [job for job in answer["jobs"] if state_word(job) in words]
+    uncounted = answer["total"] - len(answer["jobs"])  # past the most the API gives: their words are unknown
+    return {"jobs": found[: args.limit], "total": len(found) + uncounted}
 
 
 def pause_job(transport: Transport, args: argparse.Namespace) -> object:
