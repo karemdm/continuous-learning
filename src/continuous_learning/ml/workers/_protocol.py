@@ -99,6 +99,7 @@ class Session:
         self._lock = threading.Lock()
         self._cancel = threading.Event()
         self._last_progress = 0.0
+        self._last_phase = ""
         self._heart_stopped = threading.Event()
         self._heart: threading.Thread | None = None
 
@@ -147,7 +148,7 @@ class Session:
             self._out.flush()
 
     def progress(self, phase: str, done: int, total: int, unit: str | None = None, kept: int = 0) -> None:
-        """Report progress; lines closer than ``PROGRESS_INTERVAL`` are dropped, except the last one.
+        """Report progress; a phase drops lines closer than ``PROGRESS_INTERVAL``, but not its first or last.
 
         Args:
             phase: what is being done (``embed``, ``self_check``...).
@@ -158,9 +159,11 @@ class Session:
                 restart); 0 leaves it out.
         """
         now = time.monotonic()
-        if done < total and now - self._last_progress < PROGRESS_INTERVAL and self._last_progress:
+        recent = now - self._last_progress < PROGRESS_INTERVAL and self._last_progress
+        if done < total and recent and phase == self._last_phase:
             return
         self._last_progress = now
+        self._last_phase = phase
         extra: dict[str, Any] = {} if unit is None else {"unit": unit}
         if kept > 0:
             extra["kept"] = kept

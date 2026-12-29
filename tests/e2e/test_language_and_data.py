@@ -31,7 +31,7 @@ def test_select_all_and_clear_selection_in_the_data_grid(page, server, tmp_path)
     go(page, server, f"/p/{project}/data")
     page.locator("li.thumb").first.wait_for()
     assert page.locator("li.thumb[aria-selected=true]").count() == 0
-    page.get_by_role("button", name="Select all shown").click()
+    page.get_by_role("button", name=re.compile("Select all")).click()
     page.locator("li.thumb[aria-selected=true]").nth(4).wait_for()
     assert page.locator("li.thumb[aria-selected=true]").count() == 5
     # every shown image is selected: the select-all button turns into Clear in place, the bar's Clear hides

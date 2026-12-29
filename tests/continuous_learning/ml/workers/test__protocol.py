@@ -77,6 +77,16 @@ def test_progress_is_throttled_but_the_last_one_always_goes():
     assert len(written) < 10
 
 
+def test_the_first_progress_of_a_new_phase_always_goes():
+    out = io.StringIO()
+    session = Session("j1", out)
+    session.progress("embed", 1, 10)
+    session.progress("embed", 2, 10)
+    session.progress("train", 3, 10, "steps", kept=3)
+    written = [(line["phase"], line["done"]) for line in lines(out) if line["type"] == "progress"]
+    assert written == [("embed", 1), ("train", 3)]
+
+
 def test_progress_names_its_unit_only_when_given():
     out = io.StringIO()
     session = Session("j1", out)

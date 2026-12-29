@@ -1,0 +1,1 @@
+- Internal: the first progress line of each phase is no longer dropped by the throttle, and the data-grid e2e test looks for the "Select all" button by its current name.
