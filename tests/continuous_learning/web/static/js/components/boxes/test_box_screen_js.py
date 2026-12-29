@@ -125,7 +125,7 @@ def test_the_box_screen_has_the_review_queue_and_the_threshold_of_the_design():
     css = read_label_css()
     assert ".label-stage > .box-threshold { grid-row: 7;" in css
     assert ".box-threshold .threshold-range { order: 2; flex: 1 1 120px;" in css
-    assert ".label-current:has(.current-editing) > .threshold-actions { display: none; }" in css
+    assert ".label-current > .threshold-actions" not in css  # accept in bulk stays in the bar
     assert ".shape-row.is-suggestion .class-swatch" in css
     assert ".label-layout[data-empty] .label-rail" in css and ".threshold-count.is-skeleton" in css
 
@@ -134,7 +134,7 @@ def test_the_review_strip_names_what_accept_in_bulk_takes_and_hints_the_correct_
     """Accept in batch says it takes the Likely boxes; Correct had no visible hint."""
     for language, likely in (("en", "Likely"), ("pt", "Prováveis")):
         texts = words(language)
-        assert likely in texts["ui.boxbatch.button"]
+        assert all(likely in texts[f"ui.likelybatch.button.{reach}"] for reach in ("project", "task", "job"))
         assert "Enter" in texts["ui.boxreview.editing"] and "Esc" in texts["ui.boxreview.editing"]
         assert "Enter" in texts["ui.boxreview.hint"]
 

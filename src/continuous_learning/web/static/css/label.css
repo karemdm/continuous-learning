@@ -273,18 +273,14 @@
   .current-how { display: none; }
   .current-how.current-first, .current-how.current-editing, .current-how.current-selected { display: inline; }
 }
-/* in the Correct state the keys matter more than accepting in bulk: the hint takes the room of the two buttons */
-.label-current:has(.current-editing) > .threshold-actions { display: none; }
 .label-current > .current-how:is(.current-editing, .current-selected) { flex-shrink: 20; }  /* the chip keeps its class name; the hint gives way */
 .label-current:has(.current-editing) .suggest-word { display: none; }  /* the icon still says the level */
-/* with the side panel the strip of a suggestion can be narrower than its parts: tighter buttons, and the chip gives way
-   (it ends in an ellipsis) so the accept buttons stay inside the strip */
+/* with the side panel the strip of a suggestion can be narrower than its parts: the chip gives way (it ends in an
+   ellipsis) so the answer buttons stay inside the strip */
 @container (max-width: 800px) {
   .label-current { gap: var(--space-2); }
   .label-current > .suggest-chip { flex: 0 0 auto; max-inline-size: 14rem; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }  /* the class name is read in full up to 14 rem; the level is the icon (its word is in the tooltip) */
   .label-current > .suggest-chip .suggest-word { display: none; }
-  .label-current > .threshold-actions { gap: var(--space-1); }
-  .label-current > .threshold-actions .btn { padding-inline: var(--space-2); font-size: var(--text-sm); }
 }
 .current-chip { font-size: var(--text-md); }
 .current-how { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-base); }

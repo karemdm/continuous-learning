@@ -162,23 +162,7 @@ export function paintZoom(s, zoom) {
 export function paintCurrent(s) {
   paintStrip(s);
   paintGeometry(s);  // the outline follows the object while it is moved
-  placeActions(s);
   paintCheck(s);  // Confirm of "Check labels" waits while the image has no label
-}
-
-/**
- * Put "Accept the likely ones in this image" and "Accept the likely..." in the strip of the image from 1100 px (free
- * space at its right), whatever the strip shows, so the bar under the image keeps one height and the image never
- * moves when the selection changes; under the slider on narrower screens (under 1100 px), where the strip has no room.
- * @param {Object} s - the state of the screen (`createState`).
- */
-export function placeActions(s) {
-  const holder = s.q("#label-current");
-  if (s.wide.matches) {
-    holder.append(s.threshold.actions);
-  } else {
-    s.threshold.dock();
-  }
 }
 
 /**

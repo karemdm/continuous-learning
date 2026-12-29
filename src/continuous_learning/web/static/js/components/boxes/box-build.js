@@ -50,7 +50,7 @@ import { applyReview, createClass, maskUrl, openBatch, readSteps, refreshSummary
 import { closeDraw, deleteRow, digitOf, duplicateSelected, filterChanged, hideAll, hoverRow, modelSeen, openDraw, pickedSuggestion, reviewChanged, rowsVisibility, scopeChanged, selectBox, selectRow, swipeImage, thresholdChanged, tuneChanged } from "./box-hooks.js";
 import { askConflict, changed, readCurrentAgain, removeAllBoxes, reviewSaved, saved, toggleAbsent, toggleComplete, travel } from "./box-marks.js";
 import { canLeave, chooseClass, cycleFill, imageGone, keysBackToImage, setQueueOpen, setTool, showImage, visible } from "./box-nav.js";
-import { announce, currentState, paintButtons, paintHelp, paintNextReady, paintQueue, paintSave, paintScope, paintZoom, placeActions } from "./box-paint.js";
+import { announce, currentState, paintButtons, paintHelp, paintNextReady, paintQueue, paintSave, paintScope, paintZoom } from "./box-paint.js";
 import { AUTO_KEY, HELP_NOTE, QUEUE_KEY } from "./box-state.js";
 import { paintCanvasKeys, paintStrip } from "./box-strip.js";
 
@@ -93,7 +93,6 @@ export function buildHeader(s) {
   s.reviewFilter.set({ segment: reviewSegment(s.filter), level: s.filter.level ?? null, status: s.filter.status?.[0] ?? null, includeReference: s.includeHeld, order: s.order });
   s.reviewFilter.setCounts(s.counts, s.loadedModel);
   s.q("#label-layout").before(s.reviewFilter.element);
-  s.wide = window.matchMedia("(min-width: 1100px)");
 }
 
 /**
@@ -183,6 +182,7 @@ export function buildReview(s) {
     onAcceptAll: () => acceptAll(s),
     onBatch: () => openBatch(s),
     isComplete: () => Boolean(currentState(s)?.complete),
+    scope: () => s.scope,
   });
   s.errorLayer = createErrorLayer({
     host: s.canvas.layer("errors"),
@@ -380,7 +380,6 @@ export function buildBar(s) {
   anchorToasts(s.q(".label-toolbar"), s.signal, s.q(".label-classes"));
   s.q(".label-toolbar").addEventListener("click", (event) => keysBackToImage(s, event), { signal: s.signal });
   s.q(".label-toolbar").after(s.threshold.element);
-  s.wide.addEventListener("change", () => placeActions(s));
 }
 
 /**

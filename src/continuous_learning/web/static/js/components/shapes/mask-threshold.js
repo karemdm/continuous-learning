@@ -1,6 +1,6 @@
 /**
  * The bar of the review of suggested masks and regions: the slider that decides which suggestions of the image are
- * shown, the live count and "Accept the Likely...".
+ * shown, the live count and "Accept all Likely (whole task)…".
  *
  * The slider is there only when the version that suggested gives real scores (`provides_scores`):
  * their steps are the cutoffs the server places by rank of the scores of the whole scope (`thresholds` of
@@ -9,7 +9,9 @@
  * score is never shown). For hard
  * masks every suggestion is Uncertain, so the bar leaves them out and says so. The slider only hides: nothing stored
  * changes. `[` and `]` move it one step. Shift+A accepts every suggestion of the image the slider shows, whatever its
- * level, after one question (no button: Mark complete accepts the Likely ones too) and does nothing while none is shown. "Accept the likely..." opens the batch dialog (`box-batch.js`) for the whole scope.
+ * level, after one question (no button: Mark complete accepts the Likely ones too) and does nothing while none is shown. "Accept all Likely (whole task)…" (job,
+ * task or project, as the scope bar says) opens the batch dialog (`box-batch.js`) for the whole scope; it sits at the
+ * end of the bar, and while the scope has no Likely suggestion it is not there and one short line says why.
  * @module components/shapes/mask-threshold
  */
 
@@ -17,7 +19,7 @@ import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { readSetting, writeSetting } from "../../shell/store.js";
-import { buildEnds, dock, paintEnds, returnFocus } from "../review/review-levels.js";
+import { batchText, buildEnds, paintEnds, returnFocus } from "../review/review-levels.js";
 
 /** The levels a suggested mask can have. */
 const LEVELS = ["likely", "uncertain"];
@@ -36,8 +38,7 @@ function createState(options) {
   s.count = el("span", { class: "threshold-count", role: "status", "aria-live": "polite" });
   s.more = el("button", { type: "button", class: "btn btn-link btn-sm", onclick: () => showMore(s) });
   s.batch = el("button", { type: "button", class: "btn btn-secondary btn-sm threshold-batch", onclick: () => s.onBatch() });
-  s.why = el("span", { class: "threshold-why muted", id: "threshold-why", hidden: true });
-  s.batch.setAttribute("aria-describedby", s.why.id);
+  s.why = el("span", { class: "threshold-why muted", hidden: true });
   s.note = el("p", { class: "threshold-note muted", hidden: true });
   s.ask = el("div", { class: "threshold-ask", role: "group", hidden: true });
   s.actions = el("span", { class: "threshold-actions" }, s.batch);
@@ -102,16 +103,15 @@ export function noLikelyMaskText(likely) {
 }
 
 /**
- * Draw "Accept the Likely..." and the reason no Likely suggestion can be accepted.
+ * Draw "Accept all Likely (whole task)…", or in its place the reason no Likely suggestion can be accepted.
  * @param {Object} s - the state of the bar.
+ * @param {boolean} answered - every suggestion of the image on screen is answered (its own line says so).
  */
-function paintActions(s) {
+function paintActions(s, answered) {
   const { batch, tally, batchCount, likely } = s;
-  batch.textContent = t("ui.maskbatch.button");
-  batch.disabled = batchCount === 0;
-  batch.title = batchCount === 0 ? noLikelyMaskText(likely) : "";
-  batch.setAttribute("aria-disabled", String(batchCount === 0));
-  s.why.textContent = (tally.total > 0 && tally.acceptable === 0) || batch.disabled ? noLikelyMaskText(likely) : "";
+  batch.textContent = batchText(s.scope());
+  batch.hidden = batchCount === 0;
+  s.why.textContent = !answered && ((tally.total > 0 && tally.acceptable === 0) || batch.hidden) ? noLikelyMaskText(likely) : "";
   s.why.hidden = s.why.textContent === "";
   s.why.classList.toggle("is-reason", Boolean(likely) && likely.status !== "calibrated");
 }
@@ -129,11 +129,11 @@ function paint(s) {
   paintLine(s, text);
   const hidden = scored && tally.total > 0 && tally.shown === 0;
   const answered = s.reserved && tally.total === 0 && s.batchCount === 0;
-  const doneKey = s.isComplete() ? "ui.maskreview.threshold.answered_done" : "ui.maskreview.threshold.answered";
-  s.count.textContent = answered ? t(doneKey) : hidden ? t("ui.maskreview.threshold.hidden", { count: tally.total }) : text;
+  const done = answered && s.isComplete() ? "ui.maskreview.threshold.answered_done" : "ui.maskreview.threshold.answered";
+  s.count.textContent = answered ? t(done) : hidden ? t("ui.maskreview.threshold.hidden", { count: tally.total }) : text;
   s.more.textContent = t("ui.maskreview.threshold.more");
   s.more.hidden = !hidden;
-  paintActions(s);
+  paintActions(s, answered);
   s.element.hidden = tally.total === 0 && s.batchCount === 0 && !s.reserved;
   s.actions.hidden = s.element.hidden;
   s.element.classList.toggle("is-batch-only", tally.total === 0 && !answered);
@@ -293,21 +293,20 @@ function step(s, direction) {
  * @param {string} options.projectId - the project (the place of the slider is kept per project).
  * @param {Function} options.onChange - called with the score from which suggestions are shown when the slider moves.
  * @param {Function} options.onAcceptAll - called when the person confirms the suggestions of the image that are shown (Shift+A).
- * @param {Function} options.onBatch - called when the person opens "Accept the likely...".
+ * @param {Function} options.onBatch - called when the person opens "Accept all Likely (whole task)…".
  * @param {Function} [options.isComplete] - tells whether the image on screen is marked complete.
- * @returns {Object} the bar, with the same face as `createBoxThreshold`: `element`, `actions`, `dock()`, `setSteps`,
+ * @param {Function} [options.scope] - gives the task and job of the scope bar (null: the whole project).
+ * @returns {Object} the bar, with the same face as `createBoxThreshold`: `element`, `setSteps`,
  *   `setBatch(count, likely)`, `setTally`, `value()`, `levels()`, `step(direction)`, `askAcceptAll()`, `asking()` and `refresh()`, plus
  *   `setScored(on)`, `setSource(model)` (the version of the suggestions of the image, when not the one of the header)
  *   and `setScores(scores)` (the steps of the image on screen, used until the scope gives its own).
  */
-export function createMaskThreshold({ projectId, onChange, onAcceptAll, onBatch, isComplete = () => false }) {
-  const s = createState({ projectId, onChange, onAcceptAll, onBatch, isComplete });
+export function createMaskThreshold({ projectId, onChange, onAcceptAll, onBatch, isComplete = () => false, scope = () => null }) {
+  const s = createState({ projectId, onChange, onAcceptAll, onBatch, isComplete, scope });
   s.ask.addEventListener("keydown", (event) => onAskKey(s, event));
   paint(s);
   return {
     element: s.element,
-    actions: s.actions,
-    dock: () => dock(s),
     setSteps: (thresholds) => setSteps(s, thresholds),
     setBatch: (count, likely) => setBatch(s, count, likely),
     setScored: (on) => setScored(s, on),

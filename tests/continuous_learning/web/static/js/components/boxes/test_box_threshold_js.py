@@ -19,19 +19,19 @@ bar.setSteps([0.9, 0.5]);
 
 
 @needs_node
-def test_accept_in_batch_is_off_and_says_why_in_view_and_the_bar_has_no_per_image_button_or_level_toggles():
+def test_accept_in_batch_is_gone_without_a_likely_box_and_one_line_says_why_and_the_bar_has_no_level_toggles():
     shown = dom_run(
         MODULE,
         BAR
         + """
         bar.setTally({ shown: 2, total: 2, acceptable: 0 });
         const buttons = [...bar.element.querySelectorAll("button")].filter((b) => !b.closest(".threshold-ask") && b.className.includes("btn-secondary"));
-        return { described: batch.getAttribute("aria-describedby"), id: why.id, off: batch.disabled, buttons: buttons.length,
+        return { gone: batch.hidden, buttons: buttons.length,
           why: [why.hidden, why.textContent], muted: why.classList.contains("muted"), levels: [...bar.levels()] };
         """,
     )
-    assert shown["described"] == shown["id"] and shown["off"] is True and shown["muted"] is True
-    # "Accept the Likely..." only: Mark complete accepts the Likely rest of the image
+    assert shown["gone"] is True and shown["muted"] is True
+    # "Accept all Likely..." only: Mark complete accepts the Likely rest of the image
     assert shown["buttons"] == 1
     assert shown["why"] == [False, "ui.boxreview.accept_all.none"]
     assert shown["levels"] == ["likely", "uncertain"]  # the slider alone decides how many boxes are shown
@@ -58,8 +58,31 @@ def test_shift_a_asks_in_the_bar_and_close_gives_the_focus_back():
     assert shown == [[True, "ui.boxreview.accept_all.ask"], False, True]
 
 
-def test_the_buttons_of_accept_in_batch_look_off():
-    assert ".threshold-foot .btn:disabled { opacity: 0.55;" in read_label_css()
+@needs_node
+def test_accept_in_batch_names_the_reach_of_the_scope_bar_and_stays_at_the_end_of_the_bar():
+    shown = dom_run(
+        MODULE,
+        """
+        let scope = null;
+        const bar = mod.createBoxThreshold({ projectId: "p1", onChange() {}, onAcceptAll() {}, onBatch() {}, scope: () => scope });
+        const batch = bar.element.querySelector(".threshold-batch");
+        bar.setBatch(3);
+        const names = [batch.textContent];
+        for (const next of [{ task: 2, job: null }, { task: 2, job: 1 }]) {
+          scope = next;
+          bar.refresh();
+          names.push(batch.textContent);
+        }
+        return [names, batch.hidden, bar.element.contains(batch), "actions" in bar, "dock" in bar];
+        """,
+    )
+    assert shown == [
+        ["ui.likelybatch.button.project", "ui.likelybatch.button.task", "ui.likelybatch.button.job"],
+        False,
+        True,
+        False,
+        False,
+    ]
 
 
 @needs_node

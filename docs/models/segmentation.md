@@ -438,9 +438,9 @@ project; it also says whether the version that suggested gives real scores (`pro
 light job `mask_accept_likely`, which accepts every Likely mask and region of the scope as `accepted_batch` (a
 region becomes one polygon per connected part); they stay as reviewed and are never examples, so
 `use_as_example` is refused. One image is one write, and an image that cannot be written is skipped and listed with
-its reason. On the Label screen the button "Accept the likely..." of the bar opens the dialog: the counts, a sample
-of crops with the pixels tinted over the image to mark right or wrong, and the sentence on how rare the wrong ones
-may still be.
+its reason. On the Label screen the button "Accept all Likely (whole task)..." of the bar opens the dialog: the
+counts, a sample of crops with the pixels tinted over the image to mark right or wrong, and the sentence on how
+rare the wrong ones may still be.
 
 **Learning again on its own** (off by default, `.../auto-learn`) works as for boxes: it counts the new images marked
 complete, starts at 10 of them and then every `every` new ones, and queues the training of the family, variant and
