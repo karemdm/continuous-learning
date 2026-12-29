@@ -26,7 +26,7 @@ def state_word(job: dict[str, Any]) -> str:
     """
     if job["state"] == "cancelled" and job.get("resumable"):
         return "paused"
-    return STATE_WORDS.get(job["state"], job["state"])
+    return str(STATE_WORDS.get(job["state"], job["state"]))
 
 
 def kind_name(kind: str, params: dict[str, Any] | None = None) -> str:
