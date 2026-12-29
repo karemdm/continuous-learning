@@ -93,55 +93,65 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         add_no_wait_option(sub)
         if kind == "csv":
             add_csv_options(sub)
-        if kind == "boxes":
-            sub.add_argument(
-                "--format",
-                choices=box_formats.FORMATS,
-                default=None,
-                help="the format of the source (default: detect from the path)",
-            )
-            sub.add_argument(
-                "--polygons-as-boxes",
-                action="store_true",
-                help="read each YOLO-seg polygon as the smallest box around it (else polygons are refused)",
-            )
-        if kind == "shapes":
-            sub.add_argument(
-                "--format",
-                choices=SHAPE_FORMATS,
-                default=None,
-                help="the format of the source (default: detect from the path)",
-            )
-        if kind in ("boxes", "shapes"):
-            sub.add_argument(
-                "--images-folder",
-                type=typed_path,
-                default=None,
-                metavar="FOLDER",
-                help="the folder of the images",
-            )
-        if kind != "images":
-            sub.add_argument(
-                "--purpose",
-                choices=("teach_some", "measure_all", "teach_all"),
-                default=None,
-                help="what the labels are for (default: teach_some: a few per class teach, the rest measure)",
-            )
-        if kind != "images":
-            sub.add_argument(
-                "--on-conflict",
-                choices=("keep", "replace"),
-                default=None,
-                help="an image that already has a different label keeps it, or takes the imported one"
-                " (default: keep)",
-            )
-        if kind in CLASS_KINDS:
-            sub.add_argument(
-                "--type",
-                choices=sorted(IMAGE_CLASS_TYPES),
-                default=None,
-                help="annotation type the classes go to (default: classification)",
-            )
+        add_kind_options(sub, kind)
+
+
+def add_kind_options(sub: argparse.ArgumentParser, kind: str) -> None:
+    """Add the options only some kinds of ``import`` take.
+
+    Args:
+        sub: the parser of one kind.
+        kind: ``images``, ``labeled``, ``csv``, ``boxes`` or ``shapes``.
+    """
+    if kind == "boxes":
+        sub.add_argument(
+            "--format",
+            choices=box_formats.FORMATS,
+            default=None,
+            help="the format of the source (default: detect from the path)",
+        )
+        sub.add_argument(
+            "--polygons-as-boxes",
+            action="store_true",
+            help="read each YOLO-seg polygon as the smallest box around it (else polygons are refused)",
+        )
+    if kind == "shapes":
+        sub.add_argument(
+            "--format",
+            choices=SHAPE_FORMATS,
+            default=None,
+            help="the format of the source (default: detect from the path)",
+        )
+    if kind in ("boxes", "shapes"):
+        sub.add_argument(
+            "--images-folder",
+            type=typed_path,
+            default=None,
+            metavar="FOLDER",
+            help="the folder of the images",
+        )
+    if kind != "images":
+        sub.add_argument(
+            "--purpose",
+            choices=("teach_some", "measure_all", "teach_all"),
+            default=None,
+            help="what the labels are for (default: teach_some: a few per class teach, the rest measure)",
+        )
+    if kind != "images":
+        sub.add_argument(
+            "--on-conflict",
+            choices=("keep", "replace"),
+            default=None,
+            help="an image that already has a different label keeps it, or takes the imported one"
+            " (default: keep)",
+        )
+    if kind in CLASS_KINDS:
+        sub.add_argument(
+            "--type",
+            choices=sorted(IMAGE_CLASS_TYPES),
+            default=None,
+            help="annotation type the classes go to (default: classification)",
+        )
 
 
 def add_csv_options(sub: argparse.ArgumentParser) -> None:
