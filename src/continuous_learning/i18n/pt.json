@@ -784,6 +784,7 @@
   "ui.browse.loading": "Lendo a pasta…",
   "ui.browse.empty_folders": "Nenhuma subpasta aqui. Use esta pasta ou suba um nível.",
   "ui.browse.empty_files": "Nenhum arquivo compatível nem subpasta aqui.",
+  "ui.browse.no_match": "Nenhuma pasta ou arquivo corresponde ao filtro.",
   "ui.browse.truncated": "A pasta tem entradas demais; só as primeiras aparecem. Digite o caminho.",
   "ui.browse.new_folder": "Nova pasta",
   "ui.browse.new_name": "Nome da nova pasta",
