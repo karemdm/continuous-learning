@@ -1,0 +1,1 @@
+- The "Rename several classes" dialog keeps Rename off until a name changes, lists only the classes that change, opens at line 1 and no longer scrolls the list inside the dialog.

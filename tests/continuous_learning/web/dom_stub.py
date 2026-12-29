@@ -233,6 +233,7 @@ class StubElement extends StubNode {
   focus() { globalThis.document.activeElement = this; }
   blur() { if (globalThis.document.activeElement === this) globalThis.document.activeElement = null; }
   select() {}
+  setSelectionRange() {}
   scrollIntoView() {}
   setPointerCapture() {}
   releasePointerCapture() {}

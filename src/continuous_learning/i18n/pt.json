@@ -530,7 +530,7 @@
   "ui.class.rename_many.summary": "{count} {count:classe muda|classes mudam}.",
   "ui.class.rename_many.extra": "Sobram {count} {count:linha|linhas} depois da última classe. Remova-{count:a|as} para continuar.",
   "ui.class.rename_many.kept": "Nome fixo",
-  "ui.class.rename_many.fix": "Corrija os nomes marcados em vermelho e mude pelo menos um nome.",
+  "ui.class.rename_many.fix": "Corrija os nomes marcados em vermelho.",
   "ui.class.rename_many.apply": "Renomear",
   "ui.class.move_up": "Subir {name}",
   "ui.class.move_down": "Descer {name}",

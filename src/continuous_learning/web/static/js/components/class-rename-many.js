@@ -52,20 +52,20 @@ async function saveRenames(base, changed, onSaved) {
 }
 
 /**
- * Draw the preview: the number, the current name and the new one of each class, and why a name is refused.
+ * Draw the preview: the number, the current name and the new one of the classes that change, are refused or are fixed.
  * @param {HTMLElement} host - the list to fill.
  * @param {{rows: Object[], extra: number}} plan - see `planRenames`.
  */
 function drawPreview(host, plan) {
   host.replaceChildren(
-    ...plan.rows.map((row, index) => {
+    ...plan.rows.map((row, index) => [row, index]).filter(([row]) => row.change || row.problem || row.item.reserved).map(([row, index]) => {
       const note = row.item.reserved ? t("ui.class.rename_many.kept") : row.problem ? codeText(row.problem.code, row.problem.params) : "";
       return el(
         "li",
         { class: row.problem ? "rename-row is-invalid" : row.change ? "rename-row is-changed" : "rename-row" },
-        el("span", { class: "rename-number", text: String(index + 1) }),
+        el("span", { class: "rename-number", text: `${index + 1}.` }),
         el("span", { class: "rename-old", text: row.item.name }),
-        el("span", { class: "rename-new", text: row.change ? `→ ${row.name}` : "=" }),
+        el("span", { class: "rename-new", text: row.change ? `→ ${row.name}` : "" }),
         note ? el("span", { class: row.problem ? "field-error" : "muted", text: note }) : null,
       );
     }),
@@ -74,27 +74,28 @@ function drawPreview(host, plan) {
 
 /**
  * Read the pasted names again and draw the preview.
- * @param {Object} d - the dialog: the elements, the classes (`classes`) and the plan (`plan`, `ready`).
+ * @param {Object} d - the dialog: the elements, the classes (`classes`) and the plan (`plan`, `ready`); the button
+ *   (`apply`) is on only when a name changes and none is refused.
  */
 function refresh(d) {
   const plan = planRenames(d.classes, d.field.value);
   const changes = plan.rows.filter((row) => row.change).length;
   drawPreview(d.preview, plan);
   d.summary.textContent = plan.extra > 0 ? t("ui.class.rename_many.extra", { count: plan.extra }) : t("ui.class.rename_many.summary", { count: changes });
-  d.error.textContent = "";
-  Object.assign(d, { plan, ready: plan.extra === 0 && changes > 0 && plan.rows.every((row) => row.problem === null) });
+  const refused = plan.rows.some((row) => row.problem !== null);
+  d.error.textContent = refused ? t("ui.class.rename_many.fix") : "";
+  Object.assign(d, { plan, ready: plan.extra === 0 && changes > 0 && !refused });
+  if (d.apply) {
+    d.apply.disabled = !d.ready;
+  }
 }
 
 /**
  * Save what the preview shows.
  * @param {Object} d - the dialog (see `refresh`), with the route of the classes (`base`) and `onSaved`.
- * @returns {Promise<false|undefined>} false keeps the dialog open: nothing to save, or a name was refused.
+ * @returns {Promise<false|undefined>} false keeps the dialog open: a name was refused.
  */
 async function apply(d) {
-  if (!d.ready) {
-    d.error.textContent = t("ui.class.rename_many.fix");
-    return false;
-  }
   try {
     await saveRenames(d.base, d.plan.rows.filter((row) => row.change), d.onSaved);
   } catch (failure) {
@@ -118,7 +119,7 @@ export function renameManyDialog(s, onSaved) {
   d.summary = el("p", { class: "muted" });
   d.error = el("p", { class: "field-error", role: "alert" });
   refresh(d);
-  openDialog({
+  const dialog = openDialog({
     title: t("ui.class.rename_many.title"),
     body: el(
       "div",
@@ -133,4 +134,8 @@ export function renameManyDialog(s, onSaved) {
     actions: [{ label: t("ui.class.rename_many.apply"), kind: "primary", onClick: () => apply(d) }],
     initialFocus: "#rename-many",
   });
+  d.apply = dialog.element.querySelector(".dialog-foot .btn-primary");
+  d.apply.disabled = true;
+  d.field.setSelectionRange(0, 0);  // the focus puts the cursor at the end: show line 1 first
+  d.field.scrollTop = 0;
 }
