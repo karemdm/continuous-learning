@@ -959,7 +959,7 @@
   "ui.labeled.unassigned": "Alguns nomes ainda não têm classe. Abra cada um e escolha uma classe, ou escolha outra opção.",
   "ui.labeled.purpose.title": "Para que servem estes rótulos?",
   "ui.labeled.purpose.teach_some.title": "Ensinar com alguns e guardar o resto para medir",
-  "ui.labeled.purpose.teach_some.help": "Algumas imagens de cada classe viram seus exemplos. Os outros rótulos ficam escondidos e servem só para medir como o modelo se sai.",
+  "ui.labeled.purpose.teach_some.help": "Algumas imagens de cada classe ensinam: viram seus exemplos. As outras ficam reservadas para medir: os rótulos delas ficam escondidos e só conferem como o modelo se sai.",
   "ui.labeled.purpose.teach_some.help_anomaly": "Algumas imagens Normal viram seus exemplos. O modelo aprende só com imagens Normal, então toda imagem com defeito fica escondida e serve só para medir como o modelo se sai.",
   "ui.labeled.purpose.measure_all.title": "Guardar todos para medir",
   "ui.labeled.purpose.measure_all.help": "O modelo é medido contra os rótulos do dataset e nenhuma imagem sobra para rotular. Depois, selecione imagens em Dados e use “Usar como exemplos” para rotular algumas.",

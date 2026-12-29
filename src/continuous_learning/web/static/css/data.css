@@ -472,7 +472,6 @@
 .purpose-help, .purpose-note { font-size: var(--text-base); margin: 0; }
 .purpose-number { max-inline-size: 12rem; }
 .purpose-total { margin: 0; font-weight: var(--weight-medium); }
-.purpose-scroll { max-block-size: 14rem; }
 
 /* The classes of the pixel values of the masks kept with the photos */
 .paired-scroll { max-block-size: 16rem; }
@@ -490,7 +489,6 @@
 
 .map-tools { margin-block-end: var(--space-2); }
 .map-filter { max-inline-size: 24rem; }
-.map-scroll { max-block-size: min(32rem, 48dvh); }
 .map-table tbody tr:last-child > * { border-block-end: 0; }
 .map-name { font-weight: var(--weight-medium); overflow-wrap: anywhere; }
 .map-name code { font-family: var(--mono); font-size: var(--text-base); }
@@ -507,7 +505,6 @@
 .map-detail .picker { flex: none; max-block-size: min(22rem, 40dvh); }
 .map-detail p { margin: 0; }
 @media (max-width: 767px) {
-  .map-scroll { max-block-size: 52dvh; }
   .map-table thead { display: none; }
   .map-table, .map-table tbody, .map-editor, .map-editor > td { display: block; }
   .map-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0 var(--space-3); padding: var(--space-2) var(--space-3); border-block-end: 1px solid var(--border); }

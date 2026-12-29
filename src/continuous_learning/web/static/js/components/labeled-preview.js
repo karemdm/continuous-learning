@@ -152,7 +152,8 @@ function missingList(data) {
  * @param {Object} state - the source and its settings.
  * @param {Object} first - the first preview.
  * @param {Function} onStarted - called with the queued job after the dialog closed.
- * @param {Array<{name: string}>} tasks - the tasks of the project.
+ * @param {Array<{name: string, images: number}>} tasks - the tasks of the project (with no image, no image can already
+ *   have a class).
  * @returns {Object} the state.
  */
 function createPreviewState(project, state, first, onStarted, tasks) {
@@ -181,7 +182,8 @@ function createPreviewState(project, state, first, onStarted, tasks) {
     s.table.element,
     s.summary,
     s.purpose.element,
-    el("fieldset", { class: "labeled-conflicts" }, el("legend", { class: "field-label", text: t("ui.labeled.conflicts.title") }), ...s.conflicts),
+    // an image can already have a class only in a project that has images
+    el("fieldset", { class: "labeled-conflicts", hidden: !tasks.some((task) => task.images > 0) }, el("legend", { class: "field-label", text: t("ui.labeled.conflicts.title") }), ...s.conflicts),
     s.unclassifiedRow,
     s.missing,
     s.taskFields.element,

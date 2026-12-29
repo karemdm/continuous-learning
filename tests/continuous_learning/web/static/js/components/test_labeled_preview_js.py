@@ -309,3 +309,20 @@ def test_the_preview_of_a_folder_asks_about_masks_only_with_segmentation():
         """,
     )
     assert shown == [False, True]
+
+
+@needs_node
+def test_the_choice_for_an_image_that_already_has_a_class_shows_only_when_the_project_has_images():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const hidden = (tasks) => {
+          mod.openPreview(project, folderState(), folder(), () => {}, tasks);
+          const fieldset = [...document.querySelectorAll(".labeled-conflicts")].at(-1);
+          return fieldset.hidden;
+        };
+        return [hidden([]), hidden([{ name: "Task 1", images: 0 }]), hidden([{ name: "Task 1", images: 3 }])];
+        """,
+    )
+    assert shown == [True, True, False]
