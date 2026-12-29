@@ -4460,6 +4460,7 @@
   "ui.evaluate.groups.whole_short": "A medida inteira não tem dados suficientes, então nenhum grupo recebe um número: só as contagens são mostradas.",
   "ui.evaluate.groups.one_class": "(recall: uma classe)",
   "ui.evaluate.groups.one_class_all": "Cada grupo tem uma só classe, então o número é o recall dessa classe.",
+  "ui.evaluate.groups.same_as_classes": "Cada grupo tem uma só classe e cada classe está em um só grupo, então esta divisão repete a medida acima.",
   "ui.evaluate.groups.none_worse": "Nenhum grupo é muito pior que o resto.",
   "ui.evaluate.groups.one_group": "Todas as imagens medidas estão neste único grupo, então não há resto com que compará-lo.",
   "ui.evaluate.groups.overlap": "Uma imagem com várias tags conta em cada um dos seus grupos.",

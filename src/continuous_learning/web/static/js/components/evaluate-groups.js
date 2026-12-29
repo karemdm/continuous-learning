@@ -5,7 +5,9 @@
  * enough data" below the floor and no number, and a mark on a group much worse than the rest (the two intervals do
  * not overlap). A much worse group gets one plain sentence and a "Show the errors" link that opens Data on the images
  * of that group, kept to measure, the version got wrong (`?ids=`). A version of regions, or one that kept no
- * answers, says why it cannot be split. Tag is offered only in a project whose images have tags.
+ * answers, says why it cannot be split. Groups that are the classes again (each group one class, each class one
+ * group, as an import folder per class) say so in one line instead of a table that repeats the measure. Tag is
+ * offered only in a project whose images have tags.
  * @module components/evaluate-groups
  */
 
@@ -267,13 +269,17 @@ function worseLine(row, answer, projectId) {
  * @param {Object} answer - `GET .../models/{n}/groups`.
  * @param {string} projectId - the project.
  * @param {Object|null} [measure] - the measure of the card: a note says when it counts other images.
- * @returns {Array<HTMLElement>} the line with n, the cut-offs, the table and the sentences of the much worse groups.
+ * @returns {Array<HTMLElement>} the line with n, the cut-offs, the table and the sentences of the much worse groups
+ *   (the line with n and one sentence when the groups are the classes again).
  */
 export function drawGroups(answer, projectId, measure = null) {
   const differs = answer.metric === "macro_f1" ? setDiffersText(measure, answer.measured) : "";  // a card of classification counts images
   const measured = el("p", { class: "muted", text: [t("ui.evaluate.groups.measured", { count: answer.measured, shown: formatNumber(answer.measured) }), differs].filter(Boolean).join(" ") });
   if (answer.groups.length === 0) {
     return [measured, el("p", { class: "muted", text: t("ui.evaluate.groups.none") })];
+  }
+  if (answer.same_as_classes) {
+    return [measured, el("p", { class: "muted", text: t("ui.evaluate.groups.same_as_classes") })];
   }
   const cuts = answer.sizes ? el("p", { class: "muted", text: cutsText(answer.sizes) }) : null;
   const overlap = answer.by === "tag" ? el("p", { class: "muted", text: t("ui.evaluate.groups.overlap") }) : null;

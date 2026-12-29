@@ -48,6 +48,7 @@ def test_a_classifier_is_measured_by_tag_and_by_import_batch(client, tmp_path, c
     by_batch = client.get(base, params={"by": "batch"}).json()
     assert [row["group"] for row in by_batch["groups"]] == ["day", "night"]  # the folder, never the path
     assert [row["much_worse"] for row in by_batch["groups"]] == [False, True]
+    assert by_batch["same_as_classes"] is False  # each folder holds both classes
 
 
 def test_refusals(client, tmp_path, colour_image):
@@ -186,6 +187,7 @@ def test_anomaly_is_measured_by_tag_on_the_image_auroc_and_has_no_object_size(cl
     assert untagged["group"] is None and untagged["auroc"]["value"] == 1.0 and not untagged["much_worse"]
     by_batch = client.get(base, params={"by": "batch"}).json()
     assert [row["group"] for row in by_batch["groups"]] == ["src"]
+    assert by_batch["same_as_classes"] is False  # one folder of both sides
     by_size = client.get(base, params={"by": "size"})
     assert by_size.status_code == 409 and by_size.json()["params"]["reason"] == "size"
 

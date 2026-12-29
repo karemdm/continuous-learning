@@ -16,7 +16,8 @@ whole measure (every image, or object, the groups split) is below its floor, no 
 
 **One class.** A classification group whose images are all of one class (an import folder per class) has no
 macro-F1 worth reading: it gives the recall of that class (``value_of`` ``recall``), and it is compared with
-the recall of the same class on the rest.
+the recall of the same class on the rest. When every group is one class and every class one group, the
+split repeats the measure per class (``same_as_classes``).
 
 **Much worse.** A group is ``much_worse`` when its interval lies wholly below the interval of the rest
 (the measured images, or objects, that are not in the group): the two do not overlap. With no number for the
@@ -492,6 +493,30 @@ def image_parts(
     if untagged and bare:
         parts.append((None, bare, [p for p in every if keys[p]]))
     return parts
+
+
+def same_as_classes(keys: Sequence[Sequence[str]], truths: Sequence[str]) -> bool:
+    """Tell whether the groups are the classes again: each group holds one class and each class one group.
+
+    Args:
+        keys: the keys of each measured image (none: the group of the images without a key).
+        truths: the reference class of each image (for anomaly, its side).
+
+    Returns:
+        True when there are several groups and they match the classes one to one: the split then repeats
+        the measure per class (an import folder per class).
+    """
+    classes_of: dict[str | None, set[str]] = {}
+    groups_of: dict[str, set[str | None]] = {}
+    for names, truth in zip(keys, truths, strict=True):
+        named: Sequence[str | None] = names if names else (None,)
+        for name in named:
+            classes_of.setdefault(name, set()).add(truth)
+            groups_of.setdefault(truth, set()).add(name)
+    one_to_one = all(len(one) == 1 for one in classes_of.values()) and all(
+        len(one) == 1 for one in groups_of.values()
+    )
+    return len(classes_of) > 1 and one_to_one
 
 
 def object_parts(
