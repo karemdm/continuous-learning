@@ -1,7 +1,12 @@
+import json
+
 from tests.continuous_learning.web.dom_stub import dom_run
-from tests.continuous_learning.web.page_helpers import needs_node
+from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node
+
+from continuous_learning.core.errors import texts
 
 MODULE = ("components", "class-chip.js")
+I18N_URL = json.dumps(STATIC_DIR.joinpath("js", "shell", "i18n.js").as_uri())
 
 
 @needs_node
@@ -87,3 +92,27 @@ def test_a_shown_class_is_a_copy_named_as_the_screen_shows_it_and_the_stored_cla
     return [copy.name === mod.shownClassName(seeded), copy.color, seeded.name, copy !== seeded];
     """
     assert dom_run(MODULE, script) == [True, "#112233", "Defect", True]
+
+
+@needs_node
+def test_the_seeded_defect_class_takes_the_new_language_at_once_and_the_other_classes_keep_their_name():
+    key = "ui.class.default_defect"
+    books = json.dumps({lang: {key: texts(lang)[key]} for lang in ("en", "pt")})
+    script = (
+        "const books = "
+        + books
+        + """;
+        globalThis.fetch = async (url) => ({ ok: true, status: 200,
+          json: async () => books[String(url).includes("pt") ? "pt" : "en"] });
+        const i18n = await import("""
+        + I18N_URL
+        + """);
+        await i18n.setLanguage("en", false);
+        const [defect, scratch] = [{ name: "Defect", type: "anomaly" }, { name: "Scratch", type: "anomaly" }]
+          .map(mod.shownClass);
+        const english = [defect.name, scratch.name];
+        await i18n.setLanguage("pt", false);
+        return [english, [defect.name, scratch.name], { ...defect }.name];
+        """
+    )
+    assert dom_run(MODULE, script) == [["Defect", "Scratch"], ["Defeito", "Scratch"], "Defeito"]

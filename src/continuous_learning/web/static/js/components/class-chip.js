@@ -37,23 +37,37 @@ export function onColor(color) {
 const SEEDED_DEFECT = "Defect";
 
 /**
+ * Tell whether a class is the first defect class of an anomaly type with the name it was given in English.
+ * @param {{name: string, type?: string}} item - the class (with the annotation type it belongs to).
+ * @returns {boolean} true for the seeded defect class.
+ */
+function isSeededDefect(item) {
+  return item.type === "anomaly" && item.name === SEEDED_DEFECT;
+}
+
+/**
  * Give the name of a class as the projects area shows it: the first defect class of an anomaly type, still called
  * Defect because the project was made in English, is shown in the language of the screen.
  * @param {{name: string, type?: string}} item - the class (with the annotation type it belongs to).
  * @returns {string} the name to show.
  */
 export function shownClassName(item) {
-  return item.type === "anomaly" && item.name === SEEDED_DEFECT ? t("ui.class.default_defect") : item.name;
+  return isSeededDefect(item) ? t("ui.class.default_defect") : item.name;
 }
 
 /**
  * Give a class with the name the screen shows (see `shownClassName`), so every screen that draws it agrees; the
- * stored name is not changed.
+ * stored name is not changed. The seeded defect class reads its name in the language of the moment, so a screen
+ * that draws its classes again after a change of language shows the new word without reading them again.
  * @param {{name: string, type?: string}} item - the class as the API gave it.
  * @returns {Object} a copy of the class whose `name` is the one to show.
  */
 export function shownClass(item) {
-  return { ...item, name: shownClassName(item) };
+  const shown = { ...item };
+  if (isSeededDefect(item)) {
+    Object.defineProperty(shown, "name", { enumerable: true, configurable: true, get: () => t("ui.class.default_defect") });
+  }
+  return shown;
 }
 
 /**
