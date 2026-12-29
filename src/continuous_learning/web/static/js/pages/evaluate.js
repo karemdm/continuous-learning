@@ -45,7 +45,7 @@ import { ANOMALY, BOX_TYPES, SHAPE_TYPES, isObjectType, labeledImportKey, typePa
  * @param {Object} project - the project with its types.
  * @param {Array<Object>} families - the family catalogue, already read (it says whether the type can learn).
  * @returns {Promise<Object>} `{base, families, info, current, suggesting, reference, labeled, leaveOut}` (`suggesting`:
- *   the version the suggestions come from, the current one else the newest; `labeled`: the images a person labeled;
+ *   the version the suggestions come from, the current one else the newest; `labeled`: the images a person labeled; `unlabeled`: the images nobody labeled yet, or null when unknown;
  *   `leaveOut`: the saved choice to leave difficult objects out, false for the other types).
  */
 async function loadEvaluate(project, families) {
@@ -54,7 +54,7 @@ async function loadEvaluate(project, families) {
   const [info, current, summary] = await Promise.all([api(`${base}/models`, quiet), api(`${base}/models/current`, quiet), api(`${base}/labels/summary`, quiet)]);
   const leaveOut = isObjectType(project.type) ? await readLeaveOut(base) : false;
   const suggesting = info.suggesting ?? null;
-  return { base, families, info, current: current.current, suggesting, reference: summary.reference, labeled: summary.labeled ?? 0, leaveOut };
+  return { base, families, info, current: current.current, suggesting, reference: summary.reference, labeled: summary.labeled ?? 0, unlabeled: summary.unlabeled ?? null, leaveOut };
 }
 
 /**
@@ -149,9 +149,11 @@ function nearParams(project, measure, short) {
  * @param {Array<Object>} cards - every version.
  * @param {{total: number, per_class?: Object<string, number>}|null} kept - the images kept to measure now
  *   (`labels/summary`), or null when unknown.
+ * @param {number|null} unlabeled - the images nobody labeled yet, or null when unknown (none: the step to label more
+ *   images leads to the images kept to measure instead, the only ones left to add as examples).
  * @returns {HTMLElement} the band.
  */
-function drawNext(project, card, suggesting, cards, kept) {
+function drawNext(project, card, suggesting, cards, kept, unlabeled) {
   const reference = kept?.total ?? null;
   const measured = cards.filter((item) => measureStatus(item.measure ?? { status: "none" }) === "measured").length;
   // a measure with images but nothing to score would not get better with more images kept to measure
@@ -168,7 +170,9 @@ function drawNext(project, card, suggesting, cards, kept) {
     reserve: [reserveKey(card.measure, short, project.type), reserveHref(), "ui.evaluate.next.open_data"],
     missed: ["ui.evaluate.next.missed", projectHref(project.id, "label"), "ui.next.open_label"],
     current: ["ui.evaluate.next.current", modelsHref(project.id, "versions"), "ui.evaluate.next.open_versions"],
-    label: ["ui.evaluate.next.label", projectHref(project.id, "label"), "ui.next.open_label"],
+    label: unlabeled === 0 && reference > 0
+      ? ["ui.evaluate.next.use_kept", projectHref(project.id, "data"), "ui.goal.use_kept"]
+      : ["ui.evaluate.next.label", projectHref(project.id, "label"), "ui.next.open_label"],
     compare: ["ui.evaluate.next.compare", modelsHref(project.id, "versions"), "ui.evaluate.next.open_versions"],
   }[step];
   const verdict = verdictOf(card, SHAPE_TYPES.has(project.type));
@@ -229,7 +233,7 @@ function subtitle(card, key, params) {
 function paintMeasure(s) {
   const { cards, project, data, groups, likely, threshold } = s;
   const card = cards.find((item) => item.number === s.shown);
-  s.nextHost.replaceChildren(...(card ? [drawNext(project, card, data.suggesting, cards, data.reference ?? null)] : []));
+  s.nextHost.replaceChildren(...(card ? [drawNext(project, card, data.suggesting, cards, data.reference ?? null, data.unlabeled)] : []));
   if (!card) {
     s.subtitle.textContent = "";
     s.measure.replaceChildren(el("p", { class: "muted", text: t("ui.evaluate.no_versions") }));

@@ -155,8 +155,7 @@ function selectAllText(s, matching, clearing) {
   if (clearing) {
     return t("ui.data.selection.clear");
   }
-  const key = matching ? "ui.data.selection.select_matching" : "ui.data.selection.select_all";
-  return t(key, { count: formatNumber(matching ? s.info.total : s.info.loaded) });
+  return t("ui.data.selection.select_all", { count: formatNumber(matching ? s.info.total : s.info.loaded) });
 }
 
 /**

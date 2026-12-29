@@ -27,6 +27,8 @@
 .cur-tile-count { font-family: var(--mono); font-size: var(--text-lg); font-weight: 600; }
 .cur-tile-count.is-pending { color: var(--text-2); }  /* the dash of a check with no count yet */
 .cur-tile-count.is-running { font-family: inherit; font-size: var(--text-sm); font-weight: 400; }  /* "Running" reads as a word, not a figure */
+.cur-tile-count.is-running { animation: beat 1.4s ease-in-out infinite; }  /* it beats: a result does not */
+@media (prefers-reduced-motion: reduce) { .cur-tile-count.is-running { animation: none; } }
 .cur-tile-label { font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--text); }  /* the name of the check is the title of the tile */
 .cur-tile.is-empty .cur-tile-label { color: var(--text-2); }  /* a check that found nothing steps back */
 .cur-tile-find { font-size: var(--text-xs); color: var(--text-2); }

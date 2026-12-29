@@ -104,7 +104,8 @@ def test_evaluate_starts_with_the_summary_and_the_next_step():
     evaluate = read_static("js", "pages", "evaluate.js")
     assert (
         "nextHost" in evaluate
-        and "drawNext(project, card, data.suggesting, cards, data.reference ?? null)" in evaluate
+        and "drawNext(project, card, data.suggesting, cards, data.reference ?? null, data.unlabeled)"
+        in evaluate
         and "body.replaceChildren(nextHost," in evaluate
     )
 
