@@ -1,0 +1,1 @@
+- An anomaly learning or suggestion with EfficientAD, Dinomaly or WinCLIP keeps each image's score as soon as it is made, and MuSc keeps the features of each image it read, so a restart or a pause goes on after the images already measured.

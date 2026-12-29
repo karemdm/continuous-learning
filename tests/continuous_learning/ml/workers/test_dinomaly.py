@@ -112,3 +112,7 @@ def test_a_training_stopped_at_a_step_goes_on_from_there_and_ends_as_in_one_go(t
     assert any(line.get("message") == "resumed after step 3" for line in lines)
     assert not (tmp_path / "two" / "out" / "checkpoint").exists()  # trained: nothing left to go on from
     assert all(np.allclose(again[name], one_go[name], atol=1e-5) for name in one_go if name != "ids")
+
+
+def test_predict_that_resumes_scores_only_the_images_an_earlier_attempt_left(anomaly_checks, tmp_path):
+    anomaly_checks(run, spec).predict_resumes({"images": images(tmp_path, 3)})

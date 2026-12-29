@@ -236,6 +236,31 @@ class AnomalyChecks:
         assert np.load(predict_dir / "out" / "image_scores.npy").shape == (0,)
         assert json.loads((predict_dir / "out" / "ids.json").read_text()) == []
 
+    def predict_resumes(self, fit_inputs: dict, kept: str = "scored", **fit_options) -> None:
+        """A predict that runs again after a stop measures only the images an earlier attempt left.
+
+        ``kept`` is the folder of one file per image measured; other settings keep nothing.
+        """
+        assert self.run(self.python, self.folder, self.spec("fit", fit_inputs, **fit_options))[0] == 0
+        inputs = {"images": images(self.folder, 3, start=10), "bank": str(self.folder / "out" / "bank.npz")}
+        asked = self.spec("predict", inputs)
+        predict_dir = self.folder / "predict"
+        predict_dir.mkdir()
+        assert self.run(self.python, predict_dir, asked)[0] == 0
+        first = np.load(predict_dir / "out" / "image_scores.npy")
+        (predict_dir / "out" / kept / "i11.npz").unlink()  # the image a stop left unmeasured
+        code, lines = self.run(self.python, predict_dir, asked)
+        assert code == 0, lines
+        steps = [line for line in lines if line["type"] == "progress" and line["phase"] == "score"]
+        assert (steps[0]["done"], steps[0]["kept"]) == (2, 2)
+        assert (steps[-1]["done"], steps[-1]["total"]) == (3, 3)
+        assert lines[-1]["result"]["scored"] == 3
+        assert np.allclose(np.load(predict_dir / "out" / "image_scores.npy"), first, atol=1e-4)
+        asked["seed"] = 1  # other settings: nothing kept
+        code, lines = self.run(self.python, predict_dir, asked)
+        steps = [line for line in lines if line["type"] == "progress" and line["phase"] == "score"]
+        assert steps[0].get("kept", 0) == 0
+
 
 @pytest.fixture
 def anomaly_checks(python, tmp_path):

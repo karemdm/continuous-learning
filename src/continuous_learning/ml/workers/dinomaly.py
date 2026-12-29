@@ -17,21 +17,24 @@ Spec: ``component`` (timm ``model``, ``weights`` the verified safetensors file, 
   ``out/bank.npz`` (float32 arrays, ``rec.<name>``) with the scale; ``out/normal_vectors.npy`` is the
   global embedding of every Normal image.
 - ``predict``: ``out/anomaly/<image id>.npy`` (float16, the patch grid), ``out/image_scores.npy`` (the
-  largest value of the map), ``out/vectors.npy``, ``out/ids.json``.
+  largest value of the map), ``out/vectors.npy``, ``out/ids.json``; each answer is kept as soon as it is made
+  (``_kept_scores.py``), so a job that resumes does not score the images again.
 """
 
 import json
 import time
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 import _checkpoint
 import _dinomaly
 import _embedding
+import _kept_scores
 import numpy as np
 import timm
 import torch
-from _common import BANK_FILE, PREDICT_PHASE
+from _common import BANK_FILE
 from efficientad import Family as TrainedFamily
 
 DEFAULT_STEPS = 1500
@@ -301,30 +304,34 @@ class Family(TrainedFamily):  # type: ignore[misc]
             }
         )
         decoder.eval()
-        maps_dir = self.out_dir / "anomaly"
-        maps_dir.mkdir(parents=True, exist_ok=True)
-        started = time.perf_counter()
-        read, arrays = self.read(session, PREDICT_PHASE)
-        heat, vectors = self.measure(arrays, decoder)
-        heat = self.scaled(heat, stored["scale"])
-        scores = (
-            heat.reshape(len(read), -1).max(axis=1).astype(np.float32) if read else np.zeros(0, np.float32)
+        answer = partial(self.answer_decoded, session, decoder, stored["scale"])
+        width = int(self.encoder.embed_dim)
+        found = _kept_scores.score_kept(
+            session, self.out_dir, self.images, self.stamp, self.batch_size, width, answer
         )
-        for image, item in zip(read, heat, strict=True):
-            np.save(maps_dir / f"{image['id']}.npy", item.astype(np.float16))
-        np.save(self.out_dir / "image_scores.npy", scores)
-        np.save(self.out_dir / "vectors.npy", vectors.astype(np.float16))
-        (self.out_dir / "ids.json").write_text(json.dumps([image["id"] for image in read]), encoding="utf-8")
-        seconds = time.perf_counter() - started
-        return {
-            "scored": len(read),
-            "skipped": [item["id"] for item in self.images if item not in read],
-            "total": len(self.images),
-            "seconds": round(seconds, 3),
-            "images_per_second": round(len(read) / seconds, 3) if seconds > 0 and read else 0.0,
-            "foreground_mask": False,
-            "device": self.device,
-        }
+        return {**found, "foreground_mask": False, "device": self.device}
+
+    def answer_decoded(
+        self, session: Any, decoder: Any, scale: np.ndarray, images: list[dict[str, Any]]
+    ) -> list[_kept_scores.Answer]:
+        """Read a batch of images and score each one: its map, the largest value of the map and its embedding.
+
+        Args:
+            session: the protocol session.
+            decoder: the trained decoder.
+            scale: the scale of the version (``scaled``).
+            images: ``[{id, path}]``.
+
+        Returns:
+            ``(id, map, score, embedding)`` of each image read.
+        """
+        read, arrays = self.read_batch(session, images)
+        heat, vectors = self.measure(arrays, decoder)
+        heat = self.scaled(heat, scale)
+        return [
+            (str(image["id"]), item, float(item.max()), vector)
+            for image, item, vector in zip(read, heat, vectors, strict=True)
+        ]
 
     def self_check(self, session: Any) -> dict[str, Any]:
         """Check the contract on random inputs: layers, shapes and a map in the patch grid.
