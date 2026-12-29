@@ -4,9 +4,10 @@ A job made of several operations in one run folder (the examples are learned wit
 are answered with ``predict``) that stops in a later one used to start the first one again. When an operation
 of ``KEPT_OPS`` ends without a cancel, ``keep`` writes ``<out_dir>/phases/<op>.json`` in the run folder: its
 result, the last progress it reported and the stamp of its spec (``answer_stamp``: the examples, the version,
-the settings and every image the operation was asked about, since a ``fit`` may answer some of them too). The next attempt of the same operation (``kept``) gives that result back without starting a worker
-when the stamp is the same, and reports the phase as done with all of it kept; the files the operation wrote
-in ``out_dir`` are still there, since the run folder of a job that resumes is kept (``ml/core/resume.py``).
+the settings and every image the operation was asked about, since a ``fit`` may answer some of them too).
+The next attempt of the same operation (``kept``) gives that result back without starting a worker when the
+stamp is the same, and reports the phase as done with all of it kept; the files the operation wrote in
+``out_dir`` are still there, since the run folder of a job that resumes is kept (``ml/core/resume.py``).
 """
 
 import hashlib
