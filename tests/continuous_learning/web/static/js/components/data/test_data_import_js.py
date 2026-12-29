@@ -113,3 +113,22 @@ def test_an_import_that_ended_after_the_person_left_changes_nothing():
     )
     assert shown["busy"] is False and shown["session"] is True
     assert "grid.reload" not in shown["names"]
+
+
+@needs_node
+def test_starting_a_learning_closes_the_report_of_the_last_import_for_good():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        mod.follow(s, run(report()));
+        await settle();
+        const before = root.querySelector("#data-report").children.length;
+        mod.closeImportReport(s);
+        mod.closeImportReport(s);  // nothing left to close: nothing happens
+        return { before, after: root.querySelector("#data-report").children.length, shown: s.shownReport,
+                 dismissed: localStorage.getItem("cl.dismissed_import_p1") };
+        """,
+    )
+    assert shown["before"] == 1 and shown["after"] == 0 and shown["shown"] is None
+    assert shown["dismissed"] == "j9"  # the next visit does not show it again
