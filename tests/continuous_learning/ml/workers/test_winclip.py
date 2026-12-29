@@ -109,3 +109,7 @@ def test_predict_with_no_image_writes_empty_results(anomaly_checks, tmp_path):
 
 def test_self_check(anomaly_checks):
     anomaly_checks(run, spec).self_check(["text", "windows", "map"])
+
+
+def test_predict_that_resumes_scores_only_the_images_an_earlier_attempt_left(anomaly_checks, tmp_path):
+    anomaly_checks(run, spec).predict_resumes({"images": images(tmp_path, 2)})

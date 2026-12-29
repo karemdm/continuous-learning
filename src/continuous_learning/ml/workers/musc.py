@@ -20,13 +20,16 @@ Spec: ``component`` (timm ``model``, ``weights``, ``mean``, ``std``, ``interpola
   all the others: ``out/anomaly/<image id>.npy`` (float16, the patch grid), ``out/image_scores.npy``,
   ``out/vectors.npy`` (the L2-normalised mean of the last block's tokens), ``out/ids.json``. The Normal
   images of the bank are scored in the same pool and replace ``normal_scores.npy`` and ``normal_ids.json``:
-  a score depends on the size of its pool, so the threshold is chosen from them.
+  a score depends on the size of its pool, so the threshold is chosen from them. The features of each image
+  are kept in ``out/features/<image id>.npz`` as soon as it is read (``read_kept``), so a job that resumes
+  does not read the images again; the pool is scored again whole.
 """
 
 import json
 import time
 from typing import Any
 
+import _common
 import _musc
 import numpy as np
 import torch
@@ -37,6 +40,7 @@ DEFAULT_RESOLUTION = 224
 DEFAULT_SHARE = 0.1
 LAYERS = (5, 7, 9, 11)  # the blocks (from 0) whose tokens are compared
 SELF_CHECK_SIZE = 56
+FEATURES_DIR = "features"  # ``predict``: the features of each image read, kept for a job that resumes
 
 
 class Family(PatchKnnFamily):  # type: ignore[misc]
@@ -148,7 +152,7 @@ class Family(PatchKnnFamily):  # type: ignore[misc]
         maps_dir = self.out_dir / "anomaly"
         maps_dir.mkdir(parents=True, exist_ok=True)
         started = time.perf_counter()
-        read, tokens, vectors = self.read(session, PREDICT_PHASE)
+        read, tokens, vectors = self.read_kept(session)
         names = [f"new:{image['id']}" for image in read]
         pool, groups = bank + tokens, bank_groups + names
         scored = _musc.pool_scores(pool, groups, self.share)
@@ -172,6 +176,44 @@ class Family(PatchKnnFamily):  # type: ignore[misc]
             "foreground_mask": False,
             "device": self.device,
         }
+
+    def read_kept(self, session: Any) -> tuple[list[dict[str, Any]], list[np.ndarray], list[np.ndarray]]:
+        """Read the images of the spec batch by batch, keeping the features of each one as soon as it is read.
+
+        The features an earlier attempt of the job read with the same version and settings are not read again
+        (``_common.kept_outputs``); they count as done and kept. The pool is scored whole each time, because
+        the score of an image depends on all the others.
+
+        Args:
+            session: the protocol session.
+
+        Returns:
+            As ``read``, in the order of the spec; the features are rounded to float16 as in the bank.
+        """
+        folder = self.out_dir / FEATURES_DIR
+        kept = _common.kept_outputs(folder, [str(image["id"]) for image in self.images], self.stamp)
+        left = [image for image in self.images if str(image["id"]) not in kept]
+        done, total = len(kept), len(self.images)
+        session.progress(PREDICT_PHASE, done, total, kept=len(kept))
+        for start in range(0, len(left), self.batch_size):
+            if session.cancelled():
+                break
+            batch = left[start : start + self.batch_size]
+            for image, item, vector in zip(*self.read_batch(session, batch), strict=True):
+                _common.save_npz(folder / f"{image['id']}.npz", tokens=item.astype(np.float16), vector=vector)
+            done += len(batch)
+            session.progress(PREDICT_PHASE, done, total, kept=len(kept))
+        read: list[dict[str, Any]] = []
+        tokens: list[np.ndarray] = []
+        vectors: list[np.ndarray] = []
+        for image in self.images:
+            path = folder / f"{image['id']}.npz"
+            if path.is_file():
+                with np.load(path) as stored:
+                    tokens.append(stored["tokens"].astype(np.float32))
+                    vectors.append(stored["vector"])
+                read.append(image)
+        return read, tokens, vectors
 
     def write_bank_scores(self, known: Any, scores: list[np.ndarray]) -> None:
         """Score the Normal images of the bank in the pool of this prediction, for the threshold.

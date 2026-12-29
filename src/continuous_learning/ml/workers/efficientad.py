@@ -28,6 +28,7 @@ import json
 import tarfile
 import time
 import zipfile
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -35,9 +36,10 @@ import _checkpoint
 import _common
 import _efficientad
 import _embedding
+import _kept_scores
 import numpy as np
 import torch
-from _common import BANK_FILE, FIT_PHASE, NORMAL_VECTORS_FILE, PREDICT_PHASE, VECTORS_FILE
+from _common import BANK_FILE, FIT_PHASE, NORMAL_VECTORS_FILE
 from PIL import Image
 
 DEFAULT_STEPS = 1000
@@ -82,6 +84,7 @@ class Family:
         self.inputs = inputs  # what a checkpoint of the training names (``_checkpoint.fingerprint``)
         self.images: list[dict[str, Any]] = list(inputs.get("images") or [])
         self.bank_path = inputs.get("bank")
+        self.stamp = _kept_scores.predict_stamp(spec)
         self.teacher: Any = None
 
     def load(self) -> None:
@@ -137,7 +140,7 @@ class Family:
 
         Args:
             session: the protocol session.
-            phase: what the progress calls it (``bank`` when learning, ``score`` when predicting).
+            phase: what the progress calls it (``bank`` when learning).
 
         Returns:
             ``(images read, their float32 arrays)``.
@@ -149,12 +152,32 @@ class Family:
         for index, image in enumerate(self.images):
             if session.cancelled():
                 break
+            found = self.read_batch(session, [image])
+            read.extend(found[0])
+            arrays.extend(found[1])
+            session.progress(phase, index + 1, total, "images")
+        return read, arrays
+
+    def read_batch(
+        self, session: Any, images: list[dict[str, Any]]
+    ) -> tuple[list[dict[str, Any]], list[np.ndarray]]:
+        """Decode a batch of images; an unreadable image is skipped with a ``bad_image`` warning.
+
+        Args:
+            session: the protocol session.
+            images: ``[{id, path}]``.
+
+        Returns:
+            ``(images read, their float32 arrays)``.
+        """
+        read: list[dict[str, Any]] = []
+        arrays: list[np.ndarray] = []
+        for image in images:
             try:
                 arrays.append(self.prepare(image["path"]))
                 read.append(image)
             except _embedding.UNREADABLE as error:
                 _common.warn_unreadable(session, image["id"], error)
-            session.progress(phase, index + 1, total, "images")
         return read, arrays
 
     def penalty_images(self) -> list[np.ndarray]:
@@ -481,30 +504,39 @@ class Family:
             torch.from_numpy(load["mean"]).to(self.device),
             torch.from_numpy(load["std"]).to(self.device),
         )
-        maps_dir = self.out_dir / "anomaly"
-        maps_dir.mkdir(parents=True, exist_ok=True)
-        started = time.perf_counter()
-        read, arrays = self.read(session, PREDICT_PHASE)
-        local, logical, vectors = self.raw_maps(arrays, networks, stats)
-        heat = self.combine(local, logical, load["scale"])
-        scores = (
-            heat.reshape(len(read), -1).max(axis=1).astype(np.float32) if read else np.zeros(0, np.float32)
+        answer = partial(self.answer_batch, session, networks, stats, load["scale"])
+        found = _kept_scores.score_kept(
+            session, self.out_dir, self.images, self.stamp, self.batch_size, _efficientad.OUT_CHANNELS, answer
         )
-        for image, item in zip(read, heat, strict=True):
-            np.save(maps_dir / f"{image['id']}.npy", item.astype(np.float16))
-        np.save(self.out_dir / "image_scores.npy", scores)
-        np.save(self.out_dir / VECTORS_FILE, vectors.astype(np.float16))
-        (self.out_dir / "ids.json").write_text(json.dumps([image["id"] for image in read]), encoding="utf-8")
-        seconds = time.perf_counter() - started
-        return {
-            "scored": len(read),
-            "skipped": [item["id"] for item in self.images if item not in read],
-            "total": len(self.images),
-            "seconds": round(seconds, 3),
-            "images_per_second": round(len(read) / seconds, 3) if seconds > 0 and read else 0.0,
-            "foreground_mask": False,
-            "device": self.device,
-        }
+        return {**found, "foreground_mask": False, "device": self.device}
+
+    def answer_batch(
+        self,
+        session: Any,
+        networks: tuple[Any, Any],
+        stats: tuple[Any, Any],
+        scale: np.ndarray,
+        images: list[dict[str, Any]],
+    ) -> list[_kept_scores.Answer]:
+        """Read a batch of images and score each one: its map, the largest value of the map and its embedding.
+
+        Args:
+            session: the protocol session.
+            networks: ``(student, autoencoder)``.
+            stats: the teacher's channel ``(mean, std)``.
+            scale: the scale of the two maps (``combine``).
+            images: ``[{id, path}]``.
+
+        Returns:
+            ``(id, map, score, embedding)`` of each image read.
+        """
+        read, arrays = self.read_batch(session, images)
+        local, logical, vectors = self.raw_maps(arrays, networks, stats)
+        heat = self.combine(local, logical, scale)
+        return [
+            (str(image["id"]), item, float(item.max()), vector)
+            for image, item, vector in zip(read, heat, vectors, strict=True)
+        ]
 
     def self_check(self, session: Any) -> dict[str, Any]:
         """Check the contract on random inputs: the three networks give 64 x 64 maps of the right channels.

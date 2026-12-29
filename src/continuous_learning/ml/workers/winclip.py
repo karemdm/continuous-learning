@@ -23,21 +23,24 @@ The image score is the largest value of the map.
   the scores are out of sample (one in a single group is scored zero-shot). With no Normal image the bank is
   empty and nothing is scored.
 - ``predict``: ``out/anomaly/<image id>.npy`` (float16, the patch grid), ``out/image_scores.npy``,
-  ``out/vectors.npy`` (the L2-normalised image embedding), ``out/ids.json``.
+  ``out/vectors.npy`` (the L2-normalised image embedding), ``out/ids.json``; each answer is kept as soon as it
+  is made (``_kept_scores.py``), so a job that resumes does not score the images again.
 """
 
 import json
 import time
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 import _common
 import _embedding
+import _kept_scores
 import _winclip
 import numpy as np
 import open_clip
 import torch
-from _common import BANK_FILE, FIT_PHASE, NORMAL_VECTORS_FILE, PREDICT_PHASE, VECTORS_FILE
+from _common import BANK_FILE, FIT_PHASE, NORMAL_VECTORS_FILE
 from safetensors.torch import load_file
 
 SIZE = 224
@@ -46,6 +49,7 @@ DEFAULT_SHOTS = 4
 DEFAULT_OBJECT = "object"
 DEFAULT_SCALES = (2, 3)
 CHUNK = 128  # windows embedded at once
+WIDTH = 512  # the width of the image embedding of ViT-B/16
 
 
 class Family:
@@ -73,6 +77,7 @@ class Family:
         inputs: dict[str, Any] = spec.get("inputs") or {}
         self.images: list[dict[str, Any]] = list(inputs.get("images") or [])
         self.bank_path = inputs.get("bank")
+        self.stamp = _kept_scores.predict_stamp(spec)
         self.model: Any = None
         self.text: Any = None
 
@@ -242,13 +247,13 @@ class Family:
         vectors = (
             np.stack([self.image_vector(array) for array in arrays])
             if arrays
-            else np.zeros((0, 512), np.float32)
+            else np.zeros((0, WIDTH), np.float32)
         )
         self.out_dir.mkdir(parents=True, exist_ok=True)
         arrays_out: dict[str, Any] = {}
         for scale in self.scales:
             arrays_out[f"scale{scale}"] = (
-                bank[scale].cpu().numpy() if bank else np.zeros((0, 512), np.float32)
+                bank[scale].cpu().numpy() if bank else np.zeros((0, WIDTH), np.float32)
             )
             arrays_out[f"owners{scale}"] = owners[scale] if chosen else np.zeros(0, dtype="<U1")
         np.savez(
@@ -304,36 +309,34 @@ class Family:
             for scale in (int(value) for value in stored["scales"]):
                 if int(stored[f"scale{scale}"].shape[0]) > 0:
                     bank[scale] = torch.from_numpy(stored[f"scale{scale}"]).to(self.device)
-        maps_dir = self.out_dir / "anomaly"
-        maps_dir.mkdir(parents=True, exist_ok=True)
-        started = time.perf_counter()
-        read, arrays = self.read(session, PREDICT_PHASE)
-        scores = np.zeros(len(read), dtype=np.float32)
-        for index, (image, array) in enumerate(zip(read, arrays, strict=True)):
-            if session.cancelled():
-                break
+        answer = partial(self.answer_batch, session, bank or None)
+        found = _kept_scores.score_kept(session, self.out_dir, self.images, self.stamp, 1, WIDTH, answer)
+        return {**found, "foreground_mask": False, "device": self.device}
+
+    def answer_batch(
+        self, session: Any, bank: dict[int, Any] | None, images: list[dict[str, Any]]
+    ) -> list[_kept_scores.Answer]:
+        """Read images and score each one: its map, the largest value of the map and its embedding.
+
+        Args:
+            session: the protocol session.
+            bank: the bank windows by scale (None: zero-shot only).
+            images: ``[{id, path}]``.
+
+        Returns:
+            ``(id, map, score, embedding)`` of each image read.
+        """
+        answers: list[_kept_scores.Answer] = []
+        for image in images:
+            try:
+                array = _embedding.prepare(image["path"], SIZE, self.mean, self.std, "bicubic")
+            except _embedding.UNREADABLE as error:
+                _common.warn_unreadable(session, image["id"], error)
+                continue
             with torch.inference_mode():
-                heat = self.maps(self.window_sets(array), bank or None)
-            scores[index] = float(heat.max())
-            np.save(maps_dir / f"{image['id']}.npy", heat.astype(np.float16))
-        vectors = (
-            np.stack([self.image_vector(array) for array in arrays])
-            if arrays
-            else np.zeros((0, 512), np.float32)
-        )
-        np.save(self.out_dir / "image_scores.npy", scores)
-        np.save(self.out_dir / VECTORS_FILE, vectors.astype(np.float16))
-        (self.out_dir / "ids.json").write_text(json.dumps([image["id"] for image in read]), encoding="utf-8")
-        seconds = time.perf_counter() - started
-        return {
-            "scored": len(read),
-            "skipped": [item["id"] for item in self.images if item not in read],
-            "total": len(self.images),
-            "seconds": round(seconds, 3),
-            "images_per_second": round(len(read) / seconds, 3) if seconds > 0 and read else 0.0,
-            "foreground_mask": False,
-            "device": self.device,
-        }
+                heat = self.maps(self.window_sets(array), bank)
+            answers.append((str(image["id"]), heat, float(heat.max()), self.image_vector(array)))
+        return answers
 
     def self_check(self, session: Any) -> dict[str, Any]:
         """Check the contract on random inputs: window and prompt shapes, probabilities in 0 to 1.
