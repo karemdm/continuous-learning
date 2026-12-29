@@ -1,1 +1,0 @@
-- Activity tells a resumed training's kept epochs out of the epochs it really runs, also when it runs more than asked.

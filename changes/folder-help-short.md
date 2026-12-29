@@ -1,1 +1,0 @@
-- The Import a folder dialog has one short help line under the path; the steps to copy a path on each system are gone, since Browse picks the folder.

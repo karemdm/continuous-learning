@@ -1,1 +1,0 @@
-- The first defect class of an anomaly project, named Defect when the project was made in English, takes the language of the screen at once when the language changes, without a reload.

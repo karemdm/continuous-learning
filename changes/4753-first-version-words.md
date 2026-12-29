@@ -1,1 +1,0 @@
-- Overview: after a first learning with every image labeled, the next step says why the version had nothing to suggest on; the Progress card says "All classes" and what is short of the goal, and "Not checked yet" and "Use kept images as examples" explain themselves.

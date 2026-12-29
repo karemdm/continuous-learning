@@ -1,1 +1,0 @@
-- The Browse window says so when the name filter keeps no folder or file, instead of showing a blank list.

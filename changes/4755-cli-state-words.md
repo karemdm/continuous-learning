@@ -1,1 +1,0 @@
-- `jobs list --state` takes the words the list prints (`waiting`, `canceled`, `paused`, ...) and lists only the paused jobs with `paused`; `runs` help says paused, canceled or failed.

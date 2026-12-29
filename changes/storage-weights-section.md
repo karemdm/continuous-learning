@@ -1,1 +1,0 @@
-- App settings > Storage: the network weights have their own section after the caches, so Caches heads only what the app can make again.

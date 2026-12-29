@@ -11,6 +11,60 @@ Until a release, each change is a fragment in [`changes/`](changes/README.md), o
 
 ## Unreleased
 
+## 0.5.17 - 2026-12-29
+
+- Moving every image of a task to the trash no longer loses the task: restoring brings it back with its name, jobs and job states, and the empty Data page counts the images in the trash.
+- Anomaly: pausing a learning while it builds the bank or scores the Normal images keeps that work; Resume goes on with the images left (PaDiM, PatchCore, AnomalyDINO, MuSc).
+- PaDiM: learning from the Normal images takes seconds per image instead of about a minute; the covariance of each position is inverted on one thread.
+- The training-set export takes the images learning uses: labels accepted in a batch and images in progress stay out, and of an image of boxes only the boxes learning learns from are written; the dialog and `export --training-set` help say so.
+- A training that went on after a pause or a restart keeps showing the epochs and the chart it had already done in Models > Runs, says it resumed instead of "started again", and the CLI counts its epochs on from there.
+- Overview offers "Learn" as the next step as soon as every class reached its goal, next to "Keep labeling".
+- The image health scan that Curation starts by itself runs beside imports instead of making them wait until it ends.
+- Label: on a narrow review strip the answers take short words and the file name gives way, so the suggested class stays readable at 1024 px.
+- An export of boxes, polygons or masks lists its unlabeled and in-progress images in manifest.json, so importing the export folder again keeps them unlabeled or in progress in every format instead of reading them as images with no object (YOLO) or leaving them out (COCO, CVAT, VOC, LabelMe); the import preview counts them and the export dialog says how other tools read them.
+- Label, Overview and Models no longer offer to suggest on images whose suggestion was rejected (the version already answered them), and the button reads "Suggest on the new image" for one image.
+- Label: the sentence of an image with no label takes two lines on a narrow strip instead of being cut.
+- Clear finished processes (Activity), `jobs clear` and `DELETE /api/jobs` keep the paused jobs and what they kept, so Resume still works.
+- `jobs list --state` takes the words the list prints (`waiting`, `canceled`, `paused`, ...) and lists only the paused jobs with `paused`; `runs` help says paused, canceled or failed.
+- Overview: after a first learning with every image labeled, the next step says why the version had nothing to suggest on; the Progress card says "All classes" and what is short of the goal, and "Not checked yet" and "Use kept images as examples" explain themselves.
+- Data: starting a learning closes the report of the last import, so it no longer moves to the corner a moment later as if it were news.
+- Label: the header says how many images are kept to measure next to the labeled count, the goal line says where more examples come from when no image is left to label, and "Learn again on its own" says what it does in its tooltip.
+- Learn details start with a plain sentence: how many images kept to measure the version got right, and that it made no suggestion when no image was left to label.
+- Activity: the page gives the project column more width and the popover is wider, so titles stay on one line and project names are not cut.
+- A project archive export keeps its folder: Activity shows it with Copy path, and a paused export resumes while another export of the project to a different folder runs.
+- The Browse window says so when the name filter keeps no folder or file, instead of showing a blank list.
+- The titles of the Browse window list stay over their columns when the list scrolls.
+- Classes: the palette has 24 colours instead of 12, so a project of many classes repeats a colour much later.
+- New command `continuous-learning families` lists the ids that `learn --family` takes, and `learn --help` points to it instead of to an HTTP route.
+- Curation: the similarity map opens fitted to its points, and cluster numbers no longer cover each other.
+- Data reads the tasks and the jobs of a task once when it opens; it reads them again only when a save was still on its way or came after.
+- Data: the toast of a move to the trash offers Undo, and the Trash button sits at the start of the header buttons, so Import and Export no longer move when it appears.
+- The first defect class of an anomaly project, named Defect when the project was made in English, takes the language of the screen at once when the language changes, without a reload.
+- Label shows large images from their screen-sized copy and loads the original only when a zoom needs more detail, so moving through big images is much lighter.
+- Activity tells a resumed training's kept epochs out of the epochs it really runs, also when it runs more than asked.
+- The Import a folder dialog has one short help line under the path; the steps to copy a path on each system are gone, since Browse picks the folder.
+- The geometry checks of polygons answer at once for labels that did not change, and check a polygon that crosses itself much faster, so Label and Data open quickly on large segmentation images.
+- The goal counts the images that teach: labels accepted in a batch (Accept all Likely) no longer count toward the goal in Train, Overview and Label, and the text on learning again no longer says it replaces suggestions when there are none.
+- The goal line of Label and Models > Train counts images ("fewer than 10 images to learn from"), so in a type of boxes or shapes it no longer reads against the box counts beside it.
+- Data: the folded version line says how many examples (or images) the version learned from, and no longer sits in a full-width box while nothing learns.
+- Label: the Mark complete button names the action while the image is in progress and reads "Complete" once it is pressed, at every width.
+- Models opens on Train, not on the remembered Versions tab, while the type has no version.
+- Models: a type with no version opens on Train, even when Versions was the tab last open.
+- Overview: the button of a step that starts a learning uses the same sparkle icon as Learn in Data and Label.
+- Detection by example with OWLv2 takes the score threshold and the NMS IoU as free number fields, like the other families by example; an older saved `auto` still reads.
+- Pause now shows the same pause-bars icon and wording on Models > Train, Learn, Runs and Activity; the stop square stays on real Cancel buttons.
+- The Browse window now closes when the address changes (browser Back or Forward), and a path typed in it that is refused stays in the field, with the reason, so it can be corrected.
+- Resumed trainings count epochs the same on every screen: the Train panel names the epoch being run and Activity tells the epochs a resumed training kept.
+- App settings > Storage: the network weights have their own section after the caches, so Caches heads only what the app can make again.
+- Models > Versions says "Suggest with this version" (no "again"), since a version may never have suggested.
+- Models > Versions no longer suggests clearing downloaded weights while the type has no version yet.
+- Internal: the archive API test checks the export folder kept in the job.
+- Internal: the learn panel test is formatted.
+- Internal: Curation keeps the files found on disk while the image index of the project is unchanged, so the health counts no longer ask the disk on each visit or threshold change (a file removed outside the app is seen within a minute).
+- Internal: the label summary keeps the review and box state counts of the whole project until the next label write, as it already kept the class counts.
+- Internal: the queue docstrings fit the line length again.
+- Internal: whether the weights of a model are downloaded is read from one kept listing of the weights folder, so the list of the model families no longer asks the disk once per variant.
+
 ## 0.5.16 - 2026-12-29
 
 - An anomaly learning or suggestion with EfficientAD, Dinomaly or WinCLIP keeps each image's score as soon as it is made, and MuSc keeps the features of each image it read, so a restart or a pause goes on after the images already measured.

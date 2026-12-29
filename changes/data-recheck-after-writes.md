@@ -1,1 +1,0 @@
-- Data reads the tasks and the jobs of a task once when it opens; it reads them again only when a save was still on its way or came after.

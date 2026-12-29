@@ -1,1 +1,0 @@
-- The geometry checks of polygons answer at once for labels that did not change, and check a polygon that crosses itself much faster, so Label and Data open quickly on large segmentation images.

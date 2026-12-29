@@ -1,1 +1,0 @@
-- Internal: Curation keeps the files found on disk while the image index of the project is unchanged, so the health counts no longer ask the disk on each visit or threshold change (a file removed outside the app is seen within a minute).

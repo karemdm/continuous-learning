@@ -1,1 +1,0 @@
-- Internal: whether the weights of a model are downloaded is read from one kept listing of the weights folder, so the list of the model families no longer asks the disk once per variant.

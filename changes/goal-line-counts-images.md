@@ -1,1 +1,0 @@
-- The goal line of Label and Models > Train counts images ("fewer than 10 images to learn from"), so in a type of boxes or shapes it no longer reads against the box counts beside it.

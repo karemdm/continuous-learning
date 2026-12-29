@@ -1,1 +1,0 @@
-- Detection by example with OWLv2 takes the score threshold and the NMS IoU as free number fields, like the other families by example; an older saved `auto` still reads.

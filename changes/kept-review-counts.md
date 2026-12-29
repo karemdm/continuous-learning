@@ -1,1 +1,0 @@
-- Internal: the label summary keeps the review and box state counts of the whole project until the next label write, as it already kept the class counts.

@@ -1,1 +1,0 @@
-- The goal counts the images that teach: labels accepted in a batch (Accept all Likely) no longer count toward the goal in Train, Overview and Label, and the text on learning again no longer says it replaces suggestions when there are none.
