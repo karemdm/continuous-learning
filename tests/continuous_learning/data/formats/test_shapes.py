@@ -13,12 +13,12 @@ import pytest
 from PIL import Image
 from pycocotools import mask as coco_mask
 from pycocotools.coco import COCO
-from tests.continuous_learning.data.conftest import HEIGHT, WIDTH, corners, rect_mask
+from tests.continuous_learning.data.conftest import HEIGHT, WIDTH, corners, plan_export, rect_mask
 
 from continuous_learning.core.errors_data import ExportFormatType
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.data.export.dataset_export import submit_export
-from continuous_learning.data.export.plan import ExportOptions, plan_export
+from continuous_learning.data.export.plan import ExportOptions
 from continuous_learning.data.formats import coco as coco_format
 from continuous_learning.data.formats.boxes import label_path
 from continuous_learning.data.formats.coco import coco_shapes_text

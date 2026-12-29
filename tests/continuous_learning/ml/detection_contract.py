@@ -20,6 +20,7 @@ from typing import Any
 
 import numpy as np
 from PIL import Image
+from tests.continuous_learning.ml.workers.conftest import cancel
 
 from continuous_learning.ml.catalog.families import Families, resolve_params
 from continuous_learning.ml.detection.box_data import VIEW_FILE, write_view
@@ -154,7 +155,7 @@ def check_cancel(
     targets = write_images(folder / "predict", 3, start=20)
     spec = build_spec(folder, params, extra=extra, predict=targets)
     cancelled, _ = session()
-    cancelled.request_cancel()
+    cancel(cancelled)
     result = module.Family(spec).fit(cancelled)
     assert result["trained"] is False
     assert read_output(folder, BOXES_FILE, targets) == {}

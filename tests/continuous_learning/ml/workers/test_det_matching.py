@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from PIL import Image
-from tests.continuous_learning.ml.workers.conftest import coloured, load_worker
+from tests.continuous_learning.ml.workers.conftest import cancel, coloured, load_worker
 
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.workers._protocol import Session
@@ -163,7 +163,7 @@ def test_the_support_images_whose_regions_are_cached_count_as_kept_when_the_lear
 
 def test_a_cancel_during_the_support_reports_nothing_trained(tmp_path):
     session = Session("j1", io.StringIO())
-    session.request_cancel()
+    cancel(session)
     assert worker.Family(spec_of(tmp_path, predict=[])).fit(session)["trained"] is False
 
 

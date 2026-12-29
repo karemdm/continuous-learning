@@ -90,11 +90,16 @@ def images(folder, count, start=0, group=None):
     return items
 
 
+def cancel(session: _protocol.Session) -> None:
+    """Mark a session as cancelled, as its cancel file does when the server writes it."""
+    session._cancel.set()
+
+
 def progress_then_stop(live, step, phase, done, total, unit=None, kept=0):
     """Report the progress, then ask the training to stop once it did ``step`` steps (as the app does)."""
     _protocol.Session.progress(live, phase, done, total, unit, kept)
     if phase == "train" and done == step:
-        live.request_cancel()
+        cancel(live)
 
 
 def fit_in_process(worker, folder, items, data, step=0):

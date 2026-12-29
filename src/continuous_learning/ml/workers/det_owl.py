@@ -24,7 +24,6 @@ family by example. An unreadable image gives a ``bad_image`` warning and no line
 between images. The same seed and inputs always give the same boxes.
 """
 
-from pathlib import Path
 from typing import Any
 
 import _common
@@ -44,19 +43,10 @@ class Family(det_matching.Family):  # type: ignore[misc,unused-ignore]  # a sibl
         spec: the content of ``spec.json``.
     """
 
-    def __init__(self, spec: dict[str, Any]) -> None:
-        params: dict[str, Any] = spec.get("params") or {}
-        self.seed = int(spec.get("seed") or params.get("seed") or 0)
-        self.top_k = int(params.get("top_k_exemplars", 5))
-        self.inputs: dict[str, Any] = spec.get("inputs") or {}
-        self.classes = [str(name) for name in self.inputs.get("classes") or []]
-        self.out_dir = Path(str(spec.get("out_dir") or "out"))
-        self.cache = Path(str(self.inputs["cache"])) if self.inputs.get("cache") else None
-        self.stamp = _common.inputs_stamp(spec)  # the lines of an earlier attempt are kept only for it
+    def __init__(self, spec: dict[str, Any]) -> None:  # no SAM as in ``det_matching``: OWL finds regions
+        self.read_matching(spec)
         fake = bool((spec.get("test") or {}).get("fake"))
         self.owl: _owl.FakeOwl | _owl.OwlAdapter = _owl.FakeOwl(spec) if fake else _owl.OwlAdapter(spec)
-        self.hits = 0
-        self.doubtful = 0
         self.loaded = False
 
     def load(self) -> None:

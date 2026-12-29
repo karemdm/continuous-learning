@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from tests.continuous_learning.ml.workers.conftest import coloured, load_worker
+from tests.continuous_learning.ml.workers.conftest import cancel, coloured, load_worker
 
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
@@ -137,7 +137,7 @@ def test_an_unreadable_cache_file_is_computed_again(tmp_path):
 
 def test_a_cancel_during_the_support_reports_nothing_trained(tmp_path):
     session = Session("j1", io.StringIO())
-    session.request_cancel()
+    cancel(session)
     assert (
         worker.Family(spec_of(tmp_path, red_support(tmp_path), predict=[])).fit(session)["trained"] is False
     )

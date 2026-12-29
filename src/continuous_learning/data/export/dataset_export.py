@@ -285,8 +285,8 @@ def submit_export(
         project_id: the project id.
         folder: the export folder, as returned by ``check_export_folder``.
         options: what to export.
-        tasks: the task store (see ``plan_export``).
-        tags: the tag store (see ``plan_export``).
+        tasks: the task store (see ``plan_picked``).
+        tags: the tag store (see ``plan_picked``).
 
     Returns:
         The queued ``export_dataset`` job.

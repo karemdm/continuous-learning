@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from PIL import Image
-from tests.continuous_learning.ml.workers.conftest import load_worker
+from tests.continuous_learning.ml.workers.conftest import cancel, load_worker
 
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.segmentation.mask_predictions import check_files, read_instances
@@ -19,7 +19,7 @@ CLASSES = ["c001", "c002"]
 def session(cancelled=False):
     made = Session("j1", io.StringIO())
     if cancelled:
-        made.request_cancel()
+        cancel(made)
     return made
 
 

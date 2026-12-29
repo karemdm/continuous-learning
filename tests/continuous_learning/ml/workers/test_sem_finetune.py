@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from PIL import Image
-from tests.continuous_learning.ml.workers.conftest import OutOfMemoryError, load_worker
+from tests.continuous_learning.ml.workers.conftest import OutOfMemoryError, cancel, load_worker
 
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
@@ -290,7 +290,7 @@ def test_the_pretrained_resnet_learns_two_halves_on_a_few_epochs(tmp_path):
 def stop_after_first_epoch(live, epoch, epochs, metrics):
     """Report the epoch, then ask the training to stop (as the app does when it closes)."""
     Session.epoch(live, epoch, epochs, metrics)
-    live.request_cancel()
+    cancel(live)
 
 
 @pytest.mark.ml

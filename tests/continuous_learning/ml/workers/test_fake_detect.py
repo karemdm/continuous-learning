@@ -4,6 +4,7 @@ import subprocess
 import sys
 
 import pytest
+from tests.continuous_learning.ml.workers.conftest import cancel
 
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core.runner import RUN_SCRIPT
@@ -94,7 +95,7 @@ def test_a_prediction_made_again_keeps_the_lines_of_an_earlier_attempt_of_the_sa
 
 def test_self_check_stops_when_cancelled():
     live = Session("j1", io.StringIO())
-    live.request_cancel()
+    cancel(live)
     assert Family({}).self_check(live) == {"ok": False, "steps": 0, "checks": []}
 
 
