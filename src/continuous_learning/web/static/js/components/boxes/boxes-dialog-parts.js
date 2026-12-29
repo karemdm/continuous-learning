@@ -313,6 +313,9 @@ export function notes(data, listed) {
   if (data.background > 0) {
     found.push(el("p", { class: "muted", role: "status", text: t("ui.boximport.background", { count: data.background }) }));
   }
+  if (data.unlabeled > 0) {
+    found.push(el("p", { class: "muted", role: "status", text: t("ui.boximport.unlabeled", { count: data.unlabeled }) }));
+  }
   const marks = flagMarks(data.flags);
   if (marks !== "") {
     found.push(el("p", { class: "muted", role: "status", text: t("ui.boximport.flagged", { marks }) }));

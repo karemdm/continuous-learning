@@ -112,6 +112,8 @@ class BoxScan:
             folder); their images are imported with no box, counted as refused (``box_unreadable``).
         unlisted_boxes: annotations of a COCO file that name an image the file does not list (left out).
         background: images of a YOLO folder with no label file: background images, imported with no box.
+        unlabeled: images the ``manifest.json`` of an export of this app lists with no label, imported with
+            none (``export_marks.py``).
     """
 
     format: str
@@ -126,6 +128,7 @@ class BoxScan:
     unreadable: list[str] = field(default_factory=list)
     unlisted_boxes: int = 0
     background: int = 0
+    unlabeled: int = 0
 
     @property
     def flags(self) -> dict[str, int]:

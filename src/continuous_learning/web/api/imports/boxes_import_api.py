@@ -98,6 +98,7 @@ class BoxPreviewOut(BaseModel):
     flags: dict[str, int] = Field(default_factory=dict)
     sets: list[NameSetOut] = Field(default_factory=list)
     background: int = 0
+    unlabeled: int = 0
 
 
 class BoxTarget(Strict):
@@ -257,6 +258,7 @@ def preview_out(preview: BoxPreview) -> BoxPreviewOut:
         flags=preview.flags,
         sets=sets_out(preview.sets),
         background=preview.background,
+        unlabeled=preview.unlabeled,
     )
 
 

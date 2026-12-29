@@ -15,7 +15,8 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.formats.boxes import COCO, CVAT, LABELME, YOLO
 from continuous_learning.data.formats.coco import scan_coco_shapes
 from continuous_learning.data.formats.cvat import scan_cvat_shapes
-from continuous_learning.data.formats.labelme import APP_MANIFEST, scan_labelme_shapes
+from continuous_learning.data.formats.export_marks import MANIFEST_FILE, mark_shapes
+from continuous_learning.data.formats.labelme import scan_labelme_shapes
 from continuous_learning.data.formats.masks import scan_mask_folder
 from continuous_learning.data.formats.shape_scan import (
     MASKS,
@@ -116,6 +117,7 @@ class ShapePreview:
         sets: the images by the set of names they show (the empty set: the images of No object), for the count
             of what teaches (``reference_split.plan_sets``, which the apply uses).
         background: images of a YOLO folder with no label file, imported with no shape (in ``images``).
+        unlabeled: images an export of this app lists with no label, imported with none (in ``images``).
     """
 
     format: str
@@ -144,6 +146,7 @@ class ShapePreview:
     clipped: int = 0
     specks: int = 0
     background: int = 0
+    unlabeled: int = 0
 
 
 @dataclass(frozen=True)
@@ -287,7 +290,7 @@ def detect_shape_format(path: Path, requested: str | None = None) -> str:
         subfolders[:] = [name for name in subfolders if not name.startswith(".")]
         for name in files:
             lower = name.lower()
-            if lower == APP_MANIFEST and Path(parent) == path:
+            if lower == MANIFEST_FILE and Path(parent) == path:
                 continue
             if is_label_name(lower) and lower not in NAMES_FILES:
                 shown.add(YOLO)
@@ -311,7 +314,8 @@ def scan_shapes(path: Path, annotation_format: str, images_folder: Path | None =
             under the YOLO-seg folder (which is then the folder of the labels).
 
     Returns:
-        The scan.
+        The scan, with the images the ``manifest.json`` of an export of this app lists as unlabeled or in
+        progress left so (``export_marks.py``).
 
     Raises:
         BoxFormatUnknown: if the format is not one of ``SHAPE_FORMATS`` or does not fit the path (a folder
@@ -330,14 +334,15 @@ def scan_shapes(path: Path, annotation_format: str, images_folder: Path | None =
         scan = scan_yolo_shapes(path, images_folder)
         if not scan.images:
             raise ShapesNotFound(str(path))
-        return scan
-    if annotation_format == MASKS:
-        return scan_mask_folder(path)
-    if annotation_format == LABELME:
-        return scan_labelme_shapes(path, images_folder)
-    if annotation_format == COCO:
-        return scan_coco_shapes(path, images_folder)
-    return scan_cvat_shapes(path, images_folder)
+    elif annotation_format == MASKS:
+        scan = scan_mask_folder(path)
+    elif annotation_format == LABELME:
+        scan = scan_labelme_shapes(path, images_folder)
+    elif annotation_format == COCO:
+        scan = scan_coco_shapes(path, images_folder)
+    else:
+        scan = scan_cvat_shapes(path, images_folder)
+    return mark_shapes(scan, path)
 
 
 def is_polygon(shape: RawShape) -> bool:
@@ -587,6 +592,7 @@ def build_shape_preview(
         specks=specks,
         sets=name_sets(keys_by_image, [str(item[0]) for item in names.values()], empty),
         background=scan.background,
+        unlabeled=scan.unlabeled,
     )
 
 

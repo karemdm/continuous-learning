@@ -145,6 +145,8 @@ class ShapeScan:
         orphans: label files of a YOLO folder with no image next to them.
         unreadable: the LabelMe or YOLO label files that cannot be read, relative to the folder.
         background: images of a YOLO folder with no label file: background images, imported with no shape.
+        unlabeled: images the ``manifest.json`` of an export of this app lists with no label, imported with
+            none (``export_marks.py``).
     """
 
     format: str
@@ -157,6 +159,7 @@ class ShapeScan:
     orphans: int = 0
     unreadable: list[str] = field(default_factory=list)
     background: int = 0
+    unlabeled: int = 0
 
 
 @dataclass

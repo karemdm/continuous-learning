@@ -1,8 +1,10 @@
+from pathlib import PurePosixPath
 from types import SimpleNamespace
 
 from continuous_learning.data.export.held_back import LEFT_OUT_KEY
 from continuous_learning.data.export.manifest import build_manifest, objects_key
 from continuous_learning.data.export.plan import BOX_FILES, CSV_FILE, IMAGES_FOLDER
+from continuous_learning.data.formats.export_marks import IN_PROGRESS_LIST, UNLABELED_LIST
 
 
 def test_an_export_counts_boxes_for_detection_and_shapes_for_segmentation():
@@ -25,9 +27,14 @@ def detection_plan(fmt):
     return SimpleNamespace(project=project, options=options, tasks=tasks, held_back=2)
 
 
-def written_item(class_numbers, labeled, task=1, complete=True):
+def written_item(class_numbers, labeled, task=1, complete=True, name="a.jpg"):
     return SimpleNamespace(
-        class_id=None, class_numbers=class_numbers, labeled=labeled, task=task, complete=complete
+        class_id=None,
+        class_numbers=class_numbers,
+        labeled=labeled,
+        task=task,
+        complete=complete,
+        image=SimpleNamespace(target=PurePosixPath(IMAGES_FOLDER, name)),
     )
 
 
@@ -59,6 +66,17 @@ def test_an_image_in_progress_is_counted_apart_from_the_labeled_ones():
     counts = build_manifest(detection_plan("coco"), written, 0)["counts"]
     assert (counts["labeled"], counts["in_progress"], counts["unlabeled"]) == (1, 1, 1)
     assert "in_progress" not in build_manifest(detection_plan("coco"), written[::2], 0)["counts"]
+
+
+def test_an_export_of_objects_lists_the_images_unlabeled_and_in_progress():
+    written = [
+        written_item([0], True, name="done.jpg"),
+        written_item([1], True, complete=False, name="half.jpg"),
+        written_item([], False, name="none.jpg"),
+    ]
+    manifest = build_manifest(detection_plan("yolo"), written, 0)
+    assert manifest[UNLABELED_LIST] == ["images/none.jpg"]
+    assert manifest[IN_PROGRESS_LIST] == ["images/half.jpg"]
 
 
 def test_a_manifest_of_classes_counts_the_images_of_each_class():

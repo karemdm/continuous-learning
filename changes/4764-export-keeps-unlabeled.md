@@ -1,0 +1,1 @@
+- An export of boxes, polygons or masks lists its unlabeled and in-progress images in manifest.json, so importing the export folder again keeps them unlabeled or in progress in every format instead of reading them as images with no object (YOLO) or leaving them out (COCO, CVAT, VOC, LabelMe); the import preview counts them and the export dialog says how other tools read them.
