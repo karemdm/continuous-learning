@@ -25,6 +25,7 @@ from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.curation.findings import read_findings
 from continuous_learning.ml.curation.map_store import INSTANT, read_map
 from continuous_learning.ml.embeddings.embed import (
+    CachedCounted,
     SegmentSink,
     build_spec,
     choose_extractor,
@@ -84,6 +85,31 @@ def test_the_job_embeds_only_what_is_missing_and_groups_the_project(stack, tmp_p
     assert (again["missing"], again["embedded"]) == (2, 2)
     nothing = embed(stack).result
     assert (nothing["missing"], nothing["embedded"]) == (0, 0) and nothing["groups"]["images"] == 7
+
+
+class Recorded:
+    def __init__(self):
+        self.lines = []
+
+    def progress(self, done, total, unit="items", phase=None, kept=0):
+        self.lines.append((done, total, unit, phase, kept))
+
+    def cancelled(self):
+        return False
+
+
+def test_the_images_already_embedded_count_as_done_and_kept_in_a_step_that_counts_images():
+    seen = Recorded()
+    counted = CachedCounted(seen, 5)
+    counted.progress(1, 2, "items", "embed")
+    counted.progress(0, 0, "items", "load")
+    counted.progress(10, 40, "bytes", "download")
+    assert seen.lines == [
+        (6, 7, "items", "embed", 5),
+        (0, 0, "items", "load", 0),
+        (10, 40, "bytes", "download", 0),
+    ]
+    assert not counted.cancelled()
 
 
 def test_the_job_stores_the_instant_layout_of_the_map_so_a_request_does_not_cluster(

@@ -14,6 +14,7 @@ from continuous_learning.ml.workers._protocol import Session
 
 sys.path.insert(0, str(Path(RUN_SCRIPT).parent))
 try:
+    import _common
     import _region_files
 finally:
     sys.path.remove(str(Path(RUN_SCRIPT).parent))
@@ -49,6 +50,7 @@ def test_a_folder_keeps_the_files_already_written_and_skips_the_unreadable(tmp_p
     probs = np.ones((1, 2, 2), dtype=np.float16)
     np.savez(target / "g.npz", classes=np.array(["a"], dtype="U32"), probs=probs)
     os.utime(target / "g.npz", (OLD, OLD))
+    _common.folder_stamp(target).write_text("s1", encoding="utf-8")  # written for the same inputs
     painted = []
     result = _region_files.predict_folder(
         target,
@@ -56,6 +58,7 @@ def test_a_folder_keeps_the_files_already_written_and_skips_the_unreadable(tmp_p
         items(tmp_path),
         Session("j1", io.StringIO()),
         lambda item, _: painted.append(item) or probs,
+        "s1",
     )
     assert result == {"predicted": 1, "skipped": ["b"]} and painted == []
     assert (target / "g.npz").stat().st_mtime == OLD

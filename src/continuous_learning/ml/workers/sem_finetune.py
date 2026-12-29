@@ -136,6 +136,7 @@ class Family:
     """
 
     def __init__(self, spec: dict[str, Any]) -> None:
+        self.stamp = _common.inputs_stamp(spec)  # the files of an earlier attempt are kept only for it
         params: dict[str, Any] = spec.get("params") or {}
         self.params = params
         self.seed = int(spec.get("seed") or params.get("seed") or 0)
@@ -336,7 +337,7 @@ class Family:
             How many files were written.
         """
         target = self.out_dir / name
-        _common.kept_outputs(target, found)  # a file an earlier attempt left for another image goes
+        _common.kept_outputs(target, found, self.stamp)  # a file left for another image or inputs goes
         written = 0
         for item in items:
             image_id = str(item["id"])

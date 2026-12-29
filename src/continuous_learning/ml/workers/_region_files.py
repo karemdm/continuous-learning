@@ -42,6 +42,7 @@ def predict_folder(
     items: list[dict[str, Any]],
     session: Any,
     probs_of: Callable[[dict[str, Any], Image.Image], np.ndarray],
+    stamp: str,
 ) -> dict[str, Any]:
     """Predict images into one folder, one ``<id>.npz`` per image that could be read.
 
@@ -51,12 +52,13 @@ def predict_folder(
         items: ``[{id, path}]``.
         session: the protocol session.
         probs_of: the class probabilities of an item and its decoded image.
+        stamp: the stamp of the inputs (``_common.inputs_stamp``): files of other inputs are not kept.
 
     Returns:
         ``{predicted, skipped}``: how many images got a file (those an earlier attempt finished
         included), and the ids of the unreadable ones.
     """
-    kept = _common.kept_outputs(target, [str(item["id"]) for item in items])
+    kept = _common.kept_outputs(target, [str(item["id"]) for item in items], stamp)
     skipped: list[str] = []
     predicted = 0
     for number, item in enumerate(items):

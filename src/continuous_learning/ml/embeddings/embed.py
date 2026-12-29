@@ -53,7 +53,7 @@ from continuous_learning.ml.catalog.components import (
 from continuous_learning.ml.catalog.weights import ensure_weights, is_cached, require_consent
 from continuous_learning.ml.core.protocol import PROTOCOL_VERSION, SEGMENT, Message
 from continuous_learning.ml.core.run_folder import run_dir
-from continuous_learning.ml.core.runner import Limits, run_worker
+from continuous_learning.ml.core.runner import Context, Limits, run_worker
 from continuous_learning.ml.curation.findings import write_findings
 from continuous_learning.ml.curation.map_report import warm_instant
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
@@ -206,6 +206,49 @@ class SegmentSink:
         ids.unlink(missing_ok=True)
 
 
+@dataclass(frozen=True)
+class CachedCounted:
+    """A job context that counts the images already in the store as done and kept.
+
+    The worker embeds the missing images only; Activity then reads "120 of 200, 80 kept" for a project of 200
+    images with 80 embedded before, never a smaller job.
+
+    Attributes:
+        context: the context of the job.
+        cached: the images of the project the store already had.
+    """
+
+    context: Context
+    cached: int
+
+    def progress(
+        self, done: int, total: int, unit: str = "items", phase: str | None = None, kept: int = 0
+    ) -> None:
+        """Report the work done, the cached images added to a step that counts images.
+
+        Args:
+            done: units done.
+            total: units in all (0 while unknown).
+            unit: what the units count.
+            phase: the step the worker is in.
+            kept: units of ``done`` an earlier attempt finished.
+        """
+        if total > 0 and unit == "items" and self.cached > 0:
+            done, total, kept = done + self.cached, total + self.cached, kept + self.cached
+        if kept > 0:
+            self.context.progress(done, total, unit, phase, kept=kept)
+        else:
+            self.context.progress(done, total, unit, phase)
+
+    def cancelled(self) -> bool:
+        """Tell whether the job must stop.
+
+        Returns:
+            True after a cancel request.
+        """
+        return self.context.cancelled()
+
+
 def project_inputs(images: Images, project_id: str) -> list[dict[str, str]]:
     """List the images of a project with the paths of their originals.
 
@@ -308,7 +351,8 @@ def run_embed(
         folder = run_dir(root, context.job_id)
         sink = SegmentSink(store, folder)
         spec = build_spec(context.job_id, extractor, device, weights, todo)
-        outcome = run_worker(python, spec, folder, context, limits, sink)
+        counted = CachedCounted(context, len(inputs) - len(todo))
+        outcome = run_worker(python, spec, folder, counted, limits, sink)
         shutil.rmtree(folder, ignore_errors=True)
         worker = outcome.result
         result.update(

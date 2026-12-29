@@ -8,6 +8,7 @@ from continuous_learning.ml.workers._common import (
     PART,
     STAMP,
     counts_in_levels,
+    folder_stamp,
     inputs_stamp,
     kept_lines,
     kept_outputs,
@@ -60,9 +61,20 @@ def test_only_whole_files_of_the_images_asked_for_are_kept(tmp_path):
     (folder / "i3.npz").write_bytes(b"cut")  # the crash came while it was written
     (folder / f"i4.npz{PART}").write_bytes(b"half")
     (folder / "notes.txt").write_text("x", encoding="utf-8")
-    assert kept_outputs(folder, ["i1", "i2", "i3", "i4"]) == {"i1", "i2"}
-    assert sorted(item.name for item in folder.iterdir()) == ["i1.npz", "i2.npz"]
-    assert kept_outputs(tmp_path / "new", ["i1"]) == set() and (tmp_path / "new").is_dir()
+    folder_stamp(folder).write_text("s1", encoding="utf-8")
+    assert kept_outputs(folder, ["i1", "i2", "i3", "i4"], "s1") == {"i1", "i2"}
+    assert sorted(item.name for item in folder.iterdir()) == ["i1.npz", "i2.npz"]  # the stamp is beside it
+    assert kept_outputs(tmp_path / "new", ["i1"], "s1") == set() and (tmp_path / "new").is_dir()
+
+
+def test_the_files_of_other_inputs_are_not_kept(tmp_path):
+    folder = tmp_path / "regions"
+    save_npz(folder / "i1.npz", a=np.zeros(2))
+    assert kept_outputs(folder, ["i1"], "s1") == set()  # a folder with no stamp is of unknown inputs
+    save_npz(folder / "i1.npz", a=np.zeros(2))
+    assert kept_outputs(folder, ["i1"], "s1") == {"i1"}
+    assert kept_outputs(folder, ["i1"], "s2") == set() and not (folder / "i1.npz").exists()
+    assert folder_stamp(folder).read_text(encoding="utf-8") == "s2"
 
 
 def test_only_whole_lines_of_the_images_asked_for_and_of_the_same_inputs_are_kept(tmp_path):

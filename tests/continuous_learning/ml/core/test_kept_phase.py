@@ -75,3 +75,12 @@ def test_a_kept_phase_is_reported_done_and_kept_whole():
 
 def test_the_answer_is_stamped_with_the_same_settings_as_the_lines_of_the_workers():
     assert STAMPED == _common.STAMPED  # the app keeps its own copy: the workers module needs NumPy
+
+
+def test_the_answer_and_the_lines_of_the_workers_share_one_stamp_rule(tmp_path):
+    dataset = tmp_path / "dataset.jsonl"
+    dataset.write_text('{"image_id": "a"}\n', encoding="utf-8")
+    spec = {"op": "fit", "family": "f", "seed": 3, "params": {"k": 1}, "inputs": {"dataset": str(dataset)}}
+    assert answer_stamp(spec) == _common.inputs_stamp(spec)
+    asked = {**spec, "inputs": {**spec["inputs"], "predict": [{"id": "b"}]}}
+    assert answer_stamp(asked) != _common.inputs_stamp(asked) == _common.inputs_stamp(spec)  # lists only

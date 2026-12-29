@@ -261,6 +261,7 @@ def test_a_prediction_that_resumes_opens_only_the_images_without_a_whole_file(tm
     again = worker.Family(
         spec(tmp_path / "two", weights=str(tmp_path / "one" / "out" / "weights" / "head.npz"), predict=items)
     )
+    worker._common.folder_stamp(regions).write_text(again.stamp, encoding="utf-8")  # the same inputs
     opened, open_image = [], worker._region_files.open_image
     monkeypatch.setattr(worker._region_files, "open_image", partial(record_open, opened, open_image))
     assert again.predict(Session("j1", io.StringIO()))["predicted"] == len(items)

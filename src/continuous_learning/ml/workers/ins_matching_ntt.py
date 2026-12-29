@@ -181,7 +181,9 @@ class Family(det_matching.Family):  # type: ignore[misc]  # a neighbour module, 
             support: the support images, scored leaving each one out, with the masks of their regions.
         """
         folder = self.out_dir / SUPPORT
-        _common.kept_outputs(folder, [item.image_id for item in support if item.masks is not None])
+        _common.kept_outputs(
+            folder, [item.image_id for item in support if item.masks is not None], self.stamp
+        )
         for item in support:  # scored in memory already: every file is written again
             if item.masks is None:
                 continue
@@ -212,7 +214,7 @@ class Family(det_matching.Family):  # type: ignore[misc]  # a neighbour module, 
             ``{predicted, skipped}``; an image an earlier attempt finished counts as predicted.
         """
         folder = self.out_dir / FOLDERS[name]
-        kept = _common.kept_outputs(folder, [str(item["id"]) for item in items])
+        kept = _common.kept_outputs(folder, [str(item["id"]) for item in items], self.stamp)
         skipped: list[str] = []
         predicted = 0
         for number, item in enumerate(items):

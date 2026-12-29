@@ -8,6 +8,7 @@ from tests.continuous_learning.ml.workers.conftest import load_worker
 
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.segmentation.mask_predictions import read_regions, region_class_map
+from continuous_learning.ml.workers._common import folder_stamp
 from continuous_learning.ml.workers._protocol import Session
 
 worker = load_worker("fake_semantic")
@@ -68,6 +69,7 @@ def test_a_prediction_that_resumes_skips_the_images_whose_file_is_whole(tmp_path
     regions = tmp_path / "two" / "regions"
     regions.mkdir(parents=True)
     shutil.copy(tmp_path / "one" / "regions" / "i0.npz", regions / "i0.npz")  # finished before the stop
+    shutil.copy(folder_stamp(tmp_path / "one" / "regions"), folder_stamp(regions))  # for the same inputs
     os.utime(regions / "i0.npz", (OLD, OLD))
     (regions / "i1.npz").write_bytes(b"cut")  # being written when the app stopped
     session, seen = Session("j1", io.StringIO()), []

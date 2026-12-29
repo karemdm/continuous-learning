@@ -312,7 +312,7 @@ class Family(det_finetune.Family):  # type: ignore[misc]  # a neighbour module, 
             How many files were written.
         """
         target = self.out_dir / folder
-        _common.kept_outputs(target, found)  # a file an earlier attempt left for another image goes
+        _common.kept_outputs(target, found, self.stamp)  # a file left for another image or inputs goes
         written = 0
         for item in items:
             image_id = str(item["id"])

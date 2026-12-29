@@ -1484,12 +1484,18 @@ Rules:
 Before it writes a folder of `<image id>.npz` files, a worker calls `_common.kept_outputs`: the whole files of
 the images it is asked for are kept and those images are not predicted again (they count as done in
 `progress` and in `predicted`); a `.part` file, a file that cannot be read and a file of an image no longer asked
-for are removed, so the server reads the folder as if it had been written in one go. The families by example
+for are removed, so the server reads the folder as if it had been written in one go. The stamp of its inputs
+sits beside the folder, in `<folder>.stamp` (`_common.inputs_stamp`, below): a folder written for other inputs,
+or with no stamp, is emptied first. The families by example
 (matching, memory, derived from boxes) and the fake ones skip this way. A detection family by example
 (`det-matching-ntt`, `det-matching-owlv2`) and `fake-detect` do the same with the lines of `boxes.jsonl`
 (`_common.kept_lines`): each line is flushed once written, a line cut by the stop is dropped, and the lines are
 kept only when `boxes.jsonl.stamp` names the same operation, family, variant, parameters, networks and inputs,
-with the content of the dataset views (`_common.inputs_stamp`): new examples or another version start over. A
+with the content of the dataset views (`_common.inputs_stamp`): new examples or another version start over. The
+checkpoint of a training is keyed by the same rule over its inputs (`_checkpoint.fingerprint`), and the kept
+answer of a phase on the app side (`ml/core/kept_phase.answer_stamp`) gives the same digest except that it also
+counts the lists of images asked for. A cancelled prediction writes no suggestion: its run folder keeps the lines
+and files it made, so Resume goes on from them, while a new Suggest starts over. A
 fine-tuned family predicts after its training, from new weights, so it writes every file again; an anomaly or
 classification family writes its scores in one file at the end, so it starts again.
 

@@ -93,6 +93,7 @@ class Family:
     THRESHOLD = THRESHOLD  # the probability a pixel needs to be of a class
 
     def __init__(self, spec: dict[str, Any]) -> None:
+        self.stamp = _common.inputs_stamp(spec)  # the files of an earlier attempt are kept only for it
         component: dict[str, Any] = (spec.get("component") or {}).get(self.COMPONENT) or {}
         params: dict[str, Any] = spec.get("params") or {}
         self.spec = spec
@@ -196,7 +197,7 @@ class Family:
         """
         target = self.out_dir / SUPPORT
         chosen = [line for line in lines if _common.counts_in_levels(line)]
-        kept = _common.kept_outputs(target, [str(line["image_id"]) for line in chosen])
+        kept = _common.kept_outputs(target, [str(line["image_id"]) for line in chosen], self.stamp)
         for number, line in enumerate(chosen):
             if session.cancelled():
                 break
@@ -318,6 +319,7 @@ class Family:
             items,
             session,
             lambda _item, image: self.image_probs(prompts, image),
+            self.stamp,
         )
         return result
 
