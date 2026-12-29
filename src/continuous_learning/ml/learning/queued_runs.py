@@ -83,40 +83,21 @@ def queued_rows(
     ]
 
 
-def old_attempts(jobs: list[Job], runs: list[dict[str, Any]]) -> set[str]:
-    """Give the jobs whose run log is still the one of an attempt before a restart.
+def queued_again(jobs: list[Job], runs: list[dict[str, Any]]) -> set[str]:
+    """Give the jobs that went back to the queue after a run log of theirs was written.
 
-    A job found running when the app started again goes back to the queue and starts from the beginning, but
-    its run log is only rewritten when the new attempt starts its work: until then the log still shows the
-    epochs of the attempt that ended. The job tells: it was queued again, or it began after the log did.
+    A job paused, or found running when the app started again, keeps its run log and goes back to the queue;
+    until it starts again the Runs list shows it as a queued learning (``queued_row``), not as its log.
 
     Args:
         jobs: the jobs of the project.
         runs: the run logs of the type.
 
     Returns:
-        The ids of the jobs that were restarted and whose log is older than their current attempt.
+        The ids of the queued jobs that went on after a stop and already have a run log.
     """
-    started = {str(run.get("job")): str(run.get("started") or "") for run in runs}
-    return {
-        job.id
-        for job in jobs
-        if job.resumed > 0
-        and job.id in started
-        and (job.state == QUEUED or (job.state == RUNNING and started[job.id] < (job.started or "")))
-    }
-
-
-def forget_attempt(row: dict[str, Any]) -> dict[str, Any]:
-    """Empty what a run row says of an attempt that ended with a restart (epochs, history, step).
-
-    Args:
-        row: a run row, or a run with its history.
-
-    Returns:
-        The row as the new attempt starts it: no epoch done, none counted, no step reached.
-    """
-    return {**row, "history": [], "epochs": 0, "step": None}
+    logged = {str(run.get("job")) for run in runs}
+    return {job.id for job in jobs if job.resumed > 0 and job.state == QUEUED and job.id in logged}
 
 
 def embedding_starts(jobs: list[Job]) -> dict[str, str]:

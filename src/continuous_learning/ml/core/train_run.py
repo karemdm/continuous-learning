@@ -22,7 +22,7 @@ from continuous_learning.data.groups import load_groups
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.families import Family
-from continuous_learning.ml.core.protocol import EPOCH, WARNING, Message
+from continuous_learning.ml.core.protocol import EPOCH, PROGRESS, WARNING, Message
 from continuous_learning.ml.core.runner import Limits, Outcome
 from continuous_learning.ml.core.split import Split
 from continuous_learning.ml.versions.versions import FINETUNE_RUN, RunLog
@@ -110,13 +110,16 @@ def later_or_same(logged: object, epoch: object) -> bool:
 
 
 EPOCHS_EXTENDED = "epochs_extended"  # the warning of a training that runs more epochs than asked
+TRAIN_PHASE = "train"  # the phase of the batches of an epoch
+KEPT_EPOCHS = "kept_epochs"  # the field of the run log: the epochs a training that resumed went on from
 
 
 class EpochLog(RunLog):
     """Keeps the history of a training and rewrites its run log at each ``epoch`` line.
 
     An ``epoch`` line replaces the rows of that epoch and the later ones, so a training that resumes (from
-    its last checkpoint, or from the start) never logs an epoch twice.
+    its last checkpoint, or from the start) never logs an epoch twice. A training that resumes keeps the
+    epochs of its earlier attempt until its first batch tells how many it went on from (``keep_resumed``).
 
     Args:
         project_dir: the project folder.
@@ -124,15 +127,22 @@ class EpochLog(RunLog):
         run: the run log so far.
     """
 
+    def __init__(self, project_dir: Path, job_id: str, run: JsonObject) -> None:
+        super().__init__(project_dir, job_id, run)
+        self.resuming = bool(self.history)  # epochs of an earlier attempt, not yet matched with the new one
+
     def __call__(self, message: Message) -> None:
         """Record an ``epoch`` line, and the epochs a training lengthened to its minimum of steps will run.
 
         The ``epochs_extended`` warning comes before the first epoch, so the log tells at once that more
-        epochs run than asked; other lines are ignored.
+        epochs run than asked; the first batch of a training that resumes tells the epochs it kept; other
+        lines are ignored.
 
         Args:
             message: a protocol line.
         """
+        if message.type == PROGRESS and self.resuming and message.fields["phase"] == TRAIN_PHASE:
+            self.keep_resumed(message.fields)
         if message.type == WARNING and message.fields["code"] == EPOCHS_EXTENDED:
             self.write(epochs=int(message.fields["params"].get("epochs", 0)))
         if message.type != EPOCH:
@@ -141,6 +151,29 @@ class EpochLog(RunLog):
         self.history = [row for row in self.history if not later_or_same(row.get("epoch"), epoch)]
         self.history.append({"epoch": epoch, **message.fields["metrics"]})
         self.write(epochs=message.fields["epochs"])
+
+    def keep_resumed(self, fields: Mapping[str, Any]) -> None:
+        """Keep, of the epochs an earlier attempt logged, those the training went on from.
+
+        The first batch of the training counts the batches of the epochs its checkpoint kept (``kept``, out
+        of ``total`` for all the epochs): the rows of the later epochs go, and all of them when it started
+        again from the first epoch. The log says how many it kept (``kept_epochs``), so the Runs screen tells
+        it went on from where it stopped.
+
+        Args:
+            fields: the fields of the ``progress`` line.
+        """
+        self.resuming = False
+        kept, total = fields.get("kept"), int(fields["total"])
+        epochs = self.run.get("epochs") or (self.run.get("params") or {}).get("epochs")
+        if not isinstance(kept, int) or kept <= 0:
+            done = 0
+        elif isinstance(epochs, int) and epochs > 0 and total > 0:
+            done = kept * epochs // total
+        else:
+            done = len(self.history)
+        self.history = [row for row in self.history if not later_or_same(row.get("epoch"), done + 1)]
+        self.write(**{KEPT_EPOCHS: done})
 
     def tell_kept(self, context: JobContext) -> None:
         """Report, for a training a person paused, the epochs it kept out of all of them.

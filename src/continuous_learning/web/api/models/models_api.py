@@ -32,9 +32,8 @@ from continuous_learning.ml.detection import predict as detect_predict
 from continuous_learning.ml.learning.finetune import submit_predict, submit_train
 from continuous_learning.ml.learning.queued_runs import (
     embedding_starts,
-    forget_attempt,
     live_progress,
-    old_attempts,
+    queued_again,
     queued_rows,
 )
 from continuous_learning.ml.learning.rounds import round_stats
@@ -212,10 +211,11 @@ def runs(
         (``queued``, ``running``, ``done``, ``cancelled`` or ``failed`` with ``error``), ``step``, ``history``
         (loss and checking score per epoch of a training), ``epochs`` and ``best``, the version made
         (``model``, ``model_exists``) with what it measured and suggested (from its card), ``resumed`` (how
-        many times the app was restarted while its job ran and the job started again), ``progress``,
-        ``eta_seconds`` and ``cancel_requested`` while its job runs (``live_progress``), ``kept_bytes`` for a
-        cancelled or failed run (what deleting it frees), ``resumable`` for a run whose job was paused and can
-        go on (``POST /api/jobs/{job}/resume``); ``total`` and ``next``.
+        many times its job went on after a stop), ``kept_epochs`` (the epochs a training that went on had
+        already done), ``progress``, ``eta_seconds`` and ``cancel_requested`` while its job runs
+        (``live_progress``), ``kept_bytes`` for a cancelled or failed run (what deleting it frees),
+        ``resumable`` for a run whose job was paused and can go on (``POST /api/jobs/{job}/resume``);
+        ``total`` and ``next``.
     """
     require_type(images.projects.get(project_id), annotation_type)
     project_dir = images.projects.path_of(project_id)
@@ -223,12 +223,11 @@ def runs(
     jobs = scheduler.list(project_id)
     restarted = {job.id: job.resumed for job in jobs if job.resumed}
     embedding = embedding_starts(jobs)
-    queued_ids = {job.id for job in jobs if job.state == "queued"}
     live = live_progress(jobs)
     paused = {job.id for job in jobs if job.resumable}
     found = list_runs(project_dir, annotation_type)
-    old = old_attempts(jobs, found)
-    found = [run for run in found if not (run.get("job") in old and run.get("job") in queued_ids)]
+    waiting = queued_again(jobs, found)
+    found = [run for run in found if run.get("job") not in waiting]
     cards = {int(card["number"]): card for card in list_cards(project_dir, annotation_type)}
     rows, following = runs_page(found, cards, limit, before)
     # the history stays in the rows until the screen reads it from runs/{job}
@@ -237,17 +236,15 @@ def runs(
     return RunsOut(
         runs=(queued if before is None else [])
         + [
-            (forget_attempt if row.get("job") in old else dict)(
-                {
-                    **row,
-                    "started": embedding.get(str(row.get("job")), row.get("started")),
-                    "history": full.get(str(row.get("job")), []),
-                    "resumed": restarted.get(str(row.get("job")), 0),
-                    **kept_bytes(root, project_dir, row),
-                    "resumable": row.get("job") in paused,
-                    **live.get(str(row.get("job")), {}),
-                }
-            )
+            {
+                **row,
+                "started": embedding.get(str(row.get("job")), row.get("started")),
+                "history": full.get(str(row.get("job")), []),
+                "resumed": restarted.get(str(row.get("job")), 0),
+                **kept_bytes(root, project_dir, row),
+                "resumable": row.get("job") in paused,
+                **live.get(str(row.get("job")), {}),
+            }
             for row in rows
         ],
         total=len(found) + len(queued),
@@ -354,7 +351,7 @@ def get_run(
         annotation_type: the annotation type.
         job: the job of the run (``m<N>`` for a rebuilt run without its job).
         images: the image store.
-        scheduler: the job queue (a restarted job shows nothing of its first attempt).
+        scheduler: the job queue (whether the job is paused, and when the embedding before it started).
 
     Returns:
         The row of the run (as in ``GET .../runs``) with ``history``; 404 ``run_not_found``.
@@ -376,8 +373,7 @@ def get_run(
         "started": embedding_starts(jobs).get(job, summary.get("started")),
         "history": found.get("history", []),
     }
-    restarted = job in old_attempts(jobs, [found])
-    return RunOut.model_validate(forget_attempt(row) if restarted else row)
+    return RunOut.model_validate(row)
 
 
 @router.get(TYPE_PATH + "/models/current")

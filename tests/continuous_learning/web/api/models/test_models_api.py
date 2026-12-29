@@ -239,6 +239,28 @@ def test_runs_are_paged_by_number_and_a_version_links_back_to_its_run(client, tm
     assert {item["number"]: item["run"]["seq"] for item in listed} == {3: 3, 2: 2, 1: 1}
 
 
+def test_a_training_that_went_on_after_a_stop_keeps_its_epochs_in_the_runs(client):
+    pid = client.post("/api/projects", json={"name": "R", "types": ["classification"]}).json()["id"]
+    base = f"/api/projects/{pid}{TYPE}"
+    scheduler = client.app.state.scheduler
+    release = threading.Event()
+    params = {"type": "classification", "family": "fake", "variant": "s", "device": "cpu"}
+    going = scheduler.submit("ml_train", lambda _context: release.wait(WAIT) and {}, pid, params, lane="cpu")
+    project_dir = client.app.state.images.projects.path_of(pid)
+    history = [{"epoch": 1, "loss": 0.9}, {"epoch": 2, "loss": 0.5}]
+    log = {"type": "classification", "kind": "finetune", "seq": 1, "state": "running", "epochs": 6}
+    write_run(project_dir, going.id, {**log, "started": "2026-01-01T10:00:00+00:00", "history": history})
+    try:
+        scheduler._entry(going.id).job.resumed = 1  # it began after its log: an attempt that went on
+        row = client.get(f"{base}/runs").json()["runs"][0]
+        one = client.get(f"{base}/runs/{going.id}").json()
+        assert (row["history"], row["epochs"], row["resumed"]) == (history, 6, 1)
+        assert (one["history"], one["epochs"]) == (history, 6)
+    finally:
+        release.set()
+        wait_for_job(client, going.id)
+
+
 def test_a_queued_learning_is_on_top_of_the_runs_and_can_be_removed_from_the_queue(client):
     pid = client.post("/api/projects", json={"name": "Q", "types": ["classification"]}).json()["id"]
     base = f"/api/projects/{pid}{TYPE}"

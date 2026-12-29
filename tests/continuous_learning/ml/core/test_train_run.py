@@ -79,6 +79,30 @@ def test_a_training_that_resumes_keeps_its_number_and_replaces_the_epochs_it_log
     ]
 
 
+def test_a_training_that_resumes_keeps_the_epochs_its_first_batch_says_it_went_on_from(tmp_path):
+    choice = SimpleNamespace(
+        family=Families().get("fake-detect"), variant={"id": "mean"}, device="cpu", params={"epochs": 3}
+    )
+    first = start_log(tmp_path, "j1", "detection", choice, {}, {})
+    first(Message("warning", "j1", "t", {"code": "epochs_extended", "message": "m", "params": {"epochs": 6}}))
+    for epoch in (1, 2, 3):
+        first(Message("epoch", "j1", "t", {"epoch": epoch, "epochs": 6, "metrics": {"loss": 1.0}}))
+    batch = {"phase": "train", "done": 9, "total": 24}  # 4 batches per epoch
+    again = start_log(tmp_path, "j1", "detection", choice, {}, {})  # the checkpoint has 2 epochs
+    assert again.run["epochs"] == 6 and len(again.history) == 3
+    again(Message("progress", "j1", "t", {**batch, "phase": "validate", "kept": 8}))  # not a batch
+    assert len(again.history) == 3
+    again(Message("progress", "j1", "t", {**batch, "kept": 8}))
+    written = json.loads(run_path(tmp_path, "j1").read_text(encoding="utf-8"))
+    assert [row["epoch"] for row in written["history"]] == [1, 2] and written["kept_epochs"] == 2
+    again(Message("progress", "j1", "t", {**batch, "done": 1}))  # later batches change nothing
+    assert len(again.history) == 2
+    over = start_log(tmp_path, "j1", "detection", choice, {}, {})  # the examples changed: from the start
+    over(Message("progress", "j1", "t", {**batch, "done": 1}))
+    written = json.loads(run_path(tmp_path, "j1").read_text(encoding="utf-8"))
+    assert (written["history"], written["kept_epochs"]) == ([], 0)
+
+
 def test_the_groups_of_a_project_are_empty_until_it_has_looked_for_near_duplicates(tmp_path):
     assert load_groups_by_image(tmp_path) == {}
 

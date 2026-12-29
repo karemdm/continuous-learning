@@ -94,18 +94,19 @@ export function splitNote(split) {
 }
 
 /**
- * Say that the app was restarted while the job of a run ran and the job started again from the beginning, or, while
- * it runs a step that kept what its earlier attempt did, that it resumed and how much was already done (while it
- * goes on, that it still makes one version; once it ended, only what happened).
- * @param {{resumed?: number, state: string, progress?: {done?: number, total?: number, kept?: number}}} run - the run
- *   of the API.
+ * Say that the job of a run stopped and started again from the beginning, or that it went on from where it stopped
+ * and how much was already done: the epochs a training kept (its log has them before its first batch tells), else
+ * what the step it runs kept (while it goes on, that it still makes one version; once it ended, only what happened).
+ * @param {{resumed?: number, state: string, kept_epochs?: number, epochs?: number, history?: Array<Object>,
+ *   progress?: {done?: number, total?: number, kept?: number}}} run - the run of the API.
  * @returns {Array<HTMLElement>} the line (none when the job never went back to the queue).
  */
 export function restartedNote(run) {
-  const kept = run.progress?.kept ?? 0;
+  const epochs = run.kept_epochs ?? (run.history ?? []).length;
+  const [kept, total] = epochs > 0 ? [epochs, run.epochs ?? 0] : [run.progress?.kept ?? 0, run.progress?.total ?? 0];
   const goesOn = ["running", "queued"].includes(run.state);
   const key = goesOn ? (kept > 0 ? "ui.models.run.resumed" : "ui.models.run.restarted") : "ui.models.run.restarted_ended";  // a stopped run promises no version
-  const text = t(key, { done: formatNumber(kept), total: formatNumber(run.progress?.total ?? 0) });
+  const text = t(key, { done: formatNumber(kept), total: formatNumber(total) });
   return (run.resumed ?? 0) > 0 ? [el("p", { class: "muted run-restarted", text })] : [];
 }
 
