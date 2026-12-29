@@ -1,0 +1,1 @@
+- Curation: while the embeddings are still being made, the Leaks, Duplicates and Similar tiles say that their count is on some images only ("On 768 of 2,055 images so far"), and the counts are read again when the embeddings are done.

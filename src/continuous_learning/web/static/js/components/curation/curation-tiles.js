@@ -3,7 +3,8 @@
  * active check. A check with no count yet shows a dash and says what gives it (a button, or why it cannot count),
  * except the checks that wait for the embeddings, which the embeddings card names once; so the row never moves. The
  * icon takes the colour of a warning only when the check found something, and the check shown first is one with a
- * count. A check that does not apply to the annotation type has no tile.
+ * count. A count of groups made on some images of the scope only (the embeddings are still being made) says on how
+ * many, until the tab reads the findings again. A check that does not apply to the annotation type has no tile.
  * @module components/curation/curation-tiles
  */
 
@@ -61,6 +62,27 @@ export function pendingText(s, check) {
 }
 
 /**
+ * Give the findings of a check of groups that cover only some images of the scope: the groups were made on the images
+ * embedded so far (the embeddings are still being made, or images came after them), so its count is partial.
+ * @param {Object} s - the state of the tab.
+ * @param {string} check - the check.
+ * @returns {Object|null} the findings (`covered` of `scope_images`), or null when the count covers every image.
+ */
+function partialFindings(s, check) {
+  const { findings } = s.parts;
+  return GROUP_CHECKS.has(check) && findings?.ready && findings.covered < findings.scope_images ? findings : null;
+}
+
+/**
+ * Say on how many images of the scope a partial count was made.
+ * @param {Object} findings - the findings (`covered`, `scope_images`).
+ * @returns {string} the translated line.
+ */
+function partialText(findings) {
+  return t("ui.curation.tile_partial", { covered: formatNumber(findings.covered), total: formatNumber(findings.scope_images) });
+}
+
+/**
  * Choose the check shown first while the person has not pressed a tile: the first one that found something, else
  * the first one that has a count, so the list under the tiles never opens on a check that has not run.
  * @param {Object} s - the state of the tab.
@@ -92,7 +114,8 @@ function tileTitle(s, check, count) {
   if (!GROUP_CHECKS.has(check)) {
     return checkFind(check);
   }
-  return `${checkFind(check)}: ${groupsTotal(count, s.parts.findings.images[check])}`;
+  const partial = partialFindings(s, check);
+  return `${checkFind(check)}: ${groupsTotal(count, s.parts.findings.images[check])}${partial ? `. ${partialText(partial)}` : ""}`;
 }
 
 /**
@@ -116,10 +139,12 @@ function tile(s, check, count, onPick) {
   const figure = count === null ? (running ? runningFigure : NO_COUNT) : formatNumber(count);
   // a check waiting for the embeddings says what it finds: the embeddings card above says once how to make them
   const waiting = count === null && !running && !needsEmbeddings(s, check);
-  const find = waiting ? pendingText(s, check) : checkFind(check);
+  // a count made on the images embedded so far says so, until the embeddings are done and the tab reads it again
+  const partial = count === null ? null : partialFindings(s, check);
+  const find = partial ? partialText(partial) : waiting ? pendingText(s, check) : checkFind(check);
   const attributes = {
     type: "button",
-    class: `cur-tile${count === 0 ? " is-empty" : ""}${count === null && !running ? " is-pending" : ""}`,
+    class: `cur-tile${count === 0 ? " is-empty" : ""}${count === null && !running ? " is-pending" : ""}${partial ? " is-partial" : ""}`,
     "data-tone": count > 0 ? TONES[check] : "neutral",  // the colour of a warning only when the check found something
     "aria-busy": running ? "true" : null,
     "data-check": check,

@@ -3736,6 +3736,7 @@
   "ui.curation.help.blurry": "Images with very little detail. Move the limit to see more or fewer.",
   "ui.curation.help.picks": "Images to label next: far from what is taught and from each other, one per group of copies first. It works before any model exists.",
   "ui.curation.help.excluded": "Images hidden from learning and measuring. They keep their labels and come back when restored.",
+  "ui.curation.tile_partial": "On {covered} of {total} {total:image|images} so far",
   "ui.curation.tile_use": "Use “{action}”",
   "ui.curation.unavailable": "This part could not be read.",
   "ui.curation.not_embedded": "Embed the images to use this check.",

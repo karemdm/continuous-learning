@@ -190,6 +190,8 @@ class FindingsOut(BaseModel):
     similar_ready: bool
     similar_threshold: float | None
     similar_skipped: int
+    covered: int
+    scope_images: int
     task: int | None
     counts: dict[str, int]
     images: dict[str, int]
@@ -501,8 +503,10 @@ def curation_findings(
         limit: the groups of the page.
 
     Returns:
-        ``ready``, the thresholds, and in the scope ``counts`` and ``images`` of each check, the page
-        ``groups`` of ``check`` and ``groups_total`` (see ``ml/curation/report.py``); 404
+        ``ready``, the thresholds, ``covered`` of the ``scope_images`` (the images the groups
+        cover: fewer while the embeddings are being made), and in the scope ``counts`` and
+        ``images`` of each check, the page ``groups`` of ``check`` and ``groups_total`` (see
+        ``ml/curation/report.py``); 404
         ``project_not_found``, ``type_not_found`` or ``task_not_found``.
     """
     project = images.projects.get(project_id)

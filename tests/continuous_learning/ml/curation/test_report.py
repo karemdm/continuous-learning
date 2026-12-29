@@ -55,3 +55,13 @@ def test_the_groups_are_counted_in_the_scope_and_listed_a_page_at_a_time(tmp_pat
     scoped = build_report(images, labels, tasks, "p1", "classification", task=2, page=("duplicates", 0, 10))
     assert scoped["counts"]["duplicates"] == 1 and [group["id"] for group in scoped["groups"]] == ["d"]
     assert build_report(images, labels, tasks, "p1", "classification")["groups"] == []
+
+
+def test_the_answer_says_how_many_images_of_the_scope_the_groups_cover(tmp_path):
+    # the groups were made while c, d and e had no embedding yet; e is excluded, d is in task 2
+    save_groups(tmp_path, "fp1", 0.95, {"a": "a", "b": "a"})
+    images, labels, tasks = stores(tmp_path, dict.fromkeys("abcde", "a"), [], [], hidden=["e"])
+    whole = build_report(images, labels, tasks, "p1", "classification")
+    assert (whole["covered"], whole["scope_images"]) == (2, 4)
+    task = build_report(images, labels, tasks, "p1", "classification", task=2)
+    assert (task["covered"], task["scope_images"]) == (0, 1)

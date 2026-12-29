@@ -134,7 +134,7 @@ def _leak_list(context: _Context, groups: Sequence[Sequence[str]]) -> list[JsonO
 
 def _lists(
     images: Images, labels: Labels, tasks: Tasks, project_id: str, annotation_type: str
-) -> tuple[JsonObject, dict[str, list[JsonObject]]]:
+) -> tuple[JsonObject, dict[str, list[JsonObject]], _Context, frozenset[str]]:
     """Read the groups and the findings of a project and describe every group that is still a finding.
 
     Args:
@@ -146,7 +146,8 @@ def _lists(
 
     Returns:
         What the answer says of the stored groups (``ready``, ``extractor_fp``, ``at``, ``threshold``,
-        ``similar_ready``, ``similar_threshold``, ``similar_skipped``) and the groups of each check.
+        ``similar_ready``, ``similar_threshold``, ``similar_skipped``), the groups of each check, what the
+        groups were described with, and the images the groups cover (the ones embedded when they were made).
     """
     folder = images.projects.path_of(project_id)
     groups = load_groups(folder)
@@ -172,7 +173,26 @@ def _lists(
         "duplicates": _listing(context, duplicate),
         "similar": [] if findings is None else _listing(context, findings.similar),
     }
-    return head, lists
+    return head, lists, context, frozenset(() if groups is None else groups.by_image)
+
+
+def _coverage(context: _Context, grouped: frozenset[str], task: int | None) -> JsonObject:
+    """Count the images of a scope the groups cover: fewer than all while the embeddings are being made.
+
+    Args:
+        context: the images, the exclusions and the tasks.
+        grouped: the images the groups cover.
+        task: the task of the scope, or None for the whole project.
+
+    Returns:
+        ``covered`` (images of the scope in a group) and ``scope_images`` (images of the scope not excluded).
+    """
+    scope = [
+        item
+        for item in context.listed
+        if item not in context.hidden and (task is None or context.member.get(item) == task)
+    ]
+    return {"covered": sum(1 for item in scope if item in grouped), "scope_images": len(scope)}
 
 
 def in_scope(group: JsonObject, task: int | None) -> bool:
@@ -210,7 +230,8 @@ def build_report(
 
     Returns:
         ``ready`` (the embeddings were grouped), ``extractor_fp``, ``at``, ``threshold``,
-        ``similar_threshold``, ``similar_ready`` and ``similar_skipped``, ``task``, and in the scope
+        ``similar_threshold``, ``similar_ready`` and ``similar_skipped``, ``task``, ``covered`` and
+        ``scope_images`` (the images of the scope the groups cover, of all of them), and in the scope
         ``counts`` (groups of ``duplicates``, ``similar`` and ``leaks``) and ``images`` (their images); the
         page ``groups`` of the check and ``groups_total``. A group has an ``id`` and its ``images`` (``id``,
         ``name``, ``task``, ``role`` (``taught``, ``measure``, ``in_progress`` or ``unlabeled``),
@@ -220,12 +241,13 @@ def build_report(
         ProjectNotFound: if there is no such project.
         TypeNotFound: if the project does not have the annotation type.
     """
-    head, lists = _lists(images, labels, tasks, project_id, annotation_type)
+    head, lists, context, grouped = _lists(images, labels, tasks, project_id, annotation_type)
     scoped = {check: [group for group in lists[check] if in_scope(group, task)] for check in CHECKS}
     check, offset, limit = page
     listed = [] if check is None else scoped[check]
     return {
         **head,
+        **_coverage(context, grouped, task),
         "task": task,
         "counts": {check: len(groups) for check, groups in scoped.items()},
         "images": {check: sum(len(group["images"]) for group in groups) for check, groups in scoped.items()},
@@ -251,7 +273,7 @@ def finding_flags(
         Image id to its findings (``leak``, ``duplicate``, in that order); an image with none is left out.
     """
     wanted = set(ids)
-    _, lists = _lists(images, labels, tasks, project_id, annotation_type)
+    _, lists, _, _ = _lists(images, labels, tasks, project_id, annotation_type)
     flagged: dict[str, list[str]] = {}
     for check, name in (("leaks", LEAK), ("duplicates", DUPLICATE)):
         for group in lists[check]:
