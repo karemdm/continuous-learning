@@ -364,7 +364,7 @@ class Family(_sam_dino.SamDino):  # type: ignore[misc]  # a neighbour module, no
         """
         target = self.out_dir / SUPPORT
         chosen = [line for line in lines if _common.counts_in_levels(line)]
-        kept = _common.kept_outputs(target, [str(line["image_id"]) for line in chosen])
+        kept = _common.kept_outputs(target, [str(line["image_id"]) for line in chosen], self.stamp)
         for number, line in enumerate(chosen):
             if session.cancelled():
                 break
@@ -394,7 +394,7 @@ class Family(_sam_dino.SamDino):  # type: ignore[misc]  # a neighbour module, no
             the ids of the unreadable ones.
         """
         target = self.out_dir / name
-        kept = _common.kept_outputs(target, [str(item["id"]) for item in items])
+        kept = _common.kept_outputs(target, [str(item["id"]) for item in items], self.stamp)
         skipped: list[str] = []
         predicted = 0
         for number, item in enumerate(items):

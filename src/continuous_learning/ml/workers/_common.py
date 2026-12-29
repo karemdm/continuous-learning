@@ -119,21 +119,40 @@ def readable_npz(path: Path) -> bool:
         return False
 
 
-def kept_outputs(folder: Path, ids: Iterable[str]) -> set[str]:
+def folder_stamp(folder: Path) -> Path:
+    """Give the file beside a folder of kept outputs that names the inputs they were made from.
+
+    It sits beside the folder, not in it, so whoever reads the folder finds the outputs only.
+
+    Args:
+        folder: the folder of outputs.
+
+    Returns:
+        ``<folder>.stamp``.
+    """
+    return folder.with_name(folder.name + STAMP)
+
+
+def kept_outputs(folder: Path, ids: Iterable[str], stamp: str) -> set[str]:
     """Prepare a folder of one ``<image id>.npz`` per image and give the images an earlier attempt finished.
 
-    A whole file of an image asked for again is kept. A ``.part`` file, a file that cannot be read and a file
-    of an image no longer asked for are removed, so the folder ends with files of the images asked for only.
+    A whole file of an image asked for again is kept when the folder was written for the same inputs
+    (its ``folder_stamp`` file, beside it, holds ``stamp``). A ``.part`` file, a file that cannot be
+    read, a file of an image no longer asked for and every file of a folder written for other inputs are
+    removed, so the folder ends with files of the images asked for only, all of the inputs of this attempt.
 
     Args:
         folder: the folder (created when missing).
         ids: the images the worker is asked to predict into it.
+        stamp: the stamp of the inputs of this attempt (``inputs_stamp``).
 
     Returns:
         The ids whose file is kept: the worker counts them as done and does not predict them again.
     """
     folder.mkdir(parents=True, exist_ok=True)
-    wanted = set(ids)
+    marker = folder_stamp(folder)
+    same = marker.is_file() and marker.read_text(encoding="utf-8").strip() == stamp
+    wanted = set(ids) if same else set()
     kept: set[str] = set()
     for path in folder.iterdir():
         if not path.is_file():
@@ -142,6 +161,7 @@ def kept_outputs(folder: Path, ids: Iterable[str]) -> set[str]:
             kept.add(path.stem)
         else:
             path.unlink(missing_ok=True)
+    marker.write_text(stamp, encoding="utf-8")
     return kept
 
 

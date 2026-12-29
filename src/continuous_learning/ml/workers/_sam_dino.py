@@ -8,6 +8,7 @@ from ``inputs.sam_cache`` when it is there.
 from pathlib import Path
 from typing import Any
 
+import _common
 import _dino_patches
 import _sam_adapters
 import numpy as np
@@ -22,6 +23,7 @@ class SamDino:
     """
 
     def __init__(self, spec: dict[str, Any], dino: Any = _dino_patches.DinoAdapter) -> None:
+        self.stamp = _common.inputs_stamp(spec)  # the files of an earlier attempt are kept only for it
         inputs: dict[str, Any] = spec.get("inputs") or {}
         self.sam_cache = Path(str(inputs["sam_cache"])) if inputs.get("sam_cache") else None
         components: dict[str, Any] = spec.get("component") or {}

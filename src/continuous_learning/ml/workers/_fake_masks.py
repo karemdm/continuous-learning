@@ -131,6 +131,7 @@ class FakeMasks:
     folder = ""  # the folder of the predictions in the output folder: ``instances`` or ``regions``
 
     def __init__(self, spec: dict[str, Any]) -> None:
+        self.stamp = _common.inputs_stamp(spec)  # the files of an earlier attempt are kept only for it
         params = spec.get("params") or {}
         self.seed = int(spec.get("seed") or params.get("seed") or 0)
         self.params = params
@@ -251,7 +252,7 @@ class FakeMasks:
             included), and the ids of the unreadable ones.
         """
         target = self.out_dir / name
-        kept = _common.kept_outputs(target, [str(item["id"]) for item in items])
+        kept = _common.kept_outputs(target, [str(item["id"]) for item in items], self.stamp)
         skipped: list[str] = []
         predicted = 0
         for number, item in enumerate(items):

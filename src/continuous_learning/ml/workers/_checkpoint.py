@@ -20,16 +20,16 @@ examples it learned from (``fingerprint``): when they changed before the job res
 again.
 """
 
-import hashlib
 import importlib
 import importlib.util
-import json
 import os
 import pickle
 import shutil
 import time
 from pathlib import Path
 from typing import Any
+
+import _common
 
 FOLDER = "checkpoint"
 FILE = "last.pt"
@@ -78,18 +78,15 @@ def set_rng_state(state: dict[str, Any]) -> None:
 def fingerprint(inputs: dict[str, Any]) -> str:
     """Name the examples of a training: its inputs and the content of the dataset views they point to.
 
+    The same rule as the lines and files an earlier attempt kept (``_common.inputs_stamp``), over the inputs.
+
     Args:
         inputs: the ``inputs`` of the spec.
 
     Returns:
         A SHA-256 in hex; the same examples give the same one.
     """
-    digest = hashlib.sha256(json.dumps(inputs, sort_keys=True, default=str).encode("utf-8"))
-    for name in ("dataset", "validation_dataset"):
-        path = inputs.get(name)
-        if isinstance(path, str) and os.path.isfile(path):
-            digest.update(Path(path).read_bytes())
-    return digest.hexdigest()
+    return str(_common.inputs_stamp({"inputs": inputs}))
 
 
 def engine_parts(engine: Any) -> dict[str, Any]:

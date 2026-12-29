@@ -152,6 +152,7 @@ class Family:
     default_model = DEFAULT_MODEL  # the network when the spec names none (tests, self-check)
 
     def __init__(self, spec: dict[str, Any]) -> None:
+        self.stamp = _common.inputs_stamp(spec)  # the files of an earlier attempt are kept only for it
         component: dict[str, Any] = (spec.get("component") or {}).get("dino") or {}
         params: dict[str, Any] = spec.get("params") or {}
         self.model_name = str(component.get("model", self.default_model))
@@ -397,7 +398,7 @@ class Family:
         """
         target = self.out_dir / SUPPORT
         chosen = [number for number, line in enumerate(lines) if _common.counts_in_levels(line)]
-        kept = _common.kept_outputs(target, [str(lines[number]["image_id"]) for number in chosen])
+        kept = _common.kept_outputs(target, [str(lines[number]["image_id"]) for number in chosen], self.stamp)
         for done, number in enumerate(chosen):
             if session.cancelled():
                 break
@@ -550,6 +551,7 @@ class Family:
             items,
             session,
             lambda item, image: self.image_probs(head, str(item["id"]), image),
+            self.stamp,
         )
         return result
 

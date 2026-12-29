@@ -132,6 +132,7 @@ class Family:
     """
 
     def __init__(self, spec: dict[str, Any]) -> None:
+        self.stamp = _common.inputs_stamp(spec)  # the files of an earlier attempt are kept only for it
         params: dict[str, Any] = spec.get("params") or {}
         self.min_area = float(params.get("min_area", DEFAULT_MIN_AREA))
         self.inputs: dict[str, Any] = spec.get("inputs") or {}
@@ -216,7 +217,9 @@ class Family:
             ``{predicted, skipped}``; an image an earlier attempt finished counts as predicted.
         """
         folder = self.out_dir / name
-        kept = _common.kept_outputs(folder, [str(item["id"]) for item in items if str(item["id"]) in boxes])
+        kept = _common.kept_outputs(
+            folder, [str(item["id"]) for item in items if str(item["id"]) in boxes], self.stamp
+        )
         skipped: list[str] = []
         predicted = 0
         for number, item in enumerate(items):

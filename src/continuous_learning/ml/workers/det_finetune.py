@@ -136,6 +136,7 @@ class Family:
     """
 
     def __init__(self, spec: dict[str, Any]) -> None:
+        self.stamp = _common.inputs_stamp(spec)  # the files of an earlier attempt are kept only for it
         params: dict[str, Any] = spec.get("params") or {}
         self.params = params
         self.seed = int(spec.get("seed") or params.get("seed") or 0)
