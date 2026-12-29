@@ -224,6 +224,7 @@ def fit_worker(run: ClassifyRun) -> bool:
         raise
     run.result = run.outcome.result
     if run.outcome.cancelled or not run.result.get("trained"):
+        run.log.tell_kept(run.context)
         drop_run(run.folder, run.context)
         if not run.context.resumes_later():  # the run log stays running for the job that goes on
             run.log.write(state="cancelled", finished=utc_now())

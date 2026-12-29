@@ -142,6 +142,22 @@ class EpochLog(RunLog):
         self.history.append({"epoch": epoch, **message.fields["metrics"]})
         self.write(epochs=message.fields["epochs"])
 
+    def tell_kept(self, context: JobContext) -> None:
+        """Report, for a training a person paused, the epochs it kept out of all of them.
+
+        The last progress of the worker counts the batches; a paused job shows its last progress as what it
+        kept, so it is replaced by the epochs of the whole training. A job the app sends back to the queue, or
+        one that keeps nothing, reports nothing.
+
+        Args:
+            context: the job context.
+        """
+        if not context.keeps_files() or context.resumes_later():
+            return
+        epochs = self.run.get("epochs") or (self.run.get("params") or {}).get("epochs")
+        if isinstance(epochs, int) and epochs > 0:
+            context.progress(min(len(self.history), epochs), epochs, "epochs", "train")
+
 
 def start_log(
     project_dir: Path,

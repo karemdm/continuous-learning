@@ -91,3 +91,26 @@ def test_the_support_lines_are_indexed_by_the_text_of_their_image_id():
 def test_equal_settings_make_equal_text_whatever_their_order():
     assert settings_text({"b": 1, "a": 0.5}) == settings_text({"a": 0.5, "b": 1}) == '{"a": 0.5, "b": 1}'
     assert settings_text({"a": 1}) != settings_text({"a": 2})
+
+
+def test_a_paused_training_tells_the_epochs_it_kept_out_of_the_whole_training(tmp_path):
+    choice = SimpleNamespace(
+        family=Families().get("fake-detect"), variant={"id": "mean"}, device="cpu", params={"epochs": 20}
+    )
+    log = start_log(tmp_path, "j1", "detection", choice, {}, {})
+    for epoch in (1, 2, 3):
+        log(Message("epoch", "j1", "t", {"epoch": epoch, "epochs": 20, "metrics": {"loss": 0.5}}))
+    told: list[tuple] = []
+    paused = SimpleNamespace(
+        keeps_files=lambda: True, resumes_later=lambda: False, progress=lambda *args: told.append(args)
+    )
+    log.tell_kept(paused)  # type: ignore[arg-type]
+    assert told == [(3, 20, "epochs", "train")]
+    for keeps, later in ((False, False), (True, True)):  # nothing kept, or the app sends it back to the queue
+        other = SimpleNamespace(
+            keeps_files=lambda k=keeps: k,
+            resumes_later=lambda r=later: r,
+            progress=lambda *args: told.append(args),
+        )
+        log.tell_kept(other)  # type: ignore[arg-type]
+    assert len(told) == 1

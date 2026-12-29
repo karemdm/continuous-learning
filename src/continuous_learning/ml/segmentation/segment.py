@@ -259,6 +259,7 @@ def fit_worker(run: SegmentRun) -> bool:
     if run.source is not None or run.choice.family.approach == MATCHING:
         keep_sam_cache(run.root, run.choice, list(run.by_image) if run.source is None else [])
     if outcome.cancelled or not run.result.get("trained"):
+        run.log.tell_kept(run.context)
         drop_run(run.folder, run.context)
         if not run.context.resumes_later():  # the run log stays running for the job that goes on
             run.log.write(state="cancelled", finished=utc_now())

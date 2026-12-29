@@ -2756,6 +2756,7 @@
   "ui.activity.pause_title": "Pausar {name}?",
   "ui.activity.pause_restarts": "{name} não continua de onde parar: pausar encerra o processo, e rodá-lo de novo começa do início.",
   "ui.activity.kept": "guardou {done} de {total}",
+  "ui.activity.kept_epochs": "guardou {done} de {total} {total:epoch|epochs}",
   "ui.activity.filter.label": "Mostrar processos",
   "ui.activity.see_all": "Ver toda a atividade",
   "ui.activity.panel.active": "Em andamento e na fila",

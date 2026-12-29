@@ -2756,6 +2756,7 @@
   "ui.activity.pause_title": "Pause {name}?",
   "ui.activity.pause_restarts": "{name} cannot go on from where it stops: pausing ends it, and running it again starts from the beginning.",
   "ui.activity.kept": "kept {done} of {total}",
+  "ui.activity.kept_epochs": "kept {done} of {total} {total:epoch|epochs}",
   "ui.activity.filter.label": "Show processes",
   "ui.activity.see_all": "See all activity",
   "ui.activity.panel.active": "Running and waiting",
