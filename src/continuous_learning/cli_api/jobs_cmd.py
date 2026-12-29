@@ -83,8 +83,8 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "clear",
         parents=[common_options(True)],
         help="clear the finished jobs from the history",
-        description="Clear the finished jobs (done, failed, cancelled) from the history; waiting and running"
-        " jobs stay.",
+        description="Clear the finished jobs (done, failed, canceled) from the history; waiting, running and"
+        " paused jobs stay.",
     )
     clear.add_argument("--project", default=None, metavar="ID", help="only the jobs of this project")
 

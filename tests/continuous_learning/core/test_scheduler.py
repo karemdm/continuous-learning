@@ -893,6 +893,18 @@ def test_an_interrupted_job_that_can_be_made_again_stays_resumable(workspace):
     assert queue_file(workspace)["jobs"][0]["resume"] == resume
 
 
+def test_clearing_the_finished_jobs_keeps_the_ones_a_person_can_resume(workspace):
+    resume, finished = {"name": "demo", "args": {}}, "2026-01-01T00:00:02+00:00"
+    paused = stored_job(1, "cancelled", finished=finished, resumable=True, resume=resume)
+    interrupted = stored_job(2, "running", resumed=1, crashes=1, resume=resume)
+    scheduler = restarted(workspace, paused, interrupted, stored_job(3, "done", finished=finished))
+    gone = []
+    scheduler.forgotten.add(lambda job: gone.append(job.id))
+    assert [scheduler.get(job).resumable for job in ("j0001", "j0002")] == [True, True]
+    assert scheduler.forget_finished() == ("j0003",) and gone == ["j0003"]
+    assert [item["id"] for item in queue_file(workspace)["jobs"]] == ["j0001", "j0002"]
+
+
 def test_a_job_being_made_again_is_never_its_own_twin(workspace):
     holder, found = {}, []
 
