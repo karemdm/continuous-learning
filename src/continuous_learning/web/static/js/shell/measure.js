@@ -109,6 +109,21 @@ export function measureStatus(measure) {
 }
 
 /**
+ * Pick the one line a section built on the measure (threshold, groups, Likely level) shows instead of its content
+ * while the measure has no number: the measure and the summary above already say what is missing and what to do.
+ * @param {Object|null|undefined} measure - the `measure` of the version shown.
+ * @param {string} noneKey - the line of the section for a version with no measure.
+ * @returns {string|null} the i18n key of the line, or null when the measure has numbers.
+ */
+export function waitingKey(measure, noneKey) {
+  const status = measureStatus(measure);
+  if (status === "measured") {
+    return null;
+  }
+  return status === "none" ? noneKey : "ui.evaluate.waits_for_measure";
+}
+
+/**
  * Tell whether images were kept to measure a version but none of them could be scored (a measure of regions with
  * no reference pixel of a class the version learned), so asking to keep images would not help.
  * @param {Object} measure - the `measure` of a version card.

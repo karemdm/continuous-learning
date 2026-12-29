@@ -198,3 +198,14 @@ def test_an_anomaly_measure_counts_the_images_it_did_not_score_once_as_kept_when
     expression = f"[keptSince({measure}, 9), keptSince({measure}, 10)]"
     found = node_json(("shell", "measure.js"), "keptSince", expression)
     assert found == [False, True]
+
+
+@needs_node
+def test_the_sections_built_on_the_measure_wait_in_one_line_while_it_has_no_number():
+    found = node_json(
+        ("shell", "measure.js"),
+        "waitingKey",
+        "[waitingKey({status: 'measured'}, 'x'), waitingKey({status: 'not_enough_data'}, 'x'),"
+        " waitingKey(undefined, 'x')]",
+    )
+    assert found == [None, "ui.evaluate.waits_for_measure", "x"]

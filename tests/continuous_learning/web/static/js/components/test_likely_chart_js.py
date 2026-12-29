@@ -33,3 +33,20 @@ def test_the_table_toggles_of_every_chart_are_44_px_on_a_phone_and_a_training_re
     assert shown["training"] == [False, "true"]
     assert shown["opened"] == ["true", "ui.models.chart.hide_table"]
     assert ".chart-table-toggle { min-block-size: 44px; }" in read_static("css", "models.css")
+
+
+@needs_node
+def test_now_on_the_target_level_gets_one_name_and_a_name_on_the_top_line_goes_under_its_mark():
+    shown = dom_run(
+        ("components", "likely-chart.js"),
+        """
+        const row = (level, coverage, value) => ({ level, coverage, enough: true, n: 40, right: 40, accuracy: { value, low: value - 0.2, high: value }});
+        const curve = [row(0.9, 0.4, 1), row(0.5, 1, 1)];
+        const names = (current, level) => [...mod.drawLikelyChart({ n: 40, curve, current, target: { target: 0.9, reachable: true, level } }).querySelectorAll("text")].map((node) => [node.textContent, Number(node.getAttribute("y"))]).filter(([text]) => text.startsWith("ui.likely.chart.now") || text === "ui.likely.chart.level");
+        return [names(curve[1], curve[1]), names(curve[1], curve[0])];
+        """,
+    )
+    same, apart = shown
+    assert [name for name, _ in same] == ["ui.likely.chart.now_level"]  # one mark, one name
+    assert sorted(name for name, _ in apart) == ["ui.likely.chart.level", "ui.likely.chart.now"]
+    assert all(y > 18 for _, y in apart)  # under the 100% line (y 18), never across it

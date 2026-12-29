@@ -14,7 +14,7 @@ import { api, errorText } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
-import { measureStatus, setDiffersText } from "../shell/measure.js";
+import { setDiffersText, waitingKey } from "../shell/measure.js";
 import { showToast } from "../shell/toast.js";
 import { ANOMALY, CLASSIFICATION } from "../shell/types.js";
 import { drawLikelyChart } from "./likely-chart.js";
@@ -210,8 +210,9 @@ async function load(s) {
   if (!s.card) {
     return;
   }
-  if (measureStatus(s.card.measure ?? { status: "none" }) === "none") {
-    s.body.replaceChildren(el("p", { class: "muted", text: t("ui.likely.not_measured") }));
+  const waiting = waitingKey(s.card.measure, "ui.likely.not_measured");
+  if (waiting) {
+    s.body.replaceChildren(el("p", { class: "muted", text: t(waiting) }));
     return;
   }
   const key = `${s.card.number}:${s.target}`;
