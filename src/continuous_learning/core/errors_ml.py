@@ -262,8 +262,8 @@ class DetectionClassesMissing(AppError):
 class NotEnoughNormal(AppError):
     """The anomaly type has too few images labelled Normal to learn what Normal looks like."""
 
-    def __init__(self, normal: int, minimum: int) -> None:
-        super().__init__("not_enough_normal", {"normal": normal, "minimum": minimum})
+    def __init__(self, normal: int, minimum: int, suggest: int) -> None:
+        super().__init__("not_enough_normal", {"normal": normal, "minimum": minimum, "suggest": suggest})
 
 
 class NoAnomalyMap(AppError):

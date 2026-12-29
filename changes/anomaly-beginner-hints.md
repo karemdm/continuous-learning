@@ -1,0 +1,1 @@
+- The anomaly beginner path says the same thing everywhere: the CLI names the masks kept with the imported images, a learn refused for lack of Normal images also gives the number the suggestions need, and Data asks for defect images to measure an anomaly model.

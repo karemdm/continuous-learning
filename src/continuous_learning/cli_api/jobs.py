@@ -202,6 +202,7 @@ NOUNS = {
     "refused": ("refused", "refused"),
     "ignored": ("ignored", "ignored"),
     "masks": ("mask", "masks"),
+    "masks_found": ("mask kept with its image", "masks kept with their images"),
     "labels": ("label", "labels"),
     "reference": ("kept to measure", "kept to measure"),
     "boxes": ("box", "boxes"),
@@ -244,7 +245,8 @@ def import_counts(result: dict[str, Any]) -> list[str]:
     labels = result.get("labels") or {}
     refused = sum((labels.get("refused") or {}).values())
     parts = [f"{counts.get('added', 0)} added"]
-    parts += counted([(counts.get(key, 0), key) for key in ("duplicates", "refused", "ignored", "masks")])
+    parts += counted([(counts.get(key, 0), key) for key in ("duplicates", "refused", "ignored")])
+    parts += counted([(counts.get("masks", 0), "masks_found")])
     parts += counted(
         [
             (labels.get("set", 0), "labels"),

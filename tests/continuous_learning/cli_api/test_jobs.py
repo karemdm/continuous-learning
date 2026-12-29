@@ -148,7 +148,8 @@ def test_the_end_of_an_import_or_an_export_is_one_line_with_its_counts(monkeypat
     assert capsys.readouterr().err.splitlines() == ["Importing images: 1 of 2"]  # "done" is not written twice
     assert (
         job_text(last)
-        == "Importing images: done (job j1): 0 added, 15 duplicates, 15 masks, 1 label, 1 class made"
+        == "Importing images: done (job j1): 0 added, 15 duplicates, 15 masks kept with their images, 1 label"
+        ", 1 class made"
     )
     written = {"folder": "/out", "counts": {"images": 126, "boxes": 894, "masks": 0}}
     assert job_text(job("j2", "done", written, kind="export_dataset")) == (

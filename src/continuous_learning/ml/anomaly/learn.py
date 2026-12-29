@@ -57,6 +57,7 @@ from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.review import shown_level_counts, side_rejections
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.anomaly.anomaly import (
+    MIN_NORMAL,
     calibrate_levels,
 )
 from continuous_learning.ml.anomaly.choice import (
@@ -257,7 +258,7 @@ def read_examples(run: AnomalyRun) -> None:
     run.normal_ids = [image_id for image_id, class_id in run.support.items() if class_id == run.normal]
     run.defects = {image_id: class_id for image_id, class_id in run.support.items() if class_id != run.normal}
     if len(run.normal_ids) < minimum_normal(run.choice.family):
-        raise NotEnoughNormal(len(run.normal_ids), minimum_normal(run.choice.family))
+        raise NotEnoughNormal(len(run.normal_ids), minimum_normal(run.choice.family), MIN_NORMAL)
     run.records = images.active(project_id)
     found = load_groups(run.project_dir)
     run.near = {} if found is None else found.by_image
@@ -546,7 +547,7 @@ def submit_learn(
     state = learn_state(images, labels, project_id, annotation_type, needed)
     if not state.can_learn:
         normal = normal_class(images.projects.get(project_id), annotation_type)
-        raise NotEnoughNormal(state.per_class.get(normal, 0), needed)
+        raise NotEnoughNormal(state.per_class.get(normal, 0), needed, MIN_NORMAL)
     choice = choose(families, devices, components, family_id, variant_id, device, params)
     require_consent_all(
         scheduler.workspace.root,

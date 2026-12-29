@@ -21,7 +21,7 @@ import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { readSetting, writeSetting } from "../shell/store.js";
-import { typePath } from "../shell/types.js";
+import { ANOMALY, typePath } from "../shell/types.js";
 
 /**
  * Write the sentence about the labels of the person that were compared with the reference.
@@ -57,7 +57,8 @@ function paintBar(state) {
   const quiet = state.data.total + state.data.seen > 0 && !state.active;  // the long sentence about them is the answer to the chip
   state.note.hidden = quiet && state.reserve.hidden;
   if (state.data.total + state.data.seen === 0) {
-    state.note.textContent = t("ui.reference.none");
+    // an anomaly model is measured on defect images too: keeping only Normal ones would not measure it
+    state.note.textContent = t(state.type === ANOMALY ? "ui.reference.none_anomaly" : "ui.reference.none");
     state.note.title = state.note.textContent;
     return;
   }
