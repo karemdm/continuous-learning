@@ -65,6 +65,21 @@ def test_generate_gives_each_object_once_and_the_same_masks_every_run():
     assert all(np.array_equal(first[name], again[name]) for name in first)
 
 
+def test_generate_keeps_the_masks_at_the_working_size_and_scales_the_boxes_to_the_image():
+    full = sm.generate(two_regions, 20, 100, points_per_side=4)
+    small = sm.generate(two_regions, 20, 100, points_per_side=4, max_side=50)
+    assert small["masks"].shape == (2, 10, 50)
+    assert small["boxes"].tolist() == full["boxes"].tolist() and small["areas"].tolist() == [1000, 1000]
+    assert sm.generate(unsure, 20, 100, points_per_side=2, max_side=50)["masks"].shape == (0, 10, 50)
+
+
+def test_the_working_size_never_grows_the_image_and_a_box_scales_outward():
+    assert sm.working_size(3840, 5120, 1024) == (768, 1024) and sm.working_size(480, 640, 1024) == (480, 640)
+    assert sm.working_size(480, 640, None) == (480, 640)
+    assert sm.scaled_box([1, 1, 3, 3], (4, 4), (10, 10)) == [2, 2, 8, 8]
+    assert sm.scaled_box([0, 0, 4, 4], (3, 3), (10, 10)) == [0, 0, 10, 10]  # never past the image
+
+
 def test_generate_filters_by_predicted_iou_and_handles_a_cancel():
     assert sm.generate(unsure, 10, 10, points_per_side=2)["masks"].shape == (0, 10, 10)
     seen = []

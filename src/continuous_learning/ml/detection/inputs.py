@@ -31,14 +31,15 @@ from continuous_learning.ml.segmentation.sam_cache import DEFAULT_PRECISION, Sam
 from continuous_learning.ml.versions.models import read_support
 
 MATCHING_CACHE = Path("cache") / "matching"
+REGIONS_SIDE = 1024  # the longest side of the masks the regions are found on (_sam_masks.WORK_SIDE)
 
 
 def cache_inputs(root: Path, choice: DetectChoice) -> JsonObject:
     """Give a matching worker its cache folders: the regions per image and the SAM embeddings of the support.
 
-    The regions folder is named after everything that changes them (SAM variant, points per side, DINOv2
-    variant and input size; for a detector that matches by example, its variant and input size), so another
-    choice never reads them.
+    The regions folder is named after everything that changes them (SAM variant, points per side, the side
+    of the masks, DINOv2 variant and input size; for a detector that matches by example, its variant and
+    input size), so another choice never reads them.
 
     Args:
         root: the workspace.
@@ -57,7 +58,8 @@ def cache_inputs(root: Path, choice: DetectChoice) -> JsonObject:
         size = int(config.get("resolution", detector.preprocessing["size"]))
         return {"cache": str(root / MATCHING_CACHE / f"{detector.id}-{detector_variant.id}-{size}")}
     sam, sam_variant = roles[SEGMENTER]
-    names = [f"{sam.id}-{sam_variant.id}", f"p{int(choice.params.get('points_per_side', 32))}"]
+    points = int(choice.params.get("points_per_side", 32))
+    names = [f"{sam.id}-{sam_variant.id}", f"p{points}", f"w{REGIONS_SIDE}"]
     names += [
         f"{component.id}-{variant.id}-{DENSE_SIZE}"
         for component, variant in choice.parts

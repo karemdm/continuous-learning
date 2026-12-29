@@ -144,6 +144,7 @@ class Family(_sam_dino.SamDino):  # type: ignore[misc]  # a neighbour module, no
             width,
             self.points_per_side,
             cancelled=session.cancelled,
+            max_side=None if self.keep_masks else _sam_masks.WORK_SIDE,  # the boxes and tokens need no more
         )
         shape = (int(grid.shape[0]), int(grid.shape[1]))
         vectors = [_matching.pool(grid, _matching.mask_weights(mask, shape)) for mask in masks["masks"]]

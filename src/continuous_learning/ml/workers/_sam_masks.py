@@ -10,7 +10,9 @@ automatic generator:
    its logits moves by one unit; a mask that is the same at both is stable).
 4. **Non-maximum suppression** on the masks themselves, best predicted IoU first, so that one object is not
    returned three times.
-5. **Upscale** only the kept masks from the low resolution logits to the size of the image.
+5. **Upscale** only the kept masks from the low resolution logits to the size of the image, or, with
+   ``max_side``, to a working size whose longer side is at most that: the boxes are then scaled to the image,
+   so a 5120 px image costs no more than a 1024 px one when only the boxes and the pooled tokens are needed.
 
 The low resolution of the logits (256 for SAM 2.1) is square and covers the whole image, because SAM 2.1
 squashes the image to 1024 x 1024 (``preprocessing.resize: squash``); mapping back is a plain resize. The
@@ -30,6 +32,7 @@ DEFAULT_NMS_IOU = 0.7
 DEFAULT_CHUNK = 16  # points decoded at once
 MAX_CANDIDATES = 1000  # masks that survive the filters and enter the suppression
 STABILITY_OFFSET = 1.0  # logit units either side of the mask threshold
+WORK_SIDE = 1024  # the longer side of masks that only give a box and pooled tokens (the input of SAM 2.1)
 
 # points, low resolution logits (N, K, h, w) and predicted IoU (N, K) of the K masks of each point
 DecodePoints = Callable[[np.ndarray], tuple[np.ndarray, np.ndarray]]
@@ -91,6 +94,43 @@ def mask_box(mask: np.ndarray) -> list[int]:
     return [int(cols[0]), int(rows[0]), int(cols[-1]) + 1, int(rows[-1]) + 1]
 
 
+def working_size(height: int, width: int, max_side: int | None) -> tuple[int, int]:
+    """Give the size of the masks of an image: the image itself, or shrunk so its longer side is ``max_side``.
+
+    Args:
+        height: image height.
+        width: image width.
+        max_side: the longest side of a mask, or None for the size of the image.
+
+    Returns:
+        ``(height, width)`` of the masks, never larger than the image.
+    """
+    if max_side is None or max(height, width) <= max_side:
+        return height, width
+    scale = max_side / max(height, width)
+    return max(1, round(height * scale)), max(1, round(width * scale))
+
+
+def scaled_box(box: list[int], mask_size: tuple[int, int], size: tuple[int, int]) -> list[int]:
+    """Scale a box of a mask to the image, outward so the object stays inside.
+
+    Args:
+        box: ``[x0, y0, x1, y1]`` in mask pixels, x1 and y1 exclusive.
+        mask_size: ``(height, width)`` of the mask.
+        size: ``(height, width)`` of the image.
+
+    Returns:
+        The box in image pixels, within the image.
+    """
+    sy, sx = size[0] / mask_size[0], size[1] / mask_size[1]
+    return [
+        int(np.floor(box[0] * sx)),
+        int(np.floor(box[1] * sy)),
+        min(size[1], int(np.ceil(box[2] * sx))),
+        min(size[0], int(np.ceil(box[3] * sy))),
+    ]
+
+
 def upscale(logits: np.ndarray, height: int, width: int, threshold: float = 0.0) -> np.ndarray:
     """Resize low resolution logits to the image and threshold them.
 
@@ -144,6 +184,7 @@ def generate(
     chunk: int = DEFAULT_CHUNK,
     cancelled: Callable[[], bool] = lambda: False,
     progress: Callable[[int, int], None] = lambda done, total: None,
+    max_side: int | None = None,
 ) -> dict[str, Any]:
     """Generate the masks of an image from a grid of points.
 
@@ -158,10 +199,12 @@ def generate(
         chunk: points decoded at once.
         cancelled: tells whether to stop (the masks found so far are still returned).
         progress: called with the points decoded and the total.
+        max_side: the longest side of the masks (``working_size``), or None for masks of the image size.
 
     Returns:
-        ``{masks (M, H, W) bool, boxes (M, 4) int32, iou (M,) float32, stability (M,) float32, areas (M,)
-        int64}``, best predicted IoU first; the same inputs always give the same masks.
+        ``{masks (M, h, w) bool, boxes (M, 4) int32, iou (M,) float32, stability (M,) float32, areas (M,)
+        int64}``, best predicted IoU first; the masks at the working size, the boxes and areas in pixels of
+        the image; the same inputs always give the same masks.
     """
     points = grid_points(points_per_side, height, width)
     total = points.shape[0]
@@ -182,8 +225,9 @@ def generate(
             iou.append(float(scores[index]))
             stable.append(float(stability[index]))
         progress(min(total, start + chunk), total)
+    mask_size = working_size(height, width, max_side)
     empty = {
-        "masks": np.zeros((0, height, width), dtype=bool),
+        "masks": np.zeros((0, *mask_size), dtype=bool),
         "boxes": np.zeros((0, 4), dtype=np.int32),
         "iou": np.zeros(0, dtype=np.float32),
         "stability": np.zeros(0, dtype=np.float32),
@@ -194,11 +238,13 @@ def generate(
     order = sorted(range(len(low)), key=lambda item: (-iou[item], item))[:MAX_CANDIDATES]
     candidates = np.stack([low[item] for item in order])
     kept = suppress(candidates > 0, np.asarray([iou[item] for item in order], dtype=np.float32), nms_iou)
-    masks = np.stack([upscale(candidates[item], height, width) for item in kept])
+    masks = np.stack([upscale(candidates[item], *mask_size) for item in kept])
+    boxes = [scaled_box(mask_box(mask), mask_size, (height, width)) for mask in masks]
+    area_scale = height * width / (mask_size[0] * mask_size[1])
     return {
         "masks": masks,
-        "boxes": np.asarray([mask_box(mask) for mask in masks], dtype=np.int32),
+        "boxes": np.asarray(boxes, dtype=np.int32).reshape(-1, 4),
         "iou": np.asarray([iou[order[item]] for item in kept], dtype=np.float32),
         "stability": np.asarray([stable[order[item]] for item in kept], dtype=np.float32),
-        "areas": masks.reshape(masks.shape[0], -1).sum(axis=1).astype(np.int64),
+        "areas": np.round(masks.reshape(masks.shape[0], -1).sum(axis=1) * area_scale).astype(np.int64),
     }
