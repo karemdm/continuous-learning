@@ -178,3 +178,26 @@ def test_data_shows_an_import_that_another_tab_finished():
         """,
     )
     assert shown == {"unchanged": 0, "after": 1, "again": 0, "report": "j2"}
+
+
+@needs_node
+def test_the_counts_are_read_once_more_only_when_a_write_was_made_after_the_page_opened():
+    shown = dom_run(
+        MODULE,
+        PAGE.replace(
+            "const settle =",
+            "const timers = [];\nglobalThis.setTimeout = (fn) => timers.push(fn);\nconst settle =",
+        )
+        + """
+        const { api } = await import("DATA_URL/../../shell/api.js");
+        const reads = () => calls.filter((c) => c[0] === "taskPanel.reload").length;
+        await mod.openPage(s);
+        timers.splice(0).forEach((fn) => fn());
+        const quiet = reads();
+        await mod.openPage(s);
+        await api("/api/projects/p1/labels", { method: "POST", body: {} });  // a save that lands late
+        timers.splice(0).forEach((fn) => fn());
+        return { quiet, written: reads() - quiet };
+        """.replace("DATA_URL", DATA),
+    )
+    assert shown == {"quiet": 1, "written": 2}

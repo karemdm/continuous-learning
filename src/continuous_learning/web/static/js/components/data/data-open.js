@@ -4,6 +4,7 @@
  * @module components/data/data-open
  */
 
+import { writeMark, wroteSince } from "../../shell/api.js";
 import { readSetting, writeSetting } from "../../shell/store.js";
 import { takeRequestedTask } from "../../shell/image-filter.js";
 import { t } from "../../shell/i18n.js";
@@ -140,6 +141,7 @@ export async function openPage(s) {
   paintTrash(s);
   paint(s);
   const firstPage = s.scope.task === null ? s.grid.reload(s.filter) : Promise.resolve();
+  const writes = writeMark();
   s.taskPanel.reload();
   if (!(await findJobs(s))) {
     return;
@@ -151,6 +153,6 @@ export async function openPage(s) {
     reserveShare(s);
   }
   await firstPage;
-  // a page that was just left (the Label workspace) may still be saving: read the counts once more
-  setTimeout(() => (s.signal.aborted ? undefined : s.taskPanel.reload()), COUNTS_RECHECK_MS);
+  // a page that was just left (the Label workspace) may still be saving: read the counts once more if it did
+  setTimeout(() => (s.signal.aborted || !wroteSince(writes) ? undefined : s.taskPanel.reload()), COUNTS_RECHECK_MS);
 }

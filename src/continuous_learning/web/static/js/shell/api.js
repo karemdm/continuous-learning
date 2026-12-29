@@ -135,6 +135,8 @@ const settled = new Map();
 let loadEnds = 0;
 /** Counts the times `settled` was emptied, so a read that began before cannot be kept after it. */
 let emptied = 0;
+/** The writes (not GET) on their way. */
+let writing = 0;
 
 /**
  * Tell whether the answer of an address is kept while a screen loads.
@@ -170,16 +172,45 @@ export function beginLoad() {
  * @throws {TypeError} when the server could not be reached.
  */
 async function send(path, method, headers, body) {
-  if (method !== "GET") {
-    forgetSettled(); // what was read may change with this call
+  if (method === "GET") {
+    return answerOf(await fetch(path, { method, headers }));
   }
-  const response = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
-  const consent = response.headers.get("X-Consent-Needed") !== null;
-  const data = response.status === 204 ? null : await response.json().catch(() => ({}));
-  if (method !== "GET") {
+  forgetSettled(); // what was read may change with this call
+  writing += 1;
+  try {
+    return answerOf(await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }));
+  } finally {
+    writing -= 1;
     forgetSettled(); // a read that began before the call ended must not be kept either
   }
+}
+
+/**
+ * Read the answer of a request.
+ * @param {Response} response - the response.
+ * @returns {Promise<{status: number, ok: boolean, consent: boolean, data: *}>} the answer.
+ */
+async function answerOf(response) {
+  const consent = response.headers.get("X-Consent-Needed") !== null;
+  const data = response.status === 204 ? null : await response.json().catch(() => ({}));
   return { status: response.status, ok: response.ok, consent, data };
+}
+
+/**
+ * Mark the writes made so far, to tell later whether one was made since (`wroteSince`).
+ * @returns {number|null} the mark; null while a write is on its way (what it changes may not be read yet).
+ */
+export function writeMark() {
+  return writing > 0 ? null : emptied;
+}
+
+/**
+ * Tell whether a write was made, or was on its way, since a mark (a job that ended counts as one).
+ * @param {number|null} mark - what `writeMark` gave.
+ * @returns {boolean} true when what was read since the mark may already be out of date.
+ */
+export function wroteSince(mark) {
+  return mark === null || writing > 0 || emptied !== mark;
 }
 
 /**
