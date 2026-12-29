@@ -165,3 +165,21 @@ def test_an_import_that_already_keeps_images_to_measure_teaches_from_all_by_defa
         "teach_some",
         "teach_some",
     ]
+
+
+@needs_node
+def test_a_number_that_keeps_nothing_says_so_once_without_the_margin_or_short_notes():
+    shown = dom_run(
+        ("components", "labeled-purpose.js"),
+        f"""
+        const chooser = mod.createPurposeChooser({{ onChange() {{}}, keep: {KEEP_TO_MEASURE} }});
+        const names = ["a", "b", "c", "d"];
+        const totals = names.map((name) => ({{ key: name, name, images: 2 }}));
+        chooser.paint(totals, 8, null, names.map((name) => ({{ keys: [name], images: 2 }})));
+        const visible = (selector) => !chooser.element.querySelector(selector).hidden;
+        return [chooser.element.querySelector(".purpose-note").textContent,
+          visible(".purpose-margin"), visible(".purpose-short"),
+          chooser.element.querySelector(".purpose-total").textContent];
+        """,
+    )
+    assert shown[:3] == ["ui.labeled.purpose.keep_none", False, False]
