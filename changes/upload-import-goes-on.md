@@ -1,1 +1,0 @@
-- An upload import goes on after the files it already stored when the app restarts or a person resumes it after a pause; the uploaded files wait in the run folder of the job.

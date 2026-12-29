@@ -1,1 +1,0 @@
-- The Browse button of every path field opens one window like the Open dialog of the system: quick places (Home, Desktop, Documents, Downloads, Pictures, drives, mounted volumes), recent folders per kind of field, a path bar that can be typed or pasted into, a filter, a file type choice, a sortable list with name, time and type, and full keyboard use.

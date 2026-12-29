@@ -1,1 +1,0 @@
-- The Overview, Data, Models and Label pages read the queued and running processes of the project and only its last 50 ended ones, not its whole history.

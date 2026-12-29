@@ -1,1 +1,0 @@
-- Evaluate: the images kept to measure no longer count as left to label, so "In short" offers to use them as examples when every other image is labeled.

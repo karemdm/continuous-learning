@@ -1,1 +1,0 @@
-- Internal: the mask threshold line names its answered keys literally.

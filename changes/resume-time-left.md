@@ -1,1 +1,0 @@
-- A job that resumes gives its time left from its new work only, and never shows more images kept than done.

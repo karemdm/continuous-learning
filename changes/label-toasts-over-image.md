@@ -1,1 +1,0 @@
-- The "every suggestion is answered" advice now sits in the line under the image (boxes and masks) instead of a toast, and toasts over the bar under the image show one at a time, so they no longer climb onto the image.

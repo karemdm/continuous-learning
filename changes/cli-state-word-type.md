@@ -1,1 +1,0 @@
-- Internal: the CLI state word is typed as text for the full type check.

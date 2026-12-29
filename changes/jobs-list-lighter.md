@@ -1,1 +1,0 @@
-- The job list leaves out the file names an import keeps (refused, duplicate and ignored files), and the screens ask only for the jobs they show, so they open with a much lighter answer. A single job still has the names.
