@@ -14,7 +14,9 @@ globalThis.history = { replaceState: (_a, _b, hash) => { location.hash = hash; }
 let jobs = [];
 globalThis.fetch = async (url, init = {}) => {
   requests.push({ url: String(url), method: init.method ?? "GET" });
-  const data = String(url).startsWith("/api/jobs") ? { jobs } : {};
+  const one = String(url).startsWith("/api/jobs/") ? String(url).slice("/api/jobs/".length) : null;
+  const data = one ? jobs.find((job) => job.id === one) ?? {}
+    : String(url).startsWith("/api/jobs") ? { jobs } : {};
   return { ok: true, status: 200, json: async () => data, headers: new Headers() };
 };
 const root = document.createElement("div");

@@ -28,7 +28,7 @@ const dismiss = () => footButtons()[0].click();
 const posts = () => requests.filter((r) => r.method === "POST").map((r) => `${r.path}`);
 const jobsRoute = (done) => (method, path) => {
   if (path === "/api/envs") return { status: 200, data: { ml: { kind: "venv", can_install: true } } };
-  if (path === "/api/jobs") return { status: 200, data: { jobs: [] } };
+  if (path.startsWith("/api/jobs?")) return { status: 200, data: { jobs: [] } };
   if (path === "/api/ml/install") return { status: 200, data: { id: "j1" } };
   if (path === "/api/jobs/j1") return { status: 200, data: done };
   return { status: 200, data: {} };
@@ -103,7 +103,7 @@ def test_a_server_python_that_cannot_take_packages_makes_the_environment_first_t
           if (path === "/api/envs") return { status: 200, data: { ml: { kind: "server", can_install: false } } };
           if (path === "/api/envs/ml/create") return { status: 200, data: { id: "env1" } };
           if (path === "/api/ml/install") return { status: 200, data: { id: "j1" } };
-          if (path === "/api/jobs") return { status: 200, data: { jobs: [] } };
+          if (path.startsWith("/api/jobs?")) return { status: 200, data: { jobs: [] } };
           return { status: 200, data: { state: "done" } };
         };
         let installed = 0;
@@ -166,7 +166,7 @@ def test_when_the_application_cannot_install_the_refusal_swaps_the_button_for_th
         + """
         route = (method, path) => {
           if (path === "/api/envs") return { status: 200, data: { ml: { kind: "venv", can_install: true } } };
-          if (path === "/api/jobs") return { status: 200, data: { jobs: [] } };
+          if (path.startsWith("/api/jobs?")) return { status: 200, data: { jobs: [] } };
           return { status: 409, data: { code: "extra_install_unavailable" } };
         };
         const box = mod.createInstallBox({ family: family(), onInstalled: () => {} });
@@ -188,7 +188,7 @@ def test_an_installation_already_running_when_the_page_opens_is_followed():
         PAGE
         + """
         route = (method, path) => {
-          if (path === "/api/jobs") return { status: 200, data: { jobs: [
+          if (path.startsWith("/api/jobs?")) return { status: 200, data: { jobs: [
             { id: "other", kind: "ml_install_extra", params: { extra: "extra-b" }, state: "running" },
             { id: "jx", kind: "ml_install_extra", params: { extra: "extra-a" }, state: "running" } ] } };
           return { status: 200, data: { id: "jx", state: "done" } };
@@ -279,7 +279,7 @@ def test_the_remove_button_is_named_and_follows_a_removal_already_running():
         MODULE,
         _remove_page("")
         + """
-        route = (method, path) => (path === "/api/jobs"
+        route = (method, path) => (path.startsWith("/api/jobs?")
           ? { status: 200, data: { jobs: [{ id: "r1", kind: "ml_uninstall_extra", params: { extra: "extra-a" }, state: "running" }] } }
           : { status: 200, data: { id: "r1", state: "done" } });
         let gone = 0;
@@ -345,7 +345,7 @@ def test_an_install_shows_cancel_while_it_runs_and_ends_canceled():
         let state = "running";
         route = (method, path) => {
           if (path === "/api/envs") return { status: 200, data: { ml: { kind: "managed", can_install: true, extras: [] } } };
-          if (path === "/api/jobs") return { status: 200, data: { jobs: [] } };
+          if (path.startsWith("/api/jobs?")) return { status: 200, data: { jobs: [] } };
           if (path === "/api/ml/install") return { status: 200, data: { id: "j1" } };
           if (path === "/api/jobs/j1/cancel") { state = "cancelled"; return { status: 200, data: {} }; }
           if (path === "/api/jobs/j1") return { status: 200, data: { id: "j1", state } };

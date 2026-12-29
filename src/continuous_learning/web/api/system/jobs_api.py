@@ -20,6 +20,7 @@ router = APIRouter(prefix="/api")
 JobState = Literal["queued", "running", "done", "failed", "cancelled"]
 LIMIT_MAX = 500
 FILTER_MAX = 20
+FILE_LISTS = ("refused", "duplicates", "ignored")  # the files an import names: ``GET /api/jobs/{id}`` only
 
 
 class ProgressOut(BaseModel):
@@ -88,7 +89,8 @@ class JobListOut(BaseModel):
     first, then the ended ones by the time they ended, newest first; a finished step of a bigger action
     (the embedding a learning or a suggestion reads first, ``params.step_of``) is left out once the job
     it queued (``next_job``) is in the history, and the time it ran is added to that job's
-    ``earlier_seconds``.
+    ``earlier_seconds``. The result of a job leaves out the files an import names (``refused``,
+    ``duplicates``, ``ignored``: up to 200 names each); its counts stay and ``GET /api/jobs/{id}`` has them.
     """
 
     jobs: list[JobOut]
@@ -101,16 +103,25 @@ class ForgottenOut(BaseModel):
     removed: list[str]
 
 
-def job_out(job: Job, ahead: int = 0) -> JobOut:
+def job_out(job: Job, ahead: int = 0, listed: bool = False) -> JobOut:
     """Turn a job of the domain into its JSON shape.
 
     Args:
         job: the job.
         ahead: the jobs it waits for in its lane.
+        listed: the job is one of a list, whose results leave out the files an import names (the lists under
+            ``FILE_LISTS``; a count under one of those keys stays).
 
     Returns:
         The response model.
     """
+    result = job.result
+    if listed and result is not None:
+        result = {
+            key: value
+            for key, value in result.items()
+            if key not in FILE_LISTS or not isinstance(value, list)
+        }
     return JobOut(
         id=job.id,
         kind=job.kind,
@@ -123,7 +134,7 @@ def job_out(job: Job, ahead: int = 0) -> JobOut:
         started=job.started,
         finished=job.finished,
         params=job.params,
-        result=job.result,
+        result=result,
         error_code=job.error_code,
         error_params=job.error_params,
         device=job.device,
@@ -213,7 +224,7 @@ def list_jobs(
         if (not state or job.state in state) and (not kind or job.kind in kind)
     ]
     page = found[offset:] if limit is None else found[offset : offset + limit]
-    return JobListOut(jobs=[job_out(job) for job in page], total=len(found))
+    return JobListOut(jobs=[job_out(job, listed=True) for job in page], total=len(found))
 
 
 @router.delete("/jobs")

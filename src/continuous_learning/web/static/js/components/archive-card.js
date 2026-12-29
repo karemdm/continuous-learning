@@ -50,9 +50,9 @@ const PHASE_TEXT = { check: "ui.archive.card.phase.check", project: "ui.archive.
  */
 export async function findArchiveJob() {
   try {
-    const { jobs } = await api("/api/jobs", { quiet: true });
-    const archives = jobs.filter((job) => ARCHIVE_KINDS.includes(job.kind));
-    return archives.find((job) => !FINISHED_STATES.includes(job.state)) ?? archives[0] ?? null;
+    const query = ARCHIVE_KINDS.map((kind) => `kind=${kind}`).join("&");
+    const { jobs } = await api(`/api/jobs?${query}`, { quiet: true });
+    return jobs.find((job) => !FINISHED_STATES.includes(job.state)) ?? jobs[0] ?? null;
   } catch (error) {
     return null;
   }

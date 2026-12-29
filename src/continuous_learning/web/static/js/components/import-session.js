@@ -385,21 +385,50 @@ export function findImports(jobs) {
 }
 
 /**
- * Build the report of the last import after a reload. An upload sent in batches is several jobs that fill one
- * task, so the report adds up every finished job of that task (the last job alone would count only its batch).
+ * Give the jobs the report of the last import adds up: an upload sent in batches is several jobs that fill
+ * one task, so its report adds up every finished job of that task (the last job alone would count only its
+ * batch).
+ * @param {Object} last - the newest finished import job.
+ * @param {Object[]} finished - every finished import job, newest first.
+ * @returns {Object[]} the jobs, newest first: `last` alone unless it is a batch of such an upload.
+ */
+function lastImportJobs(last, finished) {
+  const task = last.result?.task;
+  if (!task || last.params?.source !== "upload") {
+    return [last];
+  }
+  const batches = finished.filter((job) => job.params?.source === "upload" && job.result?.task?.id === task.id);
+  return batches.length < 2 ? [last] : batches;
+}
+
+/**
+ * Build the report of the last import after a reload (see `lastImportJobs`).
  * @param {Object} last - the newest finished import job.
  * @param {Object[]} finished - every finished import job, newest first.
  * @returns {Object} the report (see `reportFromJob`).
  */
 export function reportOfLast(last, finished) {
-  const task = last.result?.task;
-  if (!task || last.params?.source !== "upload") {
+  const jobs = lastImportJobs(last, finished);
+  if (jobs.length < 2) {
     return reportFromJob(last);
   }
-  const batches = finished.filter((job) => job.params?.source === "upload" && job.result?.task?.id === task.id);
-  if (batches.length < 2) {
-    return reportFromJob(last);
-  }
-  const merged = mergeReports(batches.reverse().map(reportFromJob), false);
+  const merged = mergeReports([...jobs].reverse().map(reportFromJob), false);
   return { ...merged, jobId: last.id };
+}
+
+/**
+ * Read the report of the last import after a reload. The job list leaves out the files an import names, so
+ * the jobs of the report are read whole first (when that fails, the report has the counts only).
+ * @param {Object} last - the newest finished import job, as the job list gives it.
+ * @param {Object[]} finished - every finished import job, newest first, as the job list gives them.
+ * @returns {Promise<Object>} the report (see `reportOfLast`).
+ */
+export async function readReportOfLast(last, finished) {
+  try {
+    const paths = lastImportJobs(last, finished).map((job) => `/api/jobs/${encodeURIComponent(job.id)}`);
+    const whole = await Promise.all(paths.map((path) => api(path, { quiet: true })));
+    return reportOfLast(whole[0], whole);
+  } catch (error) {
+    return reportOfLast(last, finished);  // the counts without the names of the files
+  }
 }

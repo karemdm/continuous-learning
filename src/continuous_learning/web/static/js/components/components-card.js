@@ -21,6 +21,8 @@ const REBUILD = "rebuild";
 const DELETE = "delete";
 const ENV_JOBS = ["ml_env_rebuild", "ml_env_delete", "ml_env_create"];
 const ACTIVE = ["queued", "running"];
+const ENV_QUERY = [...ENV_JOBS.map((kind) => `kind=${kind}`), ...ACTIVE.map((state) => `state=${state}`)]
+  .join("&");
 /**
  * The help of the installed components: a managed environment invites to remove what is not used; for the other
  * kinds the note of the environment already says why nothing can be removed here.
@@ -216,8 +218,8 @@ function envBlock(env, { reload, signal, onBusy = () => undefined }) {
       actions.append(button);
     }
   }
-  api("/api/jobs", { quiet: true })
-    .then((answer) => answer.jobs.find((job) => ENV_JOBS.includes(job.kind) && ACTIVE.includes(job.state)))
+  api(`/api/jobs?${ENV_QUERY}`, { quiet: true })
+    .then((answer) => answer.jobs[0])
     .then((job) => (job && !signal.aborted && job.kind !== "ml_env_create" ? followEnvJob(s, job.id, job.kind === "ml_env_delete" ? DELETE : REBUILD) : undefined))
     .catch(() => undefined);
   return el(

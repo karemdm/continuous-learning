@@ -9,7 +9,7 @@ import { takeRequestedTask } from "../../shell/image-filter.js";
 import { t } from "../../shell/i18n.js";
 import { projectJobs } from "../../shell/poll.js";
 import { findExports, followExport } from "../export-card.js";
-import { findImports, reportOfLast, trackJob } from "../import-session.js";
+import { findImports, readReportOfLast, trackJob } from "../import-session.js";
 import { follow, showReport, startImport } from "./data-import.js";
 import { paint } from "./data-paint.js";
 import { readReview, reserveShare } from "./data-review.js";
@@ -67,7 +67,11 @@ async function findJobs(s) {
     if (running) {
       follow(s, trackJob(running, { onChange: s.progress.update, signal: s.signal }));
     } else if (last && last.id !== readSetting(dismissedKey(s.project.id), "")) {
-      showReport(s, reportOfLast(last, finished));
+      const report = await readReportOfLast(last, finished);
+      if (s.signal.aborted) {
+        return false;
+      }
+      showReport(s, report);
       landOnImages(s, last);
     }
     showExports(s, jobs);
@@ -108,7 +112,7 @@ async function followOtherImports(s) {
   if (found.running) {
     follow(s, trackJob(found.running, { onChange: s.progress.update, signal: s.signal }));
   } else if (found.last) {
-    follow(s, { finished: Promise.resolve(reportOfLast(found.last, found.finished)) });
+    follow(s, { finished: readReportOfLast(found.last, found.finished) });
   }
 }
 
