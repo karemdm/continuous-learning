@@ -49,6 +49,17 @@ function dismissReport(s, report) {
 }
 
 /**
+ * Close the report of the last import when the person starts something else (a learning): left there, it would move
+ * to the corner a moment later and read as news about the new work.
+ * @param {Object} s - the state of the page.
+ */
+export function closeImportReport(s) {
+  if (s.shownReport) {
+    dismissReport(s, s.shownReport.report);
+  }
+}
+
+/**
  * List the newest images first, so the images of an import lead the grid, and mark and focus them.
  * @param {Object} s - the state of the page.
  * @param {Object} report - the report of the import.

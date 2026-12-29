@@ -29,6 +29,7 @@ import { createCuration } from "../curation/curation.js";
 import { createDataSearch } from "./data-search.js";
 import { cancelExportJob, dismissExport, openExport } from "./data-menus.js";
 import { onGridChange, paint } from "./data-paint.js";
+import { closeImportReport } from "./data-import.js";
 import { applyReview, onEverything, onFilterChange, onLearned, onModelState, openInLabel, openLearn, refreshData, reserveShare } from "./data-review.js";
 import { onReferenceToggle, onSearch, onTasks, readJobsOnce, readRegionIds, setIds, showScope } from "./data-scope.js";
 import { markQuery } from "../image-flags.js";
@@ -178,6 +179,7 @@ export function buildLearn(s) {
     openFold: false,  // closed until the person opens it, so the images start high
     onLearned: () => onLearned(s),
     onState: (data) => onModelState(s, data),
+    onStarted: () => closeImportReport(s),
     onBusy: (busy) => s.reviewFilter?.setLearning(busy),
   });
   if (!isObjectType(project.type)) {

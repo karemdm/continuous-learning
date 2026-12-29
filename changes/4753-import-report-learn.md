@@ -1,0 +1,1 @@
+- Data: starting a learning closes the report of the last import, so it no longer moves to the corner a moment later as if it were news.
