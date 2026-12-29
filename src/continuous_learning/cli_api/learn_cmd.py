@@ -23,8 +23,8 @@ from continuous_learning.ml.catalog.families import TEST_PREFIX
 FINETUNE = "finetune"  # the approach of a family that trains (``POST .../train``)
 FAMILY_HELP = (
     "family id; classification: a memory family (it learns) or a fine-tuning family (it trains); anomaly: "
-    "an anomaly family; detection, segmentation: a family of boxes or of shapes (GET /api/families lists "
-    "them)"
+    "an anomaly family; detection, segmentation: a family of boxes or of shapes (the families command "
+    "lists the ids)"
 )
 
 
@@ -89,18 +89,19 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         add_no_wait_option(sub)
 
 
-def families_of(transport: Transport, annotation_type: str) -> list[dict[str, object]]:
-    """List the families a person can choose for a type.
+def families_of(transport: Transport, annotation_type: str | None = None) -> list[dict[str, object]]:
+    """List the families a person can choose, for a type or for all.
 
     Args:
         transport: the connection to the API.
-        annotation_type: the annotation type (its functionality).
+        annotation_type: the annotation type (its functionality); None lists the families of every type.
 
     Returns:
         The families as ``GET /api/families`` gives them. The test families (``fake-*``) count only when the
         server offers them, as on the screens.
     """
-    answer = transport.call("GET", f"/api/families?functionality={annotation_type}")
+    query = f"?functionality={annotation_type}" if annotation_type else ""
+    answer = transport.call("GET", f"/api/families{query}")
     listed = answer.get("families", []) if isinstance(answer, dict) else []
     tests = isinstance(answer, dict) and bool(answer.get("test_families"))
     return [item for item in listed if tests or not str(item.get("id", "")).startswith(TEST_PREFIX)]
