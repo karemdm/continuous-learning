@@ -249,9 +249,9 @@ function paintPurpose(c) {
   const split = splitCounts(c.totals, purpose, c.perClass, c.limit, c.teachKeys, c.sets, c.keep);
   const keepsNone = purpose === "teach_some" && split.reference === 0 && split.taught > 0;  // the number picked leaves nothing to measure
   note.textContent = purposeNote(purpose, keepsNone, c.perClass, c.totals.some((item) => (item.kept ?? 0) > 0));
-  short.textContent = shortNote(split.rows, purpose, c.keep);
+  short.textContent = keepsNone ? "" : shortNote(split.rows, purpose, c.keep);  // "nothing is kept" already says it
   short.hidden = short.textContent === "";
-  margin.hidden = !split.rows.some((row) => row.lowered);
+  margin.hidden = keepsNone || !split.rows.some((row) => row.lowered);
   margin.textContent = t("ui.labeled.purpose.margin", { keep: formatNumber(c.keep) });
   total.textContent = t("ui.labeled.purpose.total", {
     taught: t("ui.labeled.purpose.teach_count", { count: split.taught }),
