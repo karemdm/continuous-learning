@@ -38,7 +38,7 @@ function openCheck(projectId) {
  * Label); nothing while no label waits and nothing is flagged.
  * @param {{flagged: number, not_checked: number, open_notes?: number}|null} marks - the counts (`GET .../marks`), null when not read.
  * @param {{id: string, type: string}} project - the project and the type on screen.
- * @param {Function} row - draws one row (`labelsRow(kind, name, count, link)` of Overview).
+ * @param {Function} row - draws one row (`labelsRow(name, count, link)` of Overview).
  * @returns {HTMLElement[]} the rows.
  */
 export function markRows(marks, project, row) {
@@ -47,16 +47,16 @@ export function markRows(marks, project, row) {
   }
   const rows = [];
   if (marks.not_checked > 0) {
-    rows.push(row("none", t("ui.project.labels.not_checked"), marks.not_checked, [
+    rows.push(row(t("ui.project.labels.not_checked"), marks.not_checked, [
       { text: t("ui.project.labels.show_not_checked"), onClick: () => openMarkedData(project.id, "labeled", { checked: false }) },
       { text: t("ui.check.open"), title: t("ui.check.open_help"), onClick: () => openCheck(project.id) },
     ], t("ui.project.labels.not_checked_help")));
   }
   if (marks.flagged > 0) {
-    rows.push(row("none", t("ui.project.labels.flagged"), marks.flagged, { text: t("ui.project.labels.show_flagged"), onClick: () => openMarkedData(project.id, "all", { flagged: true }) }, t("ui.project.labels.flagged_help")));
+    rows.push(row(t("ui.project.labels.flagged"), marks.flagged, { text: t("ui.project.labels.show_flagged"), onClick: () => openMarkedData(project.id, "all", { flagged: true }) }, t("ui.project.labels.flagged_help")));
   }
   if (marks.open_notes > 0) {
-    rows.push(row("none", t("ui.project.labels.notes"), marks.open_notes, { text: t("ui.project.labels.show_notes"), onClick: () => openMarkedData(project.id, "all", { notes: true }) }, t("ui.project.labels.notes_help")));
+    rows.push(row(t("ui.project.labels.notes"), marks.open_notes, { text: t("ui.project.labels.show_notes"), onClick: () => openMarkedData(project.id, "all", { notes: true }) }, t("ui.project.labels.notes_help")));
   }
   return rows;
 }

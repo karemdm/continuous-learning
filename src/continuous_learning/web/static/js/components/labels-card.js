@@ -14,9 +14,8 @@ import { requestFilter, requestReview } from "../shell/image-filter.js";
 import { LEVEL_ICONS, levelText } from "./provenance-chip.js";
 
 /**
- * Build one row of the card "Labels": a marker cell (the sample of the chip, empty for none), the name, the count and
- * its links, laid out by a four-column grid so the rows line up.
- * @param {string} kind - `person`, `suggestion` or `none` (the sample drawn in the marker column; none leaves it empty).
+ * Build one row of the card "Labels": the name, the count and its links, laid out by a three-column grid so the rows
+ * line up.
  * @param {string} name - the name of the count.
  * @param {number} count - the count of images.
  * @param {{text: string, onClick: Function, title?: string}|Array<{text: string, onClick: Function, title?: string}>} links -
@@ -25,16 +24,11 @@ import { LEVEL_ICONS, levelText } from "./provenance-chip.js";
  * @param {string} [help] - a short explanation of the name, shown as its tooltip.
  * @returns {HTMLElement} the row.
  */
-export function labelsRow(kind, name, count, links, help = "") {
-  const sample = {
-    person: el("span", { class: "person-chip is-mini is-sample", style: "--c: var(--text-2); --on-c: var(--surface)", "aria-hidden": "true" }, el("span", { class: "person-glyph" }, icon("person"))),
-    suggestion: el("span", { class: "suggest-chip is-mini is-likely is-sample", "aria-hidden": "true" }, el("span", { class: "suggest-level" }, el("span", { class: "suggest-icon" }, icon("check")))),
-    none: null,
-  }[kind];
+export function labelsRow(name, count, links, help = "") {
   return el(
     "div",
     { class: "labels-row" },
-    el("dt", { class: "labels-name" }, el("span", { class: "labels-marker" }, sample), el("span", { class: "labels-label", text: name, ...(help ? { title: help } : {}) })),
+    el("dt", { class: "labels-name" }, el("span", { class: "labels-label", text: name, ...(help ? { title: help } : {}) })),
     el("dd", { class: "labels-count num", text: formatNumber(count) }),
     el("dd", { class: "labels-link" }, ...(count > 0 ? [links].flat() : []).map((link) => el("button", { type: "button", class: "btn btn-link btn-sm", text: link.text, title: link.title ?? null, onclick: link.onClick }))),
   );
@@ -71,11 +65,11 @@ function reviewRows(review, projectId) {
     el("span", { class: `labels-level is-${level}` }, el("span", { class: "suggest-icon", "aria-hidden": "true" }, icon(LEVEL_ICONS[level])), el("span", { text: `${levelText(level)} ${formatNumber(review[level] ?? 0)}` })),
   );
   return [
-    labelsRow("person", t("ui.project.labels.person"), review.labeled, { text: t("ui.project.labels.show_labeled"), onClick: () => toData(projectId, "labeled") }),
+    labelsRow(t("ui.project.labels.person"), review.labeled, { text: t("ui.project.labels.show_labeled"), onClick: () => toData(projectId, "labeled") }),
     ...(review.batch_accepted > 0 ? [el("div", { class: "labels-sub" }, el("dt", { text: t("ui.project.labels.batch") }), el("dd", { class: "num", text: formatNumber(review.batch_accepted) }))] : []),
-    labelsRow("suggestion", t("ui.project.labels.suggestions"), review.to_review, { text: t("ui.project.labels.review"), onClick: () => toReview(projectId) }),
+    labelsRow(t("ui.project.labels.suggestions"), review.to_review, { text: t("ui.project.labels.review"), onClick: () => toReview(projectId) }),
     el("div", { class: "labels-sub" }, el("dt", { class: "sr-only", text: t("ui.review.levels") }), el("dd", { class: "labels-levels" }, ...levels)),
-    labelsRow("none", t("ui.status.to_label"), review.to_label, { text: t("ui.project.labels.show_to_label"), onClick: () => toData(projectId, "to_label") }),
+    labelsRow(t("ui.status.to_label"), review.to_label, { text: t("ui.project.labels.show_to_label"), onClick: () => toData(projectId, "to_label") }),
   ];
 }
 
