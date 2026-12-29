@@ -1955,7 +1955,7 @@
   "ui.storage.weights.counts": "{used} in use, {unused} unused",
   "ui.models.reason.licence": "Its license ({licence}) must be accepted first.",
   "ui.models.reason.few_examples": "Needs at least 2 classes with {per_class} {per_class:example|examples} each (so far {ready} {ready:class has|classes have} {per_class} {per_class:example|examples}).",
-  "ui.models.reason.no_detection": "Needs a current detection version: its boxes become the masks.",
+  "ui.models.reason.no_detection": "Needs a current detection version: its boxes become the masks. A new detection version never becomes current by itself: choose Make current in Models > Versions of the detection type.",
   "ui.models.reason.few_boxes": "Needs about {per_class} {per_class:box|boxes} per class; you have {have}.",
   "ui.models.reason.not_verified": "It cannot be chosen while its license is not verified.",
   "ui.models.reason.derived_no_version": "Needs a version of a region model or of an anomaly model: learn regions in the segmentation type or an anomaly model first.",
