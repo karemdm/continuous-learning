@@ -170,6 +170,7 @@ def read_examples(run: ClassifyRun) -> None:
         run.split.describe(run.support, run.groups),
         {"images": len(run.support)},
         {"origin": run.origin},
+        run.context,
     )
 
 

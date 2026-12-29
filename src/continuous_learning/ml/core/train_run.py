@@ -125,10 +125,14 @@ class EpochLog(RunLog):
         project_dir: the project folder.
         job_id: the job.
         run: the run log so far.
+        context: the job context, told the epochs a training that resumed went on from; None tells nobody.
     """
 
-    def __init__(self, project_dir: Path, job_id: str, run: JsonObject) -> None:
+    def __init__(
+        self, project_dir: Path, job_id: str, run: JsonObject, context: JobContext | None = None
+    ) -> None:
         super().__init__(project_dir, job_id, run)
+        self.context = context
         self.resuming = bool(self.history)  # epochs of an earlier attempt, not yet matched with the new one
 
     def __call__(self, message: Message) -> None:
@@ -158,7 +162,8 @@ class EpochLog(RunLog):
         The first batch of the training counts the batches of the epochs its checkpoint kept (``kept``, out
         of ``total`` for all the epochs): the rows of the later epochs go, and all of them when it started
         again from the first epoch. The log says how many it kept (``kept_epochs``), so the Runs screen tells
-        it went on from where it stopped.
+        it went on from where it stopped, and the job says it with the epochs of the whole training (its
+        params ``kept_epochs`` and ``run_epochs``), which can be more than the epochs asked.
 
         Args:
             fields: the fields of the ``progress`` line.
@@ -174,6 +179,8 @@ class EpochLog(RunLog):
             done = len(self.history)
         self.history = [row for row in self.history if not later_or_same(row.get("epoch"), done + 1)]
         self.write(**{KEPT_EPOCHS: done})
+        if self.context is not None and isinstance(epochs, int) and epochs > 0:
+            self.context.describe(kept_epochs=done, run_epochs=epochs)
 
     def tell_kept(self, context: JobContext) -> None:
         """Report, for a training a person paused, the epochs it kept out of all of them.
@@ -200,6 +207,7 @@ def start_log(
     described: JsonObject,
     support: JsonObject,
     extra: JsonObject | None = None,
+    context: JobContext | None = None,
 ) -> EpochLog:
     """Open the run log of a training: who learns, from what, on which device; its state is ``running``.
 
@@ -211,6 +219,7 @@ def start_log(
         described: the split, as ``Split.describe`` gives it.
         support: how many images (and objects) the training learns from.
         extra: other fields of the log (``origin`` and ``step`` of a training of boxes or regions).
+        context: the job context, which the log tells the epochs a training that resumed went on from.
 
     Returns:
         The log, already written.
@@ -232,6 +241,7 @@ def start_log(
             "model": None,
             **(extra or {}),
         },
+        context,
     )
     log.write()
     return log

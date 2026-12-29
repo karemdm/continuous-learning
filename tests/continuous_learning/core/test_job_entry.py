@@ -37,6 +37,9 @@ class Reporter:
     def report_progress(self, entry, done, total, unit="items", phase=None, kept=0):
         self.reports.append((entry.job.id, done, total, unit, phase, kept))
 
+    def report_params(self, entry, params):
+        entry.job.params.update(params)
+
     def poll_cancel(self, entry):
         return self.cancel
 
@@ -49,6 +52,12 @@ def test_the_context_passes_progress_and_cancel_to_the_scheduler():
     assert not context.cancelled()
     reporter.cancel = True
     assert context.cancelled()
+
+
+def test_the_context_adds_what_the_interface_tells_of_the_job_to_its_params():
+    entry = running()
+    JobContext(Reporter(), entry).describe(kept_epochs=37, run_epochs=60)
+    assert entry.job.params["kept_epochs"] == 37 and entry.job.params["run_epochs"] == 60
 
 
 def test_only_a_stop_by_the_app_of_a_job_that_can_be_made_again_resumes_later():

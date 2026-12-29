@@ -561,6 +561,16 @@ class Scheduler:
             if self._clock() - self._saved_at >= PERSIST_INTERVAL:
                 self._save()
 
+    def report_params(self, entry: Entry, params: Params) -> None:
+        """Add values to the params of a running job; they reach ``queue.json`` with its next progress.
+
+        Args:
+            entry: the job.
+            params: the values, by name.
+        """
+        with self._cond:
+            entry.job.params.update(params)
+
     def poll_cancel(self, entry: Entry) -> bool:
         """Tell a running job whether it must stop, and remember that it saw it.
 
