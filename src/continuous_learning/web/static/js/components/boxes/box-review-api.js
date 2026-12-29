@@ -77,7 +77,7 @@ function wasRevealed(s, id) {
  * @param {string} id - the image.
  */
 function prefetch(s, id) {
-  s.reader.load(id);
+  s.reader.prefetch(id);
 }
 
 /**

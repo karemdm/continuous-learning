@@ -490,11 +490,14 @@ function clear(s) {
 }
 
 /**
- * Preload an original so the next image shows at once.
+ * Preload an original so the next image shows at once, at a low priority: the original the person looks at, asked
+ * at the same time, goes first.
  * @param {string} src - address of the original.
  */
 function preload(src) {
-  new Image().src = src;
+  const next = new Image();
+  next.fetchPriority = "low";
+  next.src = src;
 }
 
 /**

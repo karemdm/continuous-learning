@@ -102,6 +102,7 @@ def test_reveal_marks_the_image_and_opens_it_with_its_reference_while_prefetch_a
         + """
 const s = make([]);
 s.reader.load = async (id, held) => { log.loads.push([id, held]); return null; };
+s.reader.prefetch = (id) => log.loads.push([id, "ahead"]);
 const api = view(s);
 const before = api.revealed("img1");
 await api.reveal("img1");
@@ -110,7 +111,7 @@ api.forgetAll();
 return [before, api.revealed("img1"), api.revealed("img2"), log.loads, log.cleared];
 """,
     )
-    assert found == [False, True, False, [["img1", True], ["img2", None]], 1]
+    assert found == [False, True, False, [["img1", True], ["img2", "ahead"]], 1]
 
 
 @needs_node

@@ -63,6 +63,7 @@ export function createTagEditor({ projectId, onChange }) {
     submitAdd(s);
   });
   s.input.addEventListener("keydown", (event) => clearOnEscape(event, s.input));
+  s.input.addEventListener("focus", () => readKnown(s));  // only a person who types a tag needs the list
   const element = el("div", { class: "tag-editor" }, s.list, form, s.error);
   return { element, show: (images) => show(s, images), focus: () => s.input.focus(), refresh: () => refresh(s) };
 }
@@ -93,7 +94,7 @@ function clearOnEscape(event, input) {
 }
 
 /**
- * Draw the tags of the images and read the tags of the project for the suggestions of the box.
+ * Draw the tags of the images.
  * @param {Object} s - the state of the editor.
  * @param {Array<{id: string, tags?: string[]}>} images - the images.
  */
@@ -102,6 +103,14 @@ function show(s, images) {
   s.renaming = null;
   s.error.textContent = "";
   paint(s);
+}
+
+/**
+ * Read the tags of the project for the suggestions of the box, each time it takes the focus (another tab may have
+ * added one).
+ * @param {Object} s - the state of the editor.
+ */
+function readKnown(s) {
   listTags(s.projectId).then((tags) => s.known.replaceChildren(...tags.map((tag) => el("option", { value: tag.name }))), () => {});
 }
 
