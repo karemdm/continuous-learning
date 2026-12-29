@@ -16,7 +16,7 @@ import { pollJob } from "../../shell/poll.js";
 import { showToast } from "../../shell/toast.js";
 import { embedBlock, partialBlock } from "./curation-embed.js";
 import { installUmap, readMap, setClustering, startMap } from "./map-api.js";
-import { homeView } from "./map-geometry.js";
+import { fittedView, homeView } from "./map-geometry.js";
 import { renderMap } from "./map-render.js";
 import { buildToolbar, buildZoomControls, clustersShown, mapKeyDown, mapKeyUp, refreshOptions, syncToolbar } from "./map-toolbar.js";
 import { tipPlace, wireTools } from "./map-tools.js";
@@ -82,7 +82,8 @@ export function createMapSection(options) {
  * @returns {Object} the state.
  */
 function createState(options) {
-  const m = { ...options, data: null, view: homeView(), size: { width: 600, height: 600 }, tool: "click", heldTool: null, colorBy: "class", showClusters: clustersShown(options.project.id), selected: new Set(), draft: null, editing: null, handleHover: -1, gesture: null, legend: [], hover: -1, focusCluster: null, visibleRegions: new Set(), chosenRegions: new Set(), regions: [] };
+  const home = homeView();
+  const m = { ...options, data: null, view: home, fit: home, size: { width: 600, height: 600 }, tool: "click", heldTool: null, colorBy: "class", showClusters: clustersShown(options.project.id), selected: new Set(), draft: null, editing: null, handleHover: -1, gesture: null, legend: [], hover: -1, focusCluster: null, visibleRegions: new Set(), chosenRegions: new Set(), regions: [] };
   m.classes = options.classes;
   m.hooks = {
     repaint: () => repaint(m),
@@ -204,7 +205,20 @@ async function load(m) {
     m.data = { ready: false, reason: "unavailable" };
   }
   m.regions = m.getRegions();
+  refit(m);
   repaint(m);
+}
+
+/**
+ * Fit the view to the points again while the person has not moved it (a pan or a zoom makes a new view), so the
+ * map opens on its points and follows a new scope or a new canvas size.
+ * @param {Object} m - the map state (`view`, `fit`, `data`, `size`).
+ */
+function refit(m) {
+  if (m.view === m.fit) {
+    m.fit = fittedView(m.data, m.size);
+    m.view = m.fit;
+  }
 }
 
 /**
@@ -519,6 +533,7 @@ function resize(m) {
     m.size = { width, height };
     m.canvas.style.inlineSize = `${m.size.width}px`;
     m.canvas.style.blockSize = `${m.size.height}px`;
+    refit(m);
     if (m.data?.ready === true) {
       renderMap(m);
     }

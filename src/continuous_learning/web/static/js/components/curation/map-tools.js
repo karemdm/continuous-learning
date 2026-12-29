@@ -6,7 +6,7 @@
  * @module components/curation/map-tools
  */
 
-import { boxPolygon, clusterShapes, homeView, pointInPolygon, pointsInside, simplify, toScreen, toWorld, zoomAt } from "./map-geometry.js";
+import { boxPolygon, clusterShapes, fittedView, pointInPolygon, pointsInside, simplify, toScreen, toWorld, zoomAt } from "./map-geometry.js";
 
 const HIT_PX = 9;  // how near a click must be to a point
 const DRAG_PX = 4;  // a gesture shorter than this is a click
@@ -258,7 +258,8 @@ export function wireTools(m, canvas, signal) {
       m.onOpenGroup?.({ kind: "cluster", id: m.focusCluster });  // the first click picked the cluster
       return;
     }
-    m.view = homeView();
+    m.fit = fittedView(m.data, m.size);
+    m.view = m.fit;
     m.hooks.repaint();
   }, options);
 }

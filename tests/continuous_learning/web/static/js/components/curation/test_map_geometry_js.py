@@ -2,7 +2,7 @@ from tests.continuous_learning.web.page_helpers import needs_node, node_json
 
 MODULE = ("components", "curation", "map-geometry.js")
 NAMES = (
-    "homeView, baseScale, toScreen, toWorld, zoomAt, pointInPolygon, boxPolygon, "
+    "homeView, fittedView, baseScale, toScreen, toWorld, zoomAt, pointInPolygon, boxPolygon, "
     "pointsInside, convexHull, clusterShapes, simplify, centre, MAX_ZOOM, MIN_ZOOM"
 )
 SIZE = "{ width: 440, height: 220 }"
@@ -144,3 +144,21 @@ def test_a_long_outline_is_thinned_evenly_and_a_short_one_is_kept_whole():
 def test_the_centre_is_the_mean_and_no_points_give_the_origin():
     shown = run("({ mean: centre([[0, 0], [2, 4], [4, 2]]), none: centre([]) })")
     assert shown == {"mean": [2, 2], "none": [0, 0]}
+
+
+@needs_node
+def test_the_map_opens_on_its_points_as_large_as_the_canvas_allows():
+    shown = run(
+        """(() => {
+            const data = { x: [0.1, 0.5, 0.3], y: [-0.2, 0.0, 0.2] };
+            const view = fittedView(data, size);
+            const corners = [toScreen(view, size, 0.1, 0.2), toScreen(view, size, 0.5, -0.2)];
+            const none = fittedView({ x: [], y: [] }, size);
+            return { corners, none, one: fittedView({ x: [0], y: [0] }, size).zoom };
+        })()"""
+    )
+    (left, top), (right, bottom) = shown["corners"]
+    assert 0 <= left < right <= 440 and 0 <= top < bottom <= 220
+    assert bottom - top > 220 * 0.8  # the points fill the height, the side that limits them, less the margin
+    assert shown["none"] == {"zoom": 1, "x": 0, "y": 0}
+    assert shown["one"] < 40  # a single point is not zoomed in without end

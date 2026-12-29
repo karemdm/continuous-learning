@@ -1,0 +1,1 @@
+- Curation: the similarity map opens fitted to its points, and cluster numbers no longer cover each other.

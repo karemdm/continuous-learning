@@ -8,7 +8,7 @@ globalThis.CSS = { escape: (v) => String(v) };
 const toasts = document.createElement("div");
 toasts.id = "toasts";
 document.body.append(toasts);
-const colors = Array.from({ length: 12 }, (_, i) => `#0000${(i + 16).toString(16).toUpperCase()}`);
+const colors = Array.from({ length: 24 }, (_, i) => `#0000${(i + 16).toString(16).toUpperCase()}`);
 let tokens = (name) => (name.startsWith("--class-") ? colors[Number(name.slice(8)) - 1] : "#101010");
 let probe = "";
 globalThis.getComputedStyle = () => ({ getPropertyValue: (name) => tokens(name), color: probe });
@@ -55,7 +55,7 @@ def test_a_new_region_takes_a_numbered_name_and_the_class_colours_in_turn():
         PAGE
         + """
         const first = mod.defaultRegionColor({ regionNext: 1 });
-        const wrap = mod.defaultRegionColor({ regionNext: 14 });
+        const wrap = mod.defaultRegionColor({ regionNext: 26 });
         tokens = () => "rgb(1, 2, 3)";
         probe = "rgb(1, 2, 3)";
         const none = mod.defaultRegionColor(s);
