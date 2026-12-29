@@ -77,11 +77,9 @@ def test_a_new_folder_is_refused_with_a_clear_code(client, tree):
     assert not (tree.parent / "up").exists() and not (workspace / "new").exists()
 
 
-def test_files_carry_their_size_and_time(client, tree):
+def test_entries_carry_the_time_they_changed_and_no_size(client, tree):
     body = client.get("/api/browse", params={"path": str(tree), "files": "csv"}).json()
-    folder, csv = body["entries"]
-    assert folder["size"] is None and folder["modified"]
-    assert csv["size"] == (tree / "labels.csv").stat().st_size
+    assert all(item["modified"] and "size" not in item for item in body["entries"])
 
 
 def test_the_quick_places_are_listed(client, tree, monkeypatch):

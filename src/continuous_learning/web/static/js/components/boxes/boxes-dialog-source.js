@@ -42,7 +42,6 @@ function createSourceState(kind, project, onStarted, previous, tasks) {
     { class: "field" },
     el("label", { class: "field-label", for: "boxes-images", text: text("images_folder") }),
     imagesPicker.row,
-    imagesPicker.panel,
     el("p", { class: "muted", id: "boxes-images-help", text: text("images_folder_help") }),
   );
   const path = el("input", { class: "input", id: "boxes-path", type: "text", autocomplete: "off", spellcheck: "false", autocapitalize: "off", "aria-describedby": "boxes-help boxes-error" });
@@ -110,7 +109,7 @@ export function openSource(kind, project, onStarted, previous, tasks) {
     { class: "form" },
     el("p", { text: s.text("intro") }),
     el("div", { class: "field", role: "radiogroup", "aria-label": t("ui.boximport.format.label") }, ...s.formats.map((item) => item.label)),
-    el("div", { class: "field" }, s.label, s.picker.row, s.picker.panel, s.error),
+    el("div", { class: "field" }, s.label, s.picker.row, s.error),
     s.help,
     s.imagesField,
     s.status,

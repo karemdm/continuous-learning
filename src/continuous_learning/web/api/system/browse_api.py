@@ -16,13 +16,12 @@ router = APIRouter(prefix="/api")
 
 
 class EntryOut(BaseModel):
-    """A subfolder, a drive or a wanted file of the listing, with the time it changed and a file's size."""
+    """A subfolder, a drive or a wanted file of the listing, with the time it changed."""
 
     name: str
     path: str
     kind: str
     modified: str | None
-    size: int | None
 
 
 class BrowseOut(BaseModel):
@@ -99,7 +98,7 @@ def browse_folder(
         home=listing.home,
         drives=listing.drives,
         entries=[
-            EntryOut(name=item.name, path=item.path, kind=item.kind, modified=item.modified, size=item.size)
+            EntryOut(name=item.name, path=item.path, kind=item.kind, modified=item.modified)
             for item in listing.entries
         ],
         truncated=listing.truncated,

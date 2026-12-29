@@ -117,7 +117,8 @@ def test_the_export_dialog_opens_at_once_and_speaks_plainly():
         const hint = dialog().querySelector('label[for="export-scope-selected"] .export-hint').textContent;
         const lines = dialog().querySelectorAll("p.muted").map((line) => line.textContent);
         const browse = dialog().querySelector("#export-folder-picker-browse");
-        const newFolder = dialog().querySelector("#export-folder-picker-new").hidden;
+        browse.click();
+        const newFolder = document.querySelector("#export-folder-picker-new").hidden;
         return { open: dialog() !== null, hint, plain: lines.includes("ui.export.never_plain"), browse: browse?.textContent, newFolder };
         """,
     )

@@ -303,7 +303,7 @@ export function openModelExport(ctx, number) {
   const error = el("p", { class: "field-error", id: "model-export-error", role: "alert" });
   const warning = createFolderWarning();
   const status = el("p", { class: "muted", id: "model-export-status", role: "status", "aria-live": "polite" });
-  const body = el("div", { class: "form" }, el("p", { text: t("ui.models.export.intro", { model: number }) }), el("div", { class: "field" }, el("label", { class: "field-label", for: "model-export-folder", text: t("ui.export.folder.label") }), picker.row, picker.panel, error), el("p", { class: "muted", id: "model-export-help", text: t("ui.export.folder.help") }), el("p", { class: "muted", text: t("ui.models.export.help") }), status);
+  const body = el("div", { class: "form" }, el("p", { text: t("ui.models.export.intro", { model: number }) }), el("div", { class: "field" }, el("label", { class: "field-label", for: "model-export-folder", text: t("ui.export.folder.label") }), picker.row, error), el("p", { class: "muted", id: "model-export-help", text: t("ui.export.folder.help") }), el("p", { class: "muted", text: t("ui.models.export.help") }), status);
 
   const state = { ctx, number, folder, error, warning, status };
   folder.addEventListener("keydown", (event) => {

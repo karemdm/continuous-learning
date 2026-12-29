@@ -135,7 +135,7 @@ export function folderDialog(projectId, tasks, onStarted, offerMasks = true, ope
     "div",
     { class: "form" },
     el("p", { text: t("ui.data.folder.intro") }),
-    el("div", { class: "field" }, el("label", { class: "field-label", for: "folder-path", text: t("ui.data.folder.label") }), picker.row, picker.panel, error, reading, hint?.element),
+    el("div", { class: "field" }, el("label", { class: "field-label", for: "folder-path", text: t("ui.data.folder.label") }), picker.row, error, reading, hint?.element),
     ...folderHelp(browserSystem(navigator)),
     ...(offerMasks ? [el("label", { class: "check", for: "folder-masks" }, masks, el("span", { text: t("ui.data.folder.masks") })), el("p", { class: "muted", id: "folder-masks-help", text: t("ui.data.folder.masks_help") })] : []),
     fields.element,

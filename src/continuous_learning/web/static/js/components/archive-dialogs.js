@@ -111,7 +111,6 @@ function pathField({ id, mode, texts, value }) {
     { class: "field" },
     el("label", { class: "field-label", for: id, text: t(texts.label) }),
     picker.row,
-    picker.panel,
     error,
     el("p", { class: "muted", id: `${id}-help`, text: t(texts.help) }),
   );
