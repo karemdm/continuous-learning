@@ -58,3 +58,27 @@ def test_the_dialog_saves_every_changed_class_in_one_request():
     assert shown["seen"] == [["PUT", "/api/x/classes/names", {"c1": "2", "c2": "1"}]]
     assert shown["saved"] == ["2", "1"]
     assert shown["summary"] is True and shown["open"] is False
+
+
+@needs_node
+def test_the_button_is_off_until_a_name_changes_and_only_changed_rows_are_listed():
+    shown = dom_run(
+        MODULE,
+        """
+        const classes = [{ id: "c1", name: "1" }, { id: "c2", name: "2" }];
+        mod.renameManyDialog({ base: "/api/x/classes", classes }, () => {});
+        const button = () => [...document.querySelectorAll("dialog .dialog-foot button")].at(-1);
+        const rows = () => document.querySelectorAll(".rename-row").length;
+        const field = document.querySelector("#rename-many");
+        const start = [button().disabled, rows()];
+        field.value = "cat\\n2";
+        field.dispatchEvent(new Event("input"));
+        const changed = [button().disabled, rows()];
+        field.value = "cat\\nCAT";
+        field.dispatchEvent(new Event("input"));
+        return { start, changed, refused: button().disabled };
+        """,
+    )
+    assert shown["start"] == [True, 0]
+    assert shown["changed"] == [False, 1]
+    assert shown["refused"] is True

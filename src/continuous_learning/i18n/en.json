@@ -530,7 +530,7 @@
   "ui.class.rename_many.summary": "{count} {count:class changes|classes change}.",
   "ui.class.rename_many.extra": "{count} {count:line is|lines are} left after the last class. Remove {count:it|them} to go on.",
   "ui.class.rename_many.kept": "Fixed name",
-  "ui.class.rename_many.fix": "Fix the names marked in red, and change at least one name.",
+  "ui.class.rename_many.fix": "Fix the names marked in red.",
   "ui.class.rename_many.apply": "Rename",
   "ui.class.move_up": "Move {name} up",
   "ui.class.move_down": "Move {name} down",
