@@ -331,11 +331,14 @@ def test_the_label_workspace_keeps_44_px_touch_targets_between_768_and_1099_px()
     assert ".topbar .btn, .topbar-type .chip { min-block-size: var(--hit-min)" in shell
 
 
-def test_the_anomaly_legend_sits_beside_the_image_and_below_it_on_a_phone():
+def test_the_anomaly_legend_floats_over_the_image_and_sits_below_it_on_a_phone():
     css = read_label_css()
-    wide = css[css.index("/* the legend of the map sits beside the image") :].split("\n")[1]
-    assert wide.startswith(".anomaly-legend { flex: none;")
-    assert "position" not in wide  # in the flow, never over the image
+    wide = css[css.index("/* the legend of the map floats over the bottom corner") :].split("\n}\n")[0]
+    # out of the flow from 768 px: turning the map on never makes the picture smaller
+    assert (
+        ".label-work > .anomaly-legend { position: absolute; z-index: 4; inset-block-end: var(--space-2);"
+        in wide
+    )
     phone = css[css.index("@media (max-width: 767px) {  /* a phone: the legend sits below the image") :]
     assert ".label-work > .anomaly-legend { flex: 1 0 100%; }" in phone
     assert ".anomaly-legend .legend-scale { font-family: inherit; }" in css  # not the monospace font
