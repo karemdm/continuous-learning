@@ -164,6 +164,29 @@ def test_a_selection_over_the_limit_of_a_call_goes_to_the_trash_in_pieces():
 
 
 @needs_node
+def test_the_toast_of_a_move_to_the_trash_offers_undo_that_restores_those_images():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        click("selection-remove");
+        dialog().querySelector(".btn-danger").click();
+        await settle();
+        const undo = toasts.querySelector(".toast button");
+        const label = undo.textContent;
+        undo.click();
+        await settle();
+        const back = sent.filter((r) => r.url.endsWith("/trash/restore")).map((r) => r.body.ids);
+        const reloaded = calls.some((c) => c[0] === "grid.reload");
+        return { label, back, reloaded, toast: toasts.textContent };
+        """,
+    )
+    assert shown["label"] == "ui.label.undo"
+    assert shown["back"] == [["i1", "i2"]] and shown["reloaded"] is True
+    assert "ui.data.trash.restored" in shown["toast"]
+
+
+@needs_node
 def test_using_references_as_examples_reads_the_chips_and_the_review_counts_again():
     shown = dom_run(
         MODULE,
