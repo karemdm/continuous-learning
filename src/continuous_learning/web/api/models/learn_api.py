@@ -12,6 +12,7 @@ from typing import Any
 
 from fastapi import APIRouter, Request
 
+from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.groups import load_groups
 from continuous_learning.data.media.exclusions import excluded_in
@@ -116,7 +117,8 @@ def learn(
         202 with the queued job (poll ``/api/jobs/{id}``); 404 ``project_not_found``, ``type_not_found``,
         ``family_not_found`` or ``component_not_found``, 409 ``not_enough_examples``, ``nothing_new``,
         ``weights_consent_required``, ``component_not_installed`` or ``device_unavailable``, 422
-        ``family_not_of_type``, ``family_not_memory``, ``type_not_available`` or ``invalid_request``, 503
+        ``family_not_of_type``, ``family_not_memory``, ``type_not_available`` or ``invalid_request`` (a
+        size the backbone does not offer, or ``params`` outside the anomaly type), 503
         ``ml_python_unavailable``.
         The anomaly type learns its bank (``ml/anomaly/learn.py``; ``family`` defaults to
         ``ano-anomalydino``, ``size`` is the ``resolution`` of the family; ``head`` and the orientation do
@@ -140,6 +142,8 @@ def learn(
             consent=body.consent,
         )
         return job_out(anomaly_job)
+    if body.params:  # only an anomaly family has parameters to change
+        raise InvalidRequest("params")
     if annotation_type in CLASSIFIER_TYPES:
         check_family_type(families, body.family, annotation_type)  # a detector is a family of another type
     family = memory_family(families, body.family, body.component, body.variant)

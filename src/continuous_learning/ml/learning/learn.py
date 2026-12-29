@@ -43,6 +43,7 @@ from typing import Any
 import numpy as np
 
 from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_ml import NotEnoughExamples
 from continuous_learning.core.job import CANCELLED, DONE, FAILED, RUNNING, Job
 from continuous_learning.core.job_entry import JobContext, Run
@@ -594,14 +595,17 @@ def submit_learn(
         ComponentNotInstalled: if the ML Python lacks a module of the component.
         WeightsConsentRequired: if the weights must be downloaded and ``consent`` is false.
         NothingNew: if a person's learning without ``again`` would copy the newest version of its settings.
-        ValueError: if the size or the views are not allowed.
+        InvalidRequest: if the size or the views are not allowed.
     """
     state = learn_state(images, labels, project_id, annotation_type)
     if not state.can_learn:
         raise NotEnoughExamples(state.classes_ready, MIN_CLASSES, MIN_PER_CLASS)
     component = components.get(component_id)
     resolved = resolve_device(device, devices.get())
-    extractor = choose_extractor(component, variant_id, resolved, size, views)
+    try:
+        extractor = choose_extractor(component, variant_id, resolved, size, views)
+    except ValueError as error:  # a size or views the backbone does not offer
+        raise InvalidRequest("size") from error
     store = EmbeddingStore(scheduler.workspace.root, extractor.fingerprint)
     chosen = family or MemoryFamily(FAMILY_ID, FAMILY_VERSION, component.id)
     run = partial(
