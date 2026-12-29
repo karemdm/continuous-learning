@@ -244,6 +244,7 @@
   "error.likely_level_not_on_curve": "Esse nível não está na curva da m{model}: escolha um dos níveis com respostas suficientes, de {low} a {high}.",
   "error.coverage_not_available": "A cobertura da m{model} não pode ser desenhada: ela não guardou respostas, ou o tipo dela não tem nível Provável.",
   "error.run_not_found": "Não existe a execução {job} para este tipo.",
+  "error.run_not_deletable": "A execução {job} gerou uma versão, por isso não pode ser apagada aqui. Apague a versão.",
   "area.projects": "Projetos",
   "area.overview": "Visão geral",
   "area.data": "Dados",

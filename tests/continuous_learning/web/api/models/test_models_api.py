@@ -401,10 +401,50 @@ def test_a_version_and_its_run_show_the_warnings_kept_and_an_old_card_reads_with
     assert rows["j2"]["params_used"] == {"batch_size": 2} and rows["j1"]["warned"] == []  # j1 rebuilt
 
 
+def test_a_cancelled_or_failed_run_is_deleted_one_by_one_or_all_at_once(client):
+    pid = client.post("/api/projects", json={"name": "D", "types": ["classification"]}).json()["id"]
+    base = f"/api/projects/{pid}{TYPE}"
+    state = client.app.state
+    project_dir = state.projects.path_of(pid)
+    release = threading.Event()
+    blocker = state.scheduler.submit(
+        "ml_predict", lambda _context: release.wait(WAIT) and {}, pid, {}, lane="cpu"
+    )
+    waiting = state.scheduler.submit("ml_train", lambda _context: {}, pid, {}, lane="cpu")
+    for job, run_state, seq in ((waiting.id, "cancelled", 1), ("j9001", "failed", 2), ("j9002", "done", 3)):
+        write_run(project_dir, job, {"type": "classification", "state": run_state, "seq": seq})
+    (state.workspace.root / "runs" / "j9001").mkdir(parents=True)
+    (state.workspace.root / "runs" / "j9001" / "checkpoint.pt").write_bytes(b"c" * 500)
+    rows = {run["job"]: run for run in client.get(f"{base}/runs").json()["runs"]}
+    assert rows["j9001"]["kept_bytes"] > 500 and "kept_bytes" not in rows["j9002"]
+    refused = client.delete(f"{base}/runs/{waiting.id}")
+    assert refused.status_code == 409 and refused.json()["code"] == "job_active"
+    done = client.delete(f"{base}/runs/j9002")
+    assert done.status_code == 409 and done.json()["code"] == "run_not_deletable"
+    assert client.delete(f"{base}/runs/stopped").json() == {
+        "removed": 1,
+        "freed": rows["j9001"]["kept_bytes"],
+    }
+    assert not (state.workspace.root / "runs" / "j9001").exists()
+    client.post(f"/api/jobs/{waiting.id}/cancel")
+    release.set()
+    wait_for_job(client, blocker.id)
+    assert client.delete(f"{base}/runs/{waiting.id}").json()["removed"] == 1
+    assert client.get(f"/api/jobs/{waiting.id}").status_code == 404
+    assert client.delete(f"{base}/runs/{waiting.id}").status_code == 404
+    assert [run["job"] for run in client.get(f"{base}/runs").json()["runs"]] == ["j9002"]
+
+
 def test_the_impact_and_the_deletions_of_versions_have_a_response_model(client):
     paths = client.get("/api/openapi.json").json()["paths"]
     base = "/api/projects/{project_id}/types/{annotation_type}"
-    routes = [("/runs/deleted", "delete"), ("/models/{number}/impact", "get"), ("/models/{number}", "delete")]
+    routes = [
+        ("/runs/deleted", "delete"),
+        ("/runs/stopped", "delete"),
+        ("/runs/{job}", "delete"),
+        ("/models/{number}/impact", "get"),
+        ("/models/{number}", "delete"),
+    ]
     for path, method in routes:
         answer = paths[base + path][method]["responses"]["200"]["content"]["application/json"]
         assert "$ref" in answer["schema"]

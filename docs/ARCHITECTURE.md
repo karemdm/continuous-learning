@@ -1132,7 +1132,11 @@ without writing its end gets the state and error of the job (`close_ended_run`);
 so it writes the same log, keeps its `seq` and replaces the epochs it logs again. The measure, the
 suggestions and the warnings (`warned`, `params_used`, 4.2) of a run are read from the card of its version, never copied.
 `GET .../runs?limit=&before=` pages by `seq` (`{runs, total, next}`), `GET .../runs/{job}` gives one run with its
-history, and the cards carry `run` (`{job, seq}`). The rule `tests/rules/test_every_version_has_a_run.py` holds that every version is the model of exactly
+history, and the cards carry `run` (`{job, seq}`). A cancelled or failed run carries `kept_bytes`, what deleting it
+frees: `DELETE .../runs/{job}` (or `.../runs/stopped` for all of them, `ml/core/run_delete.py`) removes its job from
+the history, its run folder `runs/<job>` (working files and checkpoint), the version it reserved without a card and its
+log, and answers `{removed, freed}`; 409 `job_active` while the job waits or runs, 409 `run_not_deletable` for a run
+that made a version. Embeddings, thumbnails, downloaded weights and versions stay. The rule `tests/rules/test_every_version_has_a_run.py` holds that every version is the model of exactly
 one run.
 
 A version that is not the current one can be deleted (`DELETE .../models/{n}`, `ml/core/delete.py`): its folder goes (card,
@@ -1557,6 +1561,7 @@ the route.
 | `versions --project ID [--type T] --current N` | `POST .../types/{type}/models/{n}/current` (follows the job that writes its suggestions) |
 | `suggest --project ID [--type T]` | `POST .../types/{type}/predict` (the current version on the images nobody labeled; no new version) |
 | `notes list --project ID [--type T] [--state open\|resolved\|all] [--task N [--job N]]` | `GET .../types/{type}/notes` (open ones by default) |
+| `runs --project ID [--type T]`, `runs ... --delete JOB`, `runs ... --delete-stopped` | `GET .../types/{type}/runs`, `DELETE .../runs/{job}`, `DELETE .../runs/stopped` (a cancelled or failed run with what it owns) |
 | `jobs list [--project ID] [--state S]... [--kind K]... [--limit N]`, `jobs cancel JOB`, `jobs resume JOB [--no-wait]`, `jobs wait JOB`, `jobs clear [--project ID]` | `GET /jobs`, `POST /jobs/{id}/cancel`, `POST /jobs/{id}/resume`, `GET /jobs/{id}` until it ends, `DELETE /jobs` |
 | `trash list`, `trash restore ID [--name NAME]`, `trash purge ID\|--all` | `GET /trash`, `POST /trash/{id}/restore`, `DELETE /trash/{id}`, `POST /storage/trash/clear` |
 | `export --project ID FOLDER [--scope] [--layout] [--format] [--output] [--reference]` | `POST /projects/{id}/export` (a new or empty folder; nothing is overwritten) |
@@ -1571,8 +1576,8 @@ classification when it has several and one of them is classification (else they 
 A command that queues a job follows it (`cli_api/jobs.py`): it polls `GET /jobs/{id}` and writes each change of the
 progress to stderr (`kind state phase done/total unit`), follows `next_job` (the embedding before a learning), and
 prints the job that ended; `--no-wait` prints the queued job and stops. A job that fails or is cancelled exits with
-1 and its `error_code`. `jobs clear` only drops finished jobs from the history; `trash purge` is the only command that deletes data, and only
-projects already deleted to the trash.
+1 and its `error_code`. `jobs clear` only drops finished jobs from the history; `runs --delete` deletes the working files of a cancelled or
+failed learning, and `trash purge` the projects already deleted to the trash.
 
 - **Transport** (`cli_api/transport.py`): if a server answers `GET /api/health` on the port (default 8095,
   `--port` or `CONTINUOUS_LEARNING_PORT`), the command is its client over HTTP on the loopback address. If none

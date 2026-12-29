@@ -502,6 +502,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "likely_level_not_on_curve",
         "family_not_of_type",
         "run_not_found",
+        "run_not_deletable",
         "example_not_found",
         "example_consent_required",
         "example_not_downloaded",

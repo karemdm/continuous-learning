@@ -119,6 +119,13 @@ class ClearedRunsOut(BaseModel):
     removed: int
 
 
+class DeletedRunsOut(BaseModel):
+    """Answer of ``DELETE .../runs/{job}`` and ``DELETE .../runs/stopped``: runs deleted, bytes freed."""
+
+    removed: int
+    freed: int
+
+
 class ImpactOut(BaseModel):
     """Answer of ``GET .../models/{number}/impact``: what deleting a version takes.
 
