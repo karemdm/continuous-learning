@@ -135,7 +135,7 @@ export function openLabeledImport(project, onStarted, previous = null, tasks = [
     { class: "form" },
     el("p", { text: t("ui.labeled.intro") }),
     el("div", { class: "field", role: "radiogroup", "aria-label": t("ui.labeled.kind.label") }, ...kinds.map((item) => item.label)),
-    el("div", { class: "field" }, label, picker.row, picker.panel, error),
+    el("div", { class: "field" }, label, picker.row, error),
     help,
     masksRow,
     status,

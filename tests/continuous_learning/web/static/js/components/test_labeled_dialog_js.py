@@ -91,12 +91,12 @@ def test_the_browse_list_of_the_labeled_import_follows_the_kind_of_source():
         path.value = "/data/labels.csv";
         document.querySelector("#labeled-picker-browse").click();
         await tick();
-        return urls;
+        return urls.filter((url) => !url.includes("places"));
         """,
     )
     assert shown == [
         "/api/browse?path=%2Fdata&drives=false",
-        "/api/browse?path=%2Fdata%2F&drives=false&files=csv",
+        "/api/browse?path=%2Fdata&drives=false&files=csv",
     ]
 
 

@@ -1,0 +1,65 @@
+/* ---------- the picker of a path field: one window like the Open dialog of the system ---------- */
+
+/* a wide window of a fixed height: the list scrolls inside, the bar and the buttons stay */
+.path-dialog { inline-size: min(60rem, calc(100vw - 2 * var(--space-4))); block-size: min(40rem, calc(100dvh - 2 * var(--space-4))); }
+.path-dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
+.path-tools { display: flex; gap: var(--space-2); align-items: center; padding: var(--space-3) var(--space-5); border-block-end: 1px solid var(--border); }
+.path-bar { flex: 1; min-inline-size: 0; display: flex; align-items: center; min-block-size: var(--control-md); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); cursor: text; }
+.path-crumbs { display: flex; flex: 1; min-inline-size: 0; margin: 0; padding: 0 var(--space-1); list-style: none; overflow-x: auto; scrollbar-width: none; }
+.path-crumbs li { display: flex; align-items: center; flex: none; }
+.path-crumbs li + li::before { content: "›"; padding-inline: var(--space-0_5); color: var(--muted); }
+.path-crumb { min-block-size: var(--control-sm); padding: 0 var(--space-1_5); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text-2); font: inherit; white-space: nowrap; cursor: pointer; }
+.path-crumb:hover { background: var(--surface-2); color: var(--text); }
+.path-crumb[aria-current] { color: var(--text); font-weight: var(--weight-medium); }
+.path-typed { flex: 1; min-inline-size: 0; border: 0; background: transparent; }
+.path-filter { flex: 0 1 14rem; min-inline-size: 8rem; }
+.path-new { display: grid; gap: var(--space-1); padding: var(--space-3) var(--space-5); border-block-end: 1px solid var(--border); }
+.path-new[hidden] { display: none; }
+
+/* the places on the left, the list on the right */
+.path-main { flex: 1; min-block-size: 0; display: grid; grid-template-columns: minmax(11rem, 14rem) 1fr; grid-template-rows: minmax(0, 1fr); }
+.path-places { overflow-y: auto; padding: var(--space-2); border-inline-end: 1px solid var(--border); background: var(--surface-2); }
+.path-places-title { margin: var(--space-2) var(--space-2) var(--space-1); font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--muted); }
+.path-places-list { margin: 0; padding: 0; list-style: none; }
+.path-place { display: flex; gap: var(--space-2); align-items: center; inline-size: 100%; min-block-size: var(--control-md); padding: 0 var(--space-2); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--text); font: inherit; text-align: start; cursor: pointer; }
+.path-place span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.path-place:hover { background: var(--surface); }
+.path-place[aria-current] { background: var(--selected-soft); box-shadow: inset 2px 0 0 var(--selected); }
+.path-place .icon, .path-col-name .icon { flex: none; inline-size: var(--icon-sm); block-size: var(--icon-sm); color: var(--text-2); }
+
+/* the list: a head of sort buttons, then one line per entry, in the same three columns */
+.path-table { min-inline-size: 0; min-block-size: 0; display: flex; flex-direction: column; }
+.path-head, .path-row { display: grid; grid-template-columns: minmax(0, 1fr) 11rem 6rem; gap: var(--space-3); align-items: center; padding-inline: var(--space-3); }
+.path-head { border-block-end: 1px solid var(--border); }
+.path-sort { display: flex; gap: var(--space-1); align-items: center; min-block-size: var(--control-md); padding: 0; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: var(--text-sm); text-align: start; cursor: pointer; }
+.path-sort .icon { inline-size: var(--icon-sm); block-size: var(--icon-sm); visibility: hidden; }
+.path-sort.is-sorted { color: var(--text); }
+.path-sort.is-sorted .icon { visibility: visible; }
+.path-sort.is-down .icon { transform: rotate(180deg); }
+.path-rows { flex: 1; min-block-size: 0; margin: 0; padding: var(--space-1) 0; list-style: none; overflow-y: auto; }
+.path-rows:focus-visible { outline: var(--focus-ring); outline-offset: -2px; }
+.path-row { min-block-size: var(--control-md); cursor: default; user-select: none; }
+.path-row:hover { background: var(--surface-2); }
+.path-row[aria-selected="true"] { background: var(--selected-soft); box-shadow: inset 2px 0 0 var(--selected); }
+.path-row[aria-disabled="true"] { color: var(--muted); }
+.path-col-name { display: flex; gap: var(--space-2); align-items: center; min-inline-size: 0; }
+.path-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.path-col-modified, .path-col-type { color: var(--text-2); font-size: var(--text-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.path-note { min-block-size: 1.5em; margin: 0; padding: var(--space-1) var(--space-5); border-block-start: 1px solid var(--border); overflow-wrap: anywhere; }
+.path-note:empty { display: none; }
+.path-foot .path-type { margin-inline-end: auto; inline-size: auto; max-inline-size: 100%; }
+
+/* a narrow window: the places become one row that scrolls sideways, and the time column goes */
+@media (max-width: 767px) {
+  .path-tools { flex-wrap: wrap; padding-inline: var(--space-3); }
+  .path-filter { flex: 1 1 100%; }
+  .path-main { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+  .path-places { display: flex; gap: var(--space-3); overflow-x: auto; padding-block: var(--space-1); border-inline-end: 0; border-block-end: 1px solid var(--border); }
+  .path-places-section { flex: none; }
+  .path-places-title { display: none; }
+  .path-places-list { display: flex; gap: var(--space-1); }
+  .path-place { inline-size: auto; min-block-size: var(--hit-min); }
+  .path-head, .path-row { grid-template-columns: minmax(0, 1fr) 5rem; }
+  .path-col-modified { display: none; }
+  .path-row, .path-crumb, .path-sort { min-block-size: 44px; }
+}

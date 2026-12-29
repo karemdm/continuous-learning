@@ -103,11 +103,9 @@ def test_a_listing_says_whether_the_folder_has_anything_in_it(tmp_path):
     assert browse(str(tmp_path / "files"), home=tmp_path).empty is False
 
 
-def test_files_carry_their_size_and_time_and_folders_their_time_only(tree):
+def test_folders_and_files_carry_the_time_they_changed(tree):
     listing = browse(str(tree), "csv", home=tree)
-    folder, csv = listing.entries[0], listing.entries[-1]
-    assert folder.size is None and folder.modified
-    assert csv.size == (tree / "labels.CSV").stat().st_size and csv.modified.endswith("+00:00")
+    assert all(entry.modified.endswith("+00:00") for entry in listing.entries)
 
 
 def test_images_are_the_ones_an_import_reads_and_all_lists_every_file(tree):

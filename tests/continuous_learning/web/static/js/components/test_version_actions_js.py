@@ -129,7 +129,8 @@ def test_the_model_export_folder_can_be_browsed_and_made_where_it_is_chosen():
         + """
         mod.openModelExport(ctx, 2);
         const dialog = document.querySelector("dialog");
-        return [dialog.querySelector("#model-export-picker-browse") !== null, dialog.querySelector("#model-export-picker-new").hidden];
+        dialog.querySelector("#model-export-picker-browse").click();
+        return [dialog.querySelector("#model-export-picker-browse") !== null, document.querySelector("#model-export-picker-new").hidden];
         """,
     )
     assert shown == [True, False]
@@ -301,10 +302,10 @@ def test_the_onnx_export_dialog_has_a_browse_button_as_the_other_folder_fields()
         + """
         mod.openModelExport(ctx, 2);
         const dialog = document.querySelector("dialog");
-        return [dialog.querySelector("#model-export-picker-browse")?.textContent ?? null, Boolean(dialog.querySelector("#model-export-picker-panel"))];
+        return [dialog.querySelector("#model-export-picker-browse")?.textContent ?? null, dialog.querySelector("#model-export-picker-browse")?.getAttribute("aria-haspopup")];
         """,
     )
-    assert shown[0] == ENGLISH["ui.browse.button"] and shown[1] is True
+    assert shown[0] == ENGLISH["ui.browse.button"] and shown[1] == "dialog"
 
 
 @needs_node

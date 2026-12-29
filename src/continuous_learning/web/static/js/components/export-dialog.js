@@ -314,7 +314,7 @@ function bodyOf(s) {
     "div",
     { class: "form" },
     el("p", { text: task ? t(boxes ? INTRO_TASK[kind] : "ui.export.intro_task", { name: task.name }) : t(boxes ? INTRO[kind] : "ui.export.intro", { name: project.name }) }),
-    el("div", { class: "field" }, el("label", { class: "field-label", for: "export-folder", text: t("ui.export.folder.label") }), s.picker.row, s.picker.panel, s.error),
+    el("div", { class: "field" }, el("label", { class: "field-label", for: "export-folder", text: t("ui.export.folder.label") }), s.picker.row, s.error),
     el("p", { class: "muted", id: "export-folder-help", text: t("ui.export.folder.help") }),
     scopeBlock(s),
     s.shapes ? null : el("label", { class: "check", for: "export-reference" }, s.reference, el("span", { text: t(boxes ? "ui.export.reference" : "ui.export.reference_images") })),

@@ -95,12 +95,12 @@ def test_the_browse_list_chooses_the_kind_of_path_each_format_reads():
           d.querySelector("#boxes-picker-browse").click();
           await tick();
         }
-        return urls;
+        return urls.filter((url) => !url.includes("places"));
         """,
     )
     assert shown == [
-        "/api/browse?path=%2Fdata%2F&drives=false&files=json",
-        "/api/browse?path=%2Fdata%2F&drives=false&files=xml",
+        "/api/browse?path=%2Fdata&drives=false&files=json",
+        "/api/browse?path=%2Fdata&drives=false&files=xml",
         "/api/browse?path=%2Fdata&drives=false",
     ]
 

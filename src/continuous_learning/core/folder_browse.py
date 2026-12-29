@@ -2,10 +2,10 @@
 
 A web page cannot read a real path from the computer, so the dialogs ask the server (which runs on that
 computer) to list the folder the person is looking at. The listing is read-only and shallow: the subfolders of
-one folder and, when a kind of file is wanted, the files of that kind, each with the time it changed and, for
-a file, its size; no owner or content. Hidden and system folders are left out, so what is shown is what a file
-manager shows by default. Only a folder the person browses to is listed: a path must be absolute, and nothing
-below it is read until the person opens it.
+one folder and, when a kind of file is wanted, the files of that kind, each with the time it changed; no size,
+owner or content. Hidden and system folders are left out, so what is shown is what a file manager shows by
+default. Only a folder the person browses to is listed: a path must be absolute, and nothing below it is read
+until the person opens it.
 """
 
 import os
@@ -39,15 +39,13 @@ _HIDDEN_OR_SYSTEM = getattr(stat, "FILE_ATTRIBUTE_HIDDEN", 0) | getattr(stat, "F
 class FolderEntry:
     """One line of a listing: a subfolder, a drive or a wanted file.
 
-    ``modified`` is the time it last changed (ISO 8601, UTC; None for a drive or when the system does not say)
-    and ``size`` the size of a file in bytes (None for a folder).
+    ``modified`` is the time it last changed (ISO 8601, UTC; None for a drive or when the system cannot say).
     """
 
     name: str
     path: str
     kind: str
     modified: str | None = None
-    size: int | None = None
 
 
 @dataclass(frozen=True)
@@ -124,21 +122,21 @@ def _entry_kind(entry: os.DirEntry[str], extensions: tuple[str, ...] | None) -> 
 
 
 def _details(entry: os.DirEntry[str], kind: str) -> FolderEntry:
-    """Make the line of one entry, with the time it changed and the size of a file.
+    """Make the line of one entry, with the time it changed.
 
     Args:
         entry: the directory entry.
         kind: ``folder`` or ``file``.
 
     Returns:
-        The line; without time and size when the system does not give them.
+        The line; without time when the system does not give it.
     """
     try:
         info = entry.stat()
     except OSError:
         return FolderEntry(entry.name, entry.path, kind)
     modified = datetime.fromtimestamp(info.st_mtime, UTC).isoformat(timespec="seconds")
-    return FolderEntry(entry.name, entry.path, kind, modified, info.st_size if kind == FILE else None)
+    return FolderEntry(entry.name, entry.path, kind, modified)
 
 
 def _scan(folder: str, extensions: tuple[str, ...] | None) -> tuple[list[FolderEntry], bool, bool]:

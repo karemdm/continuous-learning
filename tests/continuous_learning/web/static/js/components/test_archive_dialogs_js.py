@@ -84,8 +84,10 @@ def test_only_the_folder_picker_of_the_archive_can_make_a_folder():
         SERVER
         + """
         mod.openArchiveExportDialog({ id: "p1", name: "Cats" }, () => {});
+        document.querySelector("#archive-folder-picker-browse").click();
         const exporting = document.querySelector("#archive-folder-picker-new").hidden;
         mod.openArchiveImportDialog(() => {});
+        document.querySelector("#archive-file-picker-browse").click();
         return [exporting, document.querySelector("#archive-file-picker-new").hidden];
         """,
     )
@@ -99,16 +101,19 @@ def test_the_pickers_choose_a_folder_to_export_and_a_zip_file_to_import():
         SERVER
         + """
         mod.openArchiveExportDialog({ id: "p1", name: "Cats" }, () => {});
+        const escape = (id) => document.querySelector(id).dispatchEvent(Object.assign(new Event("keydown", { cancelable: true }), { key: "Escape" }));
         document.querySelector("#archive-folder-picker-browse").click();
         await tick();
+        escape("#archive-folder-picker-dialog");
         mod.openArchiveImportDialog(() => {});
         document.querySelector("#archive-file").value = "C:/a/b.zip";
         document.querySelector("#archive-file-picker-browse").click();
         await tick();
+        escape("#archive-file-picker-dialog");
         await press();
         return requests.map((r) => [r.path, r.body]);
         """,
     )
-    browses = [path for path, _ in shown if path.startswith("/api/browse")]
+    browses = [path for path, _ in shown if path.startswith("/api/browse?")]
     assert "files=" not in browses[0] and "files=zip" in browses[1]
     assert ["/api/archives/import", {"path": "C:/a/b.zip"}] in shown
