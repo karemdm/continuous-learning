@@ -1,8 +1,9 @@
 /**
- * The geometry checks on the Label screen of boxes, polygons and masks (docs/UX.md 4.1): a quiet strip under the
- * editor that says, one at a time, what looks wrong with an object of the image on screen (very small, almost the
- * same as another, inside another of its class, cut by the edge, an outline that crosses itself, a mask in many tiny
- * bits), with the object outlined on the image. **Fix** selects the object in the editor, **Ignore this** stops the
+ * The geometry checks on the Label screen of boxes, polygons and masks (docs/UX.md 4.1): a quiet strip under
+ * the name line, above the image, that says, one at a time, what looks wrong with an object of the image on
+ * screen (very small, almost the same as another, inside another of its class, cut by the edge, an outline that
+ * crosses itself, a mask in many tiny bits), with the object outlined on the image. **Fix** selects the object in
+ * the editor, **Ignore this** stops the
  * issues of that object for good (remembered per object, with Undo; **Show ignored** lists them
  * again, each with **Show again**), and the close button hides the strip for this image. The strip only
  * reads: it never blocks a save and never changes a label. The issues are read again after
@@ -127,7 +128,7 @@ export function buildGeometryStrip(s) {
   );
   g.surface = el("div", { class: "er-surface geo-surface", "aria-hidden": "true" });
   s.canvas.layer("errors").append(g.surface);
-  s.q("#label-bars").append(g.element);  // over the top of the image: the frame keeps its size
+  s.q(".label-stage-top").append(g.element);  // a strip under the name line: it never covers an object of the image
   s.geometry = g;
   paintGeometryWords(s);
 }

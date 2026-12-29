@@ -466,7 +466,7 @@ def test_the_picture_of_label_never_shrinks_under_its_floor_on_a_short_window():
     assert page and all("overflow-y: auto" in body for body in page)
 
 
-def test_the_notes_and_the_geometry_warning_float_over_the_image_so_the_frame_keeps_its_size():
+def test_the_notes_float_over_the_image_so_the_frame_keeps_its_size():
     page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
     canvas = page[page.index('<div class="label-canvas" id="label-canvas">') :][:300]
     assert '<div class="label-bars" id="label-bars"><p class="label-note" id="label-note"' in canvas
