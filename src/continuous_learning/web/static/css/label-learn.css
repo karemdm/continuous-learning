@@ -250,7 +250,7 @@
   .review-source { block-size: 40px; }
   .review-show-key { display: none; }
 }
-.review-everything { margin-inline-start: auto; }
+.review-everything { flex: none; margin-inline-start: auto; white-space: nowrap; }  /* one line in every language */
 /* "Show everything" is a switch: lit like the selected segment while it is on */
 .review-everything[aria-pressed="true"] { background: var(--brand-soft); color: var(--text); box-shadow: inset 0 0 0 1px var(--brand); }
 /* the reason of an image in the most useful order: an icon in a corner of its thumbnail, the word in its title */

@@ -1,0 +1,1 @@
+- Data and the side grid of Label dash a suggestion by its level, as the Label screen does (long for Likely, even for Uncertain, dotted for Don't know), on the thumbnails and in the image viewer; the corner mark of a suggested image counts its suggestions; Show everything stays on one line.

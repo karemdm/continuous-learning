@@ -72,7 +72,10 @@ def test_outlines_of_add_the_pending_suggestions_after_the_objects_up_to_the_lim
     box = {"kind": "box", "class": "c1", "bbox": [0.1, 0.1, 0.2, 0.2]}
     guess = {"kind": "box", "class": "c2", "bbox": [0.5, 0.5, 0.2, 0.2], "level": "uncertain"}
     drawn = outlines_of([box], [guess])
-    assert [(item.class_id, item.suggested) for item in drawn] == [("c1", False), ("c2", True)]
+    assert [(item.class_id, item.suggested, item.level) for item in drawn] == [
+        ("c1", False, None),
+        ("c2", True, "uncertain"),
+    ]
     assert len(outlines_of([box] * OBJECTS_MAX, [guess])) == OBJECTS_MAX
 
 

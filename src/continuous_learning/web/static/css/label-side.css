@@ -20,6 +20,8 @@
 .grid.is-small .thumb-marks:not(.is-suggested) { display: none; }  /* a suggestion to answer stays in sight */
 /* a suggestion that waits for an answer: dashed, as its boxes on the picture; the icon says its level */
 .thumb-marks.is-suggested { border: var(--suggest-dash-w) dashed var(--suggest-line); }
+.thumb-marks.is-dont_know { border-style: dotted; }
+.thumb-marks-guesses:empty { display: none; }  /* as the suggestion chip of a type of classes */
 .thumb-marks.is-likely .suggest-icon { color: var(--conf-likely); }
 .thumb-marks.is-uncertain .suggest-icon { color: var(--conf-uncertain); }
 .thumb-marks.is-dont_know .suggest-icon { color: var(--conf-unknown); }
@@ -249,6 +251,8 @@
 .thumb-outlines .outline { fill-opacity: 0.18; stroke-width: 2; vector-effect: non-scaling-stroke; }
 .thumb-outlines .outline.is-frame { fill-opacity: 0; }  /* a suggested box, or the box that frames the pixels of a suggested mask */
 .thumb-outlines .outline.is-fill { stroke: none; }  /* the pixels of a suggested mask: its dashed frame is the line */
-.thumb-outlines .outline.is-suggested { stroke-dasharray: 5 3; }
-.hide-outlines .thumb-outlines, .hide-outlines .thumb-marks-boxes { display: none; }
+.thumb-outlines .outline.is-suggested { stroke-dasharray: 7 3; }  /* the dashes of the Label screen: long for Likely */
+.thumb-outlines .outline.is-uncertain { stroke-dasharray: 3 3; }
+.thumb-outlines .outline.is-dont_know { stroke-dasharray: 0.1 4; stroke-linecap: round; }
+.hide-outlines .thumb-outlines, .hide-outlines .thumb-marks-boxes, .hide-outlines .thumb-marks-guesses { display: none; }
 .outlines-toggle[aria-pressed="false"] { color: var(--muted); }

@@ -52,13 +52,14 @@ export function heldBack(image) {
  * the top of the image), because colour alone is not a code for a class.
  * @param {{bbox: number[]}} box - the box, relative to the image.
  * @param {{name: string, color: string}} item - its class.
- * @param {boolean} [suggested] - true for a box a model suggested (the plate has a dashed border).
+ * @param {string|boolean} [suggested] - the level of a box a model suggested, or true (the plate has a dashed
+ *   border, dotted for Don't know); false for a label.
  * @returns {HTMLElement} the plate.
  */
 export function boxPlate(box, item, suggested = false) {
   const [x, y] = box.bbox;
   const inside = y < 0.05 ? " is-inside" : "";
-  const guess = suggested ? " is-suggested" : "";
+  const guess = suggested ? ` is-suggested${typeof suggested === "string" ? ` is-${suggested}` : ""}` : "";
   const at = `inset-inline-start: ${x * 100}%; inset-block-start: ${y * 100}%`;
   return el("span", { class: `lightbox-plate${inside}${guess}`, style: at }, classSwatch(item), el("span", { class: "lightbox-plate-name", text: item.name }));
 }
@@ -67,11 +68,12 @@ export function boxPlate(box, item, suggested = false) {
  * Give what the viewer draws of a label, in paint order: its objects, then the suggestions nobody answered yet that
  * have a place on the picture (a box, a polygon, or the pixels of a mask), as the thumbnails of the grid do.
  * @param {{objects?: Array<Object>, suggestions?: Array<Object>}} label - the label of the image.
- * @returns {Array<{shape: Object, suggested: boolean}>} the shapes, a suggestion marked `suggested`.
+ * @returns {Array<{shape: Object, suggested: string|boolean}>} the shapes, a suggestion marked `suggested` by its
+ *   level (true when it has none), which sets its dashes.
  */
 export function drawnShapes(label) {
   const objects = (label.objects ?? []).map((shape) => ({ shape, suggested: false }));
-  const guesses = (label.suggestions ?? []).filter((shape) => shape.points || shape.bbox).map((shape) => ({ shape, suggested: true }));
+  const guesses = (label.suggestions ?? []).filter((shape) => shape.points || shape.bbox).map((shape) => ({ shape, suggested: shape.level ?? true }));
   return [...objects, ...guesses];
 }
 

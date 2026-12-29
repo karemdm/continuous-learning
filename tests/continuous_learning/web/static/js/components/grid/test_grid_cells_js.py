@@ -100,12 +100,18 @@ def test_a_box_suggestion_joins_the_marks_chip_and_a_class_suggestion_keeps_its_
         const boxes = mod.buildCell({ ...image, suggestion: guess }, 0, classes, false);
         const plain = mod.buildCell({ id: "i3", name: "c.jpg", suggestion: guess }, 1, classes, false);
         const chip = boxes.querySelector(".thumb-marks");
+        const before = chip.querySelector(".thumb-marks-guesses").textContent;
+        boxes.dataset.guesses = "3";  // as the outlines leave it
+        mod.paintClass(boxes, { ...image, suggestion: guess }, classes, false);
         return {
           boxes: [chip.className, Boolean(chip.querySelector(".suggest-icon")), chip.querySelector(".thumb-marks-boxes").textContent,
-                  Boolean(boxes.querySelector(".thumb-suggest"))],
+                  Boolean(boxes.querySelector(".thumb-suggest")), before],
+          again: boxes.querySelector(".thumb-marks-guesses").textContent,
           plain: [Boolean(plain.querySelector(".thumb-marks")), Boolean(plain.querySelector(".thumb-suggest"))],
         };
         """,
     )
-    assert shown["boxes"] == ["thumb-marks is-suggested is-likely", True, "2", False]
+    # the count of the suggestions is written by the outlines when they are read, and kept when the chip is redrawn
+    assert shown["boxes"] == ["thumb-marks is-suggested is-likely", True, "2", False, ""]
+    assert shown["again"] == "3"
     assert shown["plain"] == [False, True]
