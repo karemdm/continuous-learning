@@ -1,0 +1,1 @@
+- The YOLO import message names where to rename the numbered classes (project Settings, Classes, Rename several).
