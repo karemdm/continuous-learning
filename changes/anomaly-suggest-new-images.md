@@ -1,1 +1,0 @@
-- "Suggest again with this version" and `suggest` now work for an anomaly version: it scores the images added after it against its own bank, threshold and levels and writes their suggestions and score maps, with no new version.

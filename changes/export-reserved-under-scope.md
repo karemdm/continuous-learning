@@ -1,1 +1,0 @@
-- Export: the check box to also export the images kept to measure now sits right under the scope that leaves them out.

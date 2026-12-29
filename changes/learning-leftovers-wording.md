@@ -1,1 +1,0 @@
-- The images API names the import batch of an image (`group`) by its folder, never by its full path; the goal line says a class has fewer than N examples to learn from, so it no longer reads against the images kept to measure.

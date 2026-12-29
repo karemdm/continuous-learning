@@ -1,1 +1,0 @@
-- The Versions tab names a version once (the opened card no longer repeats its run) and explains the Likely level where it first appears.

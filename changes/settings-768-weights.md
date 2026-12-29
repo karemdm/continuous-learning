@@ -1,1 +1,0 @@
-- App settings: installed components use the whole row at tablet width, and downloaded weights are named like the Models page, with the versions that need them under the name and the revision in Details.

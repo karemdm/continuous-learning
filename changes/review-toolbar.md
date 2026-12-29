@@ -1,1 +1,0 @@
-- Data > Images "To review": the "Show everything" control is a real button in a fixed place, the kept-to-measure bar no longer repeats while reviewing, and the level chips share one border.

@@ -1,1 +1,0 @@
-- A picture larger than the screen gets its screen-sized view at import, so its first open in the lightbox no longer waits about a second, and the outlines of a grid page read their label files side by side.

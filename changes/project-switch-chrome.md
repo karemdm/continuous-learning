@@ -1,1 +1,0 @@
-- The sidebar, the breadcrumb and the title follow the address at once when another project opens: while it is read they no longer show the project before.

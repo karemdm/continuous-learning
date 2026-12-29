@@ -1,1 +1,0 @@
-- A fine-tuning that goes on from its last epoch after a restart or a resume says in Activity how much of its training was already done.

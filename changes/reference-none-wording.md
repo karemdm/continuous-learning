@@ -1,1 +1,0 @@
-- The note about no images kept to measure says that learning still works and the model is not measured.

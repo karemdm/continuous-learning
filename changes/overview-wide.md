@@ -1,1 +1,0 @@
-- Overview: on a wide screen the Progress bars grow with the card, the notes and the Labels counts reach the right edge, and the Labeled bar spans its card.

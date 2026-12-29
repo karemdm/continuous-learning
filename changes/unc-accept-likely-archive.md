@@ -1,3 +1,0 @@
-- A path on a network share that does not answer is refused within two seconds with its own message, instead of blocking the request.
-- Accepting the Likely suggestions where there are none answers at once instead of starting a process that accepts nothing.
-- An image damaged on the disk is left out of a project archive and reported as damaged, so the archive can still be imported.

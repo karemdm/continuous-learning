@@ -1,1 +1,0 @@
-- Settings: the disabled "Several classes per image" check box now says right under it that the choice is fixed once the project has labels or versions.

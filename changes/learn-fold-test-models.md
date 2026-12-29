@@ -1,1 +1,0 @@
-- Internal: the make-current flow test expects the request of the suggest toast.

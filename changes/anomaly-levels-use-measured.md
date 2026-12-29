@@ -1,1 +1,0 @@
-- Anomaly: the images kept to measure now help set the Likely levels, so a project imported from a folder with its classes gets Likely Normal and Likely abnormal answers instead of every suggestion Uncertain.

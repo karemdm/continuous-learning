@@ -1,1 +1,0 @@
-- Box import preview: when the number of examples per class leaves nothing to measure, only that sentence is shown, not the margin and short-class notes that contradicted the total.

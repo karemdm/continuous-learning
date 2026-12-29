@@ -1,1 +1,0 @@
-- A learning from examples, the embedding it waits for and the prediction of a version of examples now go on after a restart or a **Resume**, from the step where they stopped.

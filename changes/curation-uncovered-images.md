@@ -1,1 +1,0 @@
-- Curation: the map says how many images of the scope are on it and offers to embed the rest; a scope with no embedded image shows an empty state with that action and its checks read as not run instead of 0.

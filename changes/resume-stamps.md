@@ -1,1 +1,0 @@
-- The images a worker kept between attempts as one file each are kept only for the same inputs, under the stamp the kept lines and the training checkpoint now share; the embedding counts the images already embedded as done and kept, so its count is of the whole project.

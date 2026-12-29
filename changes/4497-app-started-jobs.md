@@ -1,1 +1,0 @@
-- Activity names the versions a comparison weighs ("m2 compared with m1") and says when the app started a job by itself to show a page (the comparison of Versions, the first image check of Curation).

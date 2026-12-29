@@ -1,1 +1,0 @@
-- Curation checks that are running show their progress (done of total) on the card instead of a bare word; Data uses one wording for "Select all"; the four model sizes sit in a 2 x 2 or 4 x 1 grid and a number stays with its "M"; Evaluate points to the kept images, not an empty queue, when every image is labeled.

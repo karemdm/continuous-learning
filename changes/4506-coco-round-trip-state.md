@@ -1,1 +1,0 @@
-- A COCO export marks an image in progress with `"complete": false`, so importing it again keeps it in progress, and the export counts images in progress apart from the labeled ones.

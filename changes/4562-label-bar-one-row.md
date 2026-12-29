@@ -1,1 +1,0 @@
-- Label: from 1024 to 1440 px Mark complete keeps its word on the one row of the bottom bar (the fill shows its icon and value), and the polygon hint under a segmentation image keeps the room of two lines instead of three, so the picture is taller.

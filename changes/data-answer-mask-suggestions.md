@@ -1,1 +1,0 @@
-- Data answers the suggestions of selected images for polygons and masks too, and answers every suggestion of an image, however many it has.

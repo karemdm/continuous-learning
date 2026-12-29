@@ -1,1 +1,0 @@
-- The Data header counts the images kept to measure first and the labeling progress of the others, so the numbers add up; Evaluate "In short" says how many images kept to measure were left out as near-copies of examples, and its caution about a perfect result points to Curation, Leaks.

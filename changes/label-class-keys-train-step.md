@@ -1,1 +1,0 @@
-- The class list of Label says that the keys stop at the ninth class and the others are found by typing; the third step of a new version is called "Training options" so it no longer shares a word with the size.

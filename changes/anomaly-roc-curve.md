@@ -1,1 +1,0 @@
-- Evaluate of an anomaly version draws the ROC curve of the images kept to measure, with the current threshold and the one being tried marked on it.
