@@ -185,7 +185,9 @@ button.draw-class:hover { background: var(--surface-2); }
 
 /* the options of the tool in use (polygon modes, brush and eraser with the size, click-to-segment) sit in a row over the bottom
    bar, so the size of the brush is one slider away from the finger; every control is 44 px */
-.label-stage.is-draw > .poly-options {
+.label-stage.is-draw > .label-stage-top { display: contents; }  /* its tool options are a row of the grid */
+.label-stage.is-draw > .label-stage-top > :not(.poly-options) { display: none; }
+.label-stage.is-draw .poly-options {
   display: flex;
   grid-row: 3;
   gap: var(--space-2);
@@ -196,7 +198,7 @@ button.draw-class:hover { background: var(--surface-2); }
   background: var(--surface);
   min-block-size: 0;
 }
-.label-stage.is-draw > .poly-options:not(:has(:is(button, input, label):not([hidden]):not([hidden] *))) { display: none; }
+.label-stage.is-draw .poly-options:not(:has(:is(button, input, label):not([hidden]):not([hidden] *))) { display: none; }
 .label-stage.is-draw .poly-options :is(.segmented-btn, .btn, .poly-option, .poly-field, .brush-field) {
   min-block-size: 44px;
 }

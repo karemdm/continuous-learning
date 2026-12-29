@@ -274,9 +274,15 @@ def test_label_fits_a_1440_by_900_window_with_its_rows_compacted():
     # the name line and the state strip share one row on a wide stage; a phone keeps its grid
     page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
     assert '<div class="label-stage-top">' in page
-    assert "@container stage-top (min-width: 1000px)" in css
+    assert "@container stage-top (min-width: 560px) {" in css
     assert ".label-stage-top { display: contents; }" in css
     assert ".label-stage > *, .label-stage-top > * { grid-column: 1; }" in css
+    # a shape screen with a geometry warning: the tool options join the name line, the warning takes the next
+    build = read_static("js", "components", "boxes", "box-build.js")
+    assert 's.q("#label-current").after(s.editor.options);' in build
+    warned = ".label-stage-top:has(> .geo-strip:not([hidden]))"
+    assert f"{warned} > .poly-options {{ flex: 0 1 auto; order: 0;" in css
+    assert ".label-stage-top:has(> .poly-options) > .geo-strip { flex-basis: 100%; }" in css
 
 
 def test_the_review_bar_wraps_and_the_toast_stays_above_the_toolbar():

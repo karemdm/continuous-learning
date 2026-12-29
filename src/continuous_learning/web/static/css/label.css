@@ -204,6 +204,12 @@
   .label-stage-top > .label-stage-head { flex: 0 1 auto; max-inline-size: 40%; }
   .label-stage-top > .label-current { flex: 1 1 0; }
   .label-stage-top > :not(.label-stage-head):not(.label-current):not(.geo-strip) { order: 1; }  /* a strip of the held images goes under the row */
+  /* the options of the shape tools take their own line, but with a geometry warning they join the name and the
+     state strip and the warning takes the line of its own: two lines with or without it, so the image keeps its
+     height from one image to the next */
+  .label-stage-top:has(> .geo-strip:not([hidden])) > .poly-options { flex: 0 1 auto; order: 0; min-block-size: 0; }
+  .label-stage-top:has(> .geo-strip:not([hidden])):has(> .poly-options) > .label-current { flex: 1 1 8rem; }
+  .label-stage-top:has(> .poly-options) > .geo-strip { flex-basis: 100%; }
 }
 /* below 1000 px the row has no room for the position and the size: the bar under the image and Info say them */
 @container stage-top (min-width: 560px) and (max-width: 999px) {
