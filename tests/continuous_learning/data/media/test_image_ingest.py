@@ -121,7 +121,7 @@ def test_finished_hook_is_not_called_when_the_import_fails(
     make_image(src / "a.png", seed=1)
     calls = []
 
-    def broken(path, thumb=None):
+    def broken(path, thumb=None, screen=None):
         raise DiskFull(path)
 
     monkeypatch.setattr(image_ingest, "read_image", broken)
@@ -145,7 +145,7 @@ def test_a_failure_in_the_middle_keeps_what_was_done_and_clears_busy(
     real = image_ingest.read_image
     calls = []
 
-    def read(path, thumb=None):
+    def read(path, thumb=None, screen=None):
         calls.append(path)
         if len(calls) == 3:
             raise DiskFull(path)

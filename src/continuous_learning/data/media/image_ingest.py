@@ -480,6 +480,9 @@ class ImageIngest(ImageStore):
     def _store(self, path: Path, image_id: str) -> ImageInfo:
         """Put the original in the store (when it is not there yet) and make its thumbnail.
 
+        A picture bigger than the screen-sized view gets that view from the same decoding, so the first open
+        in the lightbox does not wait for it.
+
         A new original is copied to a temporary file next to its place (checking that the copy has the hash
         of the id), decoded to make the thumbnail (which refuses a truncated or corrupted file) and only then
         moved into place, so the store never holds a file that was not validated.
@@ -498,12 +501,14 @@ class ImageIngest(ImageStore):
         thumb = self.thumb_path(image_id)
         stored = self._stored_original(image_id)
         if stored is not None:  # another project already imported these bytes
-            return read_image(stored, None if thumb.is_file() else thumb)
+            return read_image(stored, None if thumb.is_file() else thumb, screen=self.screen_path(image_id))
         temp, data = self._copy(path, image_id)
         try:
             # decode the bytes just copied (same bytes as the file, checked by hash): opening a file that was
             # written a moment ago is slow where an antivirus scans new files (about 25 ms against under 1 ms)
-            info = read_image(io.BytesIO(data) if data is not None else temp, thumb)
+            info = read_image(
+                io.BytesIO(data) if data is not None else temp, thumb, screen=self.screen_path(image_id)
+            )
             final = self.original_path(image_id, info.extension)
             replace_file(temp, final)
         except BaseException:

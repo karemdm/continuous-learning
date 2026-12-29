@@ -301,17 +301,23 @@ def test_thumbnail_of_regenerates_a_lost_thumbnail(store, pid, src, make_image):
     assert store.thumbnail_of(image_id) == thumb
 
 
-def test_screen_of_makes_the_view_once_and_removing_the_image_deletes_it(store, pid, src, make_image):
+def test_the_import_makes_the_view_of_a_large_picture_and_screen_of_makes_it_again_once_lost(
+    store, pid, src, make_image
+):
     make_image(src / "a.png", seed=1, size=(3000, 1500))
+    make_image(src / "b.png", seed=2, size=(2560, 1000))
     import_files(store, pid, src)
-    image_id = next(iter(store.load(pid)))
-    assert not store.screen_path(image_id).exists()
-    screen = store.screen_of(image_id)
+    large, small = (image.id for image in sorted(store.load(pid).values(), key=lambda image: image.name))
+    assert not store.screen_path(small).exists()  # shown whole: no view is needed
+    screen = store.screen_path(large)
     with Image.open(screen) as picture:
         assert picture.size == (2560, 1280)
-    assert screen == store.screen_path(image_id) and screen.parent == store.thumb_path(image_id).parent
+    assert screen.parent == store.thumb_path(large).parent
     modified = screen.stat().st_mtime_ns
-    assert store.screen_of(image_id) == screen and screen.stat().st_mtime_ns == modified
+    assert store.screen_of(large) == screen and screen.stat().st_mtime_ns == modified
+    screen.unlink()
+    assert store.screen_of(large) == screen and screen.is_file()
+    image_id = large
     store.remove(pid, [image_id], free=True)
     assert not screen.exists() and not store.thumb_path(image_id).exists()
 
@@ -405,9 +411,9 @@ def test_the_copy_is_decoded_from_memory_when_small_and_from_disk_when_big(
     real = image_ingest.read_image
     seen = []
 
-    def read(source, thumb=None):
+    def read(source, thumb=None, screen=None):
         seen.append(isinstance(source, io.BytesIO))
-        return real(source, thumb)
+        return real(source, thumb, screen=screen)
 
     monkeypatch.setattr(image_ingest, "read_image", read)
     report = import_files(store, pid, src)

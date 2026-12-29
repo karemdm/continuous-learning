@@ -242,7 +242,7 @@ def test_other_write_failure_is_not_taken_for_a_bad_image(tmp_path, make_image, 
 def test_decoder_value_error_is_corrupted(tmp_path, make_image, monkeypatch):
     path = make_image(tmp_path / "a.png")
 
-    def broken(image, target, size, quality):
+    def broken(image, target, size, quality, screen=None):
         raise ValueError("bad")
 
     monkeypatch.setattr(thumbnails, "_write_thumbnail", broken)
@@ -264,3 +264,13 @@ def test_a_screen_sized_view_is_upright_and_bounded_by_the_size_asked(tmp_path, 
     with Image.open(target) as view:
         assert view.size == (600, 200)
     assert thumbnails.screen_name("abc") == "abc.screen.jpg"
+
+
+def test_the_screen_view_comes_from_the_same_decoding_only_for_a_picture_bigger_than_it(tmp_path, make_image):
+    large = make_image(tmp_path / "large.jpg", size=(5120, 2560))
+    small = make_image(tmp_path / "small.jpg", size=(2560, 1280))
+    thumbnails.read_image(large, tmp_path / "large.webp", screen=tmp_path / "large.screen.jpg")
+    thumbnails.read_image(small, tmp_path / "small.webp", screen=tmp_path / "small.screen.jpg")
+    with Image.open(tmp_path / "large.screen.jpg") as view, Image.open(tmp_path / "large.webp") as thumb:
+        assert (view.format, view.size, thumb.size) == ("JPEG", (2560, 1280), (THUMB_SIZE, THUMB_SIZE // 2))
+    assert (tmp_path / "small.webp").is_file() and not (tmp_path / "small.screen.jpg").exists()

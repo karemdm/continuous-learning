@@ -12,6 +12,7 @@ that has just lost an image still gets the others.
 """
 
 from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from itertools import chain, islice
 from pathlib import Path
@@ -24,6 +25,8 @@ from pydantic import BaseModel
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.labeling.classes.label_index import READ_THREADS
+from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.geometry import mask_to_polygons
 from continuous_learning.labeling.shapes.mask_files import resolve
 from continuous_learning.labeling.shapes.mask_review import KINDS
@@ -171,11 +174,38 @@ def outlines_of(
     return list(islice((outline for outline in drawn if outline is not None), OBJECTS_MAX))
 
 
+def image_outlines(
+    labels: Labels, project_id: str, annotation_type: str, folder: Path, image_id: str
+) -> tuple[str, list[OutlineOut], int] | None:
+    """Read the label of one image and give its outlines.
+
+    Args:
+        labels: the label store.
+        project_id: the project id.
+        annotation_type: the annotation type id.
+        folder: the folder of the project, to trace the masks.
+        image_id: the image.
+
+    Returns:
+        The image id, its outlines and the number of its pending suggestions; None for an image the project
+        does not list.
+    """
+    try:
+        record = labels.get(project_id, image_id, annotation_type=annotation_type)
+    except ImageNotFound:
+        return None
+    drawn = outlines_of(record.objects, record.suggestions, folder, image_id)
+    return image_id, drawn, len(record.suggestions)
+
+
 @router.get(TYPE_PATH + "/outlines")
 def get_outlines(
     project_id: str, annotation_type: str, labels: LabelsDep, ids: str | None = Query(default=None)
 ) -> OutlinesOut:
     """Read the outlines of the objects of the images asked for.
+
+    The label files are read on ``READ_THREADS`` threads: the time of a page not read for a while goes into
+    opening the files, one per image, not into the CPU.
 
     Args:
         project_id: the project id.
@@ -190,14 +220,13 @@ def get_outlines(
     wanted = parse_ids(ids)
     if not wanted:
         raise InvalidRequest("ids")
-    items: dict[str, list[OutlineOut]] = {}
-    guesses: dict[str, int] = {}
     folder = labels.projects.path_of(project_id)
-    for image_id in wanted:
-        try:
-            record = labels.get(project_id, image_id, annotation_type=annotation_type)
-        except ImageNotFound:
-            continue
-        items[image_id] = outlines_of(record.objects, record.suggestions, folder, image_id)
-        guesses[image_id] = len(record.suggestions)
-    return OutlinesOut(items=items, guesses=guesses)
+    with ThreadPoolExecutor(READ_THREADS, thread_name_prefix="outlines") as pool:
+        read = pool.map(
+            lambda image_id: image_outlines(labels, project_id, annotation_type, folder, image_id), wanted
+        )
+        found = [entry for entry in read if entry is not None]
+    return OutlinesOut(
+        items={image_id: drawn for image_id, drawn, _ in found},
+        guesses={image_id: count for image_id, _, count in found},
+    )
