@@ -9,10 +9,10 @@ const toasts = document.createElement("div");
 toasts.setAttribute("id", "toasts");
 document.body.append(toasts);
 const requests = [];
-let to_label = 5;
+let unseen = 5;  // the images to label without a rejected suggestion (to_label counts them too)
 globalThis.fetch = async (url, init = {}) => {
   requests.push([init.method ?? "GET", String(url)]);
-  const body = String(url).endsWith("/labels/summary") ? { suggestions: { to_label } } : String(url).endsWith("/models") ? { models: [card], current: 1 } : { id: "j1" };
+  const body = String(url).endsWith("/labels/summary") ? { suggestions: { to_label: 9, unseen } } : String(url).endsWith("/models") ? { models: [card], current: 1 } : { id: "j1" };
   return { ok: true, status: 200, headers: new Headers(), json: async () => body };
 };
 const card = { number: 1, type: "classification", artefact: { kind: "head" } };
@@ -29,7 +29,7 @@ def test_the_unseen_images_are_those_waiting_for_a_suggestion_of_a_current_versi
         const found = await mod.readUnseen(base, { models: [card], current: 1 });
         const none = await mod.readUnseen(base, { models: [card], current: null });
         const memory = await mod.readUnseen(base, { models: [{ ...card, artefact: { kind: "centroids" } }], current: 1 });
-        to_label = 0;
+        unseen = 0;
         const nothing = await mod.readUnseen(base, { models: [card], current: 1 });
         return { found, none, memory, nothing };
         """,

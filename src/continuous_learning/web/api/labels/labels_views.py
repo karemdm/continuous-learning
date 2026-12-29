@@ -140,6 +140,7 @@ def review_out(counts: ReviewCounts, model: int | None = None, orphaned: bool = 
         batch_accepted=counts.batch_accepted,
         kept=counts.kept,
         check=counts.check,
+        unseen=counts.unseen,
         model=model,
         orphaned=orphaned,
     )

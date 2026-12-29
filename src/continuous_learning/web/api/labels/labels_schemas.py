@@ -293,7 +293,9 @@ class ReviewOut(BaseModel):
     Counts are of images; a suggestion is never counted as a label. ``held_back`` is the number of images with
     a suggestion that the reference rule keeps out of the review (always counted, so the screen can offer to
     include them); ``batch_accepted`` the labelled images accepted in a batch (they do not teach); ``check``
-    the images to review that a person marked as having no object (a part of ``to_review``).
+    the images to review that a person marked as having no object (a part of ``to_review``); ``unseen`` the
+    images to label where a person rejected no suggestion (a part of ``to_label``): the ones a version can
+    still suggest for.
     ``model`` is the version the suggestions on the images come from (the current one, else the newest), or
     None before the first: a screen that sees it change offers to show the new suggestions. ``orphaned`` is
     True when images wait for review but that version no longer exists (or there is none): the Label screen
@@ -311,6 +313,7 @@ class ReviewOut(BaseModel):
     batch_accepted: int = 0
     kept: int = 0
     check: int = 0
+    unseen: int = 0
     model: int | None = None
     orphaned: bool = False
 

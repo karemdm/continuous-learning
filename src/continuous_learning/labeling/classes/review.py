@@ -105,6 +105,8 @@ class ReviewCounts:
         total: images in the scope.
         to_label: images without a label and without a suggestion to review, and not kept to measure (unless
             ``include_reference`` asks for those).
+        unseen: the images of ``to_label`` that no model answered yet: a person rejected no suggestion there
+            (an image whose suggestion was rejected was seen; suggesting again offers it nothing new).
         kept: images kept to measure that nobody has seen (the other buckets are the work a person can do);
             0 when ``include_reference`` brings them back.
         to_review: images without a label that have a suggestion to review.
@@ -122,6 +124,7 @@ class ReviewCounts:
 
     total: int = 0
     to_label: int = 0
+    unseen: int = 0
     to_review: int = 0
     labeled: int = 0
     likely: int = 0
@@ -419,7 +422,7 @@ def review_counts(entries: Iterable[LabelEntry | None], include_reference: bool 
     Returns:
         The counts; ``to_label + to_review + labeled + kept == total``.
     """
-    total = labeled = held = pending = batch = kept = check = 0
+    total = labeled = held = pending = batch = kept = check = rejected = 0
     per_level = dict.fromkeys(LEVELS, 0)
     for entry in entries:
         total += 1
@@ -437,9 +440,13 @@ def review_counts(entries: Iterable[LabelEntry | None], include_reference: bool 
             check += int(is_check(entry))
             if entry.level in per_level and not is_held_back(entry):
                 per_level[entry.level] += 1
+        elif entry is not None and entry.rejected:
+            rejected += 1
+    to_label = total - labeled - pending - kept
     return ReviewCounts(
         total=total,
-        to_label=total - labeled - pending - kept,
+        to_label=to_label,
+        unseen=to_label - rejected,
         to_review=pending,
         labeled=labeled,
         likely=per_level[LIKELY],

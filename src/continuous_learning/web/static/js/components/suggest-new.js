@@ -17,7 +17,7 @@ import { answersImages } from "./version-card.js";
  * @param {string} base - the route of the type, `/api/projects/{id}/types/{type}`.
  * @param {{models: Object[], current: number|null}} info - the version cards and the current number.
  * @returns {Promise<{model: number, count: number}|null>} null when no version is current, it cannot answer images or
- *   no image waits.
+ *   no image waits (an image whose suggestion a person rejected does not: the version already answered it).
  */
 export async function readUnseen(base, info) {
   const answering = (info?.models ?? []).find((card) => card.number === info.current);
@@ -25,7 +25,7 @@ export async function readUnseen(base, info) {
     return null;
   }
   try {
-    const count = (await api(`${base}/labels/summary`, { quiet: true })).suggestions?.to_label ?? 0;
+    const count = (await api(`${base}/labels/summary`, { quiet: true })).suggestions?.unseen ?? 0;
     return count > 0 ? { model: answering.number, count } : null;
   } catch {
     return null;

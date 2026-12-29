@@ -82,6 +82,7 @@ def test_the_buckets_add_up_and_a_suggestion_is_never_a_label():
     assert counts == ReviewCounts(
         total=10,
         to_label=2,
+        unseen=2,
         to_review=5,
         labeled=2,
         likely=1,
@@ -95,6 +96,12 @@ def test_the_buckets_add_up_and_a_suggestion_is_never_a_label():
     included = review_counts(entries, include_reference=True)
     assert (included.to_label, included.to_review, included.likely, included.held_back) == (2, 6, 1, 1)
     assert included.kept == 0
+
+
+def test_an_image_whose_suggestion_was_rejected_is_to_label_but_not_unseen():
+    rejected = LabelEntry("r", 1, None, None, rejected=("c001",))
+    counts = review_counts([rejected, None, LIKELY])
+    assert (counts.to_label, counts.unseen, counts.to_review) == (2, 1, 1)
 
 
 def test_ten_thousand_images_are_counted_and_filtered_in_a_blink():
