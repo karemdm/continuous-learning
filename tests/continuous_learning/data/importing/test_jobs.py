@@ -45,12 +45,12 @@ class StopAt:
         self.reached = threading.Event()
         self.gate = threading.Event()
 
-    def __call__(self, path, thumb=None):
+    def __call__(self, path, thumb=None, screen=None):
         self.calls += 1
         if self.calls == self.count:
             self.reached.set()
             assert self.gate.wait(WAIT)
-        return self.real(path, thumb)
+        return self.real(path, thumb, screen=screen)
 
 
 def wait_until_done(queue, job_id, done):

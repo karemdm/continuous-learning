@@ -117,7 +117,11 @@ def content_type_of(extension: str) -> str:
 
 
 def read_image(
-    path: Path | BinaryIO, thumb: Path | None = None, size: int = THUMB_SIZE, quality: int = THUMB_QUALITY
+    path: Path | BinaryIO,
+    thumb: Path | None = None,
+    size: int = THUMB_SIZE,
+    quality: int = THUMB_QUALITY,
+    screen: Path | None = None,
 ) -> ImageInfo:
     """Check that a file is an image the program supports, measure it and optionally make its thumbnail.
 
@@ -130,6 +134,8 @@ def read_image(
             atomically, the folder is created, no fsync because the cache is disposable; None to skip it.
         size: the long side of that file in pixels (the thumbnail by default; ``SCREEN_SIZE`` for a view).
         quality: its quality.
+        screen: where to write the screen-sized view too, from the same decoding, when the picture is bigger
+            than ``SCREEN_SIZE`` (a smaller one is shown whole); only with ``thumb``.
 
     Returns:
         The size as displayed and the real format.
@@ -146,7 +152,8 @@ def read_image(
             with Image.open(path) as image:
                 info = _inspect(image)
                 if thumb is not None:
-                    _write_thumbnail(image, thumb, size, quality)
+                    larger = screen is not None and max(info.width, info.height) > SCREEN_SIZE
+                    _write_thumbnail(image, thumb, size, quality, screen if larger else None)
                 return info
     except ImageRefused:
         raise
@@ -251,7 +258,9 @@ def _displayable(image: Image.Image) -> Image.Image:
     return flatten(to_eight_bits(image)).convert("RGB")
 
 
-def _write_thumbnail(image: Image.Image, target: Path, size: int, quality: int) -> None:
+def _write_thumbnail(
+    image: Image.Image, target: Path, size: int, quality: int, screen: Path | None = None
+) -> None:
     """Decode an opened image and write its thumbnail (or screen-sized view) atomically.
 
     Args:
@@ -259,27 +268,63 @@ def _write_thumbnail(image: Image.Image, target: Path, size: int, quality: int) 
         target: the file to write: a JPEG for a ``.jpg`` name, else a WebP.
         size: the long side in pixels.
         quality: the quality of the file.
+        screen: where to write the screen-sized view first (``SCREEN_SIZE``, ``SCREEN_QUALITY``), the file
+            then made from it; None for the file alone.
 
     Raises:
         DiskFull: if the disk has no space left.
         WriteFailed: if the thumbnail cannot be written for another reason.
     """
     orientation = _orientation(image)
+    largest = size if screen is None else SCREEN_SIZE
     if image.format == "JPEG":
-        image.draft(None, (size, size))  # the decoder skips pixels it would throw away
+        image.draft(None, (largest, largest))  # the decoder skips pixels it would throw away
     image.load()
     small = _displayable(image)
-    factor = max(1, max(small.size) // (size * 2))
+    factor = max(1, max(small.size) // (largest * 2))
     if factor > 1:
-        small = small.reduce(factor)
+        small = small.reduce(factor)  # before the turn, which then has fewer pixels to move
     if orientation in UPRIGHT:
         small = small.transpose(UPRIGHT[orientation])
+    if screen is not None:
+        small = _shrink(small, SCREEN_SIZE)
+        _save(small, screen, SCREEN_QUALITY)
+    _save(_shrink(small, size), target, quality)
+
+
+def _shrink(image: Image.Image, size: int) -> Image.Image:
+    """Make an image fit a square, by a quick reduction to about twice the size and then a sharp resize.
+
+    Args:
+        image: the upright 8-bit picture.
+        size: the long side in pixels.
+
+    Returns:
+        A new picture (or the same one when it already fits).
+    """
+    factor = max(1, max(image.size) // (size * 2))
+    small = image.reduce(factor) if factor > 1 else image.copy()
     small.thumbnail((size, size), Image.Resampling.LANCZOS)
+    return small
+
+
+def _save(image: Image.Image, target: Path, quality: int) -> None:
+    """Write a picture atomically: a JPEG for a ``.jpg`` name, else a WebP.
+
+    Args:
+        image: the picture.
+        target: the file.
+        quality: the quality of the file.
+
+    Raises:
+        DiskFull: if the disk has no space left.
+        WriteFailed: if the file cannot be written for another reason.
+    """
     try:
         if target.suffix == ".jpg":
-            save = partial(small.save, format="JPEG", quality=quality)
+            save = partial(image.save, format="JPEG", quality=quality)
         else:
-            save = partial(small.save, format="WEBP", quality=quality, method=THUMB_METHOD)
+            save = partial(image.save, format="WEBP", quality=quality, method=THUMB_METHOD)
         write_bytes(target, save)
     except OSError as error:
         raise WriteFailed(target) from error

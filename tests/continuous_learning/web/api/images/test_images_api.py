@@ -257,12 +257,12 @@ def test_project_is_busy_while_the_import_runs(client, pid, folder, monkeypatch)
     seen = {}
     real = images_module.read_image
 
-    def spy(path, thumb=None):
+    def spy(path, thumb=None, screen=None):
         if "delete" not in seen:  # the job runs in a worker thread; the server answers meanwhile
             seen["delete"] = client.delete(f"/api/projects/{pid}")
             seen["second"] = import_folder(client, pid, folder)  # one import at a time: refused
             seen["remove"] = client.request("DELETE", f"/api/projects/{pid}/images", json={"ids": []})
-        return real(path, thumb)
+        return real(path, thumb, screen=screen)
 
     monkeypatch.setattr(images_module, "read_image", spy)
     first = import_folder(client, pid, folder)
