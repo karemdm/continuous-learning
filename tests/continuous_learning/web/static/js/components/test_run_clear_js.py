@@ -36,3 +36,42 @@ def test_the_runs_of_deleted_versions_are_removed_only_after_the_confirmation():
     assert shown["done"] == 1
     for language in ("en", "pt"):
         assert "{count}" in texts(language)["ui.models.runs.clear_deleted_what.one"]
+
+
+@needs_node
+def test_a_stopped_run_is_deleted_from_its_card_or_with_all_the_others_after_saying_what_goes():
+    shown = dom_run(
+        MODULE,
+        """
+        const requests = [];
+        globalThis.fetch = async (url, init = {}) => {
+          requests.push([init.method ?? "GET", String(url)]);
+          return { ok: true, status: 200, headers: new Headers(), json: async () => ({ removed: 1, freed: 0 }) };
+        };
+        const base = "/api/projects/p1/types/classification";
+        const runs = [{ job: "j0003", state: "cancelled" }, { job: "j0002", state: "failed" }, { job: "j0001", state: "done", model: 1 }];
+        let done = 0;
+        const none = [mod.deleteRunButton(base, runs[2], "#1", () => {}), mod.deleteStoppedButton(base, runs.slice(2), () => {})];
+        const one = mod.deleteRunButton(base, runs[0], "#3", () => { done += 1; });
+        one.click();
+        const dialog = document.querySelector("dialog");
+        const said = [...dialog.querySelectorAll(".dialog-body p, p")].map((p) => p.textContent).filter(Boolean);
+        const asked = requests.length;
+        dialog.querySelector(".dialog-foot .btn-danger").click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const all = mod.deleteStoppedButton(base, runs, () => { done += 1; });
+        all.click();
+        document.querySelector("dialog .dialog-foot .btn-danger").click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        return { none, said, asked, requests, done, all: all.textContent, stopped: runs.map(mod.isStopped) };
+        """,
+    )
+    assert shown["none"] == [None, None] and shown["stopped"] == [True, True, False]
+    assert shown["asked"] == 0 and "ui.models.runs.delete_goes" in shown["said"]
+    assert "ui.models.runs.delete_stays" in shown["said"]
+    assert shown["all"] == "ui.models.runs.delete_stopped"
+    base = "/api/projects/p1/types/classification/runs"
+    assert shown["requests"] == [["DELETE", f"{base}/j0003"], ["DELETE", f"{base}/stopped"]]
+    assert shown["done"] == 2
+    for language in ("en", "pt"):
+        assert "{count}" in texts(language)["ui.models.runs.delete_stopped_goes.other"]

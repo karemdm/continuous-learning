@@ -24,7 +24,7 @@ import { examplesCell, isMeasured, measureCell, measureNote, measureNoteKey, mea
 import { drawCurves, metricOf } from "./run-chart.js";
 import { boxProgress, boxSteps, isBoxRun, paramRows, ranFor, restartedNote, splitNote, tile, warningNotes } from "./run-detail.js";
 import { examplesList } from "./example-chips.js";
-import { clearDeletedButton, versionGone } from "./run-clear.js";
+import { clearDeletedButton, deleteRunButton, deleteStoppedButton, isStopped, versionGone } from "./run-clear.js";
 
 /** How many runs a page reads. */
 const PAGE = 50;
@@ -242,8 +242,8 @@ function factRows(run, card, family) {
 }
 
 /**
- * Draw the head of the card of a run: its name, state and chip, Open version, and Cancel (Remove from queue for a
- * learning that has not started).
+ * Draw the head of the card of a run: its name, state and chip, Open version, Cancel (Remove from queue for a
+ * learning that has not started), and Delete for a cancelled or failed run.
  * @param {Object} s - the state of the tab.
  * @param {Object} run - the run.
  * @returns {HTMLElement} the head.
@@ -255,7 +255,8 @@ function cardHead(s, run) {
   const stopping = run.cancel_requested === true;
   const words = run.state === "queued" ? "ui.models.run.remove_queue" : stopping ? "ui.models.run.stopping" : "ui.models.run.cancel";
   const cancelButton = ["running", "queued"].includes(run.state) ? el("button", { type: "button", class: "btn btn-secondary btn-sm", disabled: stopping, onclick: () => cancel(s, run.job) }, icon("stop"), el("span", { text: t(words) })) : null;
-  return el("div", { class: "run-head" }, el("div", { class: "run-title" }, heading, stateBadge(run.state), run.origin === "rebuilt" ? el("span", { class: "badge", text: t("ui.models.runs.rebuilt_chip") }) : null), el("div", { class: "card-actions" }, open, cancelButton));
+  const remove = deleteRunButton(ctx.base, run, runName(run), () => removed(s, (item) => item.job === run.job));
+  return el("div", { class: "run-head" }, el("div", { class: "run-title" }, heading, stateBadge(run.state), run.origin === "rebuilt" ? el("span", { class: "badge", text: t("ui.models.runs.rebuilt_chip") }) : null), el("div", { class: "card-actions" }, open, cancelButton, remove));
 }
 
 /**
@@ -412,17 +413,18 @@ function paint(s) {
   s.cards.replaceChildren(...runs.map((run) => phoneCard(s, run)));
   const total = feed.total?.() ?? runs.length;
   const showing = el("p", { class: "muted", text: t("ui.models.runs.showing", { shown: formatNumber(runs.length), total: formatNumber(total) }) });
-  s.paging.replaceChildren(...[showing, showMeasure ? el("p", { class: "muted", text: t(measureNoteKey(runs)) }) : null, runs.length < total ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.models.runs.more", { n: PAGE }), onclick: () => more(s) }) : null, clearDeletedButton(s.ctx.base, runs, () => cleared(s))].filter(Boolean));
+  s.paging.replaceChildren(...[showing, showMeasure ? el("p", { class: "muted", text: t(measureNoteKey(runs)) }) : null, runs.length < total ? el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.models.runs.more", { n: PAGE }), onclick: () => more(s) }) : null, clearDeletedButton(s.ctx.base, runs, () => removed(s, versionGone)), deleteStoppedButton(s.ctx.base, runs, () => removed(s, isStopped))].filter(Boolean));
   s.detail.replaceChildren(drawCard(s, current));
 }
 
 /**
- * Read the runs again after the runs of deleted versions were removed.
+ * Read the runs again after some were removed (those of deleted versions, or cancelled and failed ones).
  * @param {Object} s - the state of the tab.
+ * @param {Function} gone - tells whether a run read with "Show more" was removed.
  * @returns {Promise<void>} resolves when the list was read again.
  */
-async function cleared(s) {
-  s.older = s.older.filter((run) => !versionGone(run));
+async function removed(s, gone) {
+  s.older = s.older.filter((run) => !gone(run));
   await s.feed.refresh();
 }
 
