@@ -47,7 +47,9 @@ for it; it then goes to ``reference/<class name>/`` in class folders (``held_bac
 Only the boxes of the label are exported, never the reference boxes kept to measure, unless
 ``ExportOptions.include_reference`` asks for them: the images kept to measure then leave with the boxes the
 import gave them, so a dataset can leave the app whole. The formats read back by the import give the
-same boxes (tested for the four).
+same boxes (tested for the four). No format tells an image with no label from one with no object, so the
+manifest of an export of objects lists the images with no label and those in progress, and an import of the
+export folder leaves them so (``export_marks.py``); another tool reads them as the format says.
 
 **Polygons and masks** (``segmentation``) go the same way with the formats of ``shape_formats.py``, for the
 output chosen: ``instance`` (each object) writes COCO, YOLO-seg, CVAT XML or mask PNG (``masks``:

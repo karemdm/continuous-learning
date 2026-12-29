@@ -537,6 +537,24 @@ def test_exporting_boxes_and_importing_them_again_gives_the_same_boxes(
     assert sum(item["boxes"] for item in stored["classes"]) == stored["counts"]["boxes"]
 
 
+@pytest.mark.parametrize("annotation_format", ["coco", "yolo", "cvat", "voc", "labelme"])
+def test_an_unlabeled_image_stays_unlabeled_after_an_export_and_an_import(
+    stack, tmp_path, boxes_source, make_image, annotation_format
+):
+    pid, _ = boxes_source
+    extra = make_image(tmp_path / "extra" / "extra.jpg", seed=500, size=BOX_SIZE)
+    stack[1].ingest(pid, [Candidate(extra, "extra.jpg", str(extra.parent))])
+    export(stack, pid, tmp_path / "out", annotation_type="detection", format=annotation_format)
+    stored = json.loads((tmp_path / "out" / "manifest.json").read_text(encoding="utf-8"))
+    assert stored["unlabeled_images"] == ["images/extra.jpg"] and stored["in_progress_images"] == []
+    again = new_project(stack, "Again")
+    import_boxes(stack, again, tmp_path / "out", annotation_format)
+    assert sorted(item.name for item in stack[1].load(again).values()) == sorted(
+        item.name for item in stack[1].load(pid).values()
+    )
+    assert boxes_of(stack, again) == boxes_of(stack, pid)  # extra.jpg has no label, img1.jpg No object
+
+
 class ReadsByThread:
     """Wrap ``Labels.get``: count the reads of the main thread (a request) and of the others (a job)."""
 

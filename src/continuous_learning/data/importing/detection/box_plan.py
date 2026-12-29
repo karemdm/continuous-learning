@@ -23,6 +23,7 @@ from continuous_learning.data.formats.boxes import (
 )
 from continuous_learning.data.formats.coco import scan_coco
 from continuous_learning.data.formats.cvat import scan_cvat
+from continuous_learning.data.formats.export_marks import mark_boxes
 from continuous_learning.data.formats.labelme import scan_labelme
 from continuous_learning.data.formats.voc import scan_voc
 from continuous_learning.data.formats.yolo import is_label_name, scan_yolo
@@ -118,6 +119,7 @@ class BoxPreview:
             of what teaches (``reference_split.plan_sets``, which the apply uses).
         flags: the boxes the source marks with each flag (``occluded``, ``truncated``, ``difficult``).
         background: images of a YOLO folder with no label file, imported with no box (counted in ``images``).
+        unlabeled: images an export of this app lists with no label, imported with none (in ``images``).
     """
 
     format: str
@@ -146,6 +148,7 @@ class BoxPreview:
     sets: list[NameSet] = field(default_factory=list)
     flags: dict[str, int] = field(default_factory=dict)
     background: int = 0
+    unlabeled: int = 0
 
 
 @dataclass(frozen=True)
@@ -339,7 +342,8 @@ def scan_boxes(
         polygons_as_boxes: read a YOLO-seg polygon as the box around it; COCO and CVAT ignore it.
 
     Returns:
-        The scan.
+        The scan, with the images the ``manifest.json`` of an export of this app lists as unlabeled or in
+        progress left so (``export_marks.py``).
 
     Raises:
         BoxFormatUnknown: if the format is not one of ``FORMATS`` or does not fit the path (a file for YOLO, a
@@ -354,14 +358,16 @@ def scan_boxes(
     ):
         raise BoxFormatUnknown(str(path))
     if annotation_format == YOLO:
-        return scan_yolo(path, polygons_as_boxes, images_folder)
-    if annotation_format == VOC:
-        return scan_voc(path, images_folder)
-    if annotation_format == LABELME:
-        return scan_labelme(path, images_folder)
-    if annotation_format == COCO:
-        return scan_coco(path, images_folder)
-    return scan_cvat(path, images_folder)
+        scan = scan_yolo(path, polygons_as_boxes, images_folder)
+    elif annotation_format == VOC:
+        scan = scan_voc(path, images_folder)
+    elif annotation_format == LABELME:
+        scan = scan_labelme(path, images_folder)
+    elif annotation_format == COCO:
+        scan = scan_coco(path, images_folder)
+    else:
+        scan = scan_cvat(path, images_folder)
+    return mark_boxes(scan, path)
 
 
 def is_clipped(bbox: Sequence[float]) -> bool:
@@ -515,6 +521,7 @@ def build_box_preview(
         sets=name_sets(keys_by_image, [str(item[0]) for item in names.values()], empty),
         flags=scan.flags,
         background=scan.background,
+        unlabeled=scan.unlabeled,
     )
 
 

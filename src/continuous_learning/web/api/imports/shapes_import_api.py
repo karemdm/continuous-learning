@@ -89,6 +89,7 @@ class ShapePreviewOut(BaseModel):
     clipped: int = 0
     specks: int = 0
     background: int = 0
+    unlabeled: int = 0
 
 
 class ShapeTarget(BoxTarget):

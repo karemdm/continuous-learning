@@ -17,8 +17,10 @@ The formats read back by the import (``importing/box_*.py``): exporting and impo
 boxes (the coordinates are written with enough digits to come back to the same ``1e-6`` of the image). What a
 format cannot say is lost: ``complete`` and ``absent`` exist only as an empty YOLO label file (an image with
 no box that is ``complete``), as an XML with no object in VOC, as a JSON with no shape in LabelMe and as an
-image with no annotation in COCO and CVAT. An image nobody labelled has no label file in YOLO, is not listed
-in COCO or CVAT (an import would read it as one without objects) and has no XML or JSON in VOC and LabelMe.
+image with no annotation in COCO and CVAT. An image nobody labelled has no label file in YOLO (another tool
+reads it as a background image), is not listed in COCO or CVAT and has no XML or JSON in VOC and LabelMe; the
+``manifest.json`` of the export lists it, with the images in progress, so an import of the export keeps it
+unlabeled (``export_marks.py``).
 Boxes kept as a reference to measure are never exported: they are not the labels of the project.
 """
 

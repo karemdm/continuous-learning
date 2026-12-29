@@ -47,6 +47,7 @@ from continuous_learning.data.formats.box_scan import (
     relative_box,
 )
 from continuous_learning.data.formats.boxes import LABELME, LABELME_FOLDER, PIXEL_DIGITS, BoxImage, pixels
+from continuous_learning.data.formats.export_marks import MANIFEST_FILE
 from continuous_learning.data.formats.shape_scan import (
     RINGS,
     SHAPE_INVALID,
@@ -169,7 +170,6 @@ def labelme_shapes_text(image: ShapeImage, classes: Sequence[ProjectClass]) -> s
 
 
 LABELME_FILE_MAX = 512 * 1024 * 1024  # a file larger than this is not read (it may hold the picture as text)
-APP_MANIFEST = "manifest.json"  # at the top of an export of this app (``export.plan.MANIFEST_FILE``)
 
 POLYGON = "polygon"
 
@@ -313,7 +313,7 @@ def read_labelme(path: Path, images_folder: Path | None = None) -> LabelmeSource
     """
     root, files = source_files(path, ".json")
     if path.is_dir():  # the manifest of an export of this app is not an annotation file
-        files = [file for file in files if not (file.parent == root and file.name == APP_MANIFEST)]
+        files = [file for file in files if not (file.parent == root and file.name == MANIFEST_FILE)]
     index: ImageIndex = image_index(root, images_folder)
     by_file: dict[Path, LabelmeImage] = {}
     missing: list[str] = []
