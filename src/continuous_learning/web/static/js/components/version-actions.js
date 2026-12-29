@@ -18,6 +18,7 @@ import { FINISHED_STATES, pollJob, reportOnce } from "../shell/poll.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { showToast } from "../shell/toast.js";
 import { busyText } from "./delete-impact.js";
+import { suggestAction } from "./suggest-new.js";
 import { createPathPicker, exportFolderExample } from "./path-picker.js";
 import { showPathToast } from "./path-line.js";
 
@@ -95,7 +96,7 @@ export async function makeCurrent(ctx, number, writes = true) {
   }
   await ctx.reload();
   if (answer.job === null) {
-    showToast(t("ui.models.current.done_none", { model: number }), { kind: "ok" });
+    showToast(t("ui.models.current.done_none", { model: number }), { kind: "ok", ...(await suggestAction(ctx.base)) });
     return;
   }
   const ended = await followJob(answer.job, ctx.signal);
@@ -104,7 +105,7 @@ export async function makeCurrent(ctx, number, writes = true) {
   }
   await ctx.reload();
   if (ended.state === "done") {
-    showToast(t(writes ? "ui.models.current.done" : "ui.models.current.done_none", { model: number }), { kind: "ok" });
+    showToast(t(writes ? "ui.models.current.done" : "ui.models.current.done_none", { model: number }), { kind: "ok", ...(await suggestAction(ctx.base)) });
   } else if (ended.state === "cancelled") {
     showToast(t("ui.models.current.cancelled", { model: number }), { kind: "info" });
   } else {

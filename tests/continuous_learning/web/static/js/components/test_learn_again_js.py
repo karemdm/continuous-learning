@@ -24,4 +24,22 @@ def test_a_learning_with_nothing_new_asks_before_learning_again_on_purpose():
         return { texts, yes, no: await closed.answer };
         """,
     )
-    assert shown == {"texts": [True, "ui.learn.same.confirm"], "yes": True, "no": False}
+    assert shown == {"texts": [True, "ui.learn.same.confirm"], "yes": "again", "no": False}
+
+
+@needs_node
+def test_the_dialog_offers_to_suggest_for_the_new_images_first():
+    shown = dom_run(
+        MODULE,
+        """
+        const answer = mod.askLearnAgain({ model: 2 }, { model: 2, count: 5 });
+        const buttons = [...document.querySelector("dialog .dialog-foot").querySelectorAll("button")];
+        const labels = buttons.map((button) => button.textContent);
+        buttons.at(-1).click();
+        return { labels, answer: await answer };
+        """,
+    )
+    assert shown == {
+        "labels": ["ui.close", "ui.learn.same.confirm", "ui.next.suggest.action"],
+        "answer": "suggest",
+    }

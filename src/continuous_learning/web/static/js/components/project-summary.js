@@ -19,7 +19,6 @@ import { formatDecimal, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { projectJobs } from "../shell/poll.js";
-import { showToast } from "../shell/toast.js";
 import { requestTask } from "../shell/image-filter.js";
 import { BOX_TYPES, LEARN_TYPES, SHAPE_TYPES, loadCatalogue, typePath } from "../shell/types.js";
 import { classSwatch, shownClassName } from "./class-chip.js";
@@ -31,6 +30,7 @@ import { markRows } from "./mark-links.js";
 import { measureStatus } from "../shell/measure.js";
 import { primaryOf } from "./run-cells.js";
 import { answersImages } from "./version-card.js";
+import { suggestButton, suggestOnNew } from "./suggest-new.js";
 import { imagesCell, labelJob, progressBar } from "./task-list.js";
 import { changeTypeDialog } from "./change-type-dialog.js";
 import { addType, drawTypes, saveMultiLabel, tableHead } from "./project-types.js";
@@ -182,18 +182,6 @@ function typeKind(project) {
     return "shapes";
   }
   return project.type === "classification" && project.multi_label ? "multi" : "";
-}
-
-/**
- * Build the button that asks the current version to suggest for the images it has not seen.
- * @param {{model: number, count: number, running: boolean}} suggest - the current version, how many images wait for a
- *   suggestion and whether one is being made (the button is off and says so).
- * @param {Function} onSuggest - called with the version number.
- * @returns {HTMLElement} the button.
- */
-function suggestButton({ model, count, running }, onSuggest) {
-  const words = running ? t("ui.models.predict.working") : t("ui.next.suggest.action", { count, shown: formatNumber(count) });
-  return el("button", { type: "button", class: "btn btn-secondary", disabled: running, onclick: () => onSuggest(model) }, icon("sparkle"), words);
 }
 
 /**
@@ -437,17 +425,6 @@ export async function readActiveWork(project) {
 }
 
 /**
- * Ask the current version to suggest for the images it has not seen, and say at once that it started.
- * @param {Object} project - the project with its `type`.
- * @param {number} model - the current version.
- * @returns {Promise<void>} resolves when the server accepted the job (a refusal is shown by the request).
- */
-async function suggestOnNew(project, model) {
-  await api(`${typePath(project.id, project.type)}/predict`, { method: "POST", body: { model, device: "auto" } });
-  showToast(t("ui.next.suggest.started"), { kind: "ok" });
-}
-
-/**
  * Find the newest version of the type.
  * @param {{models: Object[]}} versions - the versions of the type.
  * @returns {Object|null} the card with the highest number, null when there is none.
@@ -520,7 +497,7 @@ export async function mountProjectSummary({ nextStep, metrics, labels, progress,
   if (LEARN_TYPES.has(project.type)) {
     numbers.learnLabel = examplesLabel(project.type, counts, project.classes.find((item) => item.reserved)?.id ?? null, numbers.labeled);
   }
-  drawNextStep(nextStep, { counts: numbers, kind: typeKind(project), projectId: project.id, newest: newestVersion(versions), onAddClasses, onSuggest: (model) => suggestOnNew(project, model).then(onTypeAdded, () => undefined) });
+  drawNextStep(nextStep, { counts: numbers, kind: typeKind(project), projectId: project.id, newest: newestVersion(versions), onAddClasses, onSuggest: (model) => suggestOnNew(typePath(project.id, project.type), model).then(onTypeAdded, () => undefined) });
   drawMetrics(metrics, numbers);
   if (labels) {
     drawLabels(labels, images > 0 ? waiting : null, project.id, images > 0 ? markRows(marks, project, labelsRow) : []);
