@@ -4848,7 +4848,7 @@
   "ui.export.card.format.training_set": "Conjunto de treinamento",
   "ui.export.layout.training_set": "Conjunto de treinamento: pastas train, val e test e manifest.json",
   "ui.trainset.title": "Exportar um conjunto de treinamento",
-  "ui.trainset.intro": "Divide as imagens rotuladas de {name} em treinamento, validação e teste, para você treinar um modelo em outro lugar. Nada é enviado: a exportação é uma pasta que você escolhe.",
+  "ui.trainset.intro": "Divide as imagens rotuladas de {name} que o aprendizado usa em treinamento, validação e teste, para você treinar um modelo em outro lugar: rótulos aceitos em batch e imagens em andamento ficam de fora, como ficam fora do aprendizado. Nada é enviado: a exportação é uma pasta que você escolhe.",
   "ui.trainset.split": "Divisão",
   "ui.trainset.part.train": "Treinamento",
   "ui.trainset.part.val": "Validação",

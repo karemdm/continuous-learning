@@ -16,6 +16,8 @@ from continuous_learning.data.importing.classification.labeled_names import NEW
 from continuous_learning.data.importing.classification.labeled_plan import ClassChoice
 from continuous_learning.data.importing.detection.box_import import submit_import_boxes
 from continuous_learning.data.importing.detection.box_plan import scan_boxes
+from continuous_learning.labeling.boxes.boxes import BoxInput
+from continuous_learning.labeling.classes.constants import ACCEPTED_BATCH
 
 WAIT = 20
 DETECTION = "detection"
@@ -114,6 +116,20 @@ def test_coco_parts_load_with_json_and_import_back_with_the_same_boxes(stack, tm
     again = import_boxes(stack, out / "train", "coco", "Again")
     for name, boxes in stored_boxes(stack, again).items():
         assert all(close(a[1], b[1]) for a, b in zip(boxes, expected[name], strict=True))
+
+
+def test_a_box_accepted_in_a_batch_is_left_out_as_learning_leaves_it_out(stack, tmp_path, source):
+    _, images, labels, _, _ = stack
+    image_id, record = next(iter(images.load(source).items()))
+    label = labels.get(source, image_id, annotation_type=DETECTION)
+    own = [BoxInput(item["id"], item["class"], item["bbox"]) for item in label.objects]
+    guess = BoxInput(None, own[0].class_id, [0.7, 0.7, 0.2, 0.2], ACCEPTED_BATCH)
+    labels.set_boxes(source, image_id, [*own, guess], label.rev, complete=True, annotation_type=DETECTION)
+    out = tmp_path / "out"
+    export(stack, source, out, "yolo")
+    stem = Path(record.name).stem
+    written = next(out.glob(f"*/labels/{stem}.txt")).read_text(encoding="utf-8").splitlines()
+    assert len(written) == len(own)  # the image stays, with the boxes a person drew
 
 
 def test_yolo_lines_are_normalized_and_the_yaml_points_at_each_part(stack, tmp_path, source):

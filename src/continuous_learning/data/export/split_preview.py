@@ -1,7 +1,7 @@
 """The preview of a training set split: the images of each part and class, with the classes that have too few.
 
-It reads the labels of an annotation type (the same images the export of labelled images takes, plus the
-images kept to measure), the near-duplicate groups of the project and the import folder of each image, runs
+It reads the labels of an annotation type (the images learning learns from, plus the images kept to
+measure), the near-duplicate groups of the project and the import folder of each image, runs
 ``split.split_images`` and counts. Nothing is written.
 """
 
@@ -21,8 +21,8 @@ from continuous_learning.data.export.split import (
     split_images,
 )
 from continuous_learning.data.groups import load_groups
+from continuous_learning.labeling.classes.filters import teaches
 from continuous_learning.labeling.classes.label_index import BOX_REFERENCE, LabelEntry
-from continuous_learning.labeling.classes.summaries import is_settled
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.project_models import require_type
 
@@ -56,8 +56,9 @@ def collect_images(labels: Labels, project_id: str, annotation_type: str) -> lis
         annotation_type: the annotation type.
 
     Returns:
-        The labelled images (a label and no suggestion left to answer, as the export of labelled images) and
-        the images kept to measure (``measure``), in import order; excluded images are never taken.
+        The images learning learns from (``filters.teaches``: not a label accepted in a batch, not an image in
+        progress) and the images kept to measure (``measure``), in import order; excluded images are never
+        taken.
 
     Raises:
         ProjectNotFound: if there is no such project.
@@ -74,7 +75,7 @@ def collect_images(labels: Labels, project_id: str, annotation_type: str) -> lis
         if entry is None:
             continue
         measure = entry.in_evaluation
-        if measure or is_settled(entry):
+        if measure or teaches(entry):
             found.append(SplitImage(record.id, classes_of(entry), record.group, near.get(record.id), measure))
     return found
 

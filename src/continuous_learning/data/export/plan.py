@@ -21,7 +21,7 @@ from continuous_learning.data.formats import shapes as shape_formats
 from continuous_learning.data.importing.classification.labeled_names import UNLABELED_NAME
 from continuous_learning.data.media.images import Images
 from continuous_learning.data.media.tags import Tags
-from continuous_learning.labeling.boxes.boxes import flags_of
+from continuous_learning.labeling.boxes.boxes import BOX, flags_of, is_example
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES, LabelState
 from continuous_learning.labeling.classes.filters import (
     ensure_box_type,
@@ -577,6 +577,21 @@ def _shape_item(
     return shape_formats.ShapeItem(number, POLYGON, polygon.points, polygon.holes, flags=flags_of(item))
 
 
+def examples(objects: Sequence[JsonObject], complete: bool) -> tuple[list[JsonObject], bool]:
+    """Keep the objects of a label that learning learns from, as the dataset views do (``dataset_item``).
+
+    Args:
+        objects: the objects of the label.
+        complete: its ``complete`` mark.
+
+    Returns:
+        Every polygon and mask and the boxes that are examples (``is_example``: not a bulk-accepted box nobody
+        chose as one), and ``complete`` only when no box was left out (its object would become background).
+    """
+    kept = [item for item in objects if item.get("kind") != BOX or is_example(item)]
+    return kept, complete and len(kept) == len(objects)
+
+
 def plan_objects(
     images: Images,
     labels: Labels,
@@ -584,6 +599,7 @@ def plan_objects(
     options: ExportOptions,
     chosen: Sequence[tuple[ImageRecord, LabelEntry | None]],
     tasks: Tasks | None,
+    examples_only: bool = False,
 ) -> ExportPlan:
     """Decide which files go where for an export of boxes or shapes, reading the objects of each image.
 
@@ -594,6 +610,7 @@ def plan_objects(
         options: what to export (``annotation_type`` is a type of boxes or of shapes, ``format`` a known one).
         chosen: the images picked, in import order.
         tasks: the task store, or None.
+        examples_only: keep only the objects learning learns from (``examples``), as a training set does.
 
     Returns:
         The plan: the images are flat in ``images/`` (their stems are unique for YOLO) and carry their boxes
@@ -608,8 +625,14 @@ def plan_objects(
         found: tuple[box_formats.Box, ...] = ()
         found_flags: tuple[frozenset[str], ...] = ()
         drawn: tuple[shape_formats.ShapeItem, ...] = ()
-        label_boxes = label.objects
-        complete = label.complete
+        label_boxes, complete = (
+            examples(label.objects, label.complete)
+            if examples_only
+            else (
+                label.objects,
+                label.complete,
+            )
+        )
         if options.include_reference and not label_boxes and label.reference is not None:
             # Kept to measure: exported only when asked, otherwise the image leaves with no box at all.
             label_boxes = label.reference.objects

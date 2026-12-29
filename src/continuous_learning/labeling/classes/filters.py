@@ -286,6 +286,30 @@ def useful_rank(
     return (1, after) if position is None else (0, position)
 
 
+def teaches(entry: LabelEntry, include_batch_accepted: bool = False) -> bool:
+    """Tell whether an image is part of the training support, read from the index: what learning uses.
+
+    A class teaches when its provenance is ``human``, ``corrected`` or ``confirmed`` (``accepted_batch`` only
+    when the project opted in). An image with no class teaches only once marked complete (No object, "None of
+    these", or every object drawn), as the dataset views of objects read it (``Labels.box_dataset``), unless
+    every object is held back (bulk-accepted, not chosen as an example) and no class is marked absent.
+
+    Args:
+        entry: the entry of the image.
+        include_batch_accepted: True when the project accepted bulk-accepted labels as support.
+
+    Returns:
+        True when learning learns from the image.
+    """
+    if entry.class_id is not None:
+        allowed = REVIEWED_SOURCES | ({ACCEPTED_BATCH} if include_batch_accepted else frozenset())
+        return entry.source in allowed
+    if not entry.complete:
+        return False
+    held = sum(count for _, count in entry.held)
+    return not held or held < sum(count for _, count in entry.boxes) or bool(entry.absent)
+
+
 def derive_support(entries: Iterable[LabelEntry], include_batch_accepted: bool = False) -> dict[str, str]:
     """Derive the training support from the labels. It is never stored.
 
@@ -299,11 +323,10 @@ def derive_support(entries: Iterable[LabelEntry], include_batch_accepted: bool =
     Returns:
         Image id to class id, in the order of ``entries``.
     """
-    allowed = REVIEWED_SOURCES | ({ACCEPTED_BATCH} if include_batch_accepted else frozenset())
     return {
         entry.image_id: entry.class_id
         for entry in entries
-        if entry.class_id is not None and entry.source in allowed
+        if entry.class_id is not None and teaches(entry, include_batch_accepted)
     }
 
 
@@ -322,13 +345,7 @@ def derive_set_support(
     Returns:
         Image id to its classes (empty for "none of these"), in the order of ``entries``.
     """
-    allowed = REVIEWED_SOURCES | ({ACCEPTED_BATCH} if include_batch_accepted else frozenset())
-    return {
-        entry.image_id: entry.class_ids
-        for entry in entries
-        if (entry.class_id is not None and entry.source in allowed)
-        or (entry.class_id is None and entry.complete)
-    }
+    return {entry.image_id: entry.class_ids for entry in entries if teaches(entry, include_batch_accepted)}
 
 
 def object_support(entries: Iterable[LabelEntry]) -> tuple[int, dict[str, int]]:
@@ -348,12 +365,10 @@ def object_support(entries: Iterable[LabelEntry]) -> tuple[int, dict[str, int]]:
     images = 0
     per_class: dict[str, int] = {}
     for entry in entries:
-        if not entry.complete:
+        if not teaches(entry):
             continue
         held = dict(entry.held)
         kept = {class_id: count - held.get(class_id, 0) for class_id, count in entry.boxes}
-        if not any(kept.values()) and entry.held and not entry.absent:
-            continue
         images += 1
         for class_id, count in kept.items():
             if count:

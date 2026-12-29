@@ -12,6 +12,7 @@ from continuous_learning.data.importing.classification.labeled_names import NEW
 from continuous_learning.data.importing.classification.labeled_plan import ClassChoice
 from continuous_learning.data.importing.reference_split import TEACH_SOME
 from continuous_learning.data.media.image_collect import check_folder
+from continuous_learning.labeling.classes.constants import ACCEPTED_BATCH
 from continuous_learning.labeling.classes.label_index import BOX_REFERENCE, LabelEntry
 
 WAIT = 20
@@ -57,6 +58,18 @@ def test_the_preview_counts_parts_and_classes_and_warns_of_few(stack, tmp_path, 
     assert sum(part["images"] for part in included["parts"].values()) == 12
     held = {item.image_id for item in items if item.measure}
     assert held <= set(split_images(items, SplitOptions(seed=5, measure=True)).parts[TEST])
+
+
+def test_a_label_accepted_in_a_batch_stays_out_as_it_stays_out_of_learning(stack, tmp_path, dataset):
+    pid = import_folders(stack, dataset.build(tmp_path / "src", {"Crack": 3, "Free": 3}), per_class=3)
+    labels = stack[2]
+    image_id = collect_images(labels, pid, CLASSIFICATION)[0].image_id
+    before = labels.get(pid, image_id)
+    cleared = labels.clear(pid, image_id, before.rev)
+    labels.set_class(pid, image_id, before.class_label.class_id, cleared.rev, source=ACCEPTED_BATCH)
+    taken = [item.image_id for item in collect_images(labels, pid, CLASSIFICATION)]
+    assert len(taken) == 5 and image_id not in taken
+    assert set(taken) == set(labels.support(pid, annotation_type=CLASSIFICATION))
 
 
 def test_near_copies_from_the_groups_file_are_read(stack, tmp_path, dataset):
