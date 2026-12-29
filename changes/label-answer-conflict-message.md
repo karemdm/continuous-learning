@@ -1,1 +1,0 @@
-- Label: when another tab answered a suggestion first, the answer now keeps that tab's label and says so, instead of "Could not undo".

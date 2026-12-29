@@ -1,1 +1,0 @@
-- Detection by example on large images is much faster and lighter: the masks found on an image stay at a working size of 1024 px and only their boxes are scaled to the image.

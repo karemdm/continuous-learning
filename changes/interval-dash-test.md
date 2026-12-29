@@ -1,1 +1,0 @@
-- Internal: the interval dash test checks the loaded text of the words.

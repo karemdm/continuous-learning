@@ -1,1 +1,0 @@
-- In NTT matching the score threshold (0.10 to 0.90) and the NMS IoU (0.30 to 0.90) are number fields that take any value in range; left empty, the model chooses them as before. A value out of range says so.

@@ -11,6 +11,50 @@ Until a release, each change is a fragment in [`changes/`](changes/README.md), o
 
 ## Unreleased
 
+## 0.5.16 - 2026-12-29
+
+- An anomaly learning or suggestion with EfficientAD, Dinomaly or WinCLIP keeps each image's score as soon as it is made, and MuSc keeps the features of each image it read, so a restart or a pause goes on after the images already measured.
+- An anomaly learning or suggestion with AnomalyDINO, PatchCore or PaDiM keeps each image's score as soon as it is made, so a restart or a cancel goes on after the images already scored, with a time left.
+- Importing an archive counts a segmentation mask the image store lacks among the images missing, so the report no longer counts too few when a mask was left out as damaged.
+- Curation: while the embeddings are still being made, the Leaks, Duplicates and Similar tiles say that their count is on some images only ("On 768 of 2,055 images so far"), and the counts are read again when the embeddings are done.
+- Models > Runs: a canceled or failed run has Delete in its card, and a button under the list deletes all of
+  them; the confirmation says what goes (working files and checkpoint, the log, the Activity row) and what
+  stays. The Storage help of the process working files says that clearing them removes what Resume uses.
+- A cancelled or failed learning can be deleted with everything that is its own (its Activity row, working
+  files, checkpoint and log), one at a time or all at once, through the API and the new `runs` command; it is
+  refused while the process waits or runs, and embeddings, thumbnails, downloaded weights and versions stay.
+- Curation Duplicates, Leaks and the images kept out of a measure as nearly the same now group only images that are near-copies of each other two by two: a chain of images, each a little like the next, no longer makes one large group of different images.
+- Evaluate: the images kept to measure no longer count as left to label, so "In short" offers to use them as examples when every other image is labeled.
+- A folder import stopped by a restart or a cancel goes on after the images it had finished, in the same task, instead of starting again.
+- In NTT matching the score threshold (0.10 to 0.90) and the NMS IoU (0.30 to 0.90) are number fields that take any value in range; left empty, the model chooses them as before. A value out of range says so.
+- The job list leaves out the file names an import keeps (refused, duplicate and ignored files), and the screens ask only for the jobs they show, so they open with a much lighter answer. A single job still has the names.
+- Label: when another tab answered a suggestion first, the answer now keeps that tab's label and says so, instead of "Could not undo".
+- Label fits a 1024 x 768 window in every annotation type, including the review of segmentation suggestions: the picture shrinks first and the page no longer scrolls.
+- Label: with a narrow side panel and nothing under the bar below the image (classification, anomaly, To label without suggestions), the bar keeps a free row under it for the toasts, so they no longer cover Mark complete, Undo or the image number; under 1100 px the reason no suggestion is Likely takes the whole width of the suggestion bar.
+- The "every suggestion is answered" advice now sits in the line under the image (boxes and masks) instead of a toast, and toasts over the bar under the image show one at a time, so they no longer climb onto the image.
+- Label: the button that accepts every Likely suggestion in bulk is now named after its reach ("Accept all Likely (whole task)…", job or project as the scope bar says), sits at the end of the suggestion bar instead of the strip of the selected box, and gives way to one line with the reason while nothing is Likely; the same for masks, regions and whole-image types.
+- Detection by example on large images is much faster and lighter: the masks found on an image stay at a working size of 1024 px and only their boxes are scaled to the image.
+- Curation Possible mislabels lists an image only when another class clearly leads the given one, and each row says why: the probabilities of both classes and in how many of its most similar images the suggested class is.
+- Stopping a process is now **Pause** everywhere (Activity, Models > Runs and Train, the learn panels of Data and
+  Label, `jobs pause` in the CLI): it keeps what was done, the process shows as Paused with what it kept, and Resume
+  in Activity or Models > Runs goes on from there. A running process that cannot go on from the middle asks first,
+  saying it would start again from the beginning. Jobs paused before this change show as Paused too.
+- A paused training says in Activity the epochs it kept out of the whole training, not the batches of one epoch.
+- The Browse window filters by type everywhere: image folders show their images, and "Folders only" or "All files" can be picked. The upload button and the drop veil say that the files are copied in. The README says that in Docker the window sees only the mounted folders.
+- The Browse button of every path field opens one window like the Open dialog of the system: quick places (Home, Desktop, Documents, Downloads, Pictures, drives, mounted volumes), recent folders per kind of field, a path bar that can be typed or pasted into, a filter, a file type choice, a sortable list with name, time and type, and full keyboard use.
+- The Overview, Data, Models and Label pages read the queued and running processes of the project and only its last 50 ended ones, not its whole history.
+- A job that resumes gives its time left from its new work only, and never shows more images kept than done.
+- Small wording fixes: a Curation map cluster says "mostly" only above half of its taught images, a version with too few images kept to measure is called not measured in both places of Evaluate, the bars of the images kept to measure say their count and the floor to a screen reader, the Keep to measure dialog writes "class: count", and `import images --help` no longer names an option it does not have.
+- Label: with a narrow side panel the messages after an answer (and their Undo) sit just under the bar below the image, over the line of the suggestions, so Mark complete, Undo and the image number stay in view.
+- An upload import goes on after the files it already stored when the app restarts or a person resumes it after a pause; the uploaded files wait in the run folder of the job.
+- Internal: the CLI state word is typed as text for the full type check.
+- Internal: unused export planning and worker cancel code removed, and the detection workers share one reading of their matching settings.
+- Internal: the import options of each kind have their own function.
+- Internal: the interval dash test checks the loaded text of the words.
+- Internal: the first progress line of each phase is no longer dropped by the throttle, and the data-grid e2e test looks for the "Select all" button by its current name.
+- Internal: the mask threshold line names its answered keys literally.
+- Internal: the folder listing of the picker gives the time and size of each entry, lists images or any file, and `GET /api/browse/places` gives the quick places (home, Desktop, Documents, Downloads, Pictures from the real folders of each system, drives, mounted volumes, /data).
+
 ## 0.5.15 - 2026-12-29
 
 - Settings > Storage keeps the weights of click-to-segment in Label: they count as in use, so neither "Delete unused weights" nor the clean-up after each learning deletes them.

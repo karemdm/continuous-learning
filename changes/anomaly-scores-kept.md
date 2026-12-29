@@ -1,1 +1,0 @@
-- An anomaly learning or suggestion with AnomalyDINO, PatchCore or PaDiM keeps each image's score as soon as it is made, so a restart or a cancel goes on after the images already scored, with a time left.

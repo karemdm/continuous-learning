@@ -1,1 +1,0 @@
-- The Browse window filters by type everywhere: image folders show their images, and "Folders only" or "All files" can be picked. The upload button and the drop veil say that the files are copied in. The README says that in Docker the window sees only the mounted folders.

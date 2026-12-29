@@ -1,1 +1,0 @@
-- Curation Duplicates, Leaks and the images kept out of a measure as nearly the same now group only images that are near-copies of each other two by two: a chain of images, each a little like the next, no longer makes one large group of different images.
