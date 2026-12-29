@@ -1368,8 +1368,9 @@ with that code.
   have halved (`_memory.Batches`), the early stop (best value, its epoch and its weights, whether the training was
   over), the states of the random generators and the fingerprint of its examples. The training made again
   reads it (`weights_only`) and goes on from the next epoch with the same total of epochs; its progress and its
-  history go on too (the run log replaces an epoch logged again). It starts at epoch 1 when there is no
-  checkpoint, when the file cannot be read or when the examples changed meanwhile, and the fake engine
+  history go on too (the run log replaces an epoch logged again), and the batches of the epochs it kept
+  are reported as `kept`, so Activity says how much of the training was already done. It starts at epoch 1
+  when there is no checkpoint, when the file cannot be read or when the examples changed meanwhile, and the fake engine
   (NumPy only, no optimiser) never writes one. The checkpoint is removed once the weights are written; a stop
   keeps it with the run folder.
 - **Cleanup at the end** (`drop_finished_run`, a finish listener of the scheduler): every job that ended, done,

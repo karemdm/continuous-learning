@@ -307,6 +307,8 @@ def test_a_fine_tuning_stopped_after_its_first_epoch_resumes_at_the_second_and_e
     result = worker.Family(spec).fit(live)  # the job made again
     epochs = [json.loads(line) for line in out.getvalue().splitlines() if '"epoch"' in line]
     assert [item["epoch"] for item in epochs] == [2, 3] and "resumed after epoch 1" in out.getvalue()
+    trains = [json.loads(line) for line in out.getvalue().splitlines() if '"phase":"train"' in line]
+    assert trains and all(item["kept"] == trains[0]["total"] // 3 for item in trains)  # epoch 1 kept
     assert result["trained"] is True and result["epochs_run"] == one_go["epochs_run"] == 3
     assert [row["epoch"] for row in result["history"]] == [1, 2, 3]
     assert [row["loss"] for row in result["history"]] == pytest.approx(

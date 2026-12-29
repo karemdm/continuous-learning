@@ -119,6 +119,9 @@ class Batches:
         self.current = 0
         self.count = 0
         self.edge = 0  # the steps in a row that needed a retry of the allocator
+        self.kept_epochs = (
+            0  # the epochs a training that resumed had done (``_checkpoint.Resumable.restore``)
+        )
 
     def of(self, order: Sequence[Any]) -> Iterator[Sequence[Any]]:
         """Give the rows of each batch of an epoch; after a step that did not fit, the same rows again, fewer.
@@ -231,6 +234,14 @@ class Batches:
         if session is not None and self.size < self.asked:
             message = f"resumed with {self.size} images per batch"
             session.warning(WARNING, message, {"batch_size": self.size, "asked": self.asked})
+
+    def kept(self) -> int:
+        """Count the batches of the epochs a training that resumed had already done (``_checkpoint``).
+
+        Returns:
+            The batches of ``kept_epochs`` epochs, in batches of the asked size (0 from the start).
+        """
+        return self.kept_epochs * max(1, -(-self.count // self.asked))
 
     def progress(self, epoch: int, epochs: int) -> tuple[int, int]:
         """Count the batches done and in all, in batches of the asked size (a halving never moves it back).

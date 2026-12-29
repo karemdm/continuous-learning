@@ -249,7 +249,12 @@ class Family(det_finetune.Family):  # type: ignore[misc]  # a neighbour module, 
                 targets.append((surround(masks), labels, masks))
             if pixels:
                 losses.extend(self.batches.train(self.engine, session, np.stack(pixels), targets))
-            session.progress(det_finetune.PHASE_TRAIN, *self.batches.progress(epoch, epochs), "batches")
+            session.progress(
+                det_finetune.PHASE_TRAIN,
+                *self.batches.progress(epoch, epochs),
+                "batches",
+                kept=self.batches.kept(),
+            )
         self.engine.end_epoch()
         return losses
 
