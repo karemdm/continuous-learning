@@ -35,6 +35,7 @@ NO_NAMES = (
 )
 DELIMITERS = {",": ",", ";": ";", "tab": "\t"}  # what --delimiter says, and what the route reads
 SHAPE_TYPE = "segmentation"  # the route of shapes needs the type: the one segmentation type there is
+APPLY_ONLY = ("purpose", "conflicts")  # options of the apply that the preview does not read
 CLASS_KINDS = ("labeled", "csv")  # the kinds that choose a type with --type: boxes and shapes have one each
 
 
@@ -71,7 +72,8 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             kind,
             parents=project_options(True),
             help=text,
-            description=f"Import {text}. Nothing is deleted and a label that differs is kept.",
+            description=f"Import {text}. Nothing is deleted; a label that differs is kept unless"
+            " --on-conflict replace.",
         )
         sub.add_argument("path", type=typed_path, help=paths[kind])
         sub.add_argument(
@@ -121,6 +123,14 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
                 default=None,
                 help="what the labels are for (default: teach_some: a few per class teach, the rest measure)",
             )
+        if kind != "images":
+            sub.add_argument(
+                "--on-conflict",
+                choices=("keep", "replace"),
+                default=None,
+                help="an image that already has a different label keeps it, or takes the imported one"
+                " (default: keep)",
+            )
         if kind in CLASS_KINDS:
             sub.add_argument(
                 "--type",
@@ -166,7 +176,7 @@ def body_of(args: argparse.Namespace) -> dict[str, object]:
         args: the parsed options.
 
     Returns:
-        ``path`` and the options that were given.
+        ``path`` and the options that were given (``--on-conflict`` as ``conflicts``).
     """
     body: dict[str, object] = {"path": str(args.path.resolve())}
     if args.kind == "shapes":
@@ -180,6 +190,8 @@ def body_of(args: argparse.Namespace) -> dict[str, object]:
     for flag in ("strip_prefix", "polygons_as_boxes"):
         if getattr(args, flag, False):
             body[flag] = True
+    if getattr(args, "on_conflict", None) is not None:
+        body["conflicts"] = args.on_conflict
     if getattr(args, "images_folder", None) is not None:
         body["images_folder"] = str(args.images_folder.resolve())
     return body
@@ -224,7 +236,7 @@ def start_import(transport: Transport, args: argparse.Namespace) -> object:
     route = KINDS[args.kind]
     if args.kind != "images":
         preview = transport.call(
-            "POST", f"{base}{route}/preview", {k: v for k, v in body.items() if k != "purpose"}
+            "POST", f"{base}{route}/preview", {k: v for k, v in body.items() if k not in APPLY_ONLY}
         )
         body["choices"] = choices_of(preview)
         if preview.get("format") in FOLDER_FORMATS and preview.get("names_file") is None:
