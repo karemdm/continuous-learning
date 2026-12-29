@@ -18,7 +18,7 @@ globalThis.fetch = async (url, init = {}) => {
   const image = path.split("/suggestions/")[1]?.split("/")[0];
   const json = path.endsWith("/undo-likely") ? { undone: body.images.length, skipped: [] }
     : path.endsWith("/review") ? { rev: body.rev + 1 }
-    : path.includes("/suggestions/") ? { rev: 4, run: "r1", [FIELD]: BOXES[image] ?? [] } : {};
+    : path.includes("/suggestions/") ? { rev: 4, run: "r1", [FIELD]: BOXES[image] ?? [], [FIELD === "boxes" ? "masks" : "boxes"]: [] } : {};
   return { ok: true, status: 200, headers: new Headers(), json: async () => json };
 };
 const root = document.createElement("div");
