@@ -42,6 +42,22 @@
 .learn-hint { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 /* folded (Label): one line and a disclosure; the result and the hint are inside */
 .learn-card.is-folded { padding-block: 0; }
+/* folded (Label): a learning that runs is one line, its name and step, the bar, the count and Cancel */
+.learn-card.is-folded .learn-working {
+  grid-template-columns: minmax(0, auto) minmax(6rem, 1fr) auto auto;
+  grid-template-areas: "title bar numbers cancel";
+  align-items: center;
+  column-gap: var(--space-3);
+  padding-block: var(--space-1);
+}
+.learn-card.is-folded .learn-head { display: contents; }
+.learn-card.is-folded .learn-title { grid-area: title; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.learn-card.is-folded .learn-bar { grid-area: bar; }
+.learn-card.is-folded .learn-numbers { grid-area: numbers; white-space: nowrap; }
+.learn-card.is-folded .learn-head > .btn { grid-area: cancel; }
+@media (max-width: 640px) {
+  .learn-card.is-folded .learn-working { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title cancel" "bar numbers"; }
+}
 .learn-fold { display: grid; gap: var(--space-2); }
 .learn-fold[hidden] { display: none; }
 /* the model line and Change version: the button stays at the end of the first line when the fold opens */

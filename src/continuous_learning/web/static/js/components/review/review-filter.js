@@ -98,6 +98,7 @@ export function createReviewFilter({ onChange, onEverything = null, listsEveryth
     setNewer: (next) => setNewer(s, next),
     setOrderReady: (ready) => setOrderReady(s, ready),
     setLikely: (likely) => setLikely(s, likely),
+    setLearning: (on) => setLearning(s, on),
     newer: () => s.newer,
     openCount: () => openCount(s),
     show: () => show(s),
@@ -121,6 +122,7 @@ function createState(options) {
     counts: null,
     model: null,
     hasModel: true,
+    learning: false,
     announced: null,
     newer: null,
     showState: "idle",
@@ -435,9 +437,10 @@ function paint(s) {
   s.includeHelp.textContent = t("ui.review.include_help");
   s.includeRow.title = s.includeHelp.textContent;
   s.learnNote.hidden = canReview(s) || s.state.segment === "review";  // there the empty list says it
-  s.learnText.textContent = t("ui.review.learn_first");
+  s.learnText.textContent = t(s.learning ? "ui.review.learn_running" : "ui.review.learn_first");
   if (s.learnLink) {
     s.learnLink.textContent = t("ui.review.learn_first_link");
+    s.learnLink.hidden = s.learning;  // never asks to start what already runs
   }
   paintLikely(s, reviewing);
   paintSource(s);
@@ -536,6 +539,19 @@ function paintLikely(s, reviewing) {
 function setLikely(s, likely) {
   s.likely = likely;
   paintLikely(s, s.state.segment === "review");
+}
+
+/**
+ * Say whether a learning waits or runs for this type: the note before any suggestion then says the suggestions come
+ * when it ends, instead of asking to learn first.
+ * @param {Object} s - the state of the filter.
+ * @param {boolean} on - a learning waits or runs.
+ */
+function setLearning(s, on) {
+  if (s.learning !== on) {
+    s.learning = on;
+    paint(s);
+  }
 }
 
 /**

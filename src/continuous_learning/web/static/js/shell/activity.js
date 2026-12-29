@@ -14,8 +14,9 @@ import { createPopover } from "../components/popover.js";
 import { api, codeText, quietly } from "./api.js";
 import { el } from "./dom.js";
 import { formatDate, formatDuration, formatNumber } from "./format.js";
-import { hasText, t } from "./i18n.js";
+import { t } from "./i18n.js";
 import { icon } from "./icons.js";
+import { jobName, jobStep, kindOf } from "./job-names.js";
 import { cancelJob, resumeJob } from "./poll.js";
 import { modelsHref, projectHref } from "./routes.js";
 
@@ -91,74 +92,6 @@ const names = new Map();
  */
 function activeJobs(all) {
   return all.filter((job) => ACTIVE.includes(job.state)).sort((a, b) => ACTIVE.indexOf(b.state) - ACTIVE.indexOf(a.state));
-}
-
-/** The families that learn by examples and train nothing (they match, or derive from another version). */
-const BY_EXAMPLE = /-(matching|derived)-/;
-
-/**
- * Give the kind of a job as the person started it. A job that is a step of a bigger action (learning first reads the
- * images in a job of its own, a suggestion may too) carries that action in `step_of`: its row is named and opens the
- * page as the action.
- * @param {{kind: string, params?: Object}} job - the job of the API.
- * @returns {string} the kind.
- */
-function kindOf(job) {
-  return job.params?.step_of ?? job.kind;
-}
-
-/**
- * Give the kind of a job as its name is worded: a step is named as its action, and learning by examples (a family that
- * trains nothing) is not called training.
- * @param {{kind: string, params?: Object}} job - the job of the API.
- * @returns {string} the kind.
- */
-function nameKindOf(job) {
-  return job.kind === "ml_train" && BY_EXAMPLE.test(String(job.params?.family ?? "")) ? "learn_by_example" : kindOf(job);
-}
-
-/**
- * Give the values the name of a job is worded with: the component a job installs or removes, as Settings >
- * Components names it, and the two versions a comparison weighs.
- * @param {{params?: Object}} job - the job of the API.
- * @returns {{name: string, a?: number, b?: number}} the name of the component (its id when it has no text), for the
- *   `{name}` of the kind, and the versions of a comparison for `m{b}` and `m{a}`.
- */
-function nameParams(job) {
-  const extra = String(job.params?.extra ?? "");
-  const key = `ui.components.name.${extra}`;
-  return { name: hasText(key) ? t(key) : extra, a: job.params?.a, b: job.params?.b, model: job.params?.model };
-}
-
-/**
- * Give the name of the job as the person knows it: in the present while it waits or runs, in the past only once it is
- * done; a failed or cancelled job keeps the name of the action, so it never claims it happened.
- * @param {{kind: string, state?: string, params?: Object}} job - the job of the API.
- * @returns {string} the translated kind ("Installing SAM 2.1" names the component), or the kind itself when it has no
- *   text.
- */
-function jobName(job) {
-  const ended = job.state === "done" && hasText(`ui.activity.kind.${nameKindOf(job)}.ended`);
-  const kindKey = `ui.activity.kind.${nameKindOf(job)}${ended ? ".ended" : ""}`;
-  const kindText = t(kindKey, nameParams(job));
-  return kindText === kindKey ? nameKindOf(job) : kindText;
-}
-
-/**
- * Say the step the job is in, as a secondary detail of its row.
- * @param {{kind: string, params?: Object, progress?: {phase?: string|null}}} job - the job of the API.
- * @returns {string} the step ("Downloading the model weights"; a job that is a step of a bigger action says what it
- *   does, "Embedding the images", before it names a phase), or "" when the job names none, the text is unknown or it
- *   only repeats the name.
- */
-function rowPhase(job) {
-  const phase = job.progress?.phase;
-  if (!ACTIVE.includes(job.state)) {
-    return "";
-  }
-  const phaseKey = phase ? `ui.activity.phase.${phase}` : `ui.activity.kind.${job.kind}`;
-  const phaseText = phase || job.params?.step_of ? t(phaseKey) : phaseKey;
-  return phaseText === phaseKey || phaseText === jobName(job) ? "" : phaseText;
 }
 
 /**
@@ -319,7 +252,7 @@ export function jobRow(job) {
   const href = jobHref(job);
   const name = href ? el("a", { href, "data-activity-link": "", text: jobName(job) }) : el("span", { text: jobName(job) });
   const details = [
-    rowPhase(job) ? el("span", { class: "activity-phase muted", text: rowPhase(job) }) : null,
+    jobStep(job) ? el("span", { class: "activity-phase muted", text: jobStep(job) }) : null,
     importResult(job) ? el("span", { class: "activity-phase", text: importResult(job) }) : null,
     exportResult(job) ? el("span", { class: "activity-phase", text: exportResult(job) }) : null,
     writtenFolder(job) ? el("span", { class: "activity-phase" }, pathLine(writtenFolder(job))) : null,

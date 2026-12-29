@@ -268,6 +268,11 @@ def test_a_component_job_is_named_after_its_component_whatever_its_state():
     assert progress_line(reading).startswith("Learning and suggesting")  # a step is named as its action
 
 
+def test_a_learning_by_examples_is_named_as_the_screens_name_it_and_a_fine_tuning_as_a_training():
+    assert kind_name("ml_train", {"family": "det-matching-ntt"}) == "Learning by examples"
+    assert kind_name("ml_train", {"family": "det-deimv2"}) == "Training the model"
+
+
 def test_a_job_about_versions_names_them():
     assert kind_name("ml_apply_model", {"model": 3}) == "Making m3 current"
     assert kind_name("ml_compare", {"a": 1, "b": 2}) == "Comparing m2 with m1"

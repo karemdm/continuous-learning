@@ -171,7 +171,7 @@ def test_the_next_step_says_a_learning_runs_instead_of_offering_to_learn():
     assert (
         shown[0][0] == "ui.next.ready.title" and shown[2] == shown[0]
     )  # another type's learning is not this one's
-    assert shown[1][0] == "ui.next.learning.title" and shown[1][1].endswith("/runs")
+    assert shown[1][0] == "learn_and_suggest" and shown[1][1].endswith("/runs")  # named as Activity names it
 
 
 @needs_node

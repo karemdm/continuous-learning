@@ -23,7 +23,7 @@ import { EMBED, againText, learnLabel, learnedText, missingText, needsFirstNorma
 import { openTrain, trainKey } from "./learn-train.js";
 import { familyToInstall, modelNote, panelOptions } from "./train-choice.js";
 import { el } from "../shell/dom.js";
-import { formatNumber, formatPercent } from "../shell/format.js";
+import { formatDuration, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { learnsKind, variantLabel } from "../shell/families.js";
@@ -59,6 +59,8 @@ function modelsQuery(type, options) {
  * @param {Function} [options.onStarted] - called when the job of a learning was queued.
  * @param {Function} [options.onState] - called with `{models, state}` whenever it is read (the screen shows the
  *   level filters from the first model on).
+ * @param {Function} [options.onBusy] - called with true when a learning starts to wait or run here, false when it
+ *   ended (the screen stops asking to learn first meanwhile).
  * @param {Function} [options.getOptions] - gives more fields for the body of `POST .../learn` (variant, device,
  *   head...) chosen in Models; Label and Data give none and send the family and size kept from Train (`train-choice.js`).
  * @param {Function} [options.getBlock] - gives the reason the choice made on the screen cannot learn (for example no
@@ -94,8 +96,8 @@ function modelsQuery(type, options) {
  *   button (put it in a header), the card (progress, result and hint; put it under the header), `refresh()` (read
  *   the state again; call it after labels change), `busy()` and `latest()` (the card the result line describes, the current version or else the newest, or null).
  */
-export function createLearnPanel({ projectId, type, signal, onLearned, onStarted = () => undefined, onState = () => undefined, getOptions = null, getBlock = () => "", isReady = () => true, primary = false, compact = false, fold = false, onOpenVersion = null, autoLearn = false, toTrain = false, openFold = true, goalLine = false, known = null, jobs = null, families = null, multiLabel = false }) {
-  const s = createState({ projectId, type, signal, onLearned, onStarted, onState, getOptions, getBlock, isReady, compact, fold, onOpenVersion, toTrain, openFold, goalLine, known, jobs, families, multiLabel });
+export function createLearnPanel({ projectId, type, signal, onLearned, onStarted = () => undefined, onState = () => undefined, onBusy = () => undefined, getOptions = null, getBlock = () => "", isReady = () => true, primary = false, compact = false, fold = false, onOpenVersion = null, autoLearn = false, toTrain = false, openFold = true, goalLine = false, known = null, jobs = null, families = null, multiLabel = false }) {
+  const s = createState({ projectId, type, signal, onLearned, onStarted, onState, onBusy, getOptions, getBlock, isReady, compact, fold, onOpenVersion, toTrain, openFold, goalLine, known, jobs, families, multiLabel });
   buildElements(s, primary, autoLearn);
   registerLearnCommand(s.button, s.reason, () => act(s), signal);
   paint(s);
@@ -251,6 +253,10 @@ function paint(s) {
   const state = info?.state;
   const newest = info?.models?.[0] ?? null;
   paintButton(s, state, newest);
+  if (s.wasBusy !== (running !== null)) {  // the screen says no "learn first" while a learning runs
+    s.wasBusy = running !== null;
+    s.onBusy(s.wasBusy);
+  }
   s.working.hidden = running === null;
   s.cancel.lastElementChild.textContent = t("ui.learn.cancel");
   s.cancel.disabled = stopping(s);
@@ -344,6 +350,7 @@ function paintPhase(s) {
   const loading = weightsLoaded(job.progress);  // the weights are in: nothing to count, the title says "Loading the model"
   const text = stopping(s) ? t("ui.learn.phase.stopping") : phaseText(job);
   s.title.textContent = text;
+  s.title.title = text;  // the one-line strip of Label may cut it
   s.bar.hidden = !running || loading;
   if (!s.bar.hidden) {
     s.bar.value = Math.round((100 * job.progress.done) / total);
@@ -353,12 +360,26 @@ function paintPhase(s) {
   } else if (job.progress.unit === "bytes") {
     s.numbers.textContent = t("ui.learn.download.progress", { percent: formatPercent(job.progress.done / total) });
   } else {
-    s.numbers.textContent = progressText(s, job.progress);
+    s.numbers.textContent = withTimeLeft(progressText(s, job.progress), job);
   }
   if (s.phase.spoken !== text) {
     s.live.textContent = text;
     s.phase.spoken = text;
   }
+}
+
+/**
+ * Add the time left the queue estimated to the numbers of a step, as Activity says it.
+ * @param {string} numbers - the numbers of the step ("9 of 31").
+ * @param {{progress: {unit?: string}, eta_seconds?: number|null}} job - the job that runs.
+ * @returns {string} the numbers and the time left ("9 of 31 · up to about 19 min left"), or the numbers alone while
+ *   there is no estimate or the steps of a training already give one.
+ */
+function withTimeLeft(numbers, job) {
+  if (job.progress.unit === "steps" || typeof job.eta_seconds !== "number") {
+    return numbers;
+  }
+  return `${numbers} · ${t("ui.models.run.left", { time: formatDuration(job.eta_seconds) })}`;
 }
 
 /**

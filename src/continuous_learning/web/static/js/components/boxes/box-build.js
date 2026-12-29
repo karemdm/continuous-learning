@@ -282,6 +282,7 @@ export function buildPanels(s) {
     toTrain: isObjectType(s.project.type),  // boxes, polygons and masks learn in Models > Train, as in Data
     signal: s.signal,
     onLearned: () => refreshSummary(s),  // a new version is offered with Show (see `checkVersion`), never swapped in
+    onBusy: (busy) => s.reviewFilter?.setLearning(busy),
   });
   s.q("#label-learn").append(s.learn.button);
   s.q("#label-auto").append(s.learn.autoBar);  // fold + autoLearn always draw the bar

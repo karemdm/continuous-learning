@@ -124,7 +124,10 @@ the chip that lists them is named "Running and waiting" like the panel. Under th
 ended, cancelled ones included. The panel and the Activity page list the running and waiting jobs first, then the
 ended ones by the time they ended, newest first, one row per action: the embedding a learning or a suggestion reads
 first is in the row of that action, and every ended row (done, cancelled or failed) says how long it ran, its
-earlier attempts and steps included. A cancelled or interrupted job that kept what it had done shows **Resume**, which puts it
+earlier attempts and steps included. A running learning has that one name on every screen, with the step it
+reports and the count and time left of that step: the learn panel of Data and Label ("Learning by examples · Reading
+the training examples", "9 of 31 · up to about 19 min left"; one line on Label), the next step of Overview and the
+steps of Models, which stay on reading while a learning by examples reads its examples. A cancelled or interrupted job that kept what it had done shows **Resume**, which puts it
 back in the queue to go on from where it stopped. A job that went on after a restart or a resume says so while it waits
 or runs ("This process stopped before the end and started again", or "Resumed where it stopped: 24 of 72
 were already done" when it kept the images it had done); once it ended, its row says how it ended.
@@ -523,7 +526,7 @@ visible "Load more images" button as the fallback; "Showing 120 of 5,000 images"
 the **class filter** (see below), a second segmented
 control for the suggestion levels once a model has learned, **Select all shown (N)** and the count; on phones the controls
 sit behind one **Filters** button (up to 1099 px wide, with the number of filters in use: "Filters (1)"); above that the filters, **Select all shown** and the count are one row.
-The header of Data is short, so the images start high: the counts share the line of the title, the reason a disabled Learn button gives is one line beside it (whole in its tooltip), the box of the version (its model line and the automatic learning) starts closed as one summary line that opens on a click, the "Learn first" hint sits beside the segments from 1280 px, and the line above the grid is one line whose sentence ends in an ellipsis (whole in its tooltip); when nothing is kept to measure that line can be closed with its x, remembered per project and type in the browser, and comes back once some images are kept to measure.
+The header of Data is short, so the images start high: the counts share the line of the title, the reason a disabled Learn button gives is one line beside it (whole in its tooltip), the box of the version (its model line and the automatic learning) starts closed as one summary line that opens on a click, the "Learn first" hint sits beside the segments from 1280 px (while a learning waits or runs it says the suggestions come when it ends, with no link), and the line above the grid is one line whose sentence ends in an ellipsis (whole in its tooltip); when nothing is kept to measure that line can be closed with its x, remembered per project and type in the browser, and comes back once some images are kept to measure.
 In a type of boxes **Labeled** opens a second row of states (see **States of an image of boxes**). A thumbnail at M and L carries the
 mark of its state of the Label queue at its bottom left (20 px high, 12 px mono): the icon of the state (a check for Complete, a
 half circle for In progress, an empty circle for No object) and the box count. Its tooltip and its text for screen readers say the

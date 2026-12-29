@@ -22,6 +22,7 @@ import { currentProject, setCurrentProject } from "../shell/current-project.js";
 import { el } from "../shell/dom.js";
 import { formatDate } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
+import { jobProgress } from "../shell/job-names.js";
 import { startLoading } from "../shell/loading.js";
 import { projectHref, readQuery, withQueryKey } from "../shell/routes.js";
 import { withTypes } from "../shell/types.js";
@@ -168,7 +169,8 @@ function leaveProject() {
 
 /**
  * Draw the summary again when a learning or a suggestion of the project starts or ends, as the activity reads the
- * queue (the next step says what runs). It stops once the page is left.
+ * queue (the next step says what runs), and move the line of a running learning on meanwhile. It stops once the page
+ * is left.
  * @param {Object} s - the state of the page.
  */
 function followWork(s) {
@@ -178,8 +180,14 @@ function followWork(s) {
     async () => {
       if (!s.root.isConnected) {
         stop.abort();
-      } else if ((await readActiveWork(s.project)).key !== s.work) {
+        return;
+      }
+      const work = await readActiveWork(s.project);
+      const line = s.root.querySelector("#next-step-progress");
+      if (work.key !== s.work) {
         refreshSummary(s);
+      } else if (line && work.job) {
+        line.textContent = jobProgress(work.job);  // the step, its count and the time left move on as Activity's
       }
     },
     { signal: stop.signal },
