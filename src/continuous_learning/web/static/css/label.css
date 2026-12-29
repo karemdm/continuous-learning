@@ -195,6 +195,12 @@
   .label-stage-top { container: stage-top / inline-size; display: flex; flex-wrap: wrap; align-items: center; gap: inherit; min-inline-size: 0; }
   .label-stage-top > * { flex: 1 1 100%; }
 }
+/* the geometry warning shares the row of the state strip, so the image keeps its height */
+@container stage-top (max-width: 999px) {
+  .label-stage-top:has(> .geo-strip:not([hidden])) > .label-current { flex: 1 1 12rem; }
+  .label-stage-top > .geo-strip { flex: 2 1 24rem; }
+  .label-stage-top > .geo-strip .geo-text { flex-basis: 6rem; }
+}
 @container stage-top (min-width: 1000px) {
   .label-stage-top > .label-stage-head { flex: 0 1 auto; max-inline-size: 40%; }
   .label-stage-top > .label-current { flex: 1 1 0; }
@@ -286,7 +292,7 @@
   font-weight: var(--weight-medium);
 }
 .label-note[hidden] { display: none; }
-/* the notes and the geometry warning float over the top edge of the image instead of taking a row: the frame keeps
+/* the notes float over the top edge of the image instead of taking a row: the frame keeps
    its size from one image to the next; the empty space between them lets the pointer through to the image */
 .label-bars {
   position: absolute;
