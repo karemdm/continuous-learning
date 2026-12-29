@@ -386,6 +386,7 @@ th[aria-sort="ascending"] .th-sort, th[aria-sort="descending"] .th-sort { color:
 .metric-value { margin: 0; font: var(--weight-strong) var(--text-2xl) / 1.33 var(--font); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }  /* the system stack: mono is for ids and key badges only */
 .metric-range { font-size: var(--text-sm); color: var(--text-2); font-variant-numeric: tabular-nums; }
 .metric-value .mini-bar { display: block; margin-block-start: var(--space-1_5); }
+.metric:has(> .metric-value > .mini-bar) { justify-content: stretch; }  /* the bar spans its card: a full bar reads as done */
 .metric-note { display: block; margin-block-start: var(--space-1); font-size: var(--text-sm); font-weight: var(--weight-regular); line-height: 1.4; white-space: normal; overflow-wrap: anywhere; }
 /* two tiles per row on a phone: "64 / 1,344" stays on one line */
 @media (max-width: 480px) { .metrics .metric { padding: var(--space-3); } .metrics .metric-value { font-size: var(--text-xl); white-space: nowrap; } .metrics .metric-note { white-space: normal; } }
@@ -491,7 +492,7 @@ th[aria-sort="ascending"] .th-sort, th[aria-sort="descending"] .th-sort { color:
 
 .labels-card { padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
 /* one grid for every row (subgrid): the counts and the links of all the rows line up */
-.labels-list { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto auto; gap: var(--space-1_5) var(--space-2); margin: 0 0 var(--space-2); max-inline-size: 40rem; }
+.labels-list { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto auto; gap: var(--space-1_5) var(--space-2); margin: 0 0 var(--space-2); }
 .labels-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
 .labels-row dd, .labels-sub dd { margin: 0; }
 .labels-name { display: contents; font-weight: var(--weight-medium); }
@@ -552,13 +553,14 @@ th[aria-sort="ascending"] .th-sort, th[aria-sort="descending"] .th-sort { color:
 .goal-form .btn { min-block-size: var(--control-row); }
 .goal-card { padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
 .goal-list { display: grid; gap: var(--space-1_5); margin: var(--space-2) 0 0; padding: 0; list-style: none; }
-.goal-row, .goal-project { max-inline-size: 64rem; display: grid; grid-template-columns: minmax(8rem, 14rem) 6rem minmax(5rem, 1fr) minmax(9rem, 16rem); align-items: center; column-gap: var(--space-3); }
+.goal-row, .goal-project { display: grid; grid-template-columns: minmax(8rem, 16rem) 6rem minmax(5rem, 1fr) minmax(9rem, 28rem); align-items: center; column-gap: var(--space-3); }
 .goal-project { font-weight: var(--weight-strong); }
 .goal-name { display: flex; align-items: center; gap: var(--space-2); min-inline-size: 0; }
 .goal-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .goal-count { font-variant-numeric: tabular-nums; color: var(--text-2); }
 .goal-bar { min-inline-size: 5rem; }
 .goal-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-2); font-size: var(--text-sm); }
+.goal-note .btn-link { padding-inline: 0; text-align: start; }  /* a link that wraps stays under the words before it */
 .goal-ok { color: var(--ok); }
 .goal-defect .goal-note { grid-column: 3 / -1; }
 @media (max-width: 639px) {
