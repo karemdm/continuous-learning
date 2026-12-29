@@ -101,8 +101,8 @@ def test_held_out_support_boxes_reach_likely_where_the_validation_alone_cannot()
 
 
 def test_needed_answers_grow_as_the_share_nears_the_precision():
-    assert needed_answers(1.0, 0) == 25  # all right: the one-sided 95% bound needs 25 boxes
-    assert needed_answers(1.0, 30) == 30  # never below the boxes there are
+    assert needed_answers(1.0, 0) == 30  # all right: the bound of the first sequence needs 30 boxes
+    assert needed_answers(1.0, 40) == 40  # never below the boxes there are
     assert needed_answers(0.95, 0) > needed_answers(1.0, 0)
     assert needed_answers(0.99, 0) < needed_answers(0.95, 0)
     assert needed_answers(0.9, 0) is None and needed_answers(0.5, 0) is None
@@ -110,17 +110,17 @@ def test_needed_answers_grow_as_the_share_nears_the_precision():
 
 
 def test_missing_images_follow_the_rate_of_known_boxes_per_image():
-    # 4 right boxes from 8 images: 25 boxes are needed, so 21 more at half a box per image is 42 images
-    assert missing_images(np.array([0.9, 0.8, 0.7, 0.6]), np.array([1, 1, 1, 1]), 8) == 42
-    assert missing_images(np.array([0.9]), np.array([1]), 1) == 24
+    # 4 right boxes from 8 images: 30 boxes are needed, so 26 more at half a box per image is 52 images
+    assert missing_images(np.array([0.9, 0.8, 0.7, 0.6]), np.array([1, 1, 1, 1]), 8) == 52
+    assert missing_images(np.array([0.9]), np.array([1]), 1) == 29
 
 
 def test_missing_images_count_from_the_best_scores_only():
-    # the 6 best are right; the 6 below are wrong: the best part must reach 25 boxes, so the whole 50
+    # the 6 best are right; the 6 below are wrong: the best part must reach 30 boxes, so the whole 60
     scores = np.linspace(0.95, 0.4, 12)
     right = np.array([1] * 6 + [0] * 6)
     assert math.isinf(score_calibration(scores, right)[0])
-    assert missing_images(scores, right, 12) == 38
+    assert missing_images(scores, right, 12) == 48
 
 
 def test_missing_images_give_no_number_when_more_of_the_same_would_not_be_enough():

@@ -9,8 +9,8 @@ share, not a fixed gap, lets a class with a low threshold be clearly absent.
 The probabilities of the head are often squeezed together (few examples, many classes), so no fixed sureness
 works across versions. The sureness from which a suggestion is Likely is chosen with the rule of one class per
 image and of boxes (``heads.likely_cutoff``): the answers are ordered by sureness and a level is kept while
-the Wilson lower bound of the share of right sets from it up is at least ``LIKELY_PRECISION``, tested as a
-fixed sequence from the top. The answers it is chosen on never saw their thresholds: each image is answered
+the Wilson lower bound of the share of right sets from it up is at least ``LIKELY_PRECISION``, tested as two
+fixed sequences from the top. The answers it is chosen on never saw their thresholds: each image is answered
 with the thresholds chosen on the other folds (``multi_head.crossfit_thresholds``), and its sureness is
 measured against those.
 
