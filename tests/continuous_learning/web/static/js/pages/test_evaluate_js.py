@@ -211,13 +211,15 @@ def test_a_headline_withheld_for_a_class_without_boxes_names_that_class_and_not_
     assert "ui.evaluate.next.reserve_boxes" in found
     for language in ("pt", "en"):
         assert "{classes}" in texts(language)["ui.evaluate.next.reserve_boxes"]
+        assert "{missing}" in texts(language)["ui.evaluate.next.reserve_boxes"]
+        assert "{missing}" in texts(language)["ui.evaluate.next.reserve_missing"]
 
 
 @needs_node
 def test_a_class_short_of_images_to_measure_in_a_classification_project_does_not_speak_of_boxes():
     found = run(HELD.replace("TYPE_SETUP", ""))
     assert "ui.evaluate.next.reserve_boxes" not in found
-    assert "ui.evaluate.next.reserve" in found
+    assert "ui.evaluate.next.reserve_missing" in found
 
 
 @needs_node

@@ -192,6 +192,17 @@ def test_images_left_out_as_near_duplicates_are_not_counted_as_kept_since_the_ve
 
 
 @needs_node
+def test_a_measure_says_how_many_more_images_each_class_needs_to_reach_the_floor():
+    classes = "{floor: 10, classes: [{class: 'a', n: 8}, {class: 'b', n: 10}, {class: 'c', instances: 7}]}"
+    sides = "{floor: 10, normal: 12, abnormal: 4}"
+    expression = f"[missingText({classes}, {{a: 'Defect'}}), missingText({sides}, {{}}), missingText({{floor: 10}}, {{}})]"
+    found = node_json(("shell", "measure.js"), "missingText", expression)
+    assert found[0].count("ui.evaluate.next.missing_") == 2
+    assert "ui.evaluate.next.missing_defect" in found[1]
+    assert found[2] == ""
+
+
+@needs_node
 def test_an_anomaly_measure_counts_the_images_it_did_not_score_once_as_kept_when_it_learned():
     # its `without_score` already holds the ones left out as nearly the same as an example
     measure = "{status: 'measured', n: 6, similar_to_example: 2, without_score: 3}"

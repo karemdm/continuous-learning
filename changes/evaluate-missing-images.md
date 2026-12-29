@@ -1,0 +1,1 @@
+- Evaluate: when a version has no numbers for lack of images kept to measure, the In short step now says how many more of each class are missing, and the Help loop lines no longer have two colons.

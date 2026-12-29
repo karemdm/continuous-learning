@@ -6,7 +6,7 @@
  */
 
 import { localized } from "./families.js";
-import { formatDecimal, formatNumber } from "./format.js";
+import { formatDecimal, formatList, formatNumber } from "./format.js";
 import { t } from "./i18n.js";
 
 /** The Normal images a threshold of the anomaly type needs (`MIN_NORMAL` of `ml/anomaly/anomaly.py`). */
@@ -295,6 +295,34 @@ export function shortByNearCopies(measure, kept) {
   }
   const floor = measure.floor ?? 0;
   return classesBelowFloor(measure.classes ?? [], floor).filter((id) => (kept[id] ?? 0) >= floor);
+}
+
+/**
+ * Say how many more images (or reference boxes) of each class a measure needs to reach its floor.
+ * @param {Object|null|undefined} measure - the `measure` of a version card: `classes` (`n` images, or `instances` of
+ *   boxes), or the `normal` and `abnormal` counts of an anomaly measure, with `floor`.
+ * @param {Object<string, string>} names - the name of each class by id.
+ * @returns {string} for example "2 more Defect images and 3 more Normal images", or "" when no class is known to be short.
+ */
+export function missingText(measure, names) {
+  const floor = measure?.floor ?? 0;
+  const parts = [];
+  for (const item of measure?.classes ?? []) {
+    const boxes = item.instances !== undefined;
+    const lack = floor - (boxes ? item.instances : item.n ?? floor);
+    if (lack > 0) {
+      parts.push(t(boxes ? "ui.evaluate.next.missing_boxes" : "ui.evaluate.next.missing_class", { count: lack, name: names[item.class] ?? item.class }));
+    }
+  }
+  if (!parts.length && measure?.normal !== undefined && measure.abnormal !== undefined) {
+    if (measure.normal < floor) {
+      parts.push(t("ui.evaluate.next.missing_class", { count: floor - measure.normal, name: "Normal" }));
+    }
+    if (measure.abnormal < floor) {
+      parts.push(t("ui.evaluate.next.missing_defect", { count: floor - measure.abnormal }));
+    }
+  }
+  return formatList(parts);
 }
 
 /**
