@@ -179,7 +179,7 @@ src/continuous_learning/ml/
   sam_helper.py              the warm SAM 2.1 workers of click-to-segment: start, decode, idle stop
   embeddings.py              EmbeddingStore: the workspace cache keyed by (image hash, extractor_fp)
   embed.py                   the ml_embed job: weights, missing images, worker, segments, groups
-  groups.py                  near-duplicate groups (connected components of cosine)
+  groups.py                  near-duplicate groups (images alike two by two by cosine)
   heads.py                   prototype, ridge and k-NN heads and the levels (NumPy, runs in the server)
   learn.py                   the learn_and_suggest job: support, head, measure, card, suggestions
   measure.py                 accuracy, macro-F1, recall, precision and F1 per class with a seeded group bootstrap

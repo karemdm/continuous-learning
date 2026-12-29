@@ -5,6 +5,7 @@ from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.data.groups import (
     GROUPS_FILE,
     Groups,
+    connected_groups,
     kept_apart,
     load_groups,
     near_duplicate_groups,
@@ -19,11 +20,31 @@ def rows(*angles):
     return np.array([[np.cos(a), np.sin(a), 0.0] for a in angles], dtype=np.float32)
 
 
-def test_groups_are_connected_components_named_by_their_smallest_id():
-    # c-a and a-d are close (cos 0.995), c-d further (cos 0.98): still one group by chaining
+def test_groups_are_named_by_their_smallest_id_and_a_chain_is_not_one_group():
+    # c-a and a-d are close (cos 0.995), c-d further (cos 0.98): d is no copy of c, so not in their group
     vectors = rows(0.0, 0.1, 1.5, -0.1, 3.0)
     groups = near_duplicate_groups(["c", "a", "z", "d", "b"], vectors, threshold=0.99)
+    assert groups == {"c": "a", "a": "a", "d": "d", "z": "z", "b": "b"}
+
+
+def test_connected_groups_follow_a_chain():
+    vectors = rows(0.0, 0.1, 1.5, -0.1, 3.0)
+    groups = connected_groups(["c", "a", "z", "d", "b"], vectors, 0.99, block=2)
     assert groups == {"c": "a", "a": "a", "d": "a", "z": "z", "b": "b"}
+
+
+def test_every_image_of_a_group_is_alike_every_other():
+    # a chain, each image 0.05 rad from the next: only images within 0.14 rad (cos 0.99) group
+    vectors = rows(*(0.05 * step for step in range(12)))
+    ids = [f"i{n:02d}" for n in range(12)]
+    groups = near_duplicate_groups(ids, vectors, threshold=0.99, block=5)
+    members: dict[str, list[int]] = {}
+    for index, image_id in enumerate(ids):
+        members.setdefault(groups[image_id], []).append(index)
+    assert sorted(len(group) for group in members.values()) == [3, 3, 3, 3]
+    for group in members.values():
+        block = vectors[group] @ vectors[group].T
+        assert (block >= 0.99).all()
 
 
 def test_the_threshold_decides_and_blocks_give_the_same_answer():

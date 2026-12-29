@@ -989,8 +989,8 @@ repository and the model card are Apache-2.0, which is what the catalogue record
 
 ### 3.5 Groups and near-duplicates
 
-- Near-duplicate groups by embedding (`data/groups.py`): connected components of cosine >= `threshold` between the
-  cached vectors of a project's images (0.95 by default; how it was chosen is in
+- Near-duplicate groups by embedding (`data/groups.py`): images whose cosines are all >= `threshold`, two by two
+  (the connected components of the relation, split so that a chain is not one group), between the cached vectors of a project's images (0.95 by default; how it was chosen is in
   [evaluation.md](models/evaluation.md#5-near-duplicate-groups-in-practice)). The group id is the smallest image id
   of the group. The `embed` job computes them after every run (also when nothing was missing) and writes
   `projects/<id>/groups.json`; `GET /projects/{id}/ml/groups` gives the group of each image.
