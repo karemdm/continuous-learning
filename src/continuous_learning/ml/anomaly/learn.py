@@ -59,6 +59,7 @@ from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.anomaly.anomaly import (
     MIN_NORMAL,
     calibrate_levels,
+    measured_sides,
 )
 from continuous_learning.ml.anomaly.choice import (
     ANOMALY_FAMILY,
@@ -367,6 +368,7 @@ def calibrate_and_measure(run: AnomalyRun) -> None:
         [scores[image_id] for image_id in run.defects if image_id in scores],
         [scores[image_id] for image_id in run.to_predict],
         chosen,
+        measured_sides(measured, run.normal),
     )
     run.threshold = run.levels.threshold.value
     folders = {i: run.records[i].group for i in run.measured_ids if i in run.records}

@@ -12,7 +12,12 @@ measures them:
 - **Levels, in words** (``calibrate_levels``, ``level_of``): the threshold decides the side (normal or
   abnormal); the level follows the rule of classification (``heads.margin_calibration``) and boxes
   (``box_levels.score_calibration``) on the out-of-sample answers, which come for free: the leave-one-out
-  scores of the Normal images and the scores of the images labelled with a defect class (never in the bank).
+  scores of the Normal images, the scores of the images labelled with a defect class and those of the images
+  kept to measure, with their reference class (none of them is in the bank). The images kept to measure count
+  because a folder imported with its classes keeps most of its images to measure, every defect image among
+  them, so the examples alone could never make an answer Likely; as for several classes per image
+  (``multi_levels.py``), the share of right Likely answers that Evaluate then shows on them is partly measured
+  on the images the levels were chosen on. The threshold ``auto`` stays on the Normal examples alone.
   **Likely abnormal** from the lowest score above the threshold from which the answers are at least
   ``LIKELY_MIN_ANSWERS`` and the Wilson lower bound (``LIKELY_Z``) of their share of defect images is at least
   ``LIKELY_PRECISION``, and the same share at the mix of images expected in use (``expected_precision``,
@@ -28,7 +33,7 @@ measures them:
   seeded group bootstrap of ``measure.py`` and a floor of ``FLOOR_PER_SIDE`` (10) images on each side.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -121,6 +126,8 @@ class Levels:
             threshold).
         share_from: where that share comes from: ``predicted`` (estimated on the images to predict) or
             ``labelled`` (the labelled images); None without a threshold.
+        separation: how far apart the Normal and the defect examples score (``separation``).
+        measured: how many images kept to measure the levels were calibrated on, with the examples.
     """
 
     threshold: Threshold
@@ -133,13 +140,14 @@ class Levels:
     defect_share: float | None = None
     share_from: str | None = None
     separation: JsonObject | None = None
+    measured: int = 0
 
     def to_json(self) -> JsonObject:
         """Give the levels as a version card can store them (cut points null when no answer is Likely).
 
         Returns:
             ``{threshold, median, normal_images, likely_abnormal, likely_normal, abnormal, normal,
-            missing_images: {defect, normal}, defect_share: {value, from}, separation}``.
+            missing_images: {defect, normal}, defect_share: {value, from}, separation, measured}``.
         """
         return {
             "threshold": self.threshold.value,
@@ -155,6 +163,7 @@ class Levels:
                 "from": self.share_from,
             },
             "separation": self.separation,
+            "measured": self.measured,
         }
 
     @classmethod
@@ -181,6 +190,7 @@ class Levels:
             share.get("value"),
             share.get("from"),
             data.get("separation"),
+            int(data.get("measured") or 0),
         )
 
 
@@ -353,21 +363,45 @@ def _side(
     return float("inf"), found, missing_answers(hits[at], at + 1 - hits[at], total, other_total, share)
 
 
+def measured_sides(
+    measured: tuple[Mapping[str, float], Mapping[str, str]], normal: str
+) -> tuple[list[float], list[float]]:
+    """Split the scores of the images kept to measure by the side of their reference class.
+
+    Args:
+        measured: the score of each measured image and the reference class of each image kept to measure.
+        normal: the id of the Normal class.
+
+    Returns:
+        The scores of the measured images whose reference is Normal, then of those with a defect class.
+    """
+    scores, reference = measured
+    normal_side = [score for image_id, score in scores.items() if reference.get(image_id) == normal]
+    defect_side = [
+        score for image_id, score in scores.items() if reference.get(image_id) not in (None, normal)
+    ]
+    return normal_side, defect_side
+
+
 def calibrate_levels(
     normal_scores: Sequence[float],
     defect_scores: Sequence[float],
     predicted_scores: Sequence[float] = (),
     chosen: float | None = None,
+    measured: tuple[Sequence[float], Sequence[float]] = ((), ()),
 ) -> Levels:
     """Choose the threshold and calibrate both levels on the out-of-sample answers.
 
     Args:
-        normal_scores: the leave-one-out score of each Normal image (never one kept to measure).
+        normal_scores: the leave-one-out score of each Normal image (never one kept to measure); they alone
+            set the threshold ``auto``.
         defect_scores: the score of each image labelled with a defect class (never one kept to measure).
         predicted_scores: the scores of the images to predict, only to estimate their share of defect images
             (``expected_defect_share``).
         chosen: a threshold that replaces the one ``auto`` (``threshold_choice.threshold_used``); it still
             needs ``MIN_NORMAL`` Normal scores.
+        measured: the scores of the images kept to measure whose reference is Normal, then of those whose
+            reference is a defect class; they join the examples of their side for the levels.
 
     Returns:
         The levels. Below ``MIN_NORMAL`` Normal scores both sides are ``no_threshold`` and
@@ -385,6 +419,9 @@ def calibrate_levels(
         return Levels(
             threshold, float("inf"), float("-inf"), empty, dict(empty), None, missing, separation=apart
         )
+    kept = int(len(measured[0]) + len(measured[1]))
+    normal = np.concatenate([normal, _finite(measured[0])])
+    defect = np.concatenate([defect, _finite(measured[1])])
     share = expected_defect_share(normal, defect, _finite(predicted_scores), threshold.value)
     normal_share = None if share is None else 1.0 - share
     scores = np.concatenate([normal, defect])
@@ -413,6 +450,7 @@ def calibrate_levels(
         float(weighted),
         PREDICTED if share is not None else LABELLED,
         apart,
+        kept,
     )
 
 
