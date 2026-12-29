@@ -24,7 +24,12 @@ check set).
 
 **Levels, in words** (`ml/anomaly/anomaly.py`): the threshold decides the side, normal or abnormal; the level has the same
 guarantee as in classification and for boxes. The out-of-sample answers are the leave-one-out scores of the Normal
-images and the scores of the images labelled with a defect class (never in the bank). **Likely abnormal** starts at
+images, the scores of the images labelled with a defect class and the scores of the images kept to measure, on the
+side of their reference class (none of them is in the bank; the threshold `auto` stays on the Normal examples alone).
+The images kept to measure count because a folder imported with its classes keeps most of its images, and every
+defect image, to measure: the examples alone could never make an answer Likely. As for several classes per image,
+the share of right Likely answers that Evaluate then shows on them is partly measured on the images the levels were
+chosen on. The card counts them (`levels.measured`). **Likely abnormal** starts at
 the lowest score above the threshold from which the answers are at least 10 and two bounds reach 0.9:
 
 - the Wilson lower bound (one-sided 95%) of their share of defect images, the rule of classification and boxes;
@@ -33,8 +38,7 @@ the lowest score above the threshold from which the answers are at least 10 and 
   defect images expected among the images to predict, not by the mix of the labelled images. That share is
   estimated from the scores of the images to predict (the share above the threshold, corrected by how many defects
   and Normal images pass it, an adjusted count); with fewer than 10 images to predict, or when the threshold does
-  not separate the labelled images, it is the share among the labelled images. The images kept to measure never
-  enter it.
+  not separate the labelled images, it is the share among the labelled images and the images kept to measure.
 
 The upper bound of the Normal images flagged is what keeps a cut with no wrong answer out of few Normal images from
 looking perfect: when defects are rare among the images to predict, Likely abnormal needs many Normal images that

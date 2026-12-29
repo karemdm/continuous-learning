@@ -248,3 +248,22 @@ def test_a_chosen_threshold_replaces_the_one_auto_only_when_there_is_one():
     assert chosen.threshold.value == 0.05
     assert chosen.threshold.median == anomaly.calibrate_levels(NORMAL_SCORES, [0.9] * 20).threshold.median
     assert anomaly.calibrate_levels([0.1, 0.2], [0.9], chosen=0.05).threshold.value is None
+
+
+def test_the_images_kept_to_measure_join_the_examples_of_their_side_for_the_levels():
+    # a folder imported with its classes: 10 Normal examples, every defect image kept to measure
+    examples = np.linspace(0.1, 0.2, 10)
+    alone = anomaly.calibrate_levels(examples, [])
+    assert alone.normal["status"] != LIKELY_OK and alone.abnormal["status"] == anomaly.NO_DEFECT
+    kept_normal, kept_defect = np.linspace(0.05, 0.2, 120), np.linspace(0.5, 0.9, 30)
+    levels = anomaly.calibrate_levels(examples, [], measured=(kept_normal, kept_defect))
+    assert levels.threshold == alone.threshold  # the threshold stays on the Normal examples
+    assert levels.normal["status"] == levels.abnormal["status"] == LIKELY_OK
+    assert anomaly.level_of(0.1, levels) == (anomaly.NORMAL, LIKELY)
+    assert levels.measured == 150 and anomaly.Levels.from_json(levels.to_json()).measured == 150
+
+
+def test_the_measured_scores_split_by_the_reference_class():
+    scores = {"a": 0.1, "b": 0.8, "c": 0.2}
+    reference = {"a": "normal", "b": "scratch", "c": "normal", "d": "scratch"}
+    assert anomaly.measured_sides((scores, reference), "normal") == ([0.1, 0.2], [0.8])
