@@ -3662,6 +3662,7 @@
   "ui.storage.embeddings.what_project.one": "{count} vector of the images of {name} will be deleted.",
   "ui.storage.embeddings.what_project.other": "{count} vectors of the images of {name} will be deleted.",
   "ui.storage.weights.title": "Network weights",
+  "ui.storage.weights.files": "Downloaded files",
   "ui.storage.weights.help": "Pretrained networks that were downloaded. Those that neither a version nor click-to-segment in Label uses can be deleted; downloading one again asks for your consent.",
   "ui.storage.weights.verify": "Verify weights",
   "ui.storage.weights.intact": "The downloaded weights are intact.",

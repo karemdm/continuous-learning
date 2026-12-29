@@ -293,8 +293,7 @@ function weightsBlock(data, busy, reload, paths, labels) {
   return el(
     "div",
     { class: "storage-block", "data-storage-block": "weights" },
-    el("div", { class: "storage-head" }, el("h4", { text: t("ui.storage.weights.title") }), el("div", { class: "storage-actions" }, verifyButton(busy || data.files.length === 0, reload), button)),
-    el("p", { class: "muted", text: t("ui.storage.weights.help") }),
+    el("div", { class: "storage-head" }, el("h4", { text: t("ui.storage.weights.files") }), el("div", { class: "storage-actions" }, verifyButton(busy || data.files.length === 0, reload), button)),
     data.files.length === 0
       ? el("p", { class: "storage-empty", text: t("ui.storage.weights.empty") })
       : el("p", { class: "storage-total", text: t("ui.storage.weights.counts", { used: data.files.length - unused.length, unused: unused.length }) }),
@@ -466,13 +465,15 @@ async function loadStorage(state) {
     pathLine(storage.paths.home, t("ui.storage.home.title")),
     el("h3", { class: "storage-section", text: t("ui.storage.caches.title") }),
     el("p", { class: "muted", text: t("ui.storage.caches.help") }),
-    weightsBlock(storage.weights, busy, reload, storage.paths.weights, weightsLabels(catalogue.families ?? [])),
-    autoClearRow(settings.clear_weights_after_learning),
     ...FOLDER_CACHES.map((kind) => folderBlock(kind, storage.caches[kind], busy, reload, storage.paths[kind], storage.files?.[kind])),
     embeddingsBlock(storage.embeddings, busy, reload, storage.paths.embeddings),
     folderBlock("thumbs", storage.caches.thumbs, busy, reload, storage.paths.thumbs, storage.files?.thumbs),
     folderBlock("runs", storage.caches.runs, busy, reload, storage.paths.runs, storage.files?.runs),
     trashBlock(trash.projects.length, storage.caches.trash, busy, reload, storage.paths.trash),
+    el("h3", { class: "storage-section", text: t("ui.storage.weights.title") }),
+    el("p", { class: "muted", text: t("ui.storage.weights.help") }),
+    weightsBlock(storage.weights, busy, reload, storage.paths.weights, weightsLabels(catalogue.families ?? [])),
+    autoClearRow(settings.clear_weights_after_learning),
   );
 }
 

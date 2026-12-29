@@ -3662,6 +3662,7 @@
   "ui.storage.embeddings.what_project.one": "{count} embedding das imagens de {name} será apagado.",
   "ui.storage.embeddings.what_project.other": "{count} embeddings das imagens de {name} serão apagados.",
   "ui.storage.weights.title": "Pesos das redes",
+  "ui.storage.weights.files": "Arquivos baixados",
   "ui.storage.weights.help": "Redes pré-treinadas que foram baixadas. As que nenhuma versão nem o clique para segmentar de Rotular usa podem ser apagadas; baixar de novo pede o seu consentimento.",
   "ui.storage.weights.verify": "Verificar pesos",
   "ui.storage.weights.intact": "Os pesos baixados estão íntegros.",

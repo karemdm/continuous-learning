@@ -57,7 +57,7 @@ def test_the_data_folder_comes_before_the_caches_with_its_own_copy_path():
         """,
     )
     titles, path = shown
-    assert titles == ["ui.storage.home.title", "ui.storage.caches.title"]
+    assert titles == ["ui.storage.home.title", "ui.storage.caches.title", "ui.storage.weights.title"]
     assert path == "C:/cl/home"
 
 
