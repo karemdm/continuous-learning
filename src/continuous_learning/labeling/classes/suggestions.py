@@ -1,7 +1,8 @@
 """Writing the suggestions of a model, and counting what is left to review."""
 
-from collections.abc import Collection, Iterable, Sequence
+from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import replace
+from typing import cast
 
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.boxes.status import STATUSES, StatusCounts, status_counts
@@ -200,15 +201,8 @@ class ClassSuggestions(LabelStore):
             DamagedFile: if ``images.json`` cannot be read.
         """
         require_type(self.projects.get(project_id), annotation_type)
-        known = self.images.active(project_id)
-        wanted: Iterable[str] = known if only is None else [item for item in only if item in known]
-        with self.projects.lock(project_id):
-            entries = self._index(project_id, annotation_type).entries
-            found: Iterable[LabelEntry | None] = (entries.get(image_id) for image_id in wanted)
-            classes = class_filter(class_id)
-            if classes:
-                found = (entry for entry in found if in_class_scope(entry, classes))
-            return review_counts(found, include_reference)
+        scope = (only, include_reference, class_id)
+        return cast(ReviewCounts, self._scope_counts(project_id, annotation_type, scope, review_counts))
 
     def status_summary(
         self,
@@ -240,15 +234,45 @@ class ClassSuggestions(LabelStore):
         """
         require_type(self.projects.get(project_id), annotation_type)
         status_filter(STATUSES, annotation_type)
+        scope = (only, include_reference, class_id)
+        return cast(StatusCounts, self._scope_counts(project_id, annotation_type, scope, status_counts))
+
+    def _scope_counts(
+        self,
+        project_id: str,
+        annotation_type: str,
+        scope: tuple[Sequence[str] | None, bool, str | Collection[str] | None],
+        count: Callable[[Iterable[LabelEntry | None], bool], object],
+    ) -> object:
+        """Count the entries of a scope, keeping the counts of the whole project until the next write.
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+            scope: ``only``, ``include_reference`` and ``class_id`` as ``review_summary`` takes them.
+            count: what counts the entries (``review_counts`` or ``status_counts``).
+
+        Returns:
+            What ``count`` gives for the entries of the images of the scope.
+        """
+        only, include_reference, class_id = scope
         known = self.images.active(project_id)
         wanted: Iterable[str] = known if only is None else [item for item in only if item in known]
+        classes = class_filter(class_id)
+        whole = only is None and not classes
+        key = (count.__name__, annotation_type, str(include_reference))
         with self.projects.lock(project_id):
-            entries = self._index(project_id, annotation_type).entries
-            found: Iterable[LabelEntry | None] = (entries.get(image_id) for image_id in wanted)
-            classes = class_filter(class_id)
+            index = self._index(project_id, annotation_type)
+            kept = index.summaries.get(key) if whole else None
+            if kept is not None and kept[0] is known:  # the same images and no write since
+                return kept[1]
+            found: Iterable[LabelEntry | None] = (index.entries.get(image_id) for image_id in wanted)
             if classes:
                 found = (entry for entry in found if in_class_scope(entry, classes))
-            return status_counts(found, include_reference)
+            counts = count(found, include_reference)
+            if whole:
+                index.summaries[key] = (known, counts)
+            return counts
 
 
 def _standing_rejections(project: Project, current: LabelRecord, annotation_type: str) -> Sequence[str]:
