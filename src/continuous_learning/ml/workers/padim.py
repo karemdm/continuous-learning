@@ -19,17 +19,19 @@ and ``batch_size``; ``spec["test"]["random_weights"]`` (tests only) builds the n
   each Normal image (its L2-normalised mean feature).
 - ``predict``: every image gets its patch score map ``out/anomaly/<image id>.npy`` (float16, the patch
   grid), its image score (the largest patch score) in ``out/image_scores.npy``, and its global embedding in
-  ``out/vectors.npy``; the ids are in ``out/ids.json``.
+  ``out/vectors.npy``; the ids are in ``out/ids.json``. Each answer is kept as soon as it is made, as in
+  ``anomalydino.py`` (``score_all``), so a job that resumes does not score the images again.
 """
 
 import json
 import time
+from functools import partial
 from typing import Any
 
 import _gaussian
 import numpy as np
 import torch
-from _common import BANK_FILE, FIT_PHASE, LOO_PHASE, NORMAL_VECTORS_FILE, PREDICT_PHASE, VECTORS_FILE
+from _common import BANK_FILE, FIT_PHASE, LOO_PHASE, NORMAL_VECTORS_FILE
 from _resnet_patches import ResNetFamily
 
 DEFAULT_RESOLUTION = 256
@@ -179,7 +181,7 @@ class Family(ResNetFamily):  # type: ignore[misc]
         return scores
 
     def predict(self, session: Any) -> dict[str, Any]:
-        """Score the images of the spec against the Gaussians of a ``fit``.
+        """Score the images of the spec against the Gaussians of a ``fit`` (``score_all``).
 
         Args:
             session: the protocol session.
@@ -188,34 +190,27 @@ class Family(ResNetFamily):  # type: ignore[misc]
             ``{scored, skipped, total, seconds, images_per_second, foreground_mask, device}``.
         """
         load = np.load(str(self.bank_path))
-        mean, inverse = load["mean"], load["inverse"]
         self.load()
         self.indices = load["indices"].astype(np.int64)
-        maps_dir = self.out_dir / "anomaly"
-        maps_dir.mkdir(parents=True, exist_ok=True)
-        started = time.perf_counter()
-        shape = self.grid()
-        read, tokens, vectors = self.read(session, PREDICT_PHASE)
-        scores = np.zeros(len(read), dtype=np.float32)
-        for index, (image, item) in enumerate(zip(read, tokens, strict=True)):
-            if session.cancelled():
-                break
-            heat = _gaussian.mahalanobis(item, mean, inverse).reshape(shape)
-            scores[index] = float(heat.max())
-            np.save(maps_dir / f"{image['id']}.npy", heat.astype(np.float16))
-        np.save(self.out_dir / "image_scores.npy", scores)
-        np.save(self.out_dir / VECTORS_FILE, self.stack_vectors(vectors))
-        (self.out_dir / "ids.json").write_text(json.dumps([image["id"] for image in read]), encoding="utf-8")
-        seconds = time.perf_counter() - started
-        return {
-            "scored": len(read),
-            "skipped": [item["id"] for item in self.images if item not in read],
-            "total": len(self.images),
-            "seconds": round(seconds, 3),
-            "images_per_second": round(len(read) / seconds, 3) if seconds > 0 and read else 0.0,
-            "foreground_mask": False,
-            "device": self.device,
-        }
+        heat_of = partial(self.max_map, self.grid(), load["mean"], load["inverse"])
+        return {**self.score_all(session, heat_of), "foreground_mask": False}
+
+    def max_map(
+        self, shape: tuple[int, int], mean: np.ndarray, inverse: np.ndarray, tokens: np.ndarray
+    ) -> tuple[np.ndarray, float]:
+        """Give the Mahalanobis map of one image and its image score, the highest patch score.
+
+        Args:
+            shape: the patch grid.
+            mean: the mean of each patch position.
+            inverse: the inverse covariance of each patch position.
+            tokens: float32 ``(patches, dim)``.
+
+        Returns:
+            ``(map float32 (h, w), image score)``.
+        """
+        heat = _gaussian.mahalanobis(tokens, mean, inverse).reshape(shape)
+        return heat, float(heat.max())
 
     def self_check(self, session: Any) -> dict[str, Any]:
         """Check the contract on random inputs: feature shape, unit embeddings, 0 on the mean.

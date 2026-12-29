@@ -21,13 +21,19 @@ optional), ``inputs.bank`` (``predict``: the ``bank.npz`` of a ``fit``), ``devic
   token), in the order of the ``ids`` of the bank.
 - ``predict``: every image gets its patch score map ``out/anomaly/<image id>.npy`` (float16, the patch grid)
   and its image score in ``out/image_scores.npy`` (float32, in the order of ``out/ids.json``), and its global
-  embedding in ``out/vectors.npy`` (float16, same order), which the server orders the images with.
+  embedding in ``out/vectors.npy`` (float16, same order), which the server orders the images with. The images
+  are read and scored batch by batch, and each one keeps its score and embedding in ``out/scored/<id>.npz`` as
+  soon as it is scored (``score_all``): a job that resumes after a restart or a cancel does not score them
+  again when the bank, the version and the settings are the same (``_common.kept_outputs``).
 
 The scoring itself (k-NN, top-1% aggregation, foreground mask) is ``_anomaly.py``.
 """
 
+import hashlib
 import json
 import time
+from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -42,6 +48,10 @@ from _common import BANK_FILE, FIT_PHASE, LOO_PHASE, NORMAL_VECTORS_FILE, PREDIC
 DEFAULT_RESOLUTION = 448
 BANK_CHUNK = 32768  # bank rows compared at once (patches x chunk x 4 bytes of similarities)
 SELF_CHECK_SIZE = 56  # four patches a side
+MAPS_DIR = "anomaly"  # ``predict``: the patch score map of each image
+SCORED_DIR = (
+    "scored"  # ``predict``: the score and embedding of each image scored, kept for a job that resumes
+)
 
 
 class Family:
@@ -73,6 +83,10 @@ class Family:
         inputs: dict[str, Any] = spec.get("inputs") or {}
         self.images: list[dict[str, Any]] = list(inputs.get("images") or [])
         self.bank_path = inputs.get("bank")
+        # the images are left out: each answer is of one image (``score_all``)
+        self.stamp = _common.inputs_stamp(
+            {**spec, "inputs": {k: v for k, v in inputs.items() if k != "images"}}
+        )
         self.model: Any = None
 
     def load(self) -> float:
@@ -159,23 +173,99 @@ class Family:
         for start in range(0, total, self.batch_size):
             if session.cancelled():
                 break
-            arrays: list[np.ndarray] = []
-            chunk: list[dict[str, Any]] = []
-            for image in self.images[start : start + self.batch_size]:
-                try:
-                    arrays.append(
-                        _embedding.prepare(image["path"], self.size, self.mean, self.std, self.interpolation)
-                    )
-                    chunk.append(image)
-                except _embedding.UNREADABLE as error:
-                    _common.warn_unreadable(session, image["id"], error)
-            if arrays:
-                found, whole = self.encode(np.stack(arrays))
-                tokens.extend(found)
-                vectors.extend(whole)
-                read.extend(chunk)
+            found = self.read_batch(session, self.images[start : start + self.batch_size])
+            read.extend(found[0])
+            tokens.extend(found[1])
+            vectors.extend(found[2])
             session.progress(phase, min(total, start + self.batch_size), total)
         return read, tokens, vectors
+
+    def read_batch(
+        self, session: Any, images: list[dict[str, Any]]
+    ) -> tuple[list[dict[str, Any]], list[np.ndarray], list[np.ndarray]]:
+        """Decode a batch of images and give their patch tokens; an unreadable image is skipped.
+
+        Args:
+            session: the protocol session (a ``bad_image`` warning for an unreadable image).
+            images: ``[{id, path}]``.
+
+        Returns:
+            As ``read``, for the images of the batch.
+        """
+        arrays: list[np.ndarray] = []
+        read: list[dict[str, Any]] = []
+        for image in images:
+            try:
+                arrays.append(
+                    _embedding.prepare(image["path"], self.size, self.mean, self.std, self.interpolation)
+                )
+                read.append(image)
+            except _embedding.UNREADABLE as error:
+                _common.warn_unreadable(session, image["id"], error)
+        if not arrays:
+            return [], [], []
+        tokens, vectors = self.encode(np.stack(arrays))
+        return read, list(tokens), list(vectors)
+
+    def score_all(
+        self, session: Any, heat_of: Callable[[np.ndarray], tuple[np.ndarray, float]]
+    ) -> dict[str, Any]:
+        """Read and score the images of the spec batch by batch, keeping each answer as soon as it is made.
+
+        The images an earlier attempt of the job scored with the same bank, version and settings are not read
+        again (``_common.kept_outputs``); they count as done and kept. ``image_scores.npy``, ``vectors.npy``
+        and ``ids.json`` are written at the end from the answers kept, in the order of the spec.
+
+        Args:
+            session: the protocol session.
+            heat_of: gives the patch map (float32, the grid) and the image score of the tokens of one image.
+
+        Returns:
+            ``{scored, skipped, total, seconds, images_per_second, device}``; the speed counts this attempt.
+        """
+        started = time.perf_counter()
+        ids = [str(image["id"]) for image in self.images]
+        digest = hashlib.sha256(self.stamp.encode("utf-8"))
+        digest.update(Path(str(self.bank_path)).read_bytes())  # a bank learned again scores differently
+        scored = self.out_dir / SCORED_DIR
+        kept = _common.kept_outputs(scored, ids, digest.hexdigest())
+        maps = self.out_dir / MAPS_DIR
+        maps.mkdir(parents=True, exist_ok=True)
+        left = [image for image in self.images if str(image["id"]) not in kept]
+        done, total, new = len(kept), len(self.images), 0
+        session.progress(PREDICT_PHASE, done, total, kept=len(kept))
+        for start in range(0, len(left), self.batch_size):
+            if session.cancelled():
+                break
+            batch = left[start : start + self.batch_size]
+            read, tokens, vectors = self.read_batch(session, batch)
+            for image, item, vector in zip(read, tokens, vectors, strict=True):
+                heat, value = heat_of(item)
+                np.save(maps / f"{image['id']}.npy", heat.astype(np.float16))  # whole before its answer
+                _common.save_npz(
+                    scored / f"{image['id']}.npz", score=np.float32(value), vector=vector.astype(np.float16)
+                )
+            done, new = done + len(batch), new + len(read)
+            session.progress(PREDICT_PHASE, done, total, kept=len(kept))
+        answered = {image_id: None for image_id in ids if (scored / f"{image_id}.npz").is_file()}
+        values: list[float] = []
+        vectors_kept: list[np.ndarray] = []
+        for image_id in answered:
+            with np.load(scored / f"{image_id}.npz") as answer:
+                values.append(float(answer["score"]))
+                vectors_kept.append(answer["vector"])
+        np.save(self.out_dir / "image_scores.npy", np.asarray(values, dtype=np.float32))
+        np.save(self.out_dir / VECTORS_FILE, self.stack_vectors(vectors_kept))
+        (self.out_dir / "ids.json").write_text(json.dumps(list(answered)), encoding="utf-8")
+        seconds = time.perf_counter() - started
+        return {
+            "scored": len(answered),
+            "skipped": [image_id for image_id in ids if image_id not in answered],
+            "total": total,
+            "seconds": round(seconds, 3),
+            "images_per_second": round(new / seconds, 3) if seconds > 0 and new else 0.0,
+            "device": self.device,
+        }
 
     def mask_shares(self, tokens: list[np.ndarray], shape: tuple[int, int]) -> list[tuple[float, float]]:
         """Say how much of the centre and of the image the foreground mask keeps on each Normal image.
@@ -331,7 +421,7 @@ class Family:
         return scores
 
     def predict(self, session: Any) -> dict[str, Any]:
-        """Score the images of the spec against the bank of a ``fit``.
+        """Score the images of the spec against the bank of a ``fit`` (``score_all``).
 
         Args:
             session: the protocol session.
@@ -343,31 +433,9 @@ class Family:
         stacked = load["tokens"].astype(np.float32)
         masked = bool(load["masked"])
         self.load()
-        shape = self.grid()
         bank = torch.from_numpy(stacked).to(self.device)
-        maps_dir = self.out_dir / "anomaly"
-        maps_dir.mkdir(parents=True, exist_ok=True)
-        started = time.perf_counter()
-        read, tokens, vectors = self.read(session, PREDICT_PHASE)
-        scores = np.zeros(len(read), dtype=np.float32)
-        for index, (image, item) in enumerate(zip(read, tokens, strict=True)):
-            if session.cancelled():
-                break
-            heat, scores[index] = self.score(item, shape, masked, bank)
-            np.save(maps_dir / f"{image['id']}.npy", heat.astype(np.float16))
-        np.save(self.out_dir / "image_scores.npy", scores)
-        np.save(self.out_dir / VECTORS_FILE, self.stack_vectors(vectors))
-        (self.out_dir / "ids.json").write_text(json.dumps([image["id"] for image in read]), encoding="utf-8")
-        seconds = time.perf_counter() - started
-        return {
-            "scored": len(read),
-            "skipped": [item["id"] for item in self.images if item not in read],
-            "total": len(self.images),
-            "seconds": round(seconds, 3),
-            "images_per_second": round(len(read) / seconds, 3) if seconds > 0 and read else 0.0,
-            "foreground_mask": masked,
-            "device": self.device,
-        }
+        heat_of = partial(self.score, shape=self.grid(), masked=masked, bank=bank)
+        return {**self.score_all(session, heat_of), "foreground_mask": masked}
 
     def self_check(self, session: Any) -> dict[str, Any]:
         """Check the contract on random inputs: token shape and norm, a patch scores 0 against itself.

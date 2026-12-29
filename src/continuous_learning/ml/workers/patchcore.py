@@ -19,17 +19,19 @@ with random weights.
   mean feature).
 - ``predict``: every image gets its patch score map ``out/anomaly/<image id>.npy`` (float16, the patch grid),
   its image score (the largest patch score) in ``out/image_scores.npy``, and its global embedding in
-  ``out/vectors.npy``; the ids are in ``out/ids.json``.
+  ``out/vectors.npy``; the ids are in ``out/ids.json``. Each answer is kept as soon as it is made, as in
+  ``anomalydino.py`` (``score_all``), so a job that resumes does not score the images again.
 """
 
 import json
 import time
+from functools import partial
 from typing import Any
 
 import _coreset
 import numpy as np
 import torch
-from _common import BANK_FILE, FIT_PHASE, LOO_PHASE, NORMAL_VECTORS_FILE, PREDICT_PHASE, VECTORS_FILE
+from _common import BANK_FILE, FIT_PHASE, LOO_PHASE, NORMAL_VECTORS_FILE
 from _resnet_patches import ResNetFamily
 
 DEFAULT_RESOLUTION = 256
@@ -207,7 +209,7 @@ class Family(ResNetFamily):  # type: ignore[misc]
         return scores
 
     def predict(self, session: Any) -> dict[str, Any]:
-        """Score the images of the spec against the bank of a ``fit``.
+        """Score the images of the spec against the bank of a ``fit`` (``score_all``).
 
         Args:
             session: the protocol session.
@@ -217,32 +219,22 @@ class Family(ResNetFamily):  # type: ignore[misc]
         """
         load = np.load(str(self.bank_path))
         self.load()
-        shape = self.grid()
         bank = torch.from_numpy(load["tokens"].astype(np.float32)).to(self.device)
-        maps_dir = self.out_dir / "anomaly"
-        maps_dir.mkdir(parents=True, exist_ok=True)
-        started = time.perf_counter()
-        read, tokens, vectors = self.read(session, PREDICT_PHASE)
-        scores = np.zeros(len(read), dtype=np.float32)
-        for index, (image, item) in enumerate(zip(read, tokens, strict=True)):
-            if session.cancelled():
-                break
-            heat = self.patch_map(item, shape, bank)
-            scores[index] = float(heat.max())
-            np.save(maps_dir / f"{image['id']}.npy", heat.astype(np.float16))
-        np.save(self.out_dir / "image_scores.npy", scores)
-        np.save(self.out_dir / VECTORS_FILE, self.stack_vectors(vectors))
-        (self.out_dir / "ids.json").write_text(json.dumps([image["id"] for image in read]), encoding="utf-8")
-        seconds = time.perf_counter() - started
-        return {
-            "scored": len(read),
-            "skipped": [item["id"] for item in self.images if item not in read],
-            "total": len(self.images),
-            "seconds": round(seconds, 3),
-            "images_per_second": round(len(read) / seconds, 3) if seconds > 0 and read else 0.0,
-            "foreground_mask": False,
-            "device": self.device,
-        }
+        return {**self.score_all(session, partial(self.max_map, self.grid(), bank)), "foreground_mask": False}
+
+    def max_map(self, shape: tuple[int, int], bank: Any, tokens: np.ndarray) -> tuple[np.ndarray, float]:
+        """Give the patch map of one image and its image score, the highest patch score.
+
+        Args:
+            shape: the patch grid.
+            bank: the coreset on the device.
+            tokens: float32 ``(patches, dim)``.
+
+        Returns:
+            ``(map float32 (h, w), image score)``.
+        """
+        heat = self.patch_map(tokens, shape, bank)
+        return heat, float(heat.max())
 
     def self_check(self, session: Any) -> dict[str, Any]:
         """Check the contract on random inputs: patch shape, a patch scores 0 against itself, a far one above.
