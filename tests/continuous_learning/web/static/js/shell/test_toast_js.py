@@ -34,6 +34,24 @@ def test_a_review_answer_replaces_the_toast_of_the_one_before():
 
 
 @needs_node
+def test_over_the_bar_under_the_image_only_the_newest_toast_stays():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        region.classList.add("toasts-over");
+        mod.showToast("first");
+        mod.showToast("second");
+        const over = texts();
+        region.classList.remove("toasts-over");
+        mod.showToast("third");
+        return { over, after: texts() };
+        """,
+    )
+    assert shown == {"over": ["second"], "after": ["second", "third"]}
+
+
+@needs_node
 def test_a_toast_says_its_kind_unless_plain_keeps_one_sentence_and_the_oldest_leaves_first():
     shown = dom_run(
         MODULE,

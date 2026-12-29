@@ -28,7 +28,7 @@ const LEVELS = ["likely", "uncertain"];
  * @returns {Object} the state.
  */
 function createState(options) {
-  const s = { ...options, key: `mask_threshold_${options.projectId}`, steps: [0], place: 0, tally: { shown: 0, total: 0, acceptable: 0 }, scored: false, source: null, asking: false, seen: "", scopeSteps: false, batchCount: 0, likely: null, askFrom: null };
+  const s = { ...options, key: `mask_threshold_${options.projectId}`, steps: [0], place: 0, tally: { shown: 0, total: 0, acceptable: 0 }, scored: false, source: null, asking: false, seen: "", scopeSteps: false, batchCount: 0, reserved: false, likely: null, askFrom: null };
   // scopeSteps: true once the scope gave its cutoffs, the scores of the image no longer set the steps
   buildEnds(s);
   s.slider = el("input", { type: "range", class: "threshold-range", min: "0", max: "0", step: "1", value: "0", oninput: () => move(s, s.steps.length - 1 - Number(s.slider.value)) });
@@ -128,13 +128,16 @@ function paint(s) {
   const text = t("ui.maskreview.threshold.count", { count: tally.total, shown: formatNumber(tally.shown), total: formatNumber(tally.total) });
   paintLine(s, text);
   const hidden = scored && tally.total > 0 && tally.shown === 0;
-  s.count.textContent = hidden ? t("ui.maskreview.threshold.hidden", { count: tally.total }) : text;
+  const answered = s.reserved && tally.total === 0 && s.batchCount === 0;
+  const doneKey = answered && s.isComplete() ? "answered_done" : "answered";
+  s.count.textContent = answered ? t(`ui.maskreview.threshold.${doneKey}`) : hidden ? t("ui.maskreview.threshold.hidden", { count: tally.total }) : text;
   s.more.textContent = t("ui.maskreview.threshold.more");
   s.more.hidden = !hidden;
   paintActions(s);
-  s.element.hidden = tally.total === 0 && s.batchCount === 0;
+  s.element.hidden = tally.total === 0 && s.batchCount === 0 && !s.reserved;
   s.actions.hidden = s.element.hidden;
-  s.element.classList.toggle("is-batch-only", tally.total === 0);
+  s.element.classList.toggle("is-batch-only", tally.total === 0 && !answered);
+  s.element.classList.toggle("is-answered", answered);
   s.ask.hidden = !s.asking;
 }
 
@@ -264,6 +267,16 @@ function setTally(s, next) {
 }
 
 /**
+ * Keep the bar in its place, with one line that says every suggestion is answered, while the image on screen has none
+ * left to answer.
+ * @param {Object} s - the state of the bar.
+ * @param {boolean} on - true while the image on screen had suggestions and all of them were answered.
+ */
+function reserve(s, on) {
+  s.reserved = on;
+}
+
+/**
  * Move the slider one step when the version gives scores.
  * @param {Object} s - the state of the bar.
  * @param {number} direction - -1 shows fewer suggestions (a higher cutoff), 1 more.
@@ -281,13 +294,14 @@ function step(s, direction) {
  * @param {Function} options.onChange - called with the score from which suggestions are shown when the slider moves.
  * @param {Function} options.onAcceptAll - called when the person confirms the suggestions of the image that are shown (Shift+A).
  * @param {Function} options.onBatch - called when the person opens "Accept the likely...".
+ * @param {Function} [options.isComplete] - tells whether the image on screen is marked complete.
  * @returns {Object} the bar, with the same face as `createBoxThreshold`: `element`, `actions`, `dock()`, `setSteps`,
  *   `setBatch(count, likely)`, `setTally`, `value()`, `levels()`, `step(direction)`, `askAcceptAll()`, `asking()` and `refresh()`, plus
  *   `setScored(on)`, `setSource(model)` (the version of the suggestions of the image, when not the one of the header)
  *   and `setScores(scores)` (the steps of the image on screen, used until the scope gives its own).
  */
-export function createMaskThreshold({ projectId, onChange, onAcceptAll, onBatch }) {
-  const s = createState({ projectId, onChange, onAcceptAll, onBatch });
+export function createMaskThreshold({ projectId, onChange, onAcceptAll, onBatch, isComplete = () => false }) {
+  const s = createState({ projectId, onChange, onAcceptAll, onBatch, isComplete });
   s.ask.addEventListener("keydown", (event) => onAskKey(s, event));
   paint(s);
   return {
@@ -300,6 +314,7 @@ export function createMaskThreshold({ projectId, onChange, onAcceptAll, onBatch 
     setSource: (model) => setSource(s, model),
     setScores: (scores) => setScores(s, scores),
     setTally: (next) => setTally(s, next),
+    reserve: (on) => reserve(s, on),
     value: () => (s.scored ? s.steps[s.place] : 0),
     levels: () => new Set(LEVELS),
     step: (direction) => step(s, direction),

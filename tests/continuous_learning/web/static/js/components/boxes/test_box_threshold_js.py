@@ -9,7 +9,8 @@ from continuous_learning.web.pages import STATIC_DIR
 MODULE = ("components", "boxes", "box-threshold.js")
 
 BAR = """
-const bar = mod.createBoxThreshold({ projectId: "p1", onChange() {}, onAcceptAll() {}, onBatch() {} });
+let complete = false;
+const bar = mod.createBoxThreshold({ projectId: "p1", onChange() {}, onAcceptAll() {}, onBatch() {}, isComplete: () => complete });
 document.body.append(bar.element);
 const why = bar.element.querySelector(".threshold-why");
 const batch = bar.element.querySelector(".threshold-batch");
@@ -94,10 +95,17 @@ def test_the_bar_of_the_threshold_keeps_its_place_when_the_last_suggestion_is_an
         const gone = bar.element.hidden;
         bar.reserve(true);
         bar.refresh();
-        return { gone, kept: [bar.element.hidden, bar.element.classList.contains("is-answered"), count.textContent, why.hidden] };
+        const kept = [bar.element.hidden, bar.element.classList.contains("is-answered"), count.textContent, why.hidden];
+        complete = true;
+        bar.refresh();
+        return { gone, kept, done: count.textContent };
         """,
     )
-    assert shown == {"gone": True, "kept": [False, True, "ui.boxreview.threshold.answered", True]}
+    assert shown == {
+        "gone": True,
+        "kept": [False, True, "ui.boxreview.threshold.answered", True],
+        "done": "ui.boxreview.threshold.answered_done",
+    }
 
 
 def test_the_box_screen_reserves_the_bar_and_the_answered_bar_keeps_its_height():

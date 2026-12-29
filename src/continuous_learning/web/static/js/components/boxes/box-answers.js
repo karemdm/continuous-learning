@@ -51,49 +51,33 @@ export function deleteSelection(s) {
 }
 
 /**
- * Reject one suggestion (Delete or Reject on its row of the Shapes tab); after the last one of the image, say how
- * it starts to teach.
+ * Reject one suggestion (Delete or Reject on its row of the Shapes tab).
  * @param {Object} s - the state of the screen (`createState`).
  * @param {string} id - the suggestion.
  */
 export function rejectSuggestion(s, id) {
-  if (s.review.rejectOne(id) && s.review.count() === 0) {
-    sayAllAnswered(s);
-  }
+  s.review.rejectOne(id);
 }
 
 /**
- * Answer the selected suggested box; after the last one of the image, say how it starts to teach.
+ * Answer the selected suggested box.
  * @param {Object} s - the state of the screen (`createState`).
  * @param {boolean} reject - true for Reject, false for Accept.
  */
 export function answerSuggestion(s, reject) {
-  if ((reject ? s.review.reject() : s.review.accept()) && s.review.count() === 0) {
-    sayAllAnswered(s);
+  if (reject) {
+    s.review.reject();
+  } else {
+    s.review.accept();
   }
 }
 
 /**
- * Keep the image on screen once its last suggested box is answered: boxes may still be missing, and only an image
- * marked complete teaches the model (Mark complete then opens the next image when auto-advance is on).
- * @param {Object} s - the state of the screen (`createState`).
- */
-function sayAllAnswered(s) {
-  if (currentState(s)?.complete) {
-    return;
-  }
-  showToast(t(s.shaped ? "ui.maskreview.all_answered" : "ui.boxreview.all_answered"), { kind: "info", plain: true, group: "complete-pending" });
-}
-
-/**
- * Accept every suggestion of the image that the slider shows, whatever its level (one write, one Undo); when none is
- * left, say how the image starts to teach.
+ * Accept every suggestion of the image that the slider shows, whatever its level (one write, one Undo).
  * @param {Object} s - the state of the screen (`createState`).
  */
 export function acceptAll(s) {
-  if (s.review.acceptAll(true) > 0 && s.review.count() === 0 && s.review.tally().total === 0) {
-    sayAllAnswered(s);
-  }
+  s.review.acceptAll(true);
 }
 
 /**

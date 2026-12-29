@@ -57,7 +57,7 @@ function createState(options) {
   // ready: false until the first cutoffs arrive (the count is a skeleton and the slider waits)
   // reserved: the image on screen had suggestions and all are answered, so the bar keeps its place
   // likely: the calibration of Likely of the version that suggests, when known
-  const s = { ...options, key: `box_threshold_${projectId}`, steps: [0], place: 0, tally: { shown: 0, total: 0, acceptable: 0 }, asking: false, ready: false, batchBoxes: 0, reserved: false, likely: null, askFrom: null };
+  const s = { isComplete: () => false, ...options, key: `box_threshold_${projectId}`, steps: [0], place: 0, tally: { shown: 0, total: 0, acceptable: 0 }, asking: false, ready: false, batchBoxes: 0, reserved: false, likely: null, askFrom: null };
   buildEnds(s);
   s.slider = el("input", { type: "range", class: "threshold-range", min: "0", max: "0", step: "1", value: "0", oninput: () => move(s, s.steps.length - 1 - Number(s.slider.value)) });
   s.count = el("span", { class: "threshold-count", role: "status", "aria-live": "polite" });
@@ -130,7 +130,7 @@ function paint(s) {
   slider.setAttribute("aria-valuetext", text);
   const hidden = tally.total > 0 && tally.shown === 0;
   const answered = s.reserved && tally.total === 0 && s.batchBoxes === 0;
-  s.count.textContent = !s.ready ? "" : answered ? t("ui.boxreview.threshold.answered") : hidden ? t("ui.boxreview.threshold.hidden", { count: tally.total }) : text;
+  s.count.textContent = !s.ready ? "" : answered ? t(s.isComplete() ? "ui.boxreview.threshold.answered_done" : "ui.boxreview.threshold.answered") : hidden ? t("ui.boxreview.threshold.hidden", { count: tally.total }) : text;
   s.count.classList.toggle("is-skeleton", !s.ready);
   slider.classList.toggle("is-waiting", !s.ready);
   s.more.textContent = t("ui.boxreview.threshold.more");
@@ -264,6 +264,7 @@ function reserve(s, on) {
  *   the slider.
  * @param {Function} options.onAcceptAll - called when the person confirms the boxes of the image that are shown (Shift+A).
  * @param {Function} options.onBatch - called when the person opens "Accept the likely...".
+ * @param {Function} [options.isComplete] - tells whether the image on screen is marked complete.
  * @returns {Object} the bar: `element`, `actions` ("Accept the Likely...", which the screen may put in the strip
  *   of the image; `dock()` brings them back under the slider), `setSteps(thresholds)`, `setTally(tally)`, `value()`,
  *   `step(direction)` (1 for more boxes, -1 for fewer: the keys `[` and `]`), `setBatch(count, likely)`, `reserve(on)`

@@ -166,7 +166,9 @@ export function showToast(message, { kind = "info", actionLabel, onAction, timeo
     region.querySelectorAll(`.toast[data-group="${group}"]`).forEach((older) => older.remove());
   }
   region.append(toast);
-  while (region.children.length > MAX_VISIBLE) {
+  // over the bar under the image one row is all there is room for: the newest replaces the older one
+  const room = region.classList.contains("toasts-over") ? 1 : MAX_VISIBLE;
+  while (region.children.length > room) {
     region.firstElementChild.remove();
   }
   startToast(s);
