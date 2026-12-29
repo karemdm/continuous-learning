@@ -3,8 +3,15 @@ import json
 import pytest
 
 from continuous_learning.core.errors_projects import DamagedFile
-from continuous_learning.data.media.image_trash_file import TRASH_FILE, Trashed, read_trash, write_trash
+from continuous_learning.data.media.image_trash_file import (
+    TRASH_FILE,
+    Trashed,
+    read_trash,
+    read_trash_tasks,
+    write_trash,
+)
 from continuous_learning.projects.image_records import ImageRecord
+from continuous_learning.projects.task_models import Task
 
 
 def entry(key):
@@ -23,6 +30,14 @@ def test_what_is_written_is_read_back_in_order(tmp_path):
     write_trash(tmp_path, items)
     assert read_trash(tmp_path) == items
     assert list(read_trash(tmp_path)) == ["a" * 16, "b" * 16]
+
+
+def test_a_trashed_task_is_kept_while_one_of_its_images_is_in_the_trash(tmp_path):
+    kept, gone = Task(1, "A", "t", None, ("a" * 16, "z" * 16)), Task(2, "B", "t", None, ("y" * 16,))
+    write_trash(tmp_path, {"a" * 16: entry("a" * 16)}, [kept, gone])
+    assert read_trash_tasks(tmp_path) == {1: kept}
+    write_trash(tmp_path, {"a" * 16: entry("a" * 16)})
+    assert read_trash_tasks(tmp_path) == {}
 
 
 def test_an_empty_trash_leaves_no_file(tmp_path):

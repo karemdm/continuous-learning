@@ -135,10 +135,11 @@ def test_choosing_to_delete_for_good_changes_the_button_and_the_request():
         const label = dialog().querySelector(".btn-danger").textContent;
         dialog().querySelector(".btn-danger").click();
         await settle();
-        return { label, sent: sent.map((r) => [r.method, r.url, r.body]) };
+        const undo = toasts.textContent.includes("ui.label.undo");
+        return { label, sent: sent.map((r) => [r.method, r.url, r.body]), undo };
         """,
     )
-    assert shown["label"] == "ui.data.remove.confirm_good"
+    assert shown["label"] == "ui.data.remove.confirm_good" and shown["undo"] is False
     assert shown["sent"][0] == ["DELETE", "/api/projects/p1/images?purge=true", {"ids": ["i1", "i2"]}]
 
 

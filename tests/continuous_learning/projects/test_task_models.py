@@ -29,6 +29,7 @@ from continuous_learning.projects.task_models import (
     job_state,
     jobs_of,
     parse_job_size,
+    revived,
     with_job_state,
     with_task_images,
     without_images,
@@ -211,6 +212,14 @@ def test_an_image_goes_back_to_the_job_of_its_anchor_or_to_the_end_without_one()
     task = Task(1, "n", "t", 2, ("a", "b", "c"), job_lengths=(1, 2))
     assert [job.images for job in jobs_of(into_job(task, "a", ["x"]))] == [("a", "x"), ("b", "c")]
     assert [job.images for job in jobs_of(into_job(task, "", ["x"]))] == [("a",), ("b", "c"), ("x",)]
+
+
+def test_a_trashed_task_comes_back_once_with_its_jobs_and_a_free_name():
+    task = Task(4, "Scans", "t", 2, ("a", "b", "c"), open=True, job_states=((2, "done"),), job_lengths=(2, 1))
+    (back,) = revived([task], [Task(5, "scans", "t", None, ("z",))], {"a", "c"})
+    assert (back.id, back.name, back.open) == (4, "Scans (2)", False)
+    assert [job.images for job in jobs_of(back)] == [("a",), ("c",)] and back.job_states == ((2, "done"),)
+    assert revived([task], [task], {"a"}) == [] and revived([task], [], {"z"}) == []
 
 
 def test_an_image_that_leaves_and_comes_back_never_changes_the_images_of_the_other_jobs():

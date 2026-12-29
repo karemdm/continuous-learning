@@ -1,9 +1,11 @@
 """The trash of the images of a project: soft delete, restore and empty.
 
 Moving images to the trash takes them out of the project (the grid, the counts, the tasks, the model) but
-keeps their labels, their suggestions and their files, and the task and job each image was in. ``restore``
-brings them back as they were, into that job (the end of the task when the whole job left, a task named
-"Restored from trash" when the task is gone). ``empty`` deletes them for good: the labels go, and
+keeps their labels, their suggestions and their files, and the task and job each image was in; a task the
+move empties is removed from the project but kept in the trash. ``restore`` brings them back as they were,
+into that job (the end of the task when the whole job left; the task is made again, with its name, jobs and
+job states, when the trash emptied it; a task named "Restored from trash" only when the task is gone for
+another reason). ``empty`` deletes them for good: the labels go, and
 so do the original, the masks, the thumbnail and the embeddings that no other project lists. All three refuse
 while a job uses the project (``ProjectBusy``). The file is ``<project>/image_trash.json``
 (``data/media/image_trash_file.py``).
@@ -17,7 +19,7 @@ from collections.abc import Iterable
 
 from continuous_learning.core.errors_projects import ProjectBusy
 from continuous_learning.core.storage import utc_now
-from continuous_learning.data.media.image_trash_file import Trashed, read_trash, write_trash
+from continuous_learning.data.media.image_trash_file import Trashed, read_trash, read_trash_tasks, write_trash
 from continuous_learning.data.media.images import Images
 from continuous_learning.projects.tasks import Tasks
 
@@ -72,7 +74,11 @@ class ImageTrash:
             places = self.tasks.places(project_id, wanted)
             for key in (key for key in records if key in wanted):
                 trash[key] = Trashed(records[key], stamp, places.get(key))
-            write_trash(folder, trash)  # first: a crash after it only leaves the image in both lists
+            emptied = {task.id: task for task in self.tasks.emptied(project_id, wanted)}
+            tasks = {**read_trash_tasks(folder), **emptied}
+            write_trash(
+                folder, trash, tasks.values()
+            )  # first: a crash after it only leaves the image in both lists
             moved = self.images.remove(project_id, wanted, notify=False, reading_ok=True)
             self.tasks.discard(project_id, moved)
             return moved
@@ -100,8 +106,11 @@ class ImageTrash:
             chosen = [item for key, item in trash.items() if key in wanted]
             added = self.images.restore(project_id, [item.record for item in chosen])
             places = {item.record.id: item.place for item in chosen if item.place is not None}
-            self.tasks.put_back(project_id, added, places)
-            write_trash(folder, {key: item for key, item in trash.items() if key not in wanted})
+            tasks = read_trash_tasks(folder)
+            self.tasks.put_back(project_id, added, places, tasks.values())
+            write_trash(
+                folder, {key: item for key, item in trash.items() if key not in wanted}, tasks.values()
+            )
             return added
 
     def empty(self, project_id: str, image_ids: Iterable[str] | None = None) -> list[str]:
@@ -128,7 +137,8 @@ class ImageTrash:
             trash = read_trash(folder)
             wanted = set(trash) if image_ids is None else set(image_ids)
             gone = [item for key, item in trash.items() if key in wanted]
-            write_trash(folder, {key: item for key, item in trash.items() if key not in wanted})
+            kept = {key: item for key, item in trash.items() if key not in wanted}
+            write_trash(folder, kept, read_trash_tasks(folder).values())
             ids = [item.record.id for item in gone]
             self.images.notify_removed(project_id, ids)
             self.images.free_unlisted([item.record for item in gone])

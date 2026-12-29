@@ -6,6 +6,7 @@ from continuous_learning.core.errors_projects import ProjectBusy
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.image_collect import collect
 from continuous_learning.data.media.image_trash import ImageTrash
+from continuous_learning.data.media.image_trash_file import read_trash, write_trash
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.projects import Projects
@@ -74,10 +75,30 @@ def test_restored_images_go_back_to_their_job_or_to_one_task_when_theirs_is_gone
     trash.restore(project, [ids[2]])
     (task,) = trash.tasks.load(project)
     assert [job.images for job in jobs_of(task)] == [(ids[1], ids[0]), (ids[2],)]
+    folder = trash.images.projects.path_of(project)
     trash.move(project, ids)
+    write_trash(folder, read_trash(folder))  # a trash that did not keep the task (or saved before it did)
     trash.restore(project, ids[:2])
     assert [(item.name, set(item.images)) for item in trash.tasks.load(project)] == [
         (RESTORED_NAME, set(ids[:2]))
+    ]
+
+
+def test_a_task_the_trash_emptied_comes_back_with_its_name_jobs_and_states(world):
+    _, images, trash, project, _ = world
+    ids = list(images.load(project))
+    trash.tasks.save(project, 3, (Task(1, "Scans", "t", 2, tuple(ids), job_states=((2, "done"),)),))
+    trash.move(project, [ids[1]])
+    trash.move(project, [ids[0], ids[2]])  # the last images: the task leaves the project
+    assert trash.tasks.load(project) == []
+    trash.restore(project)
+    (task,) = trash.tasks.load(project)
+    assert (task.id, task.name, task.job_states) == (1, "Scans", ((2, "done"),))
+    assert [job.images for job in jobs_of(task)] == [(ids[0], ids[1]), (ids[2],)]
+    trash.move(project, ids)
+    trash.restore(project, [ids[2]])  # part of it: the task comes back with the jobs of those images
+    assert [(item.id, item.name, item.images, item.job_states) for item in trash.tasks.load(project)] == [
+        (1, "Scans", (ids[2],), ((1, "done"),))
     ]
 
 
