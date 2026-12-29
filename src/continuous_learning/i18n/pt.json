@@ -1955,7 +1955,7 @@
   "ui.storage.weights.counts": "{used} em uso, {unused} sem uso",
   "ui.models.reason.licence": "A licença ({licence}) precisa ser aceita antes.",
   "ui.models.reason.few_examples": "Precisa de pelo menos 2 classes com {per_class} {per_class:exemplo|exemplos} cada (até agora, {ready} {ready:classe tem|classes têm} {per_class} {per_class:exemplo|exemplos}).",
-  "ui.models.reason.no_detection": "Precisa de uma versão de detecção atual: as caixas dela viram as máscaras.",
+  "ui.models.reason.no_detection": "Precisa de uma versão de detecção atual: as caixas dela viram as máscaras. Uma versão de detecção nova nunca se torna atual sozinha: escolha Tornar atual em Modelos > Versões do tipo de detecção.",
   "ui.models.reason.few_boxes": "Precisa de cerca de {per_class} {per_class:caixa|caixas} por classe; você tem {have}.",
   "ui.models.reason.not_verified": "Não pode ser escolhida enquanto a licença não for verificada.",
   "ui.models.reason.derived_no_version": "Precisa de uma versão de regiões ou de anomalia: aprenda regiões, no tipo de segmentação, ou um modelo de anomalia antes.",
