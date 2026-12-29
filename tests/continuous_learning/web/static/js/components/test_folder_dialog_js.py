@@ -186,15 +186,13 @@ def test_the_labeled_hint_appears_only_when_a_labeled_import_can_be_opened():
 
 
 @needs_node
-def test_the_help_says_how_to_copy_a_path_on_the_system_of_the_browser_and_folds_the_others():
+def test_the_help_is_one_line_under_the_field_that_names_browse_and_the_image_files():
     shown = dom_run(
         MODULE,
         PAGE
         + """
-        const [help, folded] = mod.folderHelp("mac");
-        return { help: help.textContent, folded: folded.tagName, others: folded.querySelectorAll("p").map((p) => p.textContent) };
+        open();
+        return { help: document.querySelector("#folder-help").textContent, folded: document.querySelector("details") };
         """,
     )
-    assert shown["help"] == "ui.data.folder.help ui.data.folder.copy.mac ui.data.folder.files"
-    assert shown["folded"] == "DETAILS"
-    assert shown["others"] == ["ui.data.folder.copy.windows", "ui.data.folder.copy.linux"]
+    assert shown == {"help": "ui.data.folder.help ui.data.folder.files", "folded": None}

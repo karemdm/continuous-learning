@@ -19,29 +19,12 @@ import { createFolderWarning } from "../shell/folder-warning.js";
 import { t } from "../shell/i18n.js";
 import { readSetting, writeSetting } from "../shell/store.js";
 import { createFolderHint } from "./folder-hint.js";
-import { browserSystem, createPathPicker } from "./path-picker.js";
+import { createPathPicker } from "./path-picker.js";
 import { createTaskFields } from "./task-fields.js";
 
 const STORAGE_KEY = "import_folder";  // + ":<project id>": each project remembers its own folder
 /** The remembered choice "read the masks of the folder", shared by the folder, labeled and add-files dialogs. */
 export const MASKS_KEY = "import_folder_masks";
-
-/** How to copy the path of a folder on each system, the system of the browser shown first. */
-const COPY_TEXTS = { windows: "ui.data.folder.copy.windows", mac: "ui.data.folder.copy.mac", linux: "ui.data.folder.copy.linux" };
-
-/**
- * Build the help under the path: how to copy a path on the system of the browser, the other systems folded.
- * @param {string} system - the system shown first (see `browserSystem` in `path-picker.js`).
- * @returns {HTMLElement[]} the help paragraph and the folded steps of the other systems.
- */
-export function folderHelp(system) {
-  const words = `${t("ui.data.folder.help")} ${t(COPY_TEXTS[system])} ${t("ui.data.folder.files")}`;
-  const others = Object.keys(COPY_TEXTS).filter((item) => item !== system);
-  return [
-    el("p", { class: "muted", id: "folder-help", text: words }),
-    el("details", { class: "folder-systems" }, el("summary", { text: t("ui.data.folder.copy.others") }), ...others.map((item) => el("p", { class: "muted", text: t(COPY_TEXTS[item]) }))),
-  ];
-}
 
 /**
  * Close the dialog and, after it has closed, open another.
@@ -136,7 +119,7 @@ export function folderDialog(projectId, tasks, onStarted, offerMasks = true, ope
     { class: "form" },
     el("p", { text: t("ui.data.folder.intro") }),
     el("div", { class: "field" }, el("label", { class: "field-label", for: "folder-path", text: t("ui.data.folder.label") }), picker.row, error, reading, hint?.element),
-    ...folderHelp(browserSystem(navigator)),
+    el("p", { class: "muted", id: "folder-help", text: `${t("ui.data.folder.help")} ${t("ui.data.folder.files")}` }),
     ...(offerMasks ? [el("label", { class: "check", for: "folder-masks" }, masks, el("span", { text: t("ui.data.folder.masks") })), el("p", { class: "muted", id: "folder-masks-help", text: t("ui.data.folder.masks_help") })] : []),
     fields.element,
   );
