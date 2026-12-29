@@ -255,14 +255,16 @@ def test_the_trash_buttons_show_only_while_the_trash_holds_images():
         const page = { project: { id: "p1" }, signal: new AbortController().signal, q: (id) => buttons[id] };
         await mod.paintTrash(page);
         const withImages = Object.values(buttons).map((button) => button.hidden);
+        const words = buttons["#data-empty-trash"].textContent;
         trash = [];
         await mod.paintTrash(page);
         const empty = Object.values(buttons).map((button) => button.hidden);
-        return { withImages, empty, url: requests[0].url };
+        return { withImages, words, empty, url: requests[0].url };
         """,
     )
     assert shown == {
         "withImages": [False, False],
+        "words": "ui.data.trash.open_count",  # the empty page counts the images in the trash
         "empty": [True, True],
         "url": "/api/projects/p1/images/trash?limit=1",
     }

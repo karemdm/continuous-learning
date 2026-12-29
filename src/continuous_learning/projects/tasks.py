@@ -28,7 +28,8 @@ Rules:
   it while it is open, and the last closes it. An open task that gets nothing for ``STALE_UPLOAD_SECONDS``, or
   that is still open when another task is created, was cut off: it is closed and marked ``incomplete``.
 - Deleting a task, or one job of it, deletes its images from the project (their labels, and the files and
-  embeddings that no other project uses), after the caller confirms the number of images. The jobs after a
+  embeddings that no other project uses), after the caller confirms the number of images; through the image
+  trash they can come back, and a task the trash emptied comes back with them (``put_back``). The jobs after a
   deleted one move up (their numbers follow the stored lengths), and their states move up with them.
 - A job has a state the person marks (``new``, ``in_progress``, ``done``; see ``task_edits.py``).
 """
@@ -64,6 +65,7 @@ from continuous_learning.projects.task_models import (
     into_job,
     job_of,
     jobs_of,
+    revived,
     unique_name,
     with_task_images,
     without_images,
@@ -484,23 +486,47 @@ class Tasks:
                     found.update((item, (task.id, anchor)) for item in job.images if item in image_ids)
         return found
 
+    def emptied(self, project_id: str, image_ids: Collection[str]) -> list[Task]:
+        """Give the tasks that would be left without images if these images left.
+
+        Args:
+            project_id: the project id.
+            image_ids: the images about to leave.
+
+        Returns:
+            The tasks, as they are now.
+        """
+        with self.projects.lock(project_id):
+            tasks = self.state(project_id).tasks
+        return [task for task in tasks if all(item in image_ids for item in task.images)]
+
     def put_back(
-        self, project_id: str, image_ids: Sequence[str], places: Mapping[str, tuple[int, str]]
+        self,
+        project_id: str,
+        image_ids: Sequence[str],
+        places: Mapping[str, tuple[int, str]],
+        trashed: Iterable[Task] = (),
     ) -> None:
         """Put restored images back in the job they were in (the end of the task when that job is gone).
 
-        Images whose task is gone (or that had none) go together into one new task named ``RESTORED_NAME``.
+        A task the trash emptied is made again first, with its id, name, jobs and job states (``revived``).
+        Images whose task is gone for another reason (or that had none) go together into one new task named
+        ``RESTORED_NAME``.
 
         Args:
             project_id: the project id.
             image_ids: the images that are back in the project, in order.
             places: where each image was when it left (``places``).
+            trashed: the tasks the trash emptied (``image_trash_file.read_trash_tasks``).
         """
         with self.projects.lock(project_id):
             state = self.state(project_id, registering=image_ids)
-            tasks = {task.id: task for task in state.tasks}
+            back = [item for item in image_ids if item not in state.placed]
+            made = revived(trashed, state.tasks, set(back))
+            tasks = {task.id: task for task in sorted((*state.tasks, *made), key=lambda task: task.id)}
+            homed = {item for task in made for item in task.images}
             homeless: list[str] = []
-            for item in (item for item in image_ids if item not in state.placed):
+            for item in (item for item in back if item not in homed):
                 task_id, anchor = places.get(item, (0, ""))
                 if task_id in tasks:
                     tasks[task_id] = into_job(tasks[task_id], anchor, [item])

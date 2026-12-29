@@ -11,6 +11,7 @@ import { ApiError, api, errorText } from "../../shell/api.js";
 import { chosenCount, isChosen } from "../../shell/choice.js";
 import { openDialog } from "../../shell/dialog.js";
 import { clear, el } from "../../shell/dom.js";
+import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { createPager } from "../../shell/pager.js";
 import { showToast } from "../../shell/toast.js";
@@ -41,25 +42,27 @@ export async function openTrash(s, onChanged) {
 
 /**
  * Show the Trash buttons (the one of the toolbar and the one of the empty state) only while the trash of the project
- * holds images, as the Projects page does with its own; a failed read hides them. The last read wins.
+ * holds images, as the Projects page does with its own; a failed read hides them. The last read wins. The one of
+ * the empty state counts the images, so a project whose images all went to the trash does not look new.
  * @param {Object} s - the state of the Data page.
  * @returns {Promise<void>} resolves when the buttons are up to date.
  */
 export async function paintTrash(s) {
   s.trashTurn = (s.trashTurn ?? 0) + 1;
   const turn = s.trashTurn;
-  let any = false;
+  let count = 0;
   try {
-    const answer = await api(`/api/projects/${s.project.id}/images/trash?limit=1`, { quiet: true });
-    any = answer.total > 0;
+    count = (await api(`/api/projects/${s.project.id}/images/trash?limit=1`, { quiet: true })).total;
   } catch (error) {
     if (!(error instanceof ApiError)) {
       throw error;
     }
   }
   if (turn === s.trashTurn && !s.signal.aborted) {
-    s.q("#data-trash").hidden = !any;
-    s.q("#data-empty-trash").hidden = !any;
+    s.q("#data-trash").hidden = count === 0;
+    const empty = s.q("#data-empty-trash");
+    empty.hidden = count === 0;
+    empty.textContent = t("ui.data.trash.open_count", { count, shown: formatNumber(count) });  // the empty page says why
   }
 }
 

@@ -1,21 +1,26 @@
 """The images a project moved to its trash: ``<project>/image_trash.json``, next to ``images.json``.
 
 A trashed image is not listed by the project any more, but its record, its labels and its files are kept, so
-it can be restored. The file has the shape of ``images.json`` with a ``deleted`` time on each entry::
+it can be restored. The file has the shape of ``images.json`` with a ``deleted`` time and a ``place`` on each
+entry, and the tasks the trash emptied (as ``tasks.json`` saves them), so a restore can bring them back::
 
-    {"format_version": 1, "images": {"<id>": {"name": ..., "ext": ..., "deleted": "<iso>"}}}
+    {"format_version": 1, "images": {"<id>": {"name": ..., "ext": ..., "deleted": "<iso>", "place": [1, ""]}},
+     "tasks": [{"id": 1, "name": "Task 1", "job_size": 20, "images": [...], ...}]}
+
+A task is kept while one of its images is in the trash.
 
 The store counts these entries as images in use (a file a trash still holds is never freed by another
 project), and an empty trash leaves no file.
 """
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.storage import JsonObject, read_json, write_json
 from continuous_learning.projects.image_records import FORMAT_VERSION, ImageRecord
+from continuous_learning.projects.task_models import Task
 
 TRASH_FILE = "image_trash.json"
 
@@ -84,12 +89,35 @@ def read_trash(folder: Path) -> dict[str, Trashed]:
         raise DamagedFile(path) from error
 
 
-def write_trash(folder: Path, entries: Mapping[str, Trashed]) -> None:
+def read_trash_tasks(folder: Path) -> dict[int, Task]:
+    """Read the tasks the trash of a project emptied.
+
+    Args:
+        folder: the project folder.
+
+    Returns:
+        The tasks by id, as they were when their last image left; empty when there is none.
+
+    Raises:
+        DamagedFile: if the file cannot be read or a task has not the expected shape.
+    """
+    path = folder / TRASH_FILE
+    if not path.is_file():
+        return {}
+    try:
+        tasks = [Task.from_json(item) for item in read_json(path, FORMAT_VERSION).get("tasks") or []]
+    except (KeyError, TypeError, ValueError, AttributeError) as error:
+        raise DamagedFile(path) from error
+    return {task.id: task for task in tasks}
+
+
+def write_trash(folder: Path, entries: Mapping[str, Trashed], tasks: Iterable[Task] = ()) -> None:
     """Write the trash of a project; an empty trash removes the file.
 
     Args:
         folder: the project folder.
         entries: the images in the trash.
+        tasks: the tasks the trash emptied; one with no image left in ``entries`` is not written.
     """
     path = folder / TRASH_FILE
     if not entries:
@@ -99,4 +127,5 @@ def write_trash(folder: Path, entries: Mapping[str, Trashed]) -> None:
         key: {**item.record.to_json(), "deleted": item.deleted, "place": list(item.place or [])}
         for key, item in entries.items()
     }
-    write_json(path, {"format_version": FORMAT_VERSION, "images": images})
+    kept = [task.to_json() for task in tasks if any(item in entries for item in task.images)]
+    write_json(path, {"format_version": FORMAT_VERSION, "images": images, "tasks": kept})

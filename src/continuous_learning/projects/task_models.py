@@ -454,6 +454,30 @@ def with_job_state(task: Task, number: int, state: JobState) -> Task:
     return replace(task, job_states=tuple(sorted(states.items())))
 
 
+def revived(trashed: Iterable[Task], tasks: Sequence[Task], back: Collection[str]) -> list[Task]:
+    """Make again the tasks a trash emptied, with the images of each that come back.
+
+    Args:
+        trashed: the tasks as they were when their last image left.
+        tasks: the tasks of the project now (a task that exists again is not made twice).
+        back: the images coming back.
+
+    Returns:
+        A copy of each trashed task that is gone and gets an image back: its jobs keep the images that come
+        back (``without_task_images``), it is closed, and it takes ``name (2)`` when another task took its
+        name meanwhile.
+    """
+    made: list[Task] = []
+    existing = {task.id for task in tasks}
+    for task in (task for task in trashed if task.id not in existing):
+        missing = {item for item in task.images if item not in back}
+        if len(missing) == len(task.images):
+            continue
+        name = unique_name(task.name, [*tasks, *made])
+        made.append(replace(without_task_images(task, missing), name=name, open=False))
+    return made
+
+
 def unique_name(name: str, tasks: Iterable[Task]) -> str:
     """Give ``name``, or ``name (2)``, ``name (3)``... when another task already has it.
 
