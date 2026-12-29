@@ -98,11 +98,11 @@ export function showImage(s, index, image) {
   s.review.setImage(image.width, image.height);
   s.review.open(image.id);
   s.errorLayer.refresh();
-  s.canvas.show({ thumb: `/api/images/${image.id}/thumb`, src: `/api/images/${image.id}/view`, alt: image.name, width: image.width, height: image.height });
+  s.canvas.show({ thumb: `/api/images/${image.id}/thumb`, screen: `/api/images/${image.id}/screen`, src: `/api/images/${image.id}/view`, alt: image.name, width: image.width, height: image.height });
   for (let step = 1; step <= PRELOAD_AHEAD; step += 1) {
     const next = s.queue.itemAt(index + step);
     if (next) {
-      s.canvas.preload(`/api/images/${next.id}/view`);
+      s.canvas.preload(`/api/images/${next.id}/screen`);
       quietly(s.session.load(next.id));
       s.review.prefetch(next.id);
     }

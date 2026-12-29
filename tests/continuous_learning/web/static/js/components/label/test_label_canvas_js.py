@@ -176,6 +176,42 @@ def test_the_original_replaces_the_thumbnail_only_once_it_is_decoded():
 
 
 @needs_node
+def test_the_screen_sized_picture_shows_and_the_original_replaces_it_only_when_a_zoom_needs_more_pixels():
+    shown = dom_run(
+        MODULE,
+        CANVAS
+        + """
+        const clock = fakeClock();
+        const picture = canvas.element.querySelector(".canvas-img");
+        const look = (width) => {
+          frame.rect = { left: 0, top: 0, right: width, bottom: width, width, height: width, x: 0, y: 0 };
+          picture.dispatchEvent(new Event("load"));
+        };
+        canvas.show({ thumb: "t.jpg", screen: "s.jpg", src: "o.jpg", alt: "a", width: 5120, height: 3840 });
+        await wait();
+        Object.assign(picture, { complete: true, naturalWidth: 2560 });
+        const screen = picture.src;
+        look(800);
+        await wait();
+        const fitted = picture.src;
+        frame.rect = { left: 0, top: 0, right: 9600, bottom: 7200, width: 9600, height: 7200, x: 0, y: 0 };
+        canvas.zoomBy(1);
+        const moving = picture.src;
+        await clock.advance(200);
+        await wait();
+        const zoomed = picture.src;
+        canvas.show({ thumb: "u.jpg", screen: "v.jpg", src: "v.jpg", alt: "b", width: 800, height: 600 });
+        await wait();
+        look(9600);
+        await wait();
+        return [screen, fitted, moving, zoomed, picture.src];
+        """,
+    )
+    # the original is asked for once the zoom stops; a picture no bigger than the screen is the original itself
+    assert shown == ["s.jpg", "s.jpg", "s.jpg", "o.jpg", "v.jpg"]
+
+
+@needs_node
 def test_framing_a_small_object_zooms_on_it_and_centres_it_and_a_large_one_stays_fitted():
     shown = dom_run(
         MODULE,

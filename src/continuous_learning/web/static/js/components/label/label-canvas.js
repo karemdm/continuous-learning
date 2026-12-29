@@ -2,8 +2,10 @@
  * The big image of the Label screen: it fits the panel, zooms with the wheel (towards the pointer) and with a
  * two-finger pinch, pans by dragging when zoomed, and goes back to "fit" with a double click. A swipe sideways on
  * a fitted image on a touch screen asks for the next or the previous image. The thumbnail shows at once and is
- * replaced by the original when it has loaded and been decoded, so moving through the queue feels immediate and a
- * large original never paints a black frame.
+ * replaced by the screen-sized picture when it has loaded and been decoded, so moving through the queue feels
+ * immediate and a large picture never paints a black frame. The original replaces it only when a zoom stops where
+ * the screen-sized picture has fewer pixels than the screen shows; the layers are placed by the size of the
+ * original, so every picture lines up with them.
  *
  * The picture sits in a stack of layers that share one frame (the rectangle the fitted image covers), bottom to
  * top: `image`, `labels`, `suggestions`, `errors`, `heatmap` and `handles` (docs/UX.md 4.1). Only the image layer is drawn
@@ -83,11 +85,13 @@ export function createLabelCanvas({ onZoom, onSwipe, onDoubleTap = () => false }
  * @param {Function} onDoubleTap - called after two quick taps of a finger.
  * @returns {Object} the state: `shown` tells whether an image is on screen, `lastTap` is where and when the last
  *   tap of a finger ended, `placedFor` the panel size the frame was last placed for, `settling` the animation frame
- *   that checks the frame again and `sharpen` the timer that draws the stage again at its zoom once it stops moving.
+ *   that checks the frame again and `sharpen` the timer that draws the stage again at its zoom once it stops moving;
+ *   `original` is the address of the original of the image shown and `full` tells whether it was asked for.
  */
 function createState(filterId, onZoom, onSwipe, onDoubleTap) {
   const s = { filterId, onZoom, onSwipe, onDoubleTap, size: null, shown: false, zoom: 1, x: 0, y: 0, token: 0, pointers: new Map() };
   Object.assign(s, { gesture: null, lastTap: null, tapUsedAt: 0, tapStart: null, placedFor: "", settling: 0, sharpen: 0 });
+  Object.assign(s, { original: "", full: true });
   s.picture = el("img", { class: "canvas-img", alt: "", decoding: "async", draggable: "false" });
   s.layers = new Map(LAYERS.map((name) => [name, el("div", { class: "canvas-layer", "data-layer": name })]));
   s.layers.get("image").append(s.picture);
@@ -96,7 +100,10 @@ function createState(filterId, onZoom, onSwipe, onDoubleTap) {
   s.failure = el("p", { class: "canvas-failure", role: "alert", hidden: true });
   // above the stage until the first picture is there: it takes the pointer, so nothing is drawn on a black canvas
   s.waiting = el("div", { class: "canvas-loading", role: "status", hidden: true }, el("span", { class: "canvas-loading-dot", "aria-hidden": "true" }), el("span", { text: t("ui.label.image_loading") }));
-  s.picture.addEventListener("load", () => { s.waiting.hidden = true; });
+  s.picture.addEventListener("load", () => {
+    s.waiting.hidden = true;
+    sharpenFromOriginal(s);
+  });
   s.picture.addEventListener("error", () => { s.waiting.hidden = true; });
   // gamma has no CSS filter function: an SVG filter does it, with the exponent set from the slider
   s.gamma = [..."RGB"].map(gammaFunction);
@@ -197,7 +204,50 @@ function settled(s) {
 function moving(s) {
   s.stage.classList.add("is-moving");
   clearTimeout(s.sharpen);
-  s.sharpen = setTimeout(() => s.stage.classList.remove("is-moving"), SHARP_MS);
+  s.sharpen = setTimeout(() => stopped(s), SHARP_MS);
+}
+
+/**
+ * Draw the stage sharp once it stops moving, from the original when the zoom needs more pixels.
+ * @param {Object} s - the state of the canvas.
+ */
+function stopped(s) {
+  s.stage.classList.remove("is-moving");
+  sharpenFromOriginal(s);
+}
+
+/**
+ * Tell whether the picture on screen has fewer pixels than the screen shows it with, and the original has more.
+ * @param {Object} s - the state of the canvas.
+ * @returns {boolean} true when the original should replace the screen-sized picture.
+ */
+function needsOriginal(s) {
+  const { picture } = s;
+  if (s.full || !s.size || picture.classList.contains("is-loading") || !picture.complete || !picture.naturalWidth) {
+    return false;  // already asked for, no size known, or the thumbnail or a picture still loading is on screen
+  }
+  const shown = s.frame.getBoundingClientRect().width * (window.devicePixelRatio || 1);
+  return shown > picture.naturalWidth && picture.naturalWidth < s.size.width;
+}
+
+/**
+ * Swap the original in, once it is decoded, when the zoom needs more pixels than the screen-sized picture has.
+ * @param {Object} s - the state of the canvas.
+ */
+function sharpenFromOriginal(s) {
+  if (!needsOriginal(s)) {
+    return;
+  }
+  s.full = true;
+  const { token, original: src } = s;
+  const original = new Image();
+  original.src = src;
+  // a failure leaves the screen-sized picture on screen
+  original.decode().then(() => {
+    if (token === s.token) {
+      s.picture.src = src;
+    }
+  }, () => {});
 }
 
 /**
@@ -422,10 +472,10 @@ function onDoubleClick(s, event) {
 }
 
 /**
- * Show the original once it is decoded (unless another image was shown in the meantime).
+ * Show the picture once it is decoded (unless another image was shown in the meantime).
  * @param {Object} s - the state of the canvas.
  * @param {number} mine - the token of the image.
- * @param {string} src - address of the original.
+ * @param {string} src - address of the picture.
  */
 function loaded(s, mine, src) {
   if (mine === s.token) {
@@ -435,7 +485,7 @@ function loaded(s, mine, src) {
 }
 
 /**
- * Say that the original could not be read (unless another image was shown in the meantime).
+ * Say that the picture could not be read (unless another image was shown in the meantime).
  * @param {Object} s - the state of the canvas.
  * @param {number} mine - the token of the image.
  */
@@ -448,16 +498,17 @@ function notLoaded(s, mine) {
 }
 
 /**
- * Show an image: the thumbnail first, then the original.
+ * Show an image: the thumbnail first, then the screen-sized picture (the original replaces it when a zoom needs it).
  * @param {Object} s - the state of the canvas.
  * @param {Object} image - the image.
  * @param {string} image.thumb - address of the thumbnail.
+ * @param {string} [image.screen] - address of the screen-sized picture (the original when not given).
  * @param {string} image.src - address of the original.
  * @param {string} image.alt - the text alternative (name and class).
  * @param {number} [image.width] - width of the original in pixels (sizes the layer frame).
  * @param {number} [image.height] - height of the original in pixels.
  */
-function show(s, { thumb, src, alt, width, height }) {
+function show(s, { thumb, screen = "", src, alt, width, height }) {
   s.token += 1;
   const mine = s.token;
   s.shown = true;
@@ -468,10 +519,13 @@ function show(s, { thumb, src, alt, width, height }) {
   s.picture.classList.add("is-loading");
   s.waiting.hidden = false;
   s.picture.src = thumb;
-  const original = new Image();
-  original.src = src;
-  // decoded before the swap: a large original swapped in on its load alone paints black while it decodes
-  original.decode().then(() => loaded(s, mine, src), () => notLoaded(s, mine));
+  s.original = src;
+  s.full = !screen || screen === src;
+  const first = screen || src;
+  const picture = new Image();
+  picture.src = first;
+  // decoded before the swap: a large picture swapped in on its load alone paints black while it decodes
+  picture.decode().then(() => loaded(s, mine, first), () => notLoaded(s, mine));
 }
 
 /**
@@ -490,9 +544,9 @@ function clear(s) {
 }
 
 /**
- * Preload an original so the next image shows at once, at a low priority: the original the person looks at, asked
- * at the same time, goes first.
- * @param {string} src - address of the original.
+ * Preload a picture so the next image shows at once, at a low priority: the picture the person looks at, asked at
+ * the same time, goes first.
+ * @param {string} src - address of the picture.
  */
 function preload(src) {
   const next = new Image();
