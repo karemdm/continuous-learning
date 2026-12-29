@@ -239,7 +239,7 @@ function createState({ classes, onChange, boxes = false, unit = "boxes" }) {
   s.body = el("tbody");
   s.empty = el("p", { class: "muted", hidden: true });
   const table = el("table", { class: "table map-table" }, el("thead", {}, s.head), s.body);
-  s.element = el("div", { class: "map" }, el("div", { class: "map-tools" }, s.filter), el("div", { class: "table-frame map-scroll" }, table), s.empty);
+  s.element = el("div", { class: "map" }, el("div", { class: "map-tools" }, s.filter), el("div", { class: "table-frame" }, table), s.empty);
   return s;
 }
 

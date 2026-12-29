@@ -1,0 +1,1 @@
+- The import of a labeled dataset says in plain words which images teach and which are kept to measure, asks what to do with an image that already has a class only when the project has images, and scrolls as one page instead of three nested lists.

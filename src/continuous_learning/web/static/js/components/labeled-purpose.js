@@ -322,7 +322,7 @@ export function createPurposeChooser({ onChange, anomaly = false, keep = 0 }) {
   const head = el("tr", {}, ...["class", "taught", "reference"].map((key) => el("th", { scope: "col", "data-col": key })));
   const rows = el("tbody");
   const table = el("table", { class: "table purpose-table" }, el("thead", {}, head), rows);
-  const scroll = el("div", { class: "table-frame purpose-scroll" }, table);
+  const scroll = el("div", { class: "table-frame" }, table);
   const element = el("fieldset", { class: "purpose" }, legend, el("div", { class: "purpose-cards" }, ...cards.map((card) => card.label)), numberField, note, margin, short, total, scroll);
 
   Object.assign(c, { legend, cards, numberLabel, numberField, note, margin, short, total, head, rows, table, scroll });
