@@ -128,3 +128,7 @@ def test_self_check(anomaly_checks):
 
 def test_predict_that_resumes_reads_only_the_images_an_earlier_attempt_left(anomaly_checks, tmp_path):
     anomaly_checks(run, spec).predict_resumes({"images": images(tmp_path, 2)}, "features")
+
+
+def test_a_fit_that_resumes_scores_only_the_images_left(anomaly_checks):
+    anomaly_checks(run, spec).fit_resumes(kept_bank=False)

@@ -13,9 +13,9 @@ Spec: ``component`` (timm ``model``, ``weights``, ``mean``, ``std``, ``interpola
 
 - ``fit``: the Normal images, when there are any, are the part of the pool known to be normal: their
   features go into ``out/bank.npz`` (float16, the image and group each row comes from). Each of them is
-  also scored against the others of other groups (``out/normal_scores.npy``, ``out/normal_ids.json``);
-  with fewer than two groups nothing is scored. With no Normal image the bank is empty: the family works
-  from the pool alone.
+  also scored against the others of other groups (``out/normal_scores.npy``, ``out/normal_ids.json``), each
+  score kept as soon as it is made (``_kept_fit.py``); with fewer than two groups nothing is scored. With no
+  Normal image the bank is empty: the family works from the pool alone.
 - ``predict``: the pool is the bank and the images of the spec; each image of the spec is scored against
   all the others: ``out/anomaly/<image id>.npy`` (float16, the patch grid), ``out/image_scores.npy``,
   ``out/vectors.npy`` (the L2-normalised mean of the last block's tokens), ``out/ids.json``. The Normal
@@ -27,9 +27,11 @@ Spec: ``component`` (timm ``model``, ``weights``, ``mean``, ``std``, ``interpola
 
 import json
 import time
+from functools import partial
 from typing import Any
 
 import _common
+import _kept_fit
 import _musc
 import numpy as np
 import torch
@@ -105,8 +107,7 @@ class Family(PatchKnnFamily):  # type: ignore[misc]
         self.load()
         read, tokens, vectors = self.read(session, FIT_PHASE)
         groups = [str(item.get("group") or item["id"]) for item in read]
-        scored = len(set(groups)) > 1
-        scores = _musc.pool_scores(tokens, groups, self.share) if scored else []
+        ids = [str(item["id"]) for item in read]
         side = self.size // self.patch()
         self.out_dir.mkdir(parents=True, exist_ok=True)
         np.savez(
@@ -115,16 +116,17 @@ class Family(PatchKnnFamily):  # type: ignore[misc]
             if tokens
             else np.zeros((0, side * side, 0), np.float16),
             groups=np.asarray(groups),
-            ids=np.asarray([str(item["id"]) for item in read]),
+            ids=np.asarray(ids),
             grid=np.asarray([side, side], dtype=np.int32),
             masked=np.asarray(False),
         )
         np.save(self.out_dir / "normal_vectors.npy", self.stack_vectors(vectors))
-        np.save(
-            self.out_dir / "normal_scores.npy",
-            np.asarray([_musc.image_score(item) for item in scores], np.float32),
+        score_group = partial(self.group_scores, tokens, groups)
+        scores = _kept_fit.leave_one_group_out(
+            session, self.out_dir, self.fit_stamp, ids, groups, score_group
         )
-        names = [str(item["id"]) for item in read] if scored else []
+        np.save(self.out_dir / "normal_scores.npy", scores)
+        names = ids if len(scores) else []
         (self.out_dir / "normal_ids.json").write_text(json.dumps(names), encoding="utf-8")
         return {
             "normal_images": len(read),
@@ -135,6 +137,19 @@ class Family(PatchKnnFamily):  # type: ignore[misc]
             "seconds": round(time.perf_counter() - started, 3),
             "device": self.device,
         }
+
+    def group_scores(self, tokens: list[np.ndarray], groups: list[str], members: list[int]) -> list[float]:
+        """Score the Normal images of one group against the Normal images of the other groups.
+
+        Args:
+            tokens: the features of each Normal image.
+            groups: the near-duplicate group of each.
+            members: the indices of the images of the group.
+
+        Returns:
+            The image score of each member, in order.
+        """
+        return [_musc.image_score(item) for item in _musc.pool_scores(tokens, groups, self.share, members)]
 
     def predict(self, session: Any) -> dict[str, Any]:
         """Score the images of the spec against the pool: the bank and the other images of the spec.

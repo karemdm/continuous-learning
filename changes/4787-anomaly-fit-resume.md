@@ -1,0 +1,1 @@
+- Anomaly: pausing a learning while it builds the bank or scores the Normal images keeps that work; Resume goes on with the images left (PaDiM, PatchCore, AnomalyDINO, MuSc).

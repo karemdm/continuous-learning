@@ -118,3 +118,7 @@ def test_the_covariances_are_inverted_on_one_thread_and_the_threads_given_back(m
         assert seen == [1] and torch.get_num_threads() == 2
     finally:
         torch.set_num_threads(before)
+
+
+def test_a_fit_that_resumes_keeps_the_bank_and_the_scores_made(anomaly_checks):
+    anomaly_checks(run, spec).fit_resumes()

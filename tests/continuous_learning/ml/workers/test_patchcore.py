@@ -99,3 +99,7 @@ def test_self_check(anomaly_checks):
 
 def test_predict_with_no_image_writes_empty_results(anomaly_checks, tmp_path):
     anomaly_checks(run, spec).empty_predict({"images": images(tmp_path, 2)}, 1536)
+
+
+def test_a_fit_that_resumes_keeps_the_bank_and_the_scores_made(anomaly_checks):
+    anomaly_checks(run, spec).fit_resumes()
