@@ -21,6 +21,7 @@ import { describeClass } from "./class-describe.js";
 import { listenToDrag } from "./class-drag.js";
 import { chooseClassToMoveTo, moveWords } from "./class-move.js";
 import { classRow } from "./class-row.js";
+import { renameManyDialog } from "./class-rename-many.js";
 import { chooseColor } from "./color-dialog.js";
 
 /** Codes of the API that belong to the name field of a class. */
@@ -64,7 +65,7 @@ export function mountClassPanel(root, project, onChange = ignoreChange) {
   listenToDrag(s, (order, keep) => reorder(s, order, keep));
   paintColorButton(s);
   root.replaceChildren(
-    el("div", { class: "section-head" }, el("h2", { class: "section-title", text: t("ui.project.classes.title") }), s.count),
+    el("div", { class: "section-head" }, el("h2", { class: "section-title", text: t("ui.project.classes.title") }), s.count, s.renameMany),
     el("p", { class: "muted prose", text: t(introKey(project)) }),
     buildForm(s),
     s.empty,
@@ -99,6 +100,7 @@ function createState(project, onChange) {
   s.list = el("ul", { class: "class-list", "aria-label": t("ui.project.classes.title") });
   s.empty = el("p", { class: "muted class-empty", text: t("ui.project.classes.none") });
   s.count = el("span", { class: "count", "aria-live": "polite" });
+  s.renameMany = el("button", { type: "button", class: "btn btn-secondary btn-sm section-head-end", hidden: true, text: t("ui.class.rename_many.button"), onclick: () => renameManyDialog(s, (saved) => replaceClass(s, saved)) });
   const importHref = sectionHref("data", null, null, { import: "folder" });
   s.next = el("p", { class: "class-next", hidden: true }, el("a", { class: "btn btn-link", href: importHref, text: t("ui.class.next_images") }));
   s.counted = el("p", { class: "muted", hidden: true });  // says that the images kept to measure are not in the column
@@ -208,6 +210,7 @@ function draw(s, keep = {}) {
   s.empty.hidden = classes.length > 0;
   s.next.hidden = classes.length === 0 || s.images !== 0;  // the classes are there and no image is: the next step
   s.list.closest(".class-table").hidden = classes.length === 0;
+  s.renameMany.hidden = classes.filter((item) => !item.reserved).length < 2;  // one class is renamed in its row
   s.count.textContent = formatNumber(classes.length);
   s.count.title = t("ui.project.classes.count", { count: classes.length });
   if (s.highlight) {
