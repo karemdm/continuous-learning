@@ -10,7 +10,7 @@ let jobs = [];
 let detail = () => ({});
 globalThis.fetch = async (path, init = {}) => {
   calls.push({ path, method: init.method ?? "GET" });
-  const out = path === "/api/jobs" ? { jobs } : detail(path, init);
+  const out = path.startsWith("/api/jobs?") ? { jobs } : detail(path, init);
   const status = out?.status ?? 200;
   return { status, ok: status < 400, headers: { get: () => null }, json: async () => out?.body ?? out };
 };

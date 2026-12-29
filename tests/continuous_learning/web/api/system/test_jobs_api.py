@@ -127,6 +127,19 @@ def test_list_is_newest_first_and_filters_by_project(client, scheduler):
     assert client.get("/api/jobs", params={"project": "p0009"}).json() == {"jobs": [], "total": 0}
 
 
+def imported(context):
+    names = [{"name": "a.png"}, {"name": "b.png"}]
+    return {"counts": {"duplicates": 2}, "duplicates": names, "refused": {"box": 1}}
+
+
+def test_the_list_leaves_out_the_files_an_import_names_and_the_job_itself_keeps_them(client, scheduler):
+    job = scheduler.submit("demo", imported)
+    scheduler.wait(job.id, WAIT)
+    listed = client.get("/api/jobs").json()["jobs"][0]["result"]
+    assert listed == {"counts": {"duplicates": 2}, "refused": {"box": 1}}
+    assert len(client.get(f"/api/jobs/{job.id}").json()["result"]["duplicates"]) == 2
+
+
 def test_unknown_job_is_404_in_both_languages(client):
     response = client.get("/api/jobs/j9999")
     assert (response.status_code, response.json()["code"]) == (404, "job_not_found")

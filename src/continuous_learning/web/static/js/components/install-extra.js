@@ -25,6 +25,7 @@ import { showToast } from "../shell/toast.js";
 const INSTALL_JOB = "ml_install_extra";
 const CREATE_JOB = "ml_env_create";
 const REMOVE_JOB = "ml_uninstall_extra";
+const ACTIVE_QUERY = "state=queued&state=running";  // a job still waiting or running, never the history
 /** The step of an installation while pip collects and downloads. */
 const DOWNLOAD_PHASE = "pip_download";
 /** Families named in the consent of a component before "and N more". */
@@ -241,8 +242,8 @@ export function createInstallBox({ family, onInstalled, signal = new AbortContro
   s.box = box;
   button.addEventListener("click", () => onInstallClick(s));
   if (family.can_install) {
-    api("/api/jobs", { quiet: true })
-      .then((answer) => answer.jobs.find((job) => job.kind === INSTALL_JOB && job.params.extra === family.extra && ["queued", "running"].includes(job.state)))
+    api(`/api/jobs?kind=${INSTALL_JOB}&${ACTIVE_QUERY}`, { quiet: true })
+      .then((answer) => answer.jobs.find((job) => job.params.extra === family.extra))
       .then((job) => (job && !signal.aborted ? followInstall(s, job.id) : undefined))
       .catch(() => undefined);
   }
@@ -386,8 +387,8 @@ async function removeExtra(s) {
  * @param {Object} s - the state of the remover.
  */
 function resumeRemoval(s) {
-  api("/api/jobs", { quiet: true })
-    .then((answer) => answer.jobs.find((job) => job.kind === REMOVE_JOB && job.params.extra === s.extra && ["queued", "running"].includes(job.state)))
+  api(`/api/jobs?kind=${REMOVE_JOB}&${ACTIVE_QUERY}`, { quiet: true })
+    .then((answer) => answer.jobs.find((job) => job.params.extra === s.extra))
     .then((job) => (job && !s.signal.aborted ? followRemoval(s, job.id) : undefined))
     .catch(() => undefined);
 }

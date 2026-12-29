@@ -18,7 +18,7 @@ globalThis.fetch = async (path, init = {}) => {
   calls.push({ path, method: init.method ?? "GET", body: init.body ? JSON.parse(init.body) : null });
   const out = path === "/api/envs" ? { ml }
     : path === "/api/families" ? { families }
-    : path === "/api/jobs" ? { jobs }
+    : path.startsWith("/api/jobs?") ? { jobs }
     : path.startsWith("/api/jobs/") ? job(path)
     : action(path, init);
   const status = out?.status ?? 200;
