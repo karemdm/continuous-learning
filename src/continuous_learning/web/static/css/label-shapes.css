@@ -85,7 +85,7 @@
   .sam-engines .sam-engine-licence { margin-inline-start: auto; }
 }
 @media (max-width: 767px) {
-  .label-stage > .poly-options { grid-row: 5; margin-block-start: var(--space-2); }
+  .label-stage-top > .poly-options { grid-row: 5; margin-block-start: var(--space-2); }  /* a cell of the grid of the stage */
   .poly-hud { font-size: var(--text-sm); }
   /* the HUD sits at the top of the image, left of the Fit button: the bottom belongs to the image status card */
   .poly-hud { inset-block: var(--space-2) auto; max-inline-size: calc(100% - var(--hit-min) - var(--space-4)); }

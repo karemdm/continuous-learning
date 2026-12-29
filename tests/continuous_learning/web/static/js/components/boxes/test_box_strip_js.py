@@ -306,14 +306,16 @@ def test_the_strip_says_nothing_until_the_label_of_the_image_is_read():
           editor: soft({ selected: () => null, selectedIds: () => [] }),
           shapes: { count: () => 0 },
           review: soft({ selected: () => null, active: () => false, revealed: () => true, canRedoEdit: () => false }),
-          info: { update() {} },
+          info: { update: (facts) => counts.push(facts.boxes) },
           filter: "labeled",
         });
+        const counts = [];
         mod.paintStrip(s);
         const reading = holder.textContent;
         state = { boxes: [], complete: false, absent: [] };
         mod.paintStrip(s);
-        return { reading, read: holder.querySelector(".box-state").textContent };
+        return { reading, read: holder.querySelector(".box-state").textContent, counts };
         """,
     )
-    assert shown == {"reading": "", "read": "ui.boxes.state.not_labeled"}
+    # the Info tab says nothing either until the label is read
+    assert shown == {"reading": "", "read": "ui.boxes.state.not_labeled", "counts": ["", "ui.boxes.count:0"]}

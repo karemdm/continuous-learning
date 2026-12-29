@@ -161,7 +161,8 @@ export function buildEditor(s) {
   s.editor.setFill(s.fill);
   if (s.shaped) {
     s.q("#label-canvas").append(s.editor.hud);
-    s.q("#label-work").before(s.editor.options);
+    // in the row of the name and the state strip: with a geometry warning the options join their line (label.css)
+    s.q("#label-current").after(s.editor.options);
     // Add or Cut picked with another tool on takes the polygon tool, as M does
     s.editor.options.addEventListener("click", (event) => {
       if (event.target.closest(".poly-mode") && s.editor.tool() !== "polygon") {

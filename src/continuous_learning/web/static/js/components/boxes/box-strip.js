@@ -122,7 +122,7 @@ export function paintStrip(s) {
     size: t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }),
     position: positionText(s.filter, s.queue.index(), s.queue.state().total),
     item: null,
-    boxes: s.say("ui.boxes.count", { count }),
+    boxes: currentState(s) ? s.say("ui.boxes.count", { count }) : "",  // nothing while the label is read, as the strip
     term: s.shaped ? "ui.shapes.info.boxes" : "ui.boxes.info.boxes",
     how: "",
     copied: copiedText(s, image),
