@@ -142,17 +142,19 @@ function drawMarks(layout, box, found) {
   }
   const now = found.current?.enough && found.current.accuracy ? found.current : null;
   const level = target?.reachable ? target.level : null;
-  const same = Boolean(now && level && now.level === level.level);  // one mark, one name: "Now = target level"
+  const nx = now ? layout.x(now.coverage) : 0;
+  const ny = now ? layout.y(now.accuracy.value) : 0;
+  const gx = level ? layout.x(level.coverage) : 0;
+  const gy = level ? layout.y(level.accuracy.value) : 0;
+  const same = Boolean(now && level) && Math.hypot(nx - gx, ny - gy) < 14;  // marks on one spot: one name, "Now = target level"
+  if (level) {
+    parts.push(svg("circle", { class: "likely-goal", cx: gx, cy: gy, r: 7 }));
+  }
   if (now) {
-    const nx = layout.x(now.coverage);
-    const ny = layout.y(now.accuracy.value);
     parts.push(svg("polygon", { class: "likely-now", points: `${nx},${ny - 7} ${nx + 7},${ny} ${nx},${ny + 7} ${nx - 7},${ny}` }));
     parts.push(chartText(t(same ? "ui.likely.chart.now_level" : "ui.likely.chart.now"), { x: nx, y: belowMark(ny, box), "text-anchor": edgeAnchor(nx, box) }));
   }
   if (level && !same) {
-    const gx = layout.x(level.coverage);
-    const gy = layout.y(level.accuracy.value);
-    parts.push(svg("circle", { class: "likely-goal", cx: gx, cy: gy, r: 7 }));
     // above its mark, or under it when the mark sits on the top line: a name never crosses a line of the grid
     const above = gy - 12 >= box.top + 14;
     parts.push(chartText(t("ui.likely.chart.level"), { x: gx, y: above ? gy - 12 : belowMark(gy, box), "text-anchor": edgeAnchor(gx, box) }));
