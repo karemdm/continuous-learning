@@ -993,8 +993,9 @@ version shown kept no such order, the **?** is outlined and the popover says so.
   secondary buttons show their icon only): the navigation, zoom, fit,
   the **Layers** button with the fill step beside the icon (`20%`, mono 12 px, the name and key `O` in the tooltip),
   Undo, Redo, **Delete box** (the selected box only, Delete key), a "more" menu with **Remove all boxes (N)** (danger
-  item, written out, undone from a toast; off with no box, its tooltip says why) and the primary **Mark complete** at the right end, 32 px high (44 px and
-  the word "Complete" on a phone, where Delete box leaves the bar for the Shapes row). Toasts of this screen stay
+  item, written out, undone from a toast; off with no box, its tooltip says why) and the primary **Mark complete** at the right end, 32 px high (44 px on a
+  phone, where Delete box leaves the bar for the Shapes row). It names the action while the image is in progress
+  ("Mark complete", one word on a narrow bar) and the state once pressed ("Complete", secondary, at every width). Toasts of this screen stay
   above the bar (8 px), left aligned with it, one sentence with no "Done" prefix.
   **Copy previous** (issue #1325, boxes; key `Shift + D`, listed in `?`) sits after Redo: an image of a fixed camera has its
   objects nearly where the previous one had them, so the button places the boxes of the nearest earlier image of the
@@ -1204,7 +1205,7 @@ it back. Delete and Delete box reject the selected suggested box when no box of 
 **Complete and "not here"** (built for boxes; family contract 2.4): without a negative signal a missing box is
 unknown, never background. The image state is shown with an icon and a word in the strip over the image and in
 the Shapes footer: Unknown (nothing marked), Has boxes, Complete. **Mark complete** (bottom bar, `Ctrl+Enter`, toggles
-to "Complete (undo)") says every object of every class is drawn, so the rest of the image teaches background; with
+to the pressed "Complete") says every object of every class is drawn, so the rest of the image teaches background; with
 "Go to the next image" on, the next image opens. While a suggested box of the image waits for an answer the image is
 not marked: a message asks to accept (Enter or A) or reject (X) it first (or to bring it back with Show more when the
 bar hides it), because a pending suggestion contradicts "nothing else here". Answering the last suggested box keeps the image open with a message to draw what is still missing and Mark complete; only Mark complete opens the next image. `N` marks the current class **not here** on the image (refused with a

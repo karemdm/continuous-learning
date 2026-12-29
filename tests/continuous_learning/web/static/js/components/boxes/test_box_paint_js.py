@@ -260,7 +260,7 @@ def test_the_buttons_of_the_bar_carry_their_names_and_hints():
 
 
 @needs_node
-def test_the_complete_button_follows_whether_the_image_is_marked_complete():
+def test_the_complete_button_names_the_action_in_progress_and_the_state_once_complete_at_every_width():
     shown = dom_run(
         MODULE,
         SETUP
@@ -272,6 +272,7 @@ def test_the_complete_button_follows_whether_the_image_is_marked_complete():
           complete.classList.contains("btn-primary"),
           complete.classList.contains("btn-secondary"),
           complete.querySelector(".label-long").textContent,
+          complete.querySelector(".label-short").textContent,
           complete.title,
         ];
         mod.paintButtons(withButtons([{ id: "b1" }], { complete: false }));
@@ -282,9 +283,9 @@ def test_the_complete_button_follows_whether_the_image_is_marked_complete():
         return { open, done, unknown: complete.disabled };
         """,
     )
-    mark = "ui.boxes.complete.mark"
-    assert shown["open"] == [False, "false", True, False, mark, "ui.boxes.complete.hint"]
-    assert shown["done"] == [False, "true", False, True, mark, "ui.boxes.complete.hint_done"]
+    mark, state = ["ui.boxes.complete.mark", "ui.boxes.complete.mark_short"], ["ui.boxes.complete.short"] * 2
+    assert shown["open"] == [False, "false", True, False, *mark, "ui.boxes.complete.hint"]
+    assert shown["done"] == [False, "true", False, True, *state, "ui.boxes.complete.hint_done"]
     assert shown["unknown"] is True
 
 

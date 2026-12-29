@@ -3159,6 +3159,7 @@
   "ui.boxes.delete_all.body.other": "{count} boxes will be deleted. You can undo it right after.",
   "ui.boxes.delete_all.confirm.one": "Delete {count} box",
   "ui.boxes.delete_all.confirm.other": "Delete {count} boxes",
+  "ui.boxes.complete.mark_short": "Complete",
   "ui.boxes.complete.short": "Complete",
   "ui.boxes.state.complete": "Complete",
   "ui.boxes.state.boxes": "Has boxes",

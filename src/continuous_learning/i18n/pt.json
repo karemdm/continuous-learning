@@ -3159,6 +3159,7 @@
   "ui.boxes.delete_all.body.other": "{count} caixas serão apagadas. Dá para desfazer logo depois.",
   "ui.boxes.delete_all.confirm.one": "Apagar {count} caixa",
   "ui.boxes.delete_all.confirm.other": "Apagar {count} caixas",
+  "ui.boxes.complete.mark_short": "Completar",
   "ui.boxes.complete.short": "Completa",
   "ui.boxes.state.complete": "Completa",
   "ui.boxes.state.boxes": "Tem caixas",
