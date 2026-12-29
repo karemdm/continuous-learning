@@ -1,0 +1,1 @@
+- Internal: the queue docstrings fit the line length again.
