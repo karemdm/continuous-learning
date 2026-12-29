@@ -283,6 +283,16 @@
   .label-current > .suggest-chip { max-inline-size: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }  /* the level is the icon (its word is in the tooltip) */
   .label-current > .suggest-chip .suggest-word { display: none; }
 }
+/* the sentence of an image with no label is the only help of a first image: on a narrow strip it takes two smaller
+   lines inside the 36 px instead of being cut (the full text is also its tooltip); a phone wraps the strip */
+@media (min-width: 768px) {
+  @container (max-width: 640px) {
+    .label-current > .current-state:only-child {
+      flex: 0 1 auto; min-inline-size: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+      overflow: hidden; font-size: var(--text-sm); line-height: 1.25;
+    }
+  }
+}
 .current-chip { font-size: var(--text-md); }
 .current-how { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-base); }
 .label-note {
