@@ -71,13 +71,14 @@ def test_the_progress_hint_uses_the_card_width_and_a_defect_note_spans_the_bar_c
     assert ".goal-note, .goal-defect .goal-note { grid-column: 1 / -1;" in css  # its own line on a phone
 
 
-def test_the_labels_list_and_the_progress_rows_keep_a_readable_width_in_a_card_as_wide_as_the_page():
+def test_the_labels_list_the_progress_rows_and_the_labeled_bar_use_the_whole_card():
     css = read_static("css", "projects.css")
-    for selector in (".labels-list", ".goal-row, .goal-project"):
-        rule = css.split(selector + " {")[1].split("}")[0]
-        assert re.search(r"max-inline-size: \d+rem", rule), selector
-    for selector in (".labels-card", ".goal-card"):
+    for selector in (".labels-list", ".goal-row, .goal-project", ".labels-card", ".goal-card"):
         assert "max-inline-size" not in css.split(selector + " {")[1].split("}")[0], selector
+    row = css.split(".goal-row, .goal-project {")[1].split("}")[0]
+    assert "minmax(5rem, 1fr) minmax(9rem, 28rem)" in row  # the bar grows, the note column ends at the edge
+    assert ".goal-note .btn-link { padding-inline: 0; text-align: start; }" in css  # wraps left
+    assert ".metric:has(> .metric-value > .mini-bar) { justify-content: stretch; }" in css  # full width
 
 
 def test_the_name_of_a_task_in_the_overview_wraps_even_with_no_space():
