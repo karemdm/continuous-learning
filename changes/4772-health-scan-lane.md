@@ -1,0 +1,1 @@
+- The image health scan that Curation starts by itself runs beside imports instead of making them wait until it ends.

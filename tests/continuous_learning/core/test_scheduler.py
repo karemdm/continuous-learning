@@ -512,7 +512,19 @@ def test_a_device_lane_runs_beside_the_light_lane_and_records_its_device(queue):
     assert queue.wait(light.id, WAIT).device is None
     done = queue.wait(heavy.id, WAIT)
     assert (done.lane, done.device, done.state) == ("cpu", "cpu", "done")
-    assert queue.lanes() == ["light", "cpu"]
+    assert queue.lanes() == ["light", "scan", "cpu"]
+
+
+def test_a_light_job_does_not_wait_for_a_scan_and_neither_has_a_device(queue):
+    recorder, gate = Recorder(), threading.Event()
+    scan = queue.submit("demo", partial(record, recorder, "scan", gate), lane="scan")
+    light = queue.submit("demo", partial(record, recorder, "light", gate))
+    deadline = threading.Event()
+    while recorder.peak < 2 and not deadline.wait(0.01):
+        pass
+    assert recorder.peak == 2  # the import runs while the scan holds its own lane
+    gate.set()
+    assert [queue.wait(job.id, WAIT).device for job in (scan, light)] == [None, None]
 
 
 def test_one_heavy_job_per_device_and_devices_in_parallel(queue):

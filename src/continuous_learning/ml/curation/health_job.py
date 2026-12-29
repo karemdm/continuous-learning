@@ -1,10 +1,11 @@
 """The health job: measure the images of a project that have no health measures yet (one decode each).
 
-It runs in the light lane of the queue, saves its progress every ``SAVE_EVERY`` images, or every twentieth of
-the run when that is more (each save writes the measures of the whole project, so a save every 50 images of a
-big set would cost more than the measuring; a cancelled or interrupted run keeps what it measured up to the
-last save) and skips every image that already has measures by the current rule, so a rerun only reads the new
-ones (and, once, the ones measured by an older rule).
+It runs in the scan lane of the queue, beside the light lane, so the scan the app starts by itself when Curation
+opens never holds up an import or another job a person asked for. It saves its progress every ``SAVE_EVERY``
+images, or every twentieth of the run when that is more (each save writes the measures of the whole project, so
+a save every 50 images of a big set would cost more than the measuring; a cancelled or interrupted run keeps what
+it measured up to the last save) and skips every image that already has measures by the current rule, so a rerun
+only reads the new ones (and, once, the ones measured by an older rule).
 """
 
 from functools import partial
@@ -12,7 +13,7 @@ from functools import partial
 from continuous_learning.core.job import Job
 from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.restart import Resume
-from continuous_learning.core.scheduler import LIGHT, Scheduler
+from continuous_learning.core.scheduler import SCAN, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
 from continuous_learning.ml.curation.health import is_current, measure_image, read_health, write_health
@@ -81,7 +82,7 @@ def submit_health(scheduler: Scheduler, images: Images, project_id: str, by_app:
         partial(run_health, images, project_id),
         project_id,
         {"by_app": 1} if by_app else {},
-        lane=LIGHT,
+        lane=SCAN,
         same={},
         resume=Resume(RESUME_HEALTH, {"project_id": project_id, "by_app": by_app}),
     )
