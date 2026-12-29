@@ -92,7 +92,7 @@ def test_the_likely_card_and_the_version_card_show_the_level_the_version_used():
         ["muted", "ui.likely.none"],
     ]
     assert shown["plain"] == 1
-    assert shown["note"] == "ui.likely.used_unreachable" and shown["none"] is None
+    assert shown["note"] == "ui.likely.used_unreachable ui.likely.what" and shown["none"] is None
 
 
 def test_the_review_of_the_label_screen_passes_the_level_the_version_used():
