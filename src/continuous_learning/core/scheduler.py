@@ -66,7 +66,7 @@ from continuous_learning.core.job_entry import (
 )
 from continuous_learning.core.logs import CURRENT_JOB
 from continuous_learning.core.queue_file import QUEUE_FILE, prune, read_queue, write_queue
-from continuous_learning.core.restart import Remakes, Resume, ran_seconds
+from continuous_learning.core.restart import Remakes, Resume, goes_on, ran_seconds
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.core.workspace import Workspace
 
@@ -718,7 +718,7 @@ class Scheduler:
         except Exception:
             LOGGER.exception("job %s (%s) failed", entry.job.id, entry.job.kind)
             code, params = UNKNOWN_CODE, {"code": "job"}
-        back = code is None and entry.cancel_seen and entry.app_stop and entry.resume is not None
+        back = code is None and entry.cancel_seen and entry.app_stop and goes_on(entry.resume)
         if not back:  # a job that goes back to the queue is not over: it keeps its files
             clean_up(entry.cleanup)
         with self._cond:

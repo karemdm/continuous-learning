@@ -1,6 +1,17 @@
+import json
+
 import pytest
 
-from continuous_learning.archive.jobs import EXPORT_PROJECT, IMPORT_PROJECT, submit_export, submit_import
+from continuous_learning.archive.jobs import (
+    EXPORT_PROJECT,
+    IMPORT_PROJECT,
+    RESUME_EXPORT,
+    RESUME_IMPORT,
+    resume_export,
+    resume_import,
+    submit_export,
+    submit_import,
+)
 from continuous_learning.archive.writer import ArchiveOptions
 from continuous_learning.core.errors_archive import ArchiveExists, ArchiveFolderNotFound, ArchiveInvalid
 from continuous_learning.core.errors_data import FileNotFound
@@ -46,3 +57,32 @@ def test_a_cancelled_export_leaves_no_file(kit, tmp_path, monkeypatch):
     kit.scheduler.cancel(job.id)
     assert kit.scheduler.wait(job.id, 60).state == "cancelled"
     assert list(tmp_path.glob("a.zip*")) == []
+
+
+def test_an_export_and_an_import_still_waiting_are_queued_again_with_the_same_arguments(kit, tmp_path):
+    target, made = tmp_path / "flowers.zip", tmp_path / "made.zip"
+    with kit.scheduler.hold():
+        export = submit_export(kit.scheduler, kit.projects, kit.pid, target, ArchiveOptions(images=True))
+        stored = {job["id"]: job["resume"] for job in queue_jobs(kit)}
+        assert stored[export.id] == {
+            "name": RESUME_EXPORT,
+            "args": {"project_id": kit.pid, "target": str(target), "images": True, "weights": False},
+            "midway": False,
+        }
+        asked = {**stored[export.id]["args"], "target": str(made)}
+        again = resume_export(kit.scheduler, kit.projects, None, **asked)
+        assert again.params == {"file": "made.zip", "images": True, "weights": False}
+    kit.scheduler.wait(export.id, 60)
+    kit.scheduler.wait(again.id, 60)
+    with kit.scheduler.hold():
+        imported = resume_import(kit.scheduler, kit.projects, str(target))
+        assert {job["id"]: job["resume"] for job in queue_jobs(kit)}[imported.id] == {
+            "name": RESUME_IMPORT,
+            "args": {"path": str(target)},
+            "midway": False,
+        }
+    assert kit.scheduler.wait(imported.id, 60).state == "done"
+
+
+def queue_jobs(kit):
+    return json.loads((kit.scheduler.workspace.root / "queue.json").read_text(encoding="utf-8"))["jobs"]

@@ -33,10 +33,11 @@ from continuous_learning.core.disk_space import require_free_space
 from continuous_learning.core.errors_data import ExportFolderNotEmpty, NoResultsToExport
 from continuous_learning.core.job import Job
 from continuous_learning.core.job_entry import JobContext
+from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.export.files import Written, roll_back, write_error, write_text
-from continuous_learning.data.export.plan import BUSY_REASON, EXPORT_DATASET
+from continuous_learning.data.export.plan import BUSY_REASON, EXPORT_DATASET, export_args
 from continuous_learning.data.export.results_objects import coco_results, object_cells, objects_of
 from continuous_learning.data.media.images import Images
 from continuous_learning.data.media.tags import Tags
@@ -58,6 +59,7 @@ ANOMALY_COLUMN = "anomaly_score"  # after ``score`` in the anomaly type
 OBJECT_COLUMNS: tuple[str, ...] = ("image_id", "file", "objects", "likely", "uncertain", "version")
 NO_ANSWER_KEY = "without_answer"
 HELD_KEY = "kept_to_measure_left_out"
+RESUME_RESULTS = "data.export_results"  # how ``remakes.resume_results`` is named in the ``Resume`` of its job
 Scope = Literal["all", "selected"]
 
 
@@ -399,4 +401,5 @@ def submit_results(
         params["task"] = options.task
     require_free_space(folder)
     run = partial(run_results, images, labels, plan, folder)
-    return scheduler.submit(EXPORT_DATASET, run, project_id, params)
+    resume = Resume(RESUME_RESULTS, export_args(project_id, folder, options), midway=False)
+    return scheduler.submit(EXPORT_DATASET, run, project_id, params, resume=resume)

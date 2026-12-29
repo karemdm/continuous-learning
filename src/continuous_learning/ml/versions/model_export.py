@@ -81,6 +81,7 @@ from continuous_learning.core.errors_ml import (
 )
 from continuous_learning.core.job import Job
 from continuous_learning.core.job_entry import JobContext
+from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject, write_json
 from continuous_learning.data.export.files import check_export_folder
@@ -127,6 +128,7 @@ from continuous_learning.ml.versions.models import HEAD_FILE, version_card, vers
 from continuous_learning.projects.project_models import ANOMALY, require_type
 
 EXPORT = "ml_export_model"
+RESUME_EXPORT = "versions.export_model"  # how ``submit_model_export`` is named in the ``Resume`` of its job
 EXTRA = "onnx"
 REQUIRED: tuple[str, ...] = ("onnx",)
 OPTIONAL: tuple[str, ...] = ("onnxruntime",)  # only for the check
@@ -462,6 +464,7 @@ def submit_region_export(
     typed: str,
     limits: Limits | None,
     params: JsonObject,
+    resume: Resume | None = None,
 ) -> Job:
     """Queue the export of a version of regions once the weights of its backbone or encoder are cached.
 
@@ -477,6 +480,7 @@ def submit_region_export(
         typed: the folder as typed, for the errors.
         limits: the watchdog times.
         params: the parameters of the job.
+        resume: how to queue it again when it is still waiting at a restart, or None.
 
     Returns:
         The queued ``ml_export_model`` job.
@@ -487,7 +491,7 @@ def submit_region_export(
     require_consent_to_run(scheduler.workspace.root, choice.family, choice.parts)
     python = devices.python
     run = partial(run_region_export, images, python, project_id, choice, card, names, target, typed, limits)
-    return scheduler.submit(EXPORT, run, project_id, params, lane=CPU)
+    return scheduler.submit(EXPORT, run, project_id, params, lane=CPU, resume=resume)
 
 
 def require_onnx(devices: DeviceProbe) -> None:
@@ -755,17 +759,18 @@ def submit_model_export(
     target = check_export_folder(folder, scheduler.workspace.root)
     require_onnx(devices)
     params = {"type": annotation_type, "model": number, "folder": str(target)}
+    asked = {"project_id": project_id, "annotation_type": annotation_type, "number": number, "folder": folder}
+    resume = Resume(RESUME_EXPORT, asked, midway=False)  # it writes into the person's folder
     names = {item.id: item.name for item in project.classes_of(annotation_type)}
     if regions is not None:
-        return submit_region_export(
-            scheduler, images, devices, project_id, regions, card, names, target, folder, limits, params
-        )
+        found = (regions, card, names, target, folder, limits)
+        return submit_region_export(scheduler, images, devices, project_id, *found, params, resume)
     if detector is not None:
         require_consent_to_run(scheduler.workspace.root, detector.family, detector.parts)
         run_detector = _detector_run(
             images, devices, project_id, detector, card, names, target, folder, limits
         )
-        return scheduler.submit(EXPORT, run_detector, project_id, params, lane=CPU)
+        return scheduler.submit(EXPORT, run_detector, project_id, params, lane=CPU, resume=resume)
     if card.get("approach") != FINETUNE:
         extractor = memory_extractor(components, card)
         require_consent(scheduler.workspace.root, extractor.component, extractor.variant, False)
@@ -781,8 +786,8 @@ def submit_model_export(
             folder,
             limits,
         )
-        return scheduler.submit(EXPORT, run_memory, project_id, params, lane=CPU)
+        return scheduler.submit(EXPORT, run_memory, project_id, params, lane=CPU, resume=resume)
     run = _finetuned_run(
         images, devices, families, components, project_id, card, names, target, folder, limits
     )
-    return scheduler.submit(EXPORT, run, project_id, params, lane=CPU)
+    return scheduler.submit(EXPORT, run, project_id, params, lane=CPU, resume=resume)

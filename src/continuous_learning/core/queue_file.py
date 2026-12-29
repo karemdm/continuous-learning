@@ -22,7 +22,7 @@ from continuous_learning.core.job import (
     Job,
 )
 from continuous_learning.core.job_entry import Entry
-from continuous_learning.core.restart import Resume, goes_back, ran_seconds, stored, written_at
+from continuous_learning.core.restart import Resume, goes_back, goes_on, ran_seconds, stored, written_at
 from continuous_learning.core.storage import JsonObject, read_json, replace_file, write_json
 
 LOGGER = logging.getLogger(__name__)
@@ -82,7 +82,7 @@ def _recover(job: Job, resume: Resume | None, finished: str) -> bool:
     if job.state not in ACTIVE_STATES:
         return False
     if job.cancel_requested:
-        job.state, job.finished, job.resumable = CANCELLED, finished, resume is not None
+        job.state, job.finished, job.resumable = CANCELLED, finished, goes_on(resume)
         return True
     if goes_back(job.state == QUEUED, job.crashes, resume):
         if job.state == RUNNING:  # its progress is told again by the next attempt
@@ -93,7 +93,7 @@ def _recover(job: Job, resume: Resume | None, finished: str) -> bool:
         job.state, job.started = QUEUED, None
     else:
         job.state, job.finished, job.error_code, job.error_params = FAILED, finished, INTERRUPTED, {}
-        job.resumable = resume is not None  # a person may still resume it (``Scheduler.resume``)
+        job.resumable = goes_on(resume)  # a person may still resume it (``Scheduler.resume``)
     return True
 
 

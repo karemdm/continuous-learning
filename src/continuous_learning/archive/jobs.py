@@ -3,7 +3,8 @@
 The requests check what they can at once (the project, the file, the manifest) so a wrong choice is refused
 before anything is queued; the jobs then do the long work and report their progress by file. A cancelled
 export leaves no file and a cancelled import leaves no project (``writer.py``, ``importer.py``). The
-parameters of a job carry the file name only, never its folder.
+parameters of a job carry the file name only, never its folder. A job still waiting when the app stops waits
+again at the next start (its ``Resume``, ``core/restart.py``).
 """
 
 from functools import partial
@@ -16,6 +17,7 @@ from continuous_learning.core.disk_space import require_free_space
 from continuous_learning.core.errors_archive import ArchiveExists, ArchiveFolderNotFound
 from continuous_learning.core.job import Job
 from continuous_learning.core.job_entry import JobContext
+from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.catalog.families import Families
@@ -24,6 +26,8 @@ from continuous_learning.projects.projects import Projects
 EXPORT_PROJECT = "export_project"
 IMPORT_PROJECT = "import_project"
 UNIT = "items"
+RESUME_EXPORT = "archive.export"  # how ``resume_export`` is named in the ``Resume`` of its job
+RESUME_IMPORT = "archive.import"  # how ``resume_import`` is named in the ``Resume`` of its job
 
 
 def run_export(
@@ -107,7 +111,37 @@ def submit_export(
     require_free_space(target)
     run = partial(run_export, projects, project_id, target, chosen, families)
     params = {"file": target.name, "images": chosen.images, "weights": chosen.weights}
-    return scheduler.submit(EXPORT_PROJECT, run, project_id, params)
+    asked = {"project_id": project_id, "target": str(target), **params}
+    asked.pop("file")
+    resume = Resume(RESUME_EXPORT, asked, midway=False)
+    return scheduler.submit(EXPORT_PROJECT, run, project_id, params, resume=resume)
+
+
+def resume_export(
+    scheduler: Scheduler,
+    projects: Projects,
+    families: Families,
+    project_id: str,
+    target: str,
+    images: bool,
+    weights: bool,
+) -> Job:
+    """Queue an export again from the arguments of its ``Resume`` (``submit_export``).
+
+    Args:
+        scheduler: the job queue.
+        projects: the projects of the workspace.
+        families: the catalogue of families, for licences.
+        project_id: the project to export.
+        target: the ``.zip`` to write.
+        images: the archive carries the images.
+        weights: the archive carries the weights.
+
+    Returns:
+        The job.
+    """
+    options = ArchiveOptions(images=images, weights=weights)
+    return submit_export(scheduler, projects, project_id, Path(target), options, families)
 
 
 def import_progress(context: JobContext, done: int, total: int, phase: str) -> None:
@@ -159,4 +193,19 @@ def submit_import(scheduler: Scheduler, projects: Projects, path: Path) -> Job:
         "name": str(manifest.project.get("name") or ""),
         "images": manifest.has_images,
     }
-    return scheduler.submit(IMPORT_PROJECT, partial(run_import, projects, path), None, params)
+    resume = Resume(RESUME_IMPORT, {"path": str(path)}, midway=False)
+    return scheduler.submit(IMPORT_PROJECT, partial(run_import, projects, path), None, params, resume=resume)
+
+
+def resume_import(scheduler: Scheduler, projects: Projects, path: str) -> Job:
+    """Queue an import again from the arguments of its ``Resume`` (``submit_import``).
+
+    Args:
+        scheduler: the job queue.
+        projects: the projects of the workspace.
+        path: the ``.zip``.
+
+    Returns:
+        The job.
+    """
+    return submit_import(scheduler, projects, Path(path))

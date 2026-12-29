@@ -13,7 +13,7 @@ from typing import Protocol
 
 from continuous_learning.core.errors import Params
 from continuous_learning.core.job import CANCELLED, DONE, FAILED, INTERRUPTED, QUEUED, RUNNING, Job
-from continuous_learning.core.restart import Resume
+from continuous_learning.core.restart import Resume, goes_on
 from continuous_learning.core.storage import JsonObject, utc_now
 
 LOGGER = logging.getLogger(__name__)
@@ -140,7 +140,7 @@ class JobContext:
         Returns:
             True when the job can be made again and the app, not a person, stops it.
         """
-        return self._entry.app_stop and self._entry.resume is not None
+        return self._entry.app_stop and goes_on(self._entry.resume)
 
     def keeps_files(self) -> bool:
         """Tell whether a job that stops now keeps its run folder, so it goes on from there when it resumes.
@@ -149,7 +149,7 @@ class JobContext:
             True when the job can be made again and was asked to stop, by the app closing or by a person
             (a cancelled job stays ``resumable``).
         """
-        return self._entry.cancel_requested and self._entry.resume is not None
+        return self._entry.cancel_requested and goes_on(self._entry.resume)
 
 
 # What a job runs: it gets the context and returns the result stored in the job.
@@ -234,7 +234,7 @@ def record_end(entry: Entry, result: JsonObject | None, code: str | None, params
         job.state, job.error_code, job.error_params = FAILED, INTERRUPTED, {}
     else:
         job.state = CANCELLED if entry.cancel_seen else DONE
-    job.resumable = entry.resume is not None and (job.state == CANCELLED or job.error_code == INTERRUPTED)
+    job.resumable = goes_on(entry.resume) and (job.state == CANCELLED or job.error_code == INTERRUPTED)
     if job.state == DONE:  # a job that ended well is in no step; a failed one keeps its step
         job.phase = None
         finish_progress(entry)

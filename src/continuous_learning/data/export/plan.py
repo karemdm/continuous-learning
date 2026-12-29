@@ -3,7 +3,7 @@
 import re
 import unicodedata
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
@@ -149,6 +149,33 @@ class ExportOptions:
     output: str = shape_formats.INSTANCE
     include_reference: bool = False
     exact_outlines: bool = False
+
+
+def export_args(project_id: str, folder: Path, options: Any) -> JsonObject:
+    """Give the arguments an export is queued again with after a restart (its ``Resume``).
+
+    Args:
+        project_id: the project id.
+        folder: the export folder, already checked.
+        options: the options of the export (a dataclass of JSON values and tuples of them).
+
+    Returns:
+        ``{project_id, folder, options}``.
+    """
+    return {"project_id": project_id, "folder": str(folder), "options": asdict(options)}
+
+
+def options_of[OptionsT](kind: type[OptionsT], data: JsonObject) -> OptionsT:
+    """Read back the options ``export_args`` gave (its lists become tuples again).
+
+    Args:
+        kind: the dataclass of the options.
+        data: ``options`` of ``export_args``.
+
+    Returns:
+        The options.
+    """
+    return kind(**{key: tuple(value) if isinstance(value, list) else value for key, value in data.items()})
 
 
 @dataclass(frozen=True)
