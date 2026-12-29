@@ -1,1 +1,0 @@
-- The titles of the Browse window list stay over their columns when the list scrolls.

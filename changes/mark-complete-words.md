@@ -1,1 +1,0 @@
-- Label: the Mark complete button names the action while the image is in progress and reads "Complete" once it is pressed, at every width.

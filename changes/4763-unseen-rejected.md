@@ -1,1 +1,0 @@
-- Label, Overview and Models no longer offer to suggest on images whose suggestion was rejected (the version already answered them), and the button reads "Suggest on the new image" for one image.

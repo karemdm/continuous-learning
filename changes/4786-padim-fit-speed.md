@@ -1,1 +1,0 @@
-- PaDiM: learning from the Normal images takes seconds per image instead of about a minute; the covariance of each position is inverted on one thread.

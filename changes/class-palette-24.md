@@ -1,1 +1,0 @@
-- Classes: the palette has 24 colours instead of 12, so a project of many classes repeats a colour much later.

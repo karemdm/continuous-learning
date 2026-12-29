@@ -1,1 +1,0 @@
-- Data: the folded version line says how many examples (or images) the version learned from, and no longer sits in a full-width box while nothing learns.

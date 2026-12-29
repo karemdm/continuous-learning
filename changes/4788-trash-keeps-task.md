@@ -1,1 +1,0 @@
-- Moving every image of a task to the trash no longer loses the task: restoring brings it back with its name, jobs and job states, and the empty Data page counts the images in the trash.

@@ -1,1 +1,0 @@
-- Label: the header says how many images are kept to measure next to the labeled count, the goal line says where more examples come from when no image is left to label, and "Learn again on its own" says what it does in its tooltip.
