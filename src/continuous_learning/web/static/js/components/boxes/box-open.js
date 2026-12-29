@@ -68,7 +68,7 @@ export async function openScope(s) {
 export function initReview(s) {
   s.order = readSetting(s.orderKey, "default") === "useful" ? "useful" : "default";
   s.filter = s.asked
-    ? askedFilter(s, s.asked)
+    ? askedFilter(s, s.asked, true)
     : segmentFilter(s, startSegment(readSetting(s.segmentKey), s.counts));
   s.loadedModel = s.counts?.model ?? null;
   s.currentId = s.classes[0].id;

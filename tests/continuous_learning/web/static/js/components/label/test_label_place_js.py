@@ -24,9 +24,11 @@ def test_the_place_of_label_goes_into_the_address_in_place_with_the_classes_it_h
         const flagged = keep({ kind: "checking", classIds: [], flagged: true });
         const everything = keep({ kind: "class", classIds: ["c002"] }, true);
         const review = keep({ kind: "review", classIds: [], level: "likely" });
+        const geometry = keep({ kind: "issues", classIds: [] });
+        keep({ kind: "review", classIds: [], level: "likely" });
         const count = replaced.length;
         keep({ kind: "review", classIds: [], level: "likely" });
-        return { walk, flagged, everything, review, same: replaced.length === count };
+        return { walk, flagged, everything, review, geometry, same: replaced.length === count };
         """,
     )
     base = "#/p/p0001/label/1?class=c002"
@@ -34,17 +36,18 @@ def test_the_place_of_label_goes_into_the_address_in_place_with_the_classes_it_h
     assert shown["flagged"] == f"{base}&check=flagged&image=img7&at=2"
     assert shown["everything"] == f"{base}&image=img7&at=2&segment=all&held=1"
     assert shown["review"] == f"{base}&image=img7&at=2&segment=review&level=likely"
+    assert shown["geometry"] == f"{base}&image=img7&at=2&check=geometry"
     assert shown["same"] is True  # the same place writes nothing
 
 
 @needs_node
-def test_an_address_gives_back_the_place_and_one_without_segment_or_walk_gives_none():
+def test_an_address_gives_back_the_place_and_one_without_segment_walk_or_image_gives_none():
     shown = dom_run(
         MODULE,
         """
         const read = (query) => mod.placeFromRoute(`#/p/p0001/label/1?${query}`);
         return [read("segment=labeled&image=a&at=4"), read("check=flagged"), read("check=all&segment=review&level=x"),
-          read("segment=all&held=1&image=b&at=-3"), read("image=a&at=4"), read("segment=other")];
+          read("segment=all&held=1&image=b&at=-3"), read("image=a&at=4"), read("check=geometry&image=c&at=1"), read("segment=other")];
         """,
     )
     assert shown == [
@@ -52,6 +55,14 @@ def test_an_address_gives_back_the_place_and_one_without_segment_or_walk_gives_n
         {"segment": None, "level": None, "includeReference": False, "check": "flagged"},
         {"segment": "review", "level": None, "includeReference": False, "check": "classes"},
         {"segment": None, "level": None, "includeReference": True, "imageId": "b", "index": 0},
-        None,
+        {"segment": None, "level": None, "includeReference": False, "imageId": "a", "index": 4},
+        {
+            "segment": None,
+            "level": None,
+            "includeReference": False,
+            "issues": True,
+            "imageId": "c",
+            "index": 1,
+        },
         None,
     ]

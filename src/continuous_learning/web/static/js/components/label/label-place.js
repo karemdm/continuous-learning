@@ -1,12 +1,12 @@
 /**
  * The place of a Label screen in the address of the page: the segment (or every image with Show everything),
- * "Check labels" and its choice, whether the images kept to measure are shown, and the image open with its
- * position. Back, Forward, a reload and the Label link of the sidebar open the same place again; when the image
+ * "Check labels" and its choice, the geometry filter (`check=geometry`), whether the images kept to measure are
+ * shown, and the image open with its position. Back, Forward, a reload and the Label link of the sidebar open the same place again; when the image
  * left the list, the one now at its position opens. The classes are kept by their own key (`class`).
  * @module components/label/label-place
  */
 
-import { CHECKING } from "../../shell/image-filter.js";
+import { CHECKING, ISSUES } from "../../shell/image-filter.js";
 import { readQuery, rememberLabelAddress, withQueryKey } from "../../shell/routes.js";
 
 /** The segments an address of Label keeps; `all` is every image (Show everything). */
@@ -18,14 +18,16 @@ const LEVELS = ["likely", "uncertain", "dont_know", "check"];
 /**
  * Read the place of Label kept in an address.
  * @param {string} hash - `window.location.hash`.
- * @returns {{segment: string|null, level: string|null, includeReference: boolean, check?: string, imageId?: string,
- *   index?: number}|null} what the screen opens with (as `takeRequestedReview` gives it), or null when the address
- *   keeps no segment and no walk (the screen chooses).
+ * @returns {{segment: string|null, level: string|null, includeReference: boolean, check?: string, issues?: boolean,
+ *   imageId?: string, index?: number}|null} what the screen opens with (as `takeRequestedReview` gives it; `issues`
+ *   for the geometry filter, every image on a screen without it), or null when the address keeps no segment, no walk
+ *   and no image (the screen chooses).
  */
 export function placeFromRoute(hash) {
   const query = readQuery(hash);
   const check = query.check === "flagged" ? "flagged" : query.check === "all" ? "classes" : null;
-  if (!SEGMENTS.includes(query.segment) && check === null) {
+  const issues = query.check === "geometry";
+  if (!SEGMENTS.includes(query.segment) && check === null && !issues && !query.image) {
     return null;
   }
   const place = {
@@ -35,6 +37,8 @@ export function placeFromRoute(hash) {
   };
   if (check !== null) {
     place.check = check;  // `classes` walks the classes of the address, every labeled image without them
+  } else if (issues) {
+    place.issues = true;
   }
   const index = Number.parseInt(query.at ?? "", 10);
   if (query.image) {
@@ -51,6 +55,9 @@ export function placeFromRoute(hash) {
 function filterKeys(filter) {
   if (filter.kind === CHECKING) {
     return { segment: "", level: "", check: filter.flagged ? "flagged" : "all" };
+  }
+  if (filter.kind === ISSUES) {
+    return { segment: "", level: "", check: "geometry" };
   }
   const segment = filter.kind === "status" ? "labeled" : filter.kind === "class" ? "all" : filter.kind;
   return { segment: SEGMENTS.includes(segment) ? segment : "", level: filter.level ?? "", check: "" };
