@@ -1,0 +1,1 @@
+- A training that went on after a pause or a restart keeps showing the epochs and the chart it had already done in Models > Runs, says it resumed instead of "started again", and the CLI counts its epochs on from there.

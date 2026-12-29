@@ -247,3 +247,23 @@ def test_a_run_by_examples_that_still_reads_its_examples_is_at_the_reading_step(
     reading, finding = node_json(("components", "run-detail.js"), names, expression)
     assert reading == ["current", "pending", "pending", "pending"]
     assert finding == ["done", "current", "pending", "pending"]
+
+
+@needs_node
+def test_a_training_that_went_on_says_it_resumed_from_the_epochs_it_kept():
+    shown = dom_run(
+        MODULE,
+        """
+        const note = (extra) => mod.restartedNote({ state: "running", resumed: 1, epochs: 6, ...extra })[0].textContent;
+        return [note({ kept_epochs: 2, history: [{}, {}, {}] }), note({ history: [{}, {}] }),
+          note({ kept_epochs: 0, history: [{}] }), note({ history: [], progress: { kept: 4, total: 9 } }),
+          mod.restartedNote({ state: "running", resumed: 0, kept_epochs: 2 }).length];
+        """,
+    )
+    assert shown == [
+        "ui.models.run.resumed",
+        "ui.models.run.resumed",  # before its first batch says how many it kept
+        "ui.models.run.restarted",  # it started again from the first epoch
+        "ui.models.run.resumed",  # a step that kept what the earlier attempt did
+        0,
+    ]

@@ -3,10 +3,9 @@
 from continuous_learning.core.job import Job
 from continuous_learning.ml.learning.queued_runs import (
     embedding_starts,
-    forget_attempt,
     live_progress,
-    old_attempts,
     place_in_line,
+    queued_again,
     queued_row,
     queued_rows,
 )
@@ -46,26 +45,17 @@ def test_the_place_counts_the_queued_jobs_before_it_in_its_lane_only():
     assert place_in_line(job("j0009"), line) == 1  # not in the line read: first
 
 
-def test_a_restarted_job_keeps_the_log_of_its_first_attempt_only_until_the_new_one_logs():
+def test_only_a_job_queued_again_after_its_log_was_written_shows_as_queued():
     log = [{"job": "j0001", "started": "2026-12-01T10:00:05+00:00"}]
     waiting = job("j0001", state="queued")
     waiting.resumed = 1
-    assert old_attempts([waiting], log) == {"j0001"}
-    loading = job("j0001", state="running")
-    loading.resumed, loading.started = 1, "2026-12-01T10:05:00+00:00"
-    assert old_attempts([loading], log) == {"j0001"}  # it began after the log was written
-    loading.started = "2026-12-01T10:00:01+00:00"
-    assert old_attempts([loading], log) == set()  # the new attempt wrote its own log
-    loading.resumed = 0
-    assert old_attempts([loading], log) == set()  # never restarted
-    assert old_attempts([waiting], []) == set()  # no log at all
-
-
-def test_what_an_ended_attempt_did_is_forgotten():
-    row = forget_attempt(
-        {"job": "j1", "history": [{"epoch": 1}], "epochs": 1, "step": "finding", "state": "running"}
-    )
-    assert row == {"job": "j1", "history": [], "epochs": 0, "step": None, "state": "running"}
+    assert queued_again([waiting], log) == {"j0001"}
+    assert queued_again([waiting], []) == set()  # no log at all
+    going_on = job("j0001", state="running")
+    going_on.resumed, going_on.started = 1, "2026-12-01T10:05:00+00:00"
+    assert queued_again([going_on], log) == set()  # it runs: its log keeps the epochs it went on from
+    waiting.resumed = 0
+    assert queued_again([waiting], log) == set()  # never stopped
 
 
 def test_a_running_learning_gives_its_count_time_left_and_whether_a_cancel_was_asked():

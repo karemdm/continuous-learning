@@ -143,9 +143,10 @@ def test_a_run_log_numbers_the_runs_of_a_type_and_never_reuses_a_number(tmp_path
 def test_a_learning_that_resumes_keeps_its_number_epochs_and_first_start(tmp_path):
     first = RunLog(tmp_path, "j1", {"type": "classification", "started": "2026-01-01T10:00:00+00:00"})
     first.history.append({"epoch": 1})
-    first.write(state="running")
+    first.write(state="running", epochs=60)
     again = RunLog(tmp_path, "j1", {"type": "classification", "started": "2026-01-01T10:20:00+00:00"})
     assert again.run["seq"] == first.run["seq"] and again.history == [{"epoch": 1}]
+    assert again.run["epochs"] == 60  # the epochs a small project runs, before the worker says them again
     assert again.run["started"] == "2026-01-01T10:00:00+00:00"  # the Runs row keeps the first attempt
 
 
