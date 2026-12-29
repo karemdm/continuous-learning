@@ -9,6 +9,7 @@ from continuous_learning.core.errors import texts
 MODULE = ("shell", "activity.js")
 RESUMED = (
     "ui.activity.resumed",
+    "ui.activity.resumed_epochs",
     "ui.models.run.resumed",
 )  # the notes of a job that kept work after a restart
 
@@ -30,7 +31,7 @@ const words = {
   "ui.activity.kind.import_images.ended": "Imported", "ui.activity.kind.ml_train.ended": "Trained",
   "ui.activity.phase.download": "Downloading the weights", "ui.activity.phase.load": "Loading the model",
   "ui.activity.waiting": "Waiting",
-  "ui.activity.restarted": "Started again", "ui.activity.resumed": "Resumed: {done} of {total} done", "ui.activity.none": "Nothing", "ui.activity.none_here": "None here",
+  "ui.activity.restarted": "Started again", "ui.activity.resumed": "Resumed: {done} of {total} done", "ui.activity.resumed_epochs": "Resumed: {done} of {total} epochs", "ui.activity.none": "Nothing", "ui.activity.none_here": "None here",
   "ui.models.state.done": "Done", "ui.models.state.running": "Running", "ui.models.state.failed": "Failed", "ui.models.state.cancelled": "Cancelled",
   "ui.activity.result.added": "{count} added", "ui.activity.result.duplicates.one": "{count} duplicate",
   "ui.activity.result.duplicates.other": "{count} duplicates",
@@ -232,6 +233,22 @@ def test_a_job_that_started_again_after_a_restart_says_so_until_it_ends():
     assert shown[0].endswith("Started again") and "Started again" not in shown[1]
     assert "Resumed: 24 of 72 done" in shown[2]  # it kept the images its earlier attempt had done
     assert not any("Started again" in text for text in shown[3:])  # the outcome is the state, not the restart
+
+
+@needs_node
+def test_a_resumed_training_tells_the_epochs_it_kept_not_the_batches():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const progress = { done: 1300, total: 1860, kept: 1147, phase: "train" };
+        const training = mod.jobRow(job({ state: "running", resumed: 1, params: { epochs: 60 }, progress })).textContent;
+        const other = mod.jobRow(job({ kind: "import_images", state: "running", resumed: 1, params: { epochs: 60 }, progress })).textContent;
+        return [training, other];
+        """,
+    )
+    assert "Resumed: 37 of 60 epochs" in shown[0]  # 1147 of 1860 batches are 37 whole epochs of 60
+    assert "Resumed: 1,147 of 1,860 done" in shown[1]  # another job keeps its own unit
 
 
 @needs_node

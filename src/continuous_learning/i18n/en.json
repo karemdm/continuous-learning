@@ -2794,6 +2794,7 @@
   "ui.activity.waiting": "Waiting",
   "ui.activity.restarted": "This process stopped before the end and started again.",
   "ui.activity.resumed": "Resumed where it stopped: {done} of {total} were already done.",
+  "ui.activity.resumed_epochs": "Resumed where it stopped: {done} of {total} {total:epoch|epochs} were already done.",
   "ui.activity.kind.import_images": "Importing images",
   "ui.activity.kind.import_images.ended": "Images imported",
   "ui.activity.kind.ml_embed": "Embedding the images",

@@ -2794,6 +2794,7 @@
   "ui.activity.waiting": "Na fila",
   "ui.activity.restarted": "Este trabalho parou antes do fim e começou de novo.",
   "ui.activity.resumed": "Retomado de onde parou: {done} de {total} já estavam feitas.",
+  "ui.activity.resumed_epochs": "Retomado de onde parou: {done} de {total} {total:epoch|epochs} já estavam feitas.",
   "ui.activity.kind.import_images": "Importando imagens",
   "ui.activity.kind.import_images.ended": "Imagens importadas",
   "ui.activity.kind.ml_embed": "Gerando os embeddings das imagens",

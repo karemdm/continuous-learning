@@ -1,0 +1,1 @@
+- Resumed trainings count epochs the same on every screen: the Train panel names the epoch being run and Activity tells the epochs a resumed training kept.
