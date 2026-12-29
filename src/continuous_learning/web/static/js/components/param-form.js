@@ -9,7 +9,7 @@
  */
 
 import { el } from "../shell/dom.js";
-import { localized, optionLabel, paramInUse, paramProblem, splitParams, typedValue } from "../shell/families.js";
+import { fieldText, localized, optionLabel, paramInUse, paramProblem, splitParams, typedValue } from "../shell/families.js";
 import { t } from "../shell/i18n.js";
 
 const PROBLEM_TEXT = {
@@ -39,8 +39,9 @@ function control(name, spec, value, id) {
     select.value = String(value);
     return select;
   }
-  const step = spec.type === "integer" ? "1" : "any";
-  return el("input", { class: "input", id, type: "number", inputmode: "decimal", step, min: spec.minimum, max: spec.maximum, value: String(value) });
+  const step = spec.type === "integer" ? "1" : String(spec["x-step"] ?? "any");
+  const placeholder = spec["x-auto"] ? t("ui.models.param.auto") : undefined;
+  return el("input", { class: "input", id, type: "number", inputmode: "decimal", step, min: spec.minimum, max: spec.maximum, placeholder, value: fieldText(value) });
 }
 
 /**
@@ -110,7 +111,7 @@ function show(s, name) {
   error.textContent = problem ? t(PROBLEM_TEXT[problem.code], problem.params) : "";
   input.toggleAttribute("aria-invalid", problem !== null);
   const standard = s.current[name] ?? spec.default;
-  const differs = String(raw(input)) !== String(standard) && spec.type !== "boolean";
+  const differs = String(raw(input)) !== fieldText(standard) && spec.type !== "boolean";
   note.textContent = differs ? t("ui.models.param.default", { value: optionLabel(spec, standard) }) : "";
   return problem === null;
 }
@@ -150,7 +151,7 @@ function reset(s, next) {
     if (input.type === "checkbox") {
       input.checked = Boolean(value);
     } else {
-      input.value = String(value);
+      input.value = fieldText(value);
     }
     show(s, name);
   }
@@ -171,7 +172,7 @@ function restore(s, values) {
     if (found.input.type === "checkbox") {
       found.input.checked = Boolean(value);
     } else {
-      found.input.value = String(value);
+      found.input.value = fieldText(value);
     }
     s.touched.add(name);
     show(s, name);

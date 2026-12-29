@@ -275,3 +275,10 @@ def test_an_image_marked_complete_with_an_object_left_unboxed_does_not_hide_ever
     target = coloured(tmp_path / "t" / "9.png", RED, square)
     (line,) = version(tmp_path / "v", lines, [target], tmp_path / "cache")
     assert found_at(line["boxes"], square, 0.5)
+
+
+@pytest.mark.parametrize(
+    ("given", "read"), [(None, None), ("auto", None), ("", None), ("0.3", 0.3), (0.25, 0.25), ("x", None)]
+)
+def test_a_threshold_parameter_is_a_number_or_left_to_the_model(given, read):
+    assert worker._number(given) == read

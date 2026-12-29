@@ -188,3 +188,28 @@ def test_a_parameter_used_only_with_another_value_is_disabled_until_that_value_i
         """,
     )
     assert shown == {"before": True, "on": False, "reset": False}
+
+
+@needs_node
+def test_a_number_the_model_may_choose_is_empty_by_default_and_out_of_range_says_so():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const open = { properties: {
+          score: { type: "number", minimum: 0.1, maximum: 0.9, "x-step": 0.05, "x-auto": true, default: null },
+        } };
+        const form = mod.createParamForm({ schema: open, defaults: { score: null }, idPrefix: "o", onChange: () => {} });
+        document.body.append(form.element);
+        const input = form.element.querySelector("#o-score");
+        const start = { value: input.value, step: input.getAttribute("step"), values: form.values(), valid: form.valid() };
+        input.value = "0.25";
+        input.dispatchEvent(new Event("input"));
+        const typed = form.values().score;
+        input.value = "0.95";
+        input.dispatchEvent(new Event("input"));
+        return { start, typed, valid: form.valid(), error: form.element.querySelector("#o-score-error").textContent };
+        """,
+    )
+    assert shown["start"] == {"value": "", "step": "0.05", "values": {"score": None}, "valid": True}
+    assert shown["typed"] == 0.25 and shown["valid"] is False and shown["error"]

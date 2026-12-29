@@ -17,8 +17,9 @@ Status of a family, from the device probe (``ml/envs/devices.py``):
 Parameters follow a small subset of JSON Schema (``integer``, ``number``, ``boolean``, ``string`` with
 ``enum``, ``minimum``, ``maximum``, ``default``) plus ``x-label`` and ``x-help`` (texts in pt and en, carried
 by the manifest so a family brings its own texts), ``x-default-by-device``, ``x-advanced``, ``x-fingerprint``
-(``extractor`` or ``config``), ``x-tuned`` and ``x-enum-labels`` (the text of each ``enum`` value, keyed by
-the value written as text). The field and parameter checks live in ``manifest_checks``.
+(``extractor`` or ``config``), ``x-tuned``, ``x-auto`` (a number that may be left empty, so the model
+chooses it), ``x-step`` and ``x-enum-labels`` (the text of each ``enum`` value, keyed by the value written
+as text). The field and parameter checks live in ``manifest_checks``.
 """
 
 import json
@@ -455,6 +456,25 @@ def params_invalid(
     return FamilyParamsInvalid(family.id, name, family.name, label)
 
 
+def _left_to_model(spec: dict[str, Any], value: Any) -> Any:
+    """Read a value saved before the parameter took any number: ``auto`` or a number written as text.
+
+    Args:
+        spec: the schema of the parameter.
+        value: the value given.
+
+    Returns:
+        None for ``auto`` or an empty text, the number for a number written as text, else the value as is,
+        and only for a number with ``x-auto``.
+    """
+    if spec.get("x-auto") is not True or not isinstance(value, str):
+        return value
+    try:
+        return None if value in ("auto", "") else float(value)
+    except ValueError:
+        return value
+
+
 def resolve_params(family: Family, values: dict[str, Any], kind: str) -> dict[str, Any]:
     """Fill the parameters of a job from the values given and the defaults for the device.
 
@@ -471,6 +491,7 @@ def resolve_params(family: Family, values: dict[str, Any], kind: str) -> dict[st
         FamilyParamOutOfRange: on a number outside the range of its parameter.
     """
     properties: dict[str, dict[str, Any]] = family.params.get("properties", {})
+    values = {name: _left_to_model(properties.get(name, {}), value) for name, value in values.items()}
     for name, value in values.items():
         if name not in properties or not value_fits(properties[name], value):
             raise params_invalid(family, name, value)

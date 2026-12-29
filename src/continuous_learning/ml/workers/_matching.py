@@ -293,16 +293,22 @@ class SupportImage:
     masks: np.ndarray | None = None
 
 
-def tune(images: Sequence[SupportImage]) -> dict[str, float]:
+def tune(
+    images: Sequence[SupportImage], fixed_threshold: float | None = None, fixed_nms: float | None = None
+) -> dict[str, float]:
     """Choose the score threshold and the NMS IoU with the best F1 on the support, leaving one image out.
 
     Args:
         images: the support images, scored without themselves.
+        fixed_threshold: a score threshold the person chose, kept as it is (None: tuned).
+        fixed_nms: an NMS IoU the person chose, kept as it is (None: tuned).
 
     Returns:
         ``{score_threshold, nms_iou, f1}``; the defaults (and ``f1`` 0) when no pair finds any box.
     """
     best = {"score_threshold": DEFAULT_THRESHOLD, "nms_iou": DEFAULT_NMS, "f1": 0.0}
+    thresholds = THRESHOLDS if fixed_threshold is None else (fixed_threshold,)
+    suppressions = NMS_CHOICES if fixed_nms is None else (fixed_nms,)
     inside = [
         _matching_nested.overlaps(
             item.boxes,
@@ -317,11 +323,11 @@ def tune(images: Sequence[SupportImage]) -> dict[str, float]:
             _matching_nested.nested(found, item.labels, item.scores, threshold)
             for item, found in zip(images, inside, strict=True)
         ]
-        for threshold in THRESHOLDS
+        for threshold in thresholds
     }
-    for nms in NMS_CHOICES:
+    for nms in suppressions:
         kept = [suppress(item.boxes, item.labels, item.scores, nms) for item in images]
-        for threshold in THRESHOLDS:
+        for threshold in thresholds:
             found = false = missed = 0
             for item, order, left_out in zip(images, kept, parts[threshold], strict=True):
                 chosen = [
@@ -338,6 +344,10 @@ def tune(images: Sequence[SupportImage]) -> dict[str, float]:
             f1 = 2.0 * found / max(1, 2 * found + false + missed)
             if f1 > best["f1"] + 1e-9:
                 best = {"score_threshold": threshold, "nms_iou": nms, "f1": round(f1, 4)}
+    if fixed_threshold is not None:
+        best["score_threshold"] = fixed_threshold
+    if fixed_nms is not None:
+        best["nms_iou"] = fixed_nms
     return best
 
 

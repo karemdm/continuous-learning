@@ -107,6 +107,11 @@ def test_tune_keeps_the_threshold_that_separates_the_right_box_from_the_wrong_on
     assert 0.35 < tuned["score_threshold"] <= 0.9 and tuned["f1"] == 1.0
 
 
+def test_tune_keeps_a_threshold_and_an_nms_iou_the_person_chose():
+    tuned = matching.tune([support_image()], 0.25, 0.45)
+    assert tuned["score_threshold"] == 0.25 and tuned["nms_iou"] == 0.45
+
+
 def test_tune_leaves_out_a_part_that_scores_above_the_whole_object():
     boxes = np.asarray([[0.1, 0.1, 0.6, 0.6], [0.2, 0.2, 0.1, 0.1]], dtype=np.float32)
     whole = matching.SupportImage(

@@ -170,7 +170,7 @@ are to each other (an object left unboxed, which would otherwise push every scor
 gets guided regions: SAM prompted at the patches that look most like the exemplars, so a new example can find
 objects the automatic masks never cut (they depend on the exemplars and are not cached). A region's score is the softmax between the mean of its
 `top_k_exemplars` best cosine similarities to the exemplars of its best class and the same against the negatives,
-so it is 0 to 1. `score_threshold` and `nms_iou` left at `auto` are tuned on the support, one image left out at a
+so it is 0 to 1. `score_threshold` (0.10 to 0.90) and `nms_iou` (0.30 to 0.90) take any number in steps of 0.05; left empty they are tuned on the support, one image left out at a
 time (best F1 at IoU 0.5; false positives only count on complete images); the card keeps the tuned values
 (`tuned`) and the next predictions use them. On a support of a few images the F1 curve is often flat, so the tuned threshold can move a
 lot between versions (0.5 one time, 0.9 the next) while the suggestions change little. The regions of an image are kept in `cache/matching/<SAM variant>_p
@@ -286,7 +286,7 @@ regions are in the cache only scores again. The result is kept in `<workspace>/b
 
 | Parameter | Families | Default |
 |---|---|---|
-| `score_threshold`, `nms_iou` | all | 0.3, 0.5; tuned on the support by cross-validation when `auto` |
+| `score_threshold`, `nms_iou` | all | 0.3, 0.5; tuned on the support by cross-validation when empty |
 | `min_area` | derived | 0.1% of the image |
 | variant (the SAM 2.1 + DINOv2 pair), `points_per_side`, `top_k_exemplars` | ntt | Hiera-S + ViT-B on GPU, Hiera-T + ViT-S on CPU; 32 (16 on CPU); 5 |
 | `variant`, `resolution`, `epochs`, `learning_rate`, `batch_size`, `freeze_backbone`, `patience` | rfdetr | Base on GPU, Nano on CPU; the input of the variant; 50 (20 on CPU); 1e-4; 4 (2 on CPU); off; 10 |
