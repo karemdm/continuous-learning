@@ -26,7 +26,7 @@ import { folderOf, keepRecent, markPlace, quickPlaces, readRecent, showPlaces } 
 /** The example of an export folder, one path on the system of the browser: two paths do not fit a phone. */
 const EXPORT_EXAMPLES = { windows: "ui.export.folder.placeholder.windows", mac: "ui.export.folder.placeholder.mac", linux: "ui.export.folder.placeholder.linux" };
 /** The file types of the type choice, and their names. */
-const TYPES = { images: "ui.browse.types.images", csv: "ui.browse.types.csv", json: "ui.browse.types.json", xml: "ui.browse.types.xml", zip: "ui.browse.types.zip", all: "ui.browse.types.all" };
+const TYPES = { folders: "ui.browse.types.folders", images: "ui.browse.types.images", csv: "ui.browse.types.csv", json: "ui.browse.types.json", xml: "ui.browse.types.xml", zip: "ui.browse.types.zip", all: "ui.browse.types.all" };
 const FOCUSABLE = 'button:not([disabled]):not([hidden]), input:not([hidden]), select:not([hidden]), [tabindex="0"]';
 
 /**
@@ -58,8 +58,9 @@ export function exportFolderExample(agent = navigator) {
  * @param {string} options.id - a unique prefix for the ids of the picker.
  * @param {string} [options.mode="folder"] - "folder" to choose a folder, or "csv", "json", "xml" or "zip" to
  *   choose a file of that kind.
- * @param {string[]} [options.types=[]] - the file types a folder field shows, dimmed ("images"); "All files" is
- *   added. A file field offers its own kind and All files. A folder field with none lists folders only.
+ * @param {string[]} [options.types=[]] - the file types a folder field shows, dimmed ("images"), first; "All
+ *   files" is added. A folder field with none starts with folders only. A file field offers its own kind and All
+ *   files.
  * @param {boolean} [options.create=false] - offer New folder (folder mode only), for the export fields.
  * @param {boolean} [options.needsEmpty=false] - say when the folder shown already has something in it.
  * @returns {{row: HTMLElement, setMode: Function}} `row` holds the field and the Browse button (put it where the
@@ -119,16 +120,15 @@ function buildDialog(s) {
 }
 
 /**
- * Fill the file type choice: the types of the field, then All files; hidden when a folder field has none.
+ * Fill the file type choice: the types of the field (folders only for a folder field without any), then All files.
  * @param {Object} s - the state of the picker.
  */
 function fillTypes(s) {
-  const kinds = s.mode === "folder" ? [...s.types] : [s.mode];
-  if (kinds.length) {
-    kinds.push("all");
+  let kinds = [s.mode];
+  if (s.mode === "folder") {
+    kinds = s.types.length ? s.types : ["folders"];
   }
-  s.type.replaceChildren(...kinds.map((kind) => el("option", { value: kind, text: t(TYPES[kind]) })));
-  s.type.hidden = kinds.length === 0;
+  s.type.replaceChildren(...[...kinds, "all"].map((kind) => el("option", { value: kind, text: t(TYPES[kind]) })));
 }
 
 /**
@@ -193,7 +193,7 @@ function startFolder(s) {
 async function load(s, path, { drives = false, fallback = false, select = null } = {}) {
   const mine = ++s.token;
   const query = new URLSearchParams({ path, drives: String(drives) });
-  if (!s.type.hidden) {
+  if (s.type.value !== "folders") {
     query.set("files", s.type.value);
   }
   s.note.textContent = t("ui.browse.loading");

@@ -98,6 +98,32 @@ def test_a_folder_field_with_images_shows_them_dimmed_and_never_chooses_them():
 
 
 @needs_node
+def test_a_plain_folder_field_lists_only_folders_until_all_files_is_picked():
+    shown = dom_run(
+        MODULE,
+        SERVER
+        + """
+        make();
+        input.value = "/data";
+        await open();
+        const select = document.querySelector("#p-type");
+        const types = [...select.options].map((o) => o.value);
+        const before = rows().length;
+        select.value = "all";
+        select.dispatchEvent(new Event("change"));
+        await settle();
+        return { asked: requests.filter((r) => !r.includes("places")), types, hidden: select.hidden, before, after: rows().length };
+        """,
+    )
+    assert shown["types"] == ["folders", "all"] and shown["hidden"] is False
+    assert shown["asked"] == [
+        "/api/browse?path=%2Fdata&drives=false",
+        "/api/browse?path=%2Fdata&drives=false&files=all",
+    ]
+    assert shown["before"] == 1 and shown["after"] == 3
+
+
+@needs_node
 def test_a_file_field_starts_at_the_folder_of_the_typed_file_and_open_chooses_the_file_selected():
     shown = dom_run(
         MODULE,

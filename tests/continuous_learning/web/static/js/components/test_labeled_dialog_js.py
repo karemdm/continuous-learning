@@ -95,7 +95,7 @@ def test_the_browse_list_of_the_labeled_import_follows_the_kind_of_source():
         """,
     )
     assert shown == [
-        "/api/browse?path=%2Fdata&drives=false",
+        "/api/browse?path=%2Fdata&drives=false&files=images",
         "/api/browse?path=%2Fdata&drives=false&files=csv",
     ]
 

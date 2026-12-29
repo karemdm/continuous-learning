@@ -39,7 +39,7 @@ def test_a_person_creates_a_project_adds_classes_imports_and_labels(page, server
     choose_type(page, "classification")
 
     go(page, server, page.url.split("#")[1].replace("/settings", "/data"))
-    page.get_by_role("button", name="Choose files to import").wait_for()
+    page.get_by_role("button", name="Choose files to copy in").wait_for()
     page.set_input_files("#file-input", [str(path) for path in make_images(tmp_path / "imgs", 6)])
     page.locator("dialog[open]").get_by_role("button", name="Add images").click()
     page.get_by_text("Import finished: 6 added.").wait_for()

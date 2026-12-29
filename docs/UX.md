@@ -196,7 +196,7 @@ Empty state pattern: icon + one sentence + one primary button + one link.
 
 | Where | Text | Button |
 |---|---|---|
-| Data, no images | "This project has no images yet. Drop a folder here or choose files." | **Choose files to import** and **Import a folder** |
+| Data, no images | "This project has no images yet. Drop a folder here or choose files." | **Choose files to copy in** and **Import a folder** |
 | Label, no classes | "Create the classes the model should recognise. Include a 'normal' or 'other' class." | **Create class** |
 | Label, one class | "Only 'stain A' has examples. Also label images that are NOT 'stain A'." | **Go to unlabelled images** |
 | Learn, too few | "'Stain B' needs more examples (1 of at least 2)." Disabled button with `aria-describedby` | **Label more** |
@@ -365,15 +365,15 @@ and the buttons are 44 px high, and nothing scrolls sideways at 375 px.
 
 **Data** (`#/p/<id>/data`) works on the project of the address; a project deleted elsewhere shows "Project not found".
 The page header has the title with one context line ("61 images · 3 tasks · 36 labeled (59%)"; while an import runs it says the numbers are counted when it ends, and the tab counters are empty) and, on the right,
-the **Import** menu (primary: *Choose files to import*, *Import a folder*, *Import a labeled dataset*), the **Export**
+the **Import** menu (primary: *Choose files to copy in*, *Import a folder*, *Import a labeled dataset*), the **Export**
 menu and **Learn and suggest**; the three menus are drawn again when the language changes. Under the header come the
 inline banners (progress of an import, learn card, import report, export card) and two underline tabs, **Tasks** and
 **Images** (each with its count; the choice is remembered in the browser, and "Show images" of a task or a job, or a
 task chosen in Overview, opens Images). At 1440 x 900 the first row of images is visible without scrolling.
 
-**Adding images** has three ways, all ending in the same progress and report: **Choose files to import** (the system
-file chooser, many files), **drag and drop** anywhere on the page (a veil says "Drop images or a folder to import
-them" and names the project; the images inside a dropped folder are found, the other files in it are only counted
+**Adding images** has three ways, all ending in the same progress and report: **Choose files to copy in** (the system
+file chooser, many files), **drag and drop** anywhere on the page (a veil says "Drop images or a folder to copy
+them in" and names the project; the images inside a dropped folder are found, the other files in it are only counted
 in the report), and **Import a folder**, a dialog with one path field. The dialog says the folder is read from the
 computer where the app runs and nothing is uploaded, and its help says how to copy a folder's full path (Copy as
 path in Windows Explorer, Option + right-click > Copy as Pathname on a Mac, the address bar of a Linux file manager;

@@ -191,8 +191,8 @@ def test_the_file_chooser_accepts_exactly_what_the_server_imports(client):
 
 def test_the_data_view_is_written_in_the_language_of_the_request(client):
     page = client.get("/", headers={"Accept-Language": "pt-BR"}).text
-    assert "Escolher arquivos para importar" in page and "Importar uma pasta" in page
-    assert "Choose files to import" not in page
+    assert "Escolher arquivos para copiar" in page and "Importar uma pasta" in page
+    assert "Choose files to copy in" not in page
     assert "Este projeto ainda não tem imagens" in page
 
 

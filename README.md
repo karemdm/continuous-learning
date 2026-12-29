@@ -154,6 +154,10 @@ docker compose pull && docker compose up -d
 uses another port. The port is published on `127.0.0.1` of the host only: the API has no authentication, so
 started by hand the image is run with `docker run -p 127.0.0.1:8095:8095 ...`, never with `-p 8095:8095`.
 
+In the container the **Browse** window sees only `/data` and the folders mounted into it. To import from a folder
+of the host, mount it under `volumes:` in `compose.yaml`, for example `- ~/Pictures:/mnt/pictures:ro`; it is then
+listed among the places of the window.
+
 ### From the terminal
 
 The same server can be driven without the browser, for runs that repeat:
