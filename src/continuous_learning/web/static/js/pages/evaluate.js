@@ -1,5 +1,6 @@
 /**
- * The Evaluate page of a project (`#/p/<id>/evaluate`): the reference set (how many images per class the models are
+ * The Evaluate page of a project (`#/p/<id>/evaluate`): first a summary (the plain verdict of the version shown and
+ * the next step), then the reference set (how many images per class the models are
  * measured on), what a version measured on it (accuracy, macro-F1 and balanced accuracy with intervals, the recall of
  * each class, the confusion matrix; for a type of boxes mAP50, mAP50-95, recall and precision, the table per class
  * and the precision-recall curve), the same measure by group (tag, import batch, object size), for classification and
@@ -22,6 +23,7 @@ import { drawMaskMeasure } from "../components/evaluate-masks.js";
 import { ANOMALY_CURVE, BOX_CURVE, MULTI_CURVE, drawLearningCurve, shapeCurve } from "../components/learning-curve.js";
 import { drawMeasure, drawReferenceSet, evaluateNext } from "../components/evaluate-measure.js";
 import { drawMultiNote } from "../components/evaluate-multi.js";
+import { verdictOf } from "../components/evaluate-verdict.js";
 import { drawFlaggedReference } from "../components/mark-links.js";
 import { reserveHref } from "../components/reserve-link.js";
 import { drawTypeSoon, isTypeSoon } from "../components/type-soon.js";
@@ -139,7 +141,8 @@ function nearParams(project, measure, short) {
 }
 
 /**
- * Draw the next-step band at the end of Evaluate.
+ * Draw the summary band at the top of Evaluate: the plain verdict of the version shown (with a caution when it is
+ * perfect), then the next step.
  * @param {Object} project - the project.
  * @param {Object} card - the version shown.
  * @param {number|null} suggesting - the version the suggestions come from.
@@ -168,10 +171,12 @@ function drawNext(project, card, suggesting, cards, kept) {
     label: ["ui.evaluate.next.label", projectHref(project.id, "label"), "ui.next.open_label"],
     compare: ["ui.evaluate.next.compare", modelsHref(project.id, "versions"), "ui.evaluate.next.open_versions"],
   }[step];
+  const verdict = verdictOf(card, SHAPE_TYPES.has(project.type));
+  const said = verdict ? [el("p", { class: "evaluate-verdict", text: verdict.text }), verdict.perfect ? el("p", { class: "notice-inline", role: "note", text: t("ui.evaluate.verdict.perfect") }) : null] : [];
   return el(
     "section",
     { class: "next-step evaluate-next", "aria-labelledby": "evaluate-next-title" },
-    el("div", { class: "next-step-text" }, el("h2", { class: "section-title", id: "evaluate-next-title", text: t("ui.next.title") }), el("p", { text: t(target[0], { model: card.number, n: measureN(card.measure), kept: reference ?? 0, ...nearParams(project, card.measure, short), ...foundOf(card) }) })),
+    el("div", { class: "next-step-text" }, el("h2", { class: "section-title", id: "evaluate-next-title", text: t("ui.evaluate.summary.title") }), ...said, el("p", { text: t(target[0], { model: card.number, n: measureN(card.measure), kept: reference ?? 0, ...nearParams(project, card.measure, short), ...foundOf(card) }) })),
     el("div", { class: "next-step-actions" }, el("a", { class: "btn btn-secondary", href: target[1], text: t(target[2]) })),
   );
 }
@@ -312,7 +317,7 @@ function mountEvaluate(root, project, data, signal) {
   // several classes per image: the groups do not apply and the Likely level follows its own rule, each says so
   const groupsCard = project.multi_label ? drawMultiNote("evaluate-groups-title", "ui.evaluate.groups.title", "ui.evaluate.multi.groups_none") : groups.element;
   const likelyCard = project.multi_label ? drawMultiNote("evaluate-likely-title", "ui.likely.title", "ui.evaluate.multi.likely_rule") : likely?.element;
-  body.replaceChildren(...(objects && cards.length > 0 ? [] : [referenceSection]), modelSection, ...(threshold ? [threshold.element] : []), errorsHost, groupsCard, ...(likely ? [likelyCard] : []), curveSection, nextHost);
+  body.replaceChildren(nextHost, ...(objects && cards.length > 0 ? [] : [referenceSection]), modelSection, ...(threshold ? [threshold.element] : []), errorsHost, groupsCard, ...(likely ? [likelyCard] : []), curveSection);
   paintMeasure(s);
 }
 

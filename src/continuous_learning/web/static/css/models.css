@@ -312,6 +312,7 @@
 .eval-pick { min-inline-size: min(100%, 18rem); }
 .eval-measure { display: grid; gap: var(--space-3); }
 .eval-measure h3 { margin-block-start: var(--space-2); }
+.next-step-text p.evaluate-verdict { color: var(--text); font-weight: var(--weight-medium); }
 .eval-gloss summary { cursor: pointer; font-weight: var(--weight-medium); font-size: var(--text-sm); color: var(--text-2); }
 .eval-gloss p { margin-block-start: var(--space-2); }
 .eval-reference { display: grid; gap: var(--space-3); }

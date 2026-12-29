@@ -100,11 +100,12 @@ def test_evaluate_says_how_many_likely_answers_are_right_and_suggests_one_next_s
         assert not texts["ui.evaluate.curve.axis"].startswith("x:")
 
 
-def test_evaluate_ends_with_the_next_step():
+def test_evaluate_starts_with_the_summary_and_the_next_step():
     evaluate = read_static("js", "pages", "evaluate.js")
     assert (
         "nextHost" in evaluate
         and "drawNext(project, card, data.suggesting, cards, data.reference ?? null)" in evaluate
+        and "body.replaceChildren(nextHost," in evaluate
     )
 
 
