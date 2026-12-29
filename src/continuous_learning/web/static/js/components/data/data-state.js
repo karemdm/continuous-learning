@@ -244,6 +244,7 @@ export function createState({ root, project, signal }) {
     tasksKnown: false,  // the tasks have been fetched (before that the header would say "0 tasks")
     openingJobs: new Map(),  // task id -> the read of its jobs, shared while the page opens (see readJobsOnce)
     session: null,
+    importsMark: null,  // the import running and the one that ended last, as last read (null: take it at the next read)
     info: { total: 0, loaded: 0, selected: 0, hasMore: false, loading: true, failed: false },
     shownReport: null,
     settled: false,  // the first answer of the grid has arrived
