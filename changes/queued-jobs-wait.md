@@ -1,0 +1,1 @@
+- Jobs: an export (project archive, dataset, answers, training set, model), a project archive import or a folder import still waiting in the queue when the app stops waits again at the next start instead of failing as interrupted.

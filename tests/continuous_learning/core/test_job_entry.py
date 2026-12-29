@@ -56,6 +56,8 @@ def test_only_a_stop_by_the_app_of_a_job_that_can_be_made_again_resumes_later():
     context = JobContext(Reporter(), entry)
     entry.app_stop = True
     assert not context.resumes_later()
+    entry.resume = Resume("demo", {}, midway=False)  # an export made again only while it waits
+    assert not context.resumes_later()
     entry.resume = Resume("demo", {})
     assert context.resumes_later()
     entry.app_stop = False
@@ -66,6 +68,8 @@ def test_a_job_that_can_be_made_again_keeps_its_files_when_a_person_cancels_it_t
     entry = running()
     context = JobContext(Reporter(), entry)
     entry.cancel_requested = True
+    assert not context.keeps_files()
+    entry.resume = Resume("demo", {}, midway=False)
     assert not context.keeps_files()
     entry.resume = Resume("demo", {})
     assert context.keeps_files() and not context.resumes_later()

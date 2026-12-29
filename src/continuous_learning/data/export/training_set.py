@@ -38,6 +38,7 @@ from continuous_learning.core.errors_data import (
 from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.core.job import Job
 from continuous_learning.core.job_entry import JobContext
+from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject, write_json
 from continuous_learning.data.export.files import (
@@ -61,6 +62,7 @@ from continuous_learning.data.export.plan import (
     ExportPlan,
     Namer,
     class_folder,
+    export_args,
     image_file_name,
 )
 from continuous_learning.data.export.split import PARTS, Split, SplitImage, SplitOptions, split_images
@@ -85,6 +87,9 @@ from continuous_learning.projects.project_models import (
 from continuous_learning.projects.type_specs import TYPE_SPECS
 
 TRAINING_SET = "training_set"
+RESUME_TRAINING = (
+    "data.export_training"  # how ``remakes.resume_training`` is named in the ``Resume`` of its job
+)
 TRAINING_TYPES: tuple[str, ...] = tuple(TYPE_SPECS)
 NORMAL_FOLDER = "good"  # the folder of the Normal images of anomaly, as in MVTec AD
 
@@ -484,10 +489,16 @@ def submit_training_export(
         NothingToExport: if the type has no labelled image.
     """
     plan = plan_training_set(images, labels, project_id, annotation_type, options, export_format, output)
-    return queue_training_plan(scheduler, images, plan, folder)
+    asked = {**export_args(project_id, folder, options), "annotation_type": annotation_type}
+    resume = Resume(
+        RESUME_TRAINING, {**asked, "export_format": export_format, "output": output}, midway=False
+    )
+    return queue_training_plan(scheduler, images, plan, folder, resume)
 
 
-def queue_training_plan(scheduler: Scheduler, images: Images, plan: TrainingPlan, folder: Path) -> Job:
+def queue_training_plan(
+    scheduler: Scheduler, images: Images, plan: TrainingPlan, folder: Path, resume: Resume | None = None
+) -> Job:
     """Queue the export of a training set that was planned.
 
     Args:
@@ -495,6 +506,7 @@ def queue_training_plan(scheduler: Scheduler, images: Images, plan: TrainingPlan
         images: the image store.
         plan: what to export.
         folder: the export folder, as returned by ``check_export_folder``.
+        resume: how to queue it again when it is still waiting at a restart, or None.
 
     Returns:
         The queued ``export_dataset`` job: ``layout`` ``training_set``, the ``type``, and the ``seed`` and
@@ -521,4 +533,4 @@ def queue_training_plan(scheduler: Scheduler, images: Images, plan: TrainingPlan
         params["output"] = plan.export.options.output
     run = partial(run_training_export, images, plan, folder)
     require_free_space(folder)
-    return scheduler.submit(EXPORT_DATASET, run, plan.project.id, params)
+    return scheduler.submit(EXPORT_DATASET, run, plan.project.id, params, resume=resume)

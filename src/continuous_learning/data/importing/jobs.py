@@ -12,16 +12,18 @@ from pathlib import Path
 
 from continuous_learning.core.errors import Params
 from continuous_learning.core.errors_projects import ImportInProgress
-from continuous_learning.core.job import ACTIVE_STATES, Job
+from continuous_learning.core.job import Job
 from continuous_learning.core.job_entry import Cleanup, JobContext, Run
+from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.image_collect import collect
 from continuous_learning.data.media.images import Images
 from continuous_learning.projects.image_records import Candidate, ImportReport, Spooled
-from continuous_learning.projects.tasks import ImportTarget
+from continuous_learning.projects.tasks import ImportTarget, Tasks
 
 IMPORT_IMAGES = "import_images"
+RESUME_FOLDER = "images.import_folder"  # how ``resume_import_folder`` is named in the ``Resume`` of its job
 REFUSED_KEPT = 200  # refused files listed in the result; the counts always cover all of them
 _SUBMIT = threading.Lock()  # makes "no import queued or running" and "queue this one" one step
 
@@ -39,7 +41,7 @@ def ensure_no_import(scheduler: Scheduler, images: Images, project_id: str) -> N
         ImportInProgress: if an ``import_images`` job of the project is queued or running.
     """
     project = images.projects.get(project_id)
-    if any(job.kind == IMPORT_IMAGES and job.state in ACTIVE_STATES for job in scheduler.list(project_id)):
+    if scheduler.find_active(IMPORT_IMAGES, project_id, {}) is not None:  # never the job being made again
         raise ImportInProgress(project.name, project_id)
 
 
@@ -50,6 +52,7 @@ def submit_import(
     run: Run,
     params: Params,
     cleanup: Cleanup | None = None,
+    resume: Resume | None = None,
 ) -> Job:
     """Queue an ``import_images`` job unless the project already has one queued or running.
 
@@ -60,6 +63,7 @@ def submit_import(
         run: the function of the job.
         params: what the interface shows about the job.
         cleanup: called when the job is over (or cancelled before it started).
+        resume: how to queue it again when it is still waiting at a restart, or None.
 
     Returns:
         The queued job.
@@ -70,7 +74,7 @@ def submit_import(
     """
     with _SUBMIT:
         ensure_no_import(scheduler, images, project_id)
-        return scheduler.submit(IMPORT_IMAGES, run, project_id, params, cleanup=cleanup)
+        return scheduler.submit(IMPORT_IMAGES, run, project_id, params, cleanup=cleanup, resume=resume)
 
 
 def target_params(target: ImportTarget | None) -> Params:
@@ -269,7 +273,49 @@ def submit_import_folder(
     run = partial(run_import_folder, images, project_id, folder, detect_masks=detect_masks, target=target)
     params: Params = {"source": "folder", "path": str(folder), "detect_masks": detect_masks}
     params.update(target_params(target))
-    return submit_import(scheduler, images, project_id, run, params)
+    asked = {"project_id": project_id, "folder": str(folder), "detect_masks": detect_masks}
+    if target is not None:
+        place = {"name": target.name, "job_size": target.job_size, "task_id": target.task_id}
+        asked["target"] = {**place, "keep_open": target.keep_open}
+    resume = Resume(RESUME_FOLDER, asked, midway=False)  # the images it added are not added twice
+    return submit_import(scheduler, images, project_id, run, params, resume=resume)
+
+
+def resume_import_folder(
+    scheduler: Scheduler,
+    images: Images,
+    tasks: Tasks,
+    project_id: str,
+    folder: str,
+    detect_masks: bool,
+    target: JsonObject | None = None,
+) -> Job:
+    """Queue the import of a folder again from the arguments of its ``Resume`` (``submit_import_folder``).
+
+    Args:
+        scheduler: the job queue.
+        images: the image store.
+        tasks: the task store.
+        project_id: the project to import into.
+        folder: the folder.
+        detect_masks: keep segmentation masks with their images.
+        target: ``name``, ``job_size``, ``task_id`` and ``keep_open`` of the task that gets the new images,
+            or None.
+
+    Returns:
+        The job.
+    """
+    place = None
+    if target is not None:
+        name, size, task = target.get("name"), target.get("job_size"), target.get("task_id")
+        place = ImportTarget(
+            tasks,
+            name if isinstance(name, str) else None,
+            size if isinstance(size, int) else None,
+            task if isinstance(task, int) else None,
+            target.get("keep_open") is True,
+        )
+    return submit_import_folder(scheduler, images, project_id, Path(folder), detect_masks, place)
 
 
 def submit_import_uploads(

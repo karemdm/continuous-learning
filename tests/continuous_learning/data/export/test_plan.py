@@ -24,7 +24,9 @@ from continuous_learning.data.export.dataset_export import submit_export
 from continuous_learning.data.export.plan import (
     ExportOptions,
     Namer,
+    export_args,
     image_file_name,
+    options_of,
     plan_export,
     safe_name,
 )
@@ -259,3 +261,10 @@ def test_a_cancelled_export_of_boxes_leaves_nothing(stack, tmp_path, boxes_sourc
     done = scheduler.wait(job.id, WAIT)
     assert done.state == "cancelled" or done.result["cancelled"]
     assert not (tmp_path / "out").exists()
+
+
+def test_the_options_of_an_export_read_back_from_json_as_they_were(tmp_path):
+    chosen = ExportOptions(scope="selected", ids=("a", "b"), task=2, format="coco")
+    asked = json.loads(json.dumps(export_args("p0001", tmp_path, chosen)))
+    assert asked["project_id"] == "p0001" and asked["folder"] == str(tmp_path)
+    assert options_of(ExportOptions, asked["options"]) == chosen

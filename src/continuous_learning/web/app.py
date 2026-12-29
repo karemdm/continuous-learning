@@ -10,12 +10,16 @@ from functools import partial
 from fastapi import FastAPI
 
 from continuous_learning import __version__
+from continuous_learning.archive import jobs as archive_jobs
 from continuous_learning.core.app_settings import AppSettings
 from continuous_learning.core.config import Settings
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.examples import Examples
+from continuous_learning.data.export import dataset_export, results, training_set
+from continuous_learning.data.export import remakes as export_remakes
+from continuous_learning.data.importing import jobs as import_jobs
 from continuous_learning.data.media.image_trash import ImageTrash
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.checks.settings import CheckSettings
@@ -48,6 +52,7 @@ from continuous_learning.ml.search import text_job
 from continuous_learning.ml.segmentation import measuring, sam, segment
 from continuous_learning.ml.segmentation import predict as segment_predict
 from continuous_learning.ml.segmentation.sam_helper import SamHelpers
+from continuous_learning.ml.versions import model_export
 from continuous_learning.ml.versions.model_export import MODULES as EXPORT_MODULES
 from continuous_learning.ml.versions.models import list_cards
 from continuous_learning.projects.annotation_types import AnnotationTypes
@@ -147,6 +152,8 @@ def add_remakes(
     families: Families,
     components: Components,
     devices: DeviceProbe,
+    projects: Projects,
+    tasks: Tasks,
 ) -> None:
     """Tell the queue how to make again the jobs that resume after a restart (``core/restart.py``).
 
@@ -160,6 +167,8 @@ def add_remakes(
         families: the family catalogue.
         components: the component catalogue.
         devices: the device probe.
+        projects: the project store.
+        tasks: the task store.
     """
     stores = (scheduler, images, labels, families)
     remakes = {
@@ -189,6 +198,17 @@ def add_remakes(
         text_job.RESUME_TEXT: partial(text_job.resume_text_search, scheduler, images, components, devices),
         embed.RESUME_EMBED: partial(embed.submit_embed, scheduler, images, components, devices),
         sam.RESUME_ENCODE: partial(sam.submit_encode, scheduler, images, components, devices),
+        model_export.RESUME_EXPORT: partial(
+            model_export.submit_model_export, scheduler, images, families, components, devices
+        ),
+        archive_jobs.RESUME_EXPORT: partial(archive_jobs.resume_export, scheduler, projects, families),
+        archive_jobs.RESUME_IMPORT: partial(archive_jobs.resume_import, scheduler, projects),
+        import_jobs.RESUME_FOLDER: partial(import_jobs.resume_import_folder, scheduler, images, tasks),
+        dataset_export.RESUME_DATASET: partial(
+            export_remakes.resume_dataset, scheduler, images, labels, tasks
+        ),
+        results.RESUME_RESULTS: partial(export_remakes.resume_results, scheduler, images, labels, tasks),
+        training_set.RESUME_TRAINING: partial(export_remakes.resume_training, scheduler, images, labels),
     }
     for name, remake in remakes.items():
         scheduler.remakes.add(name, remake)
@@ -299,7 +319,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         for removed in clean_interrupted(workspace.root, projects, scheduler.list()):
             LOGGER.info("removed %s, left by a job that does not resume", removed)
         settle_all_runs(projects, scheduler.list())  # the Runs screen only reads
-        add_remakes(scheduler, images, labels, families, components, probe)
+        add_remakes(scheduler, images, labels, families, components, probe, projects, tasks)
         scheduler.start()
         app.state.sam_helpers = SamHelpers(workspace.root)
         try:

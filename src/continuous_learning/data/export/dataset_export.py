@@ -65,6 +65,7 @@ from continuous_learning.core.disk_space import require_free_space
 from continuous_learning.core.errors_data import ExportFolderNotEmpty
 from continuous_learning.core.job import Job
 from continuous_learning.core.job_entry import JobContext
+from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject, write_json
 from continuous_learning.data.export.files import (
@@ -89,6 +90,7 @@ from continuous_learning.data.export.plan import (
     ExportOptions,
     ExportPick,
     ExportPlan,
+    export_args,
     pick_export,
     plan_picked,
 )
@@ -97,6 +99,8 @@ from continuous_learning.data.media.tags import Tags
 from continuous_learning.labeling.classes.constants import SHAPE_TYPES
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.tasks import Tasks
+
+RESUME_DATASET = "data.export"  # how ``remakes.resume_dataset`` is named in the ``Resume`` of its job
 
 
 def run_export(images: Images, plan: ExportPlan, folder: Path, context: JobContext) -> JsonObject:
@@ -312,4 +316,5 @@ def submit_export(
     if options.task is not None:
         params["task"] = options.task
     require_free_space(folder)
-    return scheduler.submit(EXPORT_DATASET, run, project_id, params)
+    resume = Resume(RESUME_DATASET, export_args(project_id, folder, options), midway=False)
+    return scheduler.submit(EXPORT_DATASET, run, project_id, params, resume=resume)

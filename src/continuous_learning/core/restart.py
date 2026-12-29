@@ -10,6 +10,9 @@ folder ``runs/<job id>``.
 
 - A job found running goes back at most ``MAX_RESUMES`` times (``crashes`` counts them), so a job that itself
   brings the app down does not loop; a job found queued never ran in the last session and keeps waiting.
+- A job whose ``Resume`` says it cannot go on from the middle (``midway`` False: an import or an export that
+  writes the person's data) is made again only while it never started: found queued it keeps waiting, found
+  running (or stopped by the app closing, or cancelled while it ran) it ends as the next items say.
 - Every other job that was queued or running is marked ``failed`` with the code ``interrupted``, ``finished``
   being the last time it was written, never the restart: ``queue.json`` is written whole on every change and,
   while a job runs, for its progress, so the time the file was last written (``written_at``) is the last
@@ -52,18 +55,22 @@ class Resume:
         name: the name the function was registered under (``Remakes.add``).
         args: its keyword arguments, JSON values only (never secrets); the device is the resolved one, so the
             job goes back to the lane it was in.
+        midway: the job can be made again after it started (it keeps or rewrites what it had done); False
+            for a job made again only while it never started.
     """
 
     name: str
     args: JsonObject
+    midway: bool = True
 
     def to_json(self) -> JsonObject:
         """Give the shape written in ``queue.json``.
 
         Returns:
-            ``{name, args}``.
+            ``{name, args}``, with ``midway`` only when it is False.
         """
-        return {"name": self.name, "args": self.args}
+        shape: JsonObject = {"name": self.name, "args": self.args}
+        return shape if self.midway else {**shape, "midway": False}
 
     @classmethod
     def from_json(cls, data: object) -> "Resume | None":
@@ -78,7 +85,21 @@ class Resume:
         if not isinstance(data, dict):
             return None
         name, args = data.get("name"), data.get("args")
-        return cls(name, dict(args)) if isinstance(name, str) and isinstance(args, dict) else None
+        if not isinstance(name, str) or not isinstance(args, dict):
+            return None
+        return cls(name, dict(args), data.get("midway") is not False)
+
+
+def goes_on(resume: Resume | None) -> bool:
+    """Tell whether a job that started can be made again (after a restart, a stop or a cancel).
+
+    Args:
+        resume: how to make it again, or None.
+
+    Returns:
+        True for a ``Resume`` that can be made again after its job started.
+    """
+    return resume is not None and resume.midway
 
 
 def stored(job: JsonObject, resume: Resume | None) -> JsonObject:
@@ -105,10 +126,10 @@ def goes_back(queued: bool, crashes: int, resume: Resume | None) -> bool:
         resume: how to make it again, or None.
 
     Returns:
-        True for a job that can be made again, when it was waiting or went back fewer than ``MAX_RESUMES``
-        times.
+        True for a job that can be made again, when it was waiting, or when it can go on from the middle and
+        went back fewer than ``MAX_RESUMES`` times.
     """
-    return resume is not None and (queued or crashes < MAX_RESUMES)
+    return resume is not None and (queued or (resume.midway and crashes < MAX_RESUMES))
 
 
 def ran_seconds(started: str | None, ended: str) -> int:

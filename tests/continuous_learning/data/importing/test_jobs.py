@@ -1,4 +1,5 @@
 import io
+import json
 import threading
 import time
 from functools import partial
@@ -305,3 +306,18 @@ def test_a_cancelled_import_keeps_the_images_it_added_in_the_task(
     assert ended.result is not None
     (task,) = tasks.load(pid)
     assert len(task.images) == ended.result["counts"]["added"] == len(store.load(pid))
+
+
+def test_an_import_still_waiting_is_queued_again_with_its_folder_and_its_task(
+    queue, store, tasks, pid, folder
+):
+    target = tasks.target(pid, name="Field trip", job_size=4, keep_open=True)
+    with queue.hold():
+        job = jobs.submit_import_folder(queue, store, pid, check_folder(str(folder)), False, target)
+        queue.cancel(job.id)
+    stored = json.loads((queue.workspace.root / "queue.json").read_text(encoding="utf-8"))["jobs"][-1]
+    assert stored["resume"]["name"] == jobs.RESUME_FOLDER and stored["resume"]["midway"] is False
+    again = jobs.resume_import_folder(queue, store, tasks, **stored["resume"]["args"])
+    assert again.params == job.params
+    ended = queue.wait(again.id, WAIT)
+    assert ended.result["task"] == {"id": 1, "name": "Field trip", "images": 6, "open": True}

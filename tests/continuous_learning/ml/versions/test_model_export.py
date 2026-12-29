@@ -151,18 +151,27 @@ def test_a_detector_that_exports_is_queued_without_its_pretrained_weights(train_
     card = {"type": "classification", "approach": "finetune", "family": "det-finetune-rfdetr", "params": {}}
     write_card(project_dir, 1, {**card, "variant": "nano", "artefact": {"files": ["weights/model.json"]}})
     monkeypatch.setattr(me, "run_detector_export", lambda *_: {"cancelled": True})
-    job = me.submit_model_export(  # the weights cache is empty: a fine-tuned version has its own
-        train_kit.scheduler,
-        train_kit.images,
-        train_kit.families,
-        Components(),
-        ProbeWith(train_kit.devices, {"onnx": "1.17"}),
-        train_kit.pid,
-        "classification",
-        1,
-        str(tmp_path / "d"),
-    )
+    with train_kit.scheduler.hold():
+        job = me.submit_model_export(  # the weights cache is empty: a fine-tuned version has its own
+            train_kit.scheduler,
+            train_kit.images,
+            train_kit.families,
+            Components(),
+            ProbeWith(train_kit.devices, {"onnx": "1.17"}),
+            train_kit.pid,
+            "classification",
+            1,
+            str(tmp_path / "d"),
+        )
+        queued = json.loads((train_kit.scheduler.workspace.root / "queue.json").read_text(encoding="utf-8"))
     assert job.kind == me.EXPORT
+    resume = next(item["resume"] for item in queued["jobs"] if item["id"] == job.id)
+    args = {"project_id": train_kit.pid, "annotation_type": "classification", "number": 1}
+    assert resume == {  # still waiting at a restart, it is queued again by the same call
+        "name": me.RESUME_EXPORT,
+        "args": {**args, "folder": str(tmp_path / "d")},
+        "midway": False,
+    }
 
 
 def detector_card():
@@ -304,7 +313,9 @@ def export_regions(kit, folder, devices, number=1):
 queued_regions: list[dict] = []
 
 
-def region_spy(scheduler, images, devices, project_id, choice, card, names, target, typed, limits, params):
+def region_spy(
+    scheduler, images, devices, project_id, choice, card, names, target, typed, limits, params, resume
+):
     """Stand in for ``submit_region_export``: keep what the export of regions was given."""
     queued_regions.append({"choice": choice, "card": card, "params": params})
     return "queued"
