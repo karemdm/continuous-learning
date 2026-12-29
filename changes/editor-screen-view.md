@@ -1,0 +1,1 @@
+- Label shows large images from their screen-sized copy and loads the original only when a zoom needs more detail, so moving through big images is much lighter.
