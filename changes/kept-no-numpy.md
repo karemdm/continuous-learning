@@ -1,0 +1,1 @@
+- The commands that answer without the models (help, stop) no longer load NumPy.
