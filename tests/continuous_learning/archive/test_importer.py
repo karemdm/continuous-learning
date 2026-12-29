@@ -353,6 +353,16 @@ def test_an_empty_project_misses_no_weights_and_no_images(tmp_path):
     assert missing_images(tmp_path, tmp_path) == (0, 0)
 
 
+def test_a_missing_mask_counts_as_missing_once_the_image_is_restored(tmp_path):
+    image, mask = "aa" + "1" * 14, "bb" + "1" * 14
+    (tmp_path / "store" / "aa").mkdir(parents=True)
+    (tmp_path / "store" / "aa" / f"{image}.png").write_bytes(b"x")
+    entry = {"ext": ".png", "masks": [{"id": mask, "ext": ".png"}]}
+    records = {"format_version": 1, "images": {image: entry}}
+    (tmp_path / "images.json").write_text(json.dumps(records), encoding="utf-8")
+    assert missing_images(tmp_path, tmp_path) == (1, 1)
+
+
 def list_while_importing(projects, seen, done, total, phase):
     if phase in ("project", "images"):
         seen.append(projects.list_projects())

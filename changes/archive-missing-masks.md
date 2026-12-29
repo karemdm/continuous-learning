@@ -1,0 +1,1 @@
+- Importing an archive counts a segmentation mask the image store lacks among the images missing, so the report no longer counts too few when a mask was left out as damaged.

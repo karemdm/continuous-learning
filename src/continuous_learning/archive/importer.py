@@ -30,7 +30,13 @@ from pathlib import Path
 
 from continuous_learning.archive.contents import weight_files
 from continuous_learning.archive.manifest import CHUNK, PROJECT_PREFIX, Counter
-from continuous_learning.archive.media import IMAGE_DAMAGED, IMAGES_PREFIX, MASKS_PREFIX, read_records
+from continuous_learning.archive.media import (
+    IMAGE_DAMAGED,
+    IMAGES_PREFIX,
+    MASKS_PREFIX,
+    read_records,
+    store_files,
+)
 from continuous_learning.archive.reader import ArchiveManifest, open_zip, safe_name, verify
 from continuous_learning.archive.remap import JobRemap, job_ids, run_file_job
 from continuous_learning.archive.writer import Progress
@@ -441,24 +447,17 @@ def missing_weights(project_dir: Path) -> int:
 
 
 def missing_images(project_dir: Path, workspace_root: Path) -> tuple[int, int]:
-    """Count the images of the project the store holds and those it does not.
+    """Count the images of the project the store holds, and the originals and masks it does not.
 
     Args:
         project_dir: the project folder.
         workspace_root: the root of the workspace.
 
     Returns:
-        The images present and the images missing.
+        The images present, and the originals and masks missing (counted as an export counts them).
     """
-    store = workspace_root / STORE_FOLDER
-    present = missing = 0
-    for image_id, entry in read_records(project_dir).items():
-        path = store / image_id[:2] / f"{image_id}{entry.get('ext', '')}"
-        if path.is_file():
-            present += 1
-        else:
-            missing += 1
-    return present, missing
+    files, missing = store_files(read_records(project_dir), workspace_root)
+    return sum(not item.name.startswith(MASKS_PREFIX) for item in files), missing
 
 
 def report_of(job: ArchiveImport, project_id: str, name: str) -> ImportReport:
@@ -476,7 +475,7 @@ def report_of(job: ArchiveImport, project_id: str, name: str) -> ImportReport:
     present, missing = missing_images(project_dir, job.projects.workspace.root)
     restored = {**job.counter.counts, "images": present}
     skipped = {key: int(value) for key, value in (job.manifest.data.get("skipped") or {}).items()}
-    skipped["images_missing"] = max(missing - skipped.get(IMAGE_DAMAGED, 0), 0)  # a damaged one is said so
+    skipped["images_missing"] = max(missing - skipped.get(IMAGE_DAMAGED, 0), 0)  # a damaged file is said so
     skipped["weights_missing"] = missing_weights(project_dir)
     renamed = name != str(job.manifest.project.get("name") or "")
     kept = {key: value for key, value in skipped.items() if value}
