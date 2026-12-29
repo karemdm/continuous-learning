@@ -1345,6 +1345,11 @@ with that code.
   the first attempt is removed before the worker starts again.
 - **Jobs of Data.** The map, the health check, the label check and the text search are made again from the
   start; the health check keeps the images it had measured and the text search the embeddings in the cache.
+- **A phase that ended.** A `fit` that ended without a cancel leaves its answer in
+  `out/phases/fit.json` of the run folder, with the stamp of its examples, version, settings and images
+  (`ml/core/kept_phase.py`). A job that resumes gets it back from `run_worker` with no worker and goes on with
+  the next operation (an anomaly learning answers the images with the bank it had learned); Activity shows
+  the phase as kept whole. Other examples or images learn again.
 - **Work in two steps.** A learning from examples and the prediction of a version of examples first queue the
   embedding of the images that have none, and that job queues the next one when it ends. Both jobs share one
   `Resume` whose `step` names the job to make again (`ml/learning/learn_resume.py`): the embedding keeps the

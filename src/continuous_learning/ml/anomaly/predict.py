@@ -9,7 +9,6 @@ The examples, the threshold, the levels and the measure of the version do not ch
 classes the defect images the version learned from are scored too, only to find the class of the nearest one.
 """
 
-import shutil
 from functools import partial
 from pathlib import Path
 
@@ -41,6 +40,7 @@ from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.weights import ensure_weights, require_consent_all
 from continuous_learning.ml.core.finetune_data import items_of, open_entries, unlabelled
+from continuous_learning.ml.core.resume import drop_run
 from continuous_learning.ml.core.review_counts import held_back
 from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.core.runner import Limits
@@ -94,7 +94,7 @@ def score_new(
         keep_maps(folder / OUT, target, list(scores))
         return scores, read_vectors(folder / OUT, VECTORS_FILE, list(scores))
     finally:
-        shutil.rmtree(folder, ignore_errors=True)
+        drop_run(folder, context)  # kept when the job stops to go on later
 
 
 def run_anomaly_predict(

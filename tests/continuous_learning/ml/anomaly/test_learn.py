@@ -177,3 +177,35 @@ def test_the_goal_chosen_last_sets_the_threshold_of_the_next_version(kit):
     at = second["measure"]["at_threshold"]
     assert at["counted"] == "cross_fitted"  # each image counted by a threshold chosen without it
     assert at["normal_flagged"]["hits"] <= at["normal_flagged"]["n"] // 4
+
+
+def test_a_learning_cancelled_after_its_bank_goes_on_without_learning_the_bank_again(kit, monkeypatch):
+    populate(kit, kept=0)
+    args = (kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.components)
+    kit.scheduler.remakes.add(anomaly_learn.RESUME_LEARN, partial(submit_learn, *args))
+    started = []
+    monkeypatch.setattr(
+        anomaly_learn,
+        "run_worker",
+        partial(run_worker_then_cancel, kit.scheduler, started, anomaly_learn.run_worker),
+    )
+    job = submit_learn(*args, kit.pid)
+    cancelled = kit.scheduler.wait(job.id, timeout=60)
+    assert cancelled.state == "cancelled" and cancelled.resumable
+    kit.scheduler.resume(job.id)
+    done = kit.scheduler.wait(job.id, timeout=60)
+    assert done.state == "done", (done.error_code, done.error_params)
+    assert started == [
+        ("fit", True),
+        ("fit", False),
+        ("predict", True),
+    ]  # the bank is kept, not learned again
+
+
+def run_worker_then_cancel(scheduler, started, real, python, spec, folder, context, limits=None, *rest):
+    """Run a worker and note whether a process started; the first ``fit`` that ends cancels its job."""
+    outcome = real(python, spec, folder, context, limits, *rest)
+    started.append((spec["op"], bool(outcome.hello)))
+    if started == [("fit", True)]:
+        scheduler.cancel(context.job_id)
+    return outcome
