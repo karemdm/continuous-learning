@@ -1,0 +1,1 @@
+- Settings opens faster on a project with thousands of images: the storage page no longer lists every thumbnail to count the files, and the counts stay right after an import, a clear or a delete.
