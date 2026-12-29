@@ -47,8 +47,9 @@ export function paintButtons(s) {
   s.completeButton.setAttribute("aria-pressed", String(complete));
   s.completeButton.classList.toggle("btn-primary", !complete);
   s.completeButton.classList.toggle("btn-secondary", complete);
-  s.completeButton.querySelector(".label-long").textContent = t("ui.boxes.complete.mark");  // a toggle keeps its text; `aria-pressed` says the state
-  s.completeButton.querySelector(".label-short").textContent = s.say("ui.boxes.complete.short");
+  // the action while the image is in progress, the state once it is complete, at every width
+  s.completeButton.querySelector(".label-long").textContent = complete ? s.say("ui.boxes.complete.short") : t("ui.boxes.complete.mark");
+  s.completeButton.querySelector(".label-short").textContent = complete ? s.say("ui.boxes.complete.short") : t("ui.boxes.complete.mark_short");
   s.completeButton.title = s.say(complete ? "ui.boxes.complete.hint_done" : "ui.boxes.complete.hint");
   s.threshold?.refresh();  // the line of an answered image tells whether it is complete
 }
