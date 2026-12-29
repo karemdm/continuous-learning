@@ -37,6 +37,7 @@ import { t } from "../shell/i18n.js";
 import { learnsKind, visibleFamilies } from "../shell/families.js";
 import { startLoading } from "../shell/loading.js";
 import { allLeftOut, curvePoints, isUnscored, keptSince, measureN, measureStatus, missingText, shortByNearCopies } from "../shell/measure.js";
+import { labelableImages } from "../shell/progress.js";
 import { modelsHref, projectHref } from "../shell/routes.js";
 import { ANOMALY, BOX_TYPES, SHAPE_TYPES, isObjectType, labeledImportKey, typePath, withTypes } from "../shell/types.js";
 
@@ -45,7 +46,7 @@ import { ANOMALY, BOX_TYPES, SHAPE_TYPES, isObjectType, labeledImportKey, typePa
  * @param {Object} project - the project with its types.
  * @param {Array<Object>} families - the family catalogue, already read (it says whether the type can learn).
  * @returns {Promise<Object>} `{base, families, info, current, suggesting, reference, labeled, leaveOut}` (`suggesting`:
- *   the version the suggestions come from, the current one else the newest; `labeled`: the images a person labeled; `unlabeled`: the images nobody labeled yet, or null when unknown;
+ *   the version the suggestions come from, the current one else the newest; `labeled`: the images a person labeled; `unlabeled`: the images nobody labeled yet, not counting the ones kept to measure, or null when unknown;
  *   `leaveOut`: the saved choice to leave difficult objects out, false for the other types).
  */
 async function loadEvaluate(project, families) {
@@ -54,7 +55,9 @@ async function loadEvaluate(project, families) {
   const [info, current, summary] = await Promise.all([api(`${base}/models`, quiet), api(`${base}/models/current`, quiet), api(`${base}/labels/summary`, quiet)]);
   const leaveOut = isObjectType(project.type) ? await readLeaveOut(base) : false;
   const suggesting = info.suggesting ?? null;
-  return { base, families, info, current: current.current, suggesting, reference: summary.reference, labeled: summary.labeled ?? 0, unlabeled: summary.unlabeled ?? null, leaveOut };
+  // the images kept to measure are not left to label: they are counted apart (`reference`), as on the Overview
+  const unlabeled = summary.unlabeled === undefined ? null : Math.max(0, labelableImages(summary.total_images, summary.reference?.total ?? 0) - (summary.labeled ?? 0));
+  return { base, families, info, current: current.current, suggesting, reference: summary.reference, labeled: summary.labeled ?? 0, unlabeled, leaveOut };
 }
 
 /**
