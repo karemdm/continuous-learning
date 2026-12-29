@@ -1,0 +1,1 @@
+- Export of polygons and masks: an output the chosen format cannot write is off with the reason instead of changing the format, and the folder error waits until the field is edited or the export is tried.

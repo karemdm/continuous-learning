@@ -1236,6 +1236,7 @@
   "ui.export.output.instance_hint": "Cada objeto à parte, para segmentação de instâncias: COCO, YOLO, CVAT, LabelMe ou máscaras PNG com o id de cada objeto.",
   "ui.export.output.semantic": "Classe de cada pixel",
   "ui.export.output.semantic_hint": "Os objetos de uma classe unidos, para segmentação semântica (o objeto posterior vence onde dois se sobrepõem): máscaras PNG ou máscaras PNG por classe.",
+  "ui.export.output.other_format": "Este formato não grava isso. Use “Escolher outro formato”.",
   "ui.export.intro_shapes": "Copia as imagens de “{name}” para uma pasta, com seus polígonos e máscaras. Os originais no app não mudam.",
   "ui.export.intro_task_shapes": "Copia as imagens da task “{name}” para uma pasta, com seus polígonos e máscaras. Os originais no app não mudam.",
   "ui.export.format.coco_help_shapes": "images/<arquivo> e annotations.json com os polígonos em pixels (run-length para máscaras e polígonos com furos) e as classes como categories. Uma imagem em andamento vai com “complete”: false, e a importação do annotations.json a mantém em andamento. Uma imagem ainda para rotular fica fora das anotações: para trazê-la de volta, importe a pasta images/ depois dos polígonos e máscaras. images/ tem todas as imagens do escopo; para treinar só com as rotuladas, escolha “Só as imagens rotuladas”.",

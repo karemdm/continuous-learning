@@ -4,8 +4,8 @@
  * images with a CSV), with the masks as an option. For boxes, polygons and masks the format is the one chosen in
  * the Export menu: it is the title of the dialog ("Export as COCO") and only a link ("Choose another format")
  * shows the formats again; one quiet line says what is written and the rest is under "What is written". Polygons and
- * masks also choose the output: separate objects or the class of each pixel, and only the formats that write it
- * are offered (the per-class masks choose the class of each pixel). The server refuses a
+ * masks also choose the output: separate objects or the class of each pixel; the output the format cannot write is
+ * off, and "Choose another format" shows only the formats that write the output chosen. The server refuses a
  * folder that has anything in it, so nothing is ever overwritten; that refusal is written under the field (with
  * the names of the folders, the whole path is the tooltip) and the dialog stays open; a refusal that is not about the
  * folder (nothing to export, for example) is written at the foot of the dialog. The button that starts the
@@ -238,6 +238,14 @@ function paintLayout(s) {
     button.hidden = s.shapes && !OUTPUT_FORMATS[chosen.output].includes(button.dataset.format);
   }
   s.exactLine.hidden = !s.shapes || !OUTLINE_FORMATS.includes(chosen.layout);
+  for (const value of Object.keys(OUTPUT_FORMATS)) {  // an output the format cannot write is off, with the reason
+    const writes = !s.shapes || OUTPUT_FORMATS[value].includes(chosen.layout);
+    const radio = s.outputBlock?.querySelector(`#export-output-${value}`);
+    if (radio) {
+      radio.disabled = !writes;
+      s.outputBlock.querySelector(`label[for="export-output-${value}"] .export-hint`).textContent = t(writes ? OUTPUT_HINT[value] : "ui.export.output.other_format");
+    }
+  }
   const heading = document.querySelector("dialog[open] .dialog-title");
   if (heading) {
     heading.textContent = t(FORMAT_TITLE[chosen.layout]);
@@ -255,15 +263,12 @@ function chooseLayout(s, value) {
 }
 
 /**
- * Choose the output of polygons and masks; a format that does not write it gives way to the first that does.
+ * Choose the output of polygons and masks; the format stays as it is (only a format that writes it can be chosen).
  * @param {Object} s - the state of the dialog.
  * @param {string} value - `instance` or `semantic`.
  */
 function chooseOutput(s, value) {
   s.chosen.output = value;
-  if (!OUTPUT_FORMATS[value].includes(s.chosen.layout)) {
-    s.chosen.layout = OUTPUT_FORMATS[value][0];
-  }
   paintLayout(s);
 }
 
@@ -278,11 +283,11 @@ function layoutBlock(s) {
     return el("div", { class: "form" }, s.layoutHelp, s.otherFormat, s.switcher);
   }
   const outputs = Object.keys(OUTPUT_FORMATS).map((value) => [value, t(OUTPUT_TEXT[value]), t(OUTPUT_HINT[value])]);
-  const outputBlock = s.shapes
+  s.outputBlock = s.shapes
     ? el("fieldset", { class: "labeled-conflicts export-output" }, el("legend", { class: "field-label", text: t("ui.export.output.title") }), ...radios("output", outputs, s.chosen.output, (value) => chooseOutput(s, value)))
     : null;
   const written = el("details", { class: "export-written" }, el("summary", { text: t("ui.export.written") }), s.layoutDetail, el("p", { class: "muted", text: t(NEVER[s.kind]) }));
-  return el("div", { class: "form" }, outputBlock, s.layoutHelp, s.otherFormat, s.switcher, written);
+  return el("div", { class: "form" }, s.outputBlock, s.layoutHelp, s.otherFormat, s.switcher, written);
 }
 
 /**
@@ -382,7 +387,7 @@ async function start(s) {
 }
 
 /**
- * Show the empty-path message once the field was touched; the start button stays enabled.
+ * Show the empty-path message once the field was edited or the export was tried; the start button stays enabled.
  * @param {Object} s - the state of the dialog.
  */
 function check(s) {
@@ -396,7 +401,7 @@ function check(s) {
 }
 
 /**
- * Note that the person touched the field and check it.
+ * Note that the person edited the field (or tried to export) and check it.
  * @param {Object} s - the state of the dialog.
  */
 function touch(s) {
@@ -466,6 +471,5 @@ export function openExportDialog(options) {
     }, () => undefined);
   }
   s.folder.addEventListener("input", () => touch(s));
-  s.folder.addEventListener("blur", () => touch(s));
   check(s);
 }

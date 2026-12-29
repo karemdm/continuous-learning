@@ -1236,6 +1236,7 @@
   "ui.export.output.instance_hint": "Each object apart, for instance segmentation: COCO, YOLO, CVAT, LabelMe or mask PNG with the id of each object.",
   "ui.export.output.semantic": "Class of each pixel",
   "ui.export.output.semantic_hint": "The objects of a class joined, for semantic segmentation (the later object wins where two overlap): mask PNG or mask PNG per class.",
+  "ui.export.output.other_format": "This format does not write this. Use “Choose another format”.",
   "ui.export.intro_shapes": "Copies the images of “{name}” to a folder, with their polygons and masks. The originals in the app are not changed.",
   "ui.export.intro_task_shapes": "Copies the images of the task “{name}” to a folder, with their polygons and masks. The originals in the app are not changed.",
   "ui.export.format.coco_help_shapes": "images/<file> and annotations.json with the polygons in pixels (run-length for masks and polygons with holes) and the classes as categories. An image in progress is listed with “complete”: false, so an import of annotations.json keeps it in progress. An image still to label is left out of the annotations: to bring it back, import images/ as a folder after the polygons and masks. images/ holds every image of the scope, so to train only on the labeled ones choose “Only the labeled images”.",
