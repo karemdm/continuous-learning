@@ -33,8 +33,8 @@ const words = {
   "ui.models.state.done": "Done", "ui.models.state.running": "Running", "ui.models.state.failed": "Failed", "ui.models.state.cancelled": "Cancelled",
   "ui.activity.result.added": "{count} added", "ui.activity.result.duplicates.one": "{count} duplicate",
   "ui.activity.result.duplicates.other": "{count} duplicates",
-  "ui.activity.cancel": "Cancel", "ui.activity.resume": "Resume", "ui.activity.panel.active": "Running and waiting", "ui.activity.panel.ended": "Recently ended",
-  "ui.models.run.left": "about {time} left", "ui.activity.cancelling": "Canceling…", "ui.activity.running.one": "{count} running", "ui.activity.running.other": "{count} running",
+  "ui.activity.pause": "Pause", "ui.activity.kept": "Kept {done} of {total}", "ui.models.state.paused": "Paused", "ui.activity.resume": "Resume", "ui.activity.panel.active": "Running and waiting", "ui.activity.panel.ended": "Recently ended",
+  "ui.models.run.left": "about {time} left", "ui.activity.pausing": "Pausing…", "ui.activity.running.one": "{count} running", "ui.activity.running.other": "{count} running",
   "error.disk_full": "Disk is full", "error.unknown": "Unexpected {code}",
   "ui.activity.kind.ml_install_extra": "Install of {name}", "ui.components.name.sam": "SAM 2.1",
   "error.extra_install_offline": "No connection for {component}",
@@ -324,7 +324,7 @@ def test_a_running_job_shows_its_progress_and_cancel_asks_the_queue_and_reads_it
         return { rows: before, bar: [bar.getAttribute("value"), bar.getAttribute("max")], cancels, asked, after: rows().length };
         """,
     )
-    assert shown["rows"] == 3 and shown["bar"] == ["1", "4"] and shown["cancels"] == ["Cancel", "Cancel"]
+    assert shown["rows"] == 3 and shown["bar"] == ["1", "4"] and shown["cancels"] == ["Pause", "Pause"]
     assert shown["asked"] == ["/api/jobs/j1/cancel"] and shown["after"] == 1
 
 
@@ -351,7 +351,7 @@ def test_a_job_that_kept_what_it_did_offers_resume_which_asks_the_queue_and_read
         """,
     )
     assert shown["buttons"] == ["j1"] and shown["asked"] == ["/api/jobs/j1/resume"]
-    assert shown["after"] == ["queued"] and shown["text"] == "Cancel"
+    assert shown["after"] == ["queued"] and shown["text"] == "Pause"
 
 
 @needs_node
@@ -365,7 +365,7 @@ def test_a_job_asked_to_cancel_shows_it_is_cancelling_and_cannot_be_asked_again(
         return { text: cancel.textContent, disabled: cancel.disabled };
         """,
     )
-    assert shown == {"text": "Canceling…", "disabled": True}
+    assert shown == {"text": "Pausing…", "disabled": True}
 
 
 @needs_node
@@ -572,3 +572,31 @@ def test_the_tooltip_of_the_button_hides_while_the_panel_is_open():
         """,
     )
     assert shown == {"closed": "2 running", "open": None}
+
+
+@needs_node
+def test_a_pause_that_would_start_again_asks_first_and_a_paused_job_shows_what_it_kept():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const asking = mod.pauseJob({ id: "j1", kind: "import_images", state: "running", pausable: false });
+        await settle();
+        const dialog = document.querySelector("dialog");
+        const said = dialog.textContent;
+        dialog.querySelector(".dialog-foot .btn-danger").click();
+        const agreed = await asking;
+        const quiet = await mod.pauseJob({ id: "j2", state: "running", pausable: true });
+        await start([job({ id: "j3", state: "cancelled", resumable: true, progress: { done: 3, total: 8 } })]);
+        return {
+          said: said.includes("ui.activity.pause_restarts"), agreed, quiet,
+          asked: calls.filter((url) => url.endsWith("/cancel")),
+          states: [mod.shownState({ state: "cancelled", resumable: true }), mod.shownState({ state: "cancelled" })],
+          row: rows()[0],
+        };
+        """,
+    )
+    assert shown["said"] and shown["agreed"] and shown["quiet"]
+    assert shown["asked"] == ["/api/jobs/j1/cancel", "/api/jobs/j2/cancel"]
+    assert shown["states"] == ["paused", "cancelled"]
+    assert shown["row"]["tail"] == "Paused" and shown["row"]["text"].endswith("Kept 3 of 8")

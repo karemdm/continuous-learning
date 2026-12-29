@@ -214,7 +214,8 @@ def runs(
         (``model``, ``model_exists``) with what it measured and suggested (from its card), ``resumed`` (how
         many times the app was restarted while its job ran and the job started again), ``progress``,
         ``eta_seconds`` and ``cancel_requested`` while its job runs (``live_progress``), ``kept_bytes`` for a
-        cancelled or failed run (what deleting it frees); ``total`` and ``next``.
+        cancelled or failed run (what deleting it frees), ``resumable`` for a run whose job was paused and can
+        go on (``POST /api/jobs/{job}/resume``); ``total`` and ``next``.
     """
     require_type(images.projects.get(project_id), annotation_type)
     project_dir = images.projects.path_of(project_id)
@@ -224,6 +225,7 @@ def runs(
     embedding = embedding_starts(jobs)
     queued_ids = {job.id for job in jobs if job.state == "queued"}
     live = live_progress(jobs)
+    paused = {job.id for job in jobs if job.resumable}
     found = list_runs(project_dir, annotation_type)
     old = old_attempts(jobs, found)
     found = [run for run in found if not (run.get("job") in old and run.get("job") in queued_ids)]
@@ -242,6 +244,7 @@ def runs(
                     "history": full.get(str(row.get("job")), []),
                     "resumed": restarted.get(str(row.get("job")), 0),
                     **kept_bytes(root, project_dir, row),
+                    "resumable": row.get("job") in paused,
                     **live.get(str(row.get("job")), {}),
                 }
             )
@@ -369,6 +372,7 @@ def get_run(
     row = {
         **summary,
         **kept_bytes(images.projects.workspace.root, project_dir, summary),
+        "resumable": any(item.id == job and item.resumable for item in jobs),
         "started": embedding_starts(jobs).get(job, summary.get("started")),
         "history": found.get("history", []),
     }

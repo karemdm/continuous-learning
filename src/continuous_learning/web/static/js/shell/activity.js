@@ -1,8 +1,8 @@
 /**
  * The activity button of the top bar: how many jobs of the queue are running or waiting (the badge) and, in a small
  * panel under it that opens on any screen, up to 5 of those jobs (what and which step, which project, how far, the time
- * left, with Cancel), the last 3 that ended (done, failed or cancelled, each linking to where its result shows, with
- * Resume when a cancelled or interrupted one can go on from where it stopped) and a
+ * left, with Pause), the last 3 that ended (done, failed, paused or canceled, each linking to where its result shows,
+ * with Resume when a paused or interrupted one can go on from where it stopped) and a
  * link to the Activity page (`pages/activity.js`), where the history, the filters and the versions live. While the
  * panel is open the queue is read every few seconds; closed, only the count is, more slowly. A failed request is
  * ignored, the next one tries again.
@@ -12,6 +12,7 @@
 import { pathLine } from "../components/path-line.js";
 import { createPopover } from "../components/popover.js";
 import { api, codeText, quietly } from "./api.js";
+import { askDialog } from "./dialog.js";
 import { el } from "./dom.js";
 import { formatDate, formatDuration, formatNumber } from "./format.js";
 import { t } from "./i18n.js";
@@ -33,9 +34,37 @@ export const FILTERS = { all: null, active: ACTIVE, done: ["done"], failed: ["fa
 /** The text of each chip. */
 export const FILTER_TEXTS = { all: "ui.activity.filter.all", active: "ui.activity.filter.active", done: "ui.activity.filter.done", failed: "ui.activity.filter.failed", versions: "ui.activity.filter.versions" };
 /** The word, the tone and the icon of the badge of each state of a job (Activity and Models > Runs). */
-const STATE_TEXT = { queued: "ui.models.state.queued", running: "ui.models.state.running", done: "ui.models.state.done", cancelled: "ui.models.state.cancelled", failed: "ui.models.state.failed" };
-const STATE_TONE = { queued: "", running: "badge-info", done: "badge-ok", cancelled: "badge-warn", failed: "badge-danger" };
-const STATE_ICON = { queued: "hourglass", running: "sparkle", done: "check", cancelled: "stop", failed: "warning" };
+const STATE_TEXT = { queued: "ui.models.state.queued", running: "ui.models.state.running", done: "ui.models.state.done", paused: "ui.models.state.paused", cancelled: "ui.models.state.cancelled", failed: "ui.models.state.failed" };
+const STATE_TONE = { queued: "", running: "badge-info", done: "badge-ok", paused: "badge-warn", cancelled: "badge-warn", failed: "badge-danger" };
+const STATE_ICON = { queued: "hourglass", running: "sparkle", done: "check", paused: "pause", cancelled: "stop", failed: "warning" };
+
+/**
+ * Give the state a job or a run shows: Paused for a cancelled one that kept its work and can go on (`resumable`).
+ * @param {{state: string, resumable?: boolean}} job - the job of the API, or a run.
+ * @returns {string} `paused`, or the state of the API.
+ */
+export function shownState(job) {
+  return job.state === "cancelled" && job.resumable ? "paused" : job.state;
+}
+
+/**
+ * Pause a job: a running job that cannot go on from where it stops asks first, since running it again starts from
+ * the beginning; the others pause at once (a waiting one has done nothing yet).
+ * @param {{id: string, state: string, pausable?: boolean}} job - the job of the API.
+ * @returns {Promise<boolean>} true once the pause was asked, false when the person kept the job running.
+ */
+export async function pauseJob(job) {
+  if (job.state === "running" && job.pausable === false) {
+    const name = jobName(job);
+    const body = el("p", { text: t("ui.activity.pause_restarts", { name }) });
+    const agreed = await askDialog({ title: t("ui.activity.pause_title", { name }), body, action: { label: t("ui.activity.pause"), kind: "danger" } });
+    if (!agreed) {
+      return false;
+    }
+  }
+  await quietly(cancelJob(job.id));
+  return true;
+}
 
 /**
  * Make the badge of a state (an icon and a word, never colour alone).
@@ -137,7 +166,7 @@ export function jobHref(job) {
 function stateCell(job) {
   const share = job.state === "running" && job.progress?.total > 0 ? Math.round((100 * job.progress.done) / job.progress.total) : null;
   const text = job.state === "queued" ? t("ui.activity.waiting") : share !== null ? `${t(STATE_TEXT.running)} · ${share}%` : undefined;
-  return el("span", { class: "activity-state" }, stateBadge(job.state, text));
+  return el("span", { class: "activity-state" }, stateBadge(shownState(job), text));
 }
 
 /**
@@ -310,32 +339,38 @@ export function liveRow(job, afterCancel = () => undefined) {
     row.querySelector(".activity-kind").append(el("progress", { class: "activity-bar", max: total, value: done ?? 0, "aria-label": jobName(job) }));
   }
   const asked = Boolean(job.cancel_requested);
-  const text = t(asked ? "ui.activity.cancelling" : "ui.activity.cancel");
-  row.append(el("button", { type: "button", class: "btn btn-secondary btn-sm activity-cancel", text, disabled: asked, onclick: () => cancelAndRefresh(job, afterCancel) }));
+  const text = t(asked ? "ui.activity.pausing" : "ui.activity.pause");
+  row.append(el("button", { type: "button", class: "btn btn-secondary btn-sm activity-cancel", text, disabled: asked, onclick: () => pauseAndRefresh(job, afterCancel) }));
   return row;
 }
 
 /**
- * Ask the queue to cancel a job and read it again.
- * @param {{id: string}} job - the job of the API.
+ * Pause a job (`pauseJob`) and read the queue again.
+ * @param {Object} job - the job of the API.
  * @param {Function} afterCancel - called when the queue was read again.
- * @returns {Promise<void>} resolves when the queue was read again.
+ * @returns {Promise<void>} resolves when the queue was read again, or at once when the person kept the job running.
  */
-async function cancelAndRefresh(job, afterCancel) {
-  await quietly(cancelJob(job.id));
-  await refreshActivity();
-  afterCancel();
+async function pauseAndRefresh(job, afterCancel) {
+  if (await pauseJob(job)) {
+    await refreshActivity();
+    afterCancel();
+  }
 }
 
 /**
- * Build the row of a job that ended, in the panel and on the Activity page: the row of the page and, for a cancelled or
- * interrupted job that kept what it had done, Resume, which puts it back in the queue to go on from where it stopped.
+ * Build the row of a job that ended, in the panel and on the Activity page: the row of the page and, for a paused or
+ * interrupted job that kept what it had done, what it kept and Resume, which puts it back in the queue to go on from
+ * where it stopped.
  * @param {Object} job - the job of the API.
  * @param {Function} [afterResume] - called once the queue was read again after Resume (the page draws its list again).
  * @returns {HTMLElement} the list item.
  */
 export function endedRow(job, afterResume = () => undefined) {
   const row = jobRow(job);
+  const { done, total } = job.progress ?? {};
+  if (job.resumable && total > 0 && done > 0) {
+    row.querySelector(".activity-kind").append(el("span", { class: "activity-phase muted", text: t("ui.activity.kept", { done: formatNumber(done), total: formatNumber(total) }) }));
+  }
   if (job.resumable) {
     row.append(el("button", { type: "button", class: "btn btn-secondary btn-sm activity-resume", text: t("ui.activity.resume"), onclick: () => resumeAndRefresh(job, afterResume) }));
   }

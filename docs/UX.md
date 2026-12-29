@@ -119,9 +119,10 @@ beats and shows a count while the queue has running or waiting work and lists th
 percentage of that step ("Running · 16%"; no percentage while the step has no size, as when the server measures or
 writes a version). The label may wrap; a job that
 names no step, or one the app has no word for, shows only what it does. It reads the queue every few seconds while the
-page is visible. A job that runs or waits has its progress bar, the time left and **Cancel** on the Activity page too, and
+page is visible. A job that runs or waits has its progress bar, the time left and **Pause** on the Activity page too (a running
+job that cannot go on from where it stops asks first, saying it would start again from the beginning), and
 the chip that lists them is named "Running and waiting" like the panel. Under them the panel lists the last 3 jobs that
-ended, cancelled ones included. The panel and the Activity page list the running and waiting jobs first, then the
+ended, paused ones included: a paused one says what it kept and has **Resume**. The panel and the Activity page list the running and waiting jobs first, then the
 ended ones by the time they ended, newest first, one row per action: the embedding a learning or a suggestion reads
 first is in the row of that action, and every ended row (done, cancelled or failed) says how long it ran, its
 earlier attempts and steps included. A running learning has that one name on every screen, with the step it
@@ -1386,9 +1387,9 @@ says their size, their licence, where they are kept (the workspace, `cache/weigh
 images never leave the computer, and the training starts when the person agrees. Only one heavy job runs at a time:
 the button is disabled while a training runs. A problem with the Python of the models is a banner above the column.
 
-**A run** is a card: the family and size, a state badge (icon and word: Running, Done, Cancelled, Failed), the time left
+**A run** is a card: the family and size, a state badge (icon and word: Running, Done, Paused, Canceled, Failed), the time left
 ("up to about 3 min left", counted from the epochs already done, shown only after the first epoch and worded as at most
-because the training may stop early) and **Cancel**. Four numbers follow: the epoch (x of y), the loss, the best
+because the training may stop early) and **Pause**. Four numbers follow: the epoch (x of y), the loss, the best
 validation macro-F1 with its epoch, and the examples with their split into training and validation. Two charts draw one
 point per epoch, the loss and the validation macro-F1, as inline SVG that follows the theme. The x axis runs to the
 planned number of epochs, so the lines grow from the left while the training goes on. Each chart has a text summary for
@@ -1408,8 +1409,9 @@ the measure tile, the levels as counts ("Likely 812 · Uncertain 140 · Don't kn
 one muted line each ("A batch of 4 images was too large: the training went on with 2 images per batch."), the
 examples per class, the head and backbone of a learning from examples, the per-epoch chart only for a training with a
 history, the split and the parameters, where a value the training changed follows the one asked ("Batch size 4 (2
-used)"); a running run names its step and has **Cancel**; a cancelled run says that nothing changed; a
-failed one says why ("Failed: ...", or "Interrupted when the app closed"). Cancelled and failed runs stay in the list.
+used)"); a running run names its step and has **Pause**; a paused run says that its working files and checkpoint
+are kept and has **Resume**; a failed one says why ("Failed: ...", or "Interrupted when the app closed"). Paused,
+canceled and failed runs stay in the list, each with **Delete**, and a button under the list deletes all of them.
 A training or a learning that waits in the queue is on top as **Queued learning · #2 in line** (its place among the
 jobs that wait for the same device) with a **Queued** badge and no number yet (it gets one when it starts); its card
 has **Remove from queue**, which takes it out at once and leaves no run, and says that the labels and the suggestions

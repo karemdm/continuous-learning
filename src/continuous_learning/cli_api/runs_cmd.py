@@ -3,7 +3,7 @@
 import argparse
 from typing import Any
 
-from continuous_learning.cli_api.jobs import STATE_WORDS
+from continuous_learning.cli_api.jobs import state_word
 from continuous_learning.cli_api.runner import (
     add_type_option,
     columns_text,
@@ -113,7 +113,7 @@ def run_cells(run: dict[str, Any]) -> tuple[str, ...]:
     return (
         f"#{run['seq']}" if run.get("seq") else "-",
         str(run.get("job")),
-        STATE_WORDS.get(run["state"], run["state"]),
+        state_word(run),
         f"m{run['model']}" if run.get("model") else "-",
         local_time(started) if started else "-",
         size_text(run["kept_bytes"]) if "kept_bytes" in run else "-",

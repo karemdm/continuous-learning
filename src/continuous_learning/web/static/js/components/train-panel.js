@@ -499,7 +499,7 @@ function paintWorking(s, found) {
   const history = found.history ?? [];
   const stopping = found.cancel_requested === true;
   s.workingCancel.disabled = stopping;
-  s.workingCancel.textContent = t(stopping ? "ui.models.run.stopping" : "ui.models.run.cancel");
+  s.workingCancel.textContent = t(stopping ? "ui.models.run.stopping" : "ui.models.run.pause");
   // once an epoch was checked, a fine-tuning of classes can end there and keep its best epoch
   const family = s.ctx.families.find((item) => item.id === found.family);
   const keeping = s.keptJob === found.job;
@@ -569,7 +569,7 @@ function offerFailure(s) {
 }
 
 /**
- * Ask a running training to stop (it keeps the epochs it finished); the run read again says Stopping
+ * Pause a running training (it keeps the epochs it finished, Resume goes on); the run read again says Stopping
  * (`cancel_requested`) until it ends. A training started elsewhere (the terminal, another tab) is followed from
  * here on, so its end gets the toast one started here gets.
  * @param {Object} s - the state of the panel.
@@ -636,6 +636,17 @@ export function nextTraining(runs, ended) {
 }
 
 /**
+ * The toast key of a training that was paused or taken out of the queue.
+ *
+ * @param {{started?: boolean, resumable?: boolean}} ended The job as it ended.
+ * @returns {string} The paused text when it can go on, else what was lost.
+ */
+function trainEndKey(ended) {
+  if (!ended.started) return "ui.models.train.removed";
+  return ended.resumable ? "ui.models.train.paused" : "ui.models.train.cancelled";
+}
+
+/**
  * Follow the queued job until it ends, then tell what happened. When it was cancelled (from this card or from
  * Runs) and another training waits or runs, the card follows that one.
  * @param {Object} s - the state of the panel.
@@ -656,7 +667,7 @@ async function follow(s, job) {
   if (ended.state === "failed") {
     s.failure = codeText(ended.error_code ?? "unknown", ended.error_params ?? {});
   } else if (ended.state === "cancelled") {
-    showToast(t(ended.started ? "ui.models.train.cancelled" : "ui.models.train.removed"), { kind: "info" });
+    showToast(t(trainEndKey(ended)), { kind: "info" });
     const next = nextTraining(s.feed.runs(), job.id);
     if (next) {
       await follow(s, next);

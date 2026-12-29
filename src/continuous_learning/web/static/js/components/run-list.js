@@ -2,9 +2,9 @@
  * Models > Runs: the history of every learning of the type, newest first. A learning from examples and a training
  * are rows of the same table (run, family and size, examples, reference measure, state, version, started; the origin
  * is in the card of the run), so a short learning and a long training are compared by the same columns; the card
- * of the selected run changes (the per-epoch chart only when the run has a history). Cancelled and failed runs stay
- * in the list with the reason in words. A learning that waits in the queue is on top, without a number yet, and can be
- * removed from the queue there. A run is named by its number (`seq`), which never changes; a run rebuilt from
+ * of the selected run changes (the per-epoch chart only when the run has a history). Paused, canceled and failed runs
+ * stay in the list with the reason in words; a paused one has Resume, which goes on from where it stopped. A
+ * learning that waits in the queue is on top, without a number yet, and can be removed from the queue there. A run is named by its number (`seq`), which never changes; a run rebuilt from
  * an old version carries a "Rebuilt" chip. Nothing here makes a version current, sets a threshold or promotes.
  * On a phone the table becomes a list of cards that open in place.
  * @module components/run-list
@@ -12,14 +12,14 @@
 
 import { headName } from "./learn-texts.js";
 import { api } from "../shell/api.js";
-import { cancelJob } from "../shell/poll.js";
+import { resumeJob } from "../shell/poll.js";
 import { el, reducedMotion } from "../shell/dom.js";
 import { bestEpoch, findVariant, localized, nameWithSize } from "../shell/families.js";
 import { formatDate, formatDay, formatDecimal, formatNumber, formatTime } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { suggestionsLine } from "../shell/measure.js";
-import { stateBadge } from "../shell/activity.js";
+import { pauseJob, shownState, stateBadge } from "../shell/activity.js";
 import { examplesCell, isMeasured, measureCell, measureNote, measureNoteKey, measureTd, primaryOf, runName, runReason } from "./run-cells.js";
 import { drawCurves, metricOf } from "./run-chart.js";
 import { boxProgress, boxSteps, isBoxRun, paramRows, ranFor, restartedNote, splitNote, tile, warningNotes } from "./run-detail.js";
@@ -115,17 +115,24 @@ function createState(ctx) {
 }
 
 /**
- * Ask a running learning to stop, or take a queued one out of the queue (at once; it leaves no run). The list is
- * read again: a running one then says Stopping (`cancel_requested`) until it ends.
+ * Pause a running learning, or take a queued one out of the queue (at once; it leaves no run). The list is read
+ * again: a running one then says Stopping (`cancel_requested`) until it ends Paused.
+ * @param {Object} s - the state of the tab.
+ * @param {Object} run - the run (`job`, `state`).
+ */
+async function pause(s, run) {
+  await pauseJob({ ...run, id: run.job });
+  await s.feed.refresh();
+}
+
+/**
+ * Put a paused learning back in the queue, so it goes on from where it stopped, and read the list again; a refusal
+ * (the same work already runs...) shows as a toast.
  * @param {Object} s - the state of the tab.
  * @param {string} job - the job id.
  */
-async function cancel(s, job) {
-  try {
-    await cancelJob(job);
-  } catch (error) {
-    /* it may have ended already; the next reading shows it */
-  }
+async function resume(s, job) {
+  await resumeJob(job).catch(() => null);
   await s.feed.refresh();
 }
 
@@ -242,8 +249,8 @@ function factRows(run, card, family) {
 }
 
 /**
- * Draw the head of the card of a run: its name, state and chip, Open version, Cancel (Remove from queue for a
- * learning that has not started), and Delete for a cancelled or failed run.
+ * Draw the head of the card of a run: its name, state and chip, Open version, Pause (Remove from queue for a
+ * learning that has not started), Resume for a paused one, and Delete for a paused, canceled or failed run.
  * @param {Object} s - the state of the tab.
  * @param {Object} run - the run.
  * @returns {HTMLElement} the head.
@@ -253,10 +260,11 @@ function cardHead(s, run) {
   const heading = el("h2", { tabindex: "-1", class: "run-card-title", text: runName(run) });
   const open = run.model && run.model_exists !== false && ctx.hasVersion(run.model) ? el("button", { type: "button", class: "btn btn-primary btn-sm", onclick: () => ctx.openVersion(run.model) }, el("span", { text: t("ui.models.run.open_version", { model: run.model }) })) : null;
   const stopping = run.cancel_requested === true;
-  const words = run.state === "queued" ? "ui.models.run.remove_queue" : stopping ? "ui.models.run.stopping" : "ui.models.run.cancel";
-  const cancelButton = ["running", "queued"].includes(run.state) ? el("button", { type: "button", class: "btn btn-secondary btn-sm", disabled: stopping, onclick: () => cancel(s, run.job) }, icon("stop"), el("span", { text: t(words) })) : null;
+  const words = run.state === "queued" ? "ui.models.run.remove_queue" : stopping ? "ui.models.run.stopping" : "ui.models.run.pause";
+  const pauseButton = ["running", "queued"].includes(run.state) ? el("button", { type: "button", class: "btn btn-secondary btn-sm", disabled: stopping, onclick: () => pause(s, run) }, icon(run.state === "queued" ? "stop" : "pause"), el("span", { text: t(words) })) : null;
+  const resumeButton = run.resumable ? el("button", { type: "button", class: "btn btn-primary btn-sm", onclick: () => resume(s, run.job) }, el("span", { text: t("ui.activity.resume") })) : null;
   const remove = deleteRunButton(ctx.base, run, runName(run), () => removed(s, (item) => item.job === run.job));
-  return el("div", { class: "run-head" }, el("div", { class: "run-title" }, heading, stateBadge(run.state), run.origin === "rebuilt" ? el("span", { class: "badge", text: t("ui.models.runs.rebuilt_chip") }) : null), el("div", { class: "card-actions" }, open, cancelButton, remove));
+  return el("div", { class: "run-head" }, el("div", { class: "run-title" }, heading, stateBadge(shownState(run)), run.origin === "rebuilt" ? el("span", { class: "badge", text: t("ui.models.runs.rebuilt_chip") }) : null), el("div", { class: "card-actions" }, open, pauseButton, resumeButton, remove));
 }
 
 /**
@@ -330,10 +338,10 @@ function paintBanner(s) {
 function announce(s, runs) {
   for (const run of runs) {
     const before = s.states.get(run.job);
-    if (before !== undefined && before !== run.state) {
-      s.live.textContent = t(run.model ? "ui.models.runs.live" : "ui.models.runs.live_no_version", { number: run.seq ?? "", state: t(`ui.models.state.${run.state}`), model: run.model });
+    if (before !== undefined && before !== shownState(run)) {
+      s.live.textContent = t(run.model ? "ui.models.runs.live" : "ui.models.runs.live_no_version", { number: run.seq ?? "", state: t(`ui.models.state.${shownState(run)}`), model: run.model });
     }
-    s.states.set(run.job, run.state);
+    s.states.set(run.job, shownState(run));
   }
 }
 
@@ -353,7 +361,7 @@ function tableRow(s, columns, runs, run, index) {
     family: el("td", { class: "run-col-family", title: text, text }),
     examples: el("td", { class: "hide-medium", text: examplesCell(run) }),
     measure: measureTd(run),
-    state: el("td", { class: "run-col-nowrap" }, stateBadge(run.state)),
+    state: el("td", { class: "run-col-nowrap" }, stateBadge(shownState(run))),
     version: el("td", { class: "run-col-nowrap" }, versionCell(s.ctx, run)),
     started: el("td", { class: "hide-medium run-col-nowrap", text: formatDay(run.origin === "rebuilt" ? run.finished : run.started ?? run.queued) }),
   };
@@ -382,7 +390,7 @@ function paintTable(s, runs, showMeasure) {
  */
 function phoneCard(s, run) {
   const open = run.job === s.selected;
-  const toggle = el("button", { type: "button", class: "run-history-card", "aria-expanded": String(open), onclick: () => select(s, open ? null : run.job) }, el("span", { class: "run-history-card-line" }, el("strong", { text: runName(run) }), stateBadge(run.state)), el("span", { class: "muted", text: familyText(s.ctx, run) }), el("span", { text: measureCell(run) }), el("span", { class: "muted", text: `${run.model ? `m${run.model} · ` : ""}${formatDate(run.started ?? run.queued)}` }));
+  const toggle = el("button", { type: "button", class: "run-history-card", "aria-expanded": String(open), onclick: () => select(s, open ? null : run.job) }, el("span", { class: "run-history-card-line" }, el("strong", { text: runName(run) }), stateBadge(shownState(run))), el("span", { class: "muted", text: familyText(s.ctx, run) }), el("span", { text: measureCell(run) }), el("span", { class: "muted", text: `${run.model ? `m${run.model} · ` : ""}${formatDate(run.started ?? run.queued)}` }));
   return el("li", {}, ...[toggle, open ? drawCard(s, run) : null].filter(Boolean));
 }
 

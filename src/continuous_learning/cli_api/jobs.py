@@ -15,6 +15,20 @@ BY_EXAMPLE = re.compile(r"-(matching|derived)-")  # the families that learn by e
 STATE_WORDS = {"queued": "waiting", "done": "done", "failed": "failed", "cancelled": "canceled"}
 
 
+def state_word(job: dict[str, Any]) -> str:
+    """Name the state of a job or a run as the app does.
+
+    Args:
+        job: a job (or a run) as the API gives it.
+
+    Returns:
+        ``paused`` for a cancelled one that kept its work (``resumable``), else the word of its state.
+    """
+    if job["state"] == "cancelled" and job.get("resumable"):
+        return "paused"
+    return STATE_WORDS.get(job["state"], job["state"])
+
+
 def kind_name(kind: str, params: dict[str, Any] | None = None) -> str:
     """Name a kind of job as the activity of the app does.
 
@@ -64,7 +78,7 @@ def progress_line(job: dict[str, Any], epoch: str = "") -> str:
     """
     name = kind_name(job["kind"], job.get("params"))
     if job["state"] in STATE_WORDS:
-        return f"{name}: {STATE_WORDS[job['state']]}"
+        return f"{name}: {state_word(job)}"
     progress = job["progress"]
     parts = [epoch] if epoch else []
     if progress.get("phase"):
@@ -441,7 +455,7 @@ def job_text(job: object) -> str:
     """
     assert isinstance(job, dict)
     name = kind_name(job["kind"], job.get("params"))
-    line = f"{name}: {STATE_WORDS.get(job['state'], job['state'])} (job {job['id']})"
+    line = f"{name}: {state_word(job)} (job {job['id']})"
     summary = RESULT_COUNTS.get(job["kind"])
     parts = summary(job["result"]) if summary and job["state"] == "done" and job.get("result") else []
     if parts:

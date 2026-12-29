@@ -1,10 +1,10 @@
-"""``continuous-learning jobs``: list the jobs, cancel, resume or wait for one, clear the finished."""
+"""``continuous-learning jobs``: list the jobs, pause, resume or wait for one, clear the finished."""
 
 import argparse
 from typing import Any
 from urllib.parse import urlencode
 
-from continuous_learning.cli_api.jobs import STATE_WORDS, job_text, kind_name, progress_line, wait_for_job
+from continuous_learning.cli_api.jobs import job_text, kind_name, progress_line, state_word, wait_for_job
 from continuous_learning.cli_api.runner import (
     add_no_wait_option,
     columns_text,
@@ -24,16 +24,20 @@ ACTIVITY = "ui.activity.kind."  # the texts that name each kind of job (``<kind>
 SHOWN_ONLY = {"learn_by_example"}  # a name the activity gives some ``ml_train`` jobs, not a kind
 NAMED = {key.removeprefix(ACTIVITY).partition(".")[0] for key in texts("en") if key.startswith(ACTIVITY)}
 KINDS = tuple(sorted(NAMED - SHOWN_ONLY))
+PAUSE_HELP = (
+    "pause a job (also: cancel): it stops and keeps what it did, and jobs resume goes on from there; a"
+    " job that cannot go on from the middle starts again from the beginning"
+)
 
 
 def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    """Add ``jobs`` with its ``list`` (the default), ``cancel``, ``resume``, ``wait`` and ``clear`` commands.
+    """Add ``jobs``: ``list`` (the default), ``pause`` (alias ``cancel``), ``resume``, ``wait``, ``clear``.
 
     Args:
         commands: the sub-parsers of the program.
     """
     jobs = commands.add_parser(
-        "jobs", parents=[common_options()], help="list, cancel, resume or wait for the jobs of the queue"
+        "jobs", parents=[common_options()], help="list, pause, resume or wait for the jobs of the queue"
     )
     actions = jobs.add_subparsers(dest="action", metavar="action")
     jobs.set_defaults(action="list", project=None, state=None, kind=None, limit=DEFAULT_LIMIT)
@@ -60,13 +64,17 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         default=DEFAULT_LIMIT,
         help=f"at most this many, from 1 to {MAX_LIMIT} (default: {DEFAULT_LIMIT})",
     )
-    for name, text in (
-        ("cancel", "cancel a job"),
-        ("resume", "resume a cancelled or interrupted job from where it stopped, showing its progress"),
-        ("wait", "wait until a job ends, showing its progress"),
+    for name, text, aliases in (
+        ("pause", PAUSE_HELP, ["cancel"]),
+        ("resume", "resume a paused or interrupted job from where it stopped, showing its progress", []),
+        ("wait", "wait until a job ends, showing its progress", []),
     ):
         action = actions.add_parser(
-            name, parents=[common_options(True)], help=text, description=f"{text.capitalize()}."
+            name,
+            aliases=aliases,
+            parents=[common_options(True)],
+            help=text,
+            description=f"{text[0].upper()}{text[1:]}.",
         )
         action.add_argument("job", metavar="JOB", help="the job id, for example j0012")
         if name == "resume":
@@ -131,22 +139,22 @@ def list_jobs(transport: Transport, args: argparse.Namespace) -> object:
     return transport.call("GET", f"/api/jobs?{urlencode(query)}")
 
 
-def cancel_job(transport: Transport, args: argparse.Namespace) -> object:
-    """Ask the API to cancel a job.
+def pause_job(transport: Transport, args: argparse.Namespace) -> object:
+    """Ask the API to pause a job (``POST .../cancel``).
 
     Args:
         transport: the connection to the API.
         args: the parsed options (``job``).
 
     Returns:
-        ``{"job": ...}``: the job after the request (wrapped, so a job cancelled on request is not a failure
-        of the command).
+        ``{"job": ...}``: the job after the request (wrapped, so a job paused on request is not a failure of
+        the command).
     """
     return {"job": transport.call("POST", f"/api/jobs/{id_segment(args.job)}/cancel")}
 
 
 def resume_job(transport: Transport, args: argparse.Namespace) -> object:
-    """Ask the API to put a cancelled or interrupted job back in the queue, and follow it.
+    """Ask the API to put a paused or interrupted job back in the queue, and follow it.
 
     Args:
         transport: the connection to the API.
@@ -197,7 +205,7 @@ def job_cells(job: dict[str, Any]) -> tuple[str, ...]:
         The id, the project (the one an archive import made, once done; ``-`` for none), the state, the
         created time and the activity with its progress.
     """
-    state = STATE_WORDS.get(job["state"], job["state"])
+    state = state_word(job)
     activity = progress_line(job) if job["state"] == "running" else kind_name(job["kind"], job.get("params"))
     project = job.get("project") or (job.get("result") or {}).get("project") or "-"
     return job["id"], project, state, local_time(job["created"]), activity
@@ -224,19 +232,27 @@ def list_text(result: object) -> str:
     return "\n".join(lines)
 
 
-def cancel_text(result: object) -> str:
-    """Write the job after a cancel.
+def pause_text(result: object) -> str:
+    """Write the job after a pause.
 
     Args:
-        result: what ``cancel_job`` gave.
+        result: what ``pause_job`` gave.
 
     Returns:
-        The line of the job; a running job says it stops at its next check.
+        The line of the job; a running job says it stops at its next check, and a job that cannot go on from
+        the middle says it starts again from the beginning.
     """
     assert isinstance(result, dict)
     job = result["job"]
-    line = job_text(job)
-    return f"{line}\nIt stops at its next check." if job["state"] == "running" else line
+    lines = [job_text(job)]
+    if job["state"] == "running":
+        lines.append("It stops at its next check.")
+    lines.append(
+        f"jobs resume {job['id']} goes on from where it stopped."
+        if job.get("pausable")
+        else "It cannot go on from where it stopped: running it again starts from the beginning."
+    )
+    return "\n".join(lines)
 
 
 def clear_text(result: object) -> str:
@@ -254,16 +270,16 @@ def clear_text(result: object) -> str:
 
 
 def run(args: argparse.Namespace) -> int:
-    """Run ``jobs list``, ``jobs cancel``, ``jobs resume``, ``jobs wait`` or ``jobs clear``.
+    """Run ``jobs list``, ``jobs pause``, ``jobs resume``, ``jobs wait`` or ``jobs clear``.
 
     Args:
         args: the parsed options.
 
     Returns:
-        The exit code (1 when ``wait`` or ``resume`` saw the job fail or be cancelled).
+        The exit code (1 when ``wait`` or ``resume`` saw the job fail or be paused).
     """
-    if args.action == "cancel":
-        return run_command(args, cancel_job, cancel_text)
+    if args.action in ("pause", "cancel"):
+        return run_command(args, pause_job, pause_text)
     if args.action == "resume":
         return run_command(args, resume_job, job_text)
     if args.action == "wait":

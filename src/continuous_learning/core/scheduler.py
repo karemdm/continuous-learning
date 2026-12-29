@@ -632,6 +632,7 @@ class Scheduler:
             params=dict(job.params),
             error_params=dict(job.error_params),
             eta_seconds=eta_seconds(entry, self._clock()),
+            pausable=goes_on(entry.resume),
         )
 
     def _recover(self) -> None:

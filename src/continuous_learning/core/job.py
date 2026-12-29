@@ -56,6 +56,8 @@ class Job:
             took this and ``finished - started``.
         resumable: the job was cancelled or interrupted and can go on from where it stopped when a person asks
             (``Scheduler.resume``): it has a ``Resume`` and keeps its run folder until then.
+        pausable: a cancel keeps what the job did and Resume goes on from there (the interface says Pause);
+            False for a job that starts again from the beginning. Only in the copies readers get; not stored.
     """
 
     id: str
@@ -82,6 +84,7 @@ class Job:
     crashes: int = 0
     earlier_seconds: int = 0
     resumable: bool = False
+    pausable: bool = False
 
     def to_json(self) -> JsonObject:
         """Give the shape written to ``queue.json`` (without the ETA).

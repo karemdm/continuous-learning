@@ -48,7 +48,9 @@ class JobOut(BaseModel):
     ``device`` is the device a heavy job runs on (its lane), null for a light job. ``resumed`` counts the
     times the job went on from where it stopped: the app ended while it ran and it went back to the queue,
     or a person resumed it. ``resumable`` is true for a cancelled or interrupted job that keeps what it had
-    done and can go on from there (``POST /api/jobs/{id}/resume``). ``ahead`` (only in
+    done and can go on from there (``POST /api/jobs/{id}/resume``); the interface shows it as Paused.
+    ``pausable`` is true for a job that a cancel stops without losing its work (the interface calls the cancel
+    Pause); false for one that would start again from the beginning. ``ahead`` (only in
     ``GET /api/jobs/{id}``) counts the jobs a queued job waits for in its lane: the running one and those
     queued before it. ``cancel_requested`` is true once a person asked to cancel a running job: it is still
     ``running`` until its next check; screens show it as cancelling.
@@ -75,6 +77,7 @@ class JobOut(BaseModel):
     cancel_requested: bool = False
     earlier_seconds: int = 0
     resumable: bool = False
+    pausable: bool = False
     ahead: int = 0
 
 
@@ -128,6 +131,7 @@ def job_out(job: Job, ahead: int = 0) -> JobOut:
         cancel_requested=job.cancel_requested,
         earlier_seconds=job.earlier_seconds,
         resumable=job.resumable,
+        pausable=job.pausable,
         ahead=ahead,
     )
 
@@ -260,7 +264,9 @@ def get_job(job_id: str, scheduler: SchedulerDep) -> JobOut:
 
 @router.post("/jobs/{job_id}/cancel")
 def cancel_job(job_id: str, scheduler: SchedulerDep) -> JobOut:
-    """Cancel a job: at once when it is queued, at its next check when it is running.
+    """Cancel a job (Pause in the interface): at once when it is queued, at its next check when it is running.
+
+    A ``pausable`` job keeps what it did and ends ``resumable``: ``POST .../resume`` goes on from there.
 
     Args:
         job_id: the job id.

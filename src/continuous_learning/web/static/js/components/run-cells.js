@@ -164,6 +164,9 @@ export function examplesCell(run) {
  * @returns {string} the sentence, or "" for a run that is running or done.
  */
 export function runReason(run) {
+  if (run.resumable) {
+    return t("ui.models.runs.paused_note");
+  }
   if (run.state === "cancelled") {
     return t("ui.models.runs.cancelled_note");
   }

@@ -6,13 +6,13 @@ from continuous_learning.cli_api import jobs_cmd
 from continuous_learning.cli_api.jobs_cmd import (
     KINDS,
     MAX_LIMIT,
-    cancel_job,
-    cancel_text,
     clear_jobs,
     clear_text,
     job_text,
     list_jobs,
     list_text,
+    pause_job,
+    pause_text,
     resume_job,
     wait_job,
 )
@@ -94,13 +94,19 @@ def test_each_job_is_one_line_and_a_cut_list_says_how_many_more():
     assert list_text({"jobs": [], "total": 0}) == "No jobs."
 
 
-def test_cancel_asks_the_api_and_a_running_job_says_it_stops_later():
-    args = build_parser().parse_args(["jobs", "cancel", "j0007"])
-    transport = FakeTransport([job("j0007", "running")])
-    result = cancel_job(transport, args)
+def test_pause_asks_the_api_and_says_whether_resume_goes_on_or_starts_again():
+    args = build_parser().parse_args(["jobs", "pause", "j0007"])
+    transport = FakeTransport([{**job("j0007", "running"), "pausable": True}])
+    result = pause_job(transport, args)
     assert transport.calls == [("POST", "/api/jobs/j0007/cancel")]
-    assert cancel_text(result).endswith("It stops at its next check.")
-    assert "canceled" in cancel_text({"job": job("j0007", "cancelled")})
+    assert pause_text(result).splitlines()[1:] == [
+        "It stops at its next check.",
+        "jobs resume j0007 goes on from where it stopped.",
+    ]
+    paused = pause_text({"job": {**job("j0007", "cancelled"), "resumable": True, "pausable": True}})
+    assert ": paused" in paused
+    stopped = pause_text({"job": job("j0007", "cancelled")})
+    assert ": canceled" in stopped and stopped.endswith("running it again starts from the beginning.")
 
 
 def test_resume_asks_the_api_then_follows_the_job_unless_told_not_to(capsys):
@@ -136,7 +142,8 @@ def test_clear_takes_the_finished_jobs_of_a_project_or_of_all():
     ("argv", "action", "formatter"),
     [
         (["jobs", "list"], list_jobs, list_text),
-        (["jobs", "cancel", "j0007"], cancel_job, cancel_text),
+        (["jobs", "pause", "j0007"], pause_job, pause_text),
+        (["jobs", "cancel", "j0007"], pause_job, pause_text),
         (["jobs", "resume", "j0007"], resume_job, job_text),
         (["jobs", "wait", "j0007"], wait_job, job_text),
         (["jobs", "clear"], clear_jobs, clear_text),

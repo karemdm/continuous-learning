@@ -85,6 +85,7 @@ def test_a_job_has_the_shape_the_interface_polls(client, scheduler):
         "cancel_requested": False,
         "earlier_seconds": 0,
         "resumable": False,
+        "pausable": False,
         "ahead": 0,
     }
     assert body["created"] and body["started"]
@@ -201,6 +202,7 @@ def test_resume_puts_a_cancelled_job_back_with_its_id_and_refuses_one_that_canno
         kept = scheduler.cancel(scheduler.submit("demo", fail, resume=Resume("demo", {})).id)
         plain = scheduler.cancel(scheduler.submit("demo", fail).id)
     assert client.get(f"/api/jobs/{kept.id}").json()["resumable"] is True
+    assert client.get(f"/api/jobs/{plain.id}").json()["pausable"] is False
     response = client.post(f"/api/jobs/{kept.id}/resume")
     assert response.status_code == 200 and response.json()["state"] == "queued"
     assert poll(client, kept.id, "done")["resumed"] == 1

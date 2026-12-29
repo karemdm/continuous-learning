@@ -258,7 +258,7 @@ function paint(s) {
     s.onBusy(s.wasBusy);
   }
   s.working.hidden = running === null;
-  s.cancel.lastElementChild.textContent = t("ui.learn.cancel");
+  s.cancel.lastElementChild.textContent = t("ui.learn.pause");
   s.cancel.disabled = stopping(s);
   const shown = shownModel(s);
   line.textContent = shown && !s.compact && !s.toTrain ? resultLine(shown, s.fold) : "";
@@ -453,7 +453,7 @@ function stopping(s) {
 }
 
 /**
- * Ask a running job to stop (the job ends as cancelled and keeps what it already finished).
+ * Pause a running job: it ends as cancelled, keeps what it already finished, and Resume goes on from there.
  * @param {Object} s - the state of the panel.
  */
 async function stop(s) {
@@ -631,7 +631,7 @@ async function finish(s, ended) {
     showToast(t("ui.learn.done", { model: ended.result.model }), { kind: "ok", actionLabel: t("ui.learn.see_version", { model: ended.result.model }), onAction: () => openVersion(s, ended.result.model) });
     s.onLearned(ended.result);
   } else if (ended && ended.state === "cancelled") {
-    showToast(t("ui.learn.cancelled"), { kind: "info" });
+    showToast(t(ended.resumable ? "ui.learn.paused" : "ui.learn.cancelled"), { kind: "info" });
   }
   if (ended && ended.state === "done" && ended.kind === EMBED && ended.result?.cancelled) {
     showToast(t("ui.learn.cancelled"), { kind: "info" });

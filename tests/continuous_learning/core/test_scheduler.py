@@ -971,3 +971,14 @@ def test_no_job_starts_while_the_queue_is_held_and_held_blocks_nest(queue):
             job = queue.submit("demo", quick)
         assert queue.wait(job.id, 0.2).state == "queued"  # the outer block still holds it
     assert queue.wait(job.id, WAIT).state == "done"
+
+
+def test_a_job_says_whether_a_pause_lets_it_go_on_from_where_it_stopped(queue):
+    with queue.hold():
+        plain = queue.submit("demo", quick)
+        midway = queue.submit("demo", quick, resume=Resume("demo", {}))
+        restarts = queue.submit("demo", quick, resume=Resume("demo", {}, midway=False))
+        shown = [queue.get(job.id).pausable for job in (plain, midway, restarts)]
+        for job in (plain, midway, restarts):
+            queue.cancel(job.id)
+    assert shown == [False, True, False]

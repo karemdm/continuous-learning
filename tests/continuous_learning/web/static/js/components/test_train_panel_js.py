@@ -395,7 +395,7 @@ def test_the_train_screen_shows_progress_and_cancel_beside_the_button_and_says_w
         const step = await working({ family: "det-match", step: "features" }, [family("cls-ft", "finetune"), byExample]);
         const preparing = await working({});
         const runs = [run({ state: "cancelled", started: true })];
-        routes["/api/jobs/j1"] = [200, { id: "j1", state: "cancelled", started: true }];
+        routes["/api/jobs/j1"] = [200, { id: "j1", state: "cancelled", started: true, resumable: true }];
         const built = await panelOf({ runs });
         await built.panel.adopt({ id: "j1" });
         return { epochs, step, preparing, cancelled: built.panel.element.querySelector(".train-run [role=status]")?.textContent, toast: toastTexts().at(-1) };
@@ -404,13 +404,12 @@ def test_the_train_screen_shows_progress_and_cancel_beside_the_button_and_says_w
     assert shown["epochs"] == [
         False,
         True,
-        "ui.models.train.workingui.models.train.sooner_keepui.models.run.cancelui.models.run.keep_best",
+        "ui.models.train.workingui.models.train.sooner_keepui.models.run.pauseui.models.run.keep_best",
     ]
     assert shown["step"][2].startswith("ui.models.run.working_step")  # a run by example names its step
     assert shown["preparing"][2].startswith("ui.models.run.preparing")
     assert (
-        shown["cancelled"] == "ui.models.runs.cancelled_note"
-        and shown["toast"] == "ui.models.train.cancelled"
+        shown["cancelled"] == "ui.models.runs.cancelled_note" and shown["toast"] == "ui.models.train.paused"
     )
 
 
