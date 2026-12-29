@@ -122,7 +122,7 @@ names no step, or one the app has no word for, shows only what it does. It reads
 page is visible. A job that runs or waits has its progress bar, the time left and **Pause** on the Activity page too (a running
 job that cannot go on from where it stops asks first, saying it would start again from the beginning), and
 the chip that lists them is named "Running and waiting" like the panel. Under them the panel lists the last 3 jobs that
-ended, paused ones included: a paused one says what it kept and has **Resume**. The panel and the Activity page list the running and waiting jobs first, then the
+ended, paused ones included: a paused one says what it kept (a training, the epochs it finished out of all of them) and has **Resume**. The panel and the Activity page list the running and waiting jobs first, then the
 ended ones by the time they ended, newest first, one row per action: the embedding a learning or a suggestion reads
 first is in the row of that action, and every ended row (done, cancelled or failed) says how long it ran, its
 earlier attempts and steps included. A running learning has that one name on every screen, with the step it

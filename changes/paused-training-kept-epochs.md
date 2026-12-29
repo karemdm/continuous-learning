@@ -1,0 +1,1 @@
+- A paused training says in Activity the epochs it kept out of the whole training, not the batches of one epoch.

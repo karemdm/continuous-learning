@@ -261,6 +261,7 @@ def cancel_run(run: DetectRun) -> None:
     Args:
         run: the state.
     """
+    run.log.tell_kept(run.context)
     drop_run(run.folder, run.context)
     if not run.context.resumes_later():  # the run log stays running for the job that goes on
         run.log.write(state="cancelled", finished=utc_now())

@@ -28,12 +28,14 @@ const words = {
   "ui.activity.kind.learn_by_example": "By examples",
   "ui.activity.kind.ml_embed": "Reading", "ui.activity.kind.import_images": "Import",
   "ui.activity.kind.import_images.ended": "Imported", "ui.activity.kind.ml_train.ended": "Trained",
-  "ui.activity.phase.download": "Downloading the weights", "ui.activity.waiting": "Waiting",
+  "ui.activity.phase.download": "Downloading the weights", "ui.activity.phase.load": "Loading the model",
+  "ui.activity.waiting": "Waiting",
   "ui.activity.restarted": "Started again", "ui.activity.resumed": "Resumed: {done} of {total} done", "ui.activity.none": "Nothing", "ui.activity.none_here": "None here",
   "ui.models.state.done": "Done", "ui.models.state.running": "Running", "ui.models.state.failed": "Failed", "ui.models.state.cancelled": "Cancelled",
   "ui.activity.result.added": "{count} added", "ui.activity.result.duplicates.one": "{count} duplicate",
   "ui.activity.result.duplicates.other": "{count} duplicates",
-  "ui.activity.pause": "Pause", "ui.activity.kept": "Kept {done} of {total}", "ui.models.state.paused": "Paused", "ui.activity.resume": "Resume", "ui.activity.panel.active": "Running and waiting", "ui.activity.panel.ended": "Recently ended",
+  "ui.activity.pause": "Pause", "ui.activity.kept": "Kept {done} of {total}", "ui.activity.kept_epochs": "Kept {done} of {total} epochs",
+  "ui.models.state.paused": "Paused", "ui.activity.resume": "Resume", "ui.activity.panel.active": "Running and waiting", "ui.activity.panel.ended": "Recently ended",
   "ui.models.run.left": "about {time} left", "ui.activity.pausing": "Pausing…", "ui.activity.running.one": "{count} running", "ui.activity.running.other": "{count} running",
   "error.disk_full": "Disk is full", "error.unknown": "Unexpected {code}",
   "ui.activity.kind.ml_install_extra": "Install of {name}", "ui.components.name.sam": "SAM 2.1",
@@ -600,3 +602,33 @@ def test_a_pause_that_would_start_again_asks_first_and_a_paused_job_shows_what_i
     assert shown["asked"] == ["/api/jobs/j1/cancel", "/api/jobs/j2/cancel"]
     assert shown["states"] == ["paused", "cancelled"]
     assert shown["row"]["tail"] == "Paused" and shown["row"]["text"].endswith("Kept 3 of 8")
+
+
+@needs_node
+def test_a_paused_training_shows_the_epochs_it_kept_not_the_batches():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const progress = { done: 3, total: 20, unit: "epochs", phase: "train" };
+        await start([job({ id: "j3", kind: "train", state: "cancelled", resumable: true, progress })]);
+        return { row: rows()[0] };
+        """,
+    )
+    assert shown["row"]["text"].endswith("Kept 3 of 20 epochs")
+
+
+@needs_node
+def test_a_resumed_job_that_loads_its_model_shows_the_step_and_no_count():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const progress = { done: 0, total: 0, unit: "items", phase: "load", kept: 0 };
+        await start([job({ kind: "train", state: "running", resumed: 1, progress })]);
+        return { row: rows()[0], bar: list.querySelector("progress") !== null };
+        """,
+    )
+    text = shown["row"]["text"]
+    assert "Loading the model" in text and "Started again" in text and " of " not in text
+    assert not shown["bar"]

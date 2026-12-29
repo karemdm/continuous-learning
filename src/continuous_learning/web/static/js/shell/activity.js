@@ -367,9 +367,10 @@ async function pauseAndRefresh(job, afterCancel) {
  */
 export function endedRow(job, afterResume = () => undefined) {
   const row = jobRow(job);
-  const { done, total } = job.progress ?? {};
+  const { done, total, unit } = job.progress ?? {};
   if (job.resumable && total > 0 && done > 0) {
-    row.querySelector(".activity-kind").append(el("span", { class: "activity-phase muted", text: t("ui.activity.kept", { done: formatNumber(done), total: formatNumber(total) }) }));
+    const key = unit === "epochs" ? "ui.activity.kept_epochs" : "ui.activity.kept";
+    row.querySelector(".activity-kind").append(el("span", { class: "activity-phase muted", text: t(key, { done: formatNumber(done), total: formatNumber(total) }) }));
   }
   if (job.resumable) {
     row.append(el("button", { type: "button", class: "btn btn-secondary btn-sm activity-resume", text: t("ui.activity.resume"), onclick: () => resumeAndRefresh(job, afterResume) }));
