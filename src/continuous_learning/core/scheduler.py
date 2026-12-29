@@ -479,7 +479,9 @@ class Scheduler:
         return view
 
     def forget_finished(self, project: str | None = None) -> tuple[str, ...]:
-        """Take every finished job out of the history; waiting and running jobs stay.
+        """Take every finished job out of the history; waiting, running and resumable (paused) jobs stay.
+
+        A resumable job keeps its run folder for Resume: only deleting its run throws that work away.
 
         Args:
             project: only the jobs of this project; None takes them from every project.
@@ -491,7 +493,9 @@ class Scheduler:
             gone = [
                 self._view(entry)
                 for entry in self._entries.values()
-                if entry.job.state in FINISHED_STATES and (project is None or entry.job.project == project)
+                if entry.job.state in FINISHED_STATES
+                and not entry.job.resumable
+                and (project is None or entry.job.project == project)
             ]
             for job in gone:
                 del self._entries[job.id]

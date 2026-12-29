@@ -1,0 +1,1 @@
+- Clear finished processes (Activity), `jobs clear` and `DELETE /api/jobs` keep the paused jobs and what they kept, so Resume still works.

@@ -231,7 +231,7 @@ def list_jobs(
 def forget_finished_jobs(
     scheduler: SchedulerDep, project: Annotated[str | None, Query()] = None
 ) -> ForgottenOut:
-    """Clear the finished jobs (done, failed, cancelled) from the history; waiting and running ones stay.
+    """Clear the finished jobs (done, failed, canceled) from the history; waiting, running, paused ones stay.
 
     Args:
         scheduler: the job queue.

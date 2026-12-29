@@ -1581,7 +1581,7 @@ classification when it has several and one of them is classification (else they 
 A command that queues a job follows it (`cli_api/jobs.py`): it polls `GET /jobs/{id}` and writes each change of the
 progress to stderr (`kind state phase done/total unit`), follows `next_job` (the embedding before a learning), and
 prints the job that ended; `--no-wait` prints the queued job and stops. A job that fails or is cancelled exits with
-1 and its `error_code`. `jobs clear` only drops finished jobs from the history; `runs --delete` deletes the working files of a cancelled or
+1 and its `error_code`. `jobs clear` only drops finished jobs from the history (paused ones stay, with what they kept); `runs --delete` deletes the working files of a cancelled or
 failed learning, and `trash purge` the projects already deleted to the trash.
 
 - **Transport** (`cli_api/transport.py`): if a server answers `GET /api/health` on the port (default 8095,
