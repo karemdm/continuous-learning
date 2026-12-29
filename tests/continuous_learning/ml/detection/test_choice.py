@@ -38,7 +38,7 @@ def test_a_matching_worker_gets_both_networks_and_its_cache_folders(tmp_path, mo
     )
     assert specs["dino"]["weights"] == str(tmp_path / "vits14")
     folders = detect.cache_inputs(tmp_path, choice)
-    assert Path(folders["cache"]).name == "sam21-tiny_p16_dinov2-vits14-448"
+    assert Path(folders["cache"]).name == "sam21-tiny_p16_w1024_dinov2-vits14-448"
     assert Path(folders["sam_cache"]) == tmp_path / "cache" / "sam" / "sam21" / "tiny"
     detect.keep_sam_cache(tmp_path, choice, [])
     plain = replace(choice, parts=())
