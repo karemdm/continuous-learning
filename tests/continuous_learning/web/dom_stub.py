@@ -314,7 +314,10 @@ globalThis.getComputedStyle = (node) => new Proxy(node.style, {  // the inline s
   },
 });
 globalThis.MutationObserver = class { observe() {} disconnect() {} takeRecords() { return []; } };
-globalThis.Image = class extends StubElement { constructor() { super("img"); } };
+globalThis.Image = class extends StubElement {  // an original is never decoded, as it is never loaded
+  constructor() { super("img"); }
+  decode() { return new Promise(() => {}); }
+};
 const windowEvents = new StubNode();  // the listeners of window (resize, hashchange, keydown, ...)
 for (const name of ["addEventListener", "removeEventListener", "dispatchEvent"]) {
   globalThis[name] = windowEvents[name].bind(windowEvents);

@@ -372,6 +372,14 @@ def test_the_phone_row_of_a_suggestion_keeps_its_chip_above_the_answers():
     assert ".label-current:has(.answer-buttons) > .suggest-chip, " not in css
 
 
+def test_the_answers_end_the_strip_so_accept_does_not_move_with_the_class_name():
+    css = read_label_css()
+    wide = css[css.index("/* the answers end the strip") :].split("\n}\n")[0]
+    assert ".label-current > .answer-buttons { order: 1; margin-inline-start: auto; }" in wide
+    assert ".label-current > .suggest-chip { flex: 0 1 auto; }" in wide
+    assert "@media (min-width: 768px) {" in wide  # a phone keeps its row of three answers under the image
+
+
 def test_the_class_chip_of_the_review_strip_keeps_its_name_on_a_narrow_strip():
     # the buttons squeezed the chip to one letter; it now keeps its width
     css = read_label_css()
