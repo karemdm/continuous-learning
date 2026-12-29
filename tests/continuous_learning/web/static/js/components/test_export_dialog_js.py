@@ -151,6 +151,10 @@ def test_the_export_dialog_of_polygons_and_masks_chooses_the_output_and_offers_i
         const offered = () => dialog().querySelectorAll(".segmented button").filter((button) => !button.hidden).map((button) => button.dataset.format);
         const instance = offered();
         const semantic = dialog().querySelector("#export-output-semantic");
+        const off = [semantic.disabled, dialog().querySelector("#export-output-instance").disabled];
+        const reason = dialog().querySelector('label[for="export-output-semantic"] .export-hint').textContent;
+        dialog().querySelector('.segmented button[data-format="masks"]').click();
+        const on = semantic.disabled;
         semantic.checked = true;
         semantic.dispatchEvent(new Event("change"));
         const after = offered();
@@ -159,7 +163,7 @@ def test_the_export_dialog_of_polygons_and_masks_chooses_the_output_and_offers_i
         await tick();
         const sent = asked.find(([method]) => method === "POST")[2];
         return {
-          formats: mod.OUTPUT_FORMATS, instance, after, sent: [sent.output, sent.format],
+          formats: mod.OUTPUT_FORMATS, instance, after, off, on, reason, sent: [sent.output, sent.format],
           start: [mod.startOutput("coco", "semantic"), mod.startOutput("mask_classes", "instance"), mod.startOutput("masks", "semantic")],
         };
         """,
@@ -170,12 +174,14 @@ def test_the_export_dialog_of_polygons_and_masks_chooses_the_output_and_offers_i
     }
     assert shown["instance"] == ["coco", "yolo", "cvat", "labelme", "masks"]
     assert shown["after"] == ["masks", "mask_classes"]
-    # a format that does not write the output gives way to the first that does
+    # an output the format cannot write is off, with the reason; the format never changes by itself
+    assert shown["off"] == [True, False] and shown["on"] is False
+    assert shown["reason"] == "ui.export.output.other_format"
     assert shown["sent"] == ["semantic", "masks"]
     assert shown["start"] == ["instance", "semantic", "semantic"]
     for lang in ("en", "pt"):
         words = texts(lang)
-        for key in ("title", "instance", "instance_hint", "semantic", "semantic_hint"):
+        for key in ("title", "instance", "instance_hint", "semantic", "semantic_hint", "other_format"):
             assert words[f"ui.export.output.{key}"]
         assert words["error.export_output_format"]
 
