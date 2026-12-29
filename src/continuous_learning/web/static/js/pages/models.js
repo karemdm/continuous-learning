@@ -241,7 +241,9 @@ function mountModels(root, project, data, signal, restart) {
   root.querySelector("#models-body").replaceChildren(tabs.element, panels.train, panels.runs, panels.versions);
   const asked = parseHash(window.location.hash).tab;
   const saved = asked ?? readSetting(TAB_KEY + project.id, "train");
-  tabs.select(TABS.includes(saved) ? saved : "train");
+  // the tab remembered is Versions while the type has none (another type had some, or they were deleted): Train
+  const empty = !asked && saved === "versions" && data.info.models.length === 0;
+  tabs.select(TABS.includes(saved) && !empty ? saved : "train");
   const deepRun = readQuery(window.location.hash).run ?? null;  // #/p/<id>/models?run=<job> opens that run
   const deepVersion = Number(readQuery(window.location.hash).version ?? 0);  // #/p/<id>/models?version=<n> opens it
   if (deepRun) {
