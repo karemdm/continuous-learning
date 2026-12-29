@@ -40,12 +40,15 @@ Levels of one answer (never a percentage):
   (``LIKELY_PRECISION``). The leave-one-out answers are ordered by margin, from the largest down, and each
   margin is a candidate threshold when the *lower confidence bound* (Wilson, ``LIKELY_Z``) of the share of
   right answers from it up is at least 90%, with at least ``LIKELY_MIN_ANSWERS`` answers. ``LIKELY_Z`` is
-  1.645, the one-sided 95% bound: at least 25 answers, all right, or 42 with one wrong, back a threshold.
-  The candidates are tested as a fixed sequence (``likely_cutoff``): from the first count at which answers
-  all right could pass, going down, stopping at the first that fails. Taking the lowest passing margin
-  anywhere would test many thresholds on the same answers and keep a lucky one, which delivers less than
-  90% on new images; the fixed sequence keeps that risk at the level of a single bound. The same constants
-  hold for boxes (``box_levels.py``) and anomaly (``anomaly.py``). With fewer than ``LIKELY_MIN_SUPPORT``
+  1.645, the one-sided 95% bound of a single threshold. The candidates are tested as two fixed sequences
+  (``likely_cutoff``), each going down from its own first count and stopping at the first threshold that
+  fails: one from 30 answers, which all right can pass, and one from 61 answers, which one wrong can pass,
+  so a single wrong answer near the top (a mislabeled example) never removes the level. The 5% of the
+  single bound is split between them (``LIKELY_CHAIN_Z``: 3.5% and 1.5%, Bonferroni) and the threshold is
+  the lower of the two. Taking the lowest passing margin anywhere would test many thresholds on the same
+  answers and keep a lucky one, which delivers less than 90% on new images; the fixed sequences keep that
+  risk at the level of a single bound. The same rule holds for boxes (``box_levels.py``), the same
+  constants for anomaly (``anomaly.py``). With fewer than ``LIKELY_MIN_SUPPORT``
   examples the calibration is not trusted: nothing is Likely and the card says so (``likely.status``). The
   real share of right answers among the Likely ones is always measured on the reference labels
   (``ml/measure/measure.py``).
@@ -78,6 +81,9 @@ DONT_KNOW_FROM = 5  # examples per class from which "Don't know" exists
 LIKELY_PRECISION = 0.9
 LIKELY_Z = 1.645  # one-sided 95% Wilson lower bound of the precision of Likely (see docs)
 LIKELY_MIN_ANSWERS = 10  # leave-one-out answers a Likely threshold must be backed by
+# Wilson bounds of the two fixed sequences of thresholds (one-sided 3.5% and 1.5%, together the 5% of
+# LIKELY_Z): the first can pass with every answer right, the second only from where one wrong answer can pass
+LIKELY_CHAIN_Z: tuple[float, float] = (1.812, 2.170)
 LIKELY_MIN_SUPPORT = 30  # examples below which no Likely exists
 COMPARE_FROM = 10  # examples per class from which the automatic head compares prototype, ridge and k-NN
 LIKELY_OK = "calibrated"
@@ -484,40 +490,74 @@ def wilson_lower(right: np.ndarray, total: np.ndarray, z: float = LIKELY_Z) -> n
 def likely_cutoff(ranked: np.ndarray, hits: np.ndarray) -> int | None:
     """Pick the last position of a ranking whose answers from the top back a Likely threshold.
 
-    The thresholds are tested as a fixed sequence, going down: the first one tried is at the smallest count
-    at which every answer right could pass (a count below it can never pass, whatever the answers are), and
-    the scan stops at the first threshold whose Wilson lower bound of the share of right answers is under
-    ``LIKELY_PRECISION``. Only the ends of runs of equal scores are thresholds.
+    The thresholds are tested as two fixed sequences going down (``LIKELY_CHAIN_Z``): each starts at the
+    smallest count at which answers with none (the first) or one (the second) wrong could pass, and stops at
+    its first threshold whose Wilson lower bound of the share of right answers is under ``LIKELY_PRECISION``.
+    A count below the start of a sequence can never pass it, whatever the answers are. The lower of the two
+    thresholds wins. Only the ends of runs of equal scores are thresholds.
 
     Args:
         ranked: the scores sorted from the best down.
         hits: the cumulative count of right answers along ``ranked``.
 
     Returns:
-        The index of the lowest threshold of the sequence that passes; None when the first one fails or
-        the answers are fewer than the first count.
+        The index of the lowest threshold that passes; None when neither sequence passes its first threshold
+        or the answers are fewer than its first count.
     """
     count = np.arange(1, len(ranked) + 1)
-    passing = wilson_lower(hits, count) >= LIKELY_PRECISION
-    start = max(LIKELY_MIN_ANSWERS, first_passing_count())
+    ends = np.flatnonzero(np.append(ranked[1:] < ranked[:-1], True))
+    found = [
+        sequence_end(ends, count[ends], wilson_lower(hits[ends], count[ends], z) >= LIKELY_PRECISION, start)
+        for z, start in zip(LIKELY_CHAIN_Z, chain_starts(), strict=True)
+    ]
+    passed = [end for end in found if end is not None]
+    return max(passed) if passed else None
+
+
+def sequence_end(ends: np.ndarray, counts: np.ndarray, passing: np.ndarray, start: int) -> int | None:
+    """Walk one fixed sequence of thresholds down and give the last one before the first that fails.
+
+    Args:
+        ends: the positions of the thresholds in the ranking.
+        counts: the answers from the top at each threshold.
+        passing: whether each threshold passes the bound of the sequence.
+        start: the count from which the sequence starts.
+
+    Returns:
+        The position of the last threshold that passes; None when the first one fails or none is reached.
+    """
     last: int | None = None
-    for end in np.flatnonzero(np.append(ranked[1:] < ranked[:-1], True)):
-        if count[end] < start:
+    for end, total, ok in zip(ends, counts, passing, strict=True):
+        if total < start:
             continue
-        if not passing[end]:
+        if not ok:
             break
         last = int(end)
     return last
 
 
-def first_passing_count() -> int:
-    """Give the smallest count of answers, all right, whose Wilson lower bound reaches ``LIKELY_PRECISION``.
+def chain_starts() -> tuple[int, ...]:
+    """Give the first count of each fixed sequence: the smallest that can pass with 0, then 1, wrong answers.
 
     Returns:
-        That count (25 with the constants of this module).
+        One count per sequence (30 and 61 with the constants of this module), never below
+        ``LIKELY_MIN_ANSWERS``.
     """
     totals = np.arange(1, 10_000, dtype=np.float64)
-    return int(totals[np.argmax(wilson_lower(totals, totals) >= LIKELY_PRECISION)])
+    firsts = [
+        int(totals[np.argmax(wilson_lower(totals - wrong, totals, z) >= LIKELY_PRECISION)])
+        for wrong, z in enumerate(LIKELY_CHAIN_Z)
+    ]
+    return tuple(max(LIKELY_MIN_ANSWERS, first) for first in firsts)
+
+
+def first_passing_count() -> int:
+    """Give the smallest count of answers that can ever back a Likely threshold (all of them right).
+
+    Returns:
+        That count (30 with the constants of this module).
+    """
+    return chain_starts()[0]
 
 
 def margin_calibration(scores: np.ndarray, y: np.ndarray) -> tuple[float, dict[str, object]]:

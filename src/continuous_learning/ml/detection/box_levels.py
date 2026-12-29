@@ -6,9 +6,10 @@ Likely is calibrated on the validation images of the training and, for a family 
 negatives removed, so out of sample like the leave-one-out answers of classification); never on the
 reference images, which stay blind. With few support images the validation share alone holds a handful of
 boxes, so without the support boxes no box could ever be Likely. The rule is the one of the classification
-levels (``heads.likely_cutoff``): going down from the best score, the thresholds are tested as a fixed
-sequence, and the threshold is the last score before the first one at which the Wilson lower bound of the
-share of right boxes kept so far falls under ``LIKELY_PRECISION``. Taking the lowest passing score anywhere
+levels (``heads.likely_cutoff``): going down from the best score, the thresholds are tested as two fixed
+sequences (the second starting where one wrong box can pass), each kept up to the last score before the
+first one at which the Wilson lower bound of the share of right boxes kept so far falls under
+``LIKELY_PRECISION``, and the lower threshold wins. Taking the lowest passing score anywhere
 would pick a lucky one on the same boxes and miss the promised share on new boxes. Without such a score
 (too few boxes, or not precise enough) no box is Likely.
 
@@ -39,6 +40,7 @@ from continuous_learning.ml.detection.box_matching import (
 )
 from continuous_learning.ml.detection.box_predictions import PredictedBox
 from continuous_learning.ml.embeddings.heads import (
+    LIKELY_CHAIN_Z,
     LIKELY_MIN_ANSWERS,
     LIKELY_OK,
     LIKELY_PRECISION,
@@ -141,6 +143,8 @@ def score_calibration(scores: np.ndarray, right: np.ndarray) -> tuple[float, Jso
 def needed_answers(share: float, least: int) -> int | None:
     """Give how many boxes a share of right boxes needs for its Wilson lower bound to reach the precision.
 
+    The bound is the one of the first sequence of ``heads.likely_cutoff``, the most favourable.
+
     Args:
         share: the share of right boxes, kept as it is.
         least: the boxes there are already (the count never goes below ``LIKELY_MIN_ANSWERS``).
@@ -152,7 +156,7 @@ def needed_answers(share: float, least: int) -> int | None:
     if share <= LIKELY_PRECISION:
         return None
     totals = np.arange(max(least, LIKELY_MIN_ANSWERS), OUTLOOK_MAX_ANSWERS + 1, dtype=np.float64)
-    passing = np.flatnonzero(wilson_lower(share * totals, totals) >= LIKELY_PRECISION)
+    passing = np.flatnonzero(wilson_lower(share * totals, totals, LIKELY_CHAIN_Z[0]) >= LIKELY_PRECISION)
     return int(totals[passing[0]]) if len(passing) else None
 
 

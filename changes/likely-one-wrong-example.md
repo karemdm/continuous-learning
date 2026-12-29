@@ -1,0 +1,1 @@
+- A single wrong answer among the examples (such as one mislabeled example) no longer removes the Likely level: the thresholds are checked in two sequences, the second starting where one wrong answer can pass, with the same promised precision. Likely now needs at least 30 right answers instead of 25.

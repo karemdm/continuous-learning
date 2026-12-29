@@ -69,13 +69,13 @@ def margin_scores(margins, right):
 
 
 def test_the_margin_calibration_keeps_the_answers_from_the_threshold_up_right_enough():
-    # 40 answers: the 25 largest margins are all right, then right and wrong alternate
+    # 40 answers: the 30 largest margins are all right, then right and wrong alternate
     margins = np.linspace(1.0, 0.05, 40)
-    right = [True] * 25 + [number % 2 == 0 for number in range(15)]
+    right = [True] * 30 + [number % 2 == 0 for number in range(10)]
     threshold, found = h.margin_calibration(margin_scores(margins, right), np.zeros(40, dtype=int))
     assert found["status"] == h.LIKELY_OK and found["loo_precision"] >= h.LIKELY_PRECISION
-    assert margins[0] >= threshold  # the clean run of 25 is always inside
-    assert threshold <= margins[24] + 1e-9
+    assert margins[0] >= threshold  # the clean run of 30 is always inside
+    assert threshold <= margins[29] + 1e-9
     assert found["loo_answers"] >= h.LIKELY_MIN_ANSWERS
     answered = int((margins >= threshold - 1e-12).sum())
     assert answered == found["loo_answers"]
@@ -137,20 +137,27 @@ def test_knn_k_depends_on_the_smallest_class():
 
 
 def test_the_likely_cutoff_starts_where_all_right_can_pass():
-    assert h.first_passing_count() == 25
+    assert h.first_passing_count() == 30 and h.chain_starts() == (30, 61)
     ranked = np.linspace(1.0, 0.0, 30)
-    assert h.likely_cutoff(ranked[:24], np.arange(1, 25)) is None  # 24 right are never enough
+    assert h.likely_cutoff(ranked[:29], np.arange(1, 30)) is None  # 29 right are never enough
     assert h.likely_cutoff(ranked, np.arange(1, 31)) == 29
 
 
-def test_the_likely_cutoff_stops_at_the_first_failing_threshold():
-    # 30 right, 5 wrong, then 150 right: the lowest passing count is far below, but the scan stops at the dip
+def test_the_likely_cutoff_stops_each_sequence_at_its_first_failing_threshold():
+    # 30 right, 5 wrong, then 150 right: the lowest passing count is far below, but both scans stop at the dip
     right = np.array([1] * 30 + [0] * 5 + [1] * 150)
     hits = np.cumsum(right)
-    passing = h.wilson_lower(hits, np.arange(1, 186)) >= h.LIKELY_PRECISION
+    passing = h.wilson_lower(hits, np.arange(1, 186), h.LIKELY_CHAIN_Z[0]) >= h.LIKELY_PRECISION
     assert passing[-1] and not passing[34]
     last = h.likely_cutoff(np.linspace(1.0, 0.0, 185), hits)
-    assert last is not None and last < 34 and passing[24 : last + 1].all()
+    assert last == 29
+
+
+def test_one_wrong_answer_near_the_top_does_not_remove_the_likely_level():
+    # 71 right of 72, the wrong one tenth: the first sequence fails at once, the second passes at 72
+    hits = np.cumsum(np.array([1] * 9 + [0] + [1] * 62))
+    assert h.likely_cutoff(np.linspace(1.0, 0.0, 72), hits) == 71
+    assert h.likely_cutoff(np.linspace(1.0, 0.0, 60), hits[:60]) is None  # below the second start
 
 
 def test_the_margin_calibration_keeps_its_promise_on_new_answers():
