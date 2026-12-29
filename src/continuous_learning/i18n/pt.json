@@ -1699,7 +1699,7 @@
   "ui.learn.auto.action.embed": "Gerar embeddings",
   "ui.learn.auto.action.once": "Aprender de novo uma vez",
   "ui.learn.consent.title": "Baixar os pesos do modelo?",
-  "ui.learn.consent.body": "Para ler as suas imagens, o modelo {name} precisa dos pesos. Eles são baixados uma vez, de uma cópia fixada, e conferidos antes do uso.",
+  "ui.learn.consent.body": "Para ler as suas imagens, o modelo {name} precisa dos pesos: o arquivo com o que ele já aprendeu. Eles são baixados uma vez, numa versão fixa do repositório público dele, e conferidos antes do uso.",
   "ui.learn.consent.licence": "Licença: {licence}.",
   "ui.learn.consent.where": "Ficam guardados no app e servem a todos os projetos.",
   "ui.learn.consent.private": "As suas imagens não são enviadas para nenhum lugar.",
