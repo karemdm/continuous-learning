@@ -211,6 +211,43 @@ def test_a_narrow_side_panel_leaves_the_toasts_just_under_the_bar_below_the_imag
     assert shown["after"] == [False, "", ""]
 
 
+@needs_node
+def test_with_nothing_under_the_bar_its_box_keeps_a_free_row_for_the_toasts():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const stage = document.createElement("section");
+        const work = document.createElement("div");
+        work.rect = { left: 40, top: 100, right: 700, bottom: 690, width: 660, height: 590 };
+        const target = document.createElement("div");
+        target.rect = { left: 40, top: 700, right: 700, bottom: 750, width: 660, height: 50 };
+        const line = document.createElement("div");
+        line.rect = { left: 40, top: 755, right: 700, bottom: 790, width: 660, height: 35 };
+        stage.append(work, target, line);
+        document.body.append(stage);
+        const side = document.createElement("aside");
+        side.rect = { left: 720, top: 100, right: 1000, bottom: 780, width: 280, height: 680 };
+        document.body.append(side);
+        const controller = new AbortController();
+        mod.anchorToasts(target, controller.signal, side);
+        const withLine = stage.hasAttribute("data-toast-room");
+        line.rect = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
+        windowListeners.resize.forEach((fn) => fn());
+        const alone = stage.hasAttribute("data-toast-room");
+        side.rect = { left: 720, top: 100, right: 1140, bottom: 780, width: 420, height: 680 };
+        windowListeners.resize.forEach((fn) => fn());
+        const beside = stage.hasAttribute("data-toast-room");
+        side.rect = { left: 720, top: 100, right: 1000, bottom: 780, width: 280, height: 680 };
+        windowListeners.resize.forEach((fn) => fn());
+        controller.abort();
+        return { withLine, alone, beside, after: stage.hasAttribute("data-toast-room") };
+        """,
+    )
+    # the line of the suggestions takes the toasts; without it the row is kept, never over the bar or the image
+    assert shown == {"withLine": False, "alone": True, "beside": False, "after": False}
+
+
 def test_toasts_under_the_bar_stay_inside_the_window():
     css = read_static("css", "app.css")
     assert "inset-block: min(var(--toast-top), calc(100vh - 3.5rem)) auto;" in css

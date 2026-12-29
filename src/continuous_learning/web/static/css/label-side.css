@@ -154,6 +154,9 @@
 .threshold-range { flex: 1 1 8rem; min-inline-size: 6rem; max-inline-size: 22rem; accent-color: var(--brand); min-block-size: 24px; }
 .threshold-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
 .threshold-why { font-size: var(--text-sm); }
+/* the reason no suggestion is Likely takes a row of its own, as wide as the bar, not the narrow column of the foot */
+.box-threshold:has(.threshold-why:not([hidden])) .threshold-foot { display: contents; }
+.box-threshold .threshold-why { grid-column: 1 / -1; }
 .threshold-note { grid-column: 1 / -1; margin: 0; font-size: var(--text-sm); }
 .threshold-note[hidden] { display: none; }
 .threshold-count { font-size: var(--text-base); color: var(--text); font-variant-numeric: tabular-nums; }

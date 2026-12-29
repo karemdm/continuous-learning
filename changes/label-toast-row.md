@@ -1,0 +1,1 @@
+- Label: with a narrow side panel and nothing under the bar below the image (classification, anomaly, To label without suggestions), the bar keeps a free row under it for the toasts, so they no longer cover Mark complete, Undo or the image number; under 1100 px the reason no suggestion is Likely takes the whole width of the suggestion bar.

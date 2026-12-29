@@ -530,3 +530,14 @@ def test_the_note_button_sits_on_the_line_of_the_file_name():
     # aligned on the baseline, the centred Note button sat about 7 px under the file name
     css = read_static("css", "label.css")
     assert ".label-stage-head { display: flex; align-items: center;" in css
+
+
+def test_the_stage_keeps_a_free_row_under_the_bar_for_the_toasts():
+    rule = ".label-stage[data-toast-room] { padding-block-end: calc(var(--space-2) + 3.5rem); }"
+    assert rule in read_label_css()
+
+
+def test_the_reason_no_suggestion_is_likely_takes_the_whole_width_of_the_bar():
+    css = read_label_css()
+    assert ".box-threshold:has(.threshold-why:not([hidden])) .threshold-foot { display: contents; }" in css
+    assert ".box-threshold .threshold-why { grid-column: 1 / -1; }" in css

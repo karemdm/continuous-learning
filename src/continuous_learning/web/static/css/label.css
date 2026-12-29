@@ -343,6 +343,7 @@
 .label-layout[data-empty] .label-rail,
 .label-layout[data-empty] .label-classes { display: none; }
 .label-layout[data-empty] .label-stage { grid-column: 1 / -1; }
+.label-stage[data-toast-room] { padding-block-end: calc(var(--space-2) + 3.5rem); }  /* a free row under the bar for the toasts (see anchorToasts) */
 .canvas {
   position: relative;
   flex: 1;
