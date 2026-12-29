@@ -1,8 +1,10 @@
 """Export a frozen training set: the labelled images of a type split into ``train``, ``val`` and ``test``.
 
 The split is ``split.split_images`` over the images ``split_preview.collect_images`` takes (the images the
-preview counts). Each part is a folder of the export, written the way the export of class folders writes
-``images/`` (the same file names, the same rollback, nothing ever overwritten)::
+preview counts: those learning learns from, ``filters.teaches``, so a label accepted in a batch stays out, and
+of an image of boxes only the boxes that are examples go in, ``plan.examples``). Each part is a folder of the
+export, written the way the export of class folders writes ``images/`` (the same file names, the same
+rollback, nothing ever overwritten)::
 
     <out>/train/<class name>/<file>     the images of each part, one folder per class (``_unlabeled`` for an
     <out>/val/<class name>/<file>       image with no class); an image kept to measure is in the folder of the

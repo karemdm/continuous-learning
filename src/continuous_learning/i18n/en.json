@@ -4848,7 +4848,7 @@
   "ui.export.card.format.training_set": "Training set",
   "ui.export.layout.training_set": "Training set: train, val and test folders and manifest.json",
   "ui.trainset.title": "Export a training set",
-  "ui.trainset.intro": "Splits the labeled images of {name} into train, validation and test, so you can train a model somewhere else. Nothing is sent anywhere: the export is a folder you choose.",
+  "ui.trainset.intro": "Splits the labeled images of {name} that learning uses into train, validation and test, so you can train a model somewhere else: labels accepted in a batch and images in progress stay out, as they stay out of learning. Nothing is sent anywhere: the export is a folder you choose.",
   "ui.trainset.split": "Split",
   "ui.trainset.part.train": "Train",
   "ui.trainset.part.val": "Validation",

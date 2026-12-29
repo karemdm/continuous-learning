@@ -56,15 +56,15 @@ def object_items(
         split: the split.
 
     Returns:
-        The items, part by part and by image id inside a part, each with its boxes and its image under
-        ``<part>/images/`` (file stems unique inside a part for YOLO).
+        The items, part by part and by image id inside a part, each with the boxes learning learns from
+        (``plan.examples``) and its image under ``<part>/images/`` (file stems unique inside a part for YOLO).
     """
     records = images.load(project.id)
     items: list[ExportItem] = []
     for part in PARTS:
         chosen = [(records[image_id], None) for image_id in split.parts[part]]
         if chosen:
-            planned = plan_objects(images, labels, project, options, chosen, None)
+            planned = plan_objects(images, labels, project, options, chosen, None, examples_only=True)
             items.extend(under_part(item, part) for item in planned.items)
     return items
 

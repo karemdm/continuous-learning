@@ -25,6 +25,7 @@ from continuous_learning.data.export.dataset_export import submit_export
 from continuous_learning.data.export.plan import (
     ExportOptions,
     Namer,
+    examples,
     export_args,
     image_file_name,
     options_of,
@@ -268,3 +269,12 @@ def test_the_options_of_an_export_read_back_from_json_as_they_were(tmp_path):
     asked = json.loads(json.dumps(export_args("p0001", tmp_path, chosen)))
     assert asked["project_id"] == "p0001" and asked["folder"] == str(tmp_path)
     assert options_of(ExportOptions, asked["options"]) == chosen
+
+
+def test_a_training_set_keeps_only_the_objects_learning_learns_from():
+    drawn = {"kind": "box", "class": "c1", "source": "human"}
+    chosen = {"kind": "box", "class": "c1", "source": "accepted_batch", "use_as_example": True}
+    guess = {"kind": "box", "class": "c1", "source": "accepted_batch"}
+    polygon = {"kind": "polygon", "class": "c1", "source": "accepted_batch"}
+    assert examples([drawn, chosen, polygon], True) == ([drawn, chosen, polygon], True)
+    assert examples([drawn, guess], True) == ([drawn], False)  # its object would become background

@@ -80,7 +80,10 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     what.add_argument(
         "--training-set",
         action="store_true",
-        help="export the labeled images of --type split into train, val and test instead",
+        help=(
+            "export the labeled images of --type that learning uses (not the labels accepted in a batch nor"
+            " the images in progress) split into train, val and test instead"
+        ),
     )
     what.add_argument(
         "--results",

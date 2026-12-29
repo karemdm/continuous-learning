@@ -1,0 +1,1 @@
+- The training-set export takes the images learning uses: labels accepted in a batch and images in progress stay out, and of an image of boxes only the boxes learning learns from are written; the dialog and `export --training-set` help say so.

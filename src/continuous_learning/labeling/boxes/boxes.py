@@ -421,6 +421,19 @@ def opted_in(box: JsonObject) -> bool:
     return box.get("source") == "accepted_batch" and box.get("use_as_example") is True
 
 
+def is_example(box: JsonObject, allowed: frozenset[str] = REVIEWED_SOURCES) -> bool:
+    """Tell whether a box of a label is an example that learning learns from.
+
+    Args:
+        box: a stored box.
+        allowed: the provenances that are part of the support.
+
+    Returns:
+        True for a box whose provenance is allowed, or a bulk-accepted box chosen as an example.
+    """
+    return box.get("source") in allowed or opted_in(box)
+
+
 def dataset_item(
     image_id: str,
     objects: Sequence[JsonObject],
@@ -448,7 +461,7 @@ def dataset_item(
         unknown image.
     """
     boxes = [item for item in objects if item.get("kind") == BOX]
-    kept = [item for item in boxes if item.get("source") in allowed or opted_in(item)]
+    kept = [item for item in boxes if is_example(item, allowed)]
     whole = complete and len(kept) == len(boxes)
     if not kept and not whole and not absent:
         return None
