@@ -97,18 +97,7 @@
         "x-advanced": true
       },
       "score_threshold": {
-        "type": "string",
-        "enum": [
-          "auto",
-          "0.2",
-          "0.3",
-          "0.4",
-          "0.5",
-          "0.6",
-          "0.7",
-          "0.8"
-        ],
-        "default": "auto",
+        "type": "number", "minimum": 0.1, "maximum": 0.9, "x-step": 0.05, "x-auto": true, "default": null,
         "x-label": {
           "pt": "Limiar de score",
           "en": "Score threshold"
@@ -120,14 +109,7 @@
         "x-tuned": true
       },
       "nms_iou": {
-        "type": "string",
-        "enum": [
-          "auto",
-          "0.3",
-          "0.5",
-          "0.7"
-        ],
-        "default": "auto",
+        "type": "number", "minimum": 0.3, "maximum": 0.9, "x-step": 0.05, "x-auto": true, "default": null,
         "x-label": {
           "pt": "IoU do NMS",
           "en": "NMS IoU"

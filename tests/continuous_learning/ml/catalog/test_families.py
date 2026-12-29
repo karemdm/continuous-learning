@@ -285,30 +285,36 @@ def test_enum_parameters():
         resolve_params(family, {"dim": 12}, "cpu")
 
 
-def ntt_family():
-    return load_manifest(Path(continuous_learning.__file__).parent / "ml" / "families" / "det-matching-ntt")
+MATCHING = ["det-matching-ntt", "det-matching-owlv2"]
 
 
+def matching_family(family_id):
+    return load_manifest(Path(continuous_learning.__file__).parent / "ml" / "families" / family_id)
+
+
+@pytest.mark.parametrize("family_id", MATCHING)
 @pytest.mark.parametrize(("name", "value"), [("score_threshold", 0.25), ("nms_iou", 0.45)])
-def test_a_threshold_takes_any_number_in_range_or_stays_empty(name, value):
-    family = ntt_family()
+def test_a_threshold_takes_any_number_in_range_or_stays_empty(family_id, name, value):
+    family = matching_family(family_id)
     assert resolve_params(family, {}, "cpu")[name] is None
     assert resolve_params(family, {name: value}, "cpu")[name] == value
 
 
+@pytest.mark.parametrize("family_id", MATCHING)
 @pytest.mark.parametrize(
     ("name", "value", "kept"), [("score_threshold", "auto", None), ("nms_iou", "0.5", 0.5)]
 )
-def test_a_threshold_saved_as_text_by_an_older_run_still_reads(name, value, kept):
-    assert resolve_params(ntt_family(), {name: value}, "cpu")[name] == kept
+def test_a_threshold_saved_as_text_by_an_older_run_still_reads(family_id, name, value, kept):
+    assert resolve_params(matching_family(family_id), {name: value}, "cpu")[name] == kept
 
 
+@pytest.mark.parametrize("family_id", MATCHING)
 @pytest.mark.parametrize(
     ("name", "value"), [("score_threshold", 0.05), ("score_threshold", 0.95), ("nms_iou", 0.2)]
 )
-def test_a_threshold_out_of_range_is_refused_with_the_range(name, value):
+def test_a_threshold_out_of_range_is_refused_with_the_range(family_id, name, value):
     with pytest.raises(FamilyParamOutOfRange):
-        resolve_params(ntt_family(), {name: value}, "cpu")
+        resolve_params(matching_family(family_id), {name: value}, "cpu")
 
 
 def test_the_options_of_images_with_no_right_side_up_say_what_they_do():
