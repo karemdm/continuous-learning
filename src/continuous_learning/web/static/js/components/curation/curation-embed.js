@@ -102,15 +102,12 @@ async function findEmbedJob(projectId) {
 }
 
 /**
- * Draw the one empty state of the map before the images are embedded: an icon, what the map shows, the button
- * that embeds the images and a note on the weights. While the job runs (also one started before the block was
- * drawn) the button is off and a line says how far it is.
- * @param {Function} run - starts the job, or joins the one that runs; it is given the function that shows the
- *   progress and resolves when the job ended, to the reason it failed or null.
+ * Create the parts of an embed block (button, progress line, failure and component notices) and wire the button.
+ * @param {Function} run - see `embedBlock`.
  * @param {string} projectId - the project, to find a job that already runs.
- * @returns {HTMLElement} the block.
+ * @returns {Object} the parts, as `startEmbed` takes them.
  */
-export function embedBlock(run, projectId) {
+function embedParts(run, projectId) {
   const parts = {
     button: el("button", { type: "button", class: "btn btn-primary cur-embed", text: t("ui.curation.embed_run") }),
     status: el("p", { class: "muted cur-embed-progress", role: "status", hidden: true }),
@@ -119,17 +116,46 @@ export function embedBlock(run, projectId) {
   };
   parts.button.addEventListener("click", () => startEmbed(parts, run));
   findEmbedJob(projectId).then((job) => job && !parts.button.disabled && startEmbed(parts, run));
+  return parts;
+}
+
+/**
+ * Draw the one empty state of the map before the images are embedded: an icon, what the map shows, the button
+ * that embeds the images and a note on the weights. While the job runs (also one started before the block was
+ * drawn) the button is off and a line says how far it is.
+ * @param {Function} run - starts the job, or joins the one that runs; it is given the function that shows the
+ *   progress and resolves when the job ended, to the reason it failed or null.
+ * @param {string} projectId - the project, to find a job that already runs.
+ * @param {string} [lead] - the key of the sentence above the button.
+ * @returns {HTMLElement} the block.
+ */
+export function embedBlock(run, projectId, lead = "ui.curation.map.empty_lead") {
+  const parts = embedParts(run, projectId);
   return el(
     "div",
     { class: "empty cur-embed-block" },
     el("span", { class: "empty-icon", "aria-hidden": "true" }, icon("layers")),
-    el("p", { text: t("ui.curation.map.empty_lead") }),
+    el("p", { text: t(lead) }),
     parts.failure,
     parts.needs,
     parts.button,
     parts.status,
     el("p", { class: "muted cur-embed-note", text: t("ui.curation.map.empty_note") }),
   );
+}
+
+/**
+ * Draw the line over a map that leaves some images of the scope out: how many are on it and the button that embeds
+ * the others.
+ * @param {Function} run - see `embedBlock`.
+ * @param {string} projectId - the project, to find a job that already runs.
+ * @param {{count: number, total: number}} shown - the images on the map and the images of the scope.
+ * @returns {HTMLElement} the block.
+ */
+export function partialBlock(run, projectId, { count, total }) {
+  const parts = embedParts(run, projectId);
+  const text = t("ui.curation.map.partial", { count: formatNumber(count), total: formatNumber(total), missing: total - count });
+  return el("div", { class: "notice cur-embed-partial" }, el("p", { text }), parts.failure, parts.needs, parts.button, parts.status);
 }
 
 /**

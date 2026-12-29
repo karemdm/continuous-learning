@@ -14,7 +14,7 @@ import { formatNumber } from "../../shell/format.js";
 import { currentLanguage, t } from "../../shell/i18n.js";
 import { pollJob } from "../../shell/poll.js";
 import { showToast } from "../../shell/toast.js";
-import { embedBlock } from "./curation-embed.js";
+import { embedBlock, partialBlock } from "./curation-embed.js";
 import { installUmap, readMap, setClustering, startMap } from "./map-api.js";
 import { homeView } from "./map-geometry.js";
 import { renderMap } from "./map-render.js";
@@ -212,7 +212,7 @@ async function load(m) {
  * @param {Object} m - the map state.
  */
 function repaint(m) {
-  const ready = m.data?.ready === true;
+  const ready = m.data?.ready === true && m.data.count > 0;  // a scope with no embedded image has no map either
   paintTexts(m);
   m.regions = m.getRegions();
   if (window.matchMedia(NARROW).matches && m.gesture === null) {
@@ -222,7 +222,7 @@ function repaint(m) {
   m.element.hidden = !m.data;  // nothing until the first answer
   m.frame.hidden = !ready;
   m.toolbar.hidden = !ready;  // the tools work on points: none before the map is read
-  m.message.hidden = ready;
+  m.message.hidden = ready && !isPartial(m.data);
   paintMessage(m);
   syncToolbar(m);
   m.clustersNote.hidden = !ready || m.showClusters;
@@ -246,9 +246,22 @@ function repaint(m) {
 function paintMessage(m) {
   if (m.data?.reason === "not_embedded") {
     m.message.replaceChildren(embedBlock(m.onEmbed, m.project.id));
-    return;
+  } else if (m.data?.ready && m.data.count === 0 && m.data.total > 0) {
+    m.message.replaceChildren(embedBlock(m.onEmbed, m.project.id, "ui.curation.map.scope_empty"));
+  } else if (isPartial(m.data)) {
+    m.message.replaceChildren(partialBlock(m.onEmbed, m.project.id, m.data));
+  } else {
+    m.message.textContent = messageFor(m.data);
   }
-  m.message.textContent = messageFor(m.data);
+}
+
+/**
+ * Tell if the map leaves out some images of its scope because they have no embedding yet.
+ * @param {Object|null} data - the map answer.
+ * @returns {boolean} true when some, but not all, of the images of the scope are on the map.
+ */
+function isPartial(data) {
+  return data?.ready === true && data.count > 0 && data.total > data.count;
 }
 
 /**
@@ -266,7 +279,10 @@ function messageFor(data) {
   if (data.reason === "unavailable") {
     return t("ui.curation.unavailable");
   }
-  return data.ready ? "" : t("ui.curation.not_embedded");
+  if (data.ready) {
+    return data.count === 0 ? t("ui.curation.map.scope_none") : "";
+  }
+  return t("ui.curation.not_embedded");
 }
 
 /**

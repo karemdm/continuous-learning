@@ -79,18 +79,20 @@ export function createState({ project, classes, getTasks, getTotal, onChanged = 
 
 /**
  * Count what each tile shows, in the scope. A part the server could not read, or a check that has not run yet (the
- * groups before the images are embedded), gives null.
+ * groups before the images are embedded, or a scope none of whose images is embedded), gives null.
  * @param {Object} s - the state.
  * @returns {Object<string, number|null>} the count of each check.
  */
 export function countChecks(s) {
   const { findings, labelCheck, health, excluded } = s.parts;
+  const map = s.map?.m.data;
+  const embedded = !(map?.ready && map.count === 0);  // the checks of the images read their embeddings
   const counts = {
-    leaks: findings?.ready ? findings.counts.leaks : null,  // counted by the server in the scope
-    duplicates: findings?.ready ? findings.counts.duplicates : null,
-    similar: findings?.ready && findings.similar_ready ? findings.counts.similar : null,
-    mislabels: labelCheck?.ready ? labelCheck.count : null,  // counted by the server in the scope
-    picks: s.picks === null ? null : s.picks.picks.length,
+    leaks: embedded && findings?.ready ? findings.counts.leaks : null,  // counted by the server in the scope
+    duplicates: embedded && findings?.ready ? findings.counts.duplicates : null,
+    similar: embedded && findings?.ready && findings.similar_ready ? findings.counts.similar : null,
+    mislabels: embedded && labelCheck?.ready ? labelCheck.count : null,  // counted by the server in the scope
+    picks: s.picks === null || !embedded ? null : s.picks.picks.length,
     excluded: excluded === null ? null : excluded.total,  // read for the scope by the server
   };
   for (const tile of Object.keys(HEALTH_ISSUES)) {
