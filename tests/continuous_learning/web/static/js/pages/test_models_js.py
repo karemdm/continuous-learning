@@ -52,7 +52,14 @@ reply(BASE + "/models", { models: [], current: null,
   state: { per_class: { c1: 3 }, support: 3, unit: "images" } });
 reply(BASE + "/models/current", { current: null });
 reply(BASE + "/labels/summary", { per_class: {}, reference: { total: 0 }, status: { in_progress: 4 } });
-reply("/api/jobs?project=p1", { jobs: [] });
+// the jobs of the project: those that wait or run, then the last ones that ended (``projectJobs``)
+const replyJobs = (jobs) => {
+  const live = jobs.filter((job) => ["queued", "running"].includes(job.state));
+  reply("/api/jobs?project=p1&state=queued&state=running", { jobs: live });
+  const ended = jobs.filter((job) => !live.includes(job));
+  reply("/api/jobs?project=p1&state=done&state=failed&state=cancelled&limit=50", { jobs: ended });
+};
+replyJobs([]);
 const make = () => {
   const root = document.createElement("div");
   for (const name of ["models-body", "models-error-text", "models-error"]) {
@@ -229,7 +236,7 @@ def test_a_training_started_before_the_page_was_drawn_is_followed_again():
     const out = [];
     for (const [type, state] of [["classification", "running"], ["detection", "running"],
       ["classification", "done"]]) {
-      reply("/api/jobs?project=p1", job(type, state));
+      replyJobs(job(type, state).jobs);
       const root = make();
       mod.showModels(root, () => {});
       await settle();
@@ -252,7 +259,7 @@ def test_a_job_of_the_type_made_elsewhere_reads_the_versions_again_when_the_queu
     await settle();
     counts.push(versions());
     const job = (id, state, type) => ({ id, kind: "learn_and_suggest", state, params: { type } });
-    reply("/api/jobs?project=p1", { jobs: [job("j2", "done", "classification")] });
+    replyJobs([job("j2", "done", "classification")]);
     document.dispatchEvent(new CustomEvent("cl:queue"));
     await settle();
     counts.push(versions());
