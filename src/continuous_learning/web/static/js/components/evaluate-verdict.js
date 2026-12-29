@@ -8,7 +8,7 @@
 
 import { formatDecimal, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
-import { measureN, measureStatus } from "../shell/measure.js";
+import { measureN, measureStatus, similarText } from "../shell/measure.js";
 
 /** The name of the main number of each measure, by its `primary` (masks of objects have their own). */
 const METRIC_NAMES = { map50: "ui.evaluate.box.map", miou: "ui.evaluate.region.miou", micro_f1: "ui.evaluate.multi.micro" };
@@ -31,13 +31,13 @@ function mainNumber(measure, masks) {
 }
 
 /**
- * Write the verdict of the version shown.
+ * Write the sentence of the result of the version shown, on the images it was measured on.
  * @param {Object} card - the version card (`number`, `measure`).
- * @param {boolean} [masks=false] - the type draws masks of objects.
+ * @param {boolean} masks - the type draws masks of objects.
  * @returns {{text: string, perfect: boolean}|null} the sentence and whether the result is perfect; null when the version
- *   has no numbers (the next step says why).
+ *   has no numbers.
  */
-export function verdictOf(card, masks = false) {
+function resultOf(card, masks) {
   const measure = card.measure;
   if (measureStatus(measure) !== "measured") {
     return null;
@@ -63,4 +63,18 @@ export function verdictOf(card, masks = false) {
     return null;
   }
   return { text: t("ui.evaluate.verdict.score", { model, metric: t(name), value: formatDecimal(value), n: formatNumber(n) }), perfect: value >= PERFECT };
+}
+
+/**
+ * Write the verdict of the version shown: its result and, when some images kept to measure were left out as
+ * near-copies of examples, how many, so the count measured on adds up to the images kept.
+ * @param {Object} card - the version card (`number`, `measure`).
+ * @param {boolean} [masks=false] - the type draws masks of objects.
+ * @returns {{text: string, perfect: boolean}|null} the sentence and whether the result is perfect; null when the version
+ *   has no numbers (the next step says why).
+ */
+export function verdictOf(card, masks = false) {
+  const result = resultOf(card, masks);
+  const left = similarText(card.measure, "ui.evaluate.verdict.left_out");
+  return result && left ? { ...result, text: `${result.text} ${left}` } : result;
 }

@@ -4,8 +4,11 @@ import json
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node
 
+from continuous_learning.core.errors import texts
+
 MODULE = ("components", "data", "data-paint.js")
 DATA = STATIC_DIR.joinpath("js", "components", "data").as_uri()
+I18N_URL = json.dumps(STATIC_DIR.joinpath("js", "shell", "i18n.js").as_uri())
 
 PAGE = """
 const { createState } = await import("DATA_URL/data-state.js");
@@ -132,27 +135,41 @@ def test_use_as_examples_hides_after_select_all_when_no_task_keeps_an_image_to_m
 
 @needs_node
 def test_the_data_header_says_how_many_images_are_kept_to_measure():
+    words = json.dumps(
+        {
+            key: value
+            for key, value in texts("en").items()
+            if key.startswith(("ui.data.", "ui.label.progress"))
+        }
+    )
     shown = dom_run(
         MODULE,
         PAGE
+        + "const pageFetch = globalThis.fetch;\n"
+        + f"globalThis.fetch = async () => ({{ ok: true, status: 200, json: async () => ({words}) }});\n"
+        + f"await (await import({I18N_URL})).setLanguage('en', false);\n"
         + """
+        globalThis.fetch = pageFetch;
         s.settled = true;
         s.tasksKnown = true;
-        s.projectImages = 10;
-        s.tasks = [{ id: 1, labeled: 2, references: 3 }];
+        s.info = { ...s.info, total: 240 };
+        s.tasks = [{ id: 1, labeled: 70, references: 130 }];
         mod.paint(s);
         const withReferences = [text("data-project"), root.querySelector("#data-project").title];
-        s.tasks = [{ id: 1, labeled: 2, references: 0 }];
+        s.tasks = [{ id: 1, labeled: 70, references: 0 }];
         mod.paint(s);
-        return [withReferences, text("data-project"), root.querySelector("#data-project").title];
+        const plain = [text("data-project"), root.querySelector("#data-project").title];
+        s.info = { ...s.info, total: 3 };
+        s.tasks = [{ id: 1, labeled: 0, references: 3 }];
+        mod.paint(s);
+        return [withReferences, ...plain, text("data-project")];
         """,
     )
-    kept, plain, plain_title = shown[0], shown[1], shown[2]
-    assert "ui.data.count.references" in kept[0] and kept[1] == "ui.labeled.report.reference_hint"
-    assert "ui.data.count.references" not in plain and plain_title == ""
-    for language in ("en", "pt"):
-        words = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
-        assert "{number}" in words["ui.data.count.references"]
+    kept, plain, plain_title, all_kept = shown
+    assert kept[0] == "240 images · 1 task · 130 kept to measure · 70 of the other 110 labeled (64%)"
+    assert kept[1] == "ui.labeled.report.reference_hint"
+    assert plain == "240 images · 1 task · 70 of 240 labeled (29%)" and plain_title == ""
+    assert all_kept == "3 images · 1 task · 3 kept to measure"
 
 
 @needs_node
