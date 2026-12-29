@@ -260,6 +260,23 @@ export function showEmptyState(s, content) {
 }
 
 /**
+ * Do what the button of an empty list says: learn, suggest on the new images, show all classes or choose another segment.
+ * @param {Object} s - the state of the editor.
+ * @param {{next: Object|null}} empty - the answer of `emptyList`.
+ */
+function followEmpty(s, empty) {
+  if (empty.next === null) {
+    s.learn.button.querySelector("button")?.focus();
+  } else if (empty.next.suggest) {
+    void s.learn.suggest();
+  } else if (empty.next.classes) {
+    showAllClasses(s);
+  } else {
+    chooseReview(s, empty.next);
+  }
+}
+
+/**
  * Say why the list is empty, with the one button that helps: an empty To label points to the suggestions waiting
  * for review, then names the images kept to measure as the reason, and with nothing kept says that everything is
  * labelled.
@@ -297,11 +314,11 @@ export function showListEmpty(s) {
     }
     return;
   }
-  const empty = emptyList({ kind: s.filter.kind, hasModel: s.loadedModel !== null, level: s.filter.level ?? null, includeHeld: s.includeHeld, review: s.counts, waiting: s.summary?.unlabeled ?? 0, classNames: names, status: s.filter.status?.[0] ?? null, words: s.say });
+  const empty = emptyList({ kind: s.filter.kind, hasModel: s.loadedModel !== null, level: s.filter.level ?? null, includeHeld: s.includeHeld, review: s.counts, waiting: s.summary?.unlabeled ?? 0, classNames: names, status: s.filter.status?.[0] ?? null, words: s.say, unseen: s.learn.unseen() });
   showEmptyState(s, {
     title: t(EMPTY_TITLES[s.filter.kind] ?? "ui.boxes.empty.title.other"),
     text: empty.text,
-    action: { label: empty.label, onClick: () => (empty.next === null ? s.learn.button.querySelector("button")?.focus() : empty.next.classes ? showAllClasses(s) : chooseReview(s, empty.next)) },
+    action: { label: empty.label, onClick: () => followEmpty(s, empty) },
     link: null,
   });
 }

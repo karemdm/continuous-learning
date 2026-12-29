@@ -234,6 +234,7 @@ def test_an_empty_to_label_list_points_to_the_suggestions_then_names_the_held_im
         SCREEN
         + """
         s.counts = { held_back: 4 };
+        s.learn = { unseen: () => null };
         s.filter = { kind: "to_label", classIds: [] };
         s.reviewFilter = null;
         mod.showListEmpty(s);

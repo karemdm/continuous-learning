@@ -10,6 +10,7 @@ import { formatList, formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { CHECK } from "../../shell/image-filter.js";
 import { levelText } from "../provenance-chip.js";
+import { suggestWords } from "../suggest-new.js";
 
 /**
  * Choose the sentence and the button of an empty list.
@@ -23,13 +24,15 @@ import { levelText } from "../provenance-chip.js";
  * @param {string|null} [options.status] - for the kind "status": the state shown (`in_progress`, `complete` or `no_object`).
  * @param {Function} [options.words] - translates a text key (`wordsFor` of `shape-words.js` says shapes, not boxes, in a
  *   segmentation type).
+ * @param {{model: number}|null} [options.unseen] - the current version when it has not suggested on the images waiting for
+ *   a label (`readUnseen`): the empty review then offers to suggest on them instead of saying all is reviewed.
  * @param {string[]} [options.classNames] - the names of the classes in the filter; with some, the list is empty
  *   because of them and the button shows all the classes again.
  * @returns {{text: string, label: string, next: Object|null}} the sentence, the text of the button and what the button
  *   chooses on the review filter (`{segment, level, includeReference}` as far as it changes, or `{classes: []}` to clear
- *   the classes), or null for "go to Learn".
+ *   the classes, `{suggest: true}` to suggest on the new images), or null for "go to Learn".
  */
-export function emptyList({ kind, hasModel, level, includeHeld, review, waiting, classNames = [], status = null, words = t }) {
+export function emptyList({ kind, hasModel, level, includeHeld, review, waiting, classNames = [], status = null, words = t, unseen = null }) {
   if (classNames.length > 0) {
     const segment = t(kind === "review" || kind === "to_label" || kind === "labeled" ? `ui.review.segment.${kind}` : "ui.data.filter.labeled");
     return { text: t("ui.filter.none_class", { names: formatList(classNames, "disjunction"), segment }), label: t("ui.filter.show_all_classes"), next: { classes: [] } };
@@ -50,6 +53,10 @@ export function emptyList({ kind, hasModel, level, includeHeld, review, waiting,
     }
     if (!includeHeld && (review?.held_back ?? 0) > 0 && (review?.to_label ?? 0) === 0) {  // images still to label come first: that is the next step
       return { text: t("ui.review.empty.held", { count: review.held_back }), label: t("ui.review.empty.include"), next: { includeReference: true } };
+    }
+    if (unseen && (review?.to_label ?? 0) > 0) {
+      const count = review.to_label;
+      return { text: t("ui.review.empty.unseen", { model: unseen.model, count, shown: formatNumber(count) }), label: suggestWords(count), next: { suggest: true } };
     }
     return { text: t("ui.review.empty.done", { count: formatNumber(review?.to_label ?? 0) }), ...toLabel };
   }

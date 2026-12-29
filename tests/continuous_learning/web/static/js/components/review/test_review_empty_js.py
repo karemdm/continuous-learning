@@ -25,3 +25,14 @@ def test_an_empty_to_label_list_points_to_the_suggestions_waiting_for_review():
     assert waiting["label"] == "ui.review.empty.show_review"
     assert waiting["next"] == {"segment": "review", "level": None}
     assert none["label"] == "ui.label.empty.show_labeled"
+
+
+@needs_node
+def test_an_empty_review_offers_to_suggest_when_the_current_version_has_not_seen_the_waiting_images():
+    expression = (
+        "[{model: 1}, null].map((unseen) =>"
+        " emptyList({kind: 'review', hasModel: true, level: null, includeHeld: false, review: {to_review: 0, to_label: 39}, waiting: 39, unseen}))"
+    )
+    unseen, seen = node_json(("components", "review", "review-empty.js"), "emptyList", expression)
+    assert unseen["next"] == {"suggest": True} and unseen["label"] == "ui.next.suggest.action"
+    assert seen["label"] == "ui.review.empty.show_to_label"
