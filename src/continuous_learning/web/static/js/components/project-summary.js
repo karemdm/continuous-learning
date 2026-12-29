@@ -5,8 +5,8 @@
  *
  * The next step is a fixed rule over a few numbers (classes, images, labeled images of the type worked on, the
  * reference labels kept hidden to measure, the suggestions waiting for review and the versions learned): no classes,
- * no images, nothing to label but references, only suggestions left to review, nothing labeled, some labeled, all
- * labeled and ready to learn; once versions exist and nothing is left to label, make the only version current, choose
+ * no images, nothing to label but references, only suggestions left to review, nothing labeled, some labeled (and,
+ * before the first version, every class at its goal: ready to learn, labeling may go on), all labeled and ready to learn; once versions exist and nothing is left to label, make the only version current, choose
  * a current version among several or stay up to date. The reference images are not work to be done, so they leave the
  * count of what is left. It never needs the server to decide, so the page
  * answers at once. Only the types that exist can be added to a project; the ones that arrive later are not listed.
@@ -25,7 +25,7 @@ import { BOX_TYPES, LEARN_TYPES, SHAPE_TYPES, loadCatalogue, typePath } from "..
 import { classSwatch, shownClassName } from "./class-chip.js";
 import { examplesLabel } from "./learn-texts.js";
 import { readMarks } from "./image-flags.js";
-import { drawGoalCard, readGoal } from "./goal-card.js";
+import { drawGoalCard, goalReached, readGoal } from "./goal-card.js";
 import { drawLabels, labelsRow } from "./labels-card.js";
 import { markRows } from "./mark-links.js";
 import { measureStatus } from "../shell/measure.js";
@@ -59,17 +59,18 @@ export { labelableImages };
  * @param {number} [counts.toLabel] - images with no label and no suggestion (every image left when the type has no
  *   suggestions to count).
  * @param {number} [counts.versions] - versions learned for the type.
+ * @param {boolean} [counts.goalReached] - whether every class reached the goal of the card "Progress".
  * @param {boolean} [counts.hasCurrent] - whether one of them is the current version.
  * @param {boolean} [counts.measured] - whether the current version has a measure (false when it ended without one).
  * @param {boolean} [counts.learning] - whether a learning of the type is queued or running (`learningJob`, its job,
  *   names it in the band).
- * @returns {"classes"|"images"|"learning"|"measure"|"label"|"review"|"keep"|"ready"|"done"|"version"|"versions"|"current"|"unmeasured"} no classes yet,
+ * @returns {"classes"|"images"|"learning"|"measure"|"label"|"review"|"keep"|"goal"|"ready"|"done"|"version"|"versions"|"current"|"unmeasured"} no classes yet,
  *   no images yet, a learning runs, every image is a reference, suggestions wait for review and no image is left without one, nothing
- *   labeled yet, some labeled, everything that can be labeled is (and references remain: ready to learn), or every
+ *   labeled yet, some labeled, some labeled with every class at its goal and no version yet, everything that can be labeled is (and references remain: ready to learn), or every
  *   image labeled; when versions exist and nothing is left to label, "version" (the only one is not current: there is
  *   nothing to choose among), "versions" (several, none current), "current" (up to date) or "unmeasured" (current, but with no measure).
  */
-export function pickNextStep({ classes, images, labeled, references = 0, toReview = 0, toLabel = 0, versions = 0, hasCurrent = false, measured = true, learning = false }) {
+export function pickNextStep({ classes, images, labeled, references = 0, toReview = 0, toLabel = 0, versions = 0, goalReached = false, hasCurrent = false, measured = true, learning = false }) {
   if (classes === 0) {
     return "classes";
   }
@@ -87,7 +88,7 @@ export function pickNextStep({ classes, images, labeled, references = 0, toRevie
     return work === 0 ? "measure" : "label";
   }
   if (labeled < work) {
-    return "keep";
+    return goalReached && versions === 0 ? "goal" : "keep";  // the goal says a first learning can start
   }
   if (versions > 0) {
     if (hasCurrent) {
@@ -117,6 +118,7 @@ const STEP_LINKS = {
   current: { href: () => sectionHref("data", null, null, { import: "folder" }), icon: "upload" },
   label: { href: () => sectionHref("label"), icon: "tag" },
   keep: { href: () => sectionHref("label"), icon: "tag" },
+  goal: { href: (projectId) => modelsHref(projectId, "train"), icon: "models" },
   review: { href: () => sectionHref("label", null, null, { segment: "review" }), icon: "tag" },
   ready: { href: (projectId) => modelsHref(projectId, "train"), icon: "models" },
   done: { href: (projectId) => modelsHref(projectId, "train"), icon: "models" },
@@ -137,9 +139,27 @@ const STEP_LINKS = {
  */
 function stepLink(step, projectId, counts) {
   const link = STEP_LINKS[step];
-  const learns = (step === "ready" || step === "done") && counts.learnLabel;  // the words of the learn button of Data
+  const learns = LEARN_STEPS.has(step) && counts.learnLabel;  // the words of the learn button of Data
   const words = learns || t(`ui.next.${step}.action`, { review: formatNumber(counts.toReview ?? 0), model: counts.firstVersion ?? 1 });
   return el("a", { class: "btn btn-primary", href: link.href(projectId) }, link.icon ? icon(link.icon) : null, words);
+}
+
+/** The steps whose button starts a learning (named as the learn button of Data names it, when it is known). */
+const LEARN_STEPS = new Set(["goal", "ready", "done"]);
+
+/**
+ * Build the second button of a step: "Keep labeling" next to a learning that can start before every image is labeled,
+ * "Suggest on the new images" while labeling goes on and the current version has not seen them.
+ * @param {string} step - the step (see `pickNextStep`).
+ * @param {Object} counts - the numbers (`suggest`, when set, names the current version and the images it has not seen).
+ * @param {Function} onSuggest - called when "Suggest on the new images" is pressed.
+ * @returns {HTMLElement|null} the button, or null when the step has only one.
+ */
+function secondAction(step, counts, onSuggest) {
+  if (step === "goal") {
+    return el("a", { class: "btn btn-secondary", href: sectionHref("label") }, icon("tag"), t("ui.next.keep.action"));
+  }
+  return step === "keep" && counts.suggest ? suggestButton(counts.suggest, onSuggest) : null;
 }
 
 /** The steps that follow a learning with no current version: the band says how good the newest version is. */
@@ -213,7 +233,7 @@ function drawNextStep(host, { counts, kind, projectId, newest, onAddClasses, onS
     total: formatNumber(work),
     all: formatNumber(counts.images),
     references: formatNumber(counts.references),
-    summary: step === "keep" ? labeledSummary(counts.images, counts.labeled, counts.references) : progressSentence(counts.labeled, work),
+    summary: step === "keep" || step === "goal" ? labeledSummary(counts.images, counts.labeled, counts.references) : progressSentence(counts.labeled, work),
     left: formatNumber(Math.max(0, work - counts.labeled)),
     percent: formatPercent(progressFraction(counts.labeled, work)),
     review: formatNumber(counts.toReview ?? 0),
@@ -233,7 +253,7 @@ function drawNextStep(host, { counts, kind, projectId, newest, onAddClasses, onS
       learningJob ? el("p", { class: "muted", id: "next-step-progress", text: jobProgress(learningJob) }) : null,
       newest && RESULT_STEPS.has(step) ? resultLine(newest) : null,
     ),
-    el("div", { class: "next-step-actions" }, action, step === "keep" && counts.suggest ? suggestButton(counts.suggest, onSuggest) : null),
+    el("div", { class: "next-step-actions" }, action, secondAction(step, counts, onSuggest)),
   );
   host.setAttribute("aria-labelledby", "next-step-label next-step-title");
 }
@@ -494,7 +514,7 @@ export async function mountProjectSummary({ nextStep, metrics, labels, progress,
   // a type of boxes also counts the images marked complete (they teach what is background)
   const complete = BOX_TYPES.has(project.type) ? (summary.complete ?? 0) : null;
   const waiting = summary.suggestions ?? null;  // what the card "Labels" counts
-  const numbers = { classes: project.classes.length, images, labeled: current?.labeled ?? 0, references, tasks: list.length, complete, toReview: waiting?.to_review ?? 0, toLabel: waiting?.to_label ?? 0, versions: versions.models.length, firstVersion: versions.models[0]?.number, hasCurrent: versions.current !== null, measured: versionMeasured(versions), learning: work.learning, learningJob: work.job };
+  const numbers = { classes: project.classes.length, images, labeled: current?.labeled ?? 0, references, tasks: list.length, complete, toReview: waiting?.to_review ?? 0, toLabel: waiting?.to_label ?? 0, versions: versions.models.length, goalReached: goalReached(project, project.classes, counts, goalInfo.goal), firstVersion: versions.models[0]?.number, hasCurrent: versions.current !== null, measured: versionMeasured(versions), learning: work.learning, learningJob: work.job };
   const answering = versions.models.find((model) => model.number === versions.current);
   if (answering && answersImages(answering) && numbers.toLabel > 0) {
     numbers.suggest = { model: answering.number, count: numbers.toLabel, running: work.predicting };  // the current version has not seen these images

@@ -56,13 +56,14 @@ const words = async () => {
     + """)).setLanguage("en", false);
   globalThis.fetch = real;
 };
-const mount = async ({ type = "classification", classes = 2, images = 10, labeled = 0, references = 0, suggestions = null, models = [], current = null, perClass = {}, multi = false, jobs = [] } = {}) => {
+const mount = async ({ type = "classification", classes = 2, images = 10, labeled = 0, references = 0, suggestions = null, models = [], current = null, perClass = {}, multi = false, jobs = [], goal = null } = {}) => {
   answers = {
     "/tasks": { tasks: [{ id: 7, name: "Task 7", images, labeled, references }] },
     "/labels/summary": { per_class: perClass, reference: { total: references }, suggestions },
     "/models": { models, current },
     "/api/types": { types: [] },
     "/api/jobs": { jobs },
+    "/goal": goal === null ? {} : { per_class: goal },
   };
   const places = Object.fromEntries(["nextStep", "metrics", "labels", "types", "tasks", "classes"].map((name) => [name, document.createElement("section")]));
   const project = { id: "p1", name: "Cats", type, multi_label: multi, typeList: [{ id: type, labeled, classes: [] }], classes: Array.from({ length: classes }, (_, n) => ({ id: `c${n}`, name: `c${n}`, color: "#ff0000" })) };
@@ -153,6 +154,29 @@ def test_the_next_step_follows_the_classes_the_images_and_the_labels():
     )
     steps = node_json(MODULE, "pickNextStep", expression)
     assert steps == ["classes", "images", "label", "keep", "done"]
+
+
+@needs_node
+def test_with_every_class_at_its_goal_the_next_step_offers_to_learn_and_to_keep_labeling():
+    expression = (
+        "[[0, true], [0, false], [1, true]].map(([versions, goalReached]) =>"
+        " pickNextStep({classes: 2, images: 40, labeled: 20, versions, goalReached}))"
+    )
+    # before the first version only: once one exists, Label and Overview offer to suggest or learn again
+    assert node_json(MODULE, "pickNextStep", expression) == ["goal", "keep", "keep"]
+    shown = dom_run(
+        MODULE,
+        SUMMARY
+        + """
+        const reached = await mount({ images: 40, labeled: 20, perClass: { c0: 10, c1: 10 }, goal: 10 });
+        const short = await mount({ images: 40, labeled: 19, perClass: { c0: 10, c1: 9 }, goal: 10 });
+        return [reached, short].map((step) => [step.title, step.actions, step.href]);
+        """,
+    )
+    assert shown[0] == ["ui.next.goal.title", 2, "#/p/p1/models/train"]
+    assert shown[1] == ["ui.next.keep.title", 1, "#/p/p1/label"]
+    for lang in ("en", "pt"):
+        assert "{summary}" in texts(lang)["ui.next.goal.text"]
 
 
 @needs_node

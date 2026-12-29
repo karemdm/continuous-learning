@@ -1,0 +1,1 @@
+- Overview offers "Learn" as the next step as soon as every class reached its goal, next to "Keep labeling".
