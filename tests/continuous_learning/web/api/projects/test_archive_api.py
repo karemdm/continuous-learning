@@ -20,7 +20,7 @@ def test_a_project_is_exported_under_its_name_and_imported_as_a_new_project(clie
     assert response.status_code == 202, response.text
     job = response.json()
     assert job["kind"] == "export_project" and job["project"] == pid
-    assert job["params"] == {"file": "Flowers.zip", "images": True, "weights": False}
+    assert job["params"] == {"file": "Flowers.zip", "folder": str(out), "images": True, "weights": False}
     assert wait_for_job(client, job["id"])["state"] == "done" and (out / "Flowers.zip").is_file()
     again = export(client, pid, out).json()
     assert again["params"]["file"] == "Flowers (2).zip"  # never over the first one
