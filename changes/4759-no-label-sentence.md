@@ -1,0 +1,1 @@
+- Label: the sentence of an image with no label takes two lines on a narrow strip instead of being cut.

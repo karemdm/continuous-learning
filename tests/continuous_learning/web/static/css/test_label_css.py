@@ -545,3 +545,14 @@ def test_the_reason_no_suggestion_is_likely_takes_the_whole_width_of_the_bar():
     css = read_label_css()
     assert ".box-threshold:has(.threshold-why:not([hidden])) .threshold-foot { display: contents; }" in css
     assert ".box-threshold .threshold-why { grid-column: 1 / -1; }" in css
+
+
+def test_the_sentence_of_an_image_with_no_label_takes_two_lines_on_a_narrow_strip():
+    # the anomaly sentence was cut in the middle of a word at 1024 px
+    css = read_label_css()
+    narrow = css[css.index("/* the sentence of an image with no label") :].split("\n}\n")[0]
+    assert "@media (min-width: 768px) {\n  @container (max-width: 640px) {" in narrow
+    assert ".label-current > .current-state:only-child {" in narrow
+    assert "-webkit-line-clamp: 2;" in narrow and "font-size: var(--text-sm);" in narrow
+    paint = read_static("js", "components", "label", "label-paint.js")
+    assert 'class: "current-state", text: t(noLabelKey(s)), title: t(noLabelKey(s))' in paint
