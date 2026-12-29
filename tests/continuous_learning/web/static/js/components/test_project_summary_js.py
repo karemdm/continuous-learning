@@ -280,7 +280,8 @@ def test_the_overview_reads_the_versions_and_opens_models_with_the_models_icon()
         const one = await mount({ images: 10, labeled: 10, models: [{ number: 4 }] });
         const current = await mount({ images: 10, labeled: 10, models: [{ number: 1, measure: { status: "measured" } }, { number: 2 }], current: 1 });
         return { several: [several.title, several.href], one: [one.button, one.href], current: current.title,
-          icon: [one.icon === drawn("models"), drawn("models") !== drawn("folder")] };
+          icon: [one.icon === drawn("models"), drawn("models") !== drawn("folder")],
+          learn: (await mount({ images: 10, labeled: 10 })).icon === drawn("sparkle") };
         """,
     )
     english = texts("en")
@@ -291,6 +292,7 @@ def test_the_overview_reads_the_versions_and_opens_models_with_the_models_icon()
     assert "m4" in shown["one"][0] and shown["one"][1] == "#/p/p1/models/versions"
     assert shown["current"] == english["ui.next.current.title"]
     assert shown["icon"] == [True, True]
+    assert shown["learn"]  # a step that learns uses the sparkle of the Learn button of Data
     for language in ("en", "pt"):
         words = texts(language)
         assert "{model}" in words["ui.next.version.text"] and words["ui.next.version.title"]

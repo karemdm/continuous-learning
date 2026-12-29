@@ -1,0 +1,1 @@
+- Overview: the button of a step that starts a learning uses the same sparkle icon as Learn in Data and Label.
