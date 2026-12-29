@@ -30,7 +30,10 @@
 /* the list: a head of sort buttons, then one line per entry, in the same three columns */
 .path-table { min-inline-size: 0; min-block-size: 0; display: flex; flex-direction: column; }
 .path-head, .path-row { display: grid; grid-template-columns: minmax(0, 1fr) 11rem 6rem; gap: var(--space-3); align-items: center; padding-inline: var(--space-3); }
-.path-head { border-block-end: 1px solid var(--border); }
+/* the head keeps the same scrollbar gutter as the list, so its titles stay over their values */
+.path-head { border-block-end: 1px solid var(--border); overflow: hidden; }
+.path-head, .path-rows { scrollbar-gutter: stable; }
+.path-sort:focus-visible { outline-offset: -2px; }  /* inside the head, which clips what goes past it */
 .path-sort { display: flex; gap: var(--space-1); align-items: center; min-block-size: var(--control-md); padding: 0; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: var(--text-sm); text-align: start; cursor: pointer; }
 .path-sort .icon { inline-size: var(--icon-sm); block-size: var(--icon-sm); visibility: hidden; }
 .path-sort.is-sorted { color: var(--text); }
