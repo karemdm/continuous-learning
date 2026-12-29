@@ -179,6 +179,12 @@ class ClassOrder(Strict):
     order: list[str]
 
 
+class ClassNames(Strict):
+    """Body of ``PUT /api/projects/{id}/types/{type}/classes/names``: the new name of each class by id."""
+
+    names: dict[str, str]
+
+
 def class_out(item: ProjectClass) -> ClassOut:
     """Turn a class of the domain into its JSON shape.
 
@@ -414,6 +420,27 @@ def reorder_type_classes(
     """
     return [
         class_out(item) for item in classes.reorder(project_id, body.order, annotation_type=annotation_type)
+    ]
+
+
+@router.put(TYPE_PATH + "/classes/names")
+def rename_type_classes(
+    project_id: str, annotation_type: str, body: ClassNames, classes: ClassesDep
+) -> list[ClassOut]:
+    """Rename several classes of an annotation type in one write (names may be swapped).
+
+    Args:
+        project_id: the project id.
+        annotation_type: the annotation type id.
+        body: the new name of each class to rename, by class id.
+        classes: the class store.
+
+    Returns:
+        The classes of the annotation type after the change; 409 ``name_taken`` when two would share a name.
+    """
+    return [
+        class_out(item)
+        for item in classes.rename_many(project_id, body.names, annotation_type=annotation_type)
     ]
 
 
