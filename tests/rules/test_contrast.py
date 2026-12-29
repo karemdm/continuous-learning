@@ -5,7 +5,7 @@ drawn together is measured:
 
 - text on its backgrounds: at least 4.5:1;
 - large text, icons, focus rings, control borders, the class ring and the overlay colours: at least 3:1;
-- the 12 class colours (``classes.PALETTE``, docs/UX.md 5.4) are one value for both themes, so no colour can
+- the 24 class colours (``classes.PALETTE``, docs/UX.md 5.4) are one value for both themes, so no colour can
   have 3:1 on a white and on a black surface; they are drawn in a ring (``--class-ring``) by the class name.
   Their tests are below: black or white text by luminance, the halo of an overlay on image-like greys, and
   separation under colour-vision deficiency (Machado 2009 matrices, CIE76 colour difference).

@@ -7,6 +7,7 @@
 
 import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
+import { PALETTE_SIZE } from "../class-chip.js";
 import { clusterShapes, convexHull, toScreen } from "./map-geometry.js";
 import { roleRank } from "./curation-text.js";
 
@@ -52,7 +53,7 @@ export function readPalette() {
     border: readToken(style, "--border-strong"),
     brand: readToken(style, "--selected"),
     surface: readToken(style, "--surface"),
-    classes: Array.from({ length: 12 }, (_, index) => readToken(style, `--class-${index + 1}`)),
+    classes: Array.from({ length: PALETTE_SIZE }, (_, index) => readToken(style, `--class-${index + 1}`)),
   };
 }
 

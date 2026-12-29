@@ -90,15 +90,18 @@ export function classChip(item) {
   return el("span", { class: "class-chip", style: `--c: ${item.color}` }, classSwatch(item), el("span", { class: "class-chip-name", text: item.name }));
 }
 
+/** The number of class colours (`classes.PALETTE`, the tokens `--class-1` ... `--class-24`). */
+export const PALETTE_SIZE = 24;
+
 /**
- * Read the 12 palette colours of the classes from the tokens (`--class-1` ... `--class-12`), so the colours
+ * Read the palette colours of the classes from the tokens (`--class-1` ... `--class-24`), so the colours
  * live only in `tokens.css`, where a test keeps them equal to `classes.PALETTE`.
  * @returns {string[]} the colours as "#rrggbb".
  */
 export function paletteColors() {
   const style = getComputedStyle(document.documentElement);
   const colors = [];
-  for (let n = 1; n <= 12; n += 1) {
+  for (let n = 1; n <= PALETTE_SIZE; n += 1) {
     const value = style.getPropertyValue(`--class-${n}`).trim();
     if (value) {
       colors.push(value.toLowerCase());

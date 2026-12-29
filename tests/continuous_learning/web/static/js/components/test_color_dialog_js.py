@@ -4,6 +4,7 @@ import json
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node
 
+from continuous_learning.projects import classes
 from continuous_learning.web.pages import STATIC_DIR
 
 MODULE = ("components", "color-dialog.js")
@@ -63,8 +64,8 @@ def test_the_dialog_offers_the_palette_first_and_the_picker_behind_more_colours(
 def test_every_palette_swatch_has_a_colour_name_in_both_languages_and_the_label_sits_on_its_own_line():
     for lang in ("en", "pt"):
         texts_lang = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
-        names = [texts_lang[f"ui.color.name.{n}"] for n in range(1, 13)]
-        assert len(set(names)) == 12 and "" not in names
+        names = [texts_lang[f"ui.color.name.{n}"] for n in range(1, len(classes.PALETTE) + 1)]
+        assert len(set(names)) == len(classes.PALETTE) and "" not in names
     css = (STATIC_DIR / "css" / "projects.css").read_text(encoding="utf-8")
     assert ".color-dialog .field-label { display: block; }" in css
 
