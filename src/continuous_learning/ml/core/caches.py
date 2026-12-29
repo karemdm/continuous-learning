@@ -36,6 +36,7 @@ from continuous_learning.ml.catalog.install import CACHE_FOLDER
 from continuous_learning.ml.catalog.weights import WEIGHTS_FOLDER
 from continuous_learning.ml.core import cleanup, purge
 from continuous_learning.ml.core.cleanup import folder_bytes
+from continuous_learning.ml.core.file_counts import count_files
 from continuous_learning.ml.core.run_folder import RUNS_DIR
 from continuous_learning.ml.embeddings.embeddings import EMBEDDINGS_FOLDER
 from continuous_learning.projects.image_records import THUMBS_FOLDER
@@ -99,46 +100,28 @@ def safe_folder(root: Path, relative: Path) -> Path | None:
     return resolved
 
 
-def has_content(root: Path, kind: str) -> bool:
-    """Tell whether a folder cache holds anything.
+def folder_state(root: Path, kind: str) -> tuple[bool, int]:
+    """Tell whether a folder cache holds anything and how many files it holds.
 
     Args:
         root: the home of the application.
         kind: ``pip``, ``hub``, ``embeddings``, ``thumbs``, ``runs`` or ``trash``.
 
     Returns:
-        True when one of its folders exists, is a plain folder and is not empty.
+        Whether one of its folders exists, is a plain folder and is not empty, and the number of files in
+        its plain folders (a link is one file, never followed; the counts come from ``count_files``).
     """
+    has_content = False
+    files = 0
     for relative in FOLDERS[kind]:
         try:
             folder = safe_folder(root, relative)
         except CacheNotClearable:
             continue
-        if folder is not None and any(folder.iterdir()):
-            return True
-    return False
-
-
-def content_files(root: Path, kind: str) -> int:
-    """Count the files a folder cache holds; a link is one file, never followed.
-
-    Args:
-        root: the home of the application.
-        kind: ``pip``, ``hub``, ``embeddings``, ``thumbs``, ``runs`` or ``trash``.
-
-    Returns:
-        The number of files in its plain folders (0 when none exists).
-    """
-    total = 0
-    for relative in FOLDERS[kind]:
-        try:
-            folder = safe_folder(root, relative)
-        except CacheNotClearable:
-            continue
-        if folder is None:
-            continue
-        total += sum(len(names) for _, _, names in os.walk(folder))
-    return total
+        if folder is not None:
+            has_content = has_content or any(folder.iterdir())
+            files += count_files(folder)
+    return has_content, files
 
 
 def empty_folder(folder: Path) -> None:
@@ -197,16 +180,17 @@ def report(
         ``busy`` (the kinds of the active jobs, or None); ``weights``: ``used`` and ``unused`` (how many
         files) with the ``files``, ``used_bytes`` and ``unused_bytes`` of ``cleanup.report``; ``embeddings``:
         the ``bytes``, ``vectors`` and ``projects`` of ``cleanup.report``; ``caches``: for ``pip``, ``hub``,
-        ``embeddings``, ``thumbs``, ``runs`` and ``trash``, whether each ``has_content``; ``files``: how many
-        files each of them holds (``content_files``); ``paths``: the folders (``folder_paths``).
+        ``embeddings``, ``thumbs``, ``runs`` and ``trash``, whether each holds anything; ``files``: how many
+        files each of them holds (``folder_state``); ``paths``: the folders (``folder_paths``).
     """
     detail = cleanup.report(scheduler, root, images, families, components)
+    states = {kind: folder_state(root, kind) for kind in FOLDERS}
     return {
         "busy": detail["busy"],
         "weights": counted(detail["weights"]),
         "embeddings": detail["embeddings"],
-        "caches": {kind: has_content(root, kind) for kind in FOLDERS},
-        "files": {kind: content_files(root, kind) for kind in FOLDERS},
+        "caches": {kind: state[0] for kind, state in states.items()},
+        "files": {kind: state[1] for kind, state in states.items()},
         "paths": folder_paths(root),
     }
 
@@ -233,8 +217,7 @@ def weights_report(
 ) -> JsonObject:
     """Say which weights files exist, as ``report`` does, without counting the other caches.
 
-    Walking the thumbnails of a big project takes a third of a second; the page that only wants the weights
-    does not pay for it.
+    The page that only wants the weights does not pay for the folders the report also looks at.
 
     Args:
         root: the home of the application.
