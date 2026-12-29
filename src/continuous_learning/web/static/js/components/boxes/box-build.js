@@ -362,7 +362,7 @@ export function buildBar(s) {
   const copy = el("div", { class: "copy-split", id: "label-copy-split" });
   copy.append(buildCopyButton(s), buildCopyPick(s));
   s.redo.after(copy);
-  s.fillButton = el("button", { type: "button", class: "btn btn-ghost label-fill", id: "label-fill" }, icon("layers"), el("span"));
+  s.fillButton = el("button", { type: "button", class: "btn btn-ghost label-fill", id: "label-fill" }, icon("layers"), el("span"), el("span", { class: "label-fill-value", "aria-hidden": "true" }));
   s.q("#label-fit").after(s.fillButton);
   s.fillButton.after(s.errorLayer.button);
   s.q(".label-toolbar").after(s.errorLayer.summary);

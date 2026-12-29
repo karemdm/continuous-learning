@@ -264,11 +264,11 @@ def test_label_fits_a_1440_by_900_window_with_its_rows_compacted():
     assert ".label-toolbar :is(#label-first, #label-last, #label-zoom) { display: none; }" in css
     bar = css[css.index("@container (max-width: 699px)") :].split("\n  }\n")[0]
     assert ".label-toolbar #label-copy-pick { inline-size: 1.25rem;" in bar  # also with Copy previous split
-    # Mark complete: its icon only below a 1440 px window with both panels open, its short word from there
-    icon_only = css[css.index("@container (max-width: 639px)") :].split("\n  }\n")[0]
-    assert (
-        ".label-toolbar .label-complete { padding-inline: 0; inline-size: var(--control-md); }" in icon_only
-    )
+    # Mark complete keeps its word on the one row from 1024 px: the fill gives way to its icon and value
+    narrow_bar = css[css.index("@container (max-width: 899px)") :].split("\n  }\n")[0]
+    assert ".label-toolbar .label-fill-value { display: inline; }" in narrow_bar
+    assert ".label-complete span" not in css
+    assert 'el("span", { class: "label-fill-value", "aria-hidden": "true" })' in read_box_screen()
     wide = css[css.index("@media (min-width: 1100px) {") :].split("\n}\n")[0]
     assert ".label-stage { gap: var(--space-1_5); }" in wide
     # the name line and the state strip share one row on a wide stage; a phone keeps its grid
@@ -411,7 +411,7 @@ def test_the_hint_of_shapes_is_a_band_under_the_image_from_768_px_and_never_over
     """The HUD no longer covers the image or shares its line with the buttons."""
     label = read_label_css()
     assert ".label-canvas:has(> .poly-hint) { flex-direction: column;" in label
-    assert ".poly-hint { flex: none; display: flex; min-block-size: 4rem; }" in label
+    assert ".poly-hint { flex: none; display: flex; min-block-size: 2.75rem; }" in label
     assert ".poly-hint > .poly-hud { position: static;" in label
     editor = read_polygon_editor()
     assert 's.hint = el("div", { class: "poly-hint" }, s.hud);' in editor and "    hud: s.hint," in editor
