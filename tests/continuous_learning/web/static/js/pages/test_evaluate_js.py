@@ -262,3 +262,26 @@ def test_the_likely_card_is_on_evaluate_with_a_measured_reference_set_of_a_class
       body(root).querySelectorAll("section").length > 3];
     """)
     assert found == [1, True]
+
+
+@needs_node
+def test_the_images_kept_to_measure_do_not_count_as_left_to_label_in_the_next_step():
+    found = run("""
+    const measured = { ...card(1), measure: { status: "measured", n: 8, accuracy: 0.9 } };
+    const steps = [];
+    for (const images of [10, 12]) {
+      serve({ models: [measured], suggesting: 1, total: 8, labeled: 2 });
+      // the summary counts the 8 images kept to measure among the unlabeled ones
+      const summary = answers[BASE + "/labels/summary"].body;
+      Object.assign(summary, { total_images: images, unlabeled: images - 2 });
+      const root = make();
+      mod.showEvaluate(root, () => {});
+      await settle();
+      const next = root.querySelector(".evaluate-next-host").textContent;
+      steps.push([next.includes("ui.evaluate.next.use_kept"), next.includes("ui.evaluate.next.label")]);
+      root.remove();
+    }
+    return steps;
+    """)
+    # every image labeled or kept: use the kept ones as examples; two left to label: label them
+    assert found == [[True, False], [False, True]]
