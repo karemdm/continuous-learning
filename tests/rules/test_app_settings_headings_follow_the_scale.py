@@ -13,7 +13,7 @@ STATIC = Path(__file__).resolve().parents[2] / "src" / "continuous_learning" / "
 def test_each_cache_is_one_level_under_caches():
     card = (STATIC / "js" / "components" / "storage-card.js").read_text(encoding="utf-8")
     assert re.search(r'el\("h3", \{ class: "storage-section", text: t\("ui.storage.caches.title"\)', card)
-    for key in ("ui.storage.embeddings.title", "ui.storage.weights.title", "ui.storage.kind.${kind}.title"):
+    for key in ("ui.storage.embeddings.title", "ui.storage.weights.files", "ui.storage.kind.${kind}.title"):
         line = next(text for text in card.splitlines() if key in text and "storage-head" in text)
         assert 'el("h4"' in line, line
 
