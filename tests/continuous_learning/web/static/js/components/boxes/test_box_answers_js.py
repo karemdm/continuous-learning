@@ -92,66 +92,22 @@ def test_delete_removes_the_selected_box_else_rejects_the_active_suggestion():
 
 
 @needs_node
-def test_the_last_answered_suggestion_says_the_image_is_waiting_to_be_marked_complete():
-    shown = dom_run(
-        MODULE,
-        SCREEN
-        + """
-        flags.count = 1;
-        mod.answerSuggestion(s, false);
-        const midway = toastTexts();
-        flags.count = 0;
-        mod.answerSuggestion(s, false);
-        const afterAccept = toastTexts();
-        s.shaped = true;
-        mod.rejectSuggestion(s, "sug9");
-        return { calls, midway, afterAccept, final: toastTexts() };
-        """,
-    )
-    assert shown["calls"] == [["accept"], ["accept"], ["rejectOne", "sug9"]]
-    assert shown["midway"] == []
-    assert shown["afterAccept"] == ["ui.boxreview.all_answered"]
-    assert shown["final"] == ["ui.maskreview.all_answered"]
-
-
-@needs_node
-def test_nothing_is_said_when_the_image_is_complete_or_the_answer_changed_nothing():
-    shown = dom_run(
-        MODULE,
-        SCREEN
-        + """
-        flags.complete = true;
-        mod.answerSuggestion(s, true);
-        flags.complete = false;
-        flags.answered = false;
-        mod.answerSuggestion(s, true);
-        return toastTexts();
-        """,
-    )
-    assert shown == []
-
-
-@needs_node
-def test_accept_all_speaks_only_when_nothing_is_left_to_answer():
+def test_the_answers_to_the_suggestions_say_nothing_in_a_toast():
     shown = dom_run(
         MODULE,
         SCREEN
         + """
         flags.count = 0;
-        flags.total = 3;
-        mod.acceptAll(s);
-        const left = toastTexts();
         flags.total = 0;
+        mod.answerSuggestion(s, false);
+        mod.answerSuggestion(s, true);
+        mod.rejectSuggestion(s, "sug9");
         mod.acceptAll(s);
-        flags.accepted = 0;
-        toasts.replaceChildren();
-        mod.acceptAll(s);
-        return { calls, left, none: toastTexts() };
+        return { calls, toasts: toastTexts() };
         """,
     )
-    assert shown["calls"] == [["acceptAll", True]] * 3  # every box the slider shows
-    assert shown["left"] == []
-    assert shown["none"] == []
+    assert shown["calls"] == [["accept"], ["reject"], ["rejectOne", "sug9"], ["acceptAll", True]]
+    assert shown["toasts"] == []
 
 
 @needs_node

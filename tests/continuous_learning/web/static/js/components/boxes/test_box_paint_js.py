@@ -298,7 +298,7 @@ const said = [];
 const bar = {
   setScored: (on) => said.push(["scored", on]),
   setSource: (model) => said.push(["source", model]),
-  setScores: () => {}, value: () => 0, setTally: () => {},
+  setScores: () => {}, value: () => 0, setTally: () => {}, reserve: () => {},
 };
 const review = (model, scored) => ({
   model: () => model, scored: () => scored, scores: () => [], tally: () => ({ shown: 1, total: 1 }),

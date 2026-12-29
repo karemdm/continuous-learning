@@ -8,11 +8,13 @@ STORE_URL = json.dumps(STATIC_DIR.joinpath("js", "shell", "store.js").as_uri())
 
 SETUP = """
 const log = { changes: [], accepted: 0, batches: 0 };
+let complete = false;
 const make = () => mod.createMaskThreshold({
   projectId: "p1",
   onChange: (value) => log.changes.push(value),
   onAcceptAll: () => { log.accepted += 1; },
   onBatch: () => { log.batches += 1; },
+  isComplete: () => complete,
 });
 const bar = make();
 const tally = (shown, total, acceptable) => bar.setTally({ shown, total, acceptable });
@@ -233,3 +235,23 @@ def test_the_reason_no_suggestion_can_be_likely_follows_the_calibration_of_the_v
         ["ui.maskreview.likely.too_few", True],
         ["ui.maskreview.likely.unreachable", True],
     ]
+
+
+@needs_node
+def test_the_bar_keeps_its_place_and_says_every_suggestion_is_answered_until_the_image_changes():
+    found = run("""
+    const count = bar.element.querySelector(".threshold-count");
+    tally(0, 0, 0);
+    const gone = bar.element.hidden;
+    bar.reserve(true);
+    tally(0, 0, 0);
+    const kept = [bar.element.hidden, bar.element.classList.contains("is-answered"), count.textContent];
+    complete = true;
+    bar.refresh();
+    return { gone, kept, done: count.textContent };
+    """)
+    assert found == {
+        "gone": True,
+        "kept": [False, True, "ui.maskreview.threshold.answered"],
+        "done": "ui.maskreview.threshold.answered_done",
+    }

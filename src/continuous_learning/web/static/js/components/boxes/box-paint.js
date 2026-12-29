@@ -50,6 +50,7 @@ export function paintButtons(s) {
   s.completeButton.querySelector(".label-long").textContent = t("ui.boxes.complete.mark");  // a toggle keeps its text; `aria-pressed` says the state
   s.completeButton.querySelector(".label-short").textContent = s.say("ui.boxes.complete.short");
   s.completeButton.title = s.say(complete ? "ui.boxes.complete.hint_done" : "ui.boxes.complete.hint");
+  s.threshold?.refresh();  // the line of an answered image tells whether it is complete
 }
 
 /**
@@ -210,14 +211,12 @@ export function paintThreshold(s) {
   }
   const tally = s.review.tally();
   const image = s.queue.current();
-  if (!s.shaped) {
-    if (tally.total > 0) {
-      s.answeredFor = image?.id ?? null;
-    } else if (image?.id !== s.answeredFor) {
-      s.answeredFor = null;
-    }
-    s.threshold.reserve(s.answeredFor !== null);  // the bar keeps its place when the last suggestion is answered
+  if (tally.total > 0) {
+    s.answeredFor = image?.id ?? null;
+  } else if (image?.id !== s.answeredFor) {
+    s.answeredFor = null;
   }
+  s.threshold.reserve(s.answeredFor !== null);  // the bar keeps its place when the last suggestion is answered
   s.threshold.setTally({ ...tally, acceptable: s.review.acceptable() });
   if (image?.suggestion && tally.total === 0) {
     s.queue.update(image.id, { suggestion: null });  // every suggested box of the image was answered

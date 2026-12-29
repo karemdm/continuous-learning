@@ -50,7 +50,7 @@ import { applyReview, createClass, maskUrl, openBatch, readSteps, refreshSummary
 import { closeDraw, deleteRow, digitOf, duplicateSelected, filterChanged, hideAll, hoverRow, modelSeen, openDraw, pickedSuggestion, reviewChanged, rowsVisibility, scopeChanged, selectBox, selectRow, swipeImage, thresholdChanged, tuneChanged } from "./box-hooks.js";
 import { askConflict, changed, readCurrentAgain, removeAllBoxes, reviewSaved, saved, toggleAbsent, toggleComplete, travel } from "./box-marks.js";
 import { canLeave, chooseClass, cycleFill, imageGone, keysBackToImage, setQueueOpen, setTool, showImage, visible } from "./box-nav.js";
-import { announce, paintButtons, paintHelp, paintNextReady, paintQueue, paintSave, paintScope, paintZoom, placeActions } from "./box-paint.js";
+import { announce, currentState, paintButtons, paintHelp, paintNextReady, paintQueue, paintSave, paintScope, paintZoom, placeActions } from "./box-paint.js";
 import { AUTO_KEY, HELP_NOTE, QUEUE_KEY } from "./box-state.js";
 import { paintCanvasKeys, paintStrip } from "./box-strip.js";
 
@@ -182,6 +182,7 @@ export function buildReview(s) {
     onChange: (value) => thresholdChanged(s, value),
     onAcceptAll: () => acceptAll(s),
     onBatch: () => openBatch(s),
+    isComplete: () => Boolean(currentState(s)?.complete),
   });
   s.errorLayer = createErrorLayer({
     host: s.canvas.layer("errors"),
