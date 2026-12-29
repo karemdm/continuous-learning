@@ -24,11 +24,12 @@ export function askLearnAgain(params, unseen = null) {
     let answer = false;
     const again = { label: t("ui.learn.same.confirm"), kind: unseen ? "secondary" : "primary", onClick: () => void (answer = "again") };
     const suggest = { label: unseen ? suggestWords(unseen.count) : "", onClick: () => void (answer = "suggest") };
-    openDialog({
+    const handle = openDialog({
       title: t("ui.learn.same.title"),
       body: el("div", { class: "form" }, el("p", { text: body })),
       actions: unseen ? [again, suggest] : [again],
       onClose: () => resolve(answer),
     });
+    handle.element.classList.toggle("dialog-lg", Boolean(unseen));  // three buttons: keep them on one row
   });
 }

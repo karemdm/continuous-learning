@@ -1,0 +1,1 @@
+- The "Nothing new to learn" dialog keeps its three buttons on one row at tablet widths.

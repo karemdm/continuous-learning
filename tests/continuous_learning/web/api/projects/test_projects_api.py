@@ -358,6 +358,18 @@ def test_reorder_classes(client):
     ]
 
 
+def test_rename_classes_swaps_names(client):
+    project_id = create(client)["id"]
+    for name in ("Rose", "Tulip"):
+        client.post(f"/api/projects/{project_id}/types/classification/classes", json={"name": name})
+    url = f"/api/projects/{project_id}/types/classification/classes/names"
+    response = client.put(url, json={"names": {"c001": "Tulip", "c002": "Rose"}})
+    assert response.status_code == 200
+    assert [(c["id"], c["name"]) for c in response.json()] == [("c001", "Tulip"), ("c002", "Rose")]
+    response = client.put(url, json={"names": {"c001": "rose"}})
+    assert (response.status_code, response.json()["code"]) == (409, "name_taken")
+
+
 def test_reorder_classes_errors(client):
     project_id = create(client)["id"]
     for name in ("Rose", "Tulip"):

@@ -1,0 +1,1 @@
+- Rename several classes: a swap or any permutation of names is saved, in one request.

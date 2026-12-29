@@ -9,7 +9,7 @@ unique inside an annotation type; two annotation types may each have a class cal
 """
 
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
 from functools import partial
 
@@ -270,6 +270,34 @@ class Classes:
         )
         return find(project, class_id, annotation_type)
 
+    def rename_many(
+        self, project_id: str, names: Mapping[str, str], *, annotation_type: str = CLASSIFICATION
+    ) -> tuple[ProjectClass, ...]:
+        """Rename several classes in one write, so names can be swapped or shifted between classes.
+
+        Names are only compared with each other once all of them are applied; a bad one changes nothing.
+
+        Args:
+            project_id: the project id.
+            names: the new name of each class to rename, by class id.
+            annotation_type: the annotation type of the classes.
+
+        Returns:
+            The classes of the annotation type after the change.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            ClassNotFound: if the annotation type has no such class.
+            NameEmpty: if a name is empty.
+            NameTooLong: if a name is too long.
+            NameTaken: if two classes of the annotation type would have the same name.
+            ClassReserved: if a name is given to the reserved Normal class that differs from its own.
+        """
+        clean = {class_id: clean_name(name) for class_id, name in names.items()}
+        project = self.projects.update(project_id, partial(self._renamed, annotation_type, clean))
+        return project.classes_of(annotation_type)
+
     def describe(
         self, project_id: str, class_id: str, description: str, *, annotation_type: str = CLASSIFICATION
     ) -> ProjectClass:
@@ -398,6 +426,37 @@ class Classes:
             color=item.color if color is None else color,
         )
         return swap(project, changed)
+
+    @staticmethod
+    def _renamed(annotation_type: str, names: Mapping[str, str], project: Project) -> Project:
+        """Give several classes of an annotation type new names at once.
+
+        Args:
+            annotation_type: the annotation type of the classes.
+            names: the trimmed new name of each class to rename, by class id.
+            project: the current project.
+
+        Returns:
+            The project with the classes renamed.
+
+        Raises:
+            TypeNotFound: if the project does not have the annotation type.
+            ClassNotFound: if the annotation type has no such class.
+            NameTaken: if two classes of the annotation type would have the same name.
+            ClassReserved: if a name is given to the reserved Normal class that differs from its own.
+        """
+        for class_id, name in names.items():
+            item = find(project, class_id, annotation_type)
+            if item.reserved and name != item.name:
+                raise ClassReserved(item.name)
+            project = swap(project, replace(item, name=name))
+        seen: set[str] = set()
+        for item in project.classes_of(annotation_type):
+            key = name_key(item.name)
+            if key in seen:
+                raise NameTaken(item.name)
+            seen.add(key)
+        return project
 
     @staticmethod
     def _reordered(annotation_type: str, order: tuple[str, ...], project: Project) -> Project:

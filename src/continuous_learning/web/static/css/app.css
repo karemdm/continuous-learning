@@ -347,6 +347,7 @@ span.chip, .badge {
   box-shadow: var(--elev-3);
   overflow: auto;
 }
+.dialog-lg { inline-size: min(50rem, calc(100vw - 2 * var(--space-4))); }  /* three long buttons stay on one row */
 .dialog::backdrop { background: var(--backdrop); }
 .dialog-head { position: sticky; inset-block-start: 0; z-index: 3; background: var(--float-bg); display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-block-size: 48px; padding: var(--space-2) var(--space-5); border-block-end: 1px solid var(--border); }
 .dialog-title { font-size: var(--text-lg); line-height: 1.5; font-weight: var(--weight-strong); }

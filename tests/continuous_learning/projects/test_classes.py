@@ -108,6 +108,28 @@ def test_edit_color(classes, projects, project):
         classes.edit(project.id, "c999", color="#112233")
 
 
+def test_rename_many_swaps_names_in_one_write(classes, projects, project):
+    a = classes.add(project.id, "A")
+    b = classes.add(project.id, "B")
+    result = classes.rename_many(project.id, {a.id: "B", b.id: " A "})
+    assert [c.name for c in result] == ["B", "A"]
+    assert names(projects, project.id) == ["B", "A"]
+
+
+def test_rename_many_changes_nothing_when_a_name_is_refused(classes, projects, project):
+    a = classes.add(project.id, "A")
+    b = classes.add(project.id, "B")
+    with pytest.raises(NameTaken):
+        classes.rename_many(project.id, {a.id: "X", b.id: "x"})
+    with pytest.raises(NameTaken):
+        classes.rename_many(project.id, {a.id: "B"})
+    with pytest.raises(NameEmpty):
+        classes.rename_many(project.id, {a.id: "X", b.id: " "})
+    with pytest.raises(ClassNotFound):
+        classes.rename_many(project.id, {a.id: "X", "c999": "Y"})
+    assert names(projects, project.id) == ["A", "B"]
+
+
 def test_reorder_changes_only_the_order(classes, projects, project):
     ids = [classes.add(project.id, n).id for n in ("A", "B", "C")]
     result = classes.reorder(project.id, [ids[2], ids[0], ids[1]])

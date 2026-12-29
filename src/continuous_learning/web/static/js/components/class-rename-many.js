@@ -4,7 +4,7 @@
  * @module components/class-rename-many
  */
 
-import { ApiError, api, codeText, errorText } from "../shell/api.js";
+import { api, codeText, errorText } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { nameKey, nameProblem } from "../shell/field-rules.js";
@@ -39,34 +39,16 @@ export function planRenames(classes, text) {
 }
 
 /**
- * Save the new names one at a time; a name another class still has is retried after the others (a chain of renames
- * works, a swap does not).
+ * Save all the new names in one request, so a swap or a chain of renames is not blocked by a name still in use.
  * @param {string} base - the route of the classes of the type.
  * @param {Array<{item: Object, name: string}>} changed - the classes to rename.
  * @param {Function} onSaved - called with each class as saved.
  * @returns {Promise<void>} resolves when every name is saved; rejects with the error that stopped it.
  */
 async function saveRenames(base, changed, onSaved) {
-  let pending = changed;
-  while (pending.length > 0) {
-    const later = [];
-    let last = null;
-    for (const row of pending) {
-      try {
-        onSaved(await api(`${base}/${row.item.id}`, { method: "PATCH", quiet: true, body: { name: row.name } }));
-      } catch (error) {
-        if (!(error instanceof ApiError) || error.code !== "name_taken") {
-          throw error;
-        }
-        later.push(row);
-        last = error;
-      }
-    }
-    if (later.length === pending.length) {
-      throw last;  // none could go: they wait for each other
-    }
-    pending = later;
-  }
+  const names = Object.fromEntries(changed.map((row) => [row.item.id, row.name]));
+  const saved = await api(`${base}/names`, { method: "PUT", quiet: true, body: { names } });
+  saved.filter((item) => item.id in names).forEach(onSaved);
 }
 
 /**
