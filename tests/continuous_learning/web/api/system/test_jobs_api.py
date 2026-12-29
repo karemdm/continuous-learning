@@ -60,7 +60,9 @@ def test_the_list_is_empty_at_first(client):
     assert response.status_code == 200 and response.json() == {"jobs": [], "total": 0}
 
 
-def test_a_job_has_the_shape_the_interface_polls(client, scheduler):
+def test_a_job_has_the_shape_the_interface_polls(client, scheduler, monkeypatch):
+    now = [100.0]  # a fixed clock: the ETA does not depend on how fast the machine runs the test
+    monkeypatch.setattr(scheduler, "_clock", lambda: now[0])
     started, gate = threading.Event(), threading.Event()
     job = scheduler.submit("demo", partial(hold, started, gate), "p0001", {"path": "x"})
     assert started.wait(WAIT)
@@ -89,6 +91,8 @@ def test_a_job_has_the_shape_the_interface_polls(client, scheduler):
         "ahead": 0,
     }
     assert body["created"] and body["started"]
+    now[0] += 6  # past 5 s at 2 of 10: 6 s for 2 gives 24 s for the 8 left
+    assert client.get(f"/api/jobs/{job.id}").json()["eta_seconds"] == 24
     gate.set()
     done = poll(client, job.id, "done")
     assert done["result"] == {"ok": True} and done["finished"]
