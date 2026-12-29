@@ -251,12 +251,12 @@ export function likelyUsedNote(card) {
   if ((BOX_TYPES.has(card.type) || SHAPE_TYPES.has(card.type)) && calibration && calibration.status !== "calibrated") {
     // the images left are those of the time of the card: the review bar, which reads them now, says when they fall short
     const { images_left: _left, ...found } = calibration;
-    return el("p", { class: "muted likely-used", text: (BOX_TYPES.has(card.type) ? noLikelyText : noLikelyMaskText)(found) });
+    return el("p", { class: "muted likely-used", text: `${(BOX_TYPES.has(card.type) ? noLikelyText : noLikelyMaskText)(found)} ${t("ui.likely.what")}` });
   }
   const checking = card.approach === "finetune" && typeof card.split?.validation === "number";  // a fine-tune sets it on its checking examples
   const own = card.head?.likely ? { ...card.head.likely, examples: checking ? card.split.validation : card.support?.n ?? 0, checking } : null;
   const text = usedText(card.number, card.likely_level, card.type, own);
-  return text ? el("p", { class: "muted likely-used", text }) : null;
+  return text ? el("p", { class: "muted likely-used", text: `${text} ${t("ui.likely.what")}` }) : null;
 }
 
 /**
@@ -279,8 +279,8 @@ export function answersImages(card) {
  *   the suggestions come from) says when the labels changed since it learned (`data_changed` of the list).
  * @param {boolean} options.canCompare - there are two or more versions, so one can be compared with another.
  * @param {{open: boolean}} options.view - whether the table of the epochs is shown.
- * @param {Object} options.actions - `{makeCurrent, predict, export, exportData, compare, remove, openRun}` handlers
- *   (`openRun(job)` opens the run that made the version in Runs; `exportData` exports the images it learned from and
+ * @param {Object} options.actions - `{makeCurrent, predict, export, exportData, compare, remove}` handlers
+ *   (`exportData` exports the images it learned from and
  *   was measured on, offered when the version kept their ids).
  * @param {{text: string, busy: boolean}|null} options.predicting - the state of a prediction that runs.
  * @param {{accepted: number, reviewed: number, fraction: number}|null} [options.review] - what a person did with the
@@ -316,8 +316,7 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
   }
   // the only place a version is deleted: a visible button, not a menu of one item
   buttons.push(el("button", { type: "button", class: "btn btn-secondary btn-danger-outline", "aria-label": t("ui.models.versions.delete_named", { model: card.number }), onclick: () => actions.remove(card.number) }, icon("trash"), el("span", { text: t("ui.models.delete.button") })));
-  const runLink = card.run?.job && actions.openRun ? el("button", { type: "button", class: "btn btn-link", text: t("ui.models.versions.run", { number: card.run.seq ?? "–" }), onclick: () => actions.openRun(card.run.job) }) : null;
-  const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h2", { text: title }), runLink, isCurrent ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.versions.current") })) : null, (isCurrent || suggesting === card.number) && card.data_changed === true ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.data_changed_help"), text: t("ui.models.versions.data_changed") }) : null, shapes && card.output ? el("span", { class: "badge", text: t(card.output === "region_probs" ? "ui.models.output.region_probs" : "ui.models.output.instance_masks") }) : null, card.source_stale ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.stale_help"), text: t("ui.models.versions.stale") }) : null, card.stale ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.stale_regions_help"), text: t("ui.models.versions.stale_regions") }) : null, card.needs_reinstall ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.needs_reinstall_help"), text: t("ui.models.versions.needs_reinstall") }) : null), el("div", { class: "card-actions" }, ...buttons));
+  const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h2", { text: title }), isCurrent ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.versions.current") })) : null, (isCurrent || suggesting === card.number) && card.data_changed === true ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.data_changed_help"), text: t("ui.models.versions.data_changed") }) : null, shapes && card.output ? el("span", { class: "badge", text: t(card.output === "region_probs" ? "ui.models.output.region_probs" : "ui.models.output.instance_masks") }) : null, card.source_stale ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.stale_help"), text: t("ui.models.versions.stale") }) : null, card.stale ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.stale_regions_help"), text: t("ui.models.versions.stale_regions") }) : null, card.needs_reinstall ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.needs_reinstall_help"), text: t("ui.models.versions.needs_reinstall") }) : null), el("div", { class: "card-actions" }, ...buttons));
   const note = card.source && card.approach === "derived" && !shapes ? el("p", { class: "muted version-source", text: [t(card.source.type === ANOMALY ? "ui.models.versions.follows_anomaly" : "ui.models.versions.follows", { model: card.source.model }), isCurrent ? t("ui.models.predict.derived") : ""].filter(Boolean).join(" ") }) : isCurrent && !answersImages(card) ? el("p", { class: "muted", text: t("ui.models.predict.memory") }) : card.output === "region_probs" && card.provides_scores === false ? el("p", { class: "muted", text: t("ui.models.output.no_scores") }) : null;
   const status = predicting ? el("p", { class: "muted", role: "status", text: predicting.text }) : null;
   const boxes = isBoxCard(card) || shapes;

@@ -43,7 +43,6 @@ export function createVersionList(ctx) {
     predict: (number) => predict(s, number),
     export: (number) => openModelExport(ctx, number),
     exportData: (number) => openVersionData(ctx, number),
-    openRun: (job) => ctx.openRun(job),
     remove: (number) => deleteVersionDialog(ctx, number),
     compare: (number) => compareWith(s, number),
   };

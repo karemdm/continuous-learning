@@ -376,8 +376,9 @@ def test_a_version_of_boxes_or_masks_says_why_no_suggestion_can_be_likely():
         ];
         """,
     )
-    assert shown[0] == ENGLISH["ui.boxreview.likely.too_few"]
-    assert shown[1] == ENGLISH["ui.maskreview.likely.more.other"].replace("{count}", "53")
+    what = " " + ENGLISH["ui.likely.what"]
+    assert shown[0] == ENGLISH["ui.boxreview.likely.too_few"] + what
+    assert shown[1] == ENGLISH["ui.maskreview.likely.more.other"].replace("{count}", "53") + what
     assert shown[2:] == [None, None]
 
 

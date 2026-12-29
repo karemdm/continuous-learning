@@ -4471,6 +4471,7 @@
   "ui.models.compare.groups.none": "The two versions answered no common image kept to measure.",
   "ui.models.compare.groups.unavailable_answers": "One of the two versions kept no answers, so the pair cannot be split by group. A version made now keeps them.",
   "ui.models.compare.groups.unavailable_measure": "One of the two versions was measured before it kept the boxes of its measure, so the pair cannot be split by group. Measure it again and it keeps them.",
+  "ui.likely.what": "The Likely level is the minimum confidence a suggestion needs to be Likely; a higher level answers fewer images, and more of them right.",
   "ui.likely.title": "Likely level",
   "ui.likely.intro": "How many images kept to measure the version answers as Likely at each level, and how many of those are right, from the answers it kept. A stricter level answers fewer images as Likely, and more of them are right.",
   "ui.likely.intro_anomaly": "How many images kept to measure the version answers as Likely abnormal at each level, and how many of those are defect images, from the scores it kept. A stricter level answers fewer images as Likely abnormal, and more of them are defect images.",
