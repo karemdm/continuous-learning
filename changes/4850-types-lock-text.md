@@ -1,0 +1,1 @@
+- Project settings, Annotation types: the Classification row explains why its choice is fixed once, under the check box; the action column says only "Fixed".
