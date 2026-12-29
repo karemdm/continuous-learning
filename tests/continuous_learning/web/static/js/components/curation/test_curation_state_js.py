@@ -94,3 +94,22 @@ def test_counts_follow_the_scope_and_wait_for_the_similar_check():
     assert shown["one"]["odd"] == 1 and shown["one"]["exposure"] == 0
     assert shown["one"]["picks"] is None
     assert shown["one"]["excluded"] == 1
+
+
+@needs_node
+def test_the_checks_of_a_scope_without_embedded_images_are_not_run_instead_of_zero():
+    shown = node_run(
+        MODULE,
+        """
+        const counts = { leaks: 0, duplicates: 0, similar: 0 };
+        const parts = { findings: { ready: true, similar_ready: true, counts },
+          labelCheck: { ready: true, count: 0 }, health: null, excluded: null };
+        const count = (data) =>
+          mod.countChecks({ parts, task: 2, picks: { picks: [] }, map: { m: { data } } });
+        const bare = count({ ready: true, count: 0, total: 5 });
+        const some = count({ ready: true, count: 3, total: 5 });
+        const names = ["leaks", "duplicates", "similar", "mislabels", "picks"];
+        return { bare: names.map((name) => bare[name]), some: some.leaks };
+        """,
+    )
+    assert shown == {"bare": [None] * 5, "some": 0}

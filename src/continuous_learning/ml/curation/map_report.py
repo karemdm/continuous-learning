@@ -248,7 +248,8 @@ def build_map(
         by ``POST /api/ml/install-extra``), ``method`` (``umap`` or ``pca``), ``layout`` (its name, kept by a
         region), ``fresh`` (the map is made for the images embedded now), ``clustering`` (``method`` and
         ``k`` of the clusters shown, ``chosen`` (the same for the method chosen) and ``sklearn`` (HDBSCAN and
-        Ward can run)), ``count`` and, in columns of equal
+        Ward can run)), ``count`` (the embedded images of the scope on the map), ``total`` (all the images of
+        the scope, so the screen can say how many have no embedding yet) and, in columns of equal
         length, ``ids``,
         ``x``, ``y``, ``cluster``, ``role`` (``taught``, ``measure``, ``in_progress`` or ``unlabeled``),
         ``label`` (class id of a taught image), ``task`` and ``group`` (the duplicate group of an image
@@ -289,6 +290,7 @@ def build_map(
     copies = {key for group in members_of(by_image).values() if len(group) > 1 for key in group}
     member = tasks.membership(project_id)
     chosen = [ids[row] for row in keep]
+    active = set(images.active(project_id))
     role = [roles.get(item, ROLE_UNLABELED) for item in chosen]
     label = [classes.get(item) if roles.get(item) == ROLE_TAUGHT else None for item in chosen]
     names = {item.id: item.name for item in project.classes_of(annotation_type)}
@@ -300,6 +302,7 @@ def build_map(
         fresh=fresh,
         clustering={**shown.as_json(), "chosen": wanted.as_json(), "sklearn": sklearn_installed},
         count=len(chosen),
+        total=len(active if scope is None else active & scope),
         ids=chosen,
         x=[round(float(xy[row, 0]), 4) for row in keep],
         y=[round(float(xy[row, 1]), 4) for row in keep],

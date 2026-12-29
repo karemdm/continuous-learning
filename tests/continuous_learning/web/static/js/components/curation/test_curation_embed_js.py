@@ -301,3 +301,18 @@ def test_the_embed_status_shows_only_once_the_job_is_queued_and_not_behind_the_c
         """,
     )
     assert shown == {"asking": True, "queued": False, "ended": True}
+
+
+@needs_node
+def test_the_line_over_a_partial_map_says_how_many_images_are_missing_and_embeds_them():
+    shown = dom_run(
+        MODULE,
+        """
+        let runs = 0;
+        const block = mod.partialBlock(async () => { runs += 1; }, "p1", { count: 60, total: 65 });
+        block.querySelector("button").click();
+        await tick();
+        return { text: block.querySelector("p").textContent, runs, buttons: block.querySelectorAll("button").length };
+        """,
+    )
+    assert shown == {"text": "ui.curation.map.partial", "runs": 1, "buttons": 1}

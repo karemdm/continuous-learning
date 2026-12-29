@@ -97,6 +97,7 @@ def test_a_stored_map_is_used_when_it_matches_and_the_scope_filters_the_same_coo
     assert full["method"] == "umap" and full["fresh"] is True and full["x"][0] == -1.0
     scoped = build_map(images, labels, tasks, "p1", "classification", task=2)
     assert scoped["count"] == 12 and scoped["ids"] == ids[12:] and scoped["x"] == full["x"][12:]
+    assert full["total"] == scoped["total"] + 12 == 24  # every image of the scope, embedded or not
     write_map(folder, "fp1", StoredMap("old-key", ids, xy, np.zeros(24, dtype=np.int64), "umap"))
     assert build_map(images, labels, tasks, "p1", "classification")["method"] == "pca"
 
