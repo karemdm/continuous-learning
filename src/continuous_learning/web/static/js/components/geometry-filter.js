@@ -121,7 +121,8 @@ function toggleIssues(s) {
  * @param {Object} s - the state of the screen.
  */
 function leaveIssues(s) {
-  const before = s.issuesFilter.before ?? { filter: LABELED, index: 0 };
+  // opened from the address, the list it left is not known: Labeled, on the image on screen
+  const before = s.issuesFilter.before ?? { filter: LABELED, index: 0, image: s.queue.current() };
   const image = before.image ?? null;
   s.issuesFilter.before = null;
   s.filter = withClassIds(before.filter, s.filter.classIds ?? []);

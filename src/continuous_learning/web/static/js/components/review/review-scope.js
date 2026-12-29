@@ -5,7 +5,7 @@
  */
 
 import { api } from "../../shell/api.js";
-import { ALL, CHECKING, withClassIds, statusSegment } from "../../shell/image-filter.js";
+import { ALL, CHECKING, ISSUES, withClassIds, statusSegment } from "../../shell/image-filter.js";
 import { writeSetting } from "../../shell/store.js";
 import { checkFilter } from "../label/label-check.js";
 import { scopeQuery } from "../scope-bar.js";
@@ -62,14 +62,19 @@ export function segmentFilter(s, segment, level = null, status = null) {
 /**
  * Give the filter a Label screen starts with when another page asked for it (`takeRequestedReview`).
  * @param {Object} s - the state of the screen (`classIds`, `includeHeld`, `order`).
- * @param {{segment: string|null, level: string|null, check?: string}} asked - what was asked; a null segment is
- *   every image (the **Open in Label** of the image viewer of Data); `check` starts "Check labels" on that choice
- *   of images (`all` or `flagged`, the link of Overview; `classes`, the classes of the address, when it kept the walk).
+ * @param {{segment: string|null, level: string|null, check?: string, issues?: boolean}} asked - what was asked; a
+ *   null segment is every image (the **Open in Label** of the image viewer of Data); `check` starts "Check labels"
+ *   on that choice of images (`all` or `flagged`, the link of Overview; `classes`, the classes of the address, when
+ *   it kept the walk); `issues` lists the images with geometry issues (boxes and shapes only: `geometry`).
+ * @param {boolean} [geometry=false] - true on a screen with the geometry filter.
  * @returns {Object} the filter.
  */
-export function askedFilter(s, asked) {
+export function askedFilter(s, asked, geometry = false) {
   if (asked.check) {
     return checkFilter(asked.check, s.classIds ?? []);
+  }
+  if (asked.issues && geometry) {
+    return { kind: ISSUES, classIds: s.classIds ?? [] };
   }
   return asked.segment === null ? withClassIds(ALL, s.classIds) : segmentFilter(s, asked.segment, asked.level ?? null);
 }
@@ -78,14 +83,14 @@ export function askedFilter(s, asked) {
  * Give the segment of the review filter that shows a filter of the queue.
  * @param {{kind: string}} filter - the filter of the queue.
  * @returns {string|null} `labeled` for the states Complete and No object, `to_label` for In progress (an image in
- *   progress is still to label), null for every image (with or without classes) and for "Check labels", else the kind
- *   of the filter.
+ *   progress is still to label), null for every image (with or without classes), for "Check labels" and for the
+ *   geometry filter, else the kind of the filter.
  */
 export function reviewSegment(filter) {
   if (filter.kind === "status") {
     return statusSegment(filter);
   }
-  return filter.kind === "all" || filter.kind === "class" || filter.kind === CHECKING ? null : filter.kind;
+  return ["all", "class", CHECKING, ISSUES].includes(filter.kind) ? null : filter.kind;
 }
 
 /**
