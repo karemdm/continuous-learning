@@ -23,6 +23,7 @@
 .cur-tile[data-tone="neutral"] .cur-tile-icon { color: var(--text-2); }  /* nothing found, or no count yet: no alarm */
 .cur-tile.is-pending:not([aria-pressed="true"]) { background: transparent; border-style: dashed; border-color: var(--border-strong); }  /* no count yet: unlike a check that found 0 */
 .cur-tile.is-pending .cur-tile-label { color: var(--text-2); }
+.cur-tile.is-partial:not([aria-pressed="true"]) { border-style: dashed; border-color: var(--border-strong); }  /* a count on some images only */
 .cur-tile-text { display: grid; line-height: 1.2; }
 .cur-tile-count { font-family: var(--mono); font-size: var(--text-lg); font-weight: 600; }
 .cur-tile-count.is-pending { color: var(--text-2); }  /* the dash of a check with no count yet */
@@ -211,6 +212,7 @@
   .cur-tile-icon .icon { inline-size: var(--icon-sm); block-size: var(--icon-sm); }
   .cur-tile-text { display: flex; align-items: baseline; gap: var(--space-1_5); white-space: nowrap; }
   .cur-tile-find { display: none; }
+  .cur-tile.is-partial .cur-tile-find { display: inline; }  /* a count on some images only says so, even as a chip */
   .cur-tile-count { font-size: var(--text-md); }
   .cur-tile-bar { display: none; }  /* a 2 px share line on a pill read as a stray line under it: the count says it */
 }

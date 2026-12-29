@@ -288,3 +288,27 @@ def test_the_first_check_shown_is_one_that_found_something_until_a_tile_is_press
         """,
     )
     assert shown == ["excluded", False, "similar", True, "picks"]
+
+
+@needs_node
+def test_a_count_of_groups_made_on_some_images_only_says_on_how_many():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const read = (findings) => {
+          const row = draw(makeState({ parts: { ...noParts, findings } }));
+          return ["duplicates", "exposure"].map((check) => {
+            const tile = tileOf(row, check);
+            return [tile.classList.contains("is-partial"), tile.querySelector(".cur-tile-find").textContent];
+          });
+        };
+        const partial = { ...answer({ duplicates: 4 }), covered: 768, scope_images: 2055 };
+        const whole = { ...answer({ duplicates: 4 }), covered: 2055, scope_images: 2055 };
+        return [read(partial), read(whole)];
+        """,
+    )
+    partial, whole = shown
+    assert partial[0] == [True, "ui.curation.tile_partial"]
+    assert partial[1][0] is False  # a health check does not read the embeddings
+    assert whole[0] == [False, "ui.curation.find.duplicates"]
