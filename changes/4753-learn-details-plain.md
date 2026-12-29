@@ -1,0 +1,1 @@
+- Learn details start with a plain sentence: how many images kept to measure the version got right, and that it made no suggestion when no image was left to label.

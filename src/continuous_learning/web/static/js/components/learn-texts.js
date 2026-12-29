@@ -76,7 +76,23 @@ function measuredText(measure) {
 }
 
 /**
- * Write the sentence that tells what a model measured, always with the number of images behind it.
+ * Say in plain words, before the numbers, how a version did: how many images kept to measure it got right (a
+ * classification with one class per image), and that it made no suggestion when no image was left to label.
+ * @param {Object} card - a model card (`measure`, `suggested`).
+ * @returns {string} for example "It got 127 of 130 images kept to measure right. ", or "".
+ */
+function plainStart(card) {
+  const measure = card.measure ?? {};
+  const right = measure.status === "measured" && measure.accuracy && typeof measure.n === "number"
+    ? t("ui.learn.result.plain_right", { right: formatNumber(Math.round(measure.accuracy.value * measure.n)), n: measure.n, shown: formatNumber(measure.n) })
+    : "";
+  const none = card.suggested?.n === 0 ? t("ui.learn.result.no_suggestion") : "";
+  return [right, none].filter(Boolean).map((text) => `${text} `).join("");
+}
+
+/**
+ * Write the sentence that tells what a model measured, always with the number of images behind it, after a plain
+ * summary (`plainStart`).
  * @param {Object} card - a model card (`number`, `support`, `head`, `measure`).
  * @param {boolean} [folded] - the line sits under a line that already names the version, so it does not name it again.
  * @returns {string} for example "Version m3: learned from 60 examples (k-NN: the most similar examples); measured on
@@ -86,7 +102,7 @@ function measuredText(measure) {
 export function resultLine(card, folded = false) {
   const measure = card.measure ?? { status: "none", n: 0 };
   const head = { model: card.number, examples: card.support.n, head: headName(card) };
-  const start = t(folded ? "ui.learn.result.start_folded" : "ui.learn.result.start", head);
+  const start = `${plainStart(card)}${t(folded ? "ui.learn.result.start_folded" : "ui.learn.result.start", head)}`;
   const similar = similarText(measure);
   const after = similar ? ` ${similar}` : "";
   if (measure.status === "measured") {
