@@ -474,7 +474,7 @@ export function workingWords(run, now, canKeep, family = null) {
 }
 
 /**
- * Say, next to the Train button, that a training goes on, how far it is and offer Cancel there (the card with the
+ * Say, next to the Train button, that a training goes on, how far it is and offer Pause there (the card with the
  * curves is further down the page); while it waits in the queue, offer Remove from queue. The estimate made before
  * the start is hidden while a run goes on.
  * @param {Object} s - the state of the panel.
@@ -525,7 +525,7 @@ export function learnWords(family) {
 }
 
 /**
- * Draw the card of the run that goes on, or the sentence that says there is none (its Cancel is the one by the
+ * Draw the card of the run that goes on, or the sentence that says there is none (its Pause is the one by the
  * Train button).
  * @param {Object} s - the state of the panel.
  */
@@ -588,7 +588,7 @@ async function cancel(s, job) {
 }
 
 /**
- * Ask a running fine-tuning to stop now and make a version from its best epoch so far (Cancel makes none).
+ * Ask a running fine-tuning to stop now and make a version from its best epoch so far (Pause makes none).
  * @param {Object} s - the state of the panel.
  * @param {string} job - the job id of the run.
  */
