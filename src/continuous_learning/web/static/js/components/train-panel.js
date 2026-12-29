@@ -493,13 +493,13 @@ function paintWorking(s, found) {
   s.workingHint.hidden = true;
   if (!running) {
     s.workingText.textContent = t("ui.models.train.queued");
-    s.workingCancel.textContent = t("ui.models.run.remove_queue");
+    s.workingCancel.replaceChildren(icon("stop"), el("span", { text: t("ui.models.run.remove_queue") }));
     return;
   }
   const history = found.history ?? [];
   const stopping = found.cancel_requested === true;
   s.workingCancel.disabled = stopping;
-  s.workingCancel.textContent = t(stopping ? "ui.models.run.stopping" : "ui.models.run.pause");
+  s.workingCancel.replaceChildren(icon("pause"), el("span", { text: t(stopping ? "ui.models.run.stopping" : "ui.models.run.pause") }));
   // once an epoch was checked, a fine-tuning of classes can end there and keep its best epoch
   const family = s.ctx.families.find((item) => item.id === found.family);
   const keeping = s.keptJob === found.job;

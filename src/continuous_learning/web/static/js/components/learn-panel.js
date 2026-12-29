@@ -144,7 +144,7 @@ function buildElements(s, primary, autoLearn) {
   s.title = el("p", { class: "learn-title", id: `learn-title-${s.projectId}` });
   s.bar = el("progress", { class: "import-bar learn-bar", max: "100", hidden: true, "aria-labelledby": s.title.id });
   s.numbers = el("span", { class: "learn-numbers" });
-  s.cancel = el("button", { type: "button", class: "btn btn-secondary", onclick: () => stop(s) }, icon("stop"), el("span"));
+  s.cancel = el("button", { type: "button", class: "btn btn-secondary", onclick: () => stop(s) }, icon("pause"), el("span"));
   s.line = el("p", { class: "learn-line" });
   s.hint = el("p", { class: "learn-hint", hidden: true }, el("span", { class: "learn-hint-text" }));
   s.unseen = null;  // the current version and the images it has not suggested for (see `readUnseen`)
