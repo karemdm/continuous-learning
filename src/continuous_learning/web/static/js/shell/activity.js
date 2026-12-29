@@ -263,7 +263,7 @@ function rowDuration(job) {
  * Say that the app was restarted while a job ran and the job started again, or, in a step that kept what its earlier
  * attempt did, that it resumed and how much was already done; only while it waits or runs: once it ended the time it
  * took already adds up its attempts, and the note would read as the outcome.
- * @param {{kind: string, state: string, resumed?: number, params?: {epochs?: number},
+ * @param {{kind: string, state: string, resumed?: number, params?: {kept_epochs?: number, run_epochs?: number},
  *   progress?: {total?: number, kept?: number}}} job - the job of the API.
  * @returns {string} the note, or "" for a job that never started again or that ended.
  */
@@ -275,11 +275,11 @@ function restartedNote(job) {
   if (kept <= 0) {
     return t("ui.activity.restarted");
   }
-  const epochs = Number(job.params?.epochs ?? 0);
-  const total = job.progress.total ?? 0;
-  if (job.kind === "ml_train" && epochs > 0 && total > 0) {  // a training tells epochs, as Runs does, not batches
-    return t("ui.activity.resumed_epochs", { done: formatNumber(Math.floor((kept * epochs) / total)), total: formatNumber(epochs) });
+  const { kept_epochs: done, run_epochs: epochs } = job.params ?? {};  // a training tells its own epochs, as Runs does
+  if (job.kind === "ml_train" && epochs > 0 && done >= 0) {
+    return t("ui.activity.resumed_epochs", { done: formatNumber(done), total: formatNumber(epochs) });
   }
+  const total = job.progress.total ?? 0;
   return t("ui.activity.resumed", { done: formatNumber(kept), total: formatNumber(total) });
 }
 

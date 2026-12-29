@@ -103,6 +103,22 @@ def test_a_training_that_resumes_keeps_the_epochs_its_first_batch_says_it_went_o
     assert (written["history"], written["kept_epochs"]) == ([], 0)
 
 
+def test_a_training_that_resumes_tells_its_job_the_epochs_it_went_on_from_out_of_all_it_runs(tmp_path):
+    choice = SimpleNamespace(
+        family=Families().get("fake-detect"), variant={"id": "mean"}, device="cpu", params={"epochs": 6}
+    )
+    first = start_log(tmp_path, "j1", "detection", choice, {}, {})
+    first(
+        Message("warning", "j1", "t", {"code": "epochs_extended", "message": "m", "params": {"epochs": 60}})
+    )
+    first(Message("epoch", "j1", "t", {"epoch": 1, "epochs": 60, "metrics": {"loss": 1.0}}))
+    told: list[dict] = []
+    context = SimpleNamespace(describe=lambda **params: told.append(params))
+    again = start_log(tmp_path, "j1", "detection", choice, {}, {}, None, context)  # type: ignore[arg-type]
+    again(Message("progress", "j1", "t", {"phase": "train", "done": 1300, "total": 1860, "kept": 1147}))
+    assert told == [{"kept_epochs": 37, "run_epochs": 60}]  # not 3 of the 6 asked
+
+
 def test_the_groups_of_a_project_are_empty_until_it_has_looked_for_near_duplicates(tmp_path):
     assert load_groups_by_image(tmp_path) == {}
 

@@ -105,6 +105,9 @@ class JobHost(Protocol):
     ) -> None:
         """Record the progress of a running job."""
 
+    def report_params(self, entry: Entry, params: Params) -> None:
+        """Add what the interface needs to describe a running job to its params."""
+
     def poll_cancel(self, entry: Entry) -> bool:
         """Tell a running job whether it must stop."""
 
@@ -140,6 +143,14 @@ class JobContext:
                 not do them again); 0 when it did all of them.
         """
         self._scheduler.report_progress(self._entry, done, total, unit, phase, kept)
+
+    def describe(self, **params: str | int) -> None:
+        """Add to the params of the job what the interface tells of it while it runs (for example the epochs).
+
+        Args:
+            **params: the values, by name; a name already there is replaced.
+        """
+        self._scheduler.report_params(self._entry, params)
 
     def cancelled(self) -> bool:
         """Tell whether the job was asked to stop. Once it says True the job ends as ``cancelled``.

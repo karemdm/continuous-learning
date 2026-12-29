@@ -242,12 +242,14 @@ def test_a_resumed_training_tells_the_epochs_it_kept_not_the_batches():
         SETUP
         + """
         const progress = { done: 1300, total: 1860, kept: 1147, phase: "train" };
-        const training = mod.jobRow(job({ state: "running", resumed: 1, params: { epochs: 60 }, progress })).textContent;
-        const other = mod.jobRow(job({ kind: "import_images", state: "running", resumed: 1, params: { epochs: 60 }, progress })).textContent;
-        return [training, other];
+        const training = mod.jobRow(job({ state: "running", resumed: 1, params: { epochs: 6, kept_epochs: 37, run_epochs: 60 }, progress })).textContent;
+        const other = mod.jobRow(job({ kind: "import_images", state: "running", resumed: 1, params: { kept_epochs: 37, run_epochs: 60 }, progress })).textContent;
+        const unknown = mod.jobRow(job({ state: "running", resumed: 1, params: { epochs: 6 }, progress })).textContent;
+        return [training, other, unknown];
         """,
     )
-    assert "Resumed: 37 of 60 epochs" in shown[0]  # 1147 of 1860 batches are 37 whole epochs of 60
+    assert "Resumed: 37 of 60 epochs" in shown[0]  # the epochs the training runs, not the 6 asked
+    assert "Resumed: 1,147 of 1,860 done" in shown[2]  # the job did not tell its epochs yet: the batches
     assert "Resumed: 1,147 of 1,860 done" in shown[1]  # another job keeps its own unit
 
 

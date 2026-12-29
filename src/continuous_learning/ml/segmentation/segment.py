@@ -185,6 +185,7 @@ def read_examples(run: SegmentRun) -> None:
         run.split.describe(run.main, run.groups),
         {"images": len(run.support.lines), "objects": int(run.support.counts()["instances"])},
         {"origin": run.origin, "step": READING},
+        run.context,
     )
 
 

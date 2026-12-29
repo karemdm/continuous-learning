@@ -604,6 +604,23 @@ def test_a_job_keeps_the_phase_it_reports_and_writes_it_to_queue_json(workspace)
     assert queue_file(workspace)["jobs"][0]["progress"] == {"done": 1, "total": 4, "phase": None, "kept": 0}
 
 
+def test_the_params_a_running_job_adds_are_in_its_view_and_do_not_change_what_it_matches(workspace):
+    scheduler = Scheduler(workspace, Clock())
+    scheduler.start()
+    started, gate = threading.Event(), threading.Event()
+    try:
+        job = scheduler.submit(
+            "demo", partial(with_phases, started, gate, [(0, 1, "items", "x")]), params={"a": 1}
+        )
+        assert started.wait(WAIT)
+        scheduler.report_params(scheduler._entries[job.id], {"kept_epochs": 3})
+        assert scheduler.get(job.id).params == {"a": 1, "kept_epochs": 3}
+        assert scheduler.find_active("demo", None, {"a": 1}) is not None
+    finally:
+        gate.set()
+        scheduler.shutdown()
+
+
 def test_a_job_that_ends_in_steps_of_unknown_size_keeps_the_progress_of_its_last_sized_step(workspace):
     scheduler = Scheduler(workspace)
     scheduler.start()

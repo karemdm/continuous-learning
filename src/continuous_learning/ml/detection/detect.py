@@ -219,6 +219,7 @@ def read_examples(run: DetectRun) -> None:
         run.split.describe(run.main, run.groups),
         {"images": len(run.support.lines), "boxes": int(run.support.counts()["instances"])},
         {"origin": run.origin, "step": READING},
+        run.context,
     )
 
 
