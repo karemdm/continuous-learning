@@ -156,15 +156,12 @@
 .threshold-why { font-size: var(--text-sm); }
 .threshold-note { grid-column: 1 / -1; margin: 0; font-size: var(--text-sm); }
 .threshold-note[hidden] { display: none; }
-.threshold-foot .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .threshold-count { font-size: var(--text-base); color: var(--text); font-variant-numeric: tabular-nums; }
 .threshold-ask { position: absolute; inset-inline: 0; inset-block-end: calc(100% + var(--space-1)); z-index: 6; box-shadow: var(--elev-2, 0 4px 16px rgb(0 0 0 / 0.18)); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
 .threshold-ask[hidden] { display: none; }
 .threshold-ask-text { margin: 0; flex: 1 1 16rem; font-size: var(--text-base); }
 .threshold-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .threshold-actions[hidden] { display: none; }
-.label-current > .threshold-actions { flex: none; margin-inline-start: auto; flex-wrap: nowrap; }
-.label-current > .threshold-actions .btn { min-block-size: 28px; white-space: nowrap; }
 .threshold-count.is-skeleton { display: inline-block; inline-size: 140px; block-size: 16px; border-radius: var(--radius-xs); background: var(--surface-3); }
 .threshold-range.is-waiting { visibility: hidden; }
 /* from 1100 px the bar is one 40 px row (two when the stage is narrower than its parts): the captions at the ends of the track, the count, the level toggles */

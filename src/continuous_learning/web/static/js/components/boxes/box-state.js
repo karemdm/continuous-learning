@@ -130,7 +130,6 @@ export function createState({ root, project, signal, scope, restart }) {
     progress: null,
     filters: null,
     reviewFilter: null,
-    wide: null,
     canvas: null,
     session: null,
     editor: null,

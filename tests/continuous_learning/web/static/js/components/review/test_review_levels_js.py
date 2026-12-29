@@ -40,19 +40,11 @@ def test_return_focus_goes_back_to_the_element_that_had_it_once_and_skips_a_remo
 
 
 @needs_node
-def test_dock_brings_the_buttons_of_acceptance_back_to_the_foot_only_when_they_left_it():
+def test_the_batch_button_names_the_job_the_task_or_the_whole_project():
     shown = dom_run(
         MODULE,
         """
-        const foot = document.createElement("div");
-        const actions = document.createElement("div");
-        const strip = document.createElement("div");
-        const s = { foot, actions };
-        mod.dock(s);
-        const first = actions.parentElement === foot;
-        strip.append(actions);
-        mod.dock(s);
-        return [first, actions.parentElement === foot, foot.children.length];
+        return [null, { task: 2, job: null }, { task: 2, job: 3 }].map((scope) => mod.batchText(scope));
         """,
     )
-    assert shown == [True, True, 1]
+    assert shown == [f"ui.likelybatch.button.{reach}" for reach in ("project", "task", "job")]

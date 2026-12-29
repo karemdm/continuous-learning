@@ -26,5 +26,6 @@ def test_en_counts_name_the_level_first_in_the_same_way():
     assert rest == "Likely: {likely} · Uncertain: {uncertain} · Don't know: {rest}"
     assert en["ui.models.runs.levels"] == "Suggestions (Likely: {a} · Uncertain: {b} · Don't know: {c})"
     assert en["ui.evaluate.measure.likely"].startswith("Likely: {n}")
-    for key in ("ui.boxbatch.button", "ui.maskbatch.button", "ui.reason.box_accept_likely"):
+    buttons = [f"ui.likelybatch.button.{reach}" for reach in ("project", "task", "job")]
+    for key in (*buttons, "ui.reason.box_accept_likely"):
         assert "likely" not in en[key].replace("box_accept_likely", ""), key

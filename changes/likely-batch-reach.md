@@ -1,0 +1,1 @@
+- Label: the button that accepts every Likely suggestion in bulk is now named after its reach ("Accept all Likely (whole task)…", job or project as the scope bar says), sits at the end of the suggestion bar instead of the strip of the selected box, and gives way to one line with the reason while nothing is Likely; the same for masks, regions and whole-image types.

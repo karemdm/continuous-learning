@@ -129,13 +129,13 @@ def test_the_batch_button_follows_the_count_and_a_batch_alone_still_shows_the_ba
     found = run("""
     tally(0, 0, 0);
     const batch = bar.element.querySelector(".threshold-batch");
-    const none = [bar.element.hidden, batch.disabled];
+    const none = [bar.element.hidden, batch.hidden];
     bar.setBatch(4);
     batch.click();
     const only = bar.element.classList.contains("is-batch-only");
-    return [none, bar.element.hidden, only, batch.disabled, log.batches];
+    return [none, bar.element.hidden, only, batch.hidden, batch.textContent, log.batches];
     """)
-    assert found == [[True, True], False, True, False, 1]
+    assert found == [[True, True], False, True, False, "ui.likelybatch.button.project", 1]
 
 
 @needs_node
@@ -245,13 +245,15 @@ def test_the_bar_keeps_its_place_and_says_every_suggestion_is_answered_until_the
     const gone = bar.element.hidden;
     bar.reserve(true);
     tally(0, 0, 0);
-    const kept = [bar.element.hidden, bar.element.classList.contains("is-answered"), count.textContent];
+    const why = bar.element.querySelector(".threshold-why");
+    const answered = bar.element.classList.contains("is-answered");
+    const kept = [bar.element.hidden, answered, count.textContent, why.hidden];
     complete = true;
     bar.refresh();
     return { gone, kept, done: count.textContent };
     """)
     assert found == {
         "gone": True,
-        "kept": [False, True, "ui.maskreview.threshold.answered"],
+        "kept": [False, True, "ui.maskreview.threshold.answered", True],  # one line, not two
         "done": "ui.maskreview.threshold.answered_done",
     }

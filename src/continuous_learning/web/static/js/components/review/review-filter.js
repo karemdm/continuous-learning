@@ -29,6 +29,7 @@ import { createPopover } from "../popover.js";
 import { LEVEL_ICONS, levelText } from "../provenance-chip.js";
 import { paintOrder } from "./review-order.js";
 import { noLikelyText } from "../boxes/box-threshold.js";
+import { batchText } from "./review-levels.js";
 import { paintSource, show } from "./review-source.js";
 
 /** The segments, in the order they are drawn. */
@@ -76,14 +77,16 @@ const SEGMENT_COUNTS = { to_label: "to_label", review: "to_review", labeled: "la
  * @param {Function} [options.onClear] - called with the number of images to review when the person presses Clear
  *   suggestions, on the line of the model when the version of the suggestions no longer exists (`orphaned` of the
  *   summary); the button is not drawn without it.
- * @param {Function} [options.onBatch] - called when the person presses "Accept the Likely…" (after the levels of
- *   "Suggestions to review"; off while no suggestion is Likely); the button is not drawn without it.
+ * @param {Function} [options.onBatch] - called when the person presses "Accept all Likely (whole task)…" (after the
+ *   levels of "Suggestions to review"; not there while no suggestion is Likely); the button is not drawn without it.
+ * @param {Function} [options.scope] - gives the task and job of the scope bar (null: the whole project), which the
+ *   button names.
  * @returns {Object} the filter: `element`, `set(state)`, `state()`, `setCounts(counts, model)`, `setModel(hasModel)`,
  *   `setNewer(model)`, `setOrderReady(ready)`, `openCount()` (the number on the open segment), `show()` (as the Show
  *   button) and `refresh()` (texts again).
  */
-export function createReviewFilter({ onChange, onEverything = null, listsEverything = () => true, boxes = false, onShow = null, ordering = false, different = false, onLearn = null, onClear = null, onBatch = null, words = t }) {
-  const s = createState({ onChange, onEverything, listsEverything, boxes, onShow, ordering, onLearn, onClear, onBatch, words });
+export function createReviewFilter({ onChange, onEverything = null, listsEverything = () => true, boxes = false, onShow = null, ordering = false, different = false, onLearn = null, onClear = null, onBatch = null, scope = () => null, words = t }) {
+  const s = createState({ onChange, onEverything, listsEverything, boxes, onShow, ordering, onLearn, onClear, onBatch, scope, words });
   s.different = different;
   buildElements(s);
   s.include.addEventListener("change", () => change(s, { includeReference: s.include.checked }));
@@ -406,7 +409,8 @@ function paintChips(s, reviewing) {
 }
 
 /**
- * Draw "Accept the Likely…": under "Suggestions to review", off (with the reason) while no suggestion is Likely.
+ * Draw "Accept all Likely (whole task)…": under "Suggestions to review", and only while a suggestion is Likely (the
+ * Likely chip says 0 otherwise).
  * @param {Object} s - the state of the filter.
  * @param {boolean} reviewing - "Suggestions to review" is open.
  */
@@ -414,11 +418,9 @@ function paintBatch(s, reviewing) {
   if (!s.batch) {
     return;
   }
-  const none = (count(s, "likely") ?? 0) === 0;
-  s.batch.hidden = !reviewing;
-  s.batch.textContent = t("ui.boxbatch.button");
-  s.batch.disabled = none;
-  s.batch.title = none ? t("ui.boxbatch.class.none") : t("ui.boxbatch.class.hint");
+  s.batch.hidden = !reviewing || (count(s, "likely") ?? 0) === 0;
+  s.batch.textContent = batchText(s.scope());
+  s.batch.title = t("ui.boxbatch.class.hint");
 }
 
 /**
