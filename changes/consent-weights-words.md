@@ -1,0 +1,1 @@
+- The dialog that asks to download a model says what its weights are and where they come from in plain words.

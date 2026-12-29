@@ -1699,7 +1699,7 @@
   "ui.learn.auto.action.embed": "Embed now",
   "ui.learn.auto.action.once": "Learn again once",
   "ui.learn.consent.title": "Download the model weights?",
-  "ui.learn.consent.body": "To read your images, the model {name} needs its weights. They are downloaded once, from a pinned copy, and checked before use.",
+  "ui.learn.consent.body": "To read your images, the model {name} needs its weights: the file of what it already learned. They are downloaded once, in a fixed version from its public repository, and checked before use.",
   "ui.learn.consent.licence": "License: {licence}.",
   "ui.learn.consent.where": "Kept by the app and shared by every project.",
   "ui.learn.consent.private": "Your images are never uploaded anywhere.",
