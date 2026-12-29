@@ -320,7 +320,7 @@ def test_a_settled_conflict_reads_the_counts_again_for_what_the_other_tab_change
 
 
 @needs_node
-def test_the_conflict_says_what_each_tab_changed_and_keeping_both_saves_both_changes():
+def test_the_conflict_says_what_each_tab_changed_and_keeping_both_hands_both_states_over():
     shown = dom_run(
         MODULE,
         SETUP
@@ -334,7 +334,7 @@ def test_the_conflict_says_what_each_tab_changed_and_keeping_both_saves_both_cha
         const s = make({
           say: (key, params) => (said.push([key, params]), key),
           byId: new Map([["c45", { name: "car" }], ["c50", { name: "bus" }]]),
-          session: soft({ state: () => STATE, seen: () => new Set(), keepMine: (id, t, m) => kept.push(m.boxes.map((item) => item.id)) }),
+          session: soft({ state: () => STATE, seen: () => new Set(), keepBoth: (id, t, m, b) => kept.push([t.rev, m.boxes.map((item) => item.id), b.rev]) }),
         });
         mod.askConflict(s, "i1", theirs, mine, base);
         const body = said.find(([key]) => key === "ui.boxes.conflict.body")[1];
@@ -350,7 +350,7 @@ def test_the_conflict_says_what_each_tab_changed_and_keeping_both_saves_both_cha
             "ui.boxes.conflict.keep_mine",
             "ui.boxes.conflict.keep_both",
         ],
-        "kept": [[]],  # each tab removed one box: neither is left
+        "kept": [[4, ["b"], 3]],  # the session puts both changes together
     }
 
 
