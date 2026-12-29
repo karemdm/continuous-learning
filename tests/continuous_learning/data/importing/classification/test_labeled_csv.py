@@ -16,6 +16,7 @@ from continuous_learning.data.importing.classification.labeled_csv import (
     detect_delimiter,
     export_sets,
     export_tags,
+    file_exists,
     guess_columns,
     read_header,
     resolve_path,
@@ -123,6 +124,23 @@ def test_missing_files_and_empty_cells_are_reported_not_imported(photos):
     assert found.scan.missing == ["pics/gone.jpg"]
     assert found.scan.keys == ["A", None] and found.rows == 4
     assert [item.name for item in found.scan.candidates] == ["0.jpg", "1.jpg"]
+
+
+def test_a_row_that_is_not_an_image_is_counted_apart_as_the_import_refuses_it(photos):
+    (photos / "pics" / "notes.txt").write_text("x")
+    text = "file,class\npics/0.jpg,A\npics/notes.txt,A\npics/nothing.ini,A\n"
+    found = scan_csv(write_csv(photos / "x.csv", text), None, None)
+    assert [item.name for item in found.scan.candidates] == ["0.jpg"] and found.scan.missing == []
+    assert (found.scan.ignored, found.scan.ignored_names) == (2, ("pics/notes.txt", "pics/nothing.ini"))
+
+
+def test_file_exists_reads_each_folder_once_and_finds_another_case(photos, monkeypatch):
+    folder, listings = str(photos / "pics"), {}
+    assert file_exists(folder, "0.jpg", listings) and not file_exists(folder, "9.jpg", listings)
+    assert not file_exists(str(photos / "nowhere"), "0.jpg", {})
+    monkeypatch.setattr(labeled_csv.os, "scandir", None)  # a second read would fail
+    assert file_exists(folder, "1.jpg", listings)
+    assert file_exists(folder, "0.JPG", listings) == (photos / "pics" / "0.JPG").is_file()
 
 
 def test_a_short_row_has_no_class(photos):

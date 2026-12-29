@@ -1,0 +1,1 @@
+- The preview of a CSV import counts apart the rows whose file is not an image, as the import refuses them, and reads a large CSV much faster.
