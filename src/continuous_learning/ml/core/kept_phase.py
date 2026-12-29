@@ -19,10 +19,14 @@ from typing import Any
 
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.core.protocol import PROGRESS, Message
-from continuous_learning.ml.workers._common import PART, inputs_stamp
 
 KEPT_OPS = frozenset({"fit"})  # the operations whose answer stands for the work done
 PHASES = "phases"  # the folder of the kept answers, in the output folder of the operation
+PART = ".part"  # the suffix of a file being written, as in the workers
+# What the answer depends on besides the inputs: the same keys as ``_common.STAMPED`` of the workers, which
+# the app does not import (it needs NumPy); ``tests/.../test_kept_phase.py`` keeps them equal.
+STAMPED = ("op", "family", "family_version", "variant", "seed", "params", "component")
+DATASETS = ("dataset", "validation_dataset")  # inputs that point to a dataset view: its content counts too
 
 
 @dataclass
@@ -51,7 +55,10 @@ class LastProgress:
 
 
 def answer_stamp(spec: JsonObject) -> str:
-    """Name what the answer of an operation depends on: ``inputs_stamp`` and all of its inputs.
+    """Name what the answer of an operation depends on.
+
+    Its family, version and settings, all of its inputs and the content of the dataset views they point to
+    (the examples).
 
     Args:
         spec: the spec of the operation.
@@ -59,8 +66,14 @@ def answer_stamp(spec: JsonObject) -> str:
     Returns:
         A SHA-256 in hex.
     """
-    inputs = json.dumps(spec.get("inputs") or {}, sort_keys=True, default=str)
-    return hashlib.sha256(f"{inputs_stamp(spec)}\n{inputs}".encode()).hexdigest()
+    inputs = spec.get("inputs") or {}
+    named = {key: spec.get(key) for key in STAMPED} | {"inputs": inputs}
+    digest = hashlib.sha256(json.dumps(named, sort_keys=True, default=str).encode("utf-8"))
+    for name in DATASETS:
+        path = inputs.get(name)
+        if isinstance(path, str) and os.path.isfile(path):
+            digest.update(Path(path).read_bytes())
+    return digest.hexdigest()
 
 
 def kept_path(run_dir: Path, spec: JsonObject) -> Path | None:

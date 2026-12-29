@@ -3,6 +3,7 @@
 import json
 
 from continuous_learning.ml.core.kept_phase import (
+    STAMPED,
     LastProgress,
     answer_stamp,
     keep,
@@ -11,6 +12,7 @@ from continuous_learning.ml.core.kept_phase import (
     report_kept,
 )
 from continuous_learning.ml.core.protocol import Message
+from continuous_learning.ml.workers import _common
 
 
 def fit_spec(**inputs):
@@ -69,3 +71,7 @@ def test_a_kept_phase_is_reported_done_and_kept_whole():
     report_kept(context, {"phase": "predict", "total": 4, "unit": "images"})
     report_kept(context, {})  # no progress before: nothing to say
     assert context.seen == [(4, 4, "images", "predict", 4)]
+
+
+def test_the_answer_is_stamped_with_the_same_settings_as_the_lines_of_the_workers():
+    assert STAMPED == _common.STAMPED  # the app keeps its own copy: the workers module needs NumPy
