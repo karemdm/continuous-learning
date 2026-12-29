@@ -1,8 +1,9 @@
 """Near-duplicate groups of a project, from its cached embeddings (NumPy only).
 
-Two images are near-duplicates when the cosine of their embeddings is at least the threshold; a **group** is a
-connected component of that relation (if A is like B and B is like C, all three are one group, even when A and
-C are further apart). Every image with an embedding belongs to exactly one group; most groups have one image.
+Two images are near-duplicates when the cosine of their embeddings is at least the threshold; a **group**
+holds images that are near-duplicates two by two (if A is like B and B is like C, C joins the group of A and B
+only when it is also like A): a chain of images, each a little like the next, is not one group of copies.
+Every image with an embedding belongs to exactly one group; most groups have one image.
 
 Groups keep evaluation honest: the labelled import spreads its examples over groups (``reference_split.py``),
 and the leakage rules of the evaluation keep the examples and the images that measure in different groups: an
@@ -12,10 +13,9 @@ are its classes.
 
 **Threshold.** ``DEFAULT_THRESHOLD`` (0.95) is a cosine of L2-normalised DINOv2 ViT-S/14 CLS embeddings at
 224 px, chosen on a real dataset of 1,344 surface-defect images (Magnetic Tile, see
-``docs/models/evaluation.md``): at 0.95 the largest group has 24 images; at 0.94 it has 73, at 0.93 255 and at
-0.92 461, because images of a plain texture start to chain into one group. A lower threshold would catch more
-copies of the same scene under another lighting, but at the price of groups so large that the draw could no
-longer spread over them. Another backbone or size may need another value (``threshold`` of the embed job).
+``docs/models/evaluation.md``): at 0.95 the largest group has 5 images and 4 groups mix two classes; at 0.92
+22 groups mix classes, because images of a plain texture are alike enough to look like copies of each other.
+Another backbone or size may need another value (``threshold`` of the embed job).
 A component whose embeddings do not suit this threshold does not group at all (``near_duplicates`` false in
 its file): SigLIP 2 vectors are so close to each other that 0.95 joins almost every image of that dataset.
 
@@ -102,10 +102,85 @@ class Groups:
         }
 
 
+def _components(vectors: np.ndarray, threshold: float, block: int) -> list[list[int]]:
+    """Find the connected components of the relation "cosine at least ``threshold``".
+
+    Args:
+        vectors: float32 (n, dim), L2-normalised rows.
+        threshold: the cosine at or above which two images are joined.
+        block: rows compared at a time.
+
+    Returns:
+        The row indexes of each component.
+    """
+    count = len(vectors)
+    parent = list(range(count))
+    for start in range(0, count, block):
+        similarity = vectors[start : start + block] @ vectors.T
+        rows, columns = np.nonzero(similarity >= threshold)
+        for row, column in zip(rows.tolist(), columns.tolist(), strict=True):
+            first, second = root_of(parent, start + row), root_of(parent, column)
+            if first != second:
+                parent[max(first, second)] = min(first, second)
+    members: dict[int, list[int]] = {}
+    for index in range(count):
+        members.setdefault(root_of(parent, index), []).append(index)
+    return list(members.values())
+
+
+def _checked(ids: Sequence[str], vectors: np.ndarray) -> np.ndarray:
+    """Check that there is one vector per id.
+
+    Args:
+        ids: the image ids, one per row.
+        vectors: the rows.
+
+    Returns:
+        The rows as float32.
+
+    Raises:
+        ValueError: if the shapes do not match.
+    """
+    if vectors.shape[0] != len(ids):
+        raise ValueError(f"{vectors.shape[0]} vectors for {len(ids)} ids")
+    return np.asarray(vectors, dtype=np.float32)
+
+
+def connected_groups(
+    ids: Sequence[str], vectors: np.ndarray, threshold: float, block: int = BLOCK
+) -> dict[str, str]:
+    """Join images whose embeddings have a cosine of at least ``threshold``, and so on along any chain.
+
+    If A is like B and B is like C, all three are one group, even when A and C are further apart: a wide net,
+    for images that are alike without being copies (``ml/curation/duplicates.py``), never for copies.
+
+    Args:
+        ids: the image ids, one per row.
+        vectors: float32 (n, dim), L2-normalised rows (so the dot product is the cosine).
+        threshold: the cosine at or above which two images are joined.
+        block: rows compared at a time.
+
+    Returns:
+        The group id of each image: the smallest image id of its group.
+
+    Raises:
+        ValueError: if the shapes do not match.
+    """
+    by_image: dict[str, str] = {}
+    for indexes in _components(_checked(ids, vectors), threshold, block):
+        members = [ids[index] for index in indexes]
+        by_image.update(dict.fromkeys(members, min(members)))
+    return by_image
+
+
 def near_duplicate_groups(
     ids: Sequence[str], vectors: np.ndarray, threshold: float = DEFAULT_THRESHOLD, block: int = BLOCK
 ) -> dict[str, str]:
-    """Group images whose embeddings have a cosine of at least ``threshold`` (connected components).
+    """Group images whose embeddings have a cosine of at least ``threshold`` with every image of their group.
+
+    The connected components of the relation are found first, then each one is split into groups whose images
+    are all alike two by two (``_split_component``), so a chain of images, each like the next, does not join
+    two images that are not alike.
 
     Args:
         ids: the image ids, one per row.
@@ -119,22 +194,53 @@ def near_duplicate_groups(
     Raises:
         ValueError: if the shapes do not match.
     """
-    count = len(ids)
-    if vectors.shape[0] != count:
-        raise ValueError(f"{vectors.shape[0]} vectors for {count} ids")
-    parent = list(range(count))
-    matrix = np.asarray(vectors, dtype=np.float32)
+    matrix = _checked(ids, vectors)
+    by_image: dict[str, str] = {}
+    for indexes in _components(matrix, threshold, block):
+        ordered = sorted(indexes, key=ids.__getitem__)
+        for group in _split_component(matrix[ordered], threshold, block):
+            members = [ids[ordered[index]] for index in group]
+            by_image.update(dict.fromkeys(members, members[0]))
+    return by_image
+
+
+def _split_component(vectors: np.ndarray, threshold: float, block: int) -> list[list[int]]:
+    """Split a connected component into groups whose images are all alike two by two.
+
+    Each image, in the order given (by id), joins the first group where it is alike every image, else starts a
+    group; so the result does not depend on the order of the images in the project, and the first image of a
+    group is its smallest id.
+
+    Args:
+        vectors: float32 (m, dim), the L2-normalised rows of the component.
+        threshold: the cosine at or above which two images are near-duplicates.
+        block: rows compared at a time.
+
+    Returns:
+        The row indexes of each group, in order.
+    """
+    count = len(vectors)
+    if count <= 2:  # two images joined by the relation are alike, by construction
+        return [list(range(count))]
+    label = np.full(count, -1, dtype=np.int64)  # the group of each image placed so far
+    sizes: list[int] = []
     for start in range(0, count, block):
-        similarity = matrix[start : start + block] @ matrix.T
-        rows, columns = np.nonzero(similarity >= threshold)
-        for row, column in zip(rows.tolist(), columns.tolist(), strict=True):
-            first, second = root_of(parent, start + row), root_of(parent, column)
-            if first != second:
-                parent[max(first, second)] = min(first, second)
-    members: dict[int, list[str]] = {}
-    for index, image_id in enumerate(ids):
-        members.setdefault(root_of(parent, index), []).append(image_id)
-    return {image_id: min(group) for group in members.values() for image_id in group}
+        alike = vectors[start : start + block] @ vectors.T >= threshold
+        for row in range(alike.shape[0]):
+            index = start + row
+            placed = label[:index][alike[row, :index]]  # the groups of the earlier images it is alike
+            counts = np.bincount(placed, minlength=len(sizes))
+            fits = np.flatnonzero(counts == np.asarray(sizes, dtype=np.int64))  # alike all of the group
+            if fits.size:
+                label[index] = fits[0]
+                sizes[int(fits[0])] += 1
+            else:
+                label[index] = len(sizes)
+                sizes.append(1)
+    groups: list[list[int]] = [[] for _ in sizes]
+    for index, group in enumerate(label.tolist()):
+        groups[group].append(index)
+    return groups
 
 
 def near_examples(ids: Iterable[str], examples: Iterable[str], by_image: Mapping[str, str]) -> set[str]:

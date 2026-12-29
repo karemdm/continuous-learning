@@ -364,7 +364,7 @@ images of that subset ([Measure again](#measure-again)).
 |---|---|
 | One image has one role in an evaluation: **support** or **reference**. A person's label (support) wins over the reference | The same image cannot teach and grade |
 | **Groups, not images.** Support and reference never share a near-duplicate group; a reference image in a group that has a support image is left out of the measure (and counted as "left out: similar to an example", `similar_to_example`). It applies to every type (classes, boxes, polygons and masks, anomaly), to the measure a learning makes, to Measure again and the errors view, and to Compare (with the examples of both versions) | Near-duplicates inflate any metric |
-| Groups for evaluation are the **near-duplicate groups by embedding** (connected components of cosine at least 0.95, section 5), computed by the `embed` job. The import folder is **not** used as the group when the dataset's folders are its classes (class folders would put every image of a class in one group and exclude the whole reference). | Folder = class is the usual layout of labelled datasets (Magnetic Tile: `MT_Blowhole/Imgs`) |
+| Groups for evaluation are the **near-duplicate groups by embedding** (images whose cosines are all at least 0.95, two by two, section 5), computed by the `embed` job. The import folder is **not** used as the group when the dataset's folders are its classes (class folders would put every image of a class in one group and exclude the whole reference). | Folder = class is the usual layout of labelled datasets (Magnetic Tile: `MT_Blowhole/Imgs`) |
 | Exact duplicates are one image already (same bytes, one id); the same file under two classes keeps the first class and is reported as a conflict | |
 | A person can still label any image by hand; if it was in the reference it leaves it and becomes an example | Honest, without forbidding work |
 | Head, lambda, threshold, "risk" slider and family parameters are tuned only by leave-one-out on the support; never on the reference | The evaluation stays blind |
@@ -375,31 +375,35 @@ images of that subset ([Measure again](#measure-again)).
 
 The `embed` job (see [classification.md](classification.md#backbone-and-embeddings)) ends by grouping the images of
 the project: two images are near-duplicates when the cosine of their DINOv2 embeddings is at least the threshold,
-and a group is a connected component of that relation. Every embedded image has a group (most groups have one
-image); the group id is the smallest image id of the group. `GET /api/projects/{id}/ml/groups` gives the group of
-each image and `GET .../ml/embeddings` the summary.
+and a group holds images that are near-duplicates two by two. The images joined by the relation (its connected
+components) are split so: in the order of their ids, each image joins the first group where it is alike every
+image, else starts one. A chain of images, each a little like the next, is therefore not one group: on a project
+of the Magnetic Tile and KolektorSDD images, the connected components at 0.95 held 101 different commutator
+parts in one "group"; split two by two, the largest group has 5 images. Every embedded image has a group (most
+groups have one image); the group id is the smallest image id of the group. `GET /api/projects/{id}/ml/groups`
+gives the group of each image and `GET .../ml/embeddings` the summary.
 
 **How the threshold (0.95) was chosen.** On the Magnetic Tile dataset (1,344 images in 6 class folders, DINOv2
-ViT-S/14 CLS at 224 px), with the classes read from the folders only for the analysis:
+ViT-S/14 CLS at 224 px), with the classes read from the folders only for the analysis (the largest group in
+brackets is the one of the connected components, before the split):
 
 | Cosine threshold | Groups | Largest group | Images alone | Groups mixing two classes |
 |---|---|---|---|---|
-| 0.92 | 260 | 461 | 135 | 11 |
-| 0.93 | 446 | 255 | 246 | 10 |
-| 0.94 | 629 | 73 | 399 | 6 |
-| **0.95** | **822** | **24** | **589** | **4** |
-| 0.96 | 1,023 | 12 | 839 | 3 |
-| 0.97 | 1,170 | 5 | 1,050 | 3 |
+| 0.92 | 679 | 8 (461) | 281 | 22 |
+| 0.93 | 766 | 7 (255) | 384 | 12 |
+| 0.94 | 855 | 6 (73) | 510 | 6 |
+| **0.95** | **971** | **5 (24)** | **683** | **4** |
+| 0.96 | 1,099 | 5 (12) | 891 | 4 |
+| 0.97 | 1,202 | 3 (5) | 1,074 | 4 |
 
-- Below 0.94 the images of the plain, defect-free texture (`MT_Free`, 952 images) chain into one large group (461
-  images at 0.92), which would leave the draw nothing to spread over. At 0.95 the largest group has 24 images, all
-  of `MT_Free`, and 755 images share their group with at least one other.
+- Below 0.94 the images of the plain, defect-free texture (`MT_Free`, 952 images) are alike enough that groups
+  start to mix classes (22 groups at 0.92). At 0.95, 661 images share their group with at least one other.
 - The file names of the dataset (`exp1_num_338856`, `exp2_num_338872`...) suggest several exposures of the same
   tile with numbers a few apart; the dataset's README does not say so [Estimate]. Treating pairs whose numbers are
-  at most 40 apart as the same tile, their cosine has a median of 0.92, so at 0.95 the groups catch about a quarter
-  of these pairs: the closest copies, not every exposure. A lower threshold would catch more of them only by
-  merging unrelated images first. The groups therefore reduce leakage; they do not remove it, and a measure on
-  this dataset stays somewhat optimistic.
+  at most 40 apart as the same tile (1,699 pairs), their cosine has a median of 0.92, so at 0.95 the groups put
+  about one pair in six together (one in three with the connected components, which also joined different
+  images): the closest copies, not every exposure. The groups therefore reduce leakage; they do not remove it,
+  and a measure on this dataset stays somewhat optimistic.
 - The nearest neighbour of an image has the same class in 97.5% of the images, so the embedding separates the
   classes well enough for the memory families.
 

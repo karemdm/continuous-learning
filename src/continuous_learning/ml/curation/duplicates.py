@@ -3,17 +3,17 @@
 - **Duplicates**: the near-duplicate groups of ``data/groups.py`` (cosine at or above its threshold, 0.95
   by default) that hold at least two images.
 - **Similar**: a lower band for review only, ``SIMILAR_THRESHOLD`` (0.90) up to the duplicate threshold. The
-  images at or above 0.90 are joined in connected components, and a component is listed when it joins at least
-  two duplicate groups (images that are alike, but not copies). A component of more than ``MAX_SIMILAR_GROUP``
-  images is a texture chaining together, not a finding: it is counted as skipped and not listed. Nothing here
-  counts as a leak without a person's choice.
+  images at or above 0.90 are joined in connected components (a chain counts: alike, not copies), and a
+  component is listed when it joins at least two duplicate groups. A component of more than
+  ``MAX_SIMILAR_GROUP`` images is a texture chaining together, not a finding: it is counted as skipped and not
+  listed. Nothing here counts as a leak without a person's choice.
 """
 
 from collections.abc import Mapping, Sequence
 
 import numpy as np
 
-from continuous_learning.data.groups import near_duplicate_groups
+from continuous_learning.data.groups import connected_groups
 
 SIMILAR_THRESHOLD = 0.90
 MAX_SIMILAR_GROUP = 50
@@ -66,7 +66,7 @@ def similar_groups(
     Returns:
         The images of each group (sorted) and how many groups were skipped for being larger than ``max_size``.
     """
-    wide = members_of(near_duplicate_groups(ids, vectors, threshold)) if ids else {}
+    wide = members_of(connected_groups(ids, vectors, threshold)) if ids else {}
     found: list[list[str]] = []
     skipped = 0
     for group in sorted(wide):
