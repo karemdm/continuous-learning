@@ -150,3 +150,29 @@ def test_a_task_and_job_in_the_address_open_the_page_on_their_images_and_stay_in
     assert shown["viewing"] == {"task": 2, "job": 3}
     assert "task=2" in shown["hash"] and "job=3" in shown["hash"]
     assert shown["reloaded"] is False  # the scoped list is read once, not the whole project first
+
+
+@needs_node
+def test_data_shows_an_import_that_another_tab_finished():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        jobs = [ended("j1")];
+        await mod.openPage(s);
+        const reads = () => calls.filter((c) => c[0] === "taskPanel.reload").length;
+        const before = reads();
+        document.dispatchEvent(new CustomEvent("cl:queue"));
+        await settle();
+        const unchanged = reads();
+        jobs = [ended("j2"), ended("j1")];
+        document.dispatchEvent(new CustomEvent("cl:queue"));
+        await settle();
+        const after = reads();
+        document.dispatchEvent(new CustomEvent("cl:queue"));
+        await settle();
+        return { unchanged: unchanged - before, after: after - before, again: reads() - after,
+                 report: s.shownReport?.report.jobId };
+        """,
+    )
+    assert shown == {"unchanged": 0, "after": 1, "again": 0, "report": "j2"}

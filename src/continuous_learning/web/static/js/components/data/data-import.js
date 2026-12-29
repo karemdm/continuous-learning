@@ -113,6 +113,7 @@ async function finishImport(s, report, skipped) {
     return;  // the person left the page: the import goes on in the app, the page finds it again
   }
   s.session = null;
+  s.importsMark = null;  // this import is shown: the next reading of the queue only takes its mark
   if (report.labels?.classes_created?.length > 0 || report.source === "masks") {  // the masks step creates its classes first
     await refreshClasses(s);
   }

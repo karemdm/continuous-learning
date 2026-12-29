@@ -63,6 +63,7 @@ async function findJobs(s) {
       return false;
     }
     const { running, last, finished } = findImports(jobs);
+    s.importsMark = importsMark({ running, last });
     if (running) {
       follow(s, trackJob(running, { onChange: s.progress.update, signal: s.signal }));
     } else if (last && last.id !== readSetting(dismissedKey(s.project.id), "")) {
@@ -74,6 +75,41 @@ async function findJobs(s) {
     /* without the job list the page still works; a running import is found at the next visit */
   }
   return true;
+}
+
+/**
+ * Give the mark of the imports of a project: the one running and the one that ended last.
+ * @param {{running: Object|null, last: Object|null}} imports - see `findImports`.
+ * @returns {string} the mark; it changes when an import starts or ends.
+ */
+function importsMark({ running, last }) {
+  return `${running?.id ?? ""}|${last?.id ?? ""}`;
+}
+
+/**
+ * Show an import that another tab or the command line started or finished while the page is open: follow the one
+ * that runs, or show the one that ended with its report, its tasks and its images, as a reload would.
+ * @param {Object} s - the state of the page.
+ * @returns {Promise<void>} resolves when the import is followed or shown (at once when nothing changed).
+ */
+async function followOtherImports(s) {
+  let jobs;
+  try {
+    jobs = await projectJobs(s.project.id);
+  } catch (error) {
+    return;  // the next reading of the queue tries again
+  }
+  const found = findImports(jobs);
+  const seen = s.importsMark;
+  s.importsMark = importsMark(found);
+  if (s.signal.aborted || s.session !== null || seen === null || seen === s.importsMark) {
+    return;  // the page follows its own import, or only takes the mark after one
+  }
+  if (found.running) {
+    follow(s, trackJob(found.running, { onChange: s.progress.update, signal: s.signal }));
+  } else if (found.last) {
+    follow(s, { finished: Promise.resolve(reportOfLast(found.last, found.finished)) });
+  }
 }
 
 /**
@@ -94,6 +130,8 @@ export async function openPage(s) {
   }
   s.inLabel.textContent = t("ui.review.in_label");
   window.addEventListener("focus", () => readReview(s), { signal: s.signal });  // another tab may have reviewed
+  // another tab or the command line may import: the activity reads the queue every few seconds
+  document.addEventListener("cl:queue", () => followOtherImports(s), { signal: s.signal });
   readReview(s);
   paintTrash(s);
   paint(s);
