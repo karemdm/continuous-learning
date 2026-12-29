@@ -43,6 +43,7 @@ NAME_MAX = 80
 # Unicode categories a name cannot have: control (Cc), invisible format such as text direction and zero width
 # (Cf), surrogates (Cs), line and paragraph separators (Zl, Zp).
 FORBIDDEN_CATEGORIES = frozenset({"Cc", "Cf", "Cs", "Zl", "Zp"})
+LINE_BREAKS = frozenset("\n\r\t")  # the control characters a free text of several lines may keep
 
 DESCRIPTION_MAX = 500
 CLASS_DESCRIPTION_MAX = 300  # the description of a class: how to label it, shown as a hint
@@ -245,7 +246,7 @@ def refuse_hidden(name: str) -> None:
     Such a character makes two names look the same, or shows a name in another order than it is stored.
 
     Args:
-        name: the name of a tag, a view or a region (a project, class or task name goes through
+        name: the name of a tag, a view or a region, or a note (a project, class or task name goes through
             ``checked_name``, which also refuses dots).
 
     Raises:
@@ -318,10 +319,13 @@ def clean_text(text: str, limit: int) -> str:
 
     Raises:
         TextTooLong: if it has more than ``limit`` characters.
+        HiddenCharacter: if it has a control (other than a line break or a tab), text-direction or other
+            invisible character, as a name cannot.
     """
     clean = text.strip()
     if len(clean) > limit:
         raise TextTooLong(len(clean), limit)
+    refuse_hidden("".join(char for char in clean if char not in LINE_BREAKS))
     return clean
 
 

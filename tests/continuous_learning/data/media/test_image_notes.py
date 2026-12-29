@@ -3,7 +3,7 @@ import json
 import pytest
 
 from continuous_learning.core.errors_data import NoteEmpty, NoteNotFound, NoteTooLong
-from continuous_learning.core.errors_projects import DamagedFile, UnsupportedFormatVersion
+from continuous_learning.core.errors_projects import DamagedFile, HiddenCharacter, UnsupportedFormatVersion
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.image_notes import NOTES_FILE, TEXT_MAX, ImageNotes, note_text
 from continuous_learning.projects.projects import Projects
@@ -30,6 +30,12 @@ def test_a_note_is_one_clean_line_with_a_limit():
     with pytest.raises(NoteTooLong) as long:
         note_text("x" * (TEXT_MAX + 1))
     assert long.value.params == {"length": TEXT_MAX + 1, "max": TEXT_MAX}
+
+
+def test_a_note_refuses_hidden_characters():
+    for text in ("x\x00y", "a\u202eb", "\u200b\u200b"):
+        with pytest.raises(HiddenCharacter):
+            note_text(text)
 
 
 def test_notes_are_listed_by_type_image_and_state(world):

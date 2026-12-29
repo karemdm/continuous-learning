@@ -327,7 +327,8 @@ def patch_project(project_id: str, body: ProjectPatch, projects: ProjectsDep) ->
         projects: the project store.
 
     Returns:
-        The updated project; 422 ``text_too_long`` for instructions over ``INSTRUCTIONS_MAX`` characters.
+        The updated project; 422 ``text_too_long`` for instructions over ``INSTRUCTIONS_MAX`` characters,
+        ``hidden_character`` for a hidden character in them.
     """
     if body.instructions is not None:
         clean_text(body.instructions, INSTRUCTIONS_MAX)  # refused before the name or description is written
@@ -458,7 +459,8 @@ def patch_type_class(
         classes: the class store.
 
     Returns:
-        The updated class; 422 ``text_too_long`` for a description over ``CLASS_DESCRIPTION_MAX`` characters.
+        The updated class; 422 ``text_too_long`` for a description over ``CLASS_DESCRIPTION_MAX`` characters,
+        ``hidden_character`` for a hidden character in it.
     """
     if body.description is not None:
         clean_text(body.description, CLASS_DESCRIPTION_MAX)  # refused before the name or colour is written

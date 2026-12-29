@@ -55,7 +55,7 @@ def add_flag(project_id: str, body: FlagIn, images: ImagesDep, marks: MarksDep) 
         marks: the mark store.
 
     Returns:
-        The ids flagged now or whose note changed; 422 ``flag_note_too_long``.
+        The ids flagged now or whose note changed; 422 ``flag_note_too_long`` or ``hidden_character``.
     """
     listed = images.load(project_id)
     return IdsOut(ids=marks.flag(project_id, [key for key in body.ids if key in listed], body.note))

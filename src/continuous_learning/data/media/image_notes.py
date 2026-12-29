@@ -20,6 +20,7 @@ from dataclasses import dataclass, replace
 from continuous_learning.core.errors_data import NoteEmpty, NoteNotFound, NoteTooLong
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.data.media.side_files import SideFormat, SideStore
+from continuous_learning.projects.project_models import refuse_hidden
 from continuous_learning.projects.projects import Projects
 
 NOTES_FILE = "notes.json"
@@ -96,12 +97,14 @@ def note_text(text: str) -> str:
     Raises:
         NoteEmpty: if nothing is left.
         NoteTooLong: if it has more than ``TEXT_MAX`` characters.
+        HiddenCharacter: if it has a control, text-direction or other invisible character.
     """
     clean = " ".join(text.split())
     if not clean:
         raise NoteEmpty()
     if len(clean) > TEXT_MAX:
         raise NoteTooLong(len(clean), TEXT_MAX)
+    refuse_hidden(clean)
     return clean
 
 

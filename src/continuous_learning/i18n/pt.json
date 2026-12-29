@@ -57,7 +57,7 @@
   "error.type_has_labels": "O tipo de anotação “{type}” tem rótulos em {count} {count:imagem|imagens}. Removê-lo apaga esses rótulos e as suas classes, e isso não pode ser desfeito. Para continuar, confirme com o número de imagens ({count}).",
   "error.type_not_empty": "O tipo de anotação “{type}” já tem rótulos, sugestões ou versões de modelo, então não pode mudar. Crie um projeto novo com o tipo de que precisa e importe nele as mesmas imagens.",
   "error.name_empty": "O nome não pode ficar vazio.",
-  "error.hidden_character": "O nome não pode ter caracteres de controle, de direção de texto ou invisíveis (encontrado: {found}).",
+  "error.hidden_character": "O texto não pode ter caracteres de controle, de direção de texto ou invisíveis (encontrado: {found}).",
   "error.name_invalid": "O nome não pode ter caracteres de controle, de direção de texto ou invisíveis, nem ser só pontos (encontrado: {found}).",
   "error.name_too_long": "O nome tem {length} {length:caractere|caracteres}; o máximo é {max}.",
   "error.text_too_long": "O texto tem {length} {length:caractere|caracteres}; o máximo é {max}.",
