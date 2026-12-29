@@ -21,6 +21,8 @@ const MAX_ZOOM = 12;
 const WHEEL_SPEED = 0.0018;
 const BUTTON_STEP = 1.4;
 const DOUBLE_CLICK_ZOOM = 2.5;
+/** The share of the panel an object framed with `frame` takes (its larger side). */
+const FRAME_SHARE = 0.4;
 const SWIPE_PX = 70;
 const TAP_PX = 10;  // a finger that moves less than this and lifts within TAP_MS made a tap
 const TAP_MS = 350;
@@ -42,8 +44,8 @@ let counter = 0;
  * @param {Function} options.onSwipe - called with -1 (previous) or 1 (next) after a finger or a pen swipes a fitted image.
  * @param {Function} [options.onDoubleTap] - called after two quick taps of a finger; it gives true when it used them
  *   (then the image does not zoom).
- * @returns {Object} the canvas: `element`, `show`, `zoomBy`, `fit`, `zoom`, `preload`, `layer(name)` and
- *   `setTune(tune)`.
+ * @returns {Object} the canvas: `element`, `show`, `zoomBy`, `fit`, `frame(area)`, `zoom`, `preload`,
+ *   `layer(name)` and `setTune(tune)`.
  */
 export function createLabelCanvas({ onZoom, onSwipe, onDoubleTap = () => false }) {
   counter += 1;
@@ -66,6 +68,7 @@ export function createLabelCanvas({ onZoom, onSwipe, onDoubleTap = () => false }
     preload: (src) => preload(src),
     zoomBy: (direction) => zoomAt(s, direction > 0 ? BUTTON_STEP : 1 / BUTTON_STEP),
     fit: () => fit(s),
+    frame: (area) => frameArea(s, area),
     zoom: () => s.zoom,
     layer: (name) => s.layers.get(name),
     setTune: (tune) => setTune(s, tune),
@@ -231,6 +234,28 @@ function apply(s) {
  */
 function fit(s) {
   s.zoom = 1;
+  apply(s);
+}
+
+/**
+ * Zoom on an area of the image and centre it: a small object fills a good part of the panel (never zoomed out
+ * below fit, so a large one is only centred as far as the image allows).
+ * @param {Object} s - the state of the canvas.
+ * @param {number[]} area - the area, relative `[x, y, w, h]`.
+ */
+function frameArea(s, area) {
+  const box = s.element.getBoundingClientRect();
+  if (!s.shown || !s.size || box.width === 0 || box.height === 0) {
+    return;
+  }
+  const scale = Math.min(box.width / s.size.width, box.height / s.size.height);
+  const width = s.size.width * scale;
+  const height = s.size.height * scale;
+  const [x, y, w, h] = area;
+  const fill = Math.min(box.width / Math.max(w * width, 1), box.height / Math.max(h * height, 1)) * FRAME_SHARE;
+  s.zoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, fill));
+  s.x = box.width / 2 - s.zoom * ((box.width - width) / 2 + (x + w / 2) * width);
+  s.y = box.height / 2 - s.zoom * ((box.height - height) / 2 + (y + h / 2) * height);
   apply(s);
 }
 

@@ -356,13 +356,17 @@ function outline(s, issue) {
 }
 
 /**
- * Show the next issue of the image (after the last, the first).
+ * Show the next issue of the image (after the last, the first); on a zoomed image the view moves to its object.
  * @param {Object} s - the state of the screen.
  */
 function step(s) {
   const g = s.geometry;
   g.index = (g.index + 1) % Math.max(g.shown.length, 1);
   paintGeometry(s);
+  const object = s.editor.boxes().find((box) => box.id === g.shown[g.index]?.object_id);
+  if (object && s.canvas.zoom() > 1) {
+    s.canvas.frame(object.bbox);
+  }
 }
 
 /**

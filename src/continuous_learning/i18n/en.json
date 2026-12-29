@@ -4939,7 +4939,7 @@
   "ui.checks.count": "{index} of {total}",
   "ui.checks.next": "Next issue of this image",
   "ui.checks.fix": "Fix",
-  "ui.checks.fix_hint": "Select this object in the editor to move, resize or delete it",
+  "ui.checks.fix_hint": "Select this object and zoom on it to move, resize or delete it (0 fits the image again)",
   "ui.checks.ignore": "Ignore this",
   "ui.checks.ignore_hint": "Stop showing the issues of this object. The label does not change.",
   "ui.checks.ignored": "Issues of {name} ignored.",

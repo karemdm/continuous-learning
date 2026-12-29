@@ -4939,7 +4939,7 @@
   "ui.checks.count": "{index} de {total}",
   "ui.checks.next": "Próximo problema desta imagem",
   "ui.checks.fix": "Corrigir",
-  "ui.checks.fix_hint": "Selecionar este objeto no editor para mover, redimensionar ou apagar",
+  "ui.checks.fix_hint": "Selecionar este objeto e aproximar a imagem dele para mover, redimensionar ou apagar (0 volta a mostrar a imagem inteira)",
   "ui.checks.ignore": "Ignorar este",
   "ui.checks.ignore_hint": "Deixar de mostrar os problemas deste objeto. O rótulo não muda.",
   "ui.checks.ignored": "Problemas de {name} ignorados.",

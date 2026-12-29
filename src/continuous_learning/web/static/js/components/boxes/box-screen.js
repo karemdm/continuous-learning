@@ -73,14 +73,19 @@ const CHECK_SCREEN = {
 };
 
 /**
- * Fix of the strip of the geometry checks: take the Select tool and select the object, so it can be moved, resized
- * or deleted at once (the editor shows its handles; the Shapes tab its row).
+ * Fix of the strip of the geometry checks: take the Select tool, select the object and zoom on it, so it can be
+ * moved, resized or deleted at once however small it is (the editor shows its handles; the Shapes tab its row; 0
+ * fits the image again).
  * @param {Object} s - the state of the screen.
  * @param {string} id - the object id.
  */
 function fixObject(s, id) {
   setTool(s, "select");
   s.editor.select(id);
+  const object = s.editor.boxes().find((box) => box.id === id);
+  if (object) {
+    s.canvas.frame(object.bbox);
+  }
   s.canvas.element.focus({ preventScroll: true });
 }
 
