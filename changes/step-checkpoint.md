@@ -1,0 +1,1 @@
+- An EfficientAD or Dinomaly training stopped by a restart or a cancel goes on from its last saved step when the job is resumed, instead of training again from the first step.

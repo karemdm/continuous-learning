@@ -31,6 +31,7 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
+import _checkpoint
 import _common
 import _efficientad
 import _embedding
@@ -78,6 +79,7 @@ class Family:
         self.random_weights = bool((spec.get("test") or {}).get("random_weights"))
         self.out_dir = Path(str(spec.get("out_dir") or "out"))
         inputs: dict[str, Any] = spec.get("inputs") or {}
+        self.inputs = inputs  # what a checkpoint of the training names (``_checkpoint.fingerprint``)
         self.images: list[dict[str, Any]] = list(inputs.get("images") or [])
         self.bank_path = inputs.get("bank")
         self.teacher: Any = None
@@ -287,10 +289,21 @@ class Family:
             optimiser, step_size=max(1, int(DECAY_AT * self.steps)), gamma=0.1
         )
         generator = np.random.default_rng(self.seed)
-        session.progress(TRAIN_PHASE, 0, self.steps, "steps")
+        parts = {
+            "student": student,
+            "autoencoder": autoencoder,
+            "optimiser": optimiser,
+            "schedule": scheduler,
+        }
+        resumable = _checkpoint.Resumable(
+            self.out_dir, parts, device=self.device, inputs=self.inputs, unit="step"
+        )
+        kept = _checkpoint.restore_steps(resumable, session, generator)
+        session.progress(TRAIN_PHASE, kept, self.steps, "steps", kept=kept)
         channels = _efficientad.OUT_CHANNELS
-        for step in range(self.steps):
+        for step in range(kept, self.steps):
             if session.cancelled():
+                _checkpoint.save_steps(resumable, step, self.steps, generator, stopped=True)
                 break
             image = np.stack([arrays[int(generator.integers(len(arrays)))]])
             other = torch.from_numpy(np.stack([penalty[int(generator.integers(len(penalty)))]])).to(
@@ -310,7 +323,10 @@ class Family:
             loss.backward()
             optimiser.step()
             scheduler.step()
-            session.progress(TRAIN_PHASE, step + 1, self.steps, "steps")
+            session.progress(TRAIN_PHASE, step + 1, self.steps, "steps", kept=kept)
+            _checkpoint.save_steps(resumable, step + 1, self.steps, generator)
+        if not session.cancelled():
+            resumable.clear()  # trained: a later attempt starts again
         return student.eval(), autoencoder.eval()
 
     def raw_maps(

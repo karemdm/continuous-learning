@@ -3,9 +3,18 @@
 import io
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
-from continuous_learning.ml.workers._checkpoint import FILE, FOLDER, Resumable, engine_parts
+from continuous_learning.ml.workers._checkpoint import (
+    FILE,
+    FOLDER,
+    SAVE_EVERY,
+    Resumable,
+    engine_parts,
+    restore_steps,
+    save_steps,
+)
 from continuous_learning.ml.workers._memory import Batches
 from continuous_learning.ml.workers._protocol import Session
 
@@ -108,3 +117,20 @@ def test_a_training_whose_examples_changed_before_it_resumed_starts_again(tmp_pa
     out = io.StringIO()
     assert Resumable(tmp_path, {"model": model}, inputs=inputs).restore(Session("j1", out))["epoch"] == 0
     assert "examples changed" in out.getvalue()
+
+
+@pytest.mark.ml
+def test_a_training_counted_in_steps_saves_every_few_steps_and_when_stopped_then_goes_on_from_there(tmp_path):
+    torch, model, optimizer, schedule = network()
+    parts = {"model": model, "optimiser": optimizer, "schedule": schedule}
+    resumable, generator = Resumable(tmp_path, parts, unit="step"), np.random.default_rng(0)
+    for done in (0, 3, SAVE_EVERY * 3):  # nothing done yet, between two saves, every step done
+        save_steps(resumable, done, SAVE_EVERY * 3, generator)
+    assert not (tmp_path / FOLDER).exists()
+    generator.integers(10, size=5)
+    save_steps(resumable, 3, SAVE_EVERY * 3, generator, stopped=True)  # the app closed after step 3
+    expected = generator.integers(1000, size=4)
+    again, out = np.random.default_rng(0), io.StringIO()
+    assert restore_steps(Resumable(tmp_path, parts, unit="step"), Session("j1", out), again) == 3
+    assert again.integers(1000, size=4).tolist() == expected.tolist()  # the same images are picked next
+    assert "resumed after step 3" in out.getvalue()

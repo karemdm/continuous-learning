@@ -25,6 +25,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+import _checkpoint
 import _dinomaly
 import _embedding
 import numpy as np
@@ -143,9 +144,15 @@ class Family(TrainedFamily):  # type: ignore[misc]
             optimiser, self.steps, eta_min=LEARNING_RATE / 10
         )
         generator = np.random.default_rng(self.seed)
-        session.progress(TRAIN_PHASE, 0, self.steps, "steps")
-        for step in range(self.steps):
+        parts = {"decoder": decoder, "optimiser": optimiser, "schedule": schedule}
+        resumable = _checkpoint.Resumable(
+            self.out_dir, parts, device=self.device, inputs=self.inputs, unit="step"
+        )
+        kept = _checkpoint.restore_steps(resumable, session, generator)
+        session.progress(TRAIN_PHASE, kept, self.steps, "steps", kept=kept)
+        for step in range(kept, self.steps):
             if session.cancelled():
+                _checkpoint.save_steps(resumable, step, self.steps, generator, stopped=True)
                 break
             picks = generator.integers(len(arrays), size=min(TRAIN_BATCH, len(arrays)))
             encoded = self.tokens(np.stack([arrays[int(index)] for index in picks]))
@@ -154,7 +161,10 @@ class Family(TrainedFamily):  # type: ignore[misc]
             value.backward()
             optimiser.step()
             schedule.step()
-            session.progress(TRAIN_PHASE, step + 1, self.steps, "steps")
+            session.progress(TRAIN_PHASE, step + 1, self.steps, "steps", kept=kept)
+            _checkpoint.save_steps(resumable, step + 1, self.steps, generator)
+        if not session.cancelled():
+            resumable.clear()  # trained: a later attempt starts again
         return decoder.eval()
 
     def measure(self, arrays: list[np.ndarray], decoder: Any) -> tuple[np.ndarray, np.ndarray]:

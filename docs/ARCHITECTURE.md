@@ -1373,6 +1373,9 @@ with that code.
   when there is no checkpoint, when the file cannot be read or when the examples changed meanwhile, and the fake engine
   (NumPy only, no optimiser) never writes one. The checkpoint is removed once the weights are written; a stop
   keeps it with the run folder.
+  The anomaly trainings counted in steps (EfficientAD, Dinomaly) write the same file every `SAVE_EVERY` steps
+  and when they are stopped, with the state of the generator that picks their images, and go on from the
+  step after it, its steps reported as `kept`; it is removed once all the steps are done.
 - **Cleanup at the end** (`drop_finished_run`, a finish listener of the scheduler): every job that ended, done,
   failed or cancelled, loses its run folder unless it is `resumable`; a failed worker leaves the end of its log in
   the error of the job.
