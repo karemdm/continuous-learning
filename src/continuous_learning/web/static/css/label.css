@@ -203,6 +203,7 @@
 @container stage-top (min-width: 560px) {
   .label-stage-top > .label-stage-head { flex: 0 1 auto; max-inline-size: 40%; }
   .label-stage-top > .label-current { flex: 1 1 0; }
+  .label-stage-top:has(> .label-current > .answer-buttons) > .label-stage-head { max-inline-size: 28%; }  /* the room goes to the suggestion and its answers */
   .label-stage-top > :not(.label-stage-head):not(.label-current):not(.geo-strip) { order: 1; }  /* a strip of the held images goes under the row */
   /* the options of the shape tools take their own line, but with a geometry warning they join the name and the
      state strip and the warning takes the line of its own: two lines with or without it, so the image keeps its
@@ -275,11 +276,11 @@
 }
 .label-current > .current-how:is(.current-editing, .current-selected) { flex-shrink: 20; }  /* the chip keeps its class name; the hint gives way */
 .label-current:has(.current-editing) .suggest-word { display: none; }  /* the icon still says the level */
-/* with the side panel the strip of a suggestion can be narrower than its parts: the chip gives way (it ends in an
-   ellipsis) so the answer buttons stay inside the strip */
+/* with the side panel the strip of a suggestion can be narrower than its parts: the answers take their short words
+   (label-learn.css) and the chip gives way only past its room (it ends in an ellipsis), so both stay inside */
 @container (max-width: 800px) {
   .label-current { gap: var(--space-2); }
-  .label-current > .suggest-chip { flex: 0 0 auto; max-inline-size: 14rem; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }  /* the class name is read in full up to 14 rem; the level is the icon (its word is in the tooltip) */
+  .label-current > .suggest-chip { max-inline-size: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }  /* the level is the icon (its word is in the tooltip) */
   .label-current > .suggest-chip .suggest-word { display: none; }
 }
 .current-chip { font-size: var(--text-md); }

@@ -1,0 +1,1 @@
+- Label: on a narrow review strip the answers take short words and the file name gives way, so the suggested class stays readable at 1024 px.
