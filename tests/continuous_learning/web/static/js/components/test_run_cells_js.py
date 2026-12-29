@@ -148,3 +148,10 @@ def test_a_multi_label_run_shows_its_plain_micro_f1_without_an_interval():
         "ui.models.runs.plain_note",
         "ui.models.runs.measure_note_multi",
     )
+
+
+@needs_node
+def test_a_paused_run_says_its_files_are_kept_to_go_on():
+    expression = "[runReason({state: 'cancelled', resumable: true}), runReason({state: 'cancelled'})]"
+    paused, plain = node_json(MODULE, "runReason", expression)
+    assert paused == "ui.models.runs.paused_note" and plain != paused

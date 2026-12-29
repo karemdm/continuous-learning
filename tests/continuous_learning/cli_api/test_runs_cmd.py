@@ -52,3 +52,8 @@ def test_the_delete_says_what_it_freed():
     assert deleted_text({"removed": 1, "freed": 300}) == "Deleted 1 run, 300 bytes freed."
     assert deleted_text({"removed": 2, "freed": 2048}) == "Deleted 2 runs, 2.0 KB freed."
     assert size_text(5 * 1024**3) == "5.0 GB"
+
+
+def test_a_stopped_run_that_can_go_on_is_listed_as_paused():
+    runs = [{"seq": 1, "job": "j0001", "state": "cancelled", "resumable": True, "started": None}]
+    assert "paused" in list_text({"runs": runs, "total": 1})

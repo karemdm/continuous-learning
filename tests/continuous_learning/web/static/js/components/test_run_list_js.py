@@ -252,3 +252,32 @@ def test_the_measure_words_name_the_metric_of_the_type():
         assert "macro-F1" not in texts(language)["ui.models.runs.measure_note_map"]
         assert "AUROC" in texts(language)["ui.models.runs.measure_note_auroc"]
         assert "macro-F1" not in texts(language)["ui.models.runs.measure_note_auroc"]
+
+
+@needs_node
+def test_a_running_run_pauses_and_a_paused_one_shows_paused_and_resumes_from_its_card():
+    shown = dom_run(
+        MODULE,
+        HARNESS
+        + """
+        const actions = async (extra) => (await tab([run("j2", extra)])).querySelector(".run-history-detail .run-card");
+        const running = await actions({ state: "running" });
+        running.querySelector(".card-actions button").click();
+        await tick();
+        const paused = await actions({ state: "cancelled", resumable: true });
+        const resume = paused.querySelector(".card-actions .btn-primary");
+        resume.click();
+        await tick();
+        const plain = await actions({ state: "cancelled" });
+        return {
+          pause: running.querySelector(".card-actions button").textContent,
+          badge: paused.querySelector(".run-head .badge").textContent,
+          resume: resume.textContent,
+          plain: [plain.querySelector(".run-head .badge").textContent, plain.querySelector(".card-actions .btn-primary")],
+          requests: requests.filter(([method]) => method === "POST"),
+        };
+        """,
+    )
+    assert shown["pause"] == "ui.models.run.pause" and shown["badge"] == "ui.models.state.paused"
+    assert shown["resume"] == "ui.activity.resume" and shown["plain"] == ["ui.models.state.cancelled", None]
+    assert shown["requests"] == [["POST", "/api/jobs/j2/cancel"], ["POST", "/api/jobs/j2/resume"]]

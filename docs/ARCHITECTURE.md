@@ -1366,8 +1366,11 @@ with that code.
   images it had embedded (its cache) and queues the next job as before; a learning made again keeps the version
   number it had reserved.
 - **Resume by a person.** A job queued with a `Resume` that a person cancelled, or that ended `interrupted`, is
-  `resumable`: it keeps its `resume` in `queue.json` and its run folder (`JobContext.keeps_files`).
-  `POST /api/jobs/{id}/resume`, `continuous-learning jobs resume JOB` and **Resume** in Activity
+  `resumable`: it keeps its `resume` in `queue.json` and its run folder (`JobContext.keeps_files`). The
+  interface calls the cancel **Pause** and shows such a job as Paused; `pausable` in the answers of `/api/jobs`
+  says beforehand whether a cancel keeps the work (a `Resume` that goes on from the middle) or the job would start
+  again from the beginning, which the confirmation of Pause says. `POST /api/jobs/{id}/cancel` keeps its name.
+  `POST /api/jobs/{id}/resume`, `continuous-learning jobs resume JOB`, **Resume** in Activity and in Models > Runs
   (`Scheduler.resume`) put it back in the queue with the same id, so it goes on as after a restart. They are
   refused (409 `job_not_resumable`) for any other job, and (409 `job_twin_active`) while another job does the
   same work. The folder goes when the job leaves the history (`drop_forgotten_run`) or ends otherwise.
@@ -1563,7 +1566,7 @@ the route.
 | `suggest --project ID [--type T]` | `POST .../types/{type}/predict` (the current version on the images nobody labeled; no new version) |
 | `notes list --project ID [--type T] [--state open\|resolved\|all] [--task N [--job N]]` | `GET .../types/{type}/notes` (open ones by default) |
 | `runs --project ID [--type T]`, `runs ... --delete JOB`, `runs ... --delete-stopped` | `GET .../types/{type}/runs`, `DELETE .../runs/{job}`, `DELETE .../runs/stopped` (a cancelled or failed run with what it owns) |
-| `jobs list [--project ID] [--state S]... [--kind K]... [--limit N]`, `jobs cancel JOB`, `jobs resume JOB [--no-wait]`, `jobs wait JOB`, `jobs clear [--project ID]` | `GET /jobs`, `POST /jobs/{id}/cancel`, `POST /jobs/{id}/resume`, `GET /jobs/{id}` until it ends, `DELETE /jobs` |
+| `jobs list [--project ID] [--state S]... [--kind K]... [--limit N]`, `jobs pause JOB` (alias `jobs cancel`), `jobs resume JOB [--no-wait]`, `jobs wait JOB`, `jobs clear [--project ID]` | `GET /jobs`, `POST /jobs/{id}/cancel`, `POST /jobs/{id}/resume`, `GET /jobs/{id}` until it ends, `DELETE /jobs` |
 | `trash list`, `trash restore ID [--name NAME]`, `trash purge ID\|--all` | `GET /trash`, `POST /trash/{id}/restore`, `DELETE /trash/{id}`, `POST /storage/trash/clear` |
 | `export --project ID FOLDER [--scope] [--layout] [--format] [--output] [--reference]` | `POST /projects/{id}/export` (a new or empty folder; nothing is overwritten) |
 | `export --project ID FOLDER --training-set [--type T] [--format] [--output]` | `POST /projects/{id}/export/training-set` (train, val and test with the default split) |

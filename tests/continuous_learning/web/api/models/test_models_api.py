@@ -13,6 +13,7 @@ from tests.continuous_learning.web.api.models.conftest import (
 )
 from tests.continuous_learning.web.conftest import wait_for_job
 
+from continuous_learning.core.restart import Resume
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.summaries import ObjectImport
 from continuous_learning.labeling.shapes.shapes import POLYGON, ShapeInput
@@ -433,6 +434,23 @@ def test_a_cancelled_or_failed_run_is_deleted_one_by_one_or_all_at_once(client):
     assert client.get(f"/api/jobs/{waiting.id}").status_code == 404
     assert client.delete(f"{base}/runs/{waiting.id}").status_code == 404
     assert [run["job"] for run in client.get(f"{base}/runs").json()["runs"]] == ["j9002"]
+
+
+def test_a_paused_run_that_can_go_on_says_so_in_the_list_and_on_its_own(client):
+    pid = client.post("/api/projects", json={"name": "P", "types": ["classification"]}).json()["id"]
+    base = f"/api/projects/{pid}{TYPE}"
+    state = client.app.state
+    with state.scheduler.hold():
+        kept = state.scheduler.submit("ml_train", lambda _context: {}, pid, {}, resume=Resume("ml_train", {}))
+        plain = state.scheduler.submit("ml_train", lambda _context: {}, pid, {})
+        for job in (kept, plain):
+            state.scheduler.cancel(job.id)
+    for seq, job in enumerate((kept, plain), start=1):
+        record = {"type": "classification", "state": "cancelled", "seq": seq}
+        write_run(state.projects.path_of(pid), job.id, record)
+    rows = {run["job"]: run["resumable"] for run in client.get(f"{base}/runs").json()["runs"]}
+    assert rows == {kept.id: True, plain.id: False}
+    assert client.get(f"{base}/runs/{kept.id}").json()["resumable"] is True
 
 
 def test_the_impact_and_the_deletions_of_versions_have_a_response_model(client):
