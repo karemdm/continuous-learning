@@ -279,6 +279,11 @@
 .data-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .legend-fold .provenance-legend { position: absolute; inset-block-start: calc(100% + var(--space-1)); inset-inline-end: 0; z-index: 5; min-inline-size: 16rem; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--elev-2, none); }
 .answer-buttons { display: inline-flex; flex-wrap: wrap; gap: var(--space-1_5); margin-inline-start: var(--space-2); }
+/* the answers end the strip: Accept stays at one place from image to image, whatever the length of the class name */
+@media (min-width: 768px) {
+  .label-current > .answer-buttons { order: 1; margin-inline-start: auto; }
+  .label-current > .suggest-chip { flex: 0 1 auto; }
+}
 /* "Not Tree" under a suggested set: one class leaves the suggestion, the others stay to accept */
 .suggest-drops { display: inline-flex; gap: var(--space-1); min-inline-size: 0; overflow-x: auto; scrollbar-width: none; }
 .label-current > .suggest-drops { flex: 0 1 auto; }
