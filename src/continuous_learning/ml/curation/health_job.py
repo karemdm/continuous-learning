@@ -29,7 +29,8 @@ def run_health(images: Images, project_id: str, context: JobContext) -> JsonObje
     Args:
         images: the image store.
         project_id: the project.
-        context: the job context (progress and cancellation).
+        context: the job context (progress over every image of the project, those measured already as
+            ``kept``, and cancellation).
 
     Returns:
         ``measured`` (this run), ``total`` (images of the project) and ``cancelled``.
@@ -38,6 +39,7 @@ def run_health(images: Images, project_id: str, context: JobContext) -> JsonObje
     measures = dict(read_health(folder))  # the read is shared: this run adds to a copy
     records = images.load(project_id)
     todo = [item for item in records if item not in measures or not is_current(measures[item])]
+    before = len(records) - len(todo)  # measured already: by an earlier run, or before a stop or a cancel
     save_every = max(SAVE_EVERY, len(todo) // SAVES)
     done = saved = 0
     cancelled = False
@@ -48,7 +50,7 @@ def run_health(images: Images, project_id: str, context: JobContext) -> JsonObje
         record = records[image_id]
         measures[image_id] = measure_image(images.original_path(image_id, record.extension), image_id)
         done = number
-        context.progress(number, len(todo), "images")
+        context.progress(before + number, len(records), "images", kept=before)
         if number % save_every == 0:
             write_health(folder, measures)
             saved = number

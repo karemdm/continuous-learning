@@ -37,15 +37,15 @@ class Context:
     def cancelled(self):
         return self.stop_after is not None and len(self.seen) >= self.stop_after
 
-    def progress(self, done, total, unit="items"):
-        self.seen.append((done, total, unit))
+    def progress(self, done, total, unit="items", kept=0):
+        self.seen.append((done, total, unit, kept))
 
 
 def test_the_job_measures_each_new_image_once(tmp_path):
     images, folder = world(tmp_path)
     context = Context()
     assert run_health(images, "p1", context) == {"measured": 3, "total": 3, "cancelled": False}
-    assert context.seen[-1] == (3, 3, "images") and set(read_health(folder)) == {"id0", "id1", "id2"}
+    assert context.seen[-1] == (3, 3, "images", 0) and set(read_health(folder)) == {"id0", "id1", "id2"}
     again = run_health(images, "p1", Context())
     assert again["measured"] == 0
     older = read_health(folder)
@@ -59,7 +59,9 @@ def test_a_cancelled_run_keeps_what_it_measured_and_the_rerun_finishes(tmp_path)
     images, folder = world(tmp_path)
     cut = run_health(images, "p1", Context(stop_after=1))
     assert cut == {"measured": 1, "total": 3, "cancelled": True} and len(read_health(folder)) == 1
-    assert run_health(images, "p1", Context())["measured"] == 2
+    rest = Context()
+    assert run_health(images, "p1", rest)["measured"] == 2
+    assert rest.seen == [(2, 3, "images", 1), (3, 3, "images", 1)]  # the image measured before is kept
 
 
 def test_a_big_run_saves_about_twenty_times_not_every_fifty_images(tmp_path, monkeypatch):
