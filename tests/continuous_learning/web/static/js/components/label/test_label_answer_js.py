@@ -306,6 +306,28 @@ return { answer: calls.find((c) => c[0] === "session.answer"),
 
 
 @needs_node
+def test_one_class_taken_out_after_another_tab_changed_the_set_shows_that_set():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+s.multi = true;
+s.project = { id: "p1", type: "classification", multi_label: true };
+s.openSuggestion = suggest({ classes: [{ class_id: "c1", score: 0.9 }, { class_id: "c2", score: 0.8 }] });
+s.suggestions.load = async () => null;
+s.outcome = { status: "conflict", current: { classId: "c1", classes: ["c1"], source: "human", rev: 7 } };
+await mod.rejectClass(s, "c2");
+return { label: s.queue.items[0].label, toasts: toastTexts(),
+  picker: calls.filter((c) => c[0] === "picker.setCurrent").at(-1) };
+""",
+    )
+
+    assert shown["label"] == {"class_id": "c1", "source": "human", "rev": 7, "classes": ["c1"]}
+    assert shown["picker"] == ["picker.setCurrent", ["c1"]]
+    assert shown["toasts"] == ["ui.label.multi.conflict"]
+
+
+@needs_node
 def test_reject_in_an_anomaly_type_with_two_classes_gives_the_other_class_and_send_to_label_keeps_none():
     shown = dom_run(
         MODULE,
@@ -421,6 +443,40 @@ return { label: s.queue.items[0].label, answered: s.answered.size, toasts: toast
     assert shown["answered"] == 0
     assert shown["toasts"] == ["ui.review.not_saved"]
     assert shown["retry"] == "ui.retry"
+
+
+@needs_node
+def test_an_answer_another_tab_made_first_keeps_its_label_and_says_so():
+    shown = dom_run(
+        MODULE,
+        SCREEN
+        + """
+s.openSuggestion = suggest();
+const theirs = { classId: "c2", classes: ["c2"], complete: false, source: "human", rev: 5 };
+s.outcome = { status: "conflict", current: theirs };
+mod.accept(s);
+await tick();
+await tick();
+const labeled = { label: s.queue.items[0].label, toasts: toastTexts(),
+  picker: calls.filter((c) => c[0] === "picker.setCurrent").at(-1) };
+toasts.querySelectorAll(".toast").forEach((n) => n.remove());
+s.queue.items[0].label = null;
+s.queue.items[0].suggestion = { level: "likely" };
+s.openSuggestion = suggest();
+s.outcome = { status: "conflict", current: { classId: null, classes: [], complete: false, rev: 6 } };
+mod.accept(s);
+await tick();
+await tick();
+return { labeled, open: { label: s.queue.items[0].label, suggestion: s.queue.items[0].suggestion,
+  toasts: toastTexts() } };
+""",
+    )
+
+    assert shown["labeled"]["label"] == {"class_id": "c2", "source": "human", "rev": 5}
+    assert shown["labeled"]["picker"] == ["picker.setCurrent", "c2"]
+    assert shown["labeled"]["toasts"] == ["ui.label.answer.conflict"]
+    assert shown["open"]["label"] is None and shown["open"]["suggestion"] == {"level": "likely"}
+    assert shown["open"]["toasts"] == ["ui.label.answer.conflict_open"]
 
 
 @needs_node

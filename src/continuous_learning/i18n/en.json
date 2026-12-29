@@ -1520,6 +1520,8 @@
   "ui.label.end.review.other": "End of this list. {count} suggestions wait for your answer.",
   "ui.label.end.show_review": "Review the suggestions",
   "ui.label.end.done": "Every image is labeled. Nice work.",
+  "ui.label.answer.conflict": "Another tab already labeled this image as {name}. It keeps that label.",
+  "ui.label.answer.conflict_open": "Another tab already answered the suggestion of this image. It shows as it is now: decide again.",
   "ui.label.conflict.title": "This image was labeled somewhere else",
   "ui.label.conflict.body": "While you were choosing {mine}, another tab labeled this image as {theirs}.",
   "ui.label.conflict.body_clear": "You were about to remove the label, but another tab changed this image to {theirs}.",

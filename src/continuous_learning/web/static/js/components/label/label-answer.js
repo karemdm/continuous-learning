@@ -149,9 +149,18 @@ export async function rejectClass(s, classId) {
     changedUnder(s, image, "reject", outcome.model);
     return;
   }
+  if (outcome.status === "conflict") {
+    s.queue.setLabel(image.id, queueLabel(s, outcome.current));  // the classes the other tab saved
+    s.suggestions.forget(image.id);
+    if (s.queue.current()?.id === image.id) {
+      s.picker.setCurrent(outcome.current.classes);
+      await loadSuggestion(s, image);
+    }
+    showToast(t("ui.label.multi.conflict"), { kind: "error", plain: true });
+    return;
+  }
   if (outcome.status !== "ok") {
-    const failed = outcome.status === "conflict" ? t("ui.label.undo.conflict") : t("ui.review.not_saved");
-    showToast(failed, { kind: "error", plain: true });
+    showToast(t("ui.review.not_saved"), { kind: "error", plain: true });
     return;
   }
   s.suggestions.forget(image.id);
@@ -255,6 +264,10 @@ async function answer(s, image, action, classId) {
     return;
   }
   s.answered.delete(image.id);
+  if (outcome.status === "conflict") {
+    tookTheirs(s, image, removed, suggestion, outcome.current);
+    return;
+  }
   if (removed) {
     s.queue.select(s.queue.restore({ ...image, label: null, suggestion }, removed.index));
   } else {
@@ -264,11 +277,38 @@ async function answer(s, image, action, classId) {
   refreshSummary(s);
   if (outcome.status === "changed") {
     changedUnder(s, image, action, outcome.model);
-  } else if (outcome.status === "conflict") {
-    showToast(t("ui.label.undo.conflict"), { kind: "error" });
   } else {
     showToast(t("ui.review.not_saved"), { kind: "error", plain: true, actionLabel: t("ui.retry"), onAction: () => answer(s, s.queue.current() ?? image, action, classId) });
   }
+}
+
+/**
+ * Show what another tab saved first for an image this tab answered too: nothing of this tab was written, the image
+ * opens with the label that is there now and the toast names it; with no label there it is back at its place, with
+ * its suggestion, to decide again.
+ * @param {Object} s - the state of the editor.
+ * @param {Object} image - the image answered.
+ * @param {{index: number}|null} removed - its place, when it left the review list.
+ * @param {Object|null} suggestion - the suggestion it had.
+ * @param {Object} current - the label that is there now (`classId`, `classes`, `complete`, `source`, `rev`).
+ */
+function tookTheirs(s, image, removed, suggestion, current) {
+  const labeled = current.classes.length > 0 || current.complete;
+  const label = labeled ? queueLabel(s, current) : null;
+  const kept = labeled ? null : suggestion;
+  if (removed) {
+    s.queue.select(s.queue.restore({ ...image, label, suggestion: kept }, removed.index));
+  } else {
+    s.queue.update(image.id, { label, suggestion: kept });
+    goTo(s, image.id);
+  }
+  s.picker.setCurrent(s.multi ? current.classes : current.classId);
+  paintCurrent(s);
+  refreshSummary(s);
+  const names = current.classes.map((id) => s.byId.get(id)?.name ?? id);
+  const name = names.length > 0 ? formatList(names) : t("ui.label.none_of_these");
+  const text = labeled ? t("ui.label.answer.conflict", { name }) : t("ui.label.answer.conflict_open");
+  showToast(text, { kind: "error", plain: true });
 }
 
 /**
