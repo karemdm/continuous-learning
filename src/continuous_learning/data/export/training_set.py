@@ -490,9 +490,7 @@ def submit_training_export(
     """
     plan = plan_training_set(images, labels, project_id, annotation_type, options, export_format, output)
     asked = {**export_args(project_id, folder, options), "annotation_type": annotation_type}
-    resume = Resume(
-        RESUME_TRAINING, {**asked, "export_format": export_format, "output": output}, midway=False
-    )
+    resume = Resume(RESUME_TRAINING, {**asked, "export_format": export_format, "output": output})
     return queue_training_plan(scheduler, images, plan, folder, resume)
 
 

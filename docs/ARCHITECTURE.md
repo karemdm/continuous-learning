@@ -1271,7 +1271,7 @@ Priority: `interactive` (0, the person is waiting) > `normal` (1) > `background`
 | `kind` | What it does | Lane | Priority | Re-enters after crash |
 |---|---|---|---|---|
 | `import_images` | walk a folder or take spooled uploads; hash, copy, dimensions, thumbnail, dedupe, batches of 32 | light | interactive | waiting: yes; running: no (`interrupted`: an import never re-runs by itself) |
-| `import_labels`, `export` | formats in section 7 | light | normal | `export` waiting: yes; otherwise no (`interrupted`) |
+| `import_labels`, `export` | formats in section 7 | light | normal | `export`: yes (written again from the start); `import_labels`: no (`interrupted`) |
 | `download` | weights at a pinned revision, sha256 check | net | normal | no (`interrupted`) |
 | `embed` | only `missing(ids)` | device | interactive if 64 images or fewer, else normal; background for reindex | yes (atomic segments) |
 | `fit` | build the head, save candidate, evaluate on check | light | interactive | yes |
@@ -1280,7 +1280,7 @@ Priority: `interactive` (0, the person is waiting) > `normal` (1) > `background`
 | `suggest_dense` | boxes or masks by example | device | normal | yes (cancel; nothing is written) |
 | `finetune` | periodic fine-tuning with replay and checkpoint | device | normal | yes (`ml_train`, once; it goes on from its last epoch) |
 | `learn_and_suggest` (anomaly type) | patch bank (`fit`), scores, levels, measure, suggestions and maps (`predict`) | device | normal | yes (once; it starts again) |
-| `ml_export_model` | a version to ONNX: a fine-tuned classification or detection version, a memory classification version (backbone + head), a region version with a dense head (`sem-memory-dense`) or a fine-tuned region version (`sem-finetune-unet`, `sem-finetune-segformer`) | cpu | normal | waiting: yes; running: no (`interrupted`) |
+| `ml_export_model` | a version to ONNX: a fine-tuned classification or detection version, a memory classification version (backbone + head), a region version with a dense head (`sem-memory-dense`) or a fine-tuned region version (`sem-finetune-unet`, `sem-finetune-segformer`) | cpu | normal | yes (written again from the start) |
 | `gc` | clean cache, merge segments | light | background | yes |
 | `ml_env_create`, `ml_install_extra`, `ml_uninstall_extra`, `ml_env_rebuild`, `ml_env_delete` | make the ML environment of the app; `pip install` an extra in the ML Python; remove an extra, rebuild or delete the managed environment (section 10) | cpu | normal | no (one at a time, refused with `ml_env_busy` while any ML job is waiting or running) |
 
@@ -1325,9 +1325,11 @@ had reserved (4.1). Every other job that was `queued` or `running` becomes `fail
 import of uploads or of labels, an install or change of the ML environment, `ml_apply_model`, the acceptance of
 *Likely* suggestions, a learning by examples (`learn_and_suggest` of the other types, queued together with its
 `ml_embed`) and `ml_compare`, because they change the person's data or are quick to ask again.
-An export (a project archive, a dataset, the answers, a training set, `ml_export_model`), a project archive
-import and a folder import have a `Resume` with `midway` false: one still `queued` keeps waiting (it never
-started, so nothing of the person's was written), one that had started ends `interrupted` and is not resumable.
+An export (a project archive, a dataset, the answers, a training set, `ml_export_model`) and a project archive
+import go on too, written again from the start: a stopped export takes back what it wrote, and an import checks
+the archive again but finds the images it had put in the store. A folder import has a `Resume` with `midway`
+false: one still `queued` keeps waiting (it never started, so nothing was added), one that had started ends
+`interrupted` and is not resumable (the images it added stay; importing the folder again skips them).
 When the function cannot queue the job again (an `AppError`: its version or its examples are gone) the job fails
 with that code.
 

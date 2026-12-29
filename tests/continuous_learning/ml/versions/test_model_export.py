@@ -170,7 +170,6 @@ def test_a_detector_that_exports_is_queued_without_its_pretrained_weights(train_
     assert resume == {  # still waiting at a restart, it is queued again by the same call
         "name": me.RESUME_EXPORT,
         "args": {**args, "folder": str(tmp_path / "d")},
-        "midway": False,
     }
 
 

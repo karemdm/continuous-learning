@@ -26,7 +26,7 @@ def test_an_export_still_waiting_is_queued_again_with_its_folder_and_options(sta
     with scheduler.hold():
         job = submit_export(scheduler, images, labels, source, tmp_path / "out", chosen)
         resume = json.loads(json.dumps(stored_resume(scheduler, job.id)))  # as queue.json reads it back
-        assert resume["name"] == RESUME_DATASET and resume["midway"] is False
+        assert resume["name"] == RESUME_DATASET and "midway" not in resume
         scheduler.cancel(job.id)
         again = resume_dataset(scheduler, images, labels, Tasks(projects, images), **resume["args"])
     assert again.params == job.params
@@ -41,7 +41,7 @@ def test_a_training_set_still_waiting_is_queued_again_with_its_split(stack, sour
             scheduler, images, labels, source, tmp_path / "out", CLASSIFICATION, split
         )
         resume = json.loads(json.dumps(stored_resume(scheduler, job.id)))
-        assert resume["name"] == RESUME_TRAINING and resume["midway"] is False
+        assert resume["name"] == RESUME_TRAINING and "midway" not in resume
         scheduler.cancel(job.id)
         again = resume_training(scheduler, images, labels, **resume["args"])
     assert again.params == job.params and again.params["shares"] == "50/25/25"

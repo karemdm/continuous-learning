@@ -3,8 +3,9 @@
 The requests check what they can at once (the project, the file, the manifest) so a wrong choice is refused
 before anything is queued; the jobs then do the long work and report their progress by file. A cancelled
 export leaves no file and a cancelled import leaves no project (``writer.py``, ``importer.py``). The
-parameters of a job carry the file name only, never its folder. A job still waiting when the app stops waits
-again at the next start (its ``Resume``, ``core/restart.py``).
+parameters of a job carry the file name only, never its folder. Both go on after a restart or when a person
+resumes them (their ``Resume``, ``core/restart.py``): the archive is written again from the start, and an
+import checks the archive again but finds the images it had put in the store.
 """
 
 from functools import partial
@@ -113,7 +114,7 @@ def submit_export(
     params = {"file": target.name, "images": chosen.images, "weights": chosen.weights}
     asked = {"project_id": project_id, "target": str(target), **params}
     asked.pop("file")
-    resume = Resume(RESUME_EXPORT, asked, midway=False)
+    resume = Resume(RESUME_EXPORT, asked)
     return scheduler.submit(EXPORT_PROJECT, run, project_id, params, resume=resume)
 
 
@@ -167,7 +168,8 @@ def run_import(projects: Projects, path: Path, context: JobContext) -> JsonObjec
     Returns:
         The report of the import (empty when it was cancelled).
     """
-    report = import_archive(projects, path, partial(import_progress, context), context.cancelled)
+    progress = partial(import_progress, context)
+    report = import_archive(projects, path, progress, context.cancelled, context.keeps_files)
     return {} if report is None else report.to_json()
 
 
@@ -193,7 +195,7 @@ def submit_import(scheduler: Scheduler, projects: Projects, path: Path) -> Job:
         "name": str(manifest.project.get("name") or ""),
         "images": manifest.has_images,
     }
-    resume = Resume(RESUME_IMPORT, {"path": str(path)}, midway=False)
+    resume = Resume(RESUME_IMPORT, {"path": str(path)})
     return scheduler.submit(IMPORT_PROJECT, partial(run_import, projects, path), None, params, resume=resume)
 
 
