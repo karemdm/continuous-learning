@@ -14,7 +14,7 @@ from continuous_learning.core.job import Job
 from continuous_learning.core.restart import Resume
 from continuous_learning.ml.core.protocol import STOP_FILE
 from continuous_learning.ml.core.run_folder import run_dir
-from continuous_learning.web.api.system.jobs_api import JobOut, ProgressOut, job_out
+from continuous_learning.web.api.system.jobs_api import JobOut, ProgressOut, as_actions, job_out
 from continuous_learning.web.app import create_app
 
 WAIT = 30
@@ -280,6 +280,29 @@ def test_openapi_lists_the_job_routes(client):
         "/api/jobs/{job_id}/resume",
         "/api/jobs/{job_id}/keep-best",
     } <= set(paths)
+
+
+def ended(job_id, minute, kind="demo", **extra):
+    """A job that ran 30 s from 10:<minute>."""
+    times = {"started": f"2026-12-18T10:{minute}:00+00:00", "finished": f"2026-12-18T10:{minute}:30+00:00"}
+    return Job(id=job_id, kind=kind, lane="cpu", project="p1", state="done", created="", **times, **extra)
+
+
+def test_as_actions_lists_the_running_first_then_by_end_and_folds_a_finished_step_into_its_action():
+    learn = ended("j4", "20", kind="ml_train", earlier_seconds=5)
+    embed = ended("j3", "10", kind="ml_embed", params={"step_of": "learn"}, result={"next_job": "j4"})
+    lone = ended("j2", "30", kind="ml_embed", params={"step_of": "learn"}, result={"next_job": "j9"})
+    running = Job(id="j1", kind="demo", lane="cpu", project="p1", state="running", created="")
+    shown = as_actions([running, learn, embed, lone, ended("j0", "40")])
+    assert [job.id for job in shown] == ["j1", "j0", "j2", "j4"]  # newest end first; the embedding left out
+    assert shown[3].earlier_seconds == 5 + 30  # the learning row gives the whole time, the embedding included
+
+
+def test_the_list_of_actions_is_asked_with_actions(client, scheduler):
+    first = scheduler.submit("demo", lambda context: {}, "p0001")
+    scheduler.wait(first.id, WAIT)
+    listed = client.get("/api/jobs", params={"actions": "true"}).json()
+    assert [item["id"] for item in listed["jobs"]] == [first.id] and listed["total"] == 1
 
 
 def test_the_list_filters_by_state_and_kind_and_pages(client, scheduler):

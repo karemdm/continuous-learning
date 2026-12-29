@@ -38,11 +38,12 @@ const STATE_ICON = { queued: "hourglass", running: "sparkle", done: "check", can
 
 /**
  * Make the badge of a state (an icon and a word, never colour alone).
- * @param {string} state - `running`, `done`, `cancelled` or `failed`.
+ * @param {string} state - `queued`, `running`, `done`, `cancelled` or `failed`.
+ * @param {string} [text] - the words of the badge (default: the name of the state).
  * @returns {HTMLElement} the badge.
  */
-export function stateBadge(state) {
-  return el("span", { class: `badge ${STATE_TONE[state] ?? ""}` }, icon(STATE_ICON[state] ?? "check"), el("span", { text: t(STATE_TEXT[state] ?? "ui.models.state.done") }));
+export function stateBadge(state, text = t(STATE_TEXT[state] ?? "ui.models.state.done")) {
+  return el("span", { class: `badge ${STATE_TONE[state] ?? ""}` }, icon(STATE_ICON[state] ?? "check"), el("span", { text }));
 }
 /** The page of the project where each kind of job shows: every row opens it, whatever the state of the job. */
 const PAGES = {
@@ -195,17 +196,15 @@ export function jobHref(job) {
 }
 
 /**
- * Say the state of a row: the share done or Waiting for a job of the queue, the badge of a finished one, as Models >
- * Runs shows it.
+ * Say the state of a row as a badge, as Models > Runs shows it: Waiting for a job of the queue, Running and the share
+ * done for a running one ("Running · 16%"), the outcome of a finished one.
  * @param {Object} job - the job of the API.
  * @returns {HTMLElement} the cell.
  */
 function stateCell(job) {
-  if (job.state === "queued" || job.state === "running") {
-    const share = job.progress?.total > 0 ? `${Math.round((100 * job.progress.done) / job.progress.total)}%` : "";
-    return el("span", { class: "activity-state muted", text: job.state === "queued" ? t("ui.activity.waiting") : share });
-  }
-  return el("span", { class: "activity-state" }, stateBadge(job.state));
+  const share = job.state === "running" && job.progress?.total > 0 ? Math.round((100 * job.progress.done) / job.progress.total) : null;
+  const text = job.state === "queued" ? t("ui.activity.waiting") : share !== null ? `${t(STATE_TEXT.running)} · ${share}%` : undefined;
+  return el("span", { class: "activity-state" }, stateBadge(job.state, text));
 }
 
 /**
@@ -284,11 +283,12 @@ function versionMade(job) {
  * Say how long a finished job took.
  * @param {{state: string, started?: string|null, finished?: string|null, earlier_seconds?: number}} job - the job of
  *   the API.
- * @returns {string} for example "2 s", or "" when it did not finish or the times are unknown; the seconds the
- *   attempts before the last one ran (`earlier_seconds`) are added.
+ * @returns {string} for example "2 s", also for a job that was cancelled or failed, or "" while it waits or runs or
+ *   when the times are unknown; the seconds the attempts before the last one and the steps before it ran
+ *   (`earlier_seconds`) are added.
  */
 function rowDuration(job) {
-  if (job.state !== "done" || !job.started || !job.finished) {
+  if (ACTIVE.includes(job.state) || !job.started || !job.finished) {
     return "";
   }
   const seconds = (Date.parse(job.finished) - Date.parse(job.started)) / 1000 + (job.earlier_seconds ?? 0);
@@ -378,7 +378,7 @@ export function liveRow(job, afterCancel = () => undefined) {
   }
   const asked = Boolean(job.cancel_requested);
   const text = t(asked ? "ui.activity.cancelling" : "ui.activity.cancel");
-  row.append(el("button", { type: "button", class: "btn btn-ghost btn-sm activity-cancel", text, disabled: asked, onclick: () => cancelAndRefresh(job, afterCancel) }));
+  row.append(el("button", { type: "button", class: "btn btn-secondary btn-sm activity-cancel", text, disabled: asked, onclick: () => cancelAndRefresh(job, afterCancel) }));
   return row;
 }
 
@@ -404,7 +404,7 @@ async function cancelAndRefresh(job, afterCancel) {
 export function endedRow(job, afterResume = () => undefined) {
   const row = jobRow(job);
   if (job.resumable) {
-    row.append(el("button", { type: "button", class: "btn btn-ghost btn-sm activity-resume", text: t("ui.activity.resume"), onclick: () => resumeAndRefresh(job, afterResume) }));
+    row.append(el("button", { type: "button", class: "btn btn-secondary btn-sm activity-resume", text: t("ui.activity.resume"), onclick: () => resumeAndRefresh(job, afterResume) }));
   }
   return row;
 }
@@ -489,7 +489,7 @@ function drawActivity() {
 async function refreshActivity(withEnded = Boolean(popover?.isOpen())) {
   try {
     const live = (await api("/api/jobs?state=queued&state=running", { quiet: true })).jobs;
-    const last = withEnded ? (await api(`/api/jobs?state=done&state=failed&state=cancelled&limit=${MAX_ENDED}`, { quiet: true })).jobs : ended;
+    const last = withEnded ? (await api(`/api/jobs?state=done&state=failed&state=cancelled&limit=${MAX_ENDED}&actions=true`, { quiet: true })).jobs : ended;
     if ([...live, ...last].some((job) => projectOf(job) && !names.has(projectOf(job)))) {
       rememberNames((await api("/api/projects", { quiet: true })).projects);
     }
