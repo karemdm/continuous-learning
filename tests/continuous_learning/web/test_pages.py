@@ -400,6 +400,7 @@ def test_the_shape_copy_texts_mirror_the_box_ones_in_both_languages():
 def test_pt_learn_again_text_uses_the_feminine_article_for_a_version():
     # "cria o m{next}" while every other text says "a m{model}"
     assert "cria a m{next} e substitui" in texts("pt")["ui.learn.again.replaces"]
+    assert "cria a m{next}." in texts("pt")["ui.learn.again.creates"]
 
 
 def test_the_advice_of_the_picker_names_the_verdict_once_and_in_lower_case():

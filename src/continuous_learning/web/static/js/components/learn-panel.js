@@ -266,7 +266,7 @@ function paint(s) {
   paintFailure(s);
   const fresh = state?.new_since_last ?? 0;
   hint.hidden = s.toTrain || running !== null || !newest || !state.can_learn;
-  hint.querySelector(".learn-hint-text").textContent = hint.hidden ? "" : `${s.compact ? learnedText(newest) : ""} ${againText(newest.number, fresh, info.current ?? null)}`.trim();
+  hint.querySelector(".learn-hint-text").textContent = hint.hidden ? "" : `${s.compact ? learnedText(newest) : ""} ${againText(newest.number, fresh, info.current ?? null, info.suggesting ?? null)}`.trim();
   paintSuggest(s, hint);
   const auto = s.learnable && state ? state.auto ?? null : null;
   s.autoRow?.update(auto);

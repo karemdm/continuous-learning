@@ -1,6 +1,11 @@
 """Tests of labeling.classes.filters."""
 
-from continuous_learning.labeling.classes.filters import derive_set_support, derive_support, object_support
+from continuous_learning.labeling.classes.filters import (
+    derive_set_support,
+    derive_support,
+    object_support,
+    teaching_per_class,
+)
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.classes.records import LabelRecord
 
@@ -38,3 +43,18 @@ def test_the_object_support_counts_what_the_dataset_view_of_the_index_holds():
     ]
     assert object_support(entries) == (4, {"c001": 3, "c002": 1})  # c: only a held box; d: an absent mark
     assert object_support([]) == (0, {})
+
+
+def test_the_images_that_teach_a_class_leave_out_what_learning_leaves_out():
+    entries = [
+        LabelEntry("a", 1, "c001", "human", other_classes=("c002",)),
+        LabelEntry("b", 1, "c001", "confirmed"),
+        LabelEntry("c", 1, "c001", "accepted_batch"),  # reviewed, never an example
+        LabelEntry("d", 1, None, None, complete=True),  # none of these
+        LabelEntry(
+            "e", 1, None, None, 3, boxes=(("c001", 2), ("c002", 1)), complete=True, held=(("c001", 2),)
+        ),
+        LabelEntry("f", 1, None, None, 4, boxes=(("c001", 4),)),  # in progress
+    ]
+    assert teaching_per_class(entries) == {"c001": 2, "c002": 2}
+    assert teaching_per_class([]) == {}

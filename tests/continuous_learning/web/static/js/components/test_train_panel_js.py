@@ -29,11 +29,11 @@ globalThis.fetch = async (url, init = {}) => {
 };
 const settle = async () => { for (let i = 0; i < 10; i += 1) await tick(); };
 const family = (id, approach, functionality = "classification") => ({ id, group: "dino", approach, functionality, name: { en: id }, variants: [{ id: "s", label: "S" }], defaults: { cpu: { variant: "s", params: { epochs: 10 } } }, params: { properties: {} }, licence: { weights: "apache-2.0", code: "apache-2.0" }, recommended_for: ["cpu"] });
-const panelOf = async ({ type = "classification", families = [family("cls-ft", "finetune")], per_class = { c1: 5, c2: 5 }, unit = "examples", runs = [], current = null, inProgress = 0, derived = null, reference = null, images = null, latest = null, fresh = 0, support = Object.values(per_class).reduce((a, b) => a + b, 0) } = {}) => {
+const panelOf = async ({ type = "classification", families = [family("cls-ft", "finetune")], per_class = { c1: 5, c2: 5 }, unit = "examples", runs = [], current = null, inProgress = 0, derived = null, reference = null, images = null, latest = null, suggesting = current ?? latest, fresh = 0, support = Object.values(per_class).reduce((a, b) => a + b, 0) } = {}) => {
   const feed = { runs: () => runs, subscribe() {}, watch: () => () => {}, refresh: async () => {} };
   const ctx = { project: { id: "p0001", type, classes: [{ id: "c1", name: "cat", color: "#f00" }, { id: "c2", name: "dog", color: "#00f" }] }, base: `/api/projects/p0001/types/${type}`,
     signal: new AbortController().signal, feed, devices: { auto: "cpu", ml_python: { ok: true } }, families,
-    info: () => ({ state: { per_class, unit, support, latest, auto: null, new_since_last: fresh, derived }, models: [], current }),
+    info: () => ({ state: { per_class, unit, support, latest, auto: null, new_since_last: fresh, derived }, models: [], current, suggesting }),
     reload: async () => {}, openVersion() {}, openRuns() {}, restart() {}, reference, inProgress, images };
   const panel = mod.createTrainPanel(ctx);
   document.body.append(panel.element);
@@ -540,7 +540,7 @@ def test_once_a_version_exists_a_fine_tuning_says_what_learning_again_does_and_l
         const again = (side) => [...side.querySelectorAll("p")].find((p) => p.textContent.startsWith("ui.learn.again"));
         const read = ({ start, side }) => [start.textContent, again(side)?.textContent ?? null];
         const last = ({ side }) => again(side) === again(side).parentElement.lastElementChild;  // after the classes
-        return [read(await panelOf()), read(await panelOf({ latest: 3 })), read(await panelOf({ latest: 3, fresh: 2, current: 1 })), last(await panelOf({ latest: 3 })), read(await panelOf({ latest: 3, current: 3 }))];
+        return [read(await panelOf()), read(await panelOf({ latest: 3 })), read(await panelOf({ latest: 3, fresh: 2, current: 1 })), last(await panelOf({ latest: 3 })), read(await panelOf({ latest: 3, current: 3 })), read(await panelOf({ latest: 3, suggesting: null }))];
         """,
     )
     assert shown[0][0].endswith("ui.models.train.start") and shown[0][1] is None
@@ -550,6 +550,7 @@ def test_once_a_version_exists_a_fine_tuning_says_what_learning_again_does_and_l
     assert shown[2][1] == "ui.learn.again.text ui.learn.again.keeps"
     assert shown[2][0].endswith("ui.learn.button_again_new")
     assert shown[4][1] == "ui.learn.again.none ui.learn.again.keeps"  # the newest is current: it keeps them
+    assert shown[5][1] == "ui.learn.again.none ui.learn.again.creates"  # no suggestions: nothing to replace
 
 
 @needs_node

@@ -492,7 +492,7 @@ function versionMeasured({ models, current }) {
 export async function mountProjectSummary({ nextStep, metrics, labels, progress, types, tasks, classes }, project, { onAddClasses, onTypeAdded }) {
   let list = [];
   let catalogue = [];
-  let summary = { per_class: {}, reference: { total: 0 } };
+  let summary = { per_class: {}, teaching_per_class: {}, reference: { total: 0 } };
   let versions = { models: [], current: null };
   let marks = null;
   let goalInfo = { goal: 10, pace: null };
@@ -511,13 +511,14 @@ export async function mountProjectSummary({ nextStep, metrics, labels, progress,
     report(error);
   }
   const counts = summary.per_class;
+  const teaching = summary.teaching_per_class;  // what the goal counts: the images learning uses
   const references = summary.reference.total;
   const images = list.reduce((sum, task) => sum + task.images, 0);
   const current = project.typeList.find((item) => item.id === project.type);
   // a type of boxes also counts the images marked complete (they teach what is background)
   const complete = BOX_TYPES.has(project.type) ? (summary.complete ?? 0) : null;
   const waiting = summary.suggestions ?? null;  // what the card "Labels" counts
-  const numbers = { classes: project.classes.length, images, labeled: current?.labeled ?? 0, references, tasks: list.length, complete, toReview: waiting?.to_review ?? 0, toLabel: waiting?.to_label ?? 0, versions: versions.models.length, goalReached: goalReached(project, project.classes, counts, goalInfo.goal), firstVersion: versions.models[0]?.number, hasCurrent: versions.current !== null, measured: versionMeasured(versions), learning: work.learning, learningJob: work.job };
+  const numbers = { classes: project.classes.length, images, labeled: current?.labeled ?? 0, references, tasks: list.length, complete, toReview: waiting?.to_review ?? 0, toLabel: waiting?.to_label ?? 0, versions: versions.models.length, goalReached: goalReached(project, project.classes, teaching, goalInfo.goal), firstVersion: versions.models[0]?.number, hasCurrent: versions.current !== null, measured: versionMeasured(versions), learning: work.learning, learningJob: work.job };
   const answering = versions.models.find((model) => model.number === versions.current);
   if (answering && answersImages(answering) && numbers.toLabel > 0) {
     numbers.suggest = { model: answering.number, count: numbers.toLabel, running: work.predicting };  // the current version has not seen these images
@@ -532,7 +533,7 @@ export async function mountProjectSummary({ nextStep, metrics, labels, progress,
   }
   if (progress) {
     const unlabeled = Math.max(0, labelableImages(images, references) - numbers.labeled);
-    drawGoalCard(progress, { project, classes: project.classes, counts, unlabeled, kept: references, ...goalInfo });
+    drawGoalCard(progress, { project, classes: project.classes, counts: teaching, unlabeled, kept: references, ...goalInfo });
   }
   drawTypes(types, {
     project,

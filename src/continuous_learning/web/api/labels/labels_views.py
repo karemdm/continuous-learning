@@ -178,6 +178,7 @@ def summary_out(
         damaged=list(summary.damaged),
         boxes_per_class=summary.boxes_per_class,
         complete=summary.complete,
+        teaching_per_class=summary.teaching_per_class,
         suggestions=None if review is None else review_out(review, model, orphaned),
         status=None if status is None else StatusOut(**asdict(status)),
         scope=None if scope is None else scope_out(scope),

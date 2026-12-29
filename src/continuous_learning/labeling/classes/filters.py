@@ -4,6 +4,7 @@ Also the masks a label file names, the stratum of an image when keeping images t
 a provenance and the answer block of a label of objects.
 """
 
+from collections import Counter
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from functools import partial
 
@@ -358,6 +359,30 @@ def object_support(entries: Iterable[LabelEntry]) -> tuple[int, dict[str, int]]:
             if count:
                 per_class[class_id] = per_class.get(class_id, 0) + count
     return images, per_class
+
+
+def teaching_per_class(entries: Iterable[LabelEntry]) -> dict[str, int]:
+    """Count the images that teach each class: what learning uses, as the goal counts it.
+
+    A type of classes counts an image once for each class of a label a person made, corrected or confirmed (a
+    bulk-accepted label does not teach). A type of objects counts, once per class, an image marked complete
+    that has an object of the class that is an example (``object_support``).
+
+    Args:
+        entries: the entries of the images.
+
+    Returns:
+        Class id to the images that teach it (a class nothing teaches is absent).
+    """
+    counts: Counter[str] = Counter()
+    for entry in entries:
+        if entry.boxes:
+            held = dict(entry.held)
+            if entry.complete:
+                counts.update(class_id for class_id, count in entry.boxes if count > held.get(class_id, 0))
+        elif entry.class_id is not None and entry.source in REVIEWED_SOURCES:
+            counts.update(entry.class_ids)
+    return dict(counts)
 
 
 def stratum(entry: LabelEntry, totals: Mapping[str, int]) -> str:
