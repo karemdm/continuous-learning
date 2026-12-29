@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from tests.continuous_learning.ml.workers.conftest import images, run
+from tests.continuous_learning.ml.workers.conftest import images, load_worker, run
 
 from continuous_learning.ml.core.runner import RUN_SCRIPT
 from continuous_learning.ml.workers import _protocol
@@ -98,3 +98,23 @@ def test_self_check(anomaly_checks):
 
 def test_predict_with_no_image_writes_empty_results(anomaly_checks, tmp_path):
     anomaly_checks(run, spec).empty_predict({"images": images(tmp_path, 2)}, 448)
+
+
+def test_the_covariances_are_inverted_on_one_thread_and_the_threads_given_back(monkeypatch):
+    torch = pytest.importorskip("torch")
+    family = load_worker("padim").Family(spec("fit", {}))
+    inverse, seen = torch.linalg.inv, []
+
+    def counted(matrices):
+        seen.append(torch.get_num_threads())
+        return inverse(matrices)
+
+    monkeypatch.setattr(torch.linalg, "inv", counted)
+    before = torch.get_num_threads()
+    torch.set_num_threads(2)
+    try:
+        matrices = np.eye(4) * 2.0 + np.random.default_rng(0).random((5, 4, 4)) * 0.01
+        assert np.allclose(family.invert(matrices), np.linalg.inv(matrices))
+        assert seen == [1] and torch.get_num_threads() == 2
+    finally:
+        torch.set_num_threads(before)

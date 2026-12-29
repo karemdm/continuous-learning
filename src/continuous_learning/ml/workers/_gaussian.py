@@ -8,10 +8,14 @@ Gaussian of its position. The fit is closed form, so it is kept as sums that can
   products. Two ``Moments`` add; subtracting the moments of some images leaves the Gaussian of the others (the
   leave-one-out of the worker).
 - ``gaussian``: the mean and the inverse covariance of a ``Moments``, with ``EPSILON`` on the diagonal (the
-  regularisation of the paper, which also keeps the covariance of one or a few images invertible).
+  regularisation of the paper, which also keeps the covariance of one or a few images invertible). The
+  inverse is one small LAPACK call per position; the worker passes its own ``invert`` (``padim.py``),
+  because a BLAS that spreads each of these calls over many threads is about 100 times slower than one
+  thread.
 - ``mahalanobis``: the distance of the features of one image to those Gaussians.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -82,11 +86,14 @@ def moments(features: np.ndarray) -> Moments:
     return Moments(1, values, np.einsum("pd,pe->pde", values, values))
 
 
-def gaussian(sums: Moments) -> tuple[np.ndarray, np.ndarray]:
+def gaussian(
+    sums: Moments, invert: Callable[[np.ndarray], np.ndarray] = np.linalg.inv
+) -> tuple[np.ndarray, np.ndarray]:
     """Give the mean and the inverse covariance at each position.
 
     Args:
         sums: the moments of the images (at least one).
+        invert: inverts a float64 ``(P, D, D)`` stack of matrices.
 
     Returns:
         float32 ``(P, D)`` and float32 ``(P, D, D)``.
@@ -100,7 +107,7 @@ def gaussian(sums: Moments) -> tuple[np.ndarray, np.ndarray]:
     covariance = sums.outer / sums.count - np.einsum("pd,pe->pde", mean, mean)
     covariance *= sums.count / max(1, sums.count - 1)  # the unbiased estimate; one image gives zero
     covariance += EPSILON * np.eye(covariance.shape[1])
-    return mean.astype(np.float32), np.linalg.inv(covariance).astype(np.float32)
+    return mean.astype(np.float32), invert(covariance).astype(np.float32)
 
 
 def mahalanobis(features: np.ndarray, mean: np.ndarray, inverse: np.ndarray) -> np.ndarray:
