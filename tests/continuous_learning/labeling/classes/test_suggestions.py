@@ -49,6 +49,10 @@ def test_the_review_summary_counts_a_scope_and_its_buckets_add_up(labels, pid, i
     assert (whole.uncertain, whole.dont_know, whole.likely) == (1, 1, 0)
     scoped = labels.review_summary(pid, only=[ids[0], ids[1], image_id(99)])
     assert (scoped.total, scoped.labeled, scoped.to_review, scoped.to_label) == (2, 1, 1, 0)
+    assert labels.review_summary(pid) is whole  # kept until the next write
+    assert labels.review_summary(pid, include_reference=True) is not whole
+    labels.set_class(pid, ids[3], "c001", 0)
+    assert labels.review_summary(pid).labeled == 2
     with pytest.raises(TypeNotFound):
         labels.review_summary(pid, annotation_type="nothing")
 
