@@ -77,6 +77,28 @@ def test_the_folded_result_line_does_not_name_the_version_its_summary_already_na
 
 
 @needs_node
+def test_the_learn_line_starts_with_a_plain_summary_before_the_numbers():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const measure = { status: "measured", n: 130, accuracy: { value: 0.977, low: 0.93, high: 0.99 }, macro_f1: range(0.97) };
+        return [
+          mod.resultLine({ ...card({ measure }), suggested: { n: 0 } }, true),
+          mod.resultLine({ ...card({ measure }), suggested: { n: 5 } }, true),
+          mod.resultLine(card({ measure: { status: "measured", n: 30, miou: range(0.6) } }), true),
+        ];
+        """,
+    )
+    english = texts("en")
+    assert shown[0].startswith(
+        "It got 127 of 130 images kept to measure right. " + english["ui.learn.result.no_suggestion"]
+    )
+    assert shown[1].startswith("It got 127 of 130 images kept to measure right. Learned from")
+    assert shown[2].startswith("Learned from")  # no plain count without an accuracy
+
+
+@needs_node
 def test_the_learn_line_names_the_measure_of_segmentation_models():
     shown = dom_run(
         MODULE,

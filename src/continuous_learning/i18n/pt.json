@@ -1659,6 +1659,8 @@
   "ui.learn.cancelled": "Cancelado. Nenhum rótulo seu foi alterado.",
   "ui.learn.result.start": "Versão m{model}: aprendeu com {examples} {examples:exemplo|exemplos} ({head})",
   "ui.learn.result.start_folded": "Aprendeu com {examples} {examples:exemplo|exemplos} ({head})",
+  "ui.learn.result.plain_right": "Acertou {right} de {shown} {n:imagem reservada|imagens reservadas} para medir.",
+  "ui.learn.result.no_suggestion": "Não fez sugestões: toda imagem que você pode rotular já tem rótulo.",
   "ui.learn.result.measured": "; medido em {n} {n:imagem reservada|imagens reservadas} para medir: acurácia {accuracy} ({low}–{high}), macro-F1 {f1} ({f1_low}–{f1_high}).",
   "ui.learn.result.measured_multi": "; medido em {n} {n:imagem reservada|imagens reservadas} para medir: micro-F1 {micro}, macro-F1 {f1}.",
   "ui.learn.result.measured_auroc": "; medido em {n} {n:imagem reservada|imagens reservadas} para medir: AUROC da imagem {auroc} ({low}–{high}).",

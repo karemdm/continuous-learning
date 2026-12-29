@@ -1659,6 +1659,8 @@
   "ui.learn.cancelled": "Canceled. None of your labels was changed.",
   "ui.learn.result.start": "Version m{model}: learned from {examples} {examples:example|examples} ({head})",
   "ui.learn.result.start_folded": "Learned from {examples} {examples:example|examples} ({head})",
+  "ui.learn.result.plain_right": "It got {right} of {shown} {n:image|images} kept to measure right.",
+  "ui.learn.result.no_suggestion": "It made no suggestion: every image you can label already has a label.",
   "ui.learn.result.measured": "; measured on {n} {n:image|images} kept to measure: accuracy {accuracy} ({low}–{high}), macro-F1 {f1} ({f1_low}–{f1_high}).",
   "ui.learn.result.measured_multi": "; measured on {n} {n:image|images} kept to measure: micro-F1 {micro}, macro-F1 {f1}.",
   "ui.learn.result.measured_auroc": "; measured on {n} {n:image|images} kept to measure: image AUROC {auroc} ({low}–{high}).",
