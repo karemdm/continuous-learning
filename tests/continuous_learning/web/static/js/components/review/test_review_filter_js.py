@@ -81,6 +81,27 @@ def test_suggestions_to_review_asked_before_any_suggestion_show_no_levels_no_ord
 
 
 @needs_node
+def test_while_a_learning_runs_the_note_before_any_suggestion_says_they_come_when_it_ends_with_no_link():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const { filter } = make({ onLearn() {} });
+        filter.setModel(false);
+        const note = () => filter.element.querySelector(".review-learn-first");
+        const said = () => [note().firstChild.textContent, note().querySelector("button").hidden];
+        filter.setLearning(true);
+        const running = said();
+        filter.setLearning(false);
+        return [running, said()];
+        """,
+    )
+    assert shown == [["ui.review.learn_running", True], ["ui.review.learn_first", False]]
+    for language in ("en", "pt"):
+        assert texts(language)["ui.review.learn_running"]
+
+
+@needs_node
 def test_suggestions_without_a_version_turn_the_review_segment_on_and_the_arrows_skip_it_when_off():
     """Suggestions of a deleted version still count as suggestions to review."""
     shown = dom_run(

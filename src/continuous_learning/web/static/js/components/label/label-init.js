@@ -365,6 +365,7 @@ export function buildPanels(s) {
     signal: s.signal,
     onLearned: () => refreshSummary(s),  // a new version is offered with Show (see `checkVersion`), never swapped in
     onState: (...args) => versionsRead(s, ...args),
+    onBusy: (busy) => s.reviewFilter?.setLearning(busy),
   });
   q(s, "#label-learn").append(s.learn.button);
   q(s, "#label-auto").append(s.learn.autoBar);  // fold + autoLearn always draw the bar

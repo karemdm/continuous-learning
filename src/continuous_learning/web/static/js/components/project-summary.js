@@ -18,6 +18,7 @@ import { el } from "../shell/dom.js";
 import { formatDecimal, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+import { jobName, jobProgress } from "../shell/job-names.js";
 import { projectJobs } from "../shell/poll.js";
 import { requestTask } from "../shell/image-filter.js";
 import { BOX_TYPES, LEARN_TYPES, SHAPE_TYPES, loadCatalogue, typePath } from "../shell/types.js";
@@ -60,7 +61,8 @@ export { labelableImages };
  * @param {number} [counts.versions] - versions learned for the type.
  * @param {boolean} [counts.hasCurrent] - whether one of them is the current version.
  * @param {boolean} [counts.measured] - whether the current version has a measure (false when it ended without one).
- * @param {boolean} [counts.learning] - whether a learning of the type is queued or running.
+ * @param {boolean} [counts.learning] - whether a learning of the type is queued or running (`learningJob`, its job,
+ *   names it in the band).
  * @returns {"classes"|"images"|"learning"|"measure"|"label"|"review"|"keep"|"ready"|"done"|"version"|"versions"|"current"|"unmeasured"} no classes yet,
  *   no images yet, a learning runs, every image is a reference, suggestions wait for review and no image is left without one, nothing
  *   labeled yet, some labeled, everything that can be labeled is (and references remain: ready to learn), or every
@@ -201,6 +203,7 @@ function typeKind(project) {
  */
 function drawNextStep(host, { counts, kind, projectId, newest, onAddClasses, onSuggest }) {
   const step = pickNextStep(counts);
+  const learningJob = step === "learning" ? counts.learningJob ?? null : null;  // named as Activity names it
   const work = labelableImages(counts.images, counts.references);
   const boxed = kind && KIND_STEP_TEXTS[kind].has(step) ? `_${kind}` : step === "keep" && counts.references > 0 ? "_references" : "";
   const withImages = step === "classes" && counts.images > 0 ? "_images" : "";  // the images are there: the text ends at the classes
@@ -225,8 +228,9 @@ function drawNextStep(host, { counts, kind, projectId, newest, onAddClasses, onS
       "div",
       { class: "next-step-text" },
       el("span", { class: "next-step-label", id: "next-step-label", text: t("ui.next.title") }),
-      el("h2", { class: "section-title", id: "next-step-title", text: t(`ui.next.${step}.title`) }),
+      el("h2", { class: "section-title", id: "next-step-title", text: learningJob ? jobName(learningJob) : t(`ui.next.${step}.title`) }),
       el("p", { text }),
+      learningJob ? el("p", { class: "muted", id: "next-step-progress", text: jobProgress(learningJob) }) : null,
       newest && RESULT_STEPS.has(step) ? resultLine(newest) : null,
     ),
     el("div", { class: "next-step-actions" }, action, step === "keep" && counts.suggest ? suggestButton(counts.suggest, onSuggest) : null),
@@ -409,19 +413,20 @@ function workOf(job, type) {
 /**
  * Read the work of the type that is queued or running.
  * @param {Object} project - the project with its `type`.
- * @returns {Promise<{learning: boolean, predicting: boolean, key: string}>} whether a learning runs, whether a new
- *   suggestion is being made, and a key that changes when this work starts or ends (the page reads the summary again
- *   then).
+ * @returns {Promise<{learning: boolean, predicting: boolean, key: string, job: Object|null}>} whether a learning
+ *   runs, whether a new suggestion is being made, a key that changes when this work starts or ends (the page reads
+ *   the summary again then) and the job of the learning (the running one first), null when none waits or runs.
  */
 export async function readActiveWork(project) {
   let jobs = [];
   try {
     jobs = await projectJobs(project.id);
   } catch {
-    return { learning: false, predicting: false, key: "" };
+    return { learning: false, predicting: false, key: "", job: null };
   }
   const active = jobs.filter((job) => ["queued", "running"].includes(job.state) && workOf(job, project.type) !== null);
-  return { learning: active.some((job) => workOf(job, project.type) === LEARNING), predicting: active.some((job) => workOf(job, project.type) === PREDICT_KIND), key: active.map((job) => job.id).join(",") };
+  const learning = active.filter((job) => workOf(job, project.type) === LEARNING).sort((a, b) => (a.state === "running" ? -1 : 0) - (b.state === "running" ? -1 : 0));
+  return { learning: learning.length > 0, predicting: active.some((job) => workOf(job, project.type) === PREDICT_KIND), key: active.map((job) => job.id).join(","), job: learning[0] ?? null };
 }
 
 /**
@@ -468,7 +473,7 @@ export async function mountProjectSummary({ nextStep, metrics, labels, progress,
   let versions = { models: [], current: null };
   let marks = null;
   let goalInfo = { goal: 10, pace: null };
-  let work = { learning: false, predicting: false, key: "" };
+  let work = { learning: false, predicting: false, key: "", job: null };
   try {
     [{ tasks: list }, catalogue, summary, versions, marks, goalInfo, work] = await Promise.all([
       api(`/api/projects/${project.id}/tasks?type=${encodeURIComponent(project.type)}`, { quiet: true }),
@@ -489,7 +494,7 @@ export async function mountProjectSummary({ nextStep, metrics, labels, progress,
   // a type of boxes also counts the images marked complete (they teach what is background)
   const complete = BOX_TYPES.has(project.type) ? (summary.complete ?? 0) : null;
   const waiting = summary.suggestions ?? null;  // what the card "Labels" counts
-  const numbers = { classes: project.classes.length, images, labeled: current?.labeled ?? 0, references, tasks: list.length, complete, toReview: waiting?.to_review ?? 0, toLabel: waiting?.to_label ?? 0, versions: versions.models.length, firstVersion: versions.models[0]?.number, hasCurrent: versions.current !== null, measured: versionMeasured(versions), learning: work.learning };
+  const numbers = { classes: project.classes.length, images, labeled: current?.labeled ?? 0, references, tasks: list.length, complete, toReview: waiting?.to_review ?? 0, toLabel: waiting?.to_label ?? 0, versions: versions.models.length, firstVersion: versions.models[0]?.number, hasCurrent: versions.current !== null, measured: versionMeasured(versions), learning: work.learning, learningJob: work.job };
   const answering = versions.models.find((model) => model.number === versions.current);
   if (answering && answersImages(answering) && numbers.toLabel > 0) {
     numbers.suggest = { model: answering.number, count: numbers.toLabel, running: work.predicting };  // the current version has not seen these images

@@ -1,0 +1,94 @@
+/**
+ * The words of a job as the person knows it, the same on every screen (Activity, the learn panel of Data and Label,
+ * Overview, Models): its name, from the action the person started, and the step it is in.
+ * @module shell/job-names
+ */
+
+import { formatDuration, formatNumber } from "./format.js";
+import { hasText, t } from "./i18n.js";
+
+/** The families that learn by examples and train nothing (they match, or derive from another version). */
+const BY_EXAMPLE = /-(matching|derived)-/;
+
+/**
+ * Give the kind of a job as the person started it. A job that is a step of a bigger action (learning first reads the
+ * images in a job of its own, a suggestion may too) carries that action in `step_of`: its row is named and opens the
+ * page as the action.
+ * @param {{kind: string, params?: Object}} job - the job of the API.
+ * @returns {string} the kind.
+ */
+export function kindOf(job) {
+  return job.params?.step_of ?? job.kind;
+}
+
+/**
+ * Give the kind of a job as its name is worded: a step is named as its action, and learning by examples (a family that
+ * trains nothing) is not called training.
+ * @param {{kind: string, params?: Object}} job - the job of the API.
+ * @returns {string} the kind.
+ */
+function nameKindOf(job) {
+  return job.kind === "ml_train" && BY_EXAMPLE.test(String(job.params?.family ?? "")) ? "learn_by_example" : kindOf(job);
+}
+
+/**
+ * Give the values the name of a job is worded with: the component a job installs or removes, as Settings >
+ * Components names it, and the two versions a comparison weighs.
+ * @param {{params?: Object}} job - the job of the API.
+ * @returns {{name: string, a?: number, b?: number}} the name of the component (its id when it has no text), for the
+ *   `{name}` of the kind, and the versions of a comparison for `m{b}` and `m{a}`.
+ */
+function nameParams(job) {
+  const extra = String(job.params?.extra ?? "");
+  const key = `ui.components.name.${extra}`;
+  return { name: hasText(key) ? t(key) : extra, a: job.params?.a, b: job.params?.b, model: job.params?.model };
+}
+
+/**
+ * Give the name of the job as the person knows it: in the present while it waits or runs, in the past only once it is
+ * done; a failed or cancelled job keeps the name of the action, so it never claims it happened.
+ * @param {{kind: string, state?: string, params?: Object}} job - the job of the API.
+ * @returns {string} the translated kind ("Installing SAM 2.1" names the component), or the kind itself when it has no
+ *   text.
+ */
+export function jobName(job) {
+  const ended = job.state === "done" && hasText(`ui.activity.kind.${nameKindOf(job)}.ended`);
+  const kindKey = `ui.activity.kind.${nameKindOf(job)}${ended ? ".ended" : ""}`;
+  const kindText = t(kindKey, nameParams(job));
+  return kindText === kindKey ? nameKindOf(job) : kindText;
+}
+
+/**
+ * Say the step the job is in, as a secondary detail of its row.
+ * @param {{kind: string, params?: Object, progress?: {phase?: string|null}}} job - the job of the API.
+ * @returns {string} the step ("Downloading the model weights"; a job that is a step of a bigger action says what it
+ *   does, "Embedding the images", before it names a phase), or "" when the job names none, the text is unknown or it
+ *   only repeats the name.
+ */
+export function jobStep(job) {
+  const phase = job.progress?.phase;
+  if (!["queued", "running"].includes(job.state)) {
+    return "";
+  }
+  const phaseKey = phase ? `ui.activity.phase.${phase}` : `ui.activity.kind.${job.kind}`;
+  const phaseText = phase || job.params?.step_of ? t(phaseKey) : phaseKey;
+  return phaseText === phaseKey || phaseText === jobName(job) ? "" : phaseText;
+}
+
+/**
+ * Say where a running job is: its step, the count of that step and the time left, as Activity and the learn panel
+ * say them.
+ * @param {{state: string, progress?: {done?: number, total?: number, unit?: string, phase?: string|null},
+ *   eta_seconds?: number|null}} job - the job of the API.
+ * @returns {string} for example "Reading the training examples · 9 of 31 · up to about 19 min left", or "" for a job
+ *   that waits.
+ */
+export function jobProgress(job) {
+  if (job.state !== "running") {
+    return "";
+  }
+  const { done = 0, total = 0, unit } = job.progress ?? {};
+  const count = total > 0 && unit !== "bytes" ? t("ui.learn.progress", { done: formatNumber(done), total: formatNumber(total) }) : "";
+  const left = typeof job.eta_seconds === "number" ? t("ui.models.run.left", { time: formatDuration(job.eta_seconds) }) : "";
+  return [jobStep(job), count, left].filter(Boolean).join(" · ");
+}

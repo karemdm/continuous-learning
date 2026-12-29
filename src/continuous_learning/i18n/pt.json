@@ -3295,6 +3295,7 @@
   "ui.review.include_help": "Os números acima não mudam. Ao revisá-las, elas saem da medida.",
   "ui.review.everything": "Mostrar tudo",
   "ui.review.learn_first": "Aprenda primeiro: o modelo ainda não sugeriu nada.",
+  "ui.review.learn_running": "Aprendendo agora: as sugestões chegam quando terminar.",
   "ui.review.learn_first_link": "Ir para Aprender com exemplos",
   "ui.review.announce": "Sugestões para revisar: {count}",
   "ui.review.show_suggestion": "Mostrar sugestão",

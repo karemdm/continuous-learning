@@ -13,7 +13,7 @@ WORDS = json.dumps(
     {
         key: text
         for key, text in texts("en").items()
-        if key.startswith(("ui.learn.", "ui.models.compare.auroc"))
+        if key.startswith(("ui.learn.", "ui.models.compare.auroc", "ui.activity."))
     }
 )
 FAMILIES = ("ano-padim", "ano-efficientad", "ano-winclip", "ano-dinomaly", "ano-musc", "ano-embedding")
@@ -284,4 +284,21 @@ def test_the_learn_button_in_portuguese_agrees_with_the_count_of_new_examples():
         "Aprender de novo · 1 novo",
         "Aprender de novo · 2 novos",
         "Aprender de novo · 1.500 novos",
+    ]
+
+
+@needs_node
+def test_a_running_learning_is_titled_with_the_name_and_step_activity_gives_it():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const job = (phase) => ({ kind: "ml_train", state: "running", params: { family: "det-matching-ntt" }, progress: { done: 9, total: 31, phase } });
+        return [mod.phaseText(job("embeddings")), mod.phaseText(job("masks")), mod.phaseText({ state: "running", progress: { phase: "load" } })];
+        """,
+    )
+    assert shown == [
+        "Learning by examples · Reading the training examples",
+        "Learning by examples · Matching against the examples",
+        "Loading the model",
     ]

@@ -178,6 +178,7 @@ export function buildLearn(s) {
     openFold: false,  // closed until the person opens it, so the images start high
     onLearned: () => onLearned(s),
     onState: (data) => onModelState(s, data),
+    onBusy: (busy) => s.reviewFilter?.setLearning(busy),
   });
   if (!isObjectType(project.type)) {
     q("#data-learn").append(s.learn.button);

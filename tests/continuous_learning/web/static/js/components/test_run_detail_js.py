@@ -235,3 +235,15 @@ def test_a_run_that_trains_counts_batches_not_images():
     training = "{state: 'running', progress: {done: 10, total: 300, unit: 'batches', phase: 'train'}}"
     (shown,) = node_json(MODULE, "boxProgress", f"[boxProgress({training})]")
     assert shown == "ui.models.boxrun.batches"
+
+
+@needs_node
+def test_a_run_by_examples_that_still_reads_its_examples_is_at_the_reading_step():
+    names = "boxSteps"
+    expression = (
+        "[boxSteps({state: 'running', step: 'finding', progress: {phase: 'embeddings'}}).map((item) => item.state),"
+        " boxSteps({state: 'running', step: 'finding', progress: {phase: 'masks'}}).map((item) => item.state)]"
+    )
+    reading, finding = node_json(("components", "run-detail.js"), names, expression)
+    assert reading == ["current", "pending", "pending", "pending"]
+    assert finding == ["done", "current", "pending", "pending"]

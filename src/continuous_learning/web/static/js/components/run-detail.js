@@ -25,6 +25,8 @@ import { drawCurves, metricOf } from "./run-chart.js";
 const BOX_STEPS = ["reading", "finding", "measuring", "writing"];
 /** The steps of a learning from examples, in order. */
 const MEMORY_STEPS = ["reading", "learning", "measuring", "writing"];
+/** The phases of a job that read the examples and the images before any box or mask is found. */
+const READING_PHASES = ["download", "load", "embed", "embeddings", "patches", "prompts", "support", "encode"];
 /** The icon of each state of a step. */
 const STEP_MARK = { done: "check", current: "sparkle", pending: "status_none", stopped: "stop" };
 
@@ -219,7 +221,8 @@ export function boxProgress(run) {
  * @returns {string} for example "Working: Finding boxes. The steps are in the card below."
  */
 export function stepStatus(run) {
-  const name = run.type === SEGMENTATION && run.step === "finding" ? "finding_masks" : run.step;
+  const step = runStep(run);
+  const name = run.type === SEGMENTATION && step === "finding" ? "finding_masks" : step;
   return t("ui.models.run.working_step", { step: t(`ui.models.boxrun.step.${name}`) });
 }
 
@@ -250,6 +253,16 @@ function maskRunLine(card, name) {
 }
 
 /**
+ * Give the step a run is at, as the job reports it: a learning by examples writes "finding" in its log as its worker
+ * starts, then first reads the examples and the images (the phases of `READING_PHASES`), which is still reading.
+ * @param {{step?: string, progress?: {phase?: string|null}}} run - the run.
+ * @returns {string} the step.
+ */
+function runStep(run) {
+  return run.step === "finding" && READING_PHASES.includes(run.progress?.phase) ? "reading" : run.step;
+}
+
+/**
  * Give the state of each step of a detection training.
  * @param {Object} run - the run (`state`, `step`).
  * @returns {Array<{step: string, state: string}>} one entry per step (`MEMORY_STEPS` for a learning from examples,
@@ -258,7 +271,7 @@ function maskRunLine(card, name) {
  */
 export function boxSteps(run) {
   const steps = run.kind === "memory" ? MEMORY_STEPS : BOX_STEPS;
-  const at = Math.max(0, steps.indexOf(run.step));
+  const at = Math.max(0, steps.indexOf(runStep(run)));
   return steps.map((step, index) => {
     if (run.state === "done" || index < at) {
       return { step, state: "done" };

@@ -6,6 +6,7 @@
 
 import { formatDecimal, formatDuration, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
+import { jobName, jobStep } from "../shell/job-names.js";
 import { plainScore } from "./evaluate-multi.js";
 import { MIN_NORMAL_IMAGES, similarText } from "../shell/measure.js";
 import { ANOMALY } from "../shell/types.js";
@@ -207,8 +208,13 @@ export function megabytesText(progress) {
   return t("ui.learn.download.megabytes", { done: megabytes(progress.done), total: megabytes(progress.total) });
 }
 
+/** The titles of a running job that work on the images: they name the job and its step as Activity does. */
+const WORKING_KEYS = ["ui.learn.phase.embed", "ui.learn.phase.learn", "ui.learn.phase.suggest"];
+
 /**
- * Give the title of the step of a job: a queued one says how many jobs run before it.
+ * Give the title of the step of a job: a queued one says how many jobs run before it; a running one that works on the
+ * images is named as Activity names it, with the step it is in ("Learning by examples · Reading the training
+ * examples"), so each step's count reads as that step's and never as the learning starting again.
  * @param {Object} job - the job of the step (`ahead` comes with a queued job read by its id).
  * @returns {string} the title.
  */
@@ -216,7 +222,12 @@ export function phaseText(job) {
   if (job.state !== "running" && (job.ahead ?? 0) > 0) {
     return t("ui.learn.phase.queued_ahead", { count: formatNumber(job.ahead) });
   }
-  return t(phaseKey(job));
+  const key = phaseKey(job);
+  if (!WORKING_KEYS.includes(key) || !job.kind) {
+    return t(key);
+  }
+  const step = jobStep(job);
+  return step ? `${jobName(job)} · ${step}` : jobName(job);
 }
 
 /**
