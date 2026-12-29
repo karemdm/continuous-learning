@@ -31,7 +31,7 @@ def test_devices_lists_the_ml_python_and_at_least_the_cpu(client):
     assert body["ml_python"]["error_code"] is None
     assert body["devices"][-1]["id"] == "cpu" and "short_name" in body["devices"][-1]
     assert body["auto"] == body["devices"][0]["id"]
-    assert body["lanes"] == ["light"]
+    assert body["lanes"] == ["light", "scan"]
     assert client.get("/api/devices?refresh=true").status_code == 200
 
 

@@ -4,8 +4,9 @@ A job is a function that gets a ``JobContext`` (to report progress and to ask wh
 returns a JSON result. Each lane has one worker thread, so a lane runs one job at a time and runs the jobs in
 the order they were submitted, except that a job submitted with ``first`` (one a person is waiting for, such
 as the image encoding of click-to-segment) runs before the queued jobs without it. Lanes: ``light`` (short
-work in the server) and one lane per device (``cpu``, ``mps``, ``cuda:N``) for the heavy jobs that run a
-worker, so a computer with a GPU runs one heavy job on the GPU and one on the CPU at the same time, never two
+work in the server), ``scan`` (the health measures of the images, which the app queues by itself when Curation
+opens: a long scan never holds up an import a person asked for) and one lane per device (``cpu``, ``mps``,
+``cuda:N``) for the heavy jobs that run a worker, so a computer with a GPU runs one heavy job on the GPU and one on the CPU at the same time, never two
 on the same device. A device lane starts with its first job; a heavy job records its ``device`` (the lane),
 never the project configuration.
 
@@ -74,7 +75,8 @@ LOGGER = logging.getLogger(__name__)
 
 JOB_COUNTER = "job"
 LIGHT = "light"
-LANES: tuple[str, ...] = (LIGHT,)  # started with the scheduler; device lanes start with their first job
+SCAN = "scan"  # reads every image of a project in the background, beside the light lane
+LANES: tuple[str, ...] = (LIGHT, SCAN)  # started with the scheduler; device lanes start with their first job
 DEVICE_LANE = re.compile(r"^(cpu|mps|cuda:\d+)$")
 
 PERSIST_INTERVAL = 1.0  # seconds between two writes caused only by progress
@@ -90,7 +92,7 @@ def is_lane(name: str) -> bool:
         name: the lane.
 
     Returns:
-        True for ``light`` and for a device lane (``cpu``, ``mps``, ``cuda:N``).
+        True for ``light``, ``scan`` and a device lane (``cpu``, ``mps``, ``cuda:N``).
     """
     return name in LANES or bool(DEVICE_LANE.match(name))
 
@@ -115,7 +117,7 @@ class Scheduler:
         self._recover()
 
     def start(self) -> None:
-        """Start the light lane and every lane that already has jobs. Calling it again does nothing."""
+        """Start the light and scan lanes and every lane that already has jobs. Calling it again does nothing."""
         with self._cond:
             if self._started:
                 return
@@ -205,8 +207,8 @@ class Scheduler:
             run: the function to run; it gets a ``JobContext`` and returns the result.
             project: the project it works on, if any.
             params: what the interface needs to describe the job.
-            lane: the lane to run it in: ``light`` or a device (``cpu``, ``mps``, ``cuda:N``), which is then
-                recorded as the ``device`` of the job.
+            lane: the lane to run it in: ``light``, ``scan`` or a device (``cpu``, ``mps``, ``cuda:N``), which
+                is then recorded as the ``device`` of the job.
             cleanup: called once when the job is over (any outcome) or cancelled before it started.
             resume: how to make the job again after a restart (``core/restart.py``); None: never by itself.
             first: a person waits for it: it runs before the queued jobs of the lane submitted without it.
@@ -229,7 +231,7 @@ class Scheduler:
                 require_free_space(self.workspace.root)
             number = self.workspace.next_id(JOB_COUNTER)
             job = Job(f"j{number:04d}", kind, lane, project, QUEUED, utc_now(), dict(params or {}))
-            job.device = None if lane == LIGHT else lane
+            job.device = lane if DEVICE_LANE.match(lane) else None
             self._entries[job.id] = Entry(job, run, cleanup, resume, first=first)
             if self._started and not self._stopping:
                 self._start_lane(lane)
@@ -303,7 +305,7 @@ class Scheduler:
             same = self.find_active(kind, None, params)
             if same is not None:
                 return same
-            if any(e.job.lane != LIGHT and e.job.state in ACTIVE_STATES for e in self._entries.values()):
+            if any(DEVICE_LANE.match(e.job.lane) and e.job.state in ACTIVE_STATES for e in self._entries.values()):
                 raise MlEnvBusy
             return self.submit(kind, run, None, params, lane=lane)
 
