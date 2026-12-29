@@ -109,7 +109,7 @@ function attach(o, cell, image) {
   }
   const key = keyOf(image);
   if (o.cache.has(key)) {
-    draw(o, cell, image, o.cache.get(key));
+    draw(o, cell, image, ...o.cache.get(key));
     return;
   }
   const tiles = o.waiting.get(key) ?? { image, cells: [] };
@@ -146,10 +146,11 @@ async function flush(o) {
   }
   for (const [key, tiles] of batch) {
     const items = data.items[tiles.image.id] ?? [];
-    o.cache.set(key, items);
+    const guesses = data.guesses?.[tiles.image.id] ?? items.filter((item) => item.suggested).length;
+    o.cache.set(key, [items, guesses]);
     for (const cell of tiles.cells) {
       if (cell.isConnected && cell.dataset.id === tiles.image.id) {
-        draw(o, cell, tiles.image, items);
+        draw(o, cell, tiles.image, items, guesses);
       }
     }
   }
@@ -161,10 +162,11 @@ async function flush(o) {
  * @param {HTMLElement} cell - the tile.
  * @param {Object} image - its image, with `width` and `height`.
  * @param {Array<Object>} items - its outlines.
+ * @param {number} guesses - how many suggestions wait on the image (the outlines stop at a cap).
  */
-function draw(o, cell, image, items) {
+function draw(o, cell, image, items, guesses) {
   cell.querySelector(".thumb-outlines")?.remove();
-  cell.dataset.guesses = String(items.filter((item) => item.suggested).length || "");  // the chip reads it again
+  cell.dataset.guesses = String(guesses || "");  // the chip reads it again
   const count = cell.querySelector(".thumb-marks-guesses");
   if (count) {
     count.textContent = cell.dataset.guesses;

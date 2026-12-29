@@ -6,7 +6,8 @@ then the guesses of a model nobody answered yet, marked ``suggested`` with their
 region (a label or a suggestion) also gives ``rings``: its pixels traced on a grid of at most ``MASK_GRID``
 cells a side, the outer ring and the holes of each part, so a thumbnail fills the pixels and not only the box
 around them. Values are relative to the image (0 to 1) and rounded; a long ring keeps every n-th vertex, and
-an image keeps its first ``OBJECTS_MAX`` outlines. An id the project does not list is left out, so a grid
+an image keeps its first ``OBJECTS_MAX`` outlines, and ``guesses`` gives the real number of its pending
+suggestions, drawn or not. An id the project does not list is left out, so a grid
 that has just lost an image still gets the others.
 """
 
@@ -52,9 +53,10 @@ class OutlineOut(BaseModel):
 
 
 class OutlinesOut(BaseModel):
-    """The objects of each image asked for, by image id."""
+    """The objects of each image asked for, by image id, and how many suggestions each one waits on."""
 
     items: dict[str, list[OutlineOut]]
+    guesses: dict[str, int]
 
 
 def thin_ring(points: list[list[float]]) -> list[list[float]]:
@@ -182,13 +184,14 @@ def get_outlines(
         ids: the comma list of image ids (required, at most what the ``ids`` filter of the image list takes).
 
     Returns:
-        The outlines by image id; an image with no object has an empty list; 422 ``invalid_request`` without
-        ``ids``; 404 for a project or type that is not there.
+        The outlines and the suggestion counts by image id; an image with no object has an empty list; 422
+        ``invalid_request`` without ``ids``; 404 for a project or type that is not there.
     """
     wanted = parse_ids(ids)
     if not wanted:
         raise InvalidRequest("ids")
     items: dict[str, list[OutlineOut]] = {}
+    guesses: dict[str, int] = {}
     folder = labels.projects.path_of(project_id)
     for image_id in wanted:
         try:
@@ -196,4 +199,5 @@ def get_outlines(
         except ImageNotFound:
             continue
         items[image_id] = outlines_of(record.objects, record.suggestions, folder, image_id)
-    return OutlinesOut(items=items)
+        guesses[image_id] = len(record.suggestions)
+    return OutlinesOut(items=items, guesses=guesses)
