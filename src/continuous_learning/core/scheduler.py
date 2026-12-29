@@ -546,7 +546,7 @@ class Scheduler:
             job.done = done
             job.total = total
             job.unit = unit
-            job.kept = kept
+            job.kept = min(kept, done)  # a worker may name its kept images before it passes them
             if self._clock() - self._saved_at >= PERSIST_INTERVAL:
                 self._save()
 

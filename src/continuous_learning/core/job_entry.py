@@ -9,6 +9,7 @@ start.
 import logging
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Protocol
 
 from continuous_learning.core.errors import Params
@@ -18,6 +19,7 @@ from continuous_learning.core.storage import JsonObject, utc_now
 
 LOGGER = logging.getLogger(__name__)
 
+RUNS_DIR = "runs"  # ``<workspace>/runs/<job id>``: what a job keeps for an attempt that goes on (short paths)
 ETA_AFTER_SECONDS = 5.0  # no estimate before the job has run this long...
 ETA_AFTER_FRACTION = 0.05  # ...and has done this fraction of its work
 
@@ -29,6 +31,19 @@ Progress = Callable[[int, int], None]
 Cancelled = Callable[[], bool]
 # Called once when the job is over or was cancelled before it started (remove temporary files).
 Cleanup = Callable[[], None]
+
+
+def run_dir(workspace_root: Path, job_id: str) -> Path:
+    """Give the run folder of a job: it stays while the job can go on, and goes with the job.
+
+    Args:
+        workspace_root: the workspace.
+        job_id: the job id.
+
+    Returns:
+        ``<workspace>/runs/<job id>``.
+    """
+    return workspace_root / RUNS_DIR / job_id
 
 
 @dataclass
@@ -164,7 +179,8 @@ def record_step(entry: Entry, key: StepKey, done: int, now: float, kept: int = 0
         key: the phase, unit and total of the report.
         done: the units done.
         now: the clock value of the report.
-        kept: units of ``done`` an earlier attempt finished: they took no time in this one.
+        kept: units of ``done`` an earlier attempt finished: they took no time in this one, so the ETA counts
+            from the last of them (a worker passes them one by one, as fast as it reads they are there).
     """
     step = entry.steps.get(key)
     if step is None and not entry.steps:  # the first step counts from the start of the job
@@ -172,6 +188,7 @@ def record_step(entry: Entry, key: StepKey, done: int, now: float, kept: int = 0
     elif step is None or done < step.last_done:  # a new step, or the same one started again
         entry.steps[key] = Step(now, done, done)
     else:
+        step.first_done = max(step.first_done, min(kept, done))
         step.last_done = done
 
 

@@ -374,6 +374,8 @@ def test_progress_is_written_at_most_once_per_interval(workspace):
         stored = queue_file(workspace)["jobs"][0]["progress"]
         assert stored == {"done": 7, "total": 10, "phase": None, "kept": 0}
         assert scheduler.get(job.id).done == 7  # readers always see the latest
+        context.progress(2, 10, kept=5)  # a worker that names its kept images before it passes them
+        assert (scheduler.get(job.id).done, scheduler.get(job.id).kept) == (2, 2)
     finally:
         gate.set()
         scheduler.shutdown()

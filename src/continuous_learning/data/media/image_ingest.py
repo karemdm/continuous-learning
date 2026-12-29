@@ -294,6 +294,7 @@ class ImageIngest(ImageStore):
             as_image = self._ingest_mask(candidates[mask], image_id, run)
             if as_image is not None:
                 run.report.resolved[mask] = as_image
+        run.report.taken.append((position, *masks_of.get(position, [])))
         if run.dirty >= batch_size(len(run.known)):
             self._commit(project_id, run)
 
