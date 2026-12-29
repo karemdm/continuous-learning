@@ -81,6 +81,25 @@ def test_label_folds_the_model_banner_into_one_line_with_details():
     assert shown == [True, True, "ui.learn.fold.details", True]
 
 
+@needs_node
+def test_the_fold_line_says_how_many_examples_the_version_learned_from():
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        await english();
+        const lines = [];
+        for (const [n, toTrain] of [[70, false], [1, true], [0, false]]) {
+          routes["/models"] = [200, { models: [card(1, { support: { n } })], current: null, state: state({}) }];
+          const { panel } = await panelOf({ fold: true, toTrain });
+          lines.push(panel.card.querySelector(".learn-summary-text").textContent);
+        }
+        return lines;
+        """,
+    )
+    assert shown == ["Version m1, learned from 70 examples.", "Version m1, trained on 1 image.", "Version m1."]
+
+
 def label_screen(script):
     """Run a script with the Label screen of a classification project ready to open (``openLabel``)."""
     return dom_run(("components", "label", "label-screen.js"), page_script() + LABEL_FIXTURE + script)

@@ -42,6 +42,8 @@
 .learn-hint { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 /* folded (Label): one line and a disclosure; the result and the hint are inside */
 .learn-card.is-folded { padding-block: 0; }
+/* folded and idle: the version line reads as a line of the page, not a band; the box comes back while it learns */
+.learn-card.is-folded:not(:has(> .learn-working:not([hidden]))) { padding-inline: 0; border-color: transparent; background: none; }
 /* folded (Label): a learning that runs is one line, its name and step, the bar, the count and Cancel */
 .learn-card.is-folded .learn-working {
   grid-template-columns: minmax(0, auto) minmax(6rem, 1fr) auto auto;

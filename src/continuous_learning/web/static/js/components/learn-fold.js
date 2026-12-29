@@ -1,7 +1,7 @@
 /**
- * The folded model line of the Learn panel ("Version m3, 11 examples. Details", Data and Label) and its
- * **Change version**: a small picker that lists the versions of the type with their measured score, when there is
- * one, and marks the current version. Choosing one runs the same Make current flow and dialog as Models > Versions
+ * The folded model line of the Learn panel ("Version m3, learned from 11 examples. Details", Data and Label)
+ * and its **Change version**: a small picker that lists the versions of the type with their measured score, when
+ * there is one, and marks the current version. Choosing one runs the same Make current flow and dialog as Models > Versions
  * (`version-actions.js`): its kept answers are written as the suggestions, nothing learns again and no label changes.
  * When the version that writes the suggestions is not the newest, the line says so.
  * @module components/learn-fold
@@ -9,6 +9,7 @@
 
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
+import { formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { measureStatus } from "../shell/measure.js";
@@ -112,6 +113,21 @@ async function choose(s, number) {
 }
 
 /**
+ * Say which version the fold describes and how much it learned from: examples, or images for a type of objects.
+ * @param {Object} s - the state of the Learn panel (`toTrain`).
+ * @param {Object|null} shown - the model card the line describes.
+ * @returns {string} the sentence, or "" when there is no version.
+ */
+function foldLine(s, shown) {
+  const examples = shown?.support?.n ?? 0;
+  if (!shown || examples <= 0) {
+    return shown ? t("ui.learn.fold.bare", { model: shown.number }) : "";
+  }
+  const key = s.toTrain ? "ui.learn.fold.images" : "ui.learn.fold";
+  return t(key, { model: shown.number, examples, n: formatNumber(examples) });
+}
+
+/**
  * Draw the one line of the fold and open it only while there is something to act on.
  * @param {Object} s - the state of the Learn panel (`folded`, `summary`, `line`, `hint`, `switcher`, `acting`).
  * @param {Object|null} shown - the model card the line describes.
@@ -119,8 +135,7 @@ async function choose(s, number) {
  */
 export function paintFold(s, shown, fresh) {
   s.foldRow.hidden = !shown || (s.line.hidden && s.hint.hidden);
-  const line = shown ? t("ui.learn.fold", { model: shown.number, examples: shown.support?.n ?? 0 }) : "";
-  s.summary.querySelector(".learn-summary-text").textContent = [line, earlierText(s.info)].filter(Boolean).join(" ");
+  s.summary.querySelector(".learn-summary-text").textContent = [foldLine(s, shown), earlierText(s.info)].filter(Boolean).join(" ");
   s.summary.querySelector(".learn-summary-more").textContent = t("ui.learn.fold.details");
   s.switcher.update(s.info, s.running !== null);
   if (fresh !== s.acting) {

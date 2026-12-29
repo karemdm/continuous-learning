@@ -174,7 +174,7 @@ export function buildLearn(s) {
     multiLabel: project.multi_label === true,
     signal: s.signal,
     toTrain: isObjectType(project.type),  // boxes, polygons and masks learn in Models > Train
-    fold: true,  // one line "Model m7, 55 examples. Details": the second sentence is behind the disclosure
+    fold: true,  // one line "Version m7, learned from 55 examples. Details": the second sentence is behind the disclosure
     openFold: false,  // closed until the person opens it, so the images start high
     onLearned: () => onLearned(s),
     onState: (data) => onModelState(s, data),
