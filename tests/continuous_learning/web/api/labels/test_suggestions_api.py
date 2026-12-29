@@ -359,9 +359,13 @@ def test_the_likely_classes_of_a_scope_are_counted_sampled_and_accepted_as_a_bat
     assert {tuple(item["bbox"]) for item in drawn} == {(0.0, 0.0, 1.0, 1.0)}
     assert client.post(f"{base}/accept-likely", json={"use_as_example": True}).status_code == 422
     assert client.post(f"{base}/accept-likely", json={"leave_out": [""]}).status_code == 422
-    left_out = client.post(f"{base}/accept-likely", json={"leave_out": ids[:2]}).json()["id"]
-    kept = wait_for_job(client, left_out)
-    assert (kept["params"]["leave_out"], kept["result"]["accepted"]) == (2, 0)  # both left out: none accepted
+    left_out = client.post(f"{base}/accept-likely", json={"leave_out": ids[:2]})  # nothing left to accept
+    assert (left_out.status_code, left_out.json()["code"]) == (409, "no_likely_suggestion")
+    one_out = client.post(f"{base}/accept-likely", json={"leave_out": ids[:1]})
+    kept = wait_for_job(client, one_out.json()["id"])
+    assert (kept["params"]["leave_out"], kept["result"]["accepted"]) == (1, 1)
+    undone = client.post(f"{base}/undo-likely", json={"images": kept["result"]["written"]})
+    assert undone.json()["undone"] == 1
     queued = client.post(f"{base}/accept-likely", json={})
     assert queued.status_code == 202 and queued.json()["kind"] == "class_accept_likely"
     done = wait_for_job(client, queued.json()["id"])

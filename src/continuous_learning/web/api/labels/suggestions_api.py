@@ -7,10 +7,16 @@ from fastapi import APIRouter, Query
 from fastapi.responses import FileResponse
 
 from continuous_learning.core.errors_labels import InvalidRequest
-from continuous_learning.core.errors_ml import SuggestionsNotOrphaned
+from continuous_learning.core.errors_ml import NoLikelySuggestion, SuggestionsNotOrphaned
 from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.core.scheduler import LIGHT
-from continuous_learning.labeling.boxes.accept import job_kind, run_accept_likely, undo_accepted
+from continuous_learning.labeling.boxes.accept import (
+    has_likely,
+    job_kind,
+    pending_pool,
+    run_accept_likely,
+    undo_accepted,
+)
 from continuous_learning.labeling.boxes.batch import (
     SAMPLE_DEFAULT,
     SAMPLE_MAX,
@@ -236,7 +242,8 @@ def accept_likely(
         The queued ``box_accept_likely`` (``mask_accept_likely``, ``class_accept_likely``) job; its result has
         ``accepted``, ``images``, ``written`` (each image with the revision the batch left, what
         ``undo-likely`` takes back) and ``skipped`` (images that could not be written, with the reason). 404
-        ``project_not_found``, ``type_not_found`` or ``task_not_found`` before anything is queued, 422
+        ``project_not_found``, ``type_not_found`` or ``task_not_found`` and 409 ``no_likely_suggestion`` (no
+        image of the scope has one) before anything is queued, 422
         ``invalid_request`` for a ``job`` without a ``task`` or ``use_as_example`` for a type that is not of
         boxes.
     """
@@ -248,6 +255,8 @@ def accept_likely(
         raise InvalidRequest("use_as_example")
     only = None if body.task is None else tasks.image_ids(project_id, body.task, body.job)
     leave_out = frozenset(body.leave_out)
+    if not has_likely(pending_pool(labels, project_id, annotation_type, only), leave_out):
+        raise NoLikelySuggestion()
     run = partial(
         run_accept_likely, labels, project_id, annotation_type, only, body.use_as_example, leave_out=leave_out
     )

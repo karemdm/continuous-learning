@@ -299,6 +299,13 @@ class SuggestionChanged(AppError):
         )
 
 
+class NoLikelySuggestion(AppError):
+    """A batch accept was asked where no image pending review has a Likely suggestion."""
+
+    def __init__(self) -> None:
+        super().__init__("no_likely_suggestion")
+
+
 class NothingToUndo(AppError):
     """The last write of an image is not a review of a suggestion, so there is no review to take back."""
 

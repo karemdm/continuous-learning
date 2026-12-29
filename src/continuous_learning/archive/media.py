@@ -3,8 +3,9 @@
 - **Images** (``images/<image id><ext>``, and the masks that came with them as
   ``images/masks/<mask id><ext>``) are copied from the image store of the workspace, by content: the id is
   the hash of the bytes, so an import checks them again. An image the store has lost is counted as
-  ``image_missing`` and the archive goes on. Without the images the manifest says ``"images": false`` and an
-  import reports them as missing.
+  ``image_missing`` and the archive goes on; an original whose bytes no longer give its id (damaged on the
+  disk) is left out and counted as ``image_damaged``, so the archive stays importable. Without the images
+  the manifest says ``"images": false`` and an import reports them as missing.
 - **Weights** are the files of the model of each version (its ``artefact`` and its ``weights/`` folder). The
   manifest lists, per version, its family, the files and the licences of the code and weights (from the card,
   or from the catalogue of families for a version whose card does not carry them), and ``research_only``.
@@ -12,21 +13,30 @@
 Embedding caches are never exported: they are rebuilt from the images.
 """
 
+import hashlib
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
+from continuous_learning.archive.manifest import CHUNK
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.detection.card import licences_of
 from continuous_learning.ml.versions.models import CARD_FILE
-from continuous_learning.projects.image_records import IMAGES_FILE, MASKS_FOLDER, STORE_FOLDER, stored_name_ok
+from continuous_learning.projects.image_records import (
+    ID_LENGTH,
+    IMAGES_FILE,
+    MASKS_FOLDER,
+    STORE_FOLDER,
+    stored_name_ok,
+)
 
 IMAGES_PREFIX = "images/"
 MASKS_PREFIX = IMAGES_PREFIX + MASKS_FOLDER + "/"
 IMAGE_MISSING = "image_missing"
+IMAGE_DAMAGED = "image_damaged"
 
 
 @dataclass(frozen=True)
@@ -98,6 +108,25 @@ def store_files(records: Mapping[str, JsonObject], workspace_root: Path) -> tupl
             else:
                 masks[item.name] = item
     return images + list(masks.values()), missing
+
+
+def is_intact(item: StoredFile) -> bool:
+    """Tell whether a file of the store still has the bytes its name was made from.
+
+    Args:
+        item: the file (its name starts with the first digits of the SHA-256 of its bytes).
+
+    Returns:
+        True when the bytes give its name; an import refuses an archive with a file that does not.
+
+    Raises:
+        OSError: if the file cannot be read.
+    """
+    digest = hashlib.sha256()
+    with item.path.open("rb") as source:
+        while chunk := source.read(CHUNK):
+            digest.update(chunk)
+    return Path(item.name).stem == digest.hexdigest()[:ID_LENGTH]
 
 
 def family_licences(family_id: str, families: Families) -> tuple[list[str], bool]:

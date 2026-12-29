@@ -4,7 +4,13 @@ from continuous_learning.core.errors_ml import NoSuggestion
 from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
-from continuous_learning.labeling.boxes.accept import job_kind, pending_pool, run_accept_likely, undo_accepted
+from continuous_learning.labeling.boxes.accept import (
+    has_likely,
+    job_kind,
+    pending_pool,
+    run_accept_likely,
+    undo_accepted,
+)
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.image_records import ImageRecord
@@ -164,3 +170,8 @@ def test_the_likely_class_of_whole_images_is_accepted_as_a_batch(tmp_path):
             "box_accept_likely",
             "mask_accept_likely",
         )
+
+
+def test_has_likely_looks_only_at_the_likely_suggestions_of_the_images_not_left_out():
+    pool = [("a", ({"level": "uncertain"},)), ("b", ({"level": "likely"}, {"level": "unsure"}))]
+    assert has_likely(pool) and not has_likely(pool, {"b"}) and not has_likely([])

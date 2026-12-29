@@ -108,7 +108,8 @@ class Manifest:
         Args:
             reason: why (``cache``, ``log``, ``unfinished``, ``embeddings``, ``weights``, ``unknown``,
                 ``damaged`` for a JSON file that cannot be read,
-                ``image_missing`` for an original or mask the image store does not hold).
+                ``image_missing`` for an original or mask the image store does not hold, ``image_damaged`` for
+                one whose bytes no longer give its id).
             count: how many.
         """
         if count:

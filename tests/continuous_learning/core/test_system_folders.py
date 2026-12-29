@@ -1,18 +1,22 @@
-from pathlib import Path
+import time
+from pathlib import Path, PureWindowsPath
 
 import pytest
 
+from continuous_learning.core import system_folders
 from continuous_learning.core.errors_data import (
     ExportFolderInsideWorkspace,
     FolderIsDriveRoot,
     FolderIsSystem,
     FolderNotAbsolute,
+    PathUnreachable,
 )
 from continuous_learning.core.system_folders import (
     absolute_path,
     ensure_confirmed,
     ensure_outside_workspace,
     folder_warning,
+    require_reachable,
 )
 
 
@@ -59,6 +63,23 @@ def test_a_typed_path_must_be_a_full_path(tmp_path):
     assert absolute_path("~").is_absolute()
     with pytest.raises(FolderNotAbsolute):
         absolute_path("photos")
+
+
+def slow_share(path):
+    time.sleep(1)
+    return True
+
+
+def test_a_network_share_that_does_not_answer_in_time_is_refused_at_once(monkeypatch):
+    share = PureWindowsPath(r"\\host\share\photos")
+    monkeypatch.setattr(system_folders, "SHARE_TIMEOUT", 0.05)
+    for answer in (slow_share, lambda path: False):
+        monkeypatch.setattr(system_folders.os.path, "exists", answer)
+        with pytest.raises(PathUnreachable):
+            require_reachable(share, str(share))
+    monkeypatch.setattr(system_folders.os.path, "exists", lambda path: path == "\\\\host\\share")
+    require_reachable(share, str(share))
+    require_reachable(PureWindowsPath(r"C:\photos"), r"C:\photos")  # a local path is not looked at
 
 
 def test_the_data_folder_of_the_app_and_what_is_in_it_are_refused(tmp_path):
