@@ -2,10 +2,13 @@
 
 A polygon is the stored object of kind ``polygon`` (vertices relative to the image, ``holes`` optional); a
 mask is read as its pixels, or as the sizes of its connected parts (``labeling/shapes/mask_files.py`` keeps
-the PNG). Each check is a pure function.
+the PNG). Each check is a pure function; the measures of a polygon are kept in memory by its vertices and
+the size of the image, so a scan of labels that did not change does not measure them again.
 """
 
+import math
 from collections.abc import Sequence
+from functools import lru_cache
 
 import numpy as np
 
@@ -13,8 +16,10 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.checks.issues import ISLANDS, SELF_INTERSECTION, TINY, Issue, Limits
 from continuous_learning.labeling.classes.constants import DIGITS
 from continuous_learning.labeling.shapes.crossing import crossings
-from continuous_learning.labeling.shapes.geometry import Polygon, polygon_to_mask, ring_area
+from continuous_learning.labeling.shapes.geometry import Polygon, rasterize, ring_area
 from continuous_learning.labeling.shapes.shapes import POLYGON, polygon_of
+
+MEASURES_CACHE = 65_536  # polygons whose measures stay in memory
 
 
 def polygon_share(polygon: Polygon) -> float:
@@ -35,7 +40,8 @@ def filled_share(polygon: Polygon, width: int, height: int) -> float:
     """Give the share of the image the pixels of a polygon fill (even-odd, as the editor paints it).
 
     The shoelace area cancels between the lobes of a ring that crosses itself, so such a polygon is measured
-    by its pixels.
+    by its pixels. Only the pixels up to its right and bottom edges are filled: the pixels past them are
+    never inside.
 
     Args:
         polygon: the polygon, vertices relative to the image.
@@ -45,8 +51,31 @@ def filled_share(polygon: Polygon, width: int, height: int) -> float:
     Returns:
         The filled pixels over the pixels of the image (0 for an image with no pixel).
     """
-    filled = polygon_to_mask(polygon, width, height)
-    return float(np.count_nonzero(filled)) / filled.size if filled.size else 0.0
+    if width <= 0 or height <= 0:
+        return 0.0
+    rings = [[(x * width, y * height) for x, y in ring] for ring in (polygon.points, *polygon.holes)]
+    right = max((x for ring in rings for x, _ in ring), default=0.0)
+    bottom = max((y for ring in rings for _, y in ring), default=0.0)
+    filled = rasterize(rings, min(width, max(math.ceil(right), 0)), min(height, max(math.ceil(bottom), 0)))
+    return float(np.count_nonzero(filled)) / (width * height)
+
+
+@lru_cache(maxsize=MEASURES_CACHE)
+def polygon_measures(polygon: Polygon, width: int, height: int) -> tuple[int, float]:
+    """Measure a polygon for the checks (kept by its vertices and the size of the image).
+
+    Args:
+        polygon: the polygon, vertices relative to the image.
+        width: the width of the image in pixels.
+        height: the height of the image in pixels.
+
+    Returns:
+        ``(crossings, share)``: the pairs of edges that cross over all its rings, and the share of the image
+        it covers (its pixels when it crosses itself, its area otherwise).
+    """
+    crossed = sum(crossings(ring) for ring in (polygon.points, *polygon.holes))
+    share = filled_share(polygon, width, height) if crossed else polygon_share(polygon)
+    return crossed, share
 
 
 def polygon_issues(objects: Sequence[JsonObject], width: int, height: int, limits: Limits) -> list[Issue]:
@@ -70,8 +99,7 @@ def polygon_issues(objects: Sequence[JsonObject], width: int, height: int, limit
             polygon = polygon_of(item)
         except (KeyError, TypeError, ValueError):
             continue
-        crossed = sum(crossings(ring) for ring in (polygon.points, *polygon.holes))
-        share = filled_share(polygon, width, height) if crossed else polygon_share(polygon)
+        crossed, share = polygon_measures(polygon, width, height)
         if share < limits.min_area:
             values = {
                 "area": round(share, DIGITS),

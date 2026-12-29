@@ -11,6 +11,8 @@ from numpy.typing import NDArray
 
 Edges = NDArray[np.float64]
 
+PAIRS_PER_BLOCK = 1 << 20  # pairs of edges checked in one go by ``crossings``
+
 
 def orientation(first: Edges, second: Edges, third: Edges) -> Edges:
     """Give the side a point is on of the line through two points (the cross product).
@@ -48,6 +50,32 @@ def on_segment(first: Edges, second: Edges, third: Edges) -> NDArray[np.bool_]:
     return inside_x & inside_y
 
 
+def pair_hits(start: Edges, end: Edges, other_start: Edges, other_end: Edges) -> int:
+    """Count the pairs of edges, taken row by row, that cross or touch.
+
+    Args:
+        start: ``(n, 2)`` start of the first edge of each pair.
+        end: ``(n, 2)`` end of the first edge of each pair.
+        other_start: ``(n, 2)`` start of the second edge of each pair.
+        other_end: ``(n, 2)`` end of the second edge of each pair.
+
+    Returns:
+        How many pairs cut or touch each other.
+    """
+    d1 = orientation(other_start, other_end, start)
+    d2 = orientation(other_start, other_end, end)
+    d3 = orientation(start, end, other_start)
+    d4 = orientation(start, end, other_end)
+    proper = (d1 * d2 < 0) & (d3 * d4 < 0)
+    touching = (
+        ((d1 == 0) & on_segment(other_start, other_end, start))
+        | ((d2 == 0) & on_segment(other_start, other_end, end))
+        | ((d3 == 0) & on_segment(start, end, other_start))
+        | ((d4 == 0) & on_segment(start, end, other_end))
+    )
+    return int(np.count_nonzero(proper | touching))
+
+
 def hits(start: Edges, end: Edges, other_start: Edges, other_end: Edges) -> int:
     """Count the edges of a list that cross or touch one edge.
 
@@ -64,22 +92,14 @@ def hits(start: Edges, end: Edges, other_start: Edges, other_end: Edges) -> int:
         return 0
     first = np.repeat(start.reshape(1, 2), len(other_start), axis=0)
     second = np.repeat(end.reshape(1, 2), len(other_start), axis=0)
-    d1 = orientation(other_start, other_end, first)
-    d2 = orientation(other_start, other_end, second)
-    d3 = orientation(first, second, other_start)
-    d4 = orientation(first, second, other_end)
-    proper = (d1 * d2 < 0) & (d3 * d4 < 0)
-    touching = (
-        ((d1 == 0) & on_segment(other_start, other_end, first))
-        | ((d2 == 0) & on_segment(other_start, other_end, second))
-        | ((d3 == 0) & on_segment(first, second, other_start))
-        | ((d4 == 0) & on_segment(first, second, other_end))
-    )
-    return int(np.count_nonzero(proper | touching))
+    return pair_hits(first, second, other_start, other_end)
 
 
 def crossings(ring: Sequence[Sequence[float]]) -> int:
     """Count the pairs of edges of a ring that cross or touch each other (edges that share a vertex do not).
+
+    The pairs are checked together, ``PAIRS_PER_BLOCK`` at most at a time, so a ring of many vertices does
+    not take a call per edge nor a table of every pair at once.
 
     Args:
         ring: the vertices in order (the last one joins the first), in any unit.
@@ -92,11 +112,21 @@ def crossings(ring: Sequence[Sequence[float]]) -> int:
     if count < 4:
         return 0
     starts, ends = points, np.roll(points, -1, axis=0)
+    # edge ``i`` is checked against the edges ``i + 2`` to ``count - 1`` (the first edge leaves out the last,
+    # which shares its start): ``count - 2 - i`` pairs, one fewer for the first edge
+    edges = np.arange(count - 2)
+    sizes = count - 2 - edges
+    sizes[0] -= 1
     total = 0
-    for edge in range(count - 2):
-        last = count - 1 if edge == 0 else count
-        others = np.arange(edge + 2, last)
-        total += hits(starts[edge], ends[edge], starts[others], ends[others])
+    begin = 0
+    while begin < len(edges):
+        fit = int(np.searchsorted(np.cumsum(sizes[begin:]), PAIRS_PER_BLOCK, side="right"))
+        stop = begin + max(fit, 1)
+        counts = sizes[begin:stop]
+        first = np.repeat(edges[begin:stop], counts)
+        second = first + 2 + np.arange(len(first)) - np.repeat(np.cumsum(counts) - counts, counts)
+        total += pair_hits(starts[first], ends[first], starts[second], ends[second])
+        begin = stop
     return total
 
 
