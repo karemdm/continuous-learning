@@ -106,7 +106,7 @@ class ImageIngest(ImageStore):
     ) -> Spooled:
         """Copy uploaded streams to a temporary folder, so the request can end before the import runs.
 
-        The caller imports ``Spooled.candidates`` and then removes ``Spooled.folder``.
+        The import job of the files moves ``Spooled.folder`` into its run folder (``data/importing/jobs.py``).
 
         Args:
             project_id: the project id.

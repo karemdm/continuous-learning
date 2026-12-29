@@ -8,6 +8,7 @@ import pytest
 
 from continuous_learning.core.errors_projects import ImportInProgress
 from continuous_learning.data.importing import jobs
+from continuous_learning.data.importing.import_resume import uploads_folder
 from continuous_learning.data.media import image_ingest as images_module
 from continuous_learning.data.media.image_collect import check_folder
 from continuous_learning.projects.image_records import Added, Duplicate, ImportReport, Refusal
@@ -128,7 +129,9 @@ def test_import_folder_as_a_job(queue, store, pid, folder):
     assert len(store.load(pid)) == 6
 
 
-def test_import_uploads_as_a_job_removes_its_spool(queue, store, workspace, pid, make_image, tmp_path):
+def test_import_uploads_as_a_job_moves_its_spool_to_its_run_folder(
+    queue, store, workspace, pid, make_image, tmp_path
+):
     one = make_image(tmp_path / "one.png", seed=1).read_bytes()
     spooled = store.spool_uploads(pid, [("one.png", io.BytesIO(one)), ("bad.jpg", io.BytesIO(b"nope"))])
     job = jobs.submit_import_uploads(queue, store, pid, spooled)
@@ -136,19 +139,19 @@ def test_import_uploads_as_a_job_removes_its_spool(queue, store, workspace, pid,
     ended = queue.wait(job.id, WAIT)
     assert ended.state == "done" and ended.result is not None
     assert ended.result["counts"]["added"] == 1 and ended.result["refused"][0]["name"] == "bad.jpg"
-    assert not spooled.folder.exists()
+    assert not spooled.folder.exists() and (uploads_folder(workspace.root, job.id) / "00001.png").is_file()
 
 
-def test_cancelling_a_queued_upload_removes_its_spool(queue, store, pid, make_image, tmp_path):
+def test_pausing_a_queued_upload_keeps_its_files_for_resume(queue, store, pid, make_image, tmp_path):
     started, gate = threading.Event(), threading.Event()
     queue.submit("demo", partial(hold, started, gate))
     assert started.wait(WAIT)
     data = make_image(tmp_path / "one.png", seed=1).read_bytes()
     spooled = store.spool_uploads(pid, [("one.png", io.BytesIO(data))])
     job = jobs.submit_import_uploads(queue, store, pid, spooled)
-    assert spooled.folder.is_dir()
     assert queue.cancel(job.id).state == "cancelled"
-    assert not spooled.folder.exists() and len(store.load(pid)) == 0
+    folder = uploads_folder(queue.workspace.root, job.id)
+    assert not spooled.folder.exists() and folder.is_dir() and len(store.load(pid)) == 0
     gate.set()
 
 
@@ -350,3 +353,29 @@ def test_a_cancelled_import_resumed_goes_on_after_the_images_it_finished(
     (task,) = tasks.load(pid)
     assert ended.result["task"] == {"id": task.id, "name": task.name, "images": 30, "open": False}
     assert len(task.images) == 30 and not task.open
+
+
+def test_a_paused_upload_resumed_goes_on_after_the_images_it_finished(
+    queue, store, tasks, pid, tmp_path, make_image, monkeypatch
+):
+    data = [make_image(tmp_path / f"{n:02d}.jpg", seed=n).read_bytes() for n in range(12)]
+    spooled = store.spool_uploads(pid, [(f"{n:02d}.jpg", io.BytesIO(data[n])) for n in range(12)])
+    monkeypatch.setattr(images_module, "worker_count", lambda: 1)  # the files are read in order
+    spy = StopAt(5, images_module.read_image)
+    monkeypatch.setattr(images_module, "read_image", spy)
+    queue.remakes.add(jobs.RESUME_UPLOADS, partial(jobs.resume_import_uploads, queue, store, tasks))
+    job = jobs.submit_import_uploads(queue, store, pid, spooled, target=tasks.target(pid))
+    assert spy.reached.wait(WAIT)
+    wait_until_done(queue, job.id, 4)
+    queue.cancel(job.id)
+    spy.gate.set()
+    stopped = queue.wait(job.id, WAIT)
+    assert stopped.resumable and tasks.load(pid)[0].open
+    finished, calls = stopped.result["counts"]["added"], spy.calls
+    queue.resume(job.id)
+    ended = queue.wait(job.id, WAIT)
+    assert ended.state == "done" and spy.calls - calls == 12 - finished  # finished images are not read again
+    assert (ended.done, ended.total, ended.kept) == (12, 12, finished)
+    assert ended.result["counts"]["added"] == 12 and ended.result["counts"]["duplicates"] == 0
+    (task,) = tasks.load(pid)
+    assert len(task.images) == 12 and not task.open

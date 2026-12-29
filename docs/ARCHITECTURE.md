@@ -298,7 +298,7 @@ every other image is copied byte for byte.
   queue.json                  {format_version, jobs}: waiting, running and the last 200 finished jobs
   store/<id[:2]>/<image_id>.<ext>   original images, content-addressed, one copy per workspace
   store/masks/<id[:2]>/<mask_id>.<ext>   segmentation masks found next to images, same idea (never listed as images)
-  tmp/upload-*/               browser uploads while they are imported (removed after)
+  tmp/upload-*/               browser uploads until their import job is queued (then in runs/<job id>/uploads)
   cache/
     thumbs/<id[:2]>/<image_id>.webp   256 px long side, EXIF-upright, rebuildable
     weights/<component>-<variant>-<sha256[:8]>.<ext>   pinned weights, downloaded only with consent (3.3.1)
@@ -1274,7 +1274,7 @@ Priority: `interactive` (0, the person is waiting) > `normal` (1) > `background`
 
 | `kind` | What it does | Lane | Priority | Re-enters after crash |
 |---|---|---|---|---|
-| `import_images` | walk a folder or take spooled uploads; hash, copy, dimensions, thumbnail, dedupe, batches of 32 | light | interactive | waiting: yes; running: a folder import goes on after the files it finished, uploads end `interrupted` |
+| `import_images` | walk a folder or take spooled uploads; hash, copy, dimensions, thumbnail, dedupe, batches of 32 | light | interactive | waiting: yes; running: it goes on after the files it finished (a folder or uploads) |
 | `import_labels`, `export` | formats in section 7 | light | normal | `export`: yes (written again from the start); `import_labels`: no (`interrupted`) |
 | `download` | weights at a pinned revision, sha256 check | net | normal | no (`interrupted`) |
 | `embed` | only `missing(ids)` | device | interactive if 64 images or fewer, else normal; background for reindex | yes (atomic segments) |
@@ -1412,8 +1412,9 @@ checks it between steps; a worker still alive 5 s later is stopped with its whol
 loss is the segment in progress.
 
 Importing images: the route validates (project, folder), spools uploaded files to `<workspace>/tmp/upload-*`
-(the request body ends with the answer), queues an `import_images` job and answers **202** with it; the job
-removes its spool when it ends or is cancelled while queued, and the app removes leftovers at start. The result
+(the request body ends with the answer), queues an `import_images` job and answers **202** with it; the spool
+moves into the run folder of the job (`runs/<job id>/uploads`, with `files.json`), which goes with the job, and
+the app removes leftovers of `tmp` at start. The result
 holds the counts and the refused files (up to 200, with their codes), not the list of every image.
 
 ### 5.2 Device-aware defaults

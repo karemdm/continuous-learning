@@ -14,7 +14,7 @@ from pathlib import Path
 from continuous_learning.core.errors import Params
 from continuous_learning.core.errors_projects import ImportInProgress
 from continuous_learning.core.job import Job
-from continuous_learning.core.job_entry import Cleanup, JobContext, Run
+from continuous_learning.core.job_entry import JobContext, Run
 from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
@@ -22,16 +22,23 @@ from continuous_learning.data.importing.import_resume import (
     Earlier,
     earlier_file,
     keep_earlier,
+    list_uploads,
     merged,
     read_earlier,
+    read_uploads,
+    settle_uploads,
+    uploads_folder,
 )
 from continuous_learning.data.media.image_collect import collect
 from continuous_learning.data.media.images import Images
-from continuous_learning.projects.image_records import Candidate, ImportReport, Spooled
+from continuous_learning.projects.image_records import Collected, ImportReport, Spooled
 from continuous_learning.projects.tasks import ImportTarget, Tasks
 
 IMPORT_IMAGES = "import_images"
 RESUME_FOLDER = "images.import_folder"  # how ``resume_import_folder`` is named in the ``Resume`` of its job
+RESUME_UPLOADS = (
+    "images.import_uploads"  # how ``resume_import_uploads`` is named in the ``Resume`` of its job
+)
 REFUSED_KEPT = 200  # refused files listed in the result; the counts always cover all of them
 _SUBMIT = threading.Lock()  # makes "no import queued or running" and "queue this one" one step
 
@@ -59,7 +66,6 @@ def submit_import(
     project_id: str,
     run: Run,
     params: Params,
-    cleanup: Cleanup | None = None,
     resume: Resume | None = None,
 ) -> Job:
     """Queue an ``import_images`` job unless the project already has one queued or running.
@@ -70,7 +76,6 @@ def submit_import(
         project_id: the project to import into.
         run: the function of the job.
         params: what the interface shows about the job.
-        cleanup: called when the job is over (or cancelled before it started).
         resume: how to queue it again when it is still waiting at a restart, or None.
 
     Returns:
@@ -82,7 +87,7 @@ def submit_import(
     """
     with _SUBMIT:
         ensure_no_import(scheduler, images, project_id)
-        return scheduler.submit(IMPORT_IMAGES, run, project_id, params, cleanup=cleanup, resume=resume)
+        return scheduler.submit(IMPORT_IMAGES, run, project_id, params, resume=resume)
 
 
 def target_params(target: ImportTarget | None) -> Params:
@@ -186,10 +191,7 @@ def run_import_folder(
     detect_masks: bool = True,
     target: ImportTarget | None = None,
 ) -> JsonObject:
-    """Walk a folder and import its images.
-
-    An attempt that goes on after a stop leaves out the files the earlier ones finished and counts them as
-    done and kept (``import_resume.py``).
+    """Walk a folder and import its images (``import_going_on``).
 
     Args:
         images: the image store.
@@ -201,12 +203,67 @@ def run_import_folder(
 
     Returns:
         The result of the job, see ``report_result``.
+    """
+    found = collect([folder])
+    return import_going_on(images, project_id, found, context, detect_masks, target)
+
+
+def run_import_uploads(
+    images: Images,
+    project_id: str,
+    spooled: Path | None,
+    context: JobContext,
+    detect_masks: bool = True,
+    target: ImportTarget | None = None,
+) -> JsonObject:
+    """Import the files a browser uploaded, kept in the run folder of the job (``import_going_on``).
+
+    Args:
+        images: the image store.
+        project_id: the project to import into.
+        spooled: the temporary folder of the uploads when they may not be in the run folder yet, or None.
+        context: the context of the job.
+        detect_masks: keep segmentation masks with their images instead of importing them as images.
+        target: the task that gets the new images.
+
+    Returns:
+        The result of the job, see ``report_result``.
+    """
+    folder = uploads_folder(images.projects.workspace.root, context.job_id)
+    if spooled is not None:
+        settle_uploads(spooled, folder)
+    found = Collected(read_uploads(folder), 0)
+    return import_going_on(images, project_id, found, context, detect_masks, target)
+
+
+def import_going_on(
+    images: Images,
+    project_id: str,
+    found: Collected,
+    context: JobContext,
+    detect_masks: bool,
+    target: ImportTarget | None,
+) -> JsonObject:
+    """Import files, going on after the files the earlier attempts of the job finished.
+
+    An attempt that goes on after a stop leaves out the files the earlier ones finished and counts them as
+    done and kept (``import_resume.py``).
+
+    Args:
+        images: the image store.
+        project_id: the project to import into.
+        found: the files of the whole import.
+        context: the context of the job.
+        detect_masks: keep segmentation masks with their images instead of importing them as images.
+        target: the task that gets the new images.
+
+    Returns:
+        The result of the job, see ``report_result``.
 
     Raises:
         ProjectNotFound: if the project is gone by now.
         DiskFull: if the disk has no space left.
     """
-    found = collect([folder])
     keeping = earlier_file(images.projects.workspace.root, context.job_id)
     earlier = read_earlier(keeping) or Earlier()
     candidates = [item for item in found.candidates if str(item.path) not in earlier.paths]
@@ -260,42 +317,6 @@ def place_until_done(
     place_in_task(project_id, target, report)
 
 
-def run_import_files(
-    images: Images,
-    project_id: str,
-    candidates: list[Candidate],
-    context: JobContext,
-    detect_masks: bool = True,
-    target: ImportTarget | None = None,
-) -> JsonObject:
-    """Import files that are already on disk (the spooled uploads of a browser).
-
-    Args:
-        images: the image store.
-        project_id: the project to import into.
-        candidates: the files.
-        context: the context of the job.
-        detect_masks: keep segmentation masks with their images instead of importing them as images.
-        target: the task that gets the new images.
-
-    Returns:
-        The result of the job, see ``report_result``.
-
-    Raises:
-        ProjectNotFound: if the project is gone by now.
-        DiskFull: if the disk has no space left.
-    """
-    report = images.ingest(
-        project_id,
-        candidates,
-        context.progress,
-        context.cancelled,
-        detect_masks=detect_masks,
-        finished=partial(place_in_task, project_id, target),
-    )
-    return report_result(report)
-
-
 def submit_import_folder(
     scheduler: Scheduler,
     images: Images,
@@ -325,9 +346,7 @@ def submit_import_folder(
     params: Params = {"source": "folder", "path": str(folder), "detect_masks": detect_masks}
     params.update(target_params(target))
     asked = {"project_id": project_id, "folder": str(folder), "detect_masks": detect_masks}
-    if target is not None:
-        place = {"name": target.name, "job_size": target.job_size, "task_id": target.task_id}
-        asked["target"] = {**place, "keep_open": target.keep_open}
+    asked.update(target_args(target))
     resume = Resume(RESUME_FOLDER, asked)  # it goes on after the files it finished (``import_resume.py``)
     return submit_import(scheduler, images, project_id, run, params, resume=resume)
 
@@ -356,17 +375,45 @@ def resume_import_folder(
     Returns:
         The job.
     """
-    place = None
-    if target is not None:
-        name, size, task = target.get("name"), target.get("job_size"), target.get("task_id")
-        place = ImportTarget(
-            tasks,
-            name if isinstance(name, str) else None,
-            size if isinstance(size, int) else None,
-            task if isinstance(task, int) else None,
-            target.get("keep_open") is True,
-        )
+    place = target_of(tasks, target)
     return submit_import_folder(scheduler, images, project_id, Path(folder), detect_masks, place)
+
+
+def target_args(target: ImportTarget | None) -> JsonObject:
+    """Give the task an import puts its images in as arguments of its ``Resume`` (``target_of``).
+
+    Args:
+        target: the task, or None.
+
+    Returns:
+        ``{"target": {name, job_size, task_id, keep_open}}``, or nothing without a task.
+    """
+    if target is None:
+        return {}
+    place = {"name": target.name, "job_size": target.job_size, "task_id": target.task_id}
+    return {"target": {**place, "keep_open": target.keep_open}}
+
+
+def target_of(tasks: Tasks, target: JsonObject | None) -> ImportTarget | None:
+    """Read back the task of ``target_args``.
+
+    Args:
+        tasks: the task store.
+        target: ``name``, ``job_size``, ``task_id`` and ``keep_open``, or None.
+
+    Returns:
+        The task, or None.
+    """
+    if target is None:
+        return None
+    name, size, task = target.get("name"), target.get("job_size"), target.get("task_id")
+    return ImportTarget(
+        tasks,
+        name if isinstance(name, str) else None,
+        size if isinstance(size, int) else None,
+        task if isinstance(task, int) else None,
+        target.get("keep_open") is True,
+    )
 
 
 def submit_import_uploads(
@@ -377,7 +424,7 @@ def submit_import_uploads(
     detect_masks: bool = True,
     target: ImportTarget | None = None,
 ) -> Job:
-    """Queue the import of uploaded files; their temporary folder is removed when the job is over.
+    """Queue the import of uploaded files; they move into the run folder of the job (``import_resume.py``).
 
     Args:
         scheduler: the job queue.
@@ -394,14 +441,70 @@ def submit_import_uploads(
         ProjectNotFound: if there is no such project.
         ImportInProgress: if the project already has an import queued or running.
     """
-    run = partial(
-        run_import_files, images, project_id, spooled.candidates, detect_masks=detect_masks, target=target
-    )
-    cleanup = partial(shutil.rmtree, spooled.folder, ignore_errors=True)
-    params: Params = {"source": "upload", "files": len(spooled.candidates), "detect_masks": detect_masks}
-    params.update(target_params(target))
     try:
-        return submit_import(scheduler, images, project_id, run, params, cleanup)
+        list_uploads(spooled)
+        files = len(spooled.candidates)
+        job = queue_uploads(scheduler, images, project_id, spooled.folder, files, detect_masks, target)
     except BaseException:
         shutil.rmtree(spooled.folder, ignore_errors=True)  # refused: nothing will remove the copy
         raise
+    settle_uploads(spooled.folder, uploads_folder(images.projects.workspace.root, job.id))
+    return job
+
+
+def resume_import_uploads(
+    scheduler: Scheduler,
+    images: Images,
+    tasks: Tasks,
+    project_id: str,
+    files: int,
+    detect_masks: bool,
+    target: JsonObject | None = None,
+) -> Job:
+    """Queue an upload import again from the arguments of its ``Resume``; its files are in its run folder.
+
+    Args:
+        scheduler: the job queue.
+        images: the image store.
+        tasks: the task store.
+        project_id: the project to import into.
+        files: the files uploaded.
+        detect_masks: keep segmentation masks with their images.
+        target: the task that gets the new images (``target_args``), or None.
+
+    Returns:
+        The job.
+    """
+    place = target_of(tasks, target)
+    return queue_uploads(scheduler, images, project_id, None, files, detect_masks, place)
+
+
+def queue_uploads(
+    scheduler: Scheduler,
+    images: Images,
+    project_id: str,
+    spooled: Path | None,
+    files: int,
+    detect_masks: bool,
+    target: ImportTarget | None,
+) -> Job:
+    """Queue an ``import_images`` job of uploaded files that goes on after the files it finished.
+
+    Args:
+        scheduler: the job queue.
+        images: the image store.
+        project_id: the project to import into.
+        spooled: the temporary folder of the files when they are not in the run folder yet, or None.
+        files: the files uploaded.
+        detect_masks: keep segmentation masks with their images.
+        target: the task that gets the new images, or None.
+
+    Returns:
+        The job.
+    """
+    run = partial(run_import_uploads, images, project_id, spooled, detect_masks=detect_masks, target=target)
+    params: Params = {"source": "upload", "files": files, "detect_masks": detect_masks}
+    params.update(target_params(target))
+    asked: JsonObject = {"project_id": project_id, "files": files, "detect_masks": detect_masks}
+    asked.update(target_args(target))
+    return submit_import(scheduler, images, project_id, run, params, resume=Resume(RESUME_UPLOADS, asked))
