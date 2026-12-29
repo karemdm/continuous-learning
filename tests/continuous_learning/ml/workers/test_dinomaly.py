@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from tests.continuous_learning.ml.workers.conftest import images, run
+from tests.continuous_learning.ml.workers.conftest import fit_in_process, images, load_worker, run
 
 from continuous_learning.ml.core.runner import RUN_SCRIPT
 from continuous_learning.ml.workers import _protocol
@@ -95,3 +95,20 @@ def test_predict_with_no_image_writes_empty_results(anomaly_checks, tmp_path):
 
 def test_self_check(anomaly_checks):
     anomaly_checks(run, spec).self_check(["layers", "map", "finite"])
+
+
+def test_a_training_stopped_at_a_step_goes_on_from_there_and_ends_as_in_one_go(tmp_path, monkeypatch):
+    pytest.importorskip("torch")
+    pytest.importorskip("timm")
+    worker = load_worker("dinomaly")
+    monkeypatch.setattr(worker._checkpoint, "SAVE_EVERY", 2)
+    normal, data = images(tmp_path, 6), spec("fit", {}, steps=5)
+    _, one_go, _ = fit_in_process(worker, tmp_path / "one", normal, data)
+    fit_in_process(worker, tmp_path / "two", normal, data, step=3)  # the app closed after step 3
+    assert (tmp_path / "two" / "out" / "checkpoint" / "last.pt").is_file()  # the run folder keeps it
+    _, again, lines = fit_in_process(worker, tmp_path / "two", normal, data)  # the job made again
+    train = [line for line in lines if line.get("phase") == "train"]
+    assert (train[0]["done"], train[0]["kept"], train[-1]["done"], train[-1]["kept"]) == (3, 3, 5, 3)
+    assert any(line.get("message") == "resumed after step 3" for line in lines)
+    assert not (tmp_path / "two" / "out" / "checkpoint").exists()  # trained: nothing left to go on from
+    assert all(np.allclose(again[name], one_go[name], atol=1e-5) for name in one_go if name != "ids")

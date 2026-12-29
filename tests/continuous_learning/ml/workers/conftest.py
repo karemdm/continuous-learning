@@ -9,12 +9,13 @@ the model code is downloaded on demand, so the tests that build the real network
 """
 
 import importlib.util
+import io
 import json
 import os
 import struct
 import subprocess
 import sys
-from functools import cache
+from functools import cache, partial
 from pathlib import Path
 
 import numpy as np
@@ -23,6 +24,7 @@ from PIL import Image
 
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.core.runner import RUN_SCRIPT
+from continuous_learning.ml.workers import _protocol
 
 WORKERS = str(Path(RUN_SCRIPT).parent)
 
@@ -86,6 +88,28 @@ def images(folder, count, start=0, group=None):
         Image.fromarray(pixels).save(path)
         items.append({"id": f"i{number}", "path": str(path), "group": group or f"g{number}"})
     return items
+
+
+def progress_then_stop(live, step, phase, done, total, unit=None, kept=0):
+    """Report the progress, then ask the training to stop once it did ``step`` steps (as the app does)."""
+    _protocol.Session.progress(live, phase, done, total, unit, kept)
+    if phase == "train" and done == step:
+        live.request_cancel()
+
+
+def fit_in_process(worker, folder, items, data, step=0):
+    """Run ``fit`` of ``worker`` on ``data``, its output in ``folder``, stopped after ``step`` steps if any.
+
+    Returns:
+        The result, the bank it wrote and the protocol lines it printed.
+    """
+    out = io.StringIO()
+    live = _protocol.Session("j1", out)
+    if step:
+        live.progress = partial(progress_then_stop, live, step)
+    result = worker.Family({**data, "inputs": {"images": items}, "out_dir": str(folder / "out")}).fit(live)
+    lines = [json.loads(line) for line in out.getvalue().splitlines()]
+    return result, dict(np.load(folder / "out" / "bank.npz")), lines
 
 
 def run(python, folder, data):

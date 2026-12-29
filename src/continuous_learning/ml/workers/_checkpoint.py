@@ -12,6 +12,9 @@ The parts are what the training has: a network, an optimiser and a schedule, by 
 engine (``engine_parts``: its network through ``state`` and ``load_state``, its ``optimizer`` or
 ``optimiser``, its ``schedule`` and how many batches it accumulates). A training without PyTorch parts (the
 fake engine, NumPy only) writes no checkpoint and starts again, as does one whose checkpoint cannot be read.
+A training counted in steps instead of epochs (EfficientAD, Dinomaly) keeps the same file every
+``SAVE_EVERY`` steps and when it is stopped (``restore_steps`` and ``save_steps``), with the state of its
+NumPy generator, and goes on from the step after it.
 The file is read with ``weights_only``: tensors, numbers, strings, lists and dicts only. It names the
 examples it learned from (``fingerprint``): when they changed before the job resumed, the training starts
 again.
@@ -33,6 +36,8 @@ FILE = "last.pt"
 PART = ".part"
 PARTS = ("optimizer", "optimiser", "schedule")  # what an engine may hold besides its network
 COUNTS = ("accumulate", "accumulated")  # the batches an engine accumulates, and those it has seen
+SAVE_EVERY = 100  # steps between two checkpoints of a training counted in steps
+GENERATOR = "generator"  # the state of the NumPy generator of a training counted in steps
 
 
 def has_torch() -> bool:
@@ -111,6 +116,7 @@ class Resumable:
         batches: the batches of the training (``_memory.Batches``), or None.
         device: the device of the training, when there are no batches to tell it.
         inputs: the ``inputs`` of the spec (``fingerprint``).
+        unit: what the saved count counts (``epoch``, or ``step``), for the log.
     """
 
     def __init__(
@@ -121,6 +127,7 @@ class Resumable:
         batches: Any = None,
         device: str = "cpu",
         inputs: dict[str, Any] | None = None,
+        unit: str = "epoch",
     ) -> None:
         self.path = out_dir / FOLDER / FILE
         self.key = fingerprint(inputs or {})
@@ -129,6 +136,7 @@ class Resumable:
         self.batches = batches
         self.device = str(getattr(batches, "device", device))  # the batches know the device of the training
         self.active = bool(self.parts) and has_torch()  # nothing to keep without PyTorch parts
+        self.unit = unit  # what the saved count counts, for the log
         self.carried = 0.0  # seconds of training before the stop this run goes on from (read by ``restore``)
         self._began = time.monotonic()
 
@@ -223,9 +231,41 @@ class Resumable:
         self.carried = float(state.get("seconds", 0.0))
         best = state.get("best")
         state["best"] = None if best is None else (float(best[0]), int(best[1]), state.get("best_state"))
-        session.log(f"resumed after epoch {state['epoch']}")
+        session.log(f"resumed after {self.unit} {state['epoch']}")
         return state
 
     def clear(self) -> None:
         """Remove the checkpoint: the training is over and its weights are written."""
         shutil.rmtree(self.path.parent, ignore_errors=True)
+
+
+def restore_steps(resumable: Resumable, session: Any, generator: Any) -> int:
+    """Put a training counted in steps back where its checkpoint left it.
+
+    Args:
+        resumable: the checkpoint of the training (``unit="step"``).
+        session: the protocol session, for the log.
+        generator: the NumPy generator that picks the images of each step; its state comes back too.
+
+    Returns:
+        The steps already done: 0 when there is nothing to go on from.
+    """
+    saved = resumable.restore(session)
+    done = int(saved["epoch"])
+    if done and GENERATOR in saved["extra"]:
+        generator.bit_generator.state = saved["extra"][GENERATOR]
+    return done
+
+
+def save_steps(resumable: Resumable, done: int, steps: int, generator: Any, stopped: bool = False) -> None:
+    """Write the checkpoint of a training counted in steps every ``SAVE_EVERY`` steps and when it stops.
+
+    Args:
+        resumable: the checkpoint of the training.
+        done: the steps done so far.
+        steps: how many in all.
+        generator: the NumPy generator that picks the images of each step.
+        stopped: the training was asked to stop before its last step (the next start goes on from here).
+    """
+    if done and (stopped or done % SAVE_EVERY == 0) and done < steps:
+        resumable.save(done, [], None, over=False, **{GENERATOR: generator.bit_generator.state})
