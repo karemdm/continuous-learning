@@ -111,6 +111,18 @@ class Family(_sam_dino.SamDino):  # type: ignore[misc]  # a neighbour module, no
         """
         return None if self.cache is None else self.cache / f"{image_id}.npz"
 
+    def cached(self, image_id: str) -> bool:
+        """Tell whether the regions of an image are in the cache (an earlier attempt or job found them).
+
+        Args:
+            image_id: the image.
+
+        Returns:
+            True when its file is there.
+        """
+        target = self.cache_path(image_id)
+        return target is not None and target.is_file()
+
     def compute_regions(
         self, rgb: np.ndarray, found: dict[str, np.ndarray], grid: np.ndarray, session: Any
     ) -> dict[str, np.ndarray]:
@@ -288,12 +300,13 @@ class Family(_sam_dino.SamDino):  # type: ignore[misc]  # a neighbour module, no
         negatives: list[np.ndarray] = []
         negative_sources: list[str] = []
         support: list[tuple[dict[str, Any], dict[str, np.ndarray], np.ndarray, np.ndarray, bool]] = []
+        kept = sum(self.cached(str(line["image_id"])) for line in lines)  # their masks are not found again
         for number, line in enumerate(lines):
             if session.cancelled():
                 return None
             objects, boxes, drawn = self.support_objects(line, index)
             found = self.regions(line, session, boxes, drawn)
-            session.progress(PHASE_EMBEDDINGS, number + 1, len(lines))
+            session.progress(PHASE_EMBEDDINGS, number + 1, len(lines), kept=kept)
             if found is None:
                 continue
             regions, exemplars = found
