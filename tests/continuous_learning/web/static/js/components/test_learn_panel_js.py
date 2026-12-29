@@ -97,7 +97,11 @@ def test_the_fold_line_says_how_many_examples_the_version_learned_from():
         return lines;
         """,
     )
-    assert shown == ["Version m1, learned from 70 examples.", "Version m1, trained on 1 image.", "Version m1."]
+    assert shown == [
+        "Version m1, learned from 70 examples.",
+        "Version m1, trained on 1 image.",
+        "Version m1.",
+    ]
 
 
 def label_screen(script):
