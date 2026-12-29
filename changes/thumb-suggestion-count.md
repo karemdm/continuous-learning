@@ -1,0 +1,1 @@
+- The suggestion count on a thumbnail shows every suggestion of the image, not only the outlines drawn (at most 100).

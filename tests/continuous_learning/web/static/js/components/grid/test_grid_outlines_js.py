@@ -16,7 +16,7 @@ const OUTLINES = {
 };
 globalThis.fetch = async (url) => {
   asked.push(decodeURIComponent(url));
-  return { ok: true, status: 200, json: async () => ({ items: OUTLINES }), headers: new Headers() };
+  return { ok: true, status: 200, json: async () => ({ items: OUTLINES, guesses: { i4: 150 } }), headers: new Headers() };
 };
 const grid = document.createElement("ul");
 document.body.append(grid);
@@ -81,7 +81,7 @@ def test_outlines_are_read_in_batches_and_drawn_in_the_frame_of_the_picture():
         ["path", "outline is-suggested is-dont_know is-fill"],
         ["rect", "outline is-suggested is-dont_know is-frame"],
     ]
-    assert shown["counted"] == "2"  # the corner mark counts the suggestions
+    assert shown["counted"] == "150"  # the corner mark counts every suggestion, not only the outlines drawn
     css = read_static("css", "label-side.css")
     for level in ("uncertain", "dont_know"):
         assert f".thumb-outlines .outline.is-{level} {{ stroke-dasharray:" in css

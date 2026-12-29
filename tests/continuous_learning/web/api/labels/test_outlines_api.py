@@ -43,6 +43,7 @@ def test_outlines_give_polygons_and_mask_boxes_by_image(client, tmp_path, make_i
     items = answer.json()["items"]
     assert set(items) == {ids[0], ids[1]}  # an id the project does not list is left out
     assert items[ids[1]] == []
+    assert answer.json()["guesses"] == {ids[0]: 0, ids[1]: 0}
     polygon, mask = items[ids[0]]
     assert (polygon["kind"], polygon["class_id"], polygon["points"][0]) == ("polygon", cell, [0.1, 0.1])
     assert mask["kind"] == "mask" and mask["bbox"] == [0.5, 0.5, 0.5, 0.5]
