@@ -576,3 +576,11 @@ th[aria-sort="ascending"] .th-sort, th[aria-sort="descending"] .th-sort { color:
 .type-multi-locked { margin: 0; font-size: var(--text-sm); }
 .type-multi { min-block-size: var(--hit-min); margin-block-start: var(--space-1); font-weight: var(--weight-regular); font-size: var(--text-sm); color: var(--text-2); }
 #project-facts dd { white-space: pre-line; }  /* the description keeps the line breaks that were typed */
+.rename-field { inline-size: 100%; }
+.rename-preview { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); max-block-size: 40vh; overflow: auto; }
+.rename-row { display: grid; grid-template-columns: 2rem minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-2); align-items: baseline; }
+.rename-row > .field-error, .rename-row > .muted { grid-column: 2 / -1; margin: 0; }
+.rename-number { color: var(--text-2); font-variant-numeric: tabular-nums; text-align: end; }
+.rename-old { color: var(--text-2); overflow-wrap: anywhere; }
+.rename-row.is-changed .rename-new { font-weight: var(--weight-strong); }
+.rename-row.is-invalid .rename-new { color: var(--danger); }
