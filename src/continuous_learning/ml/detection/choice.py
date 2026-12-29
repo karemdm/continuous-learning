@@ -83,7 +83,7 @@ class DetectChoice:
             The parameter, the tuned value for ``auto`` (the default before the family reported one).
         """
         given = self.params.get(name, default)
-        if given == TUNED:
+        if given is None or given == TUNED:
             return float(self.tuned.get(name, default))
         return float(given)
 
@@ -92,7 +92,7 @@ class DetectChoice:
         """Give the least score of a suggested box.
 
         Returns:
-            The ``score_threshold`` parameter (tuned when ``auto``), or the default of the core.
+            The ``score_threshold`` parameter (tuned when left to the model), or the default of the core.
         """
         return self.value("score_threshold", DEFAULT_SCORE_THRESHOLD)
 
@@ -101,7 +101,7 @@ class DetectChoice:
         """Give the IoU of the non-maximum suppression.
 
         Returns:
-            The ``nms_iou`` parameter (tuned when ``auto``), or the default of the core.
+            The ``nms_iou`` parameter (tuned when left to the model), or the default of the core.
         """
         return self.value("nms_iou", DEFAULT_NMS_IOU)
 

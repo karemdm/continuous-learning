@@ -32,6 +32,8 @@ PARAM_KEYS = frozenset(
         "x-advanced",
         "x-fingerprint",
         "x-tuned",
+        "x-auto",
+        "x-step",
         "x-enum-labels",
         "x-only-with",
     }
@@ -113,8 +115,11 @@ def value_fits(spec: dict[str, Any], value: Any) -> bool:
         value: the value.
 
     Returns:
-        True when the type, the ``enum`` and the range allow it.
+        True when the type, the ``enum`` and the range allow it; a number with ``x-auto`` also allows None
+        (left to the model).
     """
+    if value is None and spec.get("x-auto") is True:
+        return True
     types = PARAM_TYPES[spec["type"]]
     if not isinstance(value, types) or (isinstance(value, bool) and spec["type"] != "boolean"):
         return False
@@ -162,6 +167,17 @@ def validate_param(name: str, spec: Any) -> None:
         raise ManifestError(f"{where}.type", f"must be one of {sorted(PARAM_TYPES)}")
     if "enum" in spec and (not isinstance(spec["enum"], list) or not spec["enum"]):
         raise ManifestError(f"{where}.enum", "must be a non-empty list")
+    if "x-auto" in spec and (spec["x-auto"] is not True or spec["type"] != "number"):
+        raise ManifestError(f"{where}.x-auto", "must be true, and only on a number")
+    if "x-step" in spec:
+        step = spec["x-step"]
+        if (
+            isinstance(step, bool)
+            or not isinstance(step, (int, float))
+            or step <= 0
+            or spec["type"] != "number"
+        ):
+            raise ManifestError(f"{where}.x-step", "must be a number above 0, and only on a number")
     for bound in ("minimum", "maximum"):
         if bound in spec and (isinstance(spec[bound], bool) or not isinstance(spec[bound], (int, float))):
             raise ManifestError(f"{where}.{bound}", "must be a number")

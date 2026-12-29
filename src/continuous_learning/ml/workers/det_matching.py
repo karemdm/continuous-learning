@@ -77,6 +77,21 @@ SELF_CHECK_SIZE = (48, 64)
 AUTO = "auto"
 
 
+def _number(value: Any) -> float | None:
+    """Read a threshold parameter: a number, or None when it was left to the model (empty, None or ``auto``).
+
+    Args:
+        value: the parameter as the job spec holds it (an older run wrote ``auto`` or a number as text).
+
+    Returns:
+        The number, or None.
+    """
+    try:
+        return None if value in (None, "", AUTO) else float(value)
+    except (TypeError, ValueError):
+        return None
+
+
 class Family(_sam_dino.SamDino):  # type: ignore[misc]  # a neighbour module, not on the path of mypy
     """The worker of ``det-matching-ntt``; ``ins_matching_ntt`` extends it to keep the masks of the regions.
 
@@ -92,6 +107,8 @@ class Family(_sam_dino.SamDino):  # type: ignore[misc]  # a neighbour module, no
         self.seed = int(spec.get("seed") or params.get("seed") or 0)
         self.points_per_side = int(params.get("points_per_side", _sam_masks.DEFAULT_POINTS_PER_SIDE))
         self.top_k = int(params.get("top_k_exemplars", 5))
+        self.fixed_threshold = _number(params.get("score_threshold"))
+        self.fixed_nms = _number(params.get("nms_iou"))
         self.inputs: dict[str, Any] = spec.get("inputs") or {}
         self.classes = [str(name) for name in self.inputs.get("classes") or []]
         self.out_dir = Path(str(spec.get("out_dir") or "out"))
@@ -378,7 +395,7 @@ class Family(_sam_dino.SamDino):  # type: ignore[misc]  # a neighbour module, no
         if built is None:
             return {"trained": False, "predicted": 0, "skipped": []}
         bank, support = built
-        tuned = _matching.tune(support)
+        tuned = _matching.tune(support, self.fixed_threshold, self.fixed_nms)
         bank.threshold = float(tuned["score_threshold"])
         self.write_references(bank, tuned)
         self.write_support(bank, support)

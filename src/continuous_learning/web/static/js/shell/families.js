@@ -55,7 +55,7 @@ export function optionLabel(spec, option) {
   if (named) {
     return named;
   }
-  if (option === "auto") {
+  if (option === "auto" || option === null) {
     return t("ui.models.param.auto");
   }
   return typeof option === "number" && !Number.isInteger(option) ? formatNumber(option) : String(option);
@@ -173,13 +173,22 @@ export function paramInUse(spec, values) {
 }
 
 /**
+ * Give what a field shows for a value: empty for a number left to the model (null).
+ * @param {*} value - the typed value.
+ * @returns {string} the text of the field.
+ */
+export function fieldText(value) {
+  return value === null || value === undefined ? "" : String(value);
+}
+
+/**
  * Check one value against the spec of its parameter.
  * @param {Object} spec - the spec (`type`, `minimum`, `maximum`, `enum`).
  * @param {*} value - what the person typed or chose (a number, a string or a boolean).
  * @returns {{code: string, params: Object}|null} the problem (`required`, `whole`, `min`, `max`, `choice`) or null.
  */
 export function paramProblem(spec, value) {
-  if (spec.type === "boolean") {
+  if (spec.type === "boolean" || (spec["x-auto"] && (value === "" || value === null))) {
     return null;
   }
   if (spec.enum) {
@@ -205,11 +214,15 @@ export function paramProblem(spec, value) {
  * Turn what a form holds into typed values.
  * @param {Object} spec - the spec of the parameter.
  * @param {*} value - the raw value of the control.
- * @returns {*} a number for `integer` and `number` (and for a numeric enum), a boolean, or the text.
+ * @returns {*} a number for `integer` and `number` (and for a numeric enum), null for an empty field of a number the
+ *   model may choose (`x-auto`), a boolean, or the text.
  */
 export function typedValue(spec, value) {
   if (spec.type === "boolean") {
     return Boolean(value);
+  }
+  if (spec["x-auto"] && value === "") {
+    return null;
   }
   if (spec.type === "integer" || spec.type === "number") {
     return Number(value);
