@@ -72,8 +72,12 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             kind,
             parents=project_options(True),
             help=text,
-            description=f"Import {text}. Nothing is deleted; a label that differs is kept unless"
-            " --on-conflict replace.",
+            description=f"Import {text}. Nothing is deleted."
+            + (
+                " An image already in the project is skipped."
+                if kind == "images"
+                else " A label that differs is kept unless --on-conflict replace."
+            ),
         )
         sub.add_argument("path", type=typed_path, help=paths[kind])
         sub.add_argument(

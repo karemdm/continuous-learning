@@ -111,7 +111,7 @@ export function shareSummary(preview, names) {
     return { text: t("ui.reference.reserve.preview_nothing"), short: [] };
   }
   const order = [...Object.keys(names), ...Object.keys(preview.per_class).filter((id) => !(id in names))];
-  const parts = order.filter((id) => preview.per_class[id] > 0).map((id) => `${name(id)} ${formatNumber(preview.per_class[id])}`);
+  const parts = order.filter((id) => preview.per_class[id] > 0).map((id) => `${name(id)}: ${formatNumber(preview.per_class[id])}`);
   const text = t("ui.reference.reserve.preview", { count: preview.images, images: formatNumber(preview.images), classes: parts.join(", ") });
   if (preview.floor === null) {
     return { text, short: [] };

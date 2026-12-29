@@ -1,3 +1,4 @@
+import argparse
 import importlib.util
 import json
 
@@ -222,3 +223,7 @@ def test_on_conflict_replace_goes_to_the_apply_only_and_images_have_no_such_opti
     assert "conflicts" not in body_of(parser.parse_args(["import", "boxes", "--project", "p1", "f"]))
     with pytest.raises(SystemExit):
         parser.parse_args(["import", "images", "--project", "p1", "--on-conflict", "keep", "f"])
+    commands = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction))
+    kinds = next(a for a in commands.choices["import"]._actions if isinstance(a, argparse._SubParsersAction))
+    assert "--on-conflict" not in kinds.choices["images"].description
+    assert "--on-conflict" in kinds.choices["labeled"].description

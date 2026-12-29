@@ -265,7 +265,8 @@ function paintMeasure(s) {
     s.measure.replaceChildren(drawBoxMeasure(card, project.classes, { reference: data.reference?.total ?? null, dataHref: s.dataHref, onErrors: (classId) => openErrors(s, card, classId), onMeasure: () => remeasure(s, card), leaveOut: data.leaveOut }));
     return;
   }
-  s.subtitle.textContent = subtitle(card, "ui.evaluate.model_on", { model: card.number, n: card.measure?.n ?? 0 });
+  const kept = { model: card.number, n: card.measure?.n ?? 0 };
+  s.subtitle.textContent = measureStatus(card.measure) === "not_enough_data" ? t("ui.evaluate.model_not_enough", kept) : subtitle(card, "ui.evaluate.model_on", kept);
   if (!project.multi_label) {
     showLikely(likely, card);
   }
