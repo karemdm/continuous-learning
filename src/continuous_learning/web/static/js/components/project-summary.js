@@ -162,6 +162,9 @@ function secondAction(step, counts, onSuggest) {
   return step === "keep" && counts.suggest ? suggestButton(counts.suggest, onSuggest) : null;
 }
 
+/** The steps whose sentence names the images kept to measure when there are some (`ui.next.<step>.text_references`). */
+const REFERENCE_STEPS = new Set(["keep", "version"]);
+
 /** The steps that follow a learning with no current version: the band says how good the newest version is. */
 const RESULT_STEPS = new Set(["version", "versions"]);
 
@@ -225,7 +228,7 @@ function drawNextStep(host, { counts, kind, projectId, newest, onAddClasses, onS
   const step = pickNextStep(counts);
   const learningJob = step === "learning" ? counts.learningJob ?? null : null;  // named as Activity names it
   const work = labelableImages(counts.images, counts.references);
-  const boxed = kind && KIND_STEP_TEXTS[kind].has(step) ? `_${kind}` : step === "keep" && counts.references > 0 ? "_references" : "";
+  const boxed = kind && KIND_STEP_TEXTS[kind].has(step) ? `_${kind}` : REFERENCE_STEPS.has(step) && counts.references > 0 ? "_references" : "";
   const withImages = step === "classes" && counts.images > 0 ? "_images" : "";  // the images are there: the text ends at the classes
   const text = t(`ui.next.${step}.text${boxed}${withImages}`, {
     count: counts.images,
