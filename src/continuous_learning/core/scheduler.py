@@ -6,9 +6,9 @@ the order they were submitted, except that a job submitted with ``first`` (one a
 as the image encoding of click-to-segment) runs before the queued jobs without it. Lanes: ``light`` (short
 work in the server), ``scan`` (the health measures of the images, which the app queues by itself when Curation
 opens: a long scan never holds up an import a person asked for) and one lane per device (``cpu``, ``mps``,
-``cuda:N``) for the heavy jobs that run a worker, so a computer with a GPU runs one heavy job on the GPU and one on the CPU at the same time, never two
-on the same device. A device lane starts with its first job; a heavy job records its ``device`` (the lane),
-never the project configuration.
+``cuda:N``) for the heavy jobs that run a worker, so a computer with a GPU runs one heavy job on the GPU and
+one on the CPU at the same time, never two on the same device. A device lane starts with its first job; a
+heavy job records its ``device`` (the lane), never the project configuration.
 
 State of a job: ``queued -> running -> done | failed | cancelled``.
 
@@ -117,7 +117,10 @@ class Scheduler:
         self._recover()
 
     def start(self) -> None:
-        """Start the light and scan lanes and every lane that already has jobs. Calling it again does nothing."""
+        """Start the light and scan lanes and every lane that already has jobs.
+
+        Calling it again does nothing.
+        """
         with self._cond:
             if self._started:
                 return
@@ -305,7 +308,9 @@ class Scheduler:
             same = self.find_active(kind, None, params)
             if same is not None:
                 return same
-            if any(DEVICE_LANE.match(e.job.lane) and e.job.state in ACTIVE_STATES for e in self._entries.values()):
+            if any(
+                DEVICE_LANE.match(e.job.lane) and e.job.state in ACTIVE_STATES for e in self._entries.values()
+            ):
                 raise MlEnvBusy
             return self.submit(kind, run, None, params, lane=lane)
 

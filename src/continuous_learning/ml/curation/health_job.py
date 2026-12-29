@@ -1,11 +1,11 @@
 """The health job: measure the images of a project that have no health measures yet (one decode each).
 
-It runs in the scan lane of the queue, beside the light lane, so the scan the app starts by itself when Curation
-opens never holds up an import or another job a person asked for. It saves its progress every ``SAVE_EVERY``
-images, or every twentieth of the run when that is more (each save writes the measures of the whole project, so
-a save every 50 images of a big set would cost more than the measuring; a cancelled or interrupted run keeps what
-it measured up to the last save) and skips every image that already has measures by the current rule, so a rerun
-only reads the new ones (and, once, the ones measured by an older rule).
+It runs in the scan lane of the queue, beside the light lane, so the scan the app starts by itself when
+Curation opens never holds up an import or another job a person asked for. It saves its progress every
+``SAVE_EVERY`` images, or every twentieth of the run when that is more (each save writes the measures of the
+whole project, so a save every 50 images of a big set would cost more than the measuring; a cancelled or
+interrupted run keeps what it measured up to the last save) and skips every image that already has measures by
+the current rule, so a rerun only reads the new ones (and, once, the ones measured by an older rule).
 """
 
 from functools import partial
