@@ -30,6 +30,18 @@ def test_the_gaussian_is_the_mean_and_the_inverse_of_the_regularised_covariance(
     assert np.allclose(inverse[0], np.linalg.inv(covariance), atol=1e-3)
 
 
+def test_the_inverse_is_the_one_the_worker_passes():
+    asked = []
+    sums = _gaussian.moments(features(0)) + _gaussian.moments(features(1))
+
+    def invert(matrices):
+        asked.append(matrices.shape)
+        return np.linalg.inv(matrices)
+
+    assert np.allclose(_gaussian.gaussian(sums, invert)[1], _gaussian.gaussian(sums)[1])
+    assert asked == [(3, 2, 2)]
+
+
 def test_one_image_gives_a_covariance_of_epsilon_and_no_image_is_refused():
     one = _gaussian.moments(features(0))
     mean, inverse = _gaussian.gaussian(one)

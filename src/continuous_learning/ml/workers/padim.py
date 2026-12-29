@@ -119,7 +119,7 @@ class Family(ResNetFamily):  # type: ignore[misc]
         total = _gaussian.empty(shape[0] * shape[1], len(self.indices))
         for item in tokens:
             total = total + _gaussian.moments(item)
-        mean, inverse = _gaussian.gaussian(total)
+        mean, inverse = _gaussian.gaussian(total, self.invert)
         self.out_dir.mkdir(parents=True, exist_ok=True)
         ids = [str(item["id"]) for item in read]
         groups = [str(item.get("group") or item["id"]) for item in read]
@@ -148,6 +148,27 @@ class Family(ResNetFamily):  # type: ignore[misc]
             "device": self.device,
         }
 
+    def invert(self, matrices: np.ndarray) -> np.ndarray:
+        """Invert the covariance of every position with torch on one thread.
+
+        Each matrix is a small LAPACK call; spread over many threads (the default of torch and of the BLAS of
+        NumPy) the 1024 matrices of 100 x 100 of the default settings take minutes instead of about a second.
+        The threads of the worker are given back after.
+
+        Args:
+            matrices: float64 ``(P, D, D)``.
+
+        Returns:
+            float64 ``(P, D, D)``, the inverse of each.
+        """
+        threads = torch.get_num_threads()
+        torch.set_num_threads(1)
+        try:
+            result: np.ndarray = torch.linalg.inv(torch.from_numpy(matrices)).numpy()
+        finally:
+            torch.set_num_threads(threads)
+        return result
+
     def leave_one_group_out(
         self, session: Any, tokens: list[np.ndarray], groups: list[str], total: _gaussian.Moments
     ) -> np.ndarray:
@@ -173,7 +194,7 @@ class Family(ResNetFamily):  # type: ignore[misc]
             rest = total
             for index in members:
                 rest = rest - _gaussian.moments(tokens[index])
-            mean, inverse = _gaussian.gaussian(rest)
+            mean, inverse = _gaussian.gaussian(rest, self.invert)
             for index in members:
                 scores[index] = float(_gaussian.mahalanobis(tokens[index], mean, inverse).max())
             done += len(members)
@@ -234,7 +255,7 @@ class Family(ResNetFamily):  # type: ignore[misc]
             checks.append("shape")
         if np.allclose(np.linalg.norm(vectors, axis=1), 1.0, atol=1e-4):
             checks.append("norm")
-        mean, inverse = _gaussian.gaussian(_gaussian.moments(tokens[0]))
+        mean, inverse = _gaussian.gaussian(_gaussian.moments(tokens[0]), self.invert)
         near = float(_gaussian.mahalanobis(tokens[0], mean, inverse).max())
         far = float(_gaussian.mahalanobis(tokens[1], mean, inverse).max())
         if near < 1e-3 < far:
