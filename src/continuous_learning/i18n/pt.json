@@ -1520,6 +1520,8 @@
   "ui.label.end.review.other": "Fim desta lista. {count} sugestões esperam sua resposta.",
   "ui.label.end.show_review": "Revisar as sugestões",
   "ui.label.end.done": "Todas as imagens estão rotuladas. Bom trabalho.",
+  "ui.label.answer.conflict": "Outra aba já rotulou esta imagem como {name}. Ela fica com esse rótulo.",
+  "ui.label.answer.conflict_open": "Outra aba já respondeu a sugestão desta imagem. Ela aparece como está agora: decida de novo.",
   "ui.label.conflict.title": "Esta imagem foi rotulada em outro lugar",
   "ui.label.conflict.body": "Enquanto você escolhia {mine}, outra aba rotulou esta imagem como {theirs}.",
   "ui.label.conflict.body_clear": "Você ia remover o rótulo, mas outra aba mudou esta imagem para {theirs}.",
