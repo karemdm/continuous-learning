@@ -316,5 +316,5 @@ def submit_export(
     if options.task is not None:
         params["task"] = options.task
     require_free_space(folder)
-    resume = Resume(RESUME_DATASET, export_args(project_id, folder, options), midway=False)
+    resume = Resume(RESUME_DATASET, export_args(project_id, folder, options))
     return scheduler.submit(EXPORT_DATASET, run, project_id, params, resume=resume)

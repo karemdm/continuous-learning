@@ -109,9 +109,14 @@ class ImportWritten:
     project_dir: Path | None = None
     store_files: list[Path] = field(default_factory=list)
 
-    def undo(self) -> None:
-        """Remove what the import wrote."""
-        for path in self.store_files:
+    def undo(self, keep_store: bool = False) -> None:
+        """Remove what the import wrote.
+
+        Args:
+            keep_store: leave the images it added to the store, for the attempt that goes on after a restart
+                (it finds them there and does not copy them again).
+        """
+        for path in [] if keep_store else self.store_files:
             path.unlink(missing_ok=True)
         for folder in (self.staging, self.project_dir):
             if folder is not None:
@@ -479,7 +484,11 @@ def report_of(job: ArchiveImport, project_id: str, name: str) -> ImportReport:
 
 
 def import_archive(
-    projects: Projects, path: Path, progress: Progress, cancelled: Cancelled
+    projects: Projects,
+    path: Path,
+    progress: Progress,
+    cancelled: Cancelled,
+    goes_on: Cancelled | None = None,
 ) -> ImportReport | None:
     """Import an archive as a new project.
 
@@ -487,7 +496,9 @@ def import_archive(
         projects: the projects of the workspace.
         path: the ``.zip``.
         progress: called with (done, total, phase) after each file; phases ``check``, ``project``, ``images``.
-        cancelled: checked between files; when it says True nothing is left.
+        cancelled: checked between files; when it says True nothing is left (but the images it added to the
+            store when ``goes_on`` says True).
+        goes_on: tells whether a stop now is followed by another attempt (``JobContext.keeps_files``).
 
     Returns:
         What was restored and what was not, or None when the import was cancelled.
@@ -519,7 +530,7 @@ def import_archive(
             job.written.undo()
             raise
     if report is None:
-        job.written.undo()
+        job.written.undo(keep_store=goes_on is not None and goes_on())
     return report
 
 

@@ -1,0 +1,1 @@
+- Jobs: an export (project archive, dataset, answers, training set, model) or a project archive import that the app stopped goes on at the next start, and one a person cancelled can be resumed; it is written again from the start, and an archive import keeps the images it had already stored.

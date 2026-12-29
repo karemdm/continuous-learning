@@ -1,7 +1,7 @@
 """Queue a dataset export again after a restart, from the arguments of its ``Resume`` (``core/restart.py``).
 
-An export still waiting when the app stops waits again at the next start; one that had started is not made
-again by itself, since it writes into the person's folder.
+An export still waiting when the app stops waits again at the next start; one that had started goes on by
+being written again from the start, since a stopped export takes back what it wrote (``files.roll_back``).
 """
 
 from pathlib import Path

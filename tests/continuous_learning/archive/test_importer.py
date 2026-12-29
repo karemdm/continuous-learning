@@ -267,6 +267,20 @@ def test_a_cancel_leaves_no_project_and_no_new_image(kit, tmp_path):
         assert not projects.busy_reason("p0001")
 
 
+def test_an_import_stopped_to_go_on_later_keeps_its_stored_images_and_the_next_attempt_ends_it(kit, tmp_path):
+    write_archive(kit.projects, kit.pid, tmp_path / "a.zip", ArchiveOptions(images=True))
+    with Workspace.open(tmp_path / "other") as workspace:
+        projects = Projects(workspace)
+        phases = []
+        progress = lambda done, total, phase: phases.append(phase)  # noqa: E731
+        cancelled = lambda: phases.count("images") >= 3  # noqa: E731
+        assert import_archive(projects, tmp_path / "a.zip", progress, cancelled, goes_on=lambda: True) is None
+        assert projects.list_projects() == [] and len(store_files(workspace.root)) == 3
+        report = import_archive(projects, tmp_path / "a.zip", no_progress, never)
+        assert report.restored["images"] == len(kit.images.load(kit.pid))
+        assert store_files(workspace.root) == store_files(kit.scheduler.workspace.root)
+
+
 def broken(*_):
     raise OSError("disk")
 

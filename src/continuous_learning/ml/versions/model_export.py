@@ -760,7 +760,7 @@ def submit_model_export(
     require_onnx(devices)
     params = {"type": annotation_type, "model": number, "folder": str(target)}
     asked = {"project_id": project_id, "annotation_type": annotation_type, "number": number, "folder": folder}
-    resume = Resume(RESUME_EXPORT, asked, midway=False)  # it writes into the person's folder
+    resume = Resume(RESUME_EXPORT, asked)  # a stopped export left its folder empty
     names = {item.id: item.name for item in project.classes_of(annotation_type)}
     if regions is not None:
         found = (regions, card, names, target, folder, limits)

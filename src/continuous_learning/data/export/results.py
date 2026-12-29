@@ -401,5 +401,5 @@ def submit_results(
         params["task"] = options.task
     require_free_space(folder)
     run = partial(run_results, images, labels, plan, folder)
-    resume = Resume(RESUME_RESULTS, export_args(project_id, folder, options), midway=False)
+    resume = Resume(RESUME_RESULTS, export_args(project_id, folder, options))
     return scheduler.submit(EXPORT_DATASET, run, project_id, params, resume=resume)
