@@ -29,10 +29,11 @@ def test_the_image_viewer_draws_the_pending_suggestions_after_the_objects_marked
         ("components", "label", "label-overlay.js"),
         "drawnShapes",
         'drawnShapes({objects: [{id: "b1", kind: "box", bbox: [0, 0, 1, 1]}], suggestions: ['
-        '{id: "s1", kind: "box", bbox: [0.1, 0.1, 0.2, 0.2]}, {id: "s2", kind: "class", class: "c001"}]})'
+        '{id: "s1", kind: "box", bbox: [0.1, 0.1, 0.2, 0.2]}, {id: "s2", kind: "class", class: "c001"},'
+        '{id: "s3", kind: "box", bbox: [0, 0, 1, 1], level: "uncertain"}]})'
         ".map((item) => [item.shape.id, item.suggested])",
     )
-    assert drawn == [["b1", False], ["s1", True]]
+    assert drawn == [["b1", False], ["s1", True], ["s3", "uncertain"]]  # a suggestion is dashed by its level
     overlay = read_static("js", "components", "label", "label-overlay.js")
     assert "boxPlate(layer.shape, layer.item, layer.suggested)" in overlay
     # a suggested mask or region fills its pixels (the PNG of the suggestion) and its box frames them
@@ -40,3 +41,4 @@ def test_the_image_viewer_draws_the_pending_suggestions_after_the_objects_marked
     assert 'PIXEL_KINDS = new Set(["mask", "region"])' in overlay
     css = read_static("css", "data.css")
     assert ".lightbox-plate.is-suggested { border: var(--suggest-dash-w) dashed" in css
+    assert ".lightbox-plate.is-dont_know { border-style: dotted; }" in css

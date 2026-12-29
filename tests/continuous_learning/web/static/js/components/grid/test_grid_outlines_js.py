@@ -12,7 +12,7 @@ const OUTLINES = {
     { class_id: "c1", kind: "mask", bbox: [0, 0, 0.5, 1], rings: [[[0, 0], [0.5, 0], [0.5, 1]]] }],
   i2: [],
   i4: [{ class_id: "c1", kind: "box", bbox: [0, 0, 0.5, 0.5], suggested: true },
-    { class_id: "c1", kind: "region", bbox: [0, 0, 0.5, 1], rings: [[[0, 0], [0.5, 0], [0.5, 1]]], suggested: true }],
+    { class_id: "c1", kind: "region", bbox: [0, 0, 0.5, 1], rings: [[[0, 0], [0.5, 0], [0.5, 1]]], suggested: true, level: "dont_know" }],
 };
 globalThis.fetch = async (url) => {
   asked.push(decodeURIComponent(url));
@@ -49,6 +49,7 @@ def test_outlines_are_read_in_batches_and_drawn_in_the_frame_of_the_picture():
         outlines.decorate(none, { id: "i3", boxes: 0 });
         const guessed = { id: "i4", boxes: 0, width: 200, height: 100, suggestion: { class_id: "c1", level: "uncertain" } };
         const four = tile(guessed);
+        four.append(Object.assign(document.createElement("span"), { className: "thumb-marks-guesses" }));
         outlines.decorate(four, guessed);
         await new Promise((done) => setTimeout(done, 20));
         const layer = one.querySelector(".thumb-outlines");
@@ -59,6 +60,7 @@ def test_outlines_are_read_in_batches_and_drawn_in_the_frame_of_the_picture():
           empty: two.querySelector(".thumb-outlines"),
           path: layer.querySelector("path").getAttribute("d"),
           guess: four.querySelector(".thumb-outlines").children.map((n) => [n.localName, n.getAttribute("class")]),
+          counted: four.querySelector(".thumb-marks-guesses").textContent,
         };
         """,
     )
@@ -73,12 +75,16 @@ def test_outlines_are_read_in_batches_and_drawn_in_the_frame_of_the_picture():
     assert shown["rect"] == "20,100"
     assert shown["path"] == "M0,0L100,0L100,100Z"
     assert shown["empty"] is None
-    # a guess is never tinted as a box; a suggested region fills its pixels in a dashed frame
+    # a guess is never tinted as a box; a suggested region fills its pixels in a frame dashed by its level
     assert shown["guess"] == [
-        ["rect", "outline is-suggested is-frame"],
-        ["path", "outline is-suggested is-fill"],
-        ["rect", "outline is-suggested is-frame"],
+        ["rect", "outline is-suggested is-likely is-frame"],
+        ["path", "outline is-suggested is-dont_know is-fill"],
+        ["rect", "outline is-suggested is-dont_know is-frame"],
     ]
+    assert shown["counted"] == "2"  # the corner mark counts the suggestions
+    css = read_static("css", "label-side.css")
+    for level in ("uncertain", "dont_know"):
+        assert f".thumb-outlines .outline.is-{level} {{ stroke-dasharray:" in css
 
 
 @needs_node

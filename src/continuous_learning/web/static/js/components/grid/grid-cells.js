@@ -16,7 +16,8 @@ const RETRY_MS = 1500;  // how long a thumbnail that failed waits before it is a
 
 /**
  * Build the chip of a type of boxes: the state and the number of boxes, as in the Label queue, and the icon of the
- * level of a suggestion that waits for an answer (dashed, like the suggested boxes on the picture). The outlines on
+ * level of a suggestion that waits for an answer with the number of suggested objects, which the outlines write
+ * when they are read (dashed, like the suggested boxes on the picture; dotted for Don't know). The outlines on
  * the picture say the classes, in their colours, for the labels and the suggestions alike.
  * @param {Object} image - the image, with its `status`, `boxes` and `suggestion`.
  * @param {string} state - its state (`stateOf`).
@@ -35,6 +36,7 @@ function marksChip(image, state, guess, shaped) {
     marked ? stateIcon(state) : null,
     marked ? el("span", { class: "thumb-marks-boxes", "aria-hidden": "true", text: String(image.boxes ?? 0) }) : null,  // a count chip: the outlines on the picture say the kind
     level ? el("span", { class: "suggest-icon", "aria-hidden": "true" }, icon(LEVEL_ICONS[level])) : null,
+    level ? el("span", { class: "thumb-marks-guesses", "aria-hidden": "true" }) : null,  // the outlines count them
     el("span", { class: "sr-only", text: said }),
   );
 }
@@ -74,6 +76,10 @@ export function paintClass(cell, image, classes, shaped) {
   cell.classList.toggle("has-marks", marked || boxGuess);
   if (marked || boxGuess) {
     cell.append(marksChip(image, state, boxGuess ? { level: guess.level, said: guessSaid } : null, shaped));
+    const count = cell.querySelector(".thumb-marks-guesses");
+    if (count) {
+      count.textContent = cell.dataset.guesses ?? "";  // the outlines counted the suggestions
+    }
   } else if (guess) {
     cell.append(el("span", { class: "thumb-suggest" }, suggestionChip(guessed, guess.level, "is-mini", rejected)));
   }

@@ -203,4 +203,4 @@ def test_the_gallery_of_a_type_of_boxes_draws_the_boxes_and_the_dashed_suggestio
         """,
     )
     assert shown["asked"] is True and shown["toggle"] == 1
-    assert shown["a"] == ["outline"] and shown["b"] == ["outline is-suggested"]
+    assert shown["a"] == ["outline"] and shown["b"] == ["outline is-suggested is-likely is-frame"]

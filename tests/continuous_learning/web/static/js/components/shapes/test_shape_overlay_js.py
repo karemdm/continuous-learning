@@ -57,7 +57,7 @@ def test_a_label_box_is_solid_and_a_suggested_box_is_dashed_halo_included():
         mod.drawBox(context, { bbox: [0, 0, 0.5, 0.5] }, "#ff0000", size);
         const label = calls.splice(0);
         mod.drawBox(context, { bbox: [0, 0, 0.5, 0.5] }, "#ff0000", size, true);
-        return [label, calls, mod.SUGGESTION_DASH];
+        return [label, calls, mod.SUGGESTION_DASHES.likely];
         """
     )
     label, suggested, dash = dom_run(MODULE, code)
@@ -72,12 +72,34 @@ def test_a_suggested_polygon_keeps_its_fill_and_has_a_dashed_outline():
         + """
         const shape = { points: [[0, 0], [1, 0], [1, 1]] };
         mod.drawPolygon(context, shape, "#00ff00", { width: 10, height: 10 }, true);
-        return [calls, mod.SUGGESTION_DASH];
+        return [calls, mod.SUGGESTION_DASHES.likely];
         """
     )
     calls, dash = dom_run(MODULE, code)
     names = [call[0] for call in calls]
     assert ["fill", "evenodd"] in calls and ["setLineDash", dash] in calls and names[-1] == "stroke"
+
+
+@needs_node
+def test_the_dash_of_a_suggestion_says_its_level_as_on_the_label_screen():
+    code = (
+        SETUP
+        + """
+        const size = { width: 100, height: 100 };
+        const dashes = {};
+        for (const level of ["likely", "uncertain", "dont_know"]) {
+          calls.splice(0);
+          mod.drawBox(context, { bbox: [0, 0, 0.5, 0.5] }, "#ff0000", size, level);
+          dashes[level] = [calls.find((call) => call[0] === "setLineDash")[1],
+            calls.find((call) => call[0] === "set lineCap")[1]];
+        }
+        return [dashes, mod.SUGGESTION_DASHES];
+        """
+    )
+    dashes, table = dom_run(MODULE, code)
+    assert {level: dash for level, (dash, _) in dashes.items()} == table
+    assert len({tuple(dash) for dash in table.values()}) == 3
+    assert dashes["dont_know"][1] == "round" and dashes["likely"][1] == "butt"
 
 
 @needs_node

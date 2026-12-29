@@ -2,12 +2,12 @@
 
 ``GET /api/projects/{id}/types/{type}/outlines?ids=a,b`` gives, for each image of the list, its objects in
 paint order: the class id and the kind, with the ``bbox`` of a box or a mask and the outer ring of a polygon,
-then the guesses of a model nobody answered yet, marked ``suggested``. A mask or a region (a label or a
-suggestion) also gives ``rings``: its pixels traced on a grid of at most ``MASK_GRID`` cells a side, the outer
-ring and the holes of each part, so a thumbnail fills the pixels and not only the box around them. Values are
-relative to the image (0 to 1) and rounded; a long ring keeps every n-th vertex, and an image keeps its first
-``OBJECTS_MAX`` outlines. An id the project does not list is left out, so a grid that has just lost an image
-still gets the others.
+then the guesses of a model nobody answered yet, marked ``suggested`` with their ``level``. A mask or a
+region (a label or a suggestion) also gives ``rings``: its pixels traced on a grid of at most ``MASK_GRID``
+cells a side, the outer ring and the holes of each part, so a thumbnail fills the pixels and not only the box
+around them. Values are relative to the image (0 to 1) and rounded; a long ring keeps every n-th vertex, and
+an image keeps its first ``OBJECTS_MAX`` outlines. An id the project does not list is left out, so a grid
+that has just lost an image still gets the others.
 """
 
 from collections.abc import Iterable
@@ -48,6 +48,7 @@ class OutlineOut(BaseModel):
     points: list[list[float]] | None = None
     rings: list[list[list[float]]] | None = None
     suggested: bool = False
+    level: str | None = None  # how sure the model is of a suggestion (likely, uncertain, dont_know)
 
 
 class OutlinesOut(BaseModel):
@@ -118,7 +119,8 @@ def outline_of(
 
     Args:
         item: the object as the label file keeps it (``kind``, ``class``, ``bbox`` or ``points``).
-        suggested: True for a guess of a model, which a thumbnail draws apart from the labels.
+        suggested: True for a guess of a model, which a thumbnail draws apart from the labels (dashed by its
+            ``level``).
         rings: the traced pixels of a mask or a region (``mask_rings``).
 
     Returns:
@@ -126,13 +128,19 @@ def outline_of(
     """
     kind = str(item.get("kind", ""))
     class_id = str(item.get("class", ""))
+    stated = item.get("level")
+    level = stated if suggested and isinstance(stated, str) else None
     points = item.get("points")
     if kind == "polygon" and isinstance(points, list) and len(points) >= 3:
-        return OutlineOut(class_id=class_id, kind=kind, points=thin_ring(points), suggested=suggested)
+        return OutlineOut(
+            class_id=class_id, kind=kind, points=thin_ring(points), suggested=suggested, level=level
+        )
     bbox = item.get("bbox")
     if isinstance(bbox, list) and len(bbox) == 4:
         rounded = [round(float(value), DIGITS) for value in bbox]
-        return OutlineOut(class_id=class_id, kind=kind, bbox=rounded, rings=rings, suggested=suggested)
+        return OutlineOut(
+            class_id=class_id, kind=kind, bbox=rounded, rings=rings, suggested=suggested, level=level
+        )
     return None
 
 

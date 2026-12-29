@@ -3,7 +3,8 @@
  * every object in its class colour, a box with its outline, a polygon with the fill
  * of the Label screen (`--fill-region`), its outline and its holes cut out, a mask from the pixels of its stored PNG.
  * A suggestion of a model has a dashed line, never a solid one, as on the thumbnails of the grid: a suggested
- * polygon keeps its fill, a suggested box has none. Nothing here changes a label.
+ * polygon keeps its fill, a suggested box has none. The dash says the level, as on the Label screen: long for
+ * Likely, even for Uncertain, dotted for Don't know. Nothing here changes a label.
  * @module components/shapes/shape-overlay
  */
 
@@ -20,8 +21,19 @@ const OUTLINE = 2;
 const BOX_OUTLINE = 3;
 /** The light halo around a box outline, so it reads on any pixel (`--halo-outer`). */
 const HALO = "rgb(255 255 255 / 0.9)";
-/** The dashes of the outline of a suggestion, in canvas pixels (a label has a solid line). */
-export const SUGGESTION_DASH = [12, 6];
+/** The dashes of the outline of a suggestion by its level, in canvas pixels (a label has a solid line). */
+export const SUGGESTION_DASHES = { likely: [12, 5], uncertain: [5, 5], dont_know: [1, 6] };
+
+/**
+ * Set the line of an outline: solid for a label, dashed by the level for a suggestion (round dots for Don't know).
+ * @param {CanvasRenderingContext2D} context - the canvas context.
+ * @param {string|boolean} suggested - false for a label; the level of a suggestion, or true when it has none.
+ */
+function setDash(context, suggested) {
+  const dash = suggested ? (SUGGESTION_DASHES[suggested] ?? SUGGESTION_DASHES.likely) : [];
+  context.setLineDash(dash);
+  context.lineCap = suggested === "dont_know" ? "round" : "butt";
+}
 
 /**
  * Give the size of the canvas for an image.
@@ -53,7 +65,7 @@ function tracePolygon(context, shape, size) {
  * @param {Object} shape - the polygon.
  * @param {string} color - the class colour.
  * @param {{width: number, height: number}} size - the size of the canvas.
- * @param {boolean} [suggested] - true for a suggestion of a model.
+ * @param {string|boolean} [suggested] - false for a label; the level of a suggestion of a model (or true).
  */
 export function drawPolygon(context, shape, color, size, suggested = false) {
   context.beginPath();
@@ -62,7 +74,7 @@ export function drawPolygon(context, shape, color, size, suggested = false) {
   context.fillStyle = color;
   context.fill("evenodd");
   context.globalAlpha = 1;
-  context.setLineDash(suggested ? SUGGESTION_DASH : []);
+  setDash(context, suggested);
   context.lineWidth = OUTLINE;
   context.strokeStyle = color;
   context.stroke();
@@ -127,11 +139,11 @@ export function boxRect(bbox, size) {
  * @param {{bbox: number[]}} box - the box (the box around a mask too).
  * @param {string} color - the class colour.
  * @param {{width: number, height: number}} size - the size of the canvas.
- * @param {boolean} [suggested] - true for a suggestion of a model.
+ * @param {string|boolean} [suggested] - false for a label; the level of a suggestion of a model (or true).
  */
 export function drawBox(context, box, color, size, suggested = false) {
   const rect = boxRect(box.bbox, size);
-  context.setLineDash(suggested ? SUGGESTION_DASH : []);
+  setDash(context, suggested);
   context.lineWidth = BOX_OUTLINE + 2;
   context.strokeStyle = HALO;
   context.strokeRect(rect.x, rect.y, rect.width, rect.height);

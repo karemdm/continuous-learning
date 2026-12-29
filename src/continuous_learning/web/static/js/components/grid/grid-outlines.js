@@ -1,7 +1,9 @@
 /**
  * The boxes, polygons and masks drawn on the thumbnails of a type of objects, in the colours of their classes (a mask
  * filled from its traced pixels), and the suggestions of a model that wait for an answer (dashed: a guess, never a
- * label; a suggested mask or region fills its pixels and a dashed box frames them, as on the Label screen), and
+ * label; a suggested mask or region fills its pixels and a dashed box frames them, as on the Label screen; the dash
+ * says the level, as there: long for Likely, even for Uncertain, dotted for Don't know, and the corner mark of the
+ * tile counts them), and
  * the switch of the grid toolbar that shows or hides them (with the object count of the corner mark). The switch is
  * remembered per project and starts on. The outlines of the tiles drawn together are read in one request
  * (`GET .../outlines?ids=`) and kept by image and object count, so scrolling back draws them without a request.
@@ -162,6 +164,11 @@ async function flush(o) {
  */
 function draw(o, cell, image, items) {
   cell.querySelector(".thumb-outlines")?.remove();
+  cell.dataset.guesses = String(items.filter((item) => item.suggested).length || "");  // the chip reads it again
+  const count = cell.querySelector(".thumb-marks-guesses");
+  if (count) {
+    count.textContent = cell.dataset.guesses;
+  }
   const { width, height } = image;
   if (items.length === 0 || !width || !height) {
     return;
@@ -191,8 +198,8 @@ function ringsPath(rings, width, height) {
 
 /**
  * Build the SVG of one outline in pixels of the image.
- * @param {{kind: string, bbox?: number[], points?: number[][], rings?: number[][][], suggested?: boolean}} item -
- *   the outline, relative to the image.
+ * @param {{kind: string, bbox?: number[], points?: number[][], rings?: number[][][], suggested?: boolean,
+ *   level?: string}} item - the outline, relative to the image; a suggestion is dashed by its level.
  * @param {number} width - the width of the image.
  * @param {number} height - the height of the image.
  * @returns {SVGElement[]} a polygon; the filled pixels of a mask (with the dashed box that frames them for a
@@ -200,7 +207,7 @@ function ringsPath(rings, width, height) {
  *   apart; none for nothing to draw.
  */
 function shapesOf(item, width, height) {
-  const kind = item.suggested ? "outline is-suggested" : "outline";
+  const kind = item.suggested ? `outline is-suggested is-${item.level ?? "likely"}` : "outline";
   if (item.points) {
     const points = item.points.map(([x, y]) => `${x * width},${y * height}`).join(" ");
     return [svg("polygon", { class: kind, points })];
