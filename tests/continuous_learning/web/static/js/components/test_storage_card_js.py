@@ -148,10 +148,10 @@ def test_a_weights_line_names_the_versions_that_need_it():
     expression = (
         f"[weightsDetail({{versions: {versions}.slice(0, 1)}}),"
         f" weightsDetail({{versions: {versions}}}),"
-        " weightsDetail({versions: []})]"
+        " weightsDetail({versions: []}), weightsDetail({tool: true, versions: []})]"
     )
-    one, many, none = node_json(("components", "storage-card.js"), "weightsDetail", expression)
-    assert one == many == "ui.storage.weights.needed_by" and none == ""
+    one, many, none, tool = node_json(("components", "storage-card.js"), "weightsDetail", expression)
+    assert one == many == tool == "ui.storage.weights.needed_by" and none == ""
 
 
 @needs_node
