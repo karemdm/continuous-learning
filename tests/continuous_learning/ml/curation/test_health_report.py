@@ -130,3 +130,19 @@ def test_the_ids_of_every_row_of_a_tile_are_given_when_asked(tmp_path):
     data = build_health(images, TASKS, "p1", Thresholds(), page=page, with_ids=True)
     assert len(data["rows"]) == 1 and data["ids"] == ["a", "b", "c", "d"]
     assert "ids" not in build_health(images, TASKS, "p1", Thresholds(), page=page)
+
+
+def test_the_files_on_disk_are_kept_for_the_same_index_and_looked_at_again_after_a_while(
+    tmp_path, monkeypatch
+):
+    (tmp_path / "a.jpg").write_bytes(b"x")
+    records = {"a": None}
+    originals = {"a": str(tmp_path / "a.jpg")}
+    assert health_report.files_on_disk("p9", records, originals) == {originals["a"]}
+    (tmp_path / "a.jpg").unlink()  # outside the app
+    assert health_report.files_on_disk("p9", records, originals) == {originals["a"]}
+    assert health_report.files_on_disk("p9", {"a": None}, originals) == frozenset()  # another index
+    (tmp_path / "a.jpg").write_bytes(b"x")
+    assert health_report.files_on_disk("p9", records, {}) == frozenset()  # some images only: never kept
+    monkeypatch.setattr(health_report, "RECHECK_NS", 0)
+    assert health_report.files_on_disk("p9", records, originals) == {originals["a"]}

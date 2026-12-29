@@ -7,6 +7,7 @@ import pytest
 from tests.continuous_learning.web.api.curation.conftest import label
 
 from continuous_learning.data.groups import near_duplicate_groups, save_groups
+from continuous_learning.ml.curation import health_report
 from continuous_learning.ml.curation.clustering import Choice, read_choice
 from continuous_learning.ml.curation.findings import write_findings
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
@@ -133,7 +134,9 @@ def test_an_excluded_image_counts_in_no_group(client, pid, ids):
     assert after["summary"]["in_groups"] == 0 and ids[1] not in after["by_image"]
 
 
-def test_the_health_job_measures_the_images_and_the_filters_follow_the_thresholds(client, pid, ids):
+def test_the_health_job_measures_the_images_and_the_filters_follow_the_thresholds(
+    client, pid, ids, monkeypatch
+):
     url = f"/api/projects/{pid}/curation/health"
     assert client.get(url).json()["ready"] is False
     queued = client.post(url, params={"by_app": True})
@@ -146,7 +149,9 @@ def test_the_health_job_measures_the_images_and_the_filters_follow_the_threshold
     assert flagged["counts"]["blurry"] == 5 and flagged["thresholds"]["min_sharpness"] == 1_000_000
     store = client.app.state.images
     path = store.original_path(ids[0], store.load(pid)[ids[0]].extension)
-    path.unlink()
+    path.unlink()  # outside the app: the files found are kept while the index is unchanged
+    assert client.get(url).json()["tiles"]["unusable"] == 0
+    monkeypatch.setattr(health_report, "RECHECK_NS", 0)
     rows = client.get(url, params={"tile": "unusable", "offset": 0, "limit": 1}).json()
     assert [item["id"] for item in rows["rows"]] == [ids[0]] and rows["rows_total"] == 1
     every = client.get(url, params={"tile": "unusable", "limit": 1, "ids": "true"}).json()

@@ -3,8 +3,10 @@
 The measures come from ``curation/health.json`` (the health job). Whether a file is still on disk is read now,
 so a file that vanished after the job is ``missing`` at once; the folders of the store are listed once each
 instead of asking for every file, and a listing is kept while the folder is unchanged (adding or removing a
-file changes the modification time of its folder), so a visit asks only the stamps of the folders. The paths
-are plain strings, which keeps a large project quick to open.
+file changes the modification time of its folder). The files found on disk are kept for the image index of the
+project they were found for: a change of the index (an import, a removal) looks again at once, and a file
+removed or put back outside the app is seen within ``RECHECK_NS``, so the visits in between ask nothing of the
+disk. The paths are plain strings, which keeps a large project quick to open.
 The thresholds are the person's: each answer carries the count at the thresholds asked, so a slider can show
 how many images a value would flag, and nothing is applied or excluded automatically. The counts and the rows
 are those of a scope (one task, or the whole project); the tiles of the screen are counted here, each image
@@ -15,7 +17,7 @@ at once.
 
 import os
 import time
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 from continuous_learning.core.stamp_cache import StampCache, file_stamp
 from continuous_learning.core.storage import JsonObject
@@ -28,6 +30,9 @@ PAGE = 100  # rows of a tile in one answer
 PAGE_MAX = 500
 SETTLED_NS = 2_000_000_000  # a folder changed more recently than this is listed again (one clock tick)
 LISTINGS: StampCache[str, frozenset[str]] = StampCache()  # the files of each folder, while unchanged
+RECHECK_NS = 60_000_000_000  # the files found on disk for an unchanged index are looked at again after this
+# by project: the image index the files on disk were found for, when (monotonic ns) and the files found
+FOUND: dict[str, tuple[Mapping[str, object], int, frozenset[str]]] = {}
 # the tiles of the Curation screen and the issues each one gathers, in the order the chips name them
 TILES: dict[str, tuple[str, ...]] = {
     "unusable": ("unreadable", "missing", "changed"),
@@ -90,6 +95,30 @@ def present_files(paths: Iterable[str]) -> set[str]:
     return found
 
 
+def files_on_disk(
+    project_id: str, records: Mapping[str, object], originals: Mapping[str, str]
+) -> frozenset[str]:
+    """Tell which originals of a project are on disk, from memory while its image index is the same one.
+
+    Args:
+        project_id: the project.
+        records: the image index of the project (``Images.load``), the very mapping the answer is kept for.
+        originals: the originals to look for, by image id; when they are those of every image of ``records``
+            the answer is kept for ``RECHECK_NS``.
+
+    Returns:
+        The originals of ``originals`` that exist as files.
+    """
+    now = time.monotonic_ns()
+    kept = FOUND.get(project_id)
+    if kept is not None and kept[0] is records and now - kept[1] < RECHECK_NS:
+        return kept[2]
+    found = frozenset(present_files(originals.values()))
+    if len(originals) == len(records):
+        FOUND[project_id] = (records, now, found)
+    return found
+
+
 def build_health(
     images: Images,
     tasks: Tasks,
@@ -126,7 +155,7 @@ def build_health(
     hidden = images.exclusions.excluded_ids(project_id)
     member = tasks.membership(project_id)
     originals = images.original_files({image_id: record.extension for image_id, record in records.items()})
-    on_disk = present_files(originals.values())
+    on_disk = files_on_disk(project_id, records, originals)
     findings: dict[str, list[JsonObject]] = {name: [] for name in ISSUES}
     for image_id, record in records.items():
         present = originals[image_id] in on_disk
@@ -224,7 +253,7 @@ def health_flags(
     records = images.load(project_id)
     wanted = {image_id: records[image_id] for image_id in dict.fromkeys(ids) if image_id in records}
     originals = images.original_files({image_id: record.extension for image_id, record in wanted.items()})
-    on_disk = present_files(originals.values())
+    on_disk = files_on_disk(project_id, records, originals)
     flagged: dict[str, list[str]] = {}
     for image_id, path in originals.items():
         measure = measures.get(image_id)
