@@ -376,6 +376,8 @@ def test_a_running_training_says_the_time_left_why_it_runs_more_epochs_and_how_t
     assert shown["keep"] == "ui.models.train.sooner_keep"
     assert shown["first"] == shown["tuning"] == {"status": "ui.models.run.preparing", "hint": ""}
     assert shown["last"] == {"status": "ui.models.run.finishing", "hint": ""}
+    # the epoch being run (the one after those in the history), as the CLI and Runs count it
+    assert "done: history.length + 1, total })" in read_static("js", "components", "train-panel.js")
 
 
 @needs_node

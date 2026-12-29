@@ -465,7 +465,7 @@ export function workingWords(run, now, canKeep, family = null) {
   const extended = asked > 0 && total > asked;
   const left = secondsLeft(run, now);
   const status = [
-    t("ui.models.train.working", { done: history.length, total }),
+    t("ui.models.train.working", { done: history.length + 1, total }),
     extended ? t("ui.models.train.working_asked", { asked }) : "",
     left !== null && left > 0 ? t("ui.models.train.working_left", { time: formatDuration(left) }) : "",
   ].filter(Boolean).join(" ");
