@@ -129,8 +129,8 @@ function paint(s) {
   paintLine(s, text);
   const hidden = scored && tally.total > 0 && tally.shown === 0;
   const answered = s.reserved && tally.total === 0 && s.batchCount === 0;
-  const doneKey = answered && s.isComplete() ? "answered_done" : "answered";
-  s.count.textContent = answered ? t(`ui.maskreview.threshold.${doneKey}`) : hidden ? t("ui.maskreview.threshold.hidden", { count: tally.total }) : text;
+  const doneKey = s.isComplete() ? "ui.maskreview.threshold.answered_done" : "ui.maskreview.threshold.answered";
+  s.count.textContent = answered ? t(doneKey) : hidden ? t("ui.maskreview.threshold.hidden", { count: tally.total }) : text;
   s.more.textContent = t("ui.maskreview.threshold.more");
   s.more.hidden = !hidden;
   paintActions(s);
