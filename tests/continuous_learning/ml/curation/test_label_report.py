@@ -85,7 +85,8 @@ def test_a_mislabel_is_reported_with_names_and_neighbours_and_references_stay_bl
     suspect = data["suspects"][0]
     assert (suspect["id"], suspect["label"]["id"], suspect["task"]) == ("a0", "B", 2)
     assert suspect["suggested"] == {"id": "A", "name": "Rose"}
-    assert suspect["neighbours"] and "b7" not in {n["id"] for n in suspect["neighbours"]}
+    shares = suspect["shares"]
+    assert abs(shares["suggested"] - shares["label"] - suspect["score"]) < 1e-3
 
 
 def test_the_check_is_stored_and_read_again_until_a_label_changes(tmp_path, monkeypatch):

@@ -49,8 +49,9 @@ def suspect_json(item: Suspect, names: dict[str, str], name: str, task: int | No
         task: the task of the image.
 
     Returns:
-        ``id``, ``name``, ``task``, ``label`` and ``suggested`` (class id and name), ``score`` and the nearest
-        labelled ``neighbours`` (``id``, ``class``, ``similarity``).
+        ``id``, ``name``, ``task``, ``label`` and ``suggested`` (class id and name), ``score`` (how far the
+        suggested class leads), ``shares`` (the probability of the ``label`` and of the ``suggested`` class)
+        and the nearest labelled ``neighbours`` (``id``, ``class``, ``similarity``).
     """
     return {
         "id": item.image_id,
@@ -59,6 +60,10 @@ def suspect_json(item: Suspect, names: dict[str, str], name: str, task: int | No
         "label": {"id": item.label, "name": names.get(item.label, item.label)},
         "suggested": {"id": item.suggested, "name": names.get(item.suggested, item.suggested)},
         "score": round(item.score, 4),
+        "shares": {  # from the rounded figures, the same before and after the check is stored
+            "label": round(round(item.share, 4) - round(item.score, 4), 4),
+            "suggested": round(item.share, 4),
+        },
         "neighbours": [
             {"id": other, "class": names.get(label, label), "similarity": round(value, 4)}
             for other, label, value in item.neighbours

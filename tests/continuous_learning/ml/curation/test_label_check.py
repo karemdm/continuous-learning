@@ -29,8 +29,17 @@ def test_a_wrongly_labelled_image_is_the_one_found():
     assert found.enough and found.checked == len(ids)
     assert [item.image_id for item in found.suspects] == ["a0"]
     suspect = found.suspects[0]
-    assert (suspect.label, suspect.suggested) == ("B", "A") and 0 < suspect.score <= 1
+    assert (suspect.label, suspect.suggested) == ("B", "A") and label_check.MIN_LEAD <= suspect.score <= 1
+    assert suspect.score <= suspect.share <= 1  # the given class has share - score
     assert suspect.neighbours and all(name == "A" for _, name, _ in suspect.neighbours)
+
+
+def test_a_lead_under_the_margin_is_a_doubt_not_a_mislabel(monkeypatch):
+    ids, vectors, labels, groups = two_clusters()
+    labels[0] = "B"
+    lead = check_labels(ids, vectors, labels, groups).suspects[0].score
+    monkeypatch.setattr(label_check, "MIN_LEAD", lead + 0.01)
+    assert check_labels(ids, vectors, labels, groups).suspects == ()
 
 
 def test_clean_labels_have_no_suspects():

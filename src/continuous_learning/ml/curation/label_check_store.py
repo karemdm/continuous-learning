@@ -142,7 +142,14 @@ def write_check(path: Path, stored: StoredCheck) -> None:
     """
     check = stored.check
     suspects = [
-        [item.image_id, item.label, item.suggested, round(item.score, 4), [list(n) for n in item.neighbours]]
+        [
+            item.image_id,
+            item.label,
+            item.suggested,
+            round(item.score, 4),
+            round(item.share, 4),
+            [list(n) for n in item.neighbours],
+        ]
         for item in check.suspects
     ]
     data: JsonObject = {
@@ -181,9 +188,10 @@ def read_check(path: Path) -> StoredCheck | None:
                 str(label),
                 str(other),
                 float(score),
+                float(share),
                 tuple((str(a), str(b), float(c)) for a, b, c in near),
             )
-            for i, label, other, score, near in data["suspects"]
+            for i, label, other, score, share, near in data["suspects"]
         )
         stored = StoredCheck(
             str(data["signature"]), LabelCheck(bool(data["enough"]), int(data["checked"]), suspects)

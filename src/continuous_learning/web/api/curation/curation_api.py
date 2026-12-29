@@ -80,6 +80,7 @@ class SuspectOut(BaseModel):
     label: ClassRefOut
     suggested: ClassRefOut
     score: float
+    shares: dict[str, float]
     neighbours: list[NeighbourOut]
 
 

@@ -5,7 +5,7 @@
  */
 
 import { el } from "../../shell/dom.js";
-import { formatDecimal, formatNumber } from "../../shell/format.js";
+import { formatDecimal, formatNumber, formatPercent } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { pollJob } from "../../shell/poll.js";
 import { showToast } from "../../shell/toast.js";
@@ -55,6 +55,18 @@ function small(text, onClick) {
 }
 
 /**
+ * Say why an image may be mislabeled: how probable the check finds the suggested class and the given one, and in how
+ * many of its most similar labeled images the suggested class is.
+ * @param {Object} item - the possible mislabel (`label`, `suggested`, `shares`, `neighbours`).
+ * @returns {string} the translated line.
+ */
+function mislabelDetail(item) {
+  const suggested = item.suggested.name;
+  const near = item.neighbours.filter((other) => other.class === suggested).length;
+  return t("ui.curation.mislabel_detail", { label: item.label.name, suggested, share: formatPercent(item.shares.suggested), own: formatPercent(item.shares.label), near, shown: item.neighbours.length });
+}
+
+/**
  * Draw the possible mislabels of the scope, read a page at a time; while more remain, a marker at the end reads the
  * next page when it scrolls near. While the label check job runs, a line says so above the previous check.
  * @param {Object} s - the state of the tab.
@@ -81,7 +93,7 @@ export function drawMislabels(s, act) {
   if (listed.rows.length === 0) {
     return el("div", {}, ...notes, el("p", { class: "muted", text: t(listed.failed ? "ui.curation.unavailable" : "ui.curation.none_found") }));
   }
-  const rows = listed.rows.map((item) => row(item.id, item.name, t("ui.curation.mislabel_detail", { label: item.label.name, suggested: item.suggested.name }), small(t("ui.curation.select"), () => act.select([item.id]))));
+  const rows = listed.rows.map((item) => row(item.id, item.name, mislabelDetail(item), small(t("ui.curation.select"), () => act.select([item.id]))));
   const list = el("ul", { class: "cur-rows" }, ...rows);
   s.mislabelObserver?.disconnect();
   if (listed.rows.length < listed.total && !listed.failed) {
