@@ -459,7 +459,7 @@ function sayChanged(s, imageId, from, to) {
 
 /**
  * Warn that the label of an image changed while this screen did not touch it (another tab, a batch in Data), and
- * offer to put the class back. The warning stays until it is closed.
+ * offer to put the class back (the button names that class). The warning stays until it is closed.
  * @param {Object} s - the state of the editor.
  * @param {Object} image - the image of the queue.
  * @param {string} from - the class the screen knew.
@@ -469,7 +469,7 @@ function warnChanged(s, image, from, to) {
   showToast(t("ui.label.changed_elsewhere", { from: nameOf(s, from), to: nameOf(s, to) }), {
     kind: "warn",
     timeout: 0,
-    actionLabel: t("ui.label.undo"),
+    actionLabel: t("ui.label.changed_elsewhere_back", { name: nameOf(s, from) }),
     onAction: () => commit(s, image, from, false, "human", "click"),
   });
 }

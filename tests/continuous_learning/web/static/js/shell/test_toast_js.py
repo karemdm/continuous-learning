@@ -167,5 +167,30 @@ def test_a_side_panel_beside_the_target_takes_the_toasts_over_it():
     assert shown["stacked"] is False and shown["after"] == ["", ""]
 
 
+@needs_node
+def test_a_narrow_side_panel_leaves_the_toasts_over_the_bar_under_the_image():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const target = document.createElement("div");
+        target.rect = { left: 40, top: 700, right: 700, bottom: 750, width: 660, height: 50 };
+        document.body.append(target);
+        globalThis.innerHeight = 800;
+        const side = document.createElement("aside");
+        side.rect = { left: 720, top: 100, right: 1000, bottom: 780, width: 280, height: 680 };
+        document.body.append(side);
+        const controller = new AbortController();
+        mod.anchorToasts(target, controller.signal, side);
+        const style = (name) => region.style.getPropertyValue(name);
+        const placed = { over: region.classList.contains("toasts-over"), beside: region.classList.contains("toasts-beside"), width: style("--toast-width"), bottom: style("--toast-bottom") };
+        controller.abort();
+        return { placed, after: [region.classList.contains("toasts-over"), style("--toast-width")] };
+        """,
+    )
+    assert shown["placed"] == {"over": True, "beside": False, "width": "660px", "bottom": "50px"}
+    assert shown["after"] == [False, ""]
+
+
 def test_the_lift_of_the_toasts_is_a_variable_of_the_style_sheet():
     assert "inset-block-end: var(--toast-lift, 4.5rem)" in read_static("css", "shell.css")

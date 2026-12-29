@@ -3207,6 +3207,7 @@
   "ui.label.via.unknown": "by a person",
   "ui.label.changed": "Changed {from} to {to}.",
   "ui.label.changed_elsewhere": "A label changed that you did not edit: {from} to {to}.",
+  "ui.label.changed_elsewhere_back": "Back to {name}",
   "ui.provenance.person": "Labeled by a person: {name}",
   "ui.provenance.confirmed": "Accepted from a suggestion",
   "ui.provenance.corrected": "Corrected from a suggestion",

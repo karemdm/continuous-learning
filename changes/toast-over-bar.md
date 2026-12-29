@@ -1,0 +1,1 @@
+- Label: with a narrow side panel (about 1024 px), the messages with Undo sit over the bar under the image, on one row, instead of over the class list.
