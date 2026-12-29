@@ -239,6 +239,7 @@ SUSPECT_ANSWER = {
             "label": {"id": "c001", "name": "Cat"},
             "suggested": {"id": "c002", "name": "Dog"},
             "score": 0.5,
+            "shares": {"label": 0.2, "suggested": 0.7},
             "neighbours": [{"id": "b", "class": "Dog", "similarity": 0.98}],
         }
     ],

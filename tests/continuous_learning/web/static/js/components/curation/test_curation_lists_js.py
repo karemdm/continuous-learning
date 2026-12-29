@@ -1,10 +1,17 @@
 # ruff: noqa: E501 (lines of JavaScript)
+import json
+
 from tests.continuous_learning.web.dom_stub import dom_run
-from tests.continuous_learning.web.page_helpers import needs_node
+from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node
+
+from continuous_learning.core.errors import texts
 
 MODULE = ("components", "curation", "curation-lists.js")
+I18N_URL = json.dumps(STATIC_DIR.joinpath("js", "shell", "i18n.js").as_uri())
 
 PAGE = """
+// why a suspect is listed: the probabilities of the check and the classes of its most similar images
+const why = { shares: { label: 0.1, suggested: 0.8 }, neighbours: [{ class: "dog" }, { class: "cat" }, { class: "dog" }] };
 const calls = [];
 const act = {
   select: (ids) => calls.push(["select", ids]),
@@ -27,8 +34,8 @@ def test_mislabel_rows_show_the_image_and_select_it_and_a_stale_check_says_it_is
         PAGE
         + """
         const suspects = [
-          { id: "a", name: "a.png", task: 1, label: { name: "cat" }, suggested: { name: "dog" } },
-          { id: "b", name: "b.png", task: 2, label: { name: "cat" }, suggested: { name: "dog" } },
+          { id: "a", name: "a.png", task: 1, label: { name: "cat" }, suggested: { name: "dog" }, ...why },
+          { id: "b", name: "b.png", task: 2, label: { name: "cat" }, suggested: { name: "dog" }, ...why },
         ];
         const parts = { labelCheck: { supported: true, ready: true, count: 2, suspects } };
         const all = mod.drawMislabels(state(parts), act);
@@ -53,10 +60,10 @@ def test_mislabels_read_the_next_page_of_the_scope_and_stop_at_the_count():
         const asked = [];
         globalThis.fetch = async (url) => {
           asked.push(String(url));
-          const suspects = [{ id: "c", name: "c.png", task: 2, label: { name: "cat" }, suggested: { name: "dog" } }];
+          const suspects = [{ id: "c", name: "c.png", task: 2, label: { name: "cat" }, suggested: { name: "dog" }, ...why }];
           return new Response(JSON.stringify({ supported: true, ready: true, count: 2, suspects }), { headers: { "Content-Type": "application/json" } });
         };
-        const first = [{ id: "b", name: "b.png", task: 2, label: { name: "cat" }, suggested: { name: "dog" } }];
+        const first = [{ id: "b", name: "b.png", task: 2, label: { name: "cat" }, suggested: { name: "dog" }, ...why }];
         const s = state({ labelCheck: { supported: true, ready: true, count: 2, suspects: first } }, { task: 2, project: { id: "p1", type: "classification" } });
         const before = mod.drawMislabels(s, act);
         let painted = 0;
@@ -321,3 +328,25 @@ def test_picks_explain_their_scale_and_say_the_distance_to_what_came_before_them
         "ui.curation.pick_distance_picks",
         "ui.curation.pick_distance",
     ]
+
+
+@needs_node
+def test_a_mislabel_row_says_why_with_the_probabilities_and_the_most_similar_images():
+    book = {"ui.curation.mislabel_detail": texts("en")["ui.curation.mislabel_detail"]}
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + "const book = "
+        + json.dumps(book)
+        + """;
+        globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => book });
+        const i18n = await import("""
+        + I18N_URL
+        + """);
+        await i18n.setLanguage("en", false);
+        const suspect = { id: "a", name: "a.png", task: 1, label: { name: "cat" }, suggested: { name: "dog" }, ...why };
+        const parts = { labelCheck: { supported: true, ready: true, count: 1, suspects: [suspect] } };
+        return mod.drawMislabels(state(parts), act).querySelector(".cur-rows li").textContent;
+        """,
+    )
+    assert "dog 80% and cat 10%" in shown and "dog in 2 of the 3 most similar images" in shown

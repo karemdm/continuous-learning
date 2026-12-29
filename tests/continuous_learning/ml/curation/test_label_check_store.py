@@ -45,12 +45,12 @@ def test_the_inputs_leave_out_the_kept_images_and_their_signature_follows_the_la
 def test_a_check_is_written_and_read_back_and_a_broken_file_reads_as_none(tmp_path):
     path = check_path(tmp_path, "classification")
     assert read_check(path) is None
-    suspect = Suspect("a", "B", "A", 0.73456, (("c", "A", 0.98),))
+    suspect = Suspect("a", "B", "A", 0.73456, 0.81234, (("c", "A", 0.98),))
     stored = StoredCheck("sig", LabelCheck(True, 12, (suspect,)))
     write_check(path, stored)
     back = read_check(path)
     assert back.signature == "sig" and back.check.checked == 12 and back.check.enough
-    assert back.check.suspects[0] == Suspect("a", "B", "A", 0.7346, (("c", "A", 0.98),))
+    assert back.check.suspects[0] == Suspect("a", "B", "A", 0.7346, 0.8123, (("c", "A", 0.98),))
     assert read_check(path) is back  # unchanged: read from memory
     path.write_text("{}", encoding="utf-8")
     assert read_check(path) is None

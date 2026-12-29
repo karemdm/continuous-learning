@@ -9,11 +9,14 @@ For each labelled image two guesses are made *without* it, and averaged:
   whole near-duplicate groups (group k-fold), so the image is scored by a head that never saw it or a copy
   of it.
 
-The cut is the one of confident learning: the confidence a class has on the images labelled with it (the mean
-of its probability on them) is its threshold, and an image is a **possible mislabel** when another class
-passes its own threshold and is more probable than the given one. They are sorted by how far the other class
-leads. It needs at least two classes with at least ``MIN_GROUPS`` near-duplicate groups each; below that the
-check says so instead of guessing. Nothing is changed: relabelling or excluding is the person's action.
+The cut is the one of confident learning: the confidence a class has on the images labelled with it (the
+mean of its probability on them) is its threshold, and an image is a **possible mislabel** when another class
+passes its own threshold and leads the given one by at least ``MIN_LEAD`` (a quarter of the probability): a
+smaller lead is a doubt between classes that look alike to the embedding, not a sign of a wrong label
+(Magnetic Tile, DINOv2 ViT-S/14: on 130 images with correct labels, 10 of the 17 flags led by less than 0.25,
+while 60 of 63 labels changed on purpose led by more). They are sorted by how far the other class leads. It
+needs at least two classes with at least ``MIN_GROUPS`` near-duplicate groups each; below that the check says
+so instead of guessing. Nothing is changed: relabelling or excluding is the person's action.
 """
 
 from collections.abc import Callable, Sequence
@@ -28,6 +31,7 @@ FOLDS = 5
 MIN_GROUPS = 3
 MIN_CLASSES = 2
 SHOWN_NEIGHBOURS = 3
+MIN_LEAD = 0.25  # how far the other class must lead the given one
 BLOCK = 128  # rows of similarities computed at once
 SEED = 0
 
@@ -41,6 +45,7 @@ class Suspect:
         label: the class it has.
         suggested: the class the neighbours and the head say.
         score: how far the suggested class leads the given one, 0 to 1.
+        share: the probability of the suggested class (the given one has ``share - score``).
         neighbours: the nearest labelled images (not of its group) as ``(image id, class, cosine)``.
     """
 
@@ -48,6 +53,7 @@ class Suspect:
     label: str
     suggested: str
     score: float
+    share: float
     neighbours: tuple[tuple[str, str, float], ...]
 
 
@@ -221,7 +227,7 @@ def check_labels(
             continue
         best = max(passing, key=lambda index: probability[row, index])
         lead = float(probability[row, best] - probability[row, y[row]])
-        if lead > 0:
+        if lead >= MIN_LEAD:
             neighbours = tuple(
                 (ids[item], labels[item], float(value))
                 for item, value in zip(
@@ -231,6 +237,7 @@ def check_labels(
                 )
                 if np.isfinite(value)
             )
-            suspects.append(Suspect(ids[row], labels[row], names[best], lead, neighbours))
+            share = float(probability[row, best])
+            suspects.append(Suspect(ids[row], labels[row], names[best], lead, share, neighbours))
     suspects.sort(key=lambda item: (-item.score, item.image_id))
     return LabelCheck(True, int(has_neighbour.sum()), tuple(suspects))

@@ -1,0 +1,1 @@
+- Curation Possible mislabels lists an image only when another class clearly leads the given one, and each row says why: the probabilities of both classes and in how many of its most similar images the suggested class is.
