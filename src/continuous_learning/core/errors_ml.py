@@ -44,10 +44,10 @@ class WorkerTimeLimit(AppError):
 
 
 class WorkerOutOfMemory(AppError):
-    """A worker ran out of memory (of the system or of the graphics card)."""
+    """A worker ran out of memory: of the system, or of the GPU (with its own code and text)."""
 
-    def __init__(self) -> None:
-        super().__init__("worker_out_of_memory")
+    def __init__(self, gpu: bool = False) -> None:
+        super().__init__("worker_out_of_gpu_memory" if gpu else "worker_out_of_memory")
 
 
 class WorkerStalled(AppError):

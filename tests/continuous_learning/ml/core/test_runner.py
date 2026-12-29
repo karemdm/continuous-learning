@@ -456,20 +456,26 @@ def test_the_time_limit_comes_from_the_settings_of_the_workspace(tmp_path):
 
 
 @pytest.mark.parametrize(
-    ("params", "message"),
+    ("params", "message", "code"),
     [
-        ({"error": "OutOfMemoryError"}, "CUDA"),
-        ({"error": "MemoryError"}, ""),
-        ({"error": "RuntimeError"}, "CPU: out of memory"),
+        ({"error": "OutOfMemoryError"}, "CUDA", "worker_out_of_gpu_memory"),
+        (
+            {"error": "RuntimeError"},
+            "CUDA out of memory. Tried to allocate 2 GiB",
+            "worker_out_of_gpu_memory",
+        ),
+        ({"error": "RuntimeError"}, "MPS backend out of memory", "worker_out_of_gpu_memory"),
+        ({"error": "MemoryError"}, "", "worker_out_of_memory"),
+        ({"error": "RuntimeError"}, "CPU: out of memory", "worker_out_of_memory"),
     ],
 )
-def test_an_out_of_memory_error_gets_its_own_plain_code(params, message):
+def test_an_out_of_memory_error_gets_its_own_plain_code(params, message, code):
     line = (
         '{"v":1,"type":"error","job":"j","ts":"t","code":"worker_error","fatal":true,'
         '"params":%s,"message":"%s"}'
     )
     found = runner.failure(runner.parse_line(line % (json.dumps(params), message)))
-    assert isinstance(found, WorkerOutOfMemory) and found.code == "worker_out_of_memory"
+    assert isinstance(found, WorkerOutOfMemory) and found.code == code
     other = runner.failure(runner.parse_line(line % (json.dumps({"error": "ValueError"}), "bad")))
     assert other.code == "worker_error"
 
@@ -477,8 +483,12 @@ def test_an_out_of_memory_error_gets_its_own_plain_code(params, message):
 def test_a_crash_whose_log_says_the_memory_ran_out_is_out_of_memory(tmp_path):
     log = tmp_path / "worker.log"
     log.write_text("Traceback\nMemoryError\n")
-    with pytest.raises(WorkerOutOfMemory):
+    with pytest.raises(WorkerOutOfMemory) as system:
         runner._outcome(make_run([]), 1, log)
+    log.write_text("Traceback\ntorch.OutOfMemoryError: CUDA out of memory.\n")
+    with pytest.raises(WorkerOutOfMemory) as gpu:
+        runner._outcome(make_run([]), 1, log)
+    assert (system.value.code, gpu.value.code) == ("worker_out_of_memory", "worker_out_of_gpu_memory")
 
 
 def test_a_fit_an_earlier_attempt_ended_is_not_run_again_while_its_inputs_are_the_same(tmp_path):

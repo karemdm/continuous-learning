@@ -157,6 +157,7 @@
   "error.worker_timeout": "The model stopped answering, so it was stopped. Try again; if it happens again, restart the app.",
   "error.worker_time_limit": "The process ran longer than the limit set in Settings ({minutes} min), so it was stopped. Raise the limit or leave it at 0 for no limit.",
   "error.worker_out_of_memory": "The process ran out of memory. Close other programs, or choose a smaller model or image size, and try again.",
+  "error.worker_out_of_gpu_memory": "The GPU ran out of memory. Another process (a job of another app, or a program) may be holding part of it: close it, or choose a smaller model or image size, and try again.",
   "error.worker_stalled": "The model made no progress for a long time, so it was stopped. Try again; if it happens again, restart the app.",
   "error.worker_protocol": "The model gave an answer the app does not understand, so it was stopped. Try again; if it happens again, restart the app.",
   "error.worker_protocol_mismatch": "The environment of the models does not match this version of the app. Install the components again, then try again.",

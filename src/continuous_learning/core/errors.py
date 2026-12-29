@@ -281,6 +281,7 @@ ML_ERROR_CODES: frozenset[str] = frozenset(
         "worker_stalled",
         "worker_time_limit",
         "worker_out_of_memory",
+        "worker_out_of_gpu_memory",
         "worker_protocol",
         "worker_protocol_mismatch",
         "worker_error",
