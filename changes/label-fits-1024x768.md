@@ -1,0 +1,1 @@
+- Label fits a 1024 x 768 window in every annotation type, including the review of segmentation suggestions: the picture shrinks first and the page no longer scrolls.

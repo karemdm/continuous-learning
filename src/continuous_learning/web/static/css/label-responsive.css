@@ -5,11 +5,11 @@
 
 /* ---------- fit the window (768 and up): the page fills the window and the panels scroll ---------- */
 
-/* the picture is the main thing on Label: it takes the height the other rows leave, and keeps a floor (36% of the
-   window, never under 240 px) so a short window or a zoomed page scrolls instead of squeezing it to a strip. The
-   floor is low enough for every type, with Check labels on, to keep the bottom bar in a 1366 x 768 window. Each
+/* the picture is the main thing on Label: it takes the height the other rows leave, and keeps a floor (28% of the
+   window, never under 200 px) so a short window or a zoomed page scrolls instead of squeezing it to a strip. The
+   floor is low enough for every type, with Check labels on, to keep the bottom bar in a 1024 x 768 window. Each
    block grows to fill the window (flex 1 0 auto) and never below its content */
-.label-app { --picture-min: max(240px, 36dvh); }
+.label-app { --picture-min: max(200px, 28dvh); }
 @media (min-width: 768px) {
   body[data-workspace] .shell { block-size: 100vh; block-size: 100dvh; min-block-size: 0; grid-template-rows: minmax(0, 1fr); }
   body[data-workspace] .content { min-block-size: 0; }
