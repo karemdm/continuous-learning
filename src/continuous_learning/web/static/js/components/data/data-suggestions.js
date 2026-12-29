@@ -71,7 +71,7 @@ function openAnswers(s) {
 async function answerImage(base, id, action) {
   try {
     const found = await api(`${base}/suggestions/${id}`, { quiet: true });
-    const suggested = found.boxes ?? found.masks ?? [];  // the boxes of detection, the masks and regions of segmentation
+    const suggested = [...(found.boxes ?? []), ...(found.masks ?? [])];  // one of them is empty: boxes of detection, masks and regions of segmentation
     if (suggested.length === 0) {
       return null;
     }
