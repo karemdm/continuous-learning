@@ -35,7 +35,8 @@ function fill(used, perClass, labeled, total) {
 
 /**
  * Draw the numbers.
- * @param {Object} p - the block: the `summary` and `classes` shown, the `words` function and `hint` key, and the
+ * @param {Object} p - the block: the `summary` (with `kept`, the images kept to measure, when the screen counts them
+ *   apart) and `classes` shown, the `words` function and `hint` key, and the
  *   `element`, `text` and `bar` it draws into.
  */
 function paintProgress(p) {
@@ -44,8 +45,10 @@ function paintProgress(p) {
   const done = total > 0 && labeled === total;
   element.setAttribute("aria-label", t("ui.label.progress.title"));
   const sentence = progressSentence(labeled, total);
+  // the images kept to measure are not in the count: said next to it, so 100% does not read as every image
+  const kept = summary.kept > 0 ? ` · ${t("ui.data.count.references", { number: formatNumber(summary.kept) })}` : "";
   text.title = words(hint);
-  text.replaceChildren(done ? el("span", { class: "progress-done" }, icon("check"), sentence) : sentence);  // the check and the count say it once
+  text.replaceChildren(done ? el("span", { class: "progress-done" }, icon("check"), sentence) : sentence, kept);  // the check and the count say it once
   bar.setAttribute("aria-label", t("ui.label.progress.title"));
   bar.setAttribute("aria-valuemax", String(total));
   bar.setAttribute("aria-valuenow", String(labeled));

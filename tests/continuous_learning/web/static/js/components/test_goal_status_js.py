@@ -76,3 +76,29 @@ def test_the_line_names_the_classes_under_the_goal_and_links_to_where_the_goal_i
         "5 classes have fewer than 5 images to learn from: B, C, D, and 2 more. Goal per class",
         "#/p/p1/overview",
     ]
+
+
+@needs_node
+def test_with_no_image_left_to_label_the_line_says_where_more_examples_come_from():
+    shown = dom_run(
+        MODULE,
+        """
+        const line = async (summary) => {
+          globalThis.fetch = async (url) => ({ ok: true, status: 200, headers: new Headers(),
+            json: async () => (String(url).endsWith("/goal") ? { per_class: 10 } : { per_class: { a: 7 }, ...summary }) });
+          const made = mod.createGoalLine({ id: "p1", type: "classification", classes: [{ id: "a" }] });
+          await made.refresh();
+          return made.element.textContent;
+        };
+        return [
+          await line({ total_images: 20, labeled: 7, reference: { total: 13 } }),
+          await line({ total_images: 7, labeled: 7, reference: { total: 0 } }),
+          await line({ total_images: 30, labeled: 7, reference: { total: 13 } }),
+        ];
+        """,
+    )
+    assert shown == [
+        "ui.goal.under ui.goal.none_left_kept ui.goal.field",
+        "ui.goal.under ui.goal.none_left ui.goal.field",
+        "ui.goal.under ui.goal.field",
+    ]
