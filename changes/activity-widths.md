@@ -1,0 +1,1 @@
+- Activity: the page gives the project column more width and the popover is wider, so titles stay on one line and project names are not cut.
