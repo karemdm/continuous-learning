@@ -1,0 +1,1 @@
+- Models: a type with no version opens on Train, even when Versions was the tab last open.

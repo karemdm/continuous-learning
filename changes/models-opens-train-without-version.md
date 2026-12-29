@@ -1,0 +1,1 @@
+- Models opens on Train, not on the remembered Versions tab, while the type has no version.

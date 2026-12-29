@@ -208,6 +208,27 @@ def test_a_tab_named_in_the_address_opens_first_and_an_old_tab_query_becomes_a_p
 
 
 @needs_node
+def test_versions_remembered_opens_train_while_the_type_has_no_version_and_versions_once_it_has_one():
+    found = run("""
+    const opened = [];
+    for (const models of [[], [{ number: 1, family: "memory", variant: "s" }]]) {
+      localStorage.setItem("cl.models_tab_p1", "versions");
+      window.location.hash = "#/p/p1/models";
+      const state = { per_class: { c1: 3 }, support: 3, unit: "images" };
+      reply(BASE + "/models", { models, current: null, state });
+      const root = make();
+      const stop = mod.showModels(root, () => {});
+      await settle();
+      stop();
+      opened.push(window.location.hash);
+      root.remove();
+    }
+    return opened;
+    """)
+    assert found == ["#/p/p1/models/train", "#/p/p1/models/versions"]
+
+
+@needs_node
 def test_the_train_panel_says_how_many_in_progress_images_are_left_out_and_links_to_them():
     found = run("""
     const out = [];

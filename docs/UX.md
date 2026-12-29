@@ -1329,7 +1329,8 @@ result as examples or as reference labels (see 4.5.1). The application never upl
 
 Models (`#/p/<id>/models/<tab>`) has the tabs **Train**, **Runs** and **Versions**. The tab is in the address (`models/train`,
 `models/runs`, `models/versions`): a click on a tab is a step of the history, so Back, a reload and a shared link come to the
-same tab. The address without a tab opens the tab that was open last, which is remembered per project.
+same tab. The address without a tab opens the tab that was open last, which is remembered per project, except Versions while
+the type has no version: Train opens instead.
 
 Under the table of **Versions**, a line says how many downloaded weights files no version uses, with **Clear downloaded weights no version uses** (it asks first, shows no size, and is refused while a job runs) and the list of the weights a version uses, each marked **In use**; those stay. A version you trained keeps its own weights, so clearing does not change it. The line is hidden while nothing was downloaded.
 
