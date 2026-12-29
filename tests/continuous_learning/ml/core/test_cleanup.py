@@ -147,6 +147,23 @@ def test_weights_are_sorted_into_used_and_unused(world):
     assert weights_files(root / "nowhere", images, FAMILIES) == []
 
 
+def test_the_networks_of_click_to_segment_stay_in_use_and_are_never_cleared(world):
+    root, images = world
+    folder = root / "cache" / "weights"
+    for name in ("sam21-tiny-1234abcd.pt", "mobilesam-vit_t-1234abcd.pt", "samhq-tiny-1234abcd.pth"):
+        (folder / name).write_bytes(b"w")
+    (folder / "sam21-tiny-1234abcd.pt.part").write_bytes(b"w")
+    found = {item.name: (item.used, item.tool) for item in weights_files(root, images, FAMILIES)}
+    assert found["sam21-tiny-1234abcd.pt"] == found["mobilesam-vit_t-1234abcd.pt"] == (True, True)
+    assert found["samhq-tiny-1234abcd.pth"] == (True, True)
+    assert found["sam21-tiny-1234abcd.pt.part"] == (False, False)
+    assert found["siglip2-base-aaaa1111.safetensors"] == (False, False)
+    clear_weights(queue(), root, images, FAMILIES)
+    assert {"sam21-tiny-1234abcd.pt", "mobilesam-vit_t-1234abcd.pt", "samhq-tiny-1234abcd.pth"} <= {
+        path.name for path in folder.iterdir()
+    }
+
+
 def test_a_half_downloaded_file_of_a_used_network_is_unused(world):
     root, images = world
     (root / "cache" / "weights" / "dinov2-vits14-99999999.safetensors.part").write_bytes(b"x")

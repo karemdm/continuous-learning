@@ -1,0 +1,1 @@
+- Settings > Storage keeps the weights of click-to-segment in Label: they count as in use, so neither "Delete unused weights" nor the clean-up after each learning deletes them.

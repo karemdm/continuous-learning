@@ -9,8 +9,9 @@ Two kinds of files are cleared, and nothing else:
 - **weights** (``<workspace>/cache/weights``): the pretrained networks that were downloaded. A file is
   *in use* when a version card of any project names its component and variant (a memory version predicts with
   that backbone; a fine-tuned classification version does not count, see ``keeps_own_weights``) or names a
-  family variant that runs it (a segmentation or anomaly version); every other file,
-  including a half-downloaded ``.part`` file, is *unused* and can go. The next job that
+  family variant that runs it (a segmentation or anomaly version). The networks of the click-to-segment tool
+  of Label (``INTERACTIVE_FAMILIES``) are always in use: the annotator needs them whatever the versions. Every
+  other file, including a half-downloaded ``.part`` file, is *unused* and can go. The next job that
   needs it downloads it again (and asks for consent again). The report names, for each file, its pinned
   revision and the versions that need it.
 
@@ -37,12 +38,14 @@ from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.catalog.weights import PART, WEIGHTS_FOLDER, weights_path
 from continuous_learning.ml.catalog.weights_check import is_intact
+from continuous_learning.ml.core.bench_interactive import INTERACTIVE_FAMILIES
 from continuous_learning.ml.core.finetune_choice import FINETUNE
 from continuous_learning.ml.embeddings.embeddings import EMBEDDINGS_FOLDER, EmbeddingStore, drop_everywhere
 from continuous_learning.ml.versions.models import list_cards
 
 FLOAT_BYTES = 4  # a vector is float32
 WEIGHTS_NAME = re.compile(r"^(?P<network>.+)-[0-9a-f]{8}(?:\.[^.]+)?$")
+TOOL_COMPONENTS = frozenset(INTERACTIVE_FAMILIES.values())  # the networks of click-to-segment in Label
 
 
 def folder_bytes(folder: Path) -> int:
@@ -65,10 +68,11 @@ class WeightsFile:
         name: the file name (``<component>-<variant>-<sha8><suffix>``).
         network: ``<component>-<variant>``, or the name itself when it does not follow that pattern.
         bytes: the size on disk.
-        used: whether a version card names this network.
+        used: whether a version card names this network or the click-to-segment tool of Label runs it.
         revision: the pinned revision of the file in the catalogue, or None when the catalogue does not name
             the file (or downloads it from a direct address without one).
         versions: the versions that need it (``{project, project_name, type, number}``), oldest project first.
+        tool: whether the click-to-segment tool of Label runs it.
     """
 
     name: str
@@ -77,6 +81,7 @@ class WeightsFile:
     used: bool
     revision: str | None = None
     versions: tuple[JsonObject, ...] = ()
+    tool: bool = False
 
 
 def busy_reason(scheduler: Scheduler) -> str | None:
@@ -253,7 +258,7 @@ def weights_files(
     skip: str | None = None,
     components: Components | None = None,
 ) -> list[WeightsFile]:
-    """List the files of the weights cache, whether a version uses each and which versions need it.
+    """List the files of the weights cache, whether each is in use and which versions need it.
 
     Args:
         workspace_root: the workspace.
@@ -278,14 +283,16 @@ def weights_files(
         network = match.group("network") if match else path.name
         partial = path.name.endswith(PART)
         versions = () if partial else tuple(needed.get(network, ()))
+        tool = not partial and network.split("-", 1)[0] in TOOL_COMPONENTS
         found.append(
             WeightsFile(
                 path.name,
                 network,
                 path.stat().st_size,
-                bool(versions),
+                bool(versions) or tool,
                 None if partial else pinned.get(path.name),
                 versions,
+                tool,
             )
         )
     return found
@@ -336,8 +343,8 @@ def report(
     Returns:
         ``busy`` (why nothing can be cleared now, or None); ``embeddings``: ``bytes``, ``vectors`` and
         ``projects`` (``id``, ``name``, ``vectors``, ``bytes`` of the vectors of its images); ``weights``:
-        ``files`` (``name``, ``network``, ``bytes``, ``used``, ``revision`` and ``versions``, the versions
-        that need it), ``used_bytes`` and ``unused_bytes``.
+        ``files`` (``name``, ``network``, ``bytes``, ``used``, ``revision``, ``versions``, the versions
+        that need it, and ``tool``, run by click-to-segment), ``used_bytes`` and ``unused_bytes``.
     """
     base = workspace_root / EMBEDDINGS_FOLDER
     folders = sorted(item for item in base.iterdir() if item.is_dir()) if base.is_dir() else []
@@ -365,8 +372,8 @@ def weights_detail(
         components: the component catalogue, to give each weights file its revision; None gives none.
 
     Returns:
-        ``files`` (``name``, ``network``, ``bytes``, ``used``, ``revision`` and ``versions``), ``used_bytes``
-        and ``unused_bytes``.
+        ``files`` (``name``, ``network``, ``bytes``, ``used``, ``revision``, ``versions`` and ``tool``),
+        ``used_bytes`` and ``unused_bytes``.
     """
     files = weights_files(workspace_root, images, families, components=components)
     return {
@@ -378,6 +385,7 @@ def weights_detail(
                 "used": item.used,
                 "revision": item.revision,
                 "versions": list(item.versions),
+                "tool": item.tool,
             }
             for item in files
         ],
@@ -421,7 +429,7 @@ def clear_embeddings(
 def clear_weights(
     scheduler: Scheduler, workspace_root: Path, images: Images, families: Families
 ) -> JsonObject:
-    """Delete the weights no version uses.
+    """Delete the weights no version and no tool of Label uses.
 
     Args:
         scheduler: the job queue.

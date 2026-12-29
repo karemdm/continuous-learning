@@ -207,16 +207,19 @@ function verifyButton(disabled, reload) {
 }
 
 /**
- * Name the versions that need one weights file, the first few and how many more.
- * @param {{versions: Array<{project_name: string, type: string, number: number}>}} file - one file of the `weights`
- *   part of `GET /api/storage`.
- * @returns {string} "Needed by ...", empty when no version needs the file.
+ * Name what needs one weights file: the click-to-segment tool of Label, then the first versions and how many more.
+ * @param {{tool: boolean, versions: Array<{project_name: string, type: string, number: number}>}} file - one file of
+ *   the `weights` part of `GET /api/storage`.
+ * @returns {string} "Needed by ...", empty when nothing needs the file.
  */
 export function weightsDetail(file) {
   const versions = file.versions ?? [];
   const names = versions.slice(0, SHOWN_VERSIONS).map((version) => `${version.project_name} · ${t(`ui.type.${version.type}.chip`)} ${t("ui.learn.info.model_name", { model: version.number })}`);
   if (versions.length > SHOWN_VERSIONS) {
     names.push(t("ui.storage.weights.more", { count: versions.length - SHOWN_VERSIONS }));
+  }
+  if (file.tool) {
+    names.unshift(t("ui.storage.weights.label_tool"));
   }
   return names.length > 0 ? t("ui.storage.weights.needed_by", { versions: names.join(", ") }) : "";
 }

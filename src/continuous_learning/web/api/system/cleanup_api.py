@@ -58,7 +58,7 @@ class VersionNeedOut(BaseModel):
 
 
 class WeightsFileOut(BaseModel):
-    """One downloaded weights file: its network, size, whether a version uses it and which ones."""
+    """One downloaded weights file: its network, size, whether it is in use and by what."""
 
     name: str
     network: str
@@ -66,6 +66,7 @@ class WeightsFileOut(BaseModel):
     used: bool
     revision: str | None
     versions: list[VersionNeedOut]
+    tool: bool
 
 
 class StorageWeightsOut(BaseModel):
