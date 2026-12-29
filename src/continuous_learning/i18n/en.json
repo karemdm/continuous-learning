@@ -784,6 +784,7 @@
   "ui.browse.loading": "Reading the folder…",
   "ui.browse.empty_folders": "No subfolders here. Use this folder, or go up.",
   "ui.browse.empty_files": "No matching files or subfolders here.",
+  "ui.browse.no_match": "No folder or file matches the filter.",
   "ui.browse.truncated": "The folder has too many entries; only the first ones are shown. Type the path instead.",
   "ui.browse.new_folder": "New folder",
   "ui.browse.new_name": "Name of the new folder",

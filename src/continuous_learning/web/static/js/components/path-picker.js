@@ -98,7 +98,7 @@ function buildDialog(s) {
   const closeX = el("button", { type: "button", class: "btn btn-secondary btn-icon", "aria-label": t("ui.close"), onclick: () => closePicker(s, true) }, icon("close"));
   s.up = el("button", { type: "button", class: "btn btn-secondary btn-icon", id: `${s.id}-up`, "aria-label": t("ui.browse.up"), title: t("ui.browse.up"), onclick: () => goUp(s) }, icon("up"));
   const edit = el("button", { type: "button", class: "btn btn-secondary btn-icon", id: `${s.id}-edit`, "aria-label": t("ui.browse.type_path"), title: t("ui.browse.type_path"), onclick: () => startTyping(s) }, icon("edit"));
-  s.filter = el("input", { class: "input path-filter", id: `${s.id}-filter`, type: "search", autocomplete: "off", spellcheck: "false", placeholder: t("ui.browse.filter"), "aria-label": t("ui.browse.filter"), oninput: () => showRows(s) });
+  s.filter = el("input", { class: "input path-filter", id: `${s.id}-filter`, type: "search", autocomplete: "off", spellcheck: "false", placeholder: t("ui.browse.filter"), "aria-label": t("ui.browse.filter"), oninput: () => filterRows(s) });
   const made = createNewFolder(s);
   s.places = el("nav", { class: "path-places", "aria-label": t("ui.browse.places") });
   s.note = el("p", { class: "muted path-note", id: `${s.id}-note`, role: "status" });
@@ -271,12 +271,21 @@ function render(s, select) {
   markPlace(s);
   s.up.disabled = data.path === "" || (data.parent === null && data.drives.length === 0);
   s.make.hidden = !s.create || s.mode !== "folder" || data.path === "";
-  s.note.textContent = noteText(s, data);
   showRows(s, select);
+  s.note.textContent = noteText(s, data);
 }
 
 /**
- * Choose the note under the list: too many entries, a folder that is not empty when the export needs it, or none.
+ * Apply the filter box: show the rows it keeps and the note that goes with them.
+ * @param {Object} s - the state of the picker.
+ */
+function filterRows(s) {
+  showRows(s);
+  s.note.textContent = noteText(s, s.data);
+}
+
+/**
+ * Choose the note under the list: too many entries, a folder that is not empty when the export needs it, a filter that keeps nothing, or none.
  * @param {Object} s - the state of the picker.
  * @param {Object} data - the listing.
  * @returns {string} the note, or "".
@@ -287,6 +296,9 @@ function noteText(s, data) {
   }
   if (s.needsEmpty && data.path !== "" && data.empty === false) {
     return t("ui.browse.not_empty");
+  }
+  if (data.entries.length > 0 && s.view.length === 0) {
+    return t("ui.browse.no_match");
   }
   if (data.entries.length === 0 && s.mode !== "folder") {
     return t("ui.browse.empty_files");

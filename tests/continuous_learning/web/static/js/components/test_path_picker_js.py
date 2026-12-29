@@ -260,3 +260,26 @@ def test_the_export_example_is_one_path_of_the_system_of_the_browser():
     assert shown["examples"] == [
         f"ui.export.folder.placeholder.{name}" for name in ("mac", "windows", "linux", "linux")
     ]
+
+
+@needs_node
+def test_a_filter_that_keeps_nothing_says_so_and_clearing_it_removes_the_note():
+    shown = dom_run(
+        MODULE,
+        SERVER
+        + """
+        make();
+        input.value = "/data";
+        await open();
+        const filter = document.querySelector("#p-filter");
+        const note = () => document.querySelector("#p-note").textContent;
+        filter.value = "zzz";
+        filter.dispatchEvent(new Event("input"));
+        const none = [rows().length, note()];
+        filter.value = "";
+        filter.dispatchEvent(new Event("input"));
+        return { none, after: [rows().length, note()] };
+        """,
+    )
+    assert shown["none"] == [0, "ui.browse.no_match"]
+    assert shown["after"][1] == ""
