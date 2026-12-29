@@ -29,7 +29,7 @@ import { similarNote } from "./version-card.js";
  */
 function floorBar(count, floor, name) {
   const below = count < floor;
-  return el("progress", { class: `mini-bar${below ? " is-below" : ""}`, max: String(floor), value: String(Math.min(count, floor)), "aria-label": name, "aria-valuetext": t("ui.goal.of", { count: formatNumber(count), goal: formatNumber(floor) }) });
+  return el("progress", { class: `mini-bar${below ? " is-below" : ""}`, max: String(floor), value: String(Math.min(count, floor)), "aria-label": name, "aria-valuetext": t("ui.evaluate.reference.value", { count: formatNumber(count), floor: formatNumber(floor) }) });
 }
 
 /**

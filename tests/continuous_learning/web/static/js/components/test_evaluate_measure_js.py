@@ -125,6 +125,19 @@ def test_the_bar_of_a_class_kept_to_measure_fills_to_the_floor_and_warns_below_i
 
 
 @needs_node
+def test_the_bar_of_a_class_kept_to_measure_speaks_its_real_count_and_the_floor():
+    shown = dom_run(
+        MODULE,
+        """
+        const classes = [{ id: "a", name: "A", color: "#ff0000" }];
+        const drawn = mod.drawReferenceSet({ total: 250, per_class: { a: 250 }, paired: 0, floor: 20 }, classes);
+        return drawn.querySelectorAll("progress").map((bar) => bar.getAttribute("aria-valuetext"));
+        """,
+    )
+    assert shown == ["ui.evaluate.reference.value"]
+
+
+@needs_node
 def test_a_measured_classification_draws_the_confusion_matrix_and_its_toggle_changes_the_mode():
     shown = dom_run(
         MODULE,

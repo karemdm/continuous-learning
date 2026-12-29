@@ -379,7 +379,7 @@ function paintLegend(m) {
 
 /**
  * Give the name of a cluster in the list: its number and size, and the main class of its taught images with
- * its share among them, or "every taught one" when they all have it (the images kept to measure stay blind).
+ * its share among them ("mostly" only above half, else "largest class"), or "every taught one" when they all have it (the images kept to measure stay blind).
  * @param {{id: number, size: number, class: string|null, share: number|null}} cluster - a cluster of the map.
  * @returns {string} the translated name.
  */
@@ -392,7 +392,7 @@ export function clusterText(cluster) {
     return t("ui.curation.map.cluster_all", { ...base, name: cluster.class });
   }
   const share = Math.round((cluster.share ?? 0) * 100);
-  return t("ui.curation.map.cluster_mostly", { ...base, name: cluster.class, share });
+  return t(share > 50 ? "ui.curation.map.cluster_mostly" : "ui.curation.map.cluster_largest", { ...base, name: cluster.class, share });
 }
 
 /**

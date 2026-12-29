@@ -168,6 +168,20 @@ def test_a_version_that_learned_from_every_image_kept_to_measure_is_not_said_mea
 
 
 @needs_node
+def test_a_version_with_too_few_images_kept_is_not_said_measured_on_them():
+    found = run("""
+    const short = { ...card(1), measure: { status: "not_enough_data", n: 8, floor: 10, classes: [] } };
+    serve({ models: [short], suggesting: 1, total: 10 });
+    const root = make();
+    mod.showEvaluate(root, () => {});
+    await settle();
+    const text = root.textContent;
+    return [text.includes("ui.evaluate.model_not_enough"), text.includes("ui.evaluate.model_on")];
+    """)
+    assert found == [True, False]
+
+
+@needs_node
 def test_a_version_short_only_by_near_duplicates_asks_to_keep_more_images_and_not_to_learn_again():
     found = run("""
     const short = { ...card(1), measure: { status: "not_enough_data", n: 8, similar_to_example: 2, floor: 10,
