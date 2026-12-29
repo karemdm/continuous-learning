@@ -1,5 +1,6 @@
 import dataclasses
 import hashlib
+import os
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -11,6 +12,7 @@ from continuous_learning.core.download import CHUNK, DownloadCancelled
 from continuous_learning.core.errors_install import WeightsChecksumMismatch, WeightsDownloadFailed
 from continuous_learning.core.errors_ml import WeightsConsentRequired
 from continuous_learning.core.errors_projects import DiskSpaceLow
+from continuous_learning.ml.catalog import weights
 from continuous_learning.ml.catalog.code import Code, CodeFile, code_folder, code_ready
 from continuous_learning.ml.catalog.components import Components, variant_parts
 from continuous_learning.ml.catalog.families import Families
@@ -291,3 +293,18 @@ def test_a_model_is_named_with_its_size_never_by_the_size_alone(component, varia
     found = Components().get(component)
     chosen = next(item for item in found.variants if variant in (None, item.id))
     assert model_name(found, chosen) == name
+
+
+def test_the_sizes_of_a_settled_folder_are_kept_until_a_file_comes_or_goes(tmp_path, monkeypatch):
+    (tmp_path / "a.pt").write_bytes(b"xy")
+    (tmp_path / "sub").mkdir()  # a folder is not a file
+    os.utime(tmp_path, ns=(0, 10**18))  # settled long ago
+    assert weights.folder_sizes(tmp_path) == {"a.pt": 2}
+    monkeypatch.setattr(weights.os, "scandir", None)  # a second listing would fail
+    assert weights.folder_sizes(tmp_path) == {"a.pt": 2}
+    monkeypatch.undo()
+    (tmp_path / "a.pt").unlink()  # the folder changes: listed again, and not kept while it is this recent
+    assert weights.folder_sizes(tmp_path) == {}
+    (tmp_path / "b.pt").write_bytes(b"x")
+    assert weights.folder_sizes(tmp_path) == {"b.pt": 1}
+    assert weights.folder_sizes(tmp_path / "none") == {}

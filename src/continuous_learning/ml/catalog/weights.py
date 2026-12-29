@@ -22,11 +22,17 @@ and the code is downloaded file by file with the weights, each file checked agai
 SHA-256.
 
 Cache: ``<workspace>/cache/weights/<component>-<variant>-<sha256[:8]><suffix>`` (one short flat name: Windows
-limits path lengths). Nothing is fixed: the workspace is ``CONTINUOUS_LEARNING_HOME``.
+limits path lengths). Nothing is fixed: the workspace is ``CONTINUOUS_LEARNING_HOME``. Whether a file is
+there is read from the sizes of the files of its folder, kept while the folder is unchanged (a file added,
+removed or moved into place changes the modification time of the folder), so the list of the families asks
+the disk for one stamp instead of one per variant.
 """
 
+import os
+import stat
+import time
 import urllib.error
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from functools import partial
 from pathlib import Path
 
@@ -35,6 +41,7 @@ from continuous_learning.core.download import DownloadCancelled, stream_download
 from continuous_learning.core.errors_install import WeightsChecksumMismatch, WeightsDownloadFailed
 from continuous_learning.core.errors_ml import WeightsConsentRequired
 from continuous_learning.core.job_entry import Cancelled, Progress
+from continuous_learning.core.stamp_cache import StampCache, file_stamp
 from continuous_learning.core.storage import replace_file
 from continuous_learning.ml.catalog.code import code_folder, code_ready
 from continuous_learning.ml.catalog.component_types import Component, Variant
@@ -43,6 +50,8 @@ from continuous_learning.ml.catalog.weights_check import is_intact, record
 WEIGHTS_FOLDER = Path("cache") / "weights"
 HUB = "https://huggingface.co"
 PART = ".part"
+SETTLED_NS = 2_000_000_000  # a folder changed more recently than this is listed again (one clock tick)
+SIZES: StampCache[str, Mapping[str, int]] = StampCache()  # the size of each file of a folder, while unchanged
 
 
 def weights_path(workspace_root: Path, component: Component, variant: Variant) -> Path | None:
@@ -79,10 +88,47 @@ def is_cached(workspace_root: Path, component: Component, variant: Variant) -> b
     path = weights_path(workspace_root, component, variant)
     if path is None or variant.weights is None:
         return True
+    return folder_sizes(path.parent).get(path.name) == variant.weights.bytes
+
+
+def folder_sizes(folder: Path) -> Mapping[str, int]:
+    """Give the size of each file of a folder, from memory while the folder is unchanged.
+
+    A listing is kept only once its folder has not changed for ``SETTLED_NS``: a file added or removed within
+    the same tick of the file system clock would leave the stamp of the folder as it was. Each size is read
+    from the file itself, as the sizes a listing gives can lag on Windows.
+
+    Args:
+        folder: the folder.
+
+    Returns:
+        The size of each of its files (not of its folders), by name; empty when it cannot be read.
+    """
+    key = os.fspath(folder)
     try:
-        return path.stat().st_size == variant.weights.bytes
+        stamp = file_stamp(os.stat(key))
     except OSError:
-        return False
+        return {}
+    kept = SIZES.get(key, stamp)
+    if kept is not None:
+        return kept
+    token = SIZES.token()
+    sizes: dict[str, int] = {}
+    try:
+        with os.scandir(key) as entries:
+            names = [entry.name for entry in entries]
+    except OSError:
+        return {}
+    for name in names:
+        try:
+            info = os.stat(os.path.join(key, name))
+        except OSError:
+            continue
+        if stat.S_ISREG(info.st_mode):
+            sizes[name] = info.st_size
+    if time.time_ns() - stamp[0] > SETTLED_NS:
+        SIZES.put_read(key, stamp, token, sizes)
+    return sizes
 
 
 def code_bytes(workspace_root: Path, component: Component) -> int:
