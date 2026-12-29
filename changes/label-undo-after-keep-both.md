@@ -1,0 +1,1 @@
+- Label: after "Keep both changes", Undo takes back only what this tab did; the other tab's change stays.

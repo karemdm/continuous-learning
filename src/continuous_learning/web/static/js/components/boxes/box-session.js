@@ -16,6 +16,7 @@ import { ApiError, api } from "../../shell/api.js";
 import { typePath } from "../../shell/types.js";
 import { flagBody, flagsRead } from "../object-flags.js";
 import { ringBounds } from "../shapes/polygon-geometry.js";
+import { mergeStates } from "./box-merge.js";
 
 const SAVE_DELAY_MS = 300;
 const HISTORY_MAX = 100;
@@ -498,6 +499,22 @@ function keepMine(s, imageId, theirs, mine) {
 }
 
 /**
+ * After a conflict: save both changes, this tab's on top of the other tab's. The undo and redo history of the image
+ * gets the other tab's change too, so an undo takes back only what this tab did.
+ * @param {Object} s - the state of the session.
+ * @param {string} imageId - the image.
+ * @param {Object} theirs - the state the server has.
+ * @param {Object} mine - the state of this tab.
+ * @param {Object} base - the state this tab saved last.
+ */
+function keepBoth(s, imageId, theirs, mine, base) {
+  const item = s.images.get(imageId);
+  item.past = item.past.map((state) => mergeStates(base, state, theirs));
+  item.future = item.future.map((state) => mergeStates(base, state, theirs));
+  keepMine(s, imageId, theirs, mergeStates(base, mine, theirs));
+}
+
+/**
  * After a conflict: drop this tab's state for the one of the other tab, which is what the server has.
  * @param {Object} s - the state of the session.
  * @param {string} imageId - the image.
@@ -534,7 +551,7 @@ async function flush(s) {
  * @param {number} [options.delay] - how long after the last change the save starts, ms.
  * @returns {Object} the session: `load`, `state`, `seen`, `change`, `stage`, `keep`, `discard`, `isStaged`
  *   (a staged state is on screen and in the history but never written until `keep` or a `change`), `adopt`, `undo`, `redo`, `canUndo`, `canRedo`,
- *   `keepMine`, `keepTheirs`, `latest` (the label as the server has it now, or null), `flush`, `settle` (saves one image now and resolves when the server has it) and
+ *   `keepMine`, `keepBoth`, `keepTheirs`, `latest` (the label as the server has it now, or null), `flush`, `settle` (saves one image now and resolves when the server has it) and
  *   `pending`.
  */
 export function createBoxSession({ projectId, type, shapes = false, onSave, onSaved, onConflict, onGone = () => undefined, maskPng = null, delay = SAVE_DELAY_MS }) {
@@ -555,6 +572,7 @@ export function createBoxSession({ projectId, type, shapes = false, onSave, onSa
     canUndo: (imageId) => (s.images.get(imageId)?.past.length ?? 0) > 0,
     canRedo: (imageId) => (s.images.get(imageId)?.future.length ?? 0) > 0,
     keepMine: (imageId, theirs, mine) => keepMine(s, imageId, theirs, mine),
+    keepBoth: (imageId, theirs, mine, base) => keepBoth(s, imageId, theirs, mine, base),
     keepTheirs: (imageId, theirs) => keepTheirs(s, imageId, theirs),
     latest: (imageId) => latest(s, imageId),
     flush: () => flush(s),

@@ -10,7 +10,7 @@ import { readSetting, writeSetting } from "../../shell/store.js";
 import { showToast } from "../../shell/toast.js";
 import { completeBlocker } from "./box-keys.js";
 import { openConflict } from "../conflict-dialog.js";
-import { changesOf, mergeStates } from "./box-merge.js";
+import { changesOf } from "./box-merge.js";
 import { countLater } from "../geometry-filter.js";
 import { readIssues } from "../geometry-strip.js";
 import { undoLastCheck } from "../label/label-check.js";
@@ -508,7 +508,7 @@ export function askConflict(s, imageId, theirs, mine, base) {
     keepTheirs: s.say("ui.boxes.conflict.keep_theirs"),
     keepMine: s.say("ui.boxes.conflict.keep_mine"),
     onKeepMine: () => keepMine(s, choice, imageId, theirs, mine),
-    keepBoth: { label: s.say("ui.boxes.conflict.keep_both"), onClick: () => keepMine(s, choice, imageId, theirs, mergeStates(base, mine, theirs)) },
+    keepBoth: { label: s.say("ui.boxes.conflict.keep_both"), onClick: () => keepBoth(s, choice, imageId, theirs, mine, base) },
     // any other way out (the first button, Close, Esc) keeps what the other tab saved, as the hint says
     onClose: () => closeConflict(s, choice, imageId, theirs),
   });
@@ -549,16 +549,31 @@ export function showKept(s, imageId) {
 }
 
 /**
- * Keep the boxes of this tab, or both changes, after a conflict.
+ * Keep the boxes of this tab after a conflict.
  * @param {Object} s - the state of the screen (`createState`).
  * @param {{mineKept: boolean}} choice - what the dialog settled so far.
  * @param {string} imageId - the image.
  * @param {Object} theirs - the state the server has.
- * @param {Object} mine - the state to keep: the one of this tab, or both changes put together.
+ * @param {Object} mine - the state of this tab.
  */
 function keepMine(s, choice, imageId, theirs, mine) {
   choice.mineKept = true;
   s.session.keepMine(imageId, theirs, mine);
+  showKept(s, imageId);
+}
+
+/**
+ * Keep both changes after a conflict (the history of the image takes the other tab's change too).
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {{mineKept: boolean}} choice - what the dialog settled so far.
+ * @param {string} imageId - the image.
+ * @param {Object} theirs - the state the server has.
+ * @param {Object} mine - the state of this tab.
+ * @param {Object} base - the state this tab saved last.
+ */
+function keepBoth(s, choice, imageId, theirs, mine, base) {
+  choice.mineKept = true;
+  s.session.keepBoth(imageId, theirs, mine, base);
   showKept(s, imageId);
 }
 

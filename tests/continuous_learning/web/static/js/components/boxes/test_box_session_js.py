@@ -174,6 +174,27 @@ def test_a_segmentation_session_reads_and_writes_polygons_and_keeps_masks_untouc
 
 
 @needs_node
+def test_after_keep_both_an_undo_takes_back_only_what_this_tab_did():
+    script = """
+    const none = () => undefined;
+    const session = mod.createBoxSession({
+      projectId: "p", type: "detection", onSave: none, onSaved: none, onConflict: none, delay: 1e9,
+    });
+    const box = (id, cls) => ({ id, kind: "box", class: cls, bbox: [0.1, 0.1, 0.2, 0.2] });
+    session.adopt("i1", { rev: 2, complete: false, absent: [], objects: [box("o1", "bowl"), box("o2", "broccoli")] });
+    const base = session.state("i1");
+    session.change("i1", { ...base, boxes: [base.boxes[1]] });  // this tab removes the bowl
+    const mine = session.state("i1");
+    const theirs = { ...base, rev: 3, boxes: [base.boxes[0], { ...base.boxes[1], class_id: "giraffe" }] };
+    session.keepBoth("i1", theirs, mine, base);
+    const kept = session.state("i1").boxes.map((item) => item.class_id);
+    const undone = session.undo("i1").boxes.map((item) => item.class_id);
+    return { kept, undone, rev: session.state("i1").rev };
+    """
+    assert node_run(MODULE, script) == {"kept": ["giraffe"], "undone": ["bowl", "giraffe"], "rev": 3}
+
+
+@needs_node
 def test_a_staged_copy_is_never_written_and_one_undo_takes_all_of_it_back():
     script = """
     const none = () => undefined;
