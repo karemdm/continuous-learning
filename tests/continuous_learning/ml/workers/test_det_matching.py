@@ -142,7 +142,23 @@ def test_a_learning_made_again_keeps_the_suggestions_of_its_earlier_attempt_for_
     spec["inputs"]["dataset"] = str(tmp_path / "other" / "dataset.jsonl")
     told = io.StringIO()
     worker.Family(spec).fit(Session("j1", told))
-    assert all("kept" not in json.loads(line) for line in told.getvalue().splitlines())
+    lines = [json.loads(line) for line in told.getvalue().splitlines()]
+    assert all("kept" not in line for line in lines if line.get("phase") == worker.PHASE_PREDICT)
+
+
+def test_the_support_images_whose_regions_are_cached_count_as_kept_when_the_learning_goes_on(tmp_path):
+    spec = spec_of(tmp_path, predict=[], validation=[], cache=str(tmp_path / "cache"))
+    told = io.StringIO()
+    worker.Family(spec).fit(Session("j1", told))
+    first = [json.loads(line) for line in told.getvalue().splitlines()]
+    assert all("kept" not in line for line in first if line.get("phase") == worker.PHASE_EMBEDDINGS)
+    cached = sorted((tmp_path / "cache").glob("*.npz"))
+    cached[0].unlink()  # the app stopped before the regions of this image were kept
+    told = io.StringIO()
+    worker.Family(spec).fit(Session("j1", told))
+    again = [json.loads(line) for line in told.getvalue().splitlines()]
+    kept = {line.get("kept") for line in again if line.get("phase") == worker.PHASE_EMBEDDINGS}
+    assert kept == {len(cached) - 1}
 
 
 def test_a_cancel_during_the_support_reports_nothing_trained(tmp_path):

@@ -325,8 +325,8 @@ def earlier_run(project_dir: Path, job_id: str) -> JsonObject | None:
 class RunLog:
     """The log of one learning, written from its start and rewritten at every change.
 
-    A job that resumes after a restart keeps its ``seq`` and the history of the epochs it had logged (a
-    training that starts its epochs again replaces them, see ``EpochLog``).
+    A job that resumes after a restart keeps its ``seq``, the time its first attempt started and the history
+    of the epochs it had logged (a training that starts its epochs again replaces them, see ``EpochLog``).
 
     Args:
         project_dir: the project folder.
@@ -343,6 +343,8 @@ class RunLog:
             earlier = earlier_run(project_dir, job_id) or {}
             seq = earlier.get("seq")
             self.run["seq"] = seq if isinstance(seq, int) else next_seq(project_dir, str(run["type"]))
+            if isinstance(earlier.get("started"), str):
+                self.run["started"] = earlier["started"]
             self.history = [row for row in earlier.get("history") or [] if isinstance(row, dict)]
         self.run.setdefault("origin", TRAIN_ORIGIN)
 

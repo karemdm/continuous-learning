@@ -140,6 +140,15 @@ def test_a_run_log_numbers_the_runs_of_a_type_and_never_reuses_a_number(tmp_path
     assert kept.run["seq"] == 9 and next_seq(tmp_path, "classification") == 3  # j4 not written yet
 
 
+def test_a_learning_that_resumes_keeps_its_number_epochs_and_first_start(tmp_path):
+    first = RunLog(tmp_path, "j1", {"type": "classification", "started": "2026-01-01T10:00:00+00:00"})
+    first.history.append({"epoch": 1})
+    first.write(state="running")
+    again = RunLog(tmp_path, "j1", {"type": "classification", "started": "2026-01-01T10:20:00+00:00"})
+    assert again.run["seq"] == first.run["seq"] and again.history == [{"epoch": 1}]
+    assert again.run["started"] == "2026-01-01T10:00:00+00:00"  # the Runs row keeps the first attempt
+
+
 def test_clearing_the_runs_of_deleted_versions_keeps_the_others_and_the_runs_without_a_version(tmp_path):
     RunLog(tmp_path, "j1", {"type": "classification"}).write(state="done", model=1)
     RunLog(tmp_path, "j2", {"type": "classification"}).write(state="done", model=2)
