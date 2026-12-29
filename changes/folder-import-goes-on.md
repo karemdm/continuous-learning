@@ -1,0 +1,1 @@
+- A folder import stopped by a restart or a cancel goes on after the images it had finished, in the same task, instead of starting again.

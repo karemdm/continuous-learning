@@ -316,8 +316,37 @@ def test_an_import_still_waiting_is_queued_again_with_its_folder_and_its_task(
         job = jobs.submit_import_folder(queue, store, pid, check_folder(str(folder)), False, target)
         queue.cancel(job.id)
     stored = json.loads((queue.workspace.root / "queue.json").read_text(encoding="utf-8"))["jobs"][-1]
-    assert stored["resume"]["name"] == jobs.RESUME_FOLDER and stored["resume"]["midway"] is False
+    assert stored["resume"] == {"name": jobs.RESUME_FOLDER, "args": stored["resume"]["args"]}  # goes on
     again = jobs.resume_import_folder(queue, store, tasks, **stored["resume"]["args"])
     assert again.params == job.params
     ended = queue.wait(again.id, WAIT)
     assert ended.result["task"] == {"id": 1, "name": "Field trip", "images": 6, "open": True}
+
+
+def test_a_cancelled_import_resumed_goes_on_after_the_images_it_finished(
+    queue, store, tasks, pid, tmp_path, make_image, monkeypatch
+):
+    root = tmp_path / "many"
+    for number in range(30):
+        make_image(root / f"{number:02d}.jpg", seed=number)
+    monkeypatch.setattr(images_module, "worker_count", lambda: 1)  # the files are read in order
+    spy = StopAt(5, images_module.read_image)
+    monkeypatch.setattr(images_module, "read_image", spy)
+    queue.remakes.add(jobs.RESUME_FOLDER, partial(jobs.resume_import_folder, queue, store, tasks))
+    job = jobs.submit_import_folder(queue, store, pid, check_folder(str(root)), target=tasks.target(pid))
+    assert spy.reached.wait(WAIT)
+    wait_until_done(queue, job.id, 4)
+    queue.cancel(job.id)
+    spy.gate.set()
+    stopped = queue.wait(job.id, WAIT)
+    assert stopped.resumable and (task := tasks.load(pid)[0]).open  # left open for the rest of the images
+    finished = stopped.result["counts"]["added"]
+    calls = spy.calls
+    queue.resume(job.id)
+    ended = queue.wait(job.id, WAIT)
+    assert ended.state == "done" and spy.calls - calls == 30 - finished  # finished images are not read again
+    assert (ended.done, ended.total, ended.kept) == (30, 30, finished)
+    assert ended.result["counts"] == {**ended.result["counts"], "added": 30, "duplicates": 0}
+    (task,) = tasks.load(pid)
+    assert ended.result["task"] == {"id": task.id, "name": task.name, "images": 30, "open": False}
+    assert len(task.images) == 30 and not task.open

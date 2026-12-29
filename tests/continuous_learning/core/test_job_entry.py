@@ -93,6 +93,15 @@ def test_the_eta_of_a_job_that_resumed_leaves_out_the_images_its_earlier_attempt
     assert eta_seconds(entry, 1010.0) == 40  # 10 images in 10 s: not 60 in 10 s
 
 
+def test_the_eta_counts_from_the_last_kept_image_when_a_worker_passes_them_one_by_one():
+    entry = running()
+    for done in range(1, 51):  # the 50 kept images, read as done in no time
+        record_step(entry, ("predict", "items", 100), done, 1000.0, kept=50)
+    record_step(entry, ("predict", "items", 100), 60, 1010.0, kept=50)
+    entry.job.phase, entry.job.done, entry.job.total = "predict", 60, 100
+    assert eta_seconds(entry, 1010.0) == 40  # 10 new images in 10 s: not 59 in 10 s
+
+
 def test_the_eta_counts_from_the_start_of_the_current_phase():
     entry = running()
     report(entry, 100, 100, "patches", 1100.0)

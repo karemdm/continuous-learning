@@ -1274,7 +1274,7 @@ Priority: `interactive` (0, the person is waiting) > `normal` (1) > `background`
 
 | `kind` | What it does | Lane | Priority | Re-enters after crash |
 |---|---|---|---|---|
-| `import_images` | walk a folder or take spooled uploads; hash, copy, dimensions, thumbnail, dedupe, batches of 32 | light | interactive | waiting: yes; running: no (`interrupted`: an import never re-runs by itself) |
+| `import_images` | walk a folder or take spooled uploads; hash, copy, dimensions, thumbnail, dedupe, batches of 32 | light | interactive | waiting: yes; running: a folder import goes on after the files it finished, uploads end `interrupted` |
 | `import_labels`, `export` | formats in section 7 | light | normal | `export`: yes (written again from the start); `import_labels`: no (`interrupted`) |
 | `download` | weights at a pinned revision, sha256 check | net | normal | no (`interrupted`) |
 | `embed` | only `missing(ids)` | device | interactive if 64 images or fewer, else normal; background for reindex | yes (atomic segments) |
@@ -1331,9 +1331,10 @@ import of uploads or of labels, an install or change of the ML environment, `ml_
 `ml_embed`) and `ml_compare`, because they change the person's data or are quick to ask again.
 An export (a project archive, a dataset, the answers, a training set, `ml_export_model`) and a project archive
 import go on too, written again from the start: a stopped export takes back what it wrote, and an import checks
-the archive again but finds the images it had put in the store. A folder import has a `Resume` with `midway`
-false: one still `queued` keeps waiting (it never started, so nothing was added), one that had started ends
-`interrupted` and is not resumable (the images it added stay; importing the folder again skips them).
+the archive again but finds the images it had put in the store. A folder import goes on after the files it
+finished: when it stops (the app closing, or a cancel, which leaves it resumable) it keeps them by path in
+`runs/<job id>/import.json` with its report, and its next attempt leaves them out, counts them as done and kept,
+adds them to its report and puts the rest of the images in the same task (left open meanwhile).
 When the function cannot queue the job again (an `AppError`: its version or its examples are gone) the job fails
 with that code.
 

@@ -333,6 +333,8 @@ class ImportReport:
             image are not in it.
         task: the task that got the added images, as the registration hook recorded it (``id``, ``name``,
             ``images`` and ``open``); None when there was none.
+        taken: the images done, in order, each as the positions of its file and of the masks kept with it (an
+            attempt that goes on after a stop leaves them out).
     """
 
     added: list[Added] = field(default_factory=list)
@@ -345,6 +347,7 @@ class ImportReport:
     masks_unsure: int = 0
     resolved: dict[int, str] = field(default_factory=dict)
     task: JsonObject | None = None
+    taken: list[tuple[int, ...]] = field(default_factory=list)
 
 
 @dataclass

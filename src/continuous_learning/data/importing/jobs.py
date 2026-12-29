@@ -7,6 +7,7 @@ of every image added: the index of the project has those, and ``queue.json`` sta
 
 import shutil
 import threading
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
@@ -17,6 +18,13 @@ from continuous_learning.core.job_entry import Cleanup, JobContext, Run
 from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.data.importing.import_resume import (
+    Earlier,
+    earlier_file,
+    keep_earlier,
+    merged,
+    read_earlier,
+)
 from continuous_learning.data.media.image_collect import collect
 from continuous_learning.data.media.images import Images
 from continuous_learning.projects.image_records import Candidate, ImportReport, Spooled
@@ -180,6 +188,9 @@ def run_import_folder(
 ) -> JsonObject:
     """Walk a folder and import its images.
 
+    An attempt that goes on after a stop leaves out the files the earlier ones finished and counts them as
+    done and kept (``import_resume.py``).
+
     Args:
         images: the image store.
         project_id: the project to import into.
@@ -196,17 +207,57 @@ def run_import_folder(
         DiskFull: if the disk has no space left.
     """
     found = collect([folder])
+    keeping = earlier_file(images.projects.workspace.root, context.job_id)
+    earlier = read_earlier(keeping) or Earlier()
+    candidates = [item for item in found.candidates if str(item.path) not in earlier.paths]
+    task = earlier.report.task
+    if target is not None and task is not None:
+        target = replace(target, task_id=int(task["id"]))  # the images that follow go to the same task
     report = images.ingest(
         project_id,
-        found.candidates,
-        context.progress,
+        candidates,
+        partial(progress_after, context, earlier.images),
         context.cancelled,
         found.ignored,
         detect_masks,
-        partial(place_in_task, project_id, target),
+        partial(place_until_done, project_id, target, context),
     )
-    report.ignored_names = found.ignored_names
-    return report_result(report)
+    whole = merged(earlier, report)
+    if report.cancelled and context.keeps_files():
+        keep_earlier(keeping, earlier, candidates, whole)
+    whole.ignored_names = found.ignored_names
+    return report_result(whole)
+
+
+def progress_after(context: JobContext, kept: int, done: int, total: int) -> None:
+    """Report the progress of an import, the images earlier attempts finished counted as done and kept.
+
+    Args:
+        context: the context of the job.
+        kept: the images the earlier attempts finished.
+        done: the images this attempt did.
+        total: the images this attempt has to do.
+    """
+    if kept > 0:
+        context.progress(done + kept, total + kept, kept=kept)
+    else:
+        context.progress(done, total)
+
+
+def place_until_done(
+    project_id: str, target: ImportTarget | None, context: JobContext, report: ImportReport
+) -> None:
+    """Put the images an import added into its task, left open when the import stops and will go on.
+
+    Args:
+        project_id: the project the import ran in.
+        target: where the images go, or None.
+        context: the context of the job.
+        report: what the import did.
+    """
+    if target is not None and report.cancelled and context.keeps_files():
+        target = replace(target, keep_open=True)  # the next attempt adds the rest of the images to it
+    place_in_task(project_id, target, report)
 
 
 def run_import_files(
@@ -277,7 +328,7 @@ def submit_import_folder(
     if target is not None:
         place = {"name": target.name, "job_size": target.job_size, "task_id": target.task_id}
         asked["target"] = {**place, "keep_open": target.keep_open}
-    resume = Resume(RESUME_FOLDER, asked, midway=False)  # the images it added are not added twice
+    resume = Resume(RESUME_FOLDER, asked)  # it goes on after the files it finished (``import_resume.py``)
     return submit_import(scheduler, images, project_id, run, params, resume=resume)
 
 
