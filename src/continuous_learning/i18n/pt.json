@@ -3405,6 +3405,7 @@
   "ui.review.it_is": "É {name}",
   "ui.review.it_is_key": "É {name} (X): a sugestão estava errada",
   "ui.review.send_to_label": "Mandar para “Para rotular”",
+  "ui.review.send_to_label_short": "“Para rotular”",
   "ui.review.send_to_label_title": "Rejeitar sem classe: a imagem volta para “Para rotular”.",
   "ui.review.dont_know_keys": "Não sei não sugere uma classe para aceitar ou rejeitar. Tecle de 1 a 9 ou digite o nome de uma classe.",
   "ui.review.wait_suggestion": "A sugestão ainda está carregando: tecle de novo quando ela aparecer.",
