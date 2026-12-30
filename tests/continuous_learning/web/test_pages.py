@@ -1,6 +1,7 @@
 import json
 import posixpath
 import re
+from pathlib import Path
 
 import pytest
 from tests.continuous_learning.web.page_helpers import (
@@ -469,7 +470,13 @@ def test_the_first_page_finds_its_template_and_both_dictionaries_ready(monkeypat
     monkeypatch.setattr(pages, "STATIC_DIR", tmp_path)
     (tmp_path / "js").mkdir()
     (tmp_path / pages.MAIN_MODULE).write_text("", encoding="utf-8")
-    cached = (pages.current_build, pages.dictionary, pages.first_modules, pages.page_modules)
+    cached = (
+        pages.current_build,
+        pages.dictionary,
+        pages.first_modules,
+        pages.page_modules,
+        pages.direct_imports,
+    )
     for function in cached:
         function.cache_clear()
     try:
@@ -480,6 +487,34 @@ def test_the_first_page_finds_its_template_and_both_dictionaries_ready(monkeypat
     finally:
         for function in cached:
             function.cache_clear()
+
+
+def test_each_module_is_read_once_for_the_shell_and_every_page(monkeypatch, tmp_path):
+    js = tmp_path / "js"
+    (js / "pages").mkdir(parents=True)
+    (js / "shared.js").write_text("", encoding="utf-8")
+    (js / "main.js").write_text('import "./shared.js";\n', encoding="utf-8")
+    for name in ("a", "b"):
+        (js / "pages" / f"{name}.js").write_text(
+            'import { x } from "../shared.js";\nimport "./lib.js";\nimport "./gone.js";\n', encoding="utf-8"
+        )
+    (js / "pages" / "lib.js").write_text("", encoding="utf-8")
+    reads = []
+    original = Path.read_text
+    monkeypatch.setattr(
+        Path, "read_text", lambda self, *a, **k: reads.append(self.name) or original(self, *a, **k)
+    )
+    monkeypatch.setattr(pages, "STATIC_DIR", tmp_path)
+    cached = (pages.direct_imports, pages.first_modules)
+    for function in cached:
+        function.cache_clear()
+    try:
+        found = pages.page_modules.__wrapped__()
+    finally:
+        for function in cached:
+            function.cache_clear()
+    assert found == {"js/pages/a.js": ("js/pages/lib.js",), "js/pages/b.js": ("js/pages/lib.js",)}
+    assert sorted(reads) == sorted(set(reads))
 
 
 def test_every_link_of_the_side_menu_and_the_phone_bar_is_named_by_its_text_and_not_by_a_value(client):

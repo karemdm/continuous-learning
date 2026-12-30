@@ -1,0 +1,1 @@
+- Internal: the server start-up reads each JavaScript module once and no longer resolves every import path on disk, so the page list is built in about the time of reading the files once.
