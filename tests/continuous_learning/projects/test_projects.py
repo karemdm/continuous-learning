@@ -147,6 +147,18 @@ def test_ids_are_never_reused_after_a_delete(projects):
     assert (first.id, again.id) == ("p0001", "p0002")
 
 
+def test_a_lost_counter_never_gives_the_id_of_an_existing_or_trashed_folder(projects, workspace):
+    first = projects.create("Alpha", types=("detection",))
+    second = projects.create("Beta")
+    projects.delete(second.id)
+    workspace.file_path.unlink()
+    workspace._counters.clear()  # what opening a home without ``workspace.json`` starts with
+    created = projects.create("Gamma")
+    assert created.id == "p0003"
+    assert projects.get(first.id).name == "Alpha"
+    assert projects.get(first.id).types == ("detection",)
+
+
 def test_delete_moves_the_folder_to_the_trash(projects, workspace):
     project = projects.create("A")
     (projects.path_of(project.id) / "extra.txt").write_text("keep me", encoding="utf-8")

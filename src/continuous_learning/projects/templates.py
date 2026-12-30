@@ -278,6 +278,18 @@ class Templates:
         """
         return self.workspace.root / TEMPLATES_FOLDER
 
+    def _highest_number(self) -> int:
+        """Find the highest template number named by a file of the folder, readable or not.
+
+        Returns:
+            The number, 0 when there is no file; a new id above it never names an existing template.
+        """
+        numbers = [0]
+        for path in self.folder.glob("t[0-9][0-9][0-9][0-9]*.json") if self.folder.is_dir() else []:
+            if path.stem[1:].isdigit():
+                numbers.append(int(path.stem[1:]))
+        return max(numbers)
+
     def list_templates(self) -> list[Template]:
         """List the templates by name; a file that cannot be read is skipped (and logged).
 
@@ -336,7 +348,7 @@ class Templates:
         with self._guard:
             if any(name_key(item.name) == name_key(clean) for item in self.list_templates()):
                 raise TemplateNameTaken(clean)
-            number = self.workspace.next_id(TEMPLATE_COUNTER)
+            number = self.workspace.next_id(TEMPLATE_COUNTER, self._highest_number())
             template = Template(
                 f"t{number:04d}",
                 clean,
