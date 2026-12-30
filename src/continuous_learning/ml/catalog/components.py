@@ -62,7 +62,6 @@ DIRECT_HOSTS = (  # the only hosts, besides the hub, a file comes from
 HEX64 = 64
 FP_LENGTH = 16  # hex digits of the extractor fingerprint
 
-
 _require = partial(require, error=ComponentError)  # a required field of a component file
 
 
