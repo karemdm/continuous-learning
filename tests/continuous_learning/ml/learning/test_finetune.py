@@ -22,7 +22,7 @@ from continuous_learning.ml.learning import finetune as ft
 from continuous_learning.ml.measure.likely_choice import write_choice
 from continuous_learning.ml.versions.models import list_cards, version_card, write_card
 from continuous_learning.ml.versions.promote import make_current
-from continuous_learning.ml.versions.versions import list_runs, run_summary, write_current
+from continuous_learning.ml.versions.versions import list_runs, read_current, run_summary, write_current
 from continuous_learning.web.api.system.jobs_api import job_out
 
 WAIT = 60
@@ -130,8 +130,8 @@ def test_a_training_in_the_live_loop_writes_its_suggestions_and_a_pinned_current
 def test_only_the_current_version_predicts_and_writes_suggestions(train_kit):
     ids, truth = train_kit.populate(per_class=12, teach=6, references=0)
     train_kit.scheduler.wait(train_kit.train().id, WAIT)
-    with pytest.raises(ModelNotCurrent):
-        predict(train_kit)
+    with pytest.raises(ModelNotCurrent):  # while none is current only the newest version answers
+        predict(train_kit, model=2)
     applied = make_current(
         train_kit.scheduler, train_kit.images, train_kit.labels, train_kit.pid, "classification", 1
     )
@@ -144,6 +144,16 @@ def test_only_the_current_version_predicts_and_writes_suggestions(train_kit):
     assert guess["model"] == 1 and guess["class"] == truth[ids[-1]] and guess["run"] == job.id
     with pytest.raises(ModelNotCurrent):
         predict(train_kit, model=2)
+
+
+def test_while_no_version_is_current_the_newest_one_predicts_without_becoming_current(train_kit):
+    ids, truth = train_kit.populate(per_class=12, teach=6, references=0)
+    train_kit.scheduler.wait(train_kit.train().id, WAIT)
+    job = predict(train_kit, device="cpu")
+    done = train_kit.scheduler.wait(job.id, WAIT)
+    assert (job.params["model"], done.state, done.result["suggested"]) == (1, "done", 18)
+    assert train_kit.labels.get(train_kit.pid, ids[-1]).suggestions[0]["run"] == job.id
+    assert read_current(train_kit.images.projects.path_of(train_kit.pid), "classification") is None
 
 
 def test_a_fine_tuned_version_keeps_the_likely_level_it_used_on_its_card(train_kit):

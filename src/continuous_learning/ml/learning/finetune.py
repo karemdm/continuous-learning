@@ -112,6 +112,7 @@ from continuous_learning.ml.versions.models import (
 from continuous_learning.ml.versions.versions import (
     TRAIN_ORIGIN,
     read_current,
+    suggesting_version,
     write_answers,
     writes_suggestions,
 )
@@ -552,7 +553,7 @@ def submit_predict(
         devices: the device probe.
         project_id: the project.
         annotation_type: the annotation type.
-        model: the version (it must be the current one); None takes the current one.
+        model: the version (it must be the current one, or the newest while none is current); None takes it.
         device: ``auto`` or a device id.
         limits: the watchdog times.
         step: for the prediction of a version of examples made again after a restart or a cancel, the job
@@ -564,7 +565,7 @@ def submit_predict(
     Raises:
         ProjectNotFound: if the project does not exist.
         TypeNotFound: if the project does not have the annotation type.
-        ModelNotCurrent: if no version is current or another one is.
+        ModelNotCurrent: if another version is current, or none is and the newest one is not ``model``.
         ModelNotFound: if the version does not exist.
         ModelNotPredictable: if the version was neither fine-tuned, nor made from examples with a head, nor
             an anomaly version with a bank.
@@ -574,10 +575,10 @@ def submit_predict(
     """
     require_type(images.projects.get(project_id), annotation_type)
     project_dir = images.projects.path_of(project_id)
-    current = read_current(project_dir, annotation_type)
-    number = current if model is None else model
-    if number is None or number != current:
-        raise ModelNotCurrent(0 if number is None else number, current)
+    answering = suggesting_version(project_dir, annotation_type)  # while none is current, the newest one
+    number = answering if model is None else model
+    if number is None or number != answering:
+        raise ModelNotCurrent(0 if number is None else number, read_current(project_dir, annotation_type))
     card = version_card(project_dir, annotation_type, number)
     asked = {"project_id": project_id, "annotation_type": annotation_type, "model": number, "device": device}
     resume = Resume(RESUME_PREDICT, asked)

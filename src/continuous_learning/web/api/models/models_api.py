@@ -523,12 +523,14 @@ def predict(
     components: ComponentsDep,
     devices: DevicesDep,
 ) -> JobOut:
-    """Run the current version on the images nobody labelled (one of examples answers the ones it has not).
+    """Run the current version (the newest while none is current) on the images nobody labelled.
+
+    A version of examples answers only the images it has not answered.
 
     Args:
         project_id: the project.
         annotation_type: the annotation type.
-        body: the version (the current one) and the device.
+        body: the version (the current one, or the newest while none is current) and the device.
         scheduler: the job queue.
         images: the image store.
         labels: the label store.
@@ -538,8 +540,9 @@ def predict(
 
     Returns:
         202 with the queued ``ml_predict`` job; 404 ``model_not_found``; 409 ``model_not_current`` (another
-        version is current), ``no_current_version`` (none is) or ``model_not_predictable`` (a version that
-        cannot answer by itself: learn again instead).
+        version is current), ``no_current_version`` (none is and the version asked is not the newest, or the
+        type has none) or ``model_not_predictable`` (a version that cannot answer by itself: learn again
+        instead).
     """
     if annotation_type in SHAPE_TYPES:
         return job_out(

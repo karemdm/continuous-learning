@@ -1706,7 +1706,7 @@
   "ui.learn.again.creates": "Learning again creates m{next}. Your labels are never changed.",
   "ui.learn.again.keeps": "Learning again creates m{next}. The suggestions stay from m{current} until you make m{next} current in Models > Versions. Your labels are never changed.",
   "ui.learn.same.title": "Nothing new to learn",
-  "ui.learn.same.body": "No label changed since m{model}, made with this family and these settings. Learning again creates a copy of it. To get suggestions for the images added since, make m{model} current in Models, Versions, then use “Suggest on the new images” (Label or Overview) or “Suggest with this version”.",
+  "ui.learn.same.body": "No label changed since m{model}, made with this family and these settings. Learning again creates a copy of it. Images added later get their suggestions from “Suggest on the new images” (Label or Overview).",
   "ui.learn.same.body_unseen": "No label changed since m{model}, made with this family and these settings. Learning again creates a copy of it. {count} new {count:image has|images have} no suggestion yet: ask m{current} to suggest for them.",
   "ui.learn.same.confirm": "Learn again anyway",
   "ui.learn.auto.title": "Learn again on its own",

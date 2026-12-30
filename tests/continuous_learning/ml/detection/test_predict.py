@@ -20,8 +20,10 @@ WAIT = 60
 def test_making_the_version_current_writes_box_suggestions_and_predict_refreshes_them(kit):
     found = kit.populate(teach=6, references=2, unlabelled=2)
     kit.scheduler.wait(kit.train().id, WAIT)
-    with pytest.raises(ModelNotCurrent):
-        predict.submit_predict(kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid)
+    with pytest.raises(ModelNotCurrent):  # while none is current only the newest version answers
+        predict.submit_predict(
+            kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid, model=2
+        )
     applied = make_current(kit.scheduler, kit.images, kit.labels, kit.pid, "detection", 1)
     assert kit.scheduler.wait(applied.id, WAIT).result["suggested"] == 0  # the live loop wrote them already
     kit.scheduler.wait(kit.train().id, WAIT)  # a version made after the current one writes nothing

@@ -104,8 +104,8 @@ def test_the_levels_are_calibrated_on_the_validation_images(kit):
 def test_predict_refreshes_the_suggestions_of_the_current_version(kit):
     found = kit.populate(teach=6, unlabelled=2)
     kit.scheduler.wait(kit.train().id, WAIT)
-    with pytest.raises(ModelNotCurrent):
-        kit.predict()
+    with pytest.raises(ModelNotCurrent):  # while none is current only the newest version answers
+        kit.predict(model=2)
     write_current(kit.project_dir, SEGMENTATION, 1)
     target = found["unlabelled"][0]
     kit.labels.set_shapes(kit.pid, found["unlabelled"][1], kit.shapes(), 0, annotation_type=SEGMENTATION)

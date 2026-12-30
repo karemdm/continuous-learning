@@ -147,7 +147,7 @@ function buildElements(s, primary, autoLearn) {
   s.cancel = el("button", { type: "button", class: "btn btn-secondary", onclick: () => stop(s) }, icon("pause"), el("span"));
   s.line = el("p", { class: "learn-line" });
   s.hint = el("p", { class: "learn-hint", hidden: true }, el("span", { class: "learn-hint-text" }));
-  s.unseen = null;  // the current version and the images it has not suggested for (see `readUnseen`)
+  s.unseen = null;  // the answering version and the images it has not suggested for (see `readUnseen`)
   s.live = el("p", { class: "sr-only", role: "status" });
   s.autoRow = autoLearn ? createAutoLearnRow({ base: s.base, signal: s.signal, normal: s.type === ANOMALY, onSaved: () => refresh(s), onOpenVersions: (number) => openVersion(s, number), onLearnOnce: () => act(s) }) : null;
   s.failed = el("div", { class: "notice notice-danger learn-failure", role: "alert", hidden: true });
@@ -228,7 +228,7 @@ function paintButton(s, state, newest) {
 }
 
 /**
- * Offer the suggestion on the images the current version has not seen: next to the Learn button when the model line is
+ * Offer the suggestion on the images the answering version has not seen: next to the Learn button when the model line is
  * folded away (Label), else in the hint.
  * @param {Object} s - the state of the panel.
  * @param {HTMLElement} hint - the hint under the model line.
