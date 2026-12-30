@@ -35,6 +35,7 @@ from pathlib import Path
 from typing import Any
 
 from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors_ml import ModelNotCurrent, NoVersionYet
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.job import CANCELLED, DONE, FAILED, INTERRUPTED, RUNNING
 from continuous_learning.core.storage import (
@@ -132,6 +133,31 @@ def writes_suggestions(project_dir: Path, annotation_type: str, number: int) -> 
     """
     current = read_current(project_dir, annotation_type)
     return current is None or current == number
+
+
+def predicting_version(project_dir: Path, annotation_type: str, model: int | None) -> int:
+    """Give the version that predicts: the one that writes suggestions (``suggesting_version``).
+
+    Args:
+        project_dir: the project folder.
+        annotation_type: the annotation type.
+        model: the version asked; None takes the one that answers.
+
+    Returns:
+        The number of the version that predicts.
+
+    Raises:
+        NoVersionYet: if no version answers for the type.
+        ModelNotCurrent: if ``model`` is not the current version, or, while none is current, not the newest.
+        DamagedFile: if the file of the current versions cannot be read.
+    """
+    answering = suggesting_version(project_dir, annotation_type)
+    if answering is None:
+        raise NoVersionYet(annotation_type)
+    number = answering if model is None else model
+    if number != answering:
+        raise ModelNotCurrent(number, read_current(project_dir, annotation_type), answering)
+    return number
 
 
 def suggesting_version(project_dir: Path, annotation_type: str) -> int | None:

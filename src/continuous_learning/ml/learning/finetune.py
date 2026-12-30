@@ -37,7 +37,6 @@ from typing import Any
 from continuous_learning.core.download import DownloadCancelled
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_ml import (
-    ModelNotCurrent,
     ModelNotPredictable,
     NotEnoughExamples,
 )
@@ -111,8 +110,7 @@ from continuous_learning.ml.versions.models import (
 )
 from continuous_learning.ml.versions.versions import (
     TRAIN_ORIGIN,
-    read_current,
-    suggesting_version,
+    predicting_version,
     write_answers,
     writes_suggestions,
 )
@@ -565,6 +563,7 @@ def submit_predict(
     Raises:
         ProjectNotFound: if the project does not exist.
         TypeNotFound: if the project does not have the annotation type.
+        NoVersionYet: if the type has no version that answers.
         ModelNotCurrent: if another version is current, or none is and the newest one is not ``model``.
         ModelNotFound: if the version does not exist.
         ModelNotPredictable: if the version was neither fine-tuned, nor made from examples with a head, nor
@@ -575,10 +574,7 @@ def submit_predict(
     """
     require_type(images.projects.get(project_id), annotation_type)
     project_dir = images.projects.path_of(project_id)
-    answering = suggesting_version(project_dir, annotation_type)  # while none is current, the newest one
-    number = answering if model is None else model
-    if number is None or number != answering:
-        raise ModelNotCurrent(0 if number is None else number, read_current(project_dir, annotation_type))
+    number = predicting_version(project_dir, annotation_type, model)
     card = version_card(project_dir, annotation_type, number)
     asked = {"project_id": project_id, "annotation_type": annotation_type, "model": number, "device": device}
     resume = Resume(RESUME_PREDICT, asked)

@@ -486,6 +486,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "region_not_found",
         "model_not_current",
         "no_current_version",
+        "no_version_yet",
         "model_is_current",
         "model_in_use",
         "suggestions_not_orphaned",

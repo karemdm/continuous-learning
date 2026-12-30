@@ -5,7 +5,6 @@ from functools import partial
 from pathlib import Path
 
 from continuous_learning.core.errors_ml import (
-    ModelNotCurrent,
     ModelNotPredictable,
 )
 from continuous_learning.core.job import Job
@@ -51,8 +50,7 @@ from continuous_learning.ml.versions.models import (
     version_dir,
 )
 from continuous_learning.ml.versions.versions import (
-    read_current,
-    suggesting_version,
+    predicting_version,
     writes_suggestions,
 )
 from continuous_learning.projects.project_models import DETECTION, require_type
@@ -168,6 +166,7 @@ def submit_predict(
     Raises:
         ProjectNotFound: if the project does not exist.
         TypeNotFound: if the project does not have the annotation type.
+        NoVersionYet: if the type has no version that answers.
         ModelNotCurrent: if another version is current, or none is and the newest one is not ``model``.
         ModelNotFound: if the version does not exist.
         ModelNotPredictable: if the version was not made by a detector that predicts in a worker.
@@ -177,10 +176,7 @@ def submit_predict(
     require_type(images.projects.get(project_id), annotation_type)
     ensure_box_type(annotation_type)
     project_dir = images.projects.path_of(project_id)
-    answering = suggesting_version(project_dir, annotation_type)  # while none is current, the newest one
-    number = answering if model is None else model
-    if number is None or number != answering:
-        raise ModelNotCurrent(0 if number is None else number, read_current(project_dir, annotation_type))
+    number = predicting_version(project_dir, annotation_type, model)
     card = version_card(project_dir, annotation_type, number)
     family = families.get(str(card["family"]))
     if not is_detector(family) or not card.get("artefact", {}).get("files"):

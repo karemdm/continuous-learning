@@ -192,6 +192,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "run_not_deletable": HTTPStatus.CONFLICT,
     "model_not_current": HTTPStatus.CONFLICT,
     "no_current_version": HTTPStatus.CONFLICT,
+    "no_version_yet": HTTPStatus.CONFLICT,
     "model_is_current": HTTPStatus.CONFLICT,
     "model_in_use": HTTPStatus.CONFLICT,
     "suggestions_not_orphaned": HTTPStatus.CONFLICT,
