@@ -8,10 +8,11 @@ from pydantic import BaseModel
 
 from continuous_learning.core.errors_jobs import JobFinished
 from continuous_learning.core.errors_labels import InvalidRequest
-from continuous_learning.core.job import ACTIVE_STATES, FINISHED_STATES, RUNNING, Job
+from continuous_learning.core.job import ACTIVE_STATES, FAILED, FINISHED_STATES, RUNNING, Job
 from continuous_learning.core.restart import ran_seconds
 from continuous_learning.ml.core.run_folder import ask_to_keep_best
 from continuous_learning.ml.core.train_run import TRAIN
+from continuous_learning.ml.segmentation.sam import SAM_ENCODE
 from continuous_learning.projects.project_models import CLASSIFICATION
 from continuous_learning.web.api.deps import SchedulerDep
 
@@ -199,6 +200,21 @@ def as_actions(jobs: list[Job]) -> list[Job]:
     return [job for job in shown if job.state in ACTIVE_STATES] + ended
 
 
+def is_internal(job: Job) -> bool:
+    """Tell whether the app started a job by itself, for a page a person opened, and it did not fail.
+
+    Args:
+        job: the job.
+
+    Returns:
+        True for a job queued with ``by_app`` (a check or a comparison a page asked for) and for the encoding
+        that prepares click segmentation when it downloads nothing, unless it failed: an error stays visible.
+    """
+    if job.state == FAILED:
+        return False
+    return bool(job.params.get("by_app")) or (job.kind == SAM_ENCODE and not job.params.get("download"))
+
+
 @router.get("/jobs")
 def list_jobs(
     scheduler: SchedulerDep,
@@ -208,6 +224,7 @@ def list_jobs(
     limit: Annotated[int | None, Query(ge=1, le=LIMIT_MAX)] = None,
     offset: Annotated[int, Query(ge=0)] = 0,
     actions: bool = False,
+    hide_internal: bool = False,
 ) -> JobListOut:
     """List the jobs (the running and waiting ones and the recent history), newest first.
 
@@ -219,6 +236,7 @@ def list_jobs(
         limit: at most this many jobs; None gives all.
         offset: how many matching jobs to skip first.
         actions: list them as the person started them, by the time they ended (see ``JobListOut``).
+        hide_internal: leave out the jobs the app started by itself that did not fail (see ``is_internal``).
 
     Returns:
         The page of jobs and how many match in all.
@@ -227,7 +245,9 @@ def list_jobs(
     found = [
         job
         for job in (as_actions(listed) if actions else listed)
-        if (not state or job.state in state) and (not kind or job.kind in kind)
+        if (not state or job.state in state)
+        and (not kind or job.kind in kind)
+        and not (hide_internal and is_internal(job))
     ]
     page = found[offset:] if limit is None else found[offset : offset + limit]
     return JobListOut(jobs=[job_out(job, listed=True) for job in page], total=len(found))
