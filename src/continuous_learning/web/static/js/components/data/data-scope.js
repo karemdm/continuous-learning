@@ -82,9 +82,9 @@ export function onReferenceToggle(s, on) {
 }
 
 /**
- * Choose the tab to show (Tasks, Images or Curation) and remember it for the project.
+ * Choose the tab to show (Tasks, Images, Curation or Map) and remember it for the project.
  * @param {Object} s - the state of the page.
- * @param {string} next - "tasks" or "images".
+ * @param {string} next - "tasks", "images", "curation" or "map".
  */
 export function showTab(s, next) {
   s.tab = next;

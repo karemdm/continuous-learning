@@ -21,7 +21,7 @@ globalThis.fetch = async (url) => {
 };
 const root = document.createElement("div");
 for (const id of ["data-loading", "data-empty", "data-empty-trash", "data-trash",
-"data-library", "data-tasks", "data-curation",
+"data-library", "data-tasks", "data-curation", "data-map",
   "data-actions", "data-tab-tasks-count", "data-tab-images-count", "library-nomatch", "library-count",
   "select-all", "selection-count", "selection-bar", "selection-view", "selection-open",
   "selection-clear", "selection-remove",
@@ -67,7 +67,8 @@ const refreshed = [];
 const widget = (name, extra = {}) => ({ refresh: () => refreshed.push(name), ...extra });
 s.grid.setSize = log("grid.setSize");
 s.grid.refresh = () => refreshed.push("grid");
-s.curation = { show: () => {}, repaint: () => refreshed.push("curation") };
+s.curation = { element: document.createElement("div"), show: () => {},
+  repaint: () => refreshed.push("curation") };
 s.taskPanel = widget("taskPanel", { setViewing: () => {} });
 s.scopeBar = widget("scopeBar", { element: document.createElement("div") });
 s.imageSearch = widget("imageSearch");

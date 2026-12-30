@@ -1,10 +1,13 @@
 /*
- * The Curation tab of Data: the tiles of the checks, the panel of the active check, the selection line, the action
- * bar and the grid of the selection. Colours come from tokens.css only; the meaning of a tile is never carried by
+ * The Curation and Map tabs of Data: the tiles of the checks and the panel of the active check (Curation), the map
+ * and its side column (Map), the selection line, the action bar and the grid of the selection. Colours come from tokens.css only; the meaning of a tile is never carried by
  * colour alone (each has an icon, a number and a word).
  */
 
 .curation { display: grid; gap: var(--space-4); }
+/* each tab shows only its own parts (the part keeps them all, so the selection is one) */
+.curation > [hidden], .cur-head[hidden] { display: none; }
+.curation[data-mode="checks"] .text-search-status { display: none; }
 .cur-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-3); }
 .cur-scope { display: grid; gap: var(--space-1); font-size: var(--text-sm); color: var(--text-2); }
 .cur-scope select { min-inline-size: 12rem; }
@@ -218,23 +221,21 @@
 }
 
 /* a wide window: the map fills the width and the height, and a 22 rem side column holds the cluster buttons, the
-   regions and the selection line; the panel of the check, the bar and the grid follow on the full width */
+   regions and the selection line; the bar and the grid of the selection follow on the full width */
 @media (min-width: 1440px) {
-  .curation { grid-template-columns: minmax(0, 1fr) 22rem; grid-template-rows: repeat(5, auto) 1fr; grid-template-areas: "head head" "tiles tiles" "map clusters" "map regions" "map summary" "map ." "panel panel" "bar bar" "line line" "grid grid"; align-items: start; }
+  .curation[data-mode="map"] { grid-template-columns: minmax(0, 1fr) 22rem; grid-template-rows: repeat(4, auto) 1fr; grid-template-areas: "head head" "map clusters" "map regions" "map summary" "map ." "bar bar" "line line" "grid grid"; align-items: start; }
   .cur-maprow, .cur-side { display: contents; }
-  .cur-head { grid-area: head; }
-  .cur-tiles { grid-area: tiles; }
+  .curation[data-mode="map"] .cur-head { grid-area: head; }
   .cur-map { grid-area: map; }
   .cur-side > .cur-clusters { grid-area: clusters; }
   .cur-regions { grid-area: regions; }
-  .cur-summary { grid-area: summary; }
-  .cur-panel { grid-area: panel; }
-  .cur-bar-host { grid-area: bar; }
-  .cur-grid-line { grid-area: line; }
-  .cur-grid { grid-area: grid; }
+  .cur-side > .cur-summary { grid-area: summary; }
+  .curation[data-mode="map"] .cur-bar-host { grid-area: bar; }
+  .curation[data-mode="map"] .cur-grid-line { grid-area: line; }
+  .curation[data-mode="map"] .cur-grid { grid-area: grid; }
   /* no cluster buttons (too few images, or the switch is off): the regions start at the top of the map, with no empty row above them */
-  .curation:not(:has(.cur-side[hidden])):has(.cur-side > .cur-clusters:is(:empty, [hidden])) { grid-template-rows: repeat(4, auto) 1fr; grid-template-areas: "head head" "tiles tiles" "map regions" "map summary" "map ." "panel panel" "bar bar" "line line" "grid grid"; }
-  .curation:has(.cur-side[hidden]) { grid-template-rows: none; grid-template-areas: "head head" "tiles tiles" "map map" "summary summary" "panel panel" "bar bar" "line line" "grid grid"; }
+  .curation[data-mode="map"]:not(:has(.cur-side[hidden])):has(.cur-side > .cur-clusters:is(:empty, [hidden])) { grid-template-rows: repeat(3, auto) 1fr; grid-template-areas: "head head" "map regions" "map summary" "map ." "bar bar" "line line" "grid grid"; }
+  .curation[data-mode="map"]:has(.cur-side[hidden]) { grid-template-rows: none; grid-template-areas: "head head" "map map" "bar bar" "line line" "grid grid"; }
 }
 
 @media (max-width: 767px) {

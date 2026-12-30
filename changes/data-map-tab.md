@@ -1,0 +1,1 @@
+- Data has a Map tab (`?tab=map`): the map, its side column and the search by text, with the action bar and the grid of the selection right under the map; Curation keeps the checks, and both tabs share one selection.

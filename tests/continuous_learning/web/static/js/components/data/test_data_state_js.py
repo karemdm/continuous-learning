@@ -80,9 +80,10 @@ def test_the_address_names_the_tab_of_data_and_wins_over_the_remembered_one():
         ("components", "data", "data-state.js"),
         "tabFromRoute",
         '[tabFromRoute("#/p/p0001/data?tab=curation", "tasks"), tabFromRoute("#/p/p0001/data", "tasks"),'
-        ' tabFromRoute("#/p/p0001/data?tab=nope", ""), tabFromRoute("#/p/p0001/data", "")]',
+        ' tabFromRoute("#/p/p0001/data?tab=nope", ""), tabFromRoute("#/p/p0001/data", ""),'
+        ' tabFromRoute("#/p/p0001/data?tab=map", "curation")]',
     )
-    assert tabs == ["curation", "tasks", "images", "images"]
+    assert tabs == ["curation", "tasks", "images", "images", "map"]
 
 
 @needs_node
@@ -120,12 +121,13 @@ def test_the_task_and_job_shown_are_written_in_the_address_and_read_back():
     assert shown[6:] == ["images", "tasks"]
 
 
-def test_data_shows_tasks_then_images_then_curation():
+def test_data_shows_tasks_then_images_then_curation_then_map():
     page = (STATIC_DIR.parent / "templates" / "index.html").read_text(encoding="utf-8")
     assert (
         page.index('id="data-tab-tasks"')
         < page.index('id="data-tab-images"')
         < page.index('id="data-tab-curation"')
+        < page.index('id="data-tab-map"')
     )
     assert (
         'id="data-tab-images" aria-controls="data-library" aria-selected="true"' in page
