@@ -9,7 +9,6 @@ import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { currentLanguage, t } from "../../shell/i18n.js";
 import { checkLabel } from "./curation-text.js";
-import { CHECKS, countChecks } from "./curation-state.js";
 
 const FINDING_TEXT = { leak: "ui.curation.finding.leak", duplicate: "ui.curation.finding.duplicate" };
 
@@ -112,27 +111,24 @@ export function gridLineText(s) {
 }
 
 /**
- * Give the sentence of the empty selection: with the clusters hidden it never mentions a cluster.
+ * Give the sentence of the empty selection. Curation points to the check above (its chips already link every
+ * check); Map points to the map and, with the clusters hidden, never mentions a cluster.
+ * @param {boolean} map - whether the Map tab shows the selection (else the Curation tab).
  * @param {boolean} clusters - whether the map shows the clusters.
- * @param {boolean} found - whether a check found something (the sentence then leads to its links).
  * @returns {string} the text key.
  */
-export function emptyKey(clusters, found) {
-  if (clusters) {
-    return found ? "ui.curation.nothing_selected" : "ui.curation.nothing_selected_plain";
+export function emptyKey(map, clusters) {
+  if (!map) {
+    return "ui.curation.nothing_selected";
   }
-  return found ? "ui.curation.nothing_selected_draw" : "ui.curation.nothing_selected_draw_plain";
+  return clusters ? "ui.curation.nothing_selected_plain" : "ui.curation.nothing_selected_draw_plain";
 }
 
 /**
- * Draw the empty state of the selection: what to do, with a link to each check that found something.
+ * Draw the empty state of the selection: one sentence that says what to do.
  * @param {Object} s - the state of the tab.
- * @param {Function} onCheck - called with a check when its link is pressed.
- * @returns {HTMLElement[]} the sentence and the links.
+ * @returns {HTMLElement} the sentence.
  */
-export function emptySelection(s, onCheck) {
-  const counts = countChecks(s);
-  const found = CHECKS.filter((check) => check !== "excluded" && counts[check] > 0);
-  const links = found.map((check) => el("button", { type: "button", class: "btn btn-link cur-empty-link", text: `${checkLabel(check)} (${formatNumber(counts[check])})`, onclick: () => onCheck(check) }));
-  return [el("span", { text: t(emptyKey(s.map?.m.showClusters !== false, found.length > 0)) }), ...links];
+export function emptySelection(s) {
+  return el("span", { text: t(emptyKey(s.mode === "map", s.map?.m.showClusters !== false)) });
 }

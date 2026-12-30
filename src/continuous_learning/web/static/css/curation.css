@@ -200,7 +200,6 @@
 .cur-finding-name { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cur-finding-more { flex: none; font-variant-numeric: tabular-nums; }
 .cur-grid-line { margin: 0; font-size: var(--text-sm); color: var(--text-2); }
-.cur-summary .cur-empty-link { margin-inline-start: var(--space-2); }
 
 @media (max-width: 1100px) {
   .cur-maprow { grid-template-columns: 1fr; }

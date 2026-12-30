@@ -204,3 +204,33 @@ def test_the_gallery_of_a_type_of_boxes_draws_the_boxes_and_the_dashed_suggestio
     )
     assert shown["asked"] is True and shown["toggle"] == 1
     assert shown["a"] == ["outline"] and shown["b"] == ["outline is-suggested is-likely is-frame"]
+
+
+@needs_node
+def test_closing_the_gallery_gives_the_focus_to_the_cluster_on_the_map_else_to_what_opened_it():
+    # in Curation the cluster buttons are hidden with the map: the focus goes back to View images
+    shown = dom_run(
+        MODULE,
+        GALLERY
+        + """
+        const list = document.createElement("div");
+        list.className = "cur-clusters";
+        const cluster = document.createElement("button");
+        cluster.setAttribute("data-cluster", "1");
+        list.append(cluster);
+        s.element.append(list);
+        const opener = document.createElement("button");
+        document.body.append(s.element, opener);
+        const focusAfterClose = async (hidden) => {
+          s.mapRow = { hidden };
+          opener.focus();
+          const g = mod.openGallery(s, hooks, { kind: "cluster", id: 1 });
+          await tick(); await tick();
+          key(g, "Escape");
+          const now = document.activeElement;
+          return now === cluster ? "cluster" : now === opener ? "opener" : "other";
+        };
+        return [await focusAfterClose(false), await focusAfterClose(true)];
+        """,
+    )
+    assert shown == ["cluster", "opener"]
