@@ -123,8 +123,7 @@ def test_the_labels_rows_keep_name_count_and_link_together_at_the_left_of_a_wide
     css = read_static("css", "projects.css")
     assert (
         ".labels-list { display: grid; grid-template-columns: minmax(0, 24rem) auto auto; "
-        "justify-content: start;"
-        in css
+        "justify-content: start;" in css
     )
 
 
