@@ -4,7 +4,8 @@
  * The browser cannot read a folder path by itself, so the person types or pastes it, or picks it with the Browse
  * button (the in-app picker of `path-picker.js`), and the server reads the folder from its own disk (nothing is
  * uploaded). A path the server refuses (`folder_not_found`,
- * `folder_not_readable`) is written under the field, and the dialog stays open so the path can be fixed.
+ * `folder_not_readable`) is written under the field, and the dialog stays open so the path can be fixed; the message goes away on the first edit
+ * of the field.
  * A checkbox, on by default and remembered, asks the server to keep segmentation masks next to their photos
  * with the photos instead of importing them as images; a project without masks is not asked and the masks are
  * kept apart all the same, as the command line does. The new images make a task: the name (a suggestion is
@@ -130,6 +131,11 @@ export function folderDialog(projectId, tasks, onStarted, offerMasks = true, ope
   const form = { projectId, offerMasks, input, error, reading, masks, fields, warning, onStarted };
   const start = () => startImport(form);
 
+  input.addEventListener("input", () => {  // a path being fixed is no longer the one the message was about
+    error.textContent = "";
+    input.removeAttribute("aria-invalid");
+  });
+  input.addEventListener("focus", () => input.select());  // typing replaces the path of the last import
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
       event.preventDefault();
