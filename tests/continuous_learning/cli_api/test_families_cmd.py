@@ -65,3 +65,13 @@ def test_each_family_is_one_line_with_its_type_approach_state_and_variants():
     ]
     assert lines[3].startswith("* weights downloaded")
     assert families_text({"families": []}) == "No families."
+
+
+def test_the_default_mark_is_on_the_variant_of_the_recommended_device():
+    family = {
+        **FAMILIES[2],
+        "recommended_device": "cpu",
+        "defaults": {"cuda": {"variant": "x"}, "cpu": {"variant": "n"}},
+        "variants": [{"id": "n"}, {"id": "x"}],
+    }
+    assert families_text({"families": [family]}).splitlines()[1].split(None, 4)[4] == "n (default), x"
