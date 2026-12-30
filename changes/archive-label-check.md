@@ -1,0 +1,1 @@
+- Importing an archive whose label files name a class or level the project lacks is refused, naming the file.
