@@ -64,11 +64,11 @@ def hold(started, gate, context):
 
 def spin(started, context):
     """A job that works until it is asked to stop, like an import between two files."""
-    started.set()
     done = 0
-    while not context.cancelled():
+    while not context.cancelled() or not done:
         done += 1
         context.progress(done, 1_000_000)
+        started.set()
         threading.Event().wait(0.001)
     return {"stopped_at": done}
 
@@ -78,8 +78,8 @@ def fail_with(error, context):
 
 
 def with_progress(steps, started, gate, context):
-    started.set()
     context.progress(*steps)
+    started.set()
     assert gate.wait(WAIT)
     return {}
 

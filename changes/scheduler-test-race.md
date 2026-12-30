@@ -1,0 +1,1 @@
+- Internal: scheduler tests no longer race the job's first progress report.
