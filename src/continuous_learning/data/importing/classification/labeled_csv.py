@@ -13,10 +13,14 @@ columns are proposed (``CsvScan.guessed`` is then False, so the interface can sa
 look) and the person picks the right ones.
 
 A path is relative to the folder of the CSV unless it is absolute (a Windows backslash in a relative path is
-read as ``/`` elsewhere): a CSV may list images anywhere, as the person chose the CSV. A row whose file is not
-an image by its extension is left out and counted apart (``Scan.ignored``), as the import would refuse it;
-rows whose file does not exist are not imported and are reported by name; rows with an empty file are
-skipped; a row with an empty class has no class (it is counted apart and not imported).
+read as ``/`` elsewhere): a CSV may list images anywhere, as the person chose the CSV, with two exceptions, as
+the CSV may have been written by someone else. A row inside the data folder of the app (however its path is
+written) and a row on a network share other than the one of the CSV are not read and are reported as not
+found: the first would bring back files of the app's own store, and merely looking for the second makes
+Windows connect to a computer chosen by whoever wrote the CSV and offer it the person's credentials.
+A row whose file is not an image by its extension is left out and counted apart (``Scan.ignored``), as the
+import would refuse it; rows whose file does not exist are not imported and are reported by name; rows with
+an empty file are skipped; a row with an empty class has no class (it is counted apart and not imported).
 Segmentation masks are not looked for in a CSV: every listed file is an image. The ``labels.csv`` of an export
 of this app gives an image kept to measure no class and its class in ``reference_class_name``
 (``reference_class`` in an older export): such a row takes that class and is listed in ``Scan.measure``, so it
@@ -47,7 +51,7 @@ from continuous_learning.core.errors_data import (
     TableNotReadable,
     TooFewColumns,
 )
-from continuous_learning.core.system_folders import absolute_path
+from continuous_learning.core.system_folders import absolute_path, is_inside, network_share, plain_path
 from continuous_learning.data.export.plan import REFERENCE_NAME_COLUMNS, TAGS_COLUMN, TAGS_SEPARATOR
 from continuous_learning.data.importing.classification.labeled_names import NONE_NAME, normalize_name
 from continuous_learning.data.importing.classification.labeled_plan import Scan
@@ -255,6 +259,31 @@ def resolve_path(cell: str, folder: Path) -> Path:
     return folder / (cell.replace("\\", "/") if os.sep == "/" else cell)
 
 
+def row_refused(
+    folder: str, csv_share: str | None, workspace_root: Path | None, seen: dict[str, bool]
+) -> bool:
+    """Tell whether the folder of a row may not be read, deciding each folder once.
+
+    Args:
+        folder: the folder of the file of the row, plain (``plain_path``).
+        csv_share: the network share of the CSV (``network_share``), or None.
+        workspace_root: the data folder of the app, or None to leave that check out.
+        seen: the answer for each folder decided so far; filled as folders are decided.
+
+    Returns:
+        True when the folder is on a network share other than the one of the CSV (it is never reached), or is
+        the data folder of the app or inside it.
+    """
+    refused = seen.get(folder)
+    if refused is None:
+        share = network_share(folder)
+        refused = (share is not None and share != csv_share) or (
+            workspace_root is not None and is_inside(folder, workspace_root)
+        )
+        seen[folder] = refused
+    return refused
+
+
 def file_exists(folder: str, name: str, listings: dict[str, frozenset[str]]) -> bool:
     """Tell whether a file exists, reading each folder once (a large CSV lists many files of few folders).
 
@@ -336,6 +365,7 @@ def scan_csv(
     class_column: str | None,
     delimiter: str | None = None,
     several: bool = False,
+    workspace_root: Path | None = None,
 ) -> CsvScan:
     """Read the rows of a CSV: which files to import and the class name of each.
 
@@ -346,6 +376,7 @@ def scan_csv(
         delimiter: the delimiter, or None to detect it.
         several: True in a project with several classes per image: a class cell may hold several names or
             ``NONE_NAME``.
+        workspace_root: the data folder of the app: rows in it are reported as not found (``row_refused``).
 
     Returns:
         The scan, with the header and the columns used.
@@ -378,6 +409,8 @@ def scan_csv(
     missing: list[str] = []
     ignored: list[str] = []
     listings: dict[str, frozenset[str]] = {}
+    refused: dict[str, bool] = {}
+    csv_share = network_share(path)
     rows = 0
     try:
         with read_text(path) as handle:
@@ -390,12 +423,14 @@ def scan_csv(
                 cell = _cell(row, file_at)
                 if not cell:
                     continue
-                target = resolve_path(cell, path.parent)
+                target = plain_path(resolve_path(cell, path.parent))
                 if target.suffix.lower() not in EXTENSIONS:
                     ignored.append(cell)
                     continue
                 folder, base = os.path.split(target)
-                if not file_exists(folder, base, listings):
+                if row_refused(folder, csv_share, workspace_root, refused) or not file_exists(
+                    folder, base, listings
+                ):
                     missing.append(cell)
                     continue
                 candidates.append(Candidate(target, base, folder))

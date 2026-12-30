@@ -16,7 +16,12 @@ from continuous_learning.core.system_folders import (
     ensure_confirmed,
     ensure_outside_workspace,
     folder_warning,
+    is_inside,
+    network_share,
+    plain_path,
+    plain_text,
     require_reachable,
+    share_of,
 )
 
 
@@ -89,3 +94,61 @@ def test_the_data_folder_of_the_app_and_what_is_in_it_are_refused(tmp_path):
     for inside in (root, root / "store" / "new"):
         with pytest.raises(ExportFolderInsideWorkspace):
             ensure_outside_workspace(inside, root, str(inside))
+
+
+@pytest.mark.parametrize(
+    ("typed", "expected"),
+    [
+        (r"\\?\C:\ws\x", r"C:\ws\x"),
+        (r"\\.\C:\ws\x", r"C:\ws\x"),
+        ("//?/C:/ws/x", r"C:\ws\x"),
+        (r"\\?\UNC\host\share\x", r"\\host\share\x"),
+        (r"\\?\unc\localhost\c$\ws", r"C:\ws"),
+        (r"\\localhost\C$\ws\x", r"C:\ws\x"),
+        (r"\\127.0.0.1\d$", "D:\\"),
+        (r"\\.\PhysicalDrive0", r"\\.\PhysicalDrive0"),  # not a drive nor a share: kept
+        (r"\\host\C$\ws", r"\\host\C$\ws"),  # another computer
+        (r"\\localhost\photos\a", r"\\localhost\photos\a"),  # not an administrative share
+        (r"C:\ws", r"C:\ws"),
+    ],
+)
+def test_plain_text_takes_off_device_prefixes_and_reads_local_admin_shares_as_drives(typed, expected):
+    assert plain_text(typed) == expected
+
+
+def test_share_of_names_only_shares_of_other_computers():
+    assert share_of(r"\\Host\Share\a.jpg") == r"\\host\share"
+    assert share_of(r"\\?\UNC\host\share\a.jpg") == r"\\host\share"
+    assert share_of("//host/share/a.jpg") == r"\\host\share"
+    assert share_of(r"\\localhost\C$\a.jpg") is None
+    assert share_of(r"C:\a.jpg") is None
+
+
+def test_paths_are_plain_and_shares_named_only_on_windows(monkeypatch):
+    monkeypatch.setattr(system_folders, "WINDOWS", False)
+    assert network_share(r"\\host\share\a.jpg") is None
+    assert plain_path("/data/x") == Path("/data/x")
+    monkeypatch.setattr(system_folders, "WINDOWS", True)
+    assert network_share(r"\\host\share\a.jpg") == r"\\host\share"
+
+
+def test_a_folder_reached_another_way_is_inside_by_identity(tmp_path):
+    root = tmp_path / "ws"
+    (root / "store").mkdir(parents=True)
+    other = tmp_path / "elsewhere"
+    try:
+        other.symlink_to(root / "store", target_is_directory=True)
+    except OSError:
+        pytest.skip("links cannot be made here")
+    assert is_inside(other / "new" / "deeper", root)
+    assert not is_inside(tmp_path / "photos", root)
+
+
+@pytest.mark.skipif(not system_folders.WINDOWS, reason="Windows spellings of a path")
+def test_the_data_folder_is_refused_however_it_is_written(tmp_path):
+    root = (tmp_path / "ws").resolve()
+    root.mkdir()
+    drive, rest = str(root)[0], str(root)[2:]
+    for typed in (f"\\\\?\\{root}\\x", f"\\\\.\\{root}", f"\\\\localhost\\{drive}$" + rest + "\\x"):
+        with pytest.raises(ExportFolderInsideWorkspace):
+            ensure_outside_workspace(Path(typed), root, typed)
