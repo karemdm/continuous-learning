@@ -128,4 +128,4 @@ def write_trash(folder: Path, entries: Mapping[str, Trashed], tasks: Iterable[Ta
         for key, item in entries.items()
     }
     kept = [task.to_json() for task in tasks if any(item in entries for item in task.images)]
-    write_json(path, {"format_version": FORMAT_VERSION, "images": images, "tasks": kept})
+    write_json(path, {"format_version": FORMAT_VERSION, "images": images, "tasks": kept}, compact=True)

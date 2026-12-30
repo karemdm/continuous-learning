@@ -162,13 +162,18 @@ def file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def write_json(path: Path, data: JsonObject, *, backup: bool = False) -> None:
+def write_json(path: Path, data: JsonObject, *, backup: bool = False, compact: bool = False) -> None:
     """Write a JSON file atomically.
+
+    The big stores the app rewrites at every change (the image index, the tasks, the labels) are written
+    compact: indenting makes the encoder several times slower and the file a fifth larger. The small files a
+    person may open stay indented. Reading takes both, since both are JSON.
 
     Args:
         path: the target file; its folder is created when missing.
         data: the content; it must carry an integer ``format_version``.
-        backup: keep the copy being replaced as ``<name>.bak``.
+        backup: keep the copy being replaced as ``<name>.bak`` (copied as it is, not encoded again).
+        compact: write it without indentation or spaces.
 
     Raises:
         ValueError: if ``data`` has no integer ``format_version`` (a programming error).
@@ -178,7 +183,11 @@ def write_json(path: Path, data: JsonObject, *, backup: bool = False) -> None:
     """
     if type(data.get(FORMAT_VERSION)) is not int:
         raise ValueError(f"{FORMAT_VERSION} is required to write {path}")
-    content = (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    if compact:
+        text = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    else:
+        text = json.dumps(data, ensure_ascii=False, indent=2)
+    content = (text + "\n").encode("utf-8")
     if backup and path.is_file():
         copy_aside(path, backup_of(path))
     write_bytes(path, content)

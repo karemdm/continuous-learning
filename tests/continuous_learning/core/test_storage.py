@@ -66,6 +66,20 @@ def test_write_then_read_round_trip(tmp_path):
     assert leftovers(target.parent) == []
 
 
+def test_a_compact_file_is_smaller_reads_the_same_and_its_backup_is_copied_as_it_is(tmp_path):
+    target = tmp_path / "a.json"
+    data = {"format_version": 1, "name": "açaí", "items": [1, 2]}
+    storage.write_json(target, data, backup=True)
+    indented = target.read_bytes()
+    storage.write_json(target, data, backup=True, compact=True)
+    assert target.read_text(encoding="utf-8") == '{"format_version":1,"name":"açaí","items":[1,2]}\n'
+    assert storage.read_json(target, 1) == data
+    assert target.stat().st_size < len(indented)
+    assert storage.backup_of(target).read_bytes() == indented
+    storage.write_json(target, {**data, "n": 1}, backup=True)  # an indented write reads over a compact file
+    assert storage.read_json(target, 1)["n"] == 1
+
+
 def test_write_replaces_an_existing_file(tmp_path):
     target = tmp_path / "a.json"
     storage.write_json(target, {"format_version": 1, "n": 1})

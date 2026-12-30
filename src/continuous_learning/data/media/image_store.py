@@ -588,7 +588,7 @@ class ImageStore:
             "format_version": FORMAT_VERSION,
             "images": {key: record.to_json() for key, record in records.items()},
         }
-        write_json(path, data, backup=True)
+        write_json(path, data, backup=True, compact=True)
         self._cache.put_written(project_id, file_stamp(path.stat()), dict(records))
 
 

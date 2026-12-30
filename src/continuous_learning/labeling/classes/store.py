@@ -389,7 +389,7 @@ class LabelStore:
         path = self.path_of(project_id, stored.image_id)
         masked = (project_dir / MASKS_FOLDER / stored.image_id).is_dir()
         kept = self._previous_masks(path, stored.image_id) if masked else set()
-        write_json(path, stored.to_json(), backup=True)
+        write_json(path, stored.to_json(), backup=True, compact=True)
         stamp = file_stamp(path.stat())
         if masked:
             prune(project_dir, stored.image_id, file_masks(stored) | kept)

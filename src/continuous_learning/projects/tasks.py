@@ -694,5 +694,5 @@ class Tasks:
             "next_id": next_id,
             "tasks": [task.to_json() for task in tasks],
         }
-        write_json(path, data, backup=True)
+        write_json(path, data, backup=True, compact=True)
         self._cache.put_written(project_id, file_stamp(path.stat()), TaskState.of(next_id, tasks))
