@@ -58,6 +58,16 @@ def test_objects_nobody_marked_complete_are_in_progress_and_complete_ones_teach(
     assert role_of(replace(drawn, complete=True)) == ROLE_TAUGHT
 
 
+def test_a_label_that_does_not_teach_is_not_taught_as_learning_reads_it():
+    batch = LabelEntry(image_id="a", rev=1, class_id="A", source="accepted_batch")
+    assert role_of(batch) == ROLE_IN_PROGRESS  # learning leaves a bulk-accepted class out
+    assert role_of(replace(batch, source="confirmed")) == ROLE_TAUGHT
+    held = LabelEntry(
+        image_id="a", rev=1, class_id=None, source=None, boxes=(("A", 1),), held=(("A", 1),), objects=1
+    )
+    assert role_of(replace(held, complete=True)) == ROLE_IN_PROGRESS  # every box held back
+
+
 @pytest.fixture
 def every_type(projects, classes):
     """A project of ten images of 40 x 30 px with the three kinds of label and one damaged label file.

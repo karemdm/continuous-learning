@@ -52,9 +52,9 @@ LabelState = Literal["all", "unlabeled", "labeled"]
 # What an image of an annotation type of boxes is: marked complete, with at least one box, or neither (empty)
 BoxMarks = Literal["complete", "boxes", "empty"]
 # The role of an image in the evaluation of a project: what it is for
-ROLE_TAUGHT: Final = "taught"  # has a class, or is marked complete: it teaches
+ROLE_TAUGHT: Final = "taught"  # learning learns from it (``filters.teaches``)
 ROLE_MEASURE: Final = "measure"  # has a reference label and no person labelled it: it is kept to measure
-ROLE_IN_PROGRESS: Final = "in_progress"  # objects that nobody marked complete
+ROLE_IN_PROGRESS: Final = "in_progress"  # work that does not teach: bulk-accepted, or not marked complete
 ROLE_UNLABELED: Final = "unlabeled"  # nothing yet, or a reference that a person saw and cleared
 Role = Literal["taught", "measure", "in_progress", "unlabeled"]
 # The order in which a group of copies prefers to keep its images: a taught one first

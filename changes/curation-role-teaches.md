@@ -1,0 +1,1 @@
+- Curation no longer calls batch-accepted images Taught: near-copy groups do not prefer them, Leaks leaves them out and the map shows their class only when they teach.
