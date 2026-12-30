@@ -9,6 +9,8 @@ from collections.abc import Callable
 from functools import partial
 from typing import Protocol
 
+from continuous_learning.core.job import UNIT_ITEMS
+
 __all__ = [
     "DOWNLOAD",
     "IMAGES",
@@ -38,7 +40,7 @@ PROJECT_FILES = "project_files"  # an export: the files of the project itself ar
 class Reporter(Protocol):
     """What reports the progress of a job (a ``JobContext``)."""
 
-    def progress(self, done: int, total: int, unit: str = "items", phase: str | None = None) -> None:
+    def progress(self, done: int, total: int, unit: str = UNIT_ITEMS, phase: str | None = None) -> None:
         """Report the work done.
 
         Args:
@@ -56,7 +58,7 @@ def announce(context: Reporter, phase: str) -> None:
         context: where the job reports.
         phase: the name of the step (``load``, ``measure``, ``write`` or ``suggest``).
     """
-    context.progress(0, 0, "items", phase)
+    context.progress(0, 0, UNIT_ITEMS, phase)
 
 
 def report_download(context: Reporter, done: int, total: int) -> None:
@@ -82,7 +84,7 @@ def download_progress(context: Reporter) -> Callable[[int, int], None]:
     return partial(report_download, context)
 
 
-def stage_progress(context: Reporter, phase: str, unit: str = "items") -> Callable[[int, int], None]:
+def stage_progress(context: Reporter, phase: str, unit: str = UNIT_ITEMS) -> Callable[[int, int], None]:
     """Give the function a step of a job reports to, so its count is named and restarts under another name.
 
     Args:

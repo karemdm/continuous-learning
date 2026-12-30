@@ -1,6 +1,6 @@
 """Where the labels are kept: the label file of an image, its index and the checks every write makes."""
 
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from functools import partial
@@ -803,23 +803,21 @@ class LabelStore:
                 if (entry := index.entries.get(image_id)) is not None
                 and (entry.started if started else entry.complete)
             ]
-        keys = [(project_id, annotation_type, image_id) for image_id, _ in wanted]
-        kept = [self._stamped.get(key, stamp) for key, (_, stamp) in zip(keys, wanted, strict=True)]
-        missing = [item for item, record in zip(wanted, kept, strict=True) if record is None]
-        read: Iterator[LabelRecord] = iter(())
+        records: dict[str, LabelRecord] = {}
+        missing: list[tuple[str, Stamp]] = []
+        for image_id, stamp in wanted:
+            kept = self._stamped.get((project_id, annotation_type, image_id), stamp)
+            if kept is None:
+                missing.append((image_id, stamp))
+            else:
+                records[image_id] = kept
         if missing:
             with ThreadPoolExecutor(READ_THREADS, thread_name_prefix="label-read") as pool:
-                read = iter(
-                    list(
-                        pool.map(
-                            lambda item: self._stamped_record(project_id, annotation_type, *item), missing
-                        )
-                    )
+                read = pool.map(
+                    lambda item: self._stamped_record(project_id, annotation_type, *item), missing
                 )
-        return [
-            (image_id, next(read) if record is None else record)
-            for (image_id, _), record in zip(wanted, kept, strict=True)
-        ]
+                records.update(zip((image_id for image_id, _ in missing), read, strict=True))
+        return [(image_id, records[image_id]) for image_id, _ in wanted]
 
     def _stamped_record(
         self, project_id: str, annotation_type: str, image_id: str, stamp: Stamp

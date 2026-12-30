@@ -51,6 +51,7 @@ from continuous_learning.core.job import (
     INTERRUPTED,
     QUEUED,
     RUNNING,
+    UNIT_ITEMS,
     Job,
 )
 from continuous_learning.core.job_entry import (
@@ -560,7 +561,7 @@ class Scheduler:
         entry: Entry,
         done: int,
         total: int,
-        unit: str = "items",
+        unit: str = UNIT_ITEMS,
         phase: str | None = None,
         kept: int = 0,
     ) -> None:

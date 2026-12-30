@@ -38,6 +38,7 @@ from PIL import Image
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_data import FolderNotFound
+from continuous_learning.core.job import UNIT_ITEMS
 from continuous_learning.core.storage import JsonObject, read_json, utc_now, write_json
 from continuous_learning.data.media.image_collect import collect
 from continuous_learning.data.media.masks import find_pairs
@@ -135,7 +136,7 @@ class BenchContext:
     _last: int = -1
 
     def progress(
-        self, done: int, total: int, unit: str = "items", phase: str | None = None, kept: int = 0
+        self, done: int, total: int, unit: str = UNIT_ITEMS, phase: str | None = None, kept: int = 0
     ) -> None:
         """Print the progress in tenths.
 

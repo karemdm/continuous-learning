@@ -18,9 +18,9 @@ from continuous_learning.ml.measure.coverage_read import version_coverage
 from continuous_learning.ml.measure.likely_choice import choice_row, clear_choice, make_choice, write_choice
 from continuous_learning.ml.measure.likely_target import crossfit_likely
 from continuous_learning.ml.versions.measured_set import as_measured
-from continuous_learning.ml.versions.models import version_card
 from continuous_learning.projects.project_models import ANOMALY, require_type
 from continuous_learning.web.api.deps import ImagesDep, LabelsDep, VersionNumber
+from continuous_learning.web.api.models.kept_choice import ClearedOut, forget_kept_choice
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH, Strict
 
 router = APIRouter(prefix="/api")
@@ -60,13 +60,6 @@ class LikelyChoiceOut(BaseModel):
 
     model: int
     likely_choice: dict[str, Any]
-
-
-class LikelyClearedOut(BaseModel):
-    """Answer of ``DELETE .../models/{n}/likely-level``: the version and whether a level was forgotten."""
-
-    model: int
-    cleared: bool
 
 
 def coverage_of(
@@ -172,7 +165,7 @@ def choose_likely_level(
 @router.delete(TYPE_PATH + "/models/{number}/likely-level")
 def forget_likely_level(
     project_id: str, annotation_type: str, number: VersionNumber, images: ImagesDep
-) -> LikelyClearedOut:
+) -> ClearedOut:
     """Forget the chosen Likely level: the version goes back to its own level.
 
     Args:
@@ -184,7 +177,4 @@ def forget_likely_level(
     Returns:
         ``{model, cleared}``; 404 ``model_not_found``.
     """
-    require_type(images.projects.get(project_id), annotation_type)
-    project_dir = images.projects.path_of(project_id)
-    version_card(project_dir, annotation_type, number)
-    return LikelyClearedOut(model=number, cleared=clear_choice(project_dir, number))
+    return forget_kept_choice(images, project_id, annotation_type, number, clear_choice)

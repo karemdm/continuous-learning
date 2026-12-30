@@ -19,9 +19,8 @@ it::
 The key is there in every export of objects (empty when none was exported), so an import tells an export that
 knows the roles from a file of another tool. Every image of such an export that is not listed teaches, so the
 split survives the round trip; an import that asks for ``measure_all`` still keeps everything to measure
-(``reference_split.choose_taught_sets``). A
-``manifest.json`` that cannot be read, or a path that leaves the folder, is ignored: the files are read as
-they are.
+(``reference_split.choose_taught_sets``). A ``manifest.json`` that cannot be read, or a path that leaves
+the folder, is ignored: the files are read as they are.
 """
 
 import json

@@ -13,7 +13,16 @@ from pathlib import Path
 from typing import Protocol
 
 from continuous_learning.core.errors import Params
-from continuous_learning.core.job import CANCELLED, DONE, FAILED, INTERRUPTED, QUEUED, RUNNING, Job
+from continuous_learning.core.job import (
+    CANCELLED,
+    DONE,
+    FAILED,
+    INTERRUPTED,
+    QUEUED,
+    RUNNING,
+    UNIT_ITEMS,
+    Job,
+)
 from continuous_learning.core.restart import Resume, goes_on
 from continuous_learning.core.storage import JsonObject, utc_now
 
@@ -99,7 +108,7 @@ class JobHost(Protocol):
         entry: Entry,
         done: int,
         total: int,
-        unit: str = "items",
+        unit: str = UNIT_ITEMS,
         phase: str | None = None,
         kept: int = 0,
     ) -> None:
@@ -129,7 +138,7 @@ class JobContext:
         return self._entry.job.id
 
     def progress(
-        self, done: int, total: int, unit: str = "items", phase: str | None = None, kept: int = 0
+        self, done: int, total: int, unit: str = UNIT_ITEMS, phase: str | None = None, kept: int = 0
     ) -> None:
         """Report the work done so far.
 

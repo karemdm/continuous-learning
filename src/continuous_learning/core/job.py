@@ -13,6 +13,7 @@ RUNNING = "running"
 DONE = "done"
 FAILED = "failed"
 CANCELLED = "cancelled"
+UNIT_ITEMS = "items"  # the unit of a job that counts things nobody named (the others: bytes, epochs...)
 INTERRUPTED = "interrupted"  # the error of a job the app stopped (or lost) before it could finish
 ACTIVE_STATES: tuple[str, ...] = (QUEUED, RUNNING)
 FINISHED_STATES: tuple[str, ...] = (DONE, FAILED, CANCELLED)
@@ -69,7 +70,7 @@ class Job:
     params: Params = field(default_factory=dict)
     done: int = 0
     total: int = 0
-    unit: str = "items"
+    unit: str = UNIT_ITEMS
     kept: int = 0
     phase: str | None = None
     started: str | None = None
@@ -150,7 +151,7 @@ class Job:
             params=dict(data.get("params") or {}),
             done=int(progress.get("done", 0)),
             total=int(progress.get("total", 0)),
-            unit=str(progress.get("unit", "items")),
+            unit=str(progress.get("unit", UNIT_ITEMS)),
             kept=int(progress.get("kept", 0)),
             phase=None if phase is None else str(phase),
             started=data.get("started"),

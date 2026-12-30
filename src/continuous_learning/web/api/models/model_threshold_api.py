@@ -28,6 +28,7 @@ from continuous_learning.ml.core.finetune_data import open_entries
 from continuous_learning.ml.versions.models import version_card
 from continuous_learning.projects.project_models import ANOMALY, require_type
 from continuous_learning.web.api.deps import ImagesDep, LabelsDep, VersionNumber
+from continuous_learning.web.api.models.kept_choice import ClearedOut, forget_kept_choice
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH, Strict
 
 router = APIRouter(prefix="/api")
@@ -111,13 +112,6 @@ class ChosenOut(BaseModel):
 
     model: int
     threshold_choice: ChoiceOut
-
-
-class ClearedOut(BaseModel):
-    """Answer of ``DELETE .../models/{n}/threshold``."""
-
-    model: int
-    cleared: bool
 
 
 def threshold_of(
@@ -257,7 +251,4 @@ def forget_threshold_goal(
     Returns:
         ``{model, cleared}``; 404 ``model_not_found``.
     """
-    require_type(images.projects.get(project_id), annotation_type)
-    project_dir = images.projects.path_of(project_id)
-    version_card(project_dir, annotation_type, number)
-    return ClearedOut(model=number, cleared=clear_choice(project_dir, number))
+    return forget_kept_choice(images, project_id, annotation_type, number, clear_choice)
