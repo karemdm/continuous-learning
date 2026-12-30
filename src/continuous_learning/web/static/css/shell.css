@@ -223,6 +223,7 @@ a.crumb-text:hover { color: var(--text); text-decoration: underline; }
 .activity-page-list { max-block-size: none; overflow: visible; }
 .activity-page-list .activity-row { grid-template-columns: minmax(0, 3fr) minmax(10rem, 2fr) minmax(6rem, 9rem) 6.5rem; padding: var(--space-3) var(--space-4); border-block-end: 1px solid var(--border); }
 .activity-page-list .activity-row:last-child { border-block-end: 0; }
+.activity-page-list .activity-state:last-child { grid-column: 3 / -1; justify-self: end; }  /* no button after it: the status ends at the right edge of the row */
 .activity-page-list .activity-project { max-inline-size: none; white-space: normal; overflow-wrap: anywhere; }
 .activity-page-list .activity-kind { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-3); }
 .activity-page-list .activity-kind > :first-child, .activity-page-list .activity-bar { flex: 0 0 100%; }  /* the name on its own line, then the result, time and date side by side */
