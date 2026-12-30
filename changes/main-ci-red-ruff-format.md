@@ -1,0 +1,1 @@
+- CI: reformat the data menus test so lint passes.
