@@ -255,10 +255,13 @@ def test_shutdown_stops_every_worker_within_one_deadline(tmp_path):
     stubborn = [stubborn_helper(tmp_path, f"w{number}") for number in range(3)]
     for number, helper in enumerate(stubborn):
         helpers.helpers[("python", "sam21", f"v{number}", "cpu")] = helper
-    began = time.monotonic()
     processes = [helper.process for helper in stubborn]
-    helpers.shutdown(time.monotonic() + 0.5)
-    assert time.monotonic() - began < 4  # one shared deadline, not a grace of 5 s for each worker
+    deadlines = []
+    for helper in stubborn:
+        helper.stop = lambda end, helper=helper, stop=helper.stop: deadlines.append(end) or stop(end)
+    end = time.monotonic() + 0.5
+    helpers.shutdown(end)
+    assert deadlines == [end] * 3  # one shared deadline, not a grace of its own for each worker
     assert all(process.poll() is not None for process in processes) and helpers.running() == 0
     assert not any(helper.folder.exists() for helper in stubborn)
 
