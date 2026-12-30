@@ -16,6 +16,7 @@ const REASON_TEXT = {
   licence: "ui.models.reason.licence",
   few_examples: "ui.models.reason.few_examples",
   few_classes: "ui.models.reason.few_classes",
+  no_classes: "ui.models.reason.no_classes",
   few_boxes: "ui.models.reason.few_boxes",
   no_detection: "ui.models.reason.no_detection",
   not_verified: "ui.models.reason.not_verified",

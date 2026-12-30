@@ -56,12 +56,12 @@ function fitPanel(s) {
  */
 function paintBar(s) {
   const shown = barState(s.auto);
-  s.label.textContent = t("ui.learn.auto.bar.label");
+  s.label.textContent = t(s.auto?.first ? "ui.learn.auto.bar.label_first" : "ui.learn.auto.bar.label");
   s.state.replaceChildren(...(shown.attention ? [el("span", { class: "auto-bar-warn", "aria-hidden": "true" }, icon("warning"))] : []), el("span", { text: t(shown.key) }));
   s.state.classList.toggle("is-attention", shown.attention);
   s.set.textContent = t("ui.learn.auto.bar.set_up");
   s.button.title = t("ui.learn.auto.bar.hint");
-  s.panel.setAttribute("aria-label", t("ui.learn.auto.title"));
+  s.panel.setAttribute("aria-label", t(s.auto?.first ? "ui.learn.auto.title_first" : "ui.learn.auto.title"));
 }
 
 /**

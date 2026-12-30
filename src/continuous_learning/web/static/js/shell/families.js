@@ -303,7 +303,8 @@ export function unavailableReason(family, state) {
     return { key: "few_boxes", params: { per_class: needed, have: Math.max(0, ...Object.values(state.per_class ?? {})) } };
   }
   const names = shortClassNames(state, needed);
-  return { key: names.length > 0 ? "few_examples" : "few_classes", params: { per_class: needed, minimum: state.min_classes ?? 2, names: formatList(names) } };
+  const none = Object.keys(state.per_class ?? {}).length === 0;
+  return { key: names.length > 0 ? "few_examples" : (none ? "no_classes" : "few_classes"), params: { per_class: needed, minimum: state.min_classes ?? 2, names: formatList(names) } };
 }
 
 /** The English phrases of the manifests, longest first, with the key of their text (`ui.models.licence.text.<key>`). */

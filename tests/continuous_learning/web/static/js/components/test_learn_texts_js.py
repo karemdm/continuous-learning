@@ -212,13 +212,14 @@ def test_the_reason_learn_is_off_for_want_of_examples_names_the_classes_that_are
         + """
         const counts = { per_class: { a: 15, b: 0 }, class_names: { a: "Rose", b: "Daisy" }, min_per_class: 2, min_classes: 2 };
         return [mod.shortText(counts), mod.shortText({ ...counts, per_class: { a: 15, b: 1, c: 0 }, class_names: { b: "Tulip", c: "Daisy" } }),
-          mod.shortText({ ...counts, per_class: { a: 15 } })];
+          mod.shortText({ ...counts, per_class: { a: 15 } }), mod.shortText({ ...counts, per_class: {} })];
         """,
     )
     assert shown == [
         "Needs at least 2 classes with 2 examples each. Still short of examples: Daisy.",
         "Needs at least 2 classes with 2 examples each. Still short of examples: Tulip and Daisy.",
         "Needs at least 2 classes with 2 examples each. Add another class.",
+        "Needs at least 2 classes with 2 examples each. Add at least 2 classes.",
     ]
 
 

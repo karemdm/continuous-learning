@@ -41,7 +41,7 @@ def test_label_keeps_the_auto_learn_bar_in_its_header_with_the_popover_out_of_th
     assert ".auto-pop { position: fixed; inset-inline: 0;" in css
     for lang in ("en", "pt"):
         texts = json.loads((STATIC_DIR.parent.parent / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
-        assert {"label", "off", "on", "working", "attention", "set_up"} <= {
+        assert {"label", "label_first", "off", "on", "working", "attention", "set_up"} <= {
             key.rsplit(".", 1)[1] for key in texts if key.startswith("ui.learn.auto.bar.")
         }
 
@@ -71,6 +71,22 @@ def test_the_auto_learn_bar_keeps_its_room_opens_a_dialog_popover_and_hides_with
     assert shown["open"] == [False, "true", True]
     assert "is-attention" in shown["state"]
     assert shown["closed"] == [True, True]
+
+
+@needs_node
+def test_the_header_bar_drops_the_again_before_the_first_learning():
+    shown = dom_run(
+        MODULE,
+        BAR
+        + """
+        const label = () => bar.element.querySelector(".auto-bar-label").textContent;
+        bar.update({ enabled: false, every: 20, state: "off", first: true });
+        const first = label();
+        bar.update({ enabled: false, every: 20, state: "off", first: false });
+        return [first, label()];
+        """,
+    )
+    assert shown == ["ui.learn.auto.bar.label_first", "ui.learn.auto.bar.label"]
 
 
 @needs_node

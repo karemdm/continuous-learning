@@ -307,7 +307,7 @@ function paint(s) {
   hint.querySelector(".learn-hint-text").textContent = hint.hidden ? "" : `${s.compact ? learnedText(newest) : ""} ${againText(newest.number, fresh, info.current ?? null, info.suggesting ?? null)}`.trim();
   paintSuggest(s, hint);
   if (info !== null) {  // before the state is read the bar keeps its room unseen (see `createAutoLearnBar`)
-    const auto = s.learnable && state ? state.auto ?? null : null;
+    const auto = s.learnable && state && state.auto ? { ...state.auto, first: state.latest == null } : null;
     s.autoRow?.update(auto);
     s.autoBar?.update(auto);
   }
