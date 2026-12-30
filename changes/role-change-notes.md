@@ -1,0 +1,1 @@
+- Evaluate and Versions name the real cause when images changed role or were excluded since a version was measured, ask classification and anomaly to learn again instead of measuring again, and no longer call the only version measured on the images of now "measured on other images".

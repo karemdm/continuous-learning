@@ -23,17 +23,17 @@ const SIDE = 12;
 const TONES = 4;
 const SHAPES = ["circle", "square", "diamond", "triangle"];
 /** The texts of the curve of a type of boxes (mAP50 against boxes per class). */
-export const BOX_CURVE = { title: "ui.evaluate.curve.box_title", axis: "ui.evaluate.curve.box_axis", x: "ui.evaluate.curve.box_x", metric: "ui.evaluate.box.map" };
+export const BOX_CURVE = { title: "ui.evaluate.curve.box_title", axis: "ui.evaluate.curve.box_axis", x: "ui.evaluate.curve.box_x", metric: "ui.evaluate.box.map", stale: "ui.evaluate.curve.stale" };
 /** The texts of the curve of classification (macro-F1 against images per class). */
-const IMAGE_CURVE = { title: "ui.evaluate.curve.title", axis: "ui.evaluate.curve.axis", x: "ui.evaluate.curve.x", metric: "ui.evaluate.macro" };
+const IMAGE_CURVE = { title: "ui.evaluate.curve.title", axis: "ui.evaluate.curve.axis", x: "ui.evaluate.curve.x", metric: "ui.evaluate.macro", stale: "ui.evaluate.curve.stale_learn" };
 /** The texts of the curve of a multi-label classification (micro-F1 against images per class). */
-export const MULTI_CURVE = { title: "ui.evaluate.multi.curve_title", axis: "ui.evaluate.curve.axis", x: "ui.evaluate.curve.x", metric: "ui.evaluate.multi.micro" };
+export const MULTI_CURVE = { title: "ui.evaluate.multi.curve_title", axis: "ui.evaluate.curve.axis", x: "ui.evaluate.curve.x", metric: "ui.evaluate.multi.micro", stale: "ui.evaluate.curve.stale_learn" };
 /** The texts of the curve of the anomaly type (the image AUROC against images per class). */
-export const ANOMALY_CURVE = { title: "ui.evaluate.curve.anomaly_title", axis: "ui.evaluate.curve.axis", x: "ui.evaluate.curve.x", metric: "ui.models.compare.auroc" };
+export const ANOMALY_CURVE = { title: "ui.evaluate.curve.anomaly_title", axis: "ui.evaluate.curve.axis", x: "ui.evaluate.curve.x", metric: "ui.models.compare.auroc", stale: "ui.evaluate.curve.stale_learn" };
 /** The texts of the curve of regions (mIoU against objects per class). */
-const REGION_CURVE = { title: "ui.evaluate.curve.region_title", axis: "ui.evaluate.curve.object_axis", x: "ui.evaluate.curve.object_x", metric: "ui.evaluate.region.miou" };
+const REGION_CURVE = { title: "ui.evaluate.curve.region_title", axis: "ui.evaluate.curve.object_axis", x: "ui.evaluate.curve.object_x", metric: "ui.evaluate.region.miou", stale: "ui.evaluate.curve.stale" };
 /** The texts of the curve of masks (mask mAP50 against objects per class). */
-const MASK_CURVE = { title: "ui.evaluate.curve.mask_title", axis: "ui.evaluate.curve.object_axis", x: "ui.evaluate.curve.object_x", metric: "ui.evaluate.mask.map" };
+const MASK_CURVE = { title: "ui.evaluate.curve.mask_title", axis: "ui.evaluate.curve.object_axis", x: "ui.evaluate.curve.object_x", metric: "ui.evaluate.mask.map", stale: "ui.evaluate.curve.stale" };
 /** The least distance, in pixels, between two version names on the chart so that they do not overlap. */
 const NAME_GAP = { x: 26, y: 12 };
 /** About how many whole numbers of examples the x axis labels. */
@@ -122,16 +122,17 @@ function segmentOf(run) {
  * Name the versions the curve leaves unjoined, and why.
  * @param {Array<{number: number, family?: string, basis?: string, stale?: boolean, x: number}>} points - the measured versions.
  * @returns {{stale: number[], apart: number[]}} the versions measured before the images kept to measure changed, and
- *   the others that stand alone in a family of more than one version because they were measured on other images.
+ *   the others that stand alone among the versions of their family measured on the images of now because they were
+ *   measured on other images (a version is never apart only from a stale one).
  */
 export function unjoined(points) {
   const stale = points.filter((point) => point.stale).map((point) => point.number);
   const apart = [];
   for (const item of curveSeries(points)) {
-    const own = [...item.points].sort((a, b) => a.x - b.x || a.number - b.number);
+    const own = item.points.filter((point) => !point.stale).sort((a, b) => a.x - b.x || a.number - b.number);
     const runs = runsOf(own);
-    if (own.length > 1) {
-      apart.push(...runs.filter((run) => run.length === 1 && !run[0].stale).map((run) => run[0].number));
+    if (runs.length > 1) {
+      apart.push(...runs.filter((run) => run.length === 1).map((run) => run[0].number));
     }
   }
   return { stale: stale.sort((a, b) => a - b), apart: apart.sort((a, b) => a - b) };
@@ -322,8 +323,9 @@ export function tableToggle(table, title, view = { open: false }) {
  * Draw the learning curve with its legend, its table and its note.
  * @param {Array<{number: number, family?: string, familyName?: string, x: number, value: number, low: number, high: number, current: boolean}>} points - the
  *   measured versions (`curvePoints`).
- * @param {{title: string, axis: string, x: string, metric: string}} [texts] - the text keys of the title, the axis,
- *   the x column and the metric (`BOX_CURVE` for a type of boxes).
+ * @param {{title: string, axis: string, x: string, metric: string, stale: string}} [texts] - the text keys of the
+ *   title, the axis, the x column, the metric and the note of the versions measured before the images kept to measure
+ *   changed (`BOX_CURVE` for a type of boxes).
  * @returns {HTMLElement} the figure, the table toggle and the note.
  */
 export function drawLearningCurve(points, texts = IMAGE_CURVE) {
@@ -345,7 +347,7 @@ export function drawLearningCurve(points, texts = IMAGE_CURVE) {
   const table = el("div", { class: "table-frame chart-table" }, el("table", { class: "table" }, el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.versions.col_version") }), el("th", { scope: "col", text: t("ui.evaluate.curve.family") }), el("th", { scope: "col", class: "num", text: t(texts.x) }), el("th", { scope: "col", class: "num", text: t(texts.metric) }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.curve.measured_on") }), hiddenHead())), el("tbody", {}, ...rows)));
   const toggle = tableToggle(table, t(texts.title));
   const figure = el("figure", { class: "chart-figure curve-figure" }, el("figcaption", { class: "chart-title" }, el("span", { text: t(texts.title) }), el("span", { class: "muted", text: t(texts.axis) })), legend, chart);
-  return el("div", { class: "curves" }, figure, points.length === 1 ? el("p", { class: "muted", text: t("ui.evaluate.curve.single") }) : null, ...unjoinedNotes(points), toggle, table, el("p", { class: "muted", text: t("ui.evaluate.curve.note") }));
+  return el("div", { class: "curves" }, figure, points.length === 1 ? el("p", { class: "muted", text: t("ui.evaluate.curve.single") }) : null, ...unjoinedNotes(points, texts.stale), toggle, table, el("p", { class: "muted", text: t("ui.evaluate.curve.note") }));
 }
 
 /**
@@ -367,13 +369,15 @@ function measuredOnText(point) {
 /**
  * Write the sentences that name the versions the curve does not join.
  * @param {Array<Object>} points - the measured versions.
+ * @param {string} staleKey - the sentence of the versions measured before the images kept to measure changed: measure
+ *   them again (boxes and shapes) or learn again (classification and anomaly, which measure only while learning).
  * @returns {HTMLElement[]} one note per reason, none when every version is joined.
  */
-function unjoinedNotes(points) {
+function unjoinedNotes(points, staleKey) {
   const { stale, apart } = unjoined(points);
   const names = (numbers) => numbers.map((number) => `m${number}`).join(", ");
   return [
-    stale.length > 0 ? el("p", { class: "muted", role: "note", "data-curve-note": "stale", text: t("ui.evaluate.curve.stale", { count: stale.length, versions: names(stale) }) }) : null,
+    stale.length > 0 ? el("p", { class: "muted", role: "note", "data-curve-note": "stale", text: t(staleKey, { count: stale.length, versions: names(stale) }) }) : null,
     apart.length > 0 ? el("p", { class: "muted", role: "note", "data-curve-note": "apart", text: t("ui.evaluate.curve.apart", { count: apart.length, versions: names(apart) }) }) : null,
   ].filter(Boolean);
 }

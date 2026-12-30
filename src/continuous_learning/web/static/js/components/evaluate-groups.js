@@ -269,11 +269,12 @@ function worseLine(row, answer, projectId) {
  * @param {Object} answer - `GET .../models/{n}/groups`.
  * @param {string} projectId - the project.
  * @param {Object|null} [measure] - the measure of the card: a note says when it counts other images.
+ * @param {string[]} [changed] - `measure_not_comparable` of the card: why it counts other images.
  * @returns {Array<HTMLElement>} the line with n, the cut-offs, the table and the sentences of the much worse groups
  *   (the line with n and one sentence when the groups are the classes again).
  */
-export function drawGroups(answer, projectId, measure = null) {
-  const differs = answer.metric === "macro_f1" ? setDiffersText(measure, answer.measured) : "";  // a card of classification counts images
+export function drawGroups(answer, projectId, measure = null, changed = []) {
+  const differs = answer.metric === "macro_f1" ? setDiffersText(measure, answer.measured, changed) : "";  // a card of classification counts images
   const measured = el("p", { class: "muted", text: [t("ui.evaluate.groups.measured", { count: answer.measured, shown: formatNumber(answer.measured) }), differs].filter(Boolean).join(" ") });
   if (answer.groups.length === 0) {
     return [measured, el("p", { class: "muted", text: t("ui.evaluate.groups.none") })];
@@ -315,7 +316,7 @@ async function loadGroups(s) {
     s.cache.set(key, answer);
     if (token === s.token) {
       s.picker.hidden = false;
-      s.body.replaceChildren(...drawGroups(answer, s.projectId, s.measure));
+      s.body.replaceChildren(...drawGroups(answer, s.projectId, s.measure, s.changed));
     }
   } catch (error) {
     if (token === s.token) {
@@ -367,6 +368,7 @@ export function createGroups(project, base) {
 export function showGroups(s, card) {
   s.number = card.number;
   s.measure = card.measure ?? null;
+  s.changed = card.measure_not_comparable ?? [];
   s.waiting = card.output === "region_probs" ? null : waitingKey(card.measure, "ui.evaluate.groups.not_measured");
   s.picker.hidden = card.output === "region_probs";  // a version of regions cannot be split: no buttons that do nothing
   loadGroups(s);

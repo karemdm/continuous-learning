@@ -386,14 +386,32 @@ export function anomalyLevelNotes(levels) {
   return notes;
 }
 
+/** The sentence of each reason the measure of a version no longer grades the images kept to measure of now. */
+const CHANGED_SINCE = { roles: "ui.evaluate.changed.roles", exclusions: "ui.evaluate.changed.exclusions" };
+
 /**
- * Say that a block of Evaluate measured other images than the card of its version: only a version made before it
- * kept the images it measured reads the images and groups of now, so its n can differ from the card's.
+ * Say why the measure of a version counts other images than the ones kept to measure now: images changed role
+ * (taught or kept to measure) or were excluded since it was measured.
+ * @param {Object|null|undefined} card - the version card (`measure_not_comparable`, the reasons).
+ * @returns {string} the sentences, or "" when the measure still grades the images of now.
+ */
+export function changedSinceText(card) {
+  return (card?.measure_not_comparable ?? []).filter((reason) => CHANGED_SINCE[reason]).map((reason) => t(CHANGED_SINCE[reason])).join(" ");
+}
+
+/**
+ * Say that a block of Evaluate measured other images than the card of its version, and why: images changed role or
+ * were excluded since the version was measured, or (with no such change) the version is older than the record of
+ * the images it measured, so the block reads the images and groups of now and its n differs from the card's.
  * @param {Object|null|undefined} measure - the measure of the card (`n`, a number of images).
  * @param {number} measured - the images the block measured.
+ * @param {string[]} [changed] - `measure_not_comparable` of the card: what changed since it was measured.
  * @returns {string} the sentence, or "" when both count the same images (or the card counts no images).
  */
-export function setDiffersText(measure, measured) {
+export function setDiffersText(measure, measured, changed = []) {
   const n = measure?.n;
-  return typeof n === "number" && n !== measured ? t("ui.evaluate.set_differs", { n }) : "";
+  if (typeof n !== "number" || n === measured) {
+    return "";
+  }
+  return t(changed.length > 0 ? "ui.evaluate.set_changed" : "ui.evaluate.set_differs", { n });
 }
