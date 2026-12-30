@@ -1,0 +1,1 @@
+- Internal: remove the unused option of a job that cannot go on from the middle; imports and exports always resume.

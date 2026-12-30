@@ -72,18 +72,6 @@ def test_a_running_job_that_can_be_made_again_goes_back_to_the_queue_from_the_st
     assert entries["j0001"].resume == Resume("demo", {})
 
 
-def test_an_export_waiting_at_the_restart_waits_again_and_a_started_one_ends_interrupted(path):
-    resume = {"name": "demo", "args": {}, "midway": False}
-    started = "2026-01-01T00:00:01+00:00"
-    jobs = [stored_job(1, "running", resume=resume, started=started), stored_job(2, "queued", resume=resume)]
-    write_json(path, {"format_version": 1, "jobs": jobs})
-    entries, _ = read_queue(path)
-    ran, waiting = entries["j0001"].job, entries["j0002"].job
-    assert (ran.state, ran.error_code, ran.resumable) == ("failed", "interrupted", False)
-    assert (waiting.state, waiting.resumed) == ("queued", 0)
-    assert entries["j0002"].resume == Resume("demo", {}, midway=False)
-
-
 def test_a_job_that_stopped_cleanly_keeps_its_crash_restart(path):
     resume = {"name": "demo", "args": {}}
     stopped = stored_job(

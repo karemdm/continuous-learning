@@ -33,9 +33,6 @@ def test_a_resume_that_is_not_a_name_and_arguments_reads_as_none():
     assert Resume.from_json(None) is None and Resume.from_json({"name": 3, "args": {}}) is None
     assert Resume.from_json({"name": "x", "args": {"a": 1}}) == Resume("x", {"a": 1})
     assert Resume.from_json(Resume("x", {"a": 1}).to_json()) == Resume("x", {"a": 1})
-    waiting_only = Resume("x", {}, midway=False)
-    assert waiting_only.to_json() == {"name": "x", "args": {}, "midway": False}
-    assert Resume.from_json(waiting_only.to_json()) == waiting_only
 
 
 def test_the_resume_is_kept_in_the_queue_until_the_job_is_finished():
@@ -54,10 +51,8 @@ def test_a_waiting_job_always_goes_back_and_a_running_one_only_until_the_limit()
     assert not goes_back(True, 0, None)  # a job queued without a resume never runs again by itself
 
 
-def test_a_job_that_cannot_go_on_from_the_middle_goes_back_only_while_it_never_started():
-    waiting_only = Resume("x", {}, midway=False)
-    assert goes_back(True, 0, waiting_only) and not goes_back(False, 0, waiting_only)
-    assert goes_on(Resume("x", {})) and not goes_on(waiting_only) and not goes_on(None)
+def test_only_a_job_with_a_resume_can_go_on_after_it_started():
+    assert goes_on(Resume("x", {})) and not goes_on(None)
 
 
 def test_the_time_a_file_was_written_is_utc_to_the_second(tmp_path):
