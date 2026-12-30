@@ -25,9 +25,11 @@ import os
 import shutil
 import tempfile
 import zipfile
+from collections.abc import Generator
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from continuous_learning.archive.ahead import in_order
 from continuous_learning.archive.contents import weight_files
 from continuous_learning.archive.manifest import CHUNK, PROJECT_PREFIX, Counter
 from continuous_learning.archive.media import (
@@ -241,6 +243,17 @@ def project_bytes(raw: bytes, relative: str, remap: JobRemap) -> bytes:
     return (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
 
 
+def write_staged(item: tuple[Path, bytes | None]) -> None:
+    """Write one prepared file of ``project/`` into the staging folder (run on a thread of the pool).
+
+    Args:
+        item: the file to write and its bytes; nothing is written when there are none.
+    """
+    target, data = item
+    if data is not None:
+        write_bytes(target, data)
+
+
 def is_card(relative: str) -> bool:
     """Tell whether a file of the project folder is the card of a version.
 
@@ -325,23 +338,44 @@ class ArchiveImport:
             lambda: self.projects.workspace.next_id(JOB_COUNTER),
         )
         names = sorted(name for name in self.manifest.files if name.startswith(PROJECT_PREFIX))
-        for done, member in enumerate(names, start=1):
+        staged = self.staged_files(names, staging, remap)
+        for done, _ in enumerate(in_order(write_staged, staged), start=1):
             if cancelled():
                 return False
-            relative = member[len(PROJECT_PREFIX) :]
-            target = staging / remap.relative(relative)
-            if relative.lower().endswith(TEXT_SUFFIXES):
-                data = project_bytes(self.archive.read(member), relative, remap)
-                check_paths(relative, data, member)
-                self.counter.see(relative, data)
-                if relative == PROJECT_FILE:
-                    self.project_file = data
-                else:
-                    write_bytes(target, data)
-            else:
-                copy_member(self.archive, member, target)
             progress(done, len(names), "project")
         return True
+
+    def staged_files(
+        self, names: list[str], staging: Path, remap: JobRemap
+    ) -> Generator[tuple[Path, bytes | None]]:
+        """Prepare the files of ``project/`` one by one; the caller writes them.
+
+        The archive is read, the new job ids are given and the counts are taken on the thread that calls this;
+        a file that is not JSON is copied out at once (it can be large), and ``project.json`` is kept.
+
+        Args:
+            names: the members of ``project/``, in order.
+            staging: the staging folder.
+            remap: the new job ids.
+
+        Yields:
+            The file to write and its bytes; None for a file already copied or kept.
+        """
+        for member in names:
+            relative = member[len(PROJECT_PREFIX) :]
+            target = staging / remap.relative(relative)
+            if not relative.lower().endswith(TEXT_SUFFIXES):
+                copy_member(self.archive, member, target)
+                yield target, None
+                continue
+            data = project_bytes(self.archive.read(member), relative, remap)
+            check_paths(relative, data, member)
+            self.counter.see(relative, data)
+            if relative == PROJECT_FILE:
+                self.project_file = data
+                yield target, None
+            else:
+                yield target, data
 
     def move_in(self, project_id: str, name: str) -> None:
         """Move the staged files into the folder of the new project, then write its ``project.json``.

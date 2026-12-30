@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from continuous_learning.archive import scrub, writer
+from continuous_learning.archive import ahead, scrub, writer
 from continuous_learning.archive.contents import DATA, Planned
 from continuous_learning.archive.manifest import ARCHIVE_FORMAT_VERSION, MANIFEST_NAME, ArchiveEntry
 from continuous_learning.archive.media import IMAGE_MISSING
@@ -214,6 +214,8 @@ def save_at_first_file(path, data, done, total, phase):
 
 def test_labels_are_read_an_image_at_a_time_and_a_label_saved_meanwhile_goes_in(kit, tmp_path, monkeypatch):
     monkeypatch.setattr(writer, "HOLD_SECONDS", 0)
+    monkeypatch.setattr(writer, "worker_count", lambda: 1)
+    monkeypatch.setattr(writer, "AHEAD_PER_WORKER", 1)  # a window of one image
     holds = []
     real_lock = kit.projects.lock
     counted = lambda project_id: holds.append(project_id) or real_lock(project_id)  # noqa: E731
@@ -237,3 +239,21 @@ def test_an_export_names_each_step_it_reports(kit, tmp_path):
         lambda done, total, phase: phases.append(phase),
     )
     assert list(dict.fromkeys(phases)) == ["project_files", "labels", "images"]
+
+
+def test_many_threads_write_the_same_archive_as_one_and_a_cancel_stops_between_images(
+    kit, tmp_path, monkeypatch
+):
+    write_archive(kit.projects, kit.pid, tmp_path / "one.zip")
+    monkeypatch.setattr(ahead, "worker_count", lambda: 4)
+    write_archive(kit.projects, kit.pid, tmp_path / "many.zip")
+    with zipfile.ZipFile(tmp_path / "one.zip") as one, zipfile.ZipFile(tmp_path / "many.zip") as many:
+        assert one.namelist() == many.namelist()
+        assert all(one.read(name) == many.read(name) for name in one.namelist())
+    seen = []
+    progress = lambda done, total, phase: seen.append(phase)  # noqa: E731
+    found = write_archive(
+        kit.projects, kit.pid, tmp_path / "c.zip", None, progress, lambda: seen.count("labels") >= 2
+    )
+    assert found is None
+    assert seen.count("labels") == 2

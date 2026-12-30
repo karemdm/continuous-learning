@@ -18,8 +18,10 @@ import time
 import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 
+from continuous_learning.archive.ahead import in_order
 from continuous_learning.archive.contents import WEIGHTS, Planned, image_files, image_of, plan_project
 from continuous_learning.archive.manifest import (
     CHUNK,
@@ -45,6 +47,7 @@ from continuous_learning.core.errors_projects import DiskFull
 from continuous_learning.core.job_entry import Cancelled
 from continuous_learning.core.phases import IMAGES, LABELS, PROJECT_FILES
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.data.media.image_parallel import AHEAD_PER_WORKER, worker_count
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.versions.models import MODELS_FOLDER
 from continuous_learning.projects.projects import Projects
@@ -148,17 +151,19 @@ def project_summary(scrubber: Scrubber, project_dir: Path) -> JsonObject:
     return scrubber.object(summary)
 
 
-def file_bytes(scrubber: Scrubber, planned: Planned) -> bytes | None:
+def file_bytes(scrubber: Scrubber, planned: Planned, raw: bytes | None = None) -> bytes | None:
     """Read a file of the project as it goes into the archive.
 
     Args:
         scrubber: the cleaner of the archive.
         planned: the file.
+        raw: the bytes of the file when they were read already; read here when None.
 
     Returns:
         The bytes, JSON cleaned of paths; None when a JSON file cannot be read (it is left out).
     """
-    raw = planned.path.read_bytes()
+    if raw is None:
+        raw = planned.path.read_bytes()
     if not planned.is_text:
         return raw
     try:
@@ -167,6 +172,19 @@ def file_bytes(scrubber: Scrubber, planned: Planned) -> bytes | None:
         return scrubber.json_bytes(raw)
     except ValueError:
         return None
+
+
+def read_image(project_dir: Path, image_id: str) -> list[tuple[Planned, bytes]]:
+    """Read the label file and the masks of one image as they are now (run on a thread of the pool).
+
+    Args:
+        project_dir: the project folder.
+        image_id: the image.
+
+    Returns:
+        Each file of the image, in the order of the plan, with its bytes.
+    """
+    return [(planned, planned.path.read_bytes()) for planned in image_files(project_dir, image_id)]
 
 
 class ArchiveWriter:
@@ -218,11 +236,12 @@ class ArchiveWriter:
                 target.write(chunk)
         self.manifest.files.append(ArchiveEntry(name, digest.hexdigest(), size))
 
-    def project_file(self, planned: Planned) -> None:
+    def project_file(self, planned: Planned, raw: bytes | None = None) -> None:
         """Write one file of the project folder, or count why it stays out.
 
         Args:
             planned: the file.
+            raw: its bytes when they were read already (a file of weights is never read this way).
         """
         name = PROJECT_PREFIX + planned.relative
         if planned.role == WEIGHTS:
@@ -233,7 +252,7 @@ class ArchiveWriter:
             version, inside = planned.relative.split("/", 2)[1:]
             self.weights.setdefault(version, []).append(inside)
             return
-        data = file_bytes(self.scrubber, planned)
+        data = file_bytes(self.scrubber, planned, raw)
         if data is None:
             self.manifest.skip("damaged")
             return
@@ -280,20 +299,43 @@ class ArchiveWriter:
         """
         project_dir = projects.path_of(project_id)
         pending = list(images.counts.items())
+        window = (
+            worker_count() * AHEAD_PER_WORKER
+        )  # the images read at once, a few threads ahead of the writer
         position = 0
         while position < len(pending):
             with projects.lock(project_id):
                 ends = time.monotonic() + HOLD_SECONDS
-                while position < len(pending):  # one image at least per hold
-                    if cancelled():
+                while position < len(pending):  # one window at least per hold
+                    batch = pending[position : position + window]
+                    position += len(batch)
+                    if not self.write_batch(project_dir, batch, images, cancelled):
                         return False
-                    image_id, count = pending[position]
-                    position += 1
-                    for planned in image_files(project_dir, image_id):
-                        self.project_file(planned)
-                    images.advance(count)
                     if time.monotonic() >= ends:
                         break
+        return True
+
+    def write_batch(
+        self, project_dir: Path, batch: list[tuple[str, int]], images: ImagePlan, cancelled: Cancelled
+    ) -> bool:
+        """Write the files of some images: read by a few threads, cleaned and written here in order.
+
+        Args:
+            project_dir: the project folder.
+            batch: the (image id, files found by the plan) of each image.
+            images: the images with files, and the progress.
+            cancelled: checked before each image.
+
+        Returns:
+            False when the export was cancelled.
+        """
+        read = partial(read_image, project_dir)
+        for (_, count), files in zip(batch, in_order(read, [image_id for image_id, _ in batch]), strict=True):
+            if cancelled():
+                return False
+            for planned, raw in files:
+                self.project_file(planned, raw)
+            images.advance(count)
         return True
 
     def store_files(
