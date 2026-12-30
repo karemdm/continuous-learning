@@ -9,8 +9,9 @@ The texts come from the route, not from a copy under ``static/``, so ``i18n/*.js
 import hashlib
 import json
 import mimetypes
+import os
 import re
-from functools import lru_cache
+from functools import cache, lru_cache
 from pathlib import Path, PurePath
 from typing import Literal
 from urllib.parse import parse_qs
@@ -148,22 +149,40 @@ class VersionedStaticFiles(CachedFiles):
         return response
 
 
+@cache
+def direct_imports(module: Path) -> tuple[Path, ...]:
+    """Read a module once and list the files it imports with a static ``import`` (``import()`` is left out).
+
+    The result is kept per module, so the walks of the shell and of every page share one read of each file.
+
+    Args:
+        module: the path of the module, already resolved.
+
+    Returns:
+        The paths of the imported files that exist, normalised without touching the disk for each one.
+    """
+    found = []
+    for match in STATIC_IMPORT.finditer(module.read_text(encoding="utf-8")):
+        target = Path(os.path.normpath(module.parent / (match[1] or match[2])))
+        if target.is_file():
+            found.append(target)
+    return tuple(found)
+
+
 def imported_modules(start: Path) -> set[Path]:
     """Find the modules a module imports, directly or through another one (``import()`` is left out).
 
     Args:
-        start: the path of the module.
+        start: the path of the module, already resolved.
 
     Returns:
-        The resolved paths of the modules, without ``start`` itself.
+        The paths of the modules, without ``start`` itself.
     """
     seen = {start}
     pending = [start]
     while pending:
-        module = pending.pop()
-        for match in STATIC_IMPORT.finditer(module.read_text(encoding="utf-8")):
-            target = (module.parent / (match[1] or match[2])).resolve()
-            if target not in seen and target.is_file():
+        for target in direct_imports(pending.pop()):
+            if target not in seen:
                 seen.add(target)
                 pending.append(target)
     return seen - {start}
