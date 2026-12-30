@@ -12,7 +12,7 @@ Only the images kept to measure count, as in Measure: an image nearly the same a
 left out (``similar_to_example``). The answer says on how many images it was drawn (``n``).
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 from continuous_learning.core.errors_ml import CoverageNotAvailable
@@ -213,6 +213,8 @@ def version_coverage(
     target: float | None = None,
     resamples: int = RESAMPLES,
     seed: int = SEED,
+    apart: Callable[[tuple[list[float], list[bool], list[str], list[str]], float | None, float], JsonObject]
+    | None = None,
 ) -> JsonObject:
     """Draw the coverage of the Likely level of a version from what it kept.
 
@@ -227,6 +229,8 @@ def version_coverage(
         target: the share of right answers wanted, in (0, 1], or None.
         resamples: bootstrap resamples.
         seed: the seed.
+        apart: counts the Likely answers of a target with cross-fitting (``likely_target.crossfit_likely``);
+            without it the target is read on the images that chose the level only.
 
     Returns:
         ``coverage.coverage_curve`` with ``model``, ``type``, ``floor`` and ``similar_to_example``.
@@ -257,4 +261,11 @@ def version_coverage(
         floor = FLOOR_PER_SIDE
         enough = sides_enough(right)
     found = coverage_curve(scores, right, group_ids, enough, current, target, resamples, seed)
+    asked = found.get("target")
+    if apart is not None and target is not None and isinstance(asked, dict) and asked["reachable"]:
+        counted = apart((list(scores), list(right), list(group_ids), list(truth)), current, target)
+        asked["apart"] = counted
+        if counted["accuracy"] is None:  # reached only on the images that chose it: not used
+            asked["reachable"] = False
+            asked["reason"] = "unreachable_apart"
     return {**found, "model": number, "type": annotation_type, "floor": floor, "similar_to_example": left_out}

@@ -4620,6 +4620,8 @@
   "ui.likely.target_after": "% certas",
   "ui.likely.target_invalid": "Digite um número de {min} a {max}.",
   "ui.likely.reached": "No nível que chega lá, {cover} seriam respondidas como Provável, {right}.",
+  "ui.likely.reached_apart": "Contando à parte, com cada imagem respondida com o nível achado nas outras imagens, {cover} seriam respondidas como Provável, {right}.",
+  "ui.likely.unreachable_apart": "{target} certas está fora de alcance contando à parte: só é alcançado nas imagens que escolheram o nível. Com cada imagem respondida com o nível achado nas outras imagens, {cover} seriam respondidas como Provável, poucas para garantir.",
   "ui.likely.unreachable": "{target} certas não é alcançável com as imagens reservadas para medir.",
   "ui.likely.unreachable_why": "Ainda não dá para garantir {target} certas: o nível mais seguro acerta {right} de {n}, mas com tão poucas imagens reservadas para medir a parcela real pode ser de só {low}. Reserve mais imagens para medir para estreitar essa margem.",
   "ui.likely.use": "Usar este nível na próxima rodada",

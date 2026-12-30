@@ -37,6 +37,31 @@ def test_a_classifier_is_drawn_from_its_kept_answers(tmp_path):
     assert found["target"]["reachable"] and found["target"]["level"]["level"] >= 0.1
 
 
+def test_a_target_reached_only_on_the_images_that_chose_it_is_out_of_reach_apart(tmp_path):
+    number, entries = classifier(tmp_path)
+    found = reader.version_coverage(
+        tmp_path,
+        "classification",
+        number,
+        entries,
+        {},
+        target=0.85,
+        apart=lambda *_: {"accuracy": None, "n": 3},
+    )
+    asked = found["target"]
+    assert not asked["reachable"] and asked["reason"] == "unreachable_apart" and asked["apart"]["n"] == 3
+    kept = reader.version_coverage(
+        tmp_path,
+        "classification",
+        number,
+        entries,
+        {},
+        target=0.85,
+        apart=lambda *_: {"accuracy": {}, "n": 20},
+    )
+    assert kept["target"]["reachable"] and kept["target"]["apart"]["n"] == 20
+
+
 def test_a_class_below_the_floor_gives_not_enough_data(tmp_path):
     number, entries = classifier(tmp_path, count=16)
     found = reader.version_coverage(tmp_path, "classification", number, entries, {})
