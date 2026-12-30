@@ -613,14 +613,14 @@ def test_a_pause_that_would_start_again_asks_first_and_a_paused_job_shows_what_i
         return {
           said: said.includes("ui.activity.pause_restarts"), agreed, quiet,
           asked: calls.filter((url) => url.endsWith("/cancel")),
-          states: [mod.shownState({ state: "cancelled", resumable: true }), mod.shownState({ state: "cancelled" })],
+          states: ["cancelled", "failed"].flatMap((state) => [mod.shownState({ state, resumable: true }), mod.shownState({ state })]),
           row: rows()[0],
         };
         """,
     )
     assert shown["said"] and shown["agreed"] and shown["quiet"]
     assert shown["asked"] == ["/api/jobs/j1/cancel", "/api/jobs/j2/cancel"]
-    assert shown["states"] == ["paused", "cancelled"]
+    assert shown["states"] == ["paused", "cancelled", "paused", "failed"]  # interrupted, it can go on as well
     assert shown["row"]["tail"] == "Paused" and shown["row"]["text"].endswith("Kept 3 of 8")
 
 

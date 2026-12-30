@@ -200,12 +200,13 @@ const other = { id: "i", state: "done", kind: "import" };
 const paused = await ask([other, learn("b", "cancelled", { resumable: true }), learn("a", "done")]);
 const later = await ask([learn("c", "done"), learn("b", "cancelled", { resumable: true })]);
 const lost = await ask([learn("b", "cancelled", { resumable: false })]);
+const interrupted = await ask([learn("d", "failed", { error_code: "interrupted", resumable: true })]);
 answers = [{ status: 500, body: { code: "boom" } }];
 const unread = await mod.findPausedJob("p1", () => true);
-return { paused, later, lost, unread };
+return { paused, later, lost, interrupted, unread };
 """,
     )
-    assert seen == {"paused": "b", "later": None, "lost": None, "unread": None}
+    assert seen == {"paused": "b", "later": None, "lost": None, "interrupted": "d", "unread": None}
 
 
 @needs_node
