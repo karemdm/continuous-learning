@@ -2,8 +2,10 @@
  * The Likely level a person chose in Evaluate ("Use this level for the next round"), as Train and Label review show
  * it: one quiet line that says how many images kept to measure the level answers as Likely and how many of those are
  * right, with the interval, and links to Evaluate where it is changed. The choice is kept as a target share right; the
- * next version turns it into its own level, and its card says which level it used (`usedText`). The words of the shares are rounded down, and a
- * share is never written without its count.
+ * next version turns it into its own level, and its card says which level it used (`usedText`). Every screen writes
+ * the shares one way: the share of images answered Likely is rounded as usual (it is a count, not a claim of quality),
+ * the share right and the low end of its interval are rounded down and the high end up, so an interval never reads
+ * narrower than it was measured. A share is never written without its count.
  * @module components/likely-choice
  */
 
@@ -23,6 +25,15 @@ export function percentDown(share) {
 }
 
 /**
+ * Write a share rounded up to a whole percent, for the high end of an interval: 90.9% reads 91%, never 90%.
+ * @param {number} share - from 0 to 1.
+ * @returns {string} for example "91%".
+ */
+export function percentUp(share) {
+  return formatPercent(Math.ceil(share * 100 - 1e-9) / 100);
+}
+
+/**
  * Write a share asked for as it was typed, with a tenth when it has one (99.5%).
  * @param {number} share - from 0 to 1.
  * @returns {string} for example "95%" or "99.5%".
@@ -34,20 +45,20 @@ export function targetPercent(share) {
 /**
  * Write the share of right answers with its interval.
  * @param {{value: number, low: number, high: number}} accuracy - the estimate.
- * @returns {string} for example "96% right (91 to 98%)".
+ * @returns {string} for example "96% right (91 to 99%)": the value and the low end rounded down, the high end up.
  */
 export function rightText(accuracy) {
-  return t("ui.likely.right", { value: percentDown(accuracy.value), low: percentDown(accuracy.low), high: percentDown(accuracy.high) });
+  return t("ui.likely.right", { value: percentDown(accuracy.value), low: percentDown(accuracy.low), high: percentUp(accuracy.high) });
 }
 
 /**
  * Write how many images a level answers as Likely, with the count first.
  * @param {{n: number, coverage: number}} row - a row of the curve.
  * @param {number} total - the images kept to measure the curve was drawn on.
- * @returns {string} for example "74 of 150 images (49%)".
+ * @returns {string} for example "74 of 150 images (49%)", the share rounded as usual (123 of 130 reads 95%).
  */
 export function coverText(row, total) {
-  return t("ui.likely.cover", { count: row.n, shown: formatNumber(row.n), total: formatNumber(total), share: percentDown(row.coverage) });
+  return t("ui.likely.cover", { count: row.n, shown: formatNumber(row.n), total: formatNumber(total), share: formatPercent(row.coverage) });
 }
 
 /**

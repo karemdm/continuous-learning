@@ -1602,7 +1602,9 @@ Three levels plus one state, each with icon, word and position:
   for the next version, never making a version current. A version that misses most defects says so as its next step.
 - **Likely level, chosen on purpose** (classification and anomaly, in Evaluate): the level a version calibrated can be
   replaced by one a person picks on the coverage curve of the images kept to measure, saying what it costs ("139 of
-  150 images (92%) answered as Likely, 98% right (96 to 100%)"). The shares are rounded down and always follow their
+  150 images (92%) answered as Likely, 98% right (96 to 100%)"). Every Likely share follows one rule on every
+  screen: the share of images answered Likely is rounded as usual, the share right and the low end are rounded
+  down and the high end up, so an interval never reads narrower than measured; a share always follows its
   count; a level backed by fewer than 10 answers has no percentage. The raw level never shows. The choice is kept as a
   target share right, never as a raw level, and Train and Label review show it in one line with "Change in Evaluate".
   It creates nothing by itself and never makes a version current, but the next version made for the type turns the
@@ -1709,7 +1711,8 @@ the name and each interval under its value. When no group changed clearly it say
 cannot be compared (the same version twice, or a version without a measure), and a pair where a version kept no
 answers, or of regions, says why.
 
-The share of Likely answers that are right is a count with its share rounded down ("58 of them (100%) are right"). The page
+The share of Likely answers that are right is a count with its share rounded down ("58 of them (100%) are
+right"), written as on the Likely level section. The page
 ends with one **Next step**, by a fixed rule: a version without numbers asks for more images kept to measure (Open Data);
 a version that is not the current one asks whether to make it current (Open Versions); with one measured version, label
 more and learn again (Open Label); with several, compare two of them (Open Versions).

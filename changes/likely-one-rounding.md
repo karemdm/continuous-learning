@@ -1,0 +1,1 @@
+- Evaluate writes every Likely share with one rounding rule: the share of images answered Likely rounded as usual, the share right and the low end rounded down, the high end rounded up.
