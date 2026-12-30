@@ -85,11 +85,15 @@ const NO_LEVEL = { too_few_examples: "ui.likely.none_few", unreachable: "ui.like
 /** The sentence of a version that kept its own level, by the reason the target was not used. */
 const OWN_REASONS = { unreachable: "ui.likely.used_unreachable", not_enough_data: "ui.likely.used_short" };
 
+/** The reason of a version whose target is reached only on the images that chose the level. */
+const APART_REASON = "unreachable_apart";
+
 /**
  * Write the Likely level a version used: the one that reaches the target chosen on an earlier version, or its own
  * with the reason the target could not be used. The counts are the cross-fitted ones (`cross_fitted`: each image
- * answered with the level the target gives on the other images); with too few answers for those, the counts on the
- * images that chose the level are given and said to be so.
+ * answered with the level the target gives on the other images). A target reached only on the images that chose the
+ * level (too few answers counted apart) is not used, and the sentence gives the count apart; a version made before
+ * that rule gives the counts on the images that chose the level, said to be so, with the count apart.
  * @param {number} model - the version.
  * @param {Object|null|undefined} used - `likely_level` of its card.
  * @param {string} type - the annotation type (the anomaly type answers Likely abnormal).
@@ -122,10 +126,24 @@ export function usedText(model, used, type, own = null) {
   }
   if (used.source === "target" && used.accuracy) {
     const key = type === ANOMALY ? "ui.likely.used_target_anomaly" : "ui.likely.used_target";
-    const same = apart ? ` ${t("ui.likely.same_images")}` : "";  // too few answers to count apart: said plainly
+    const counted = apart ? t(apartKey(type), { cover: coverText(apart, used.measured) }) : "";
+    const same = apart ? ` ${t("ui.likely.same_images")} ${counted}` : "";  // too few answers counted apart
     return t(key, { ...words, cover: coverText(used, used.measured), right: rightText(used.accuracy) }) + same;
   }
+  if (used.reason === APART_REASON && apart) {
+    const key = type === ANOMALY ? "ui.likely.used_unreachable_apart_anomaly" : "ui.likely.used_unreachable_apart";
+    return t(key, { ...words, cover: coverText(apart, used.measured) });
+  }
   return t(OWN_REASONS[used.reason] ?? OWN_REASONS.unreachable, words);
+}
+
+/**
+ * Give the sentence of the Likely answers counted apart, by type.
+ * @param {string} type - the annotation type (the anomaly type answers Likely abnormal).
+ * @returns {string} the key of the sentence.
+ */
+function apartKey(type) {
+  return type === ANOMALY ? "ui.likely.apart_count_anomaly" : "ui.likely.apart_count";
 }
 
 /**

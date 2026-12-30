@@ -110,17 +110,37 @@ def test_a_level_from_a_target_says_its_cross_fitted_counts_or_that_they_came_fr
         "usedText",
         f"[usedText(4, {{{base}, accuracy: {accuracy}, {apart}}}, 'classification'),"
         f" usedText(4, {{{base}, accuracy: {accuracy}, {apart}}}, 'anomaly'),"
-        f" usedText(4, {{{base}, accuracy: {accuracy}, {few}}}, 'classification')]",
+        f" usedText(4, {{{base}, accuracy: {accuracy}, {few}}}, 'classification'),"
+        f" usedText(4, {{{base}, accuracy: {accuracy}, {few}}}, 'anomaly')]",
     )
     assert found == [
         "ui.likely.used_target_cross_fitted",
         "ui.likely.used_target_cross_fitted_anomaly",
-        "ui.likely.used_target ui.likely.same_images",
+        "ui.likely.used_target ui.likely.same_images ui.likely.apart_count",
+        "ui.likely.used_target_anomaly ui.likely.same_images ui.likely.apart_count_anomaly",
     ]
     for language in ("en", "pt"):
         words = texts(language)
         for key in ("used_target_cross_fitted", "used_target_cross_fitted_anomaly", "same_images"):
             assert words[f"ui.likely.{key}"]
+        for key in ("apart_count", "apart_count_anomaly"):
+            assert "{cover}" in words[f"ui.likely.{key}"]
+
+
+@needs_node
+def test_a_target_reached_only_on_its_own_images_is_not_used_and_says_the_count_apart():
+    base = "source: 'own', target: 0.9, from_model: 2, reason: 'unreachable_apart', level: null, measured: 36"
+    apart = "cross_fitted: {counted: 'cross_fitted', n: 0, coverage: 0, right: 0, accuracy: null}"
+    found = node_json(
+        MODULE,
+        "usedText",
+        f"[usedText(11, {{{base}, {apart}}}, 'classification'), usedText(11, {{{base}, {apart}}}, 'anomaly')]",
+    )
+    assert found == ["ui.likely.used_unreachable_apart", "ui.likely.used_unreachable_apart_anomaly"]
+    for language in ("en", "pt"):
+        words = texts(language)
+        for key in ("used_unreachable_apart", "used_unreachable_apart_anomaly"):
+            assert "{cover}" in words[f"ui.likely.{key}"] and "{target}" in words[f"ui.likely.{key}"]
 
 
 @needs_node

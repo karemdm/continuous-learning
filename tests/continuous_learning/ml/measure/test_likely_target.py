@@ -191,3 +191,17 @@ def test_cross_fitting_below_the_floor_has_no_accuracy():
     )
     apart = lt.crossfit_likely(points, None, 0.9)
     assert apart["accuracy"] is None and apart["n"] <= 8
+
+
+def test_a_target_reached_only_on_the_images_that_chose_it_is_not_used():
+    count = 36
+    points = (
+        [0.5 + n / 100 for n in range(count)],
+        [True] * count,
+        [f"g{n}" for n in range(count)],
+        ["a", "b", "c"] * (count // 3),
+    )
+    used = lt.level_for(points, True, None, {"target": 0.9, "model": 2})
+    assert used["source"] == "own" and used["reason"] == "unreachable_apart" and used["level"] is None
+    assert used["measured"] == count and used["cross_fitted"]["accuracy"] is None
+    assert used["cross_fitted"]["n"] < 10

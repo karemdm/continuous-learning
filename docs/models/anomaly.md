@@ -62,7 +62,8 @@ version keeps its answers. The next anomaly version turns the goal chosen last i
 images kept to measure. Counting its shares on the same images would be optimistic, so they are cross-fitted
 (`ml/measure/crossfit.py`): the images kept to measure are split in 5 parts, whole physical parts together, and
 each part is counted with the threshold the goal gives on the other four (`at_threshold.counted` `cross_fitted`).
-A Likely level that came from a target share right is counted the same way (`likely_level.cross_fitted`). The
+A Likely level that came from a target share right is counted the same way (`likely_level.cross_fitted`); when
+that gives fewer than 10 Likely answers, the version keeps its own level (`reason` `unreachable_apart`). The
 version keeps what it used in its card as `threshold_level` (`source` `target`, or `own` with `reason`
 `not_enough_data` below the floor). When a version finds fewer than half of the defect images at
 its threshold, the next step of Evaluate says so and suggests more Normal examples, a larger size or a goal.

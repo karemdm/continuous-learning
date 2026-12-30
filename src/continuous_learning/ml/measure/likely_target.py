@@ -11,17 +11,19 @@ keeps what it used (``likely_level``):
 - ``source`` ``target``: the level that reaches the target, with how many images kept to measure it answers
   as Likely and how many of them are right;
 - ``source`` ``own``: the level the version calibrated on its examples, with ``reason`` ``unreachable`` when
-  no level reaches the target, ``not_enough_data`` below the floor of the measure, or no reason without a
-  target.
+  no level reaches the target, ``unreachable_apart`` when a level reaches it only on the images that chose it
+  (counted apart, fewer than ``LIKELY_MIN_ANSWERS`` answers would be Likely), ``not_enough_data`` below the
+  floor of the measure, or no reason without a target.
 
 The choice made last (``chosen_at``) among the versions of the type is the one used. Only the images kept to
 measure count, as in Measure: an image nearly the same as an example of the version is left out.
 
-The row of the curve at the level is counted on the images that chose it, so it is optimistic. With
-``source`` ``target`` the card also keeps ``cross_fitted`` (``crossfit_likely``): each image kept to measure
-is answered with the level the target gives on the other images (``ml/measure/crossfit.py``), and ``n``,
-``coverage``, ``right`` and ``accuracy`` (a 95% Wilson interval, none below ``LIKELY_MIN_ANSWERS`` answers)
-say what to expect on new images.
+The row of the curve at the level is counted on the images that chose it, so it is optimistic. The card
+also keeps ``cross_fitted`` (``crossfit_likely``) whenever a level reaches the target: each image kept to
+measure is answered with the level the target gives on the other images (``ml/measure/crossfit.py``), and
+``n``, ``coverage``, ``right`` and ``accuracy`` (a 95% Wilson interval, none below ``LIKELY_MIN_ANSWERS``
+answers) say what to expect on new images. Without that interval the target is not surely reachable on new
+images, so the version keeps its own level (``unreachable_apart``).
 """
 
 from collections.abc import Mapping, Sequence
@@ -55,6 +57,7 @@ from continuous_learning.ml.versions.models import LIKELY_FILE, numbers, version
 TARGET = "target"  # the level reaches the target chosen
 OWN = "own"  # the level the version calibrated on its examples
 UNREACHABLE = "unreachable"  # no level of the version surely reaches the target
+UNREACHABLE_APART = "unreachable_apart"  # a level reaches it only on the images that chose it
 MARGIN_DIGITS = 4  # a suggestion keeps its margin with 4 decimals; the curve is drawn on those
 
 Points = tuple[list[float], list[bool], list[str], list[str]]
@@ -171,7 +174,8 @@ def level_for(points: Points, enough: bool, own: float | None, saved: JsonObject
     Returns:
         ``{source, target, from_model, reason, level, own}``; with ``source`` ``target`` also ``n``,
         ``coverage``, ``measured`` and ``accuracy`` (the row of the curve at that level, on the images that
-        chose it) and ``cross_fitted`` (``crossfit_likely``).
+        chose it) and ``cross_fitted`` (``crossfit_likely``); with ``reason`` ``unreachable_apart`` also
+        ``measured`` and ``cross_fitted``.
     """
     used: JsonObject = {
         "source": OWN,
@@ -193,6 +197,10 @@ def level_for(points: Points, enough: bool, own: float | None, saved: JsonObject
     if not reached["reachable"]:
         used["reason"] = UNREACHABLE
         return used
+    apart = crossfit_likely(points, own, float(saved["target"]))
+    if apart["accuracy"] is None:
+        used.update(reason=UNREACHABLE_APART, measured=found["n"], cross_fitted=apart)
+        return used
     row = reached["level"]
     used.update(
         source=TARGET,
@@ -201,7 +209,7 @@ def level_for(points: Points, enough: bool, own: float | None, saved: JsonObject
         coverage=row["coverage"],
         measured=found["n"],
         accuracy=row["accuracy"],
-        cross_fitted=crossfit_likely(points, own, float(saved["target"])),
+        cross_fitted=apart,
     )
     return used
 
