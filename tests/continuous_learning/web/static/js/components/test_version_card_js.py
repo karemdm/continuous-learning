@@ -231,10 +231,13 @@ def test_an_anomaly_version_without_enough_data_says_how_many_images_each_side_n
         MODULE,
         SETUP
         + """
-        return mod.referenceCell({ type: "anomaly", measure: { status: "not_enough_data", n: 35, normal: 30, abnormal: 5, floor: 10 } });
+        const card = { type: "anomaly", measure: { status: "not_enough_data", n: 35, normal: 30, abnormal: 5, floor: 10 } };
+        return [mod.referenceCell(card), mod.referenceCell(card, false, true)];
         """,
     )
-    assert shown == words("ui.models.versions.not_enough_anomaly", normal=30, abnormal=5, floor=10)
+    assert shown[0] == words("ui.models.versions.not_enough_anomaly", normal=30, abnormal=5, floor=10)
+    # the table gets a short line with the same counts and floor, the sentence stays in its tooltip
+    assert shown[1] == words("ui.models.versions.not_enough_anomaly_short", normal=30, abnormal=5, floor=10)
 
 
 @needs_node
