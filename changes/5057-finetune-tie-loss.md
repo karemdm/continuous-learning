@@ -1,0 +1,1 @@
+- Fine-tuning breaks a tie on the validation macro-F1 by the lower validation loss, so a small validation part no longer keeps the first epoch; the early stop counts from that epoch.

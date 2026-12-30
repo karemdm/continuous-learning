@@ -365,9 +365,12 @@ and keeps at least one for training (`ml/core/split.py`). The split is drawn fro
 
 **Training.** AdamW (the head learns 10 times faster than the blocks), cosine schedule, label smoothing 0.1,
 class-balanced sampling, augmentation (random crop, mirror, brightness and contrast; with `rotations`, also
-rotations by 90 degrees and vertical mirrors, for images without orientation). After each epoch the macro-F1 on
-the validation is measured and sent as an `epoch` line; the weights of the best epoch are kept and the training
-stops after `patience` epochs without a better one. A cancel stops between two batches and makes no version.
+rotations by 90 degrees and vertical mirrors, for images without orientation). After each epoch the macro-F1 and
+the cross-entropy (`val_loss`) on the validation are measured and sent as an `epoch` line; the weights of the best
+epoch are kept and the training stops after `patience` epochs without a better one. The best epoch has the highest
+macro-F1 and, on a tie, the lower validation loss: the validation part is small, so its macro-F1 moves in large
+steps and often reaches its ceiling at once, and the loss keeps telling the epochs apart. The early stop counts
+from that same best epoch, and Runs marks it the same way. A cancel stops between two batches and makes no version.
 Batch norms of frozen layers stay in evaluation mode.
 
 **Levels.** *Likely* when the margin of the softmax (best minus second best) reaches a threshold calibrated on
@@ -388,7 +391,7 @@ defaults a job gets):
 | `augmentation` | `light` | `none`, `light` (crop 85 to 100%), `strong` (crop 60 to 100%, stronger jitter) |
 | `rotations` | off | rotate and mirror the training images (textures, parts, cells) |
 | `balanced_sampling` | on | each class drawn equally often |
-| `patience` | 5 | early stopping on the validation macro-F1 (0: never) |
+| `patience` | 5 | early stopping on the validation macro-F1, ties broken by the validation loss (0: never) |
 | `validation_share` | 0.2 | share of each class for the validation |
 | `seed` | 0 | the split, the order and the augmentation |
 

@@ -307,3 +307,14 @@ def test_every_english_licence_phrase_is_in_the_catalogue_and_has_a_text_in_both
         assert texts["pt"][f"ui.models.licence.text.{key}"] != phrase
     manifests = " ".join(path.read_text(encoding="utf-8") for path in (PACKAGE / "ml").rglob("*.json"))
     assert [phrase for phrase in phrases if phrase not in manifests] == []
+
+
+@needs_node
+def test_the_best_epoch_breaks_a_tie_by_the_lower_validation_loss():
+    rows = (
+        "[{epoch: 1, val_macro_f1: 1, val_loss: 0.6}, {epoch: 2, val_macro_f1: 1, val_loss: 0.3},"
+        " {epoch: 3, val_macro_f1: 1, val_loss: 0.4}, {epoch: 4, val_macro_f1: 0.5, val_loss: 0.1}]"
+    )
+    plain = "[{epoch: 1, val_miou: 0.5}, {epoch: 2, val_miou: 0.5}]"  # no loss: the earlier epoch stays
+    expression = f"[bestEpoch({rows}), bestEpoch({plain}, 'val_miou')]"
+    assert node_json(("shell", "families.js"), "bestEpoch", expression) == [2, 1]

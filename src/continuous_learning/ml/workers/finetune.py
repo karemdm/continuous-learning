@@ -7,8 +7,10 @@ It fine-tunes a timm backbone for image classification.
 - ``fit``: build the network with its pretrained weights (the file the server downloaded and checked) and a
   new linear head with one output per class, train the last ``unfrozen_blocks`` blocks (or, with ``method``
   ``lora``, low-rank updates of the attention layers of every block, see ``_lora.py``) and the head on
-  ``inputs.train``, measure the macro-F1 on ``inputs.validation`` after every epoch (an ``epoch`` line),
-  keep the weights of the best epoch, stop early after ``patience`` epochs without improvement, then write
+  ``inputs.train``, measure the macro-F1 and the cross-entropy on ``inputs.validation`` after every epoch
+  (an ``epoch`` line), keep the weights of the best epoch (the highest macro-F1; on a tie, which a small
+  validation part makes common, the lower validation loss, so a macro-F1 that saturates early does not freeze
+  the run at its first epoch), stop early after ``patience`` epochs without such an improvement, then write
   ``weights/model.pt`` (the state dict), the softmax scores of the validation images (to calibrate the
   levels) and of ``inputs.predict`` (the images to suggest for and the reference images to measure on).
 - ``predict``: load ``inputs.weights`` and write the scores of ``inputs.predict``.
@@ -58,6 +60,55 @@ LABEL_SMOOTHING = 0.1
 NORM_NAMES = ("norm", "fc_norm", "head_drop", "conv_head", "bn2", "global_pool")
 SELF_CHECK_SIZE = 32
 LORA = "lora"
+
+
+def validation_loss(truth: np.ndarray, scores: np.ndarray) -> float:
+    """Give the mean cross-entropy of the right class over the validation images.
+
+    Args:
+        truth: ``(n,)`` the class number of every image.
+        scores: ``(n, classes)`` their softmax scores.
+
+    Returns:
+        The mean of ``-log p(right class)``, the probability clipped away from 0; 0 without images.
+    """
+    if len(truth) == 0:
+        return 0.0
+    right = scores[np.arange(len(truth)), truth]
+    return float(np.mean(-np.log(np.clip(right, 1e-7, 1.0))))
+
+
+def improves(f1: float, loss: float, best: tuple[float, float] | None) -> bool:
+    """Tell whether an epoch is better than the best so far: a higher macro-F1, or the same with a lower loss.
+
+    Args:
+        f1: the validation macro-F1 of the epoch.
+        loss: its validation loss (``validation_loss``).
+        best: the macro-F1 and the validation loss of the best epoch so far, or None before the first.
+
+    Returns:
+        True when the epoch becomes the best one (the early stop counts from it).
+    """
+    if best is None:
+        return True
+    return f1 > best[0] or (f1 == best[0] and loss < best[1])
+
+
+def best_of(best: tuple[float, int, Any] | None, history: list[dict[str, Any]]) -> tuple[float, float] | None:
+    """Give what ``improves`` compares of the best epoch so far.
+
+    Args:
+        best: the macro-F1, the epoch and the weights of the best epoch, or None before the first.
+        history: the epochs so far, each with its ``val_loss`` (an epoch of an older run without one counts
+            as the highest loss).
+
+    Returns:
+        The macro-F1 and the validation loss of the best epoch, or None before the first.
+    """
+    if best is None:
+        return None
+    row = next((row for row in history if row.get("epoch") == best[1]), {})
+    return best[0], float(row.get("val_loss", float("inf")))
 
 
 def macro_f1(truth: np.ndarray, answer: np.ndarray, classes: int) -> tuple[float, float]:
@@ -438,20 +489,22 @@ class Family:
             schedule.step()
             valid_scores = self.scores(model, valid_pixels, self.batch_size, session, "validate")
             f1, accuracy = macro_f1(valid_y, np.argmax(valid_scores, axis=1), len(self.classes))
+            val_loss = validation_loss(valid_y, valid_scores)
             metrics = {
                 "loss": round(float(np.mean(losses)) if losses else 0.0, 5),
+                "val_loss": round(val_loss, 5),
                 "val_macro_f1": round(f1, 5),
                 "val_accuracy": round(accuracy, 5),
                 "seconds": round(time.perf_counter() - epoch_start, 2),
             }
             history.append({"epoch": epoch, **metrics})
             session.epoch(epoch, epochs, metrics)
-            if best is None or f1 > best[0]:
+            if best is None or improves(f1, round(val_loss, 5), best_of(best, history)):
                 best = (f1, epoch, copy.deepcopy(model.state_dict()))
             stop = bool(patience and epoch - best[1] >= patience)
             resumable.save(epoch, history, best, stop or epoch == epochs, rng=rng.bit_generator.state)
             if stop:
-                session.log(f"early stop at epoch {epoch}: no better macro-F1 since epoch {best[1]}")
+                session.log(f"early stop at epoch {epoch}: no better epoch since epoch {best[1]}")
                 break
         train_seconds = time.perf_counter() - started + resumable.carried
         if best is None or session.cancelled():
