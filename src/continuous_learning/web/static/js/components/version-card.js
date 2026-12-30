@@ -13,7 +13,7 @@ import { formatDecimal, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { sectionHref } from "../shell/current-project.js";
 import { icon } from "../shell/icons.js";
-import { allLeftOut, anomalyLevelNotes, levelCounts, measureStatus, noMeasureText, rangeText, similarText } from "../shell/measure.js";
+import { allLeftOut, anomalyLevelNotes, changedSinceText, levelCounts, measureStatus, noMeasureText, rangeText, similarText } from "../shell/measure.js";
 import { ANOMALY, BOX_TYPES, CLASSIFICATION, SHAPE_TYPES } from "../shell/types.js";
 import { multiTiles, plainScore } from "./evaluate-multi.js";
 import { IDS_KEY, IDS_MAX } from "./ids-chip.js";
@@ -210,6 +210,16 @@ export function similarNote(measure) {
 }
 
 /**
+ * Make the line that says the measure counts images that changed role or were excluded since it was measured.
+ * @param {Object} card - the version card (`measure_not_comparable`).
+ * @returns {HTMLElement|null} the line, or null when the measure still grades the images kept to measure of now.
+ */
+function changedNote(card) {
+  const text = changedSinceText(card);
+  return text ? el("p", { class: "muted", text }) : null;
+}
+
+/**
  * Say, under "Suggestions made", that the suggestions on the images no longer come from this version.
  * @param {Object} card - the card of the version.
  * @param {number|null|undefined} suggesting - the version the suggestions on the images come from, null for none,
@@ -332,7 +342,7 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
   const dataLink = card.support_missing !== null && actions.exportData ? el("button", { type: "button", class: "btn btn-link version-data-link", onclick: () => actions.exportData(card.number) }, icon("download"), el("span", { text: t("ui.versiondata.link") })) : null;
   const params = finetuned && Object.keys(card.params ?? {}).length > 0 ? el("details", { class: "run-params" }, el("summary", { text: t("ui.models.run.params") }), el("dl", { class: "facts" }, ...paramRows(card, family).flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]))) : null;
   const curves = finetuned && (card.history?.length ?? 0) > 0 ? drawCurves({ history: card.history, epochs: card.history.length, type: card.type }, card.best_epoch ?? null, view) : null;
-  return el("section", { class: "run-card", "aria-label": title }, head, note, status, el("h3", { class: "side-label", text: t("ui.models.card.measure") }), measureTiles(card), similarNote(card.measure), ...(isAnomalyCard(card) ? anomalyLevelNotes(card.levels).map((text) => el("p", { class: "muted anomaly-note", text })) : []), likelyUsedNote(card), normalAboveLink(card), el("h3", { class: "side-label", text: t("ui.models.card.learned") }), learned, ...(finetuned ? splitNote(card.split) : []), accepted, rejections, ...warningNotes(card.warned), perClass, curves, facts, dataLink, params);
+  return el("section", { class: "run-card", "aria-label": title }, head, note, status, el("h3", { class: "side-label", text: t("ui.models.card.measure") }), measureTiles(card), similarNote(card.measure), changedNote(card), ...(isAnomalyCard(card) ? anomalyLevelNotes(card.levels).map((text) => el("p", { class: "muted anomaly-note", text })) : []), likelyUsedNote(card), normalAboveLink(card), el("h3", { class: "side-label", text: t("ui.models.card.learned") }), learned, ...(finetuned ? splitNote(card.split) : []), accepted, rejections, ...warningNotes(card.warned), perClass, curves, facts, dataLink, params);
 }
 
 /**

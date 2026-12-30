@@ -169,10 +169,21 @@ def test_the_anomaly_card_says_how_the_threshold_was_chosen_and_when_no_answer_i
 def test_a_block_that_measured_other_images_than_the_card_says_so():
     expression = (
         "[setDiffersText({n: 101}, 133), setDiffersText({n: 101}, 101),"
-        " setDiffersText({n: {images: 31}}, 40), setDiffersText(null, 4)]"
+        " setDiffersText({n: {images: 31}}, 40), setDiffersText(null, 4),"
+        " setDiffersText({n: 130}, 120, ['roles']),"
+        " changedSinceText({measure_not_comparable: ['roles', 'exclusions']}), changedSinceText({})]"
     )
-    found = node_json(("shell", "measure.js"), "setDiffersText", expression)
-    assert found == ["ui.evaluate.set_differs", "", "", ""]
+    found = node_json(("shell", "measure.js"), "changedSinceText, setDiffersText", expression)
+    # the older-version reason only when nothing changed since; a role change is named as the cause
+    assert found == [
+        "ui.evaluate.set_differs",
+        "",
+        "",
+        "",
+        "ui.evaluate.set_changed",
+        "ui.evaluate.changed.roles ui.evaluate.changed.exclusions",
+        "",
+    ]
 
 
 @needs_node

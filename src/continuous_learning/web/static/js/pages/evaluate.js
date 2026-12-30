@@ -36,7 +36,7 @@ import { icon } from "../shell/icons.js";
 import { t } from "../shell/i18n.js";
 import { learnsKind, visibleFamilies } from "../shell/families.js";
 import { startLoading } from "../shell/loading.js";
-import { allLeftOut, curvePoints, isUnscored, keptSince, measureN, measureStatus, missingText, shortByNearCopies } from "../shell/measure.js";
+import { allLeftOut, changedSinceText, curvePoints, isUnscored, keptSince, measureN, measureStatus, missingText, shortByNearCopies } from "../shell/measure.js";
 import { labelableImages } from "../shell/progress.js";
 import { modelsHref, projectHref } from "../shell/routes.js";
 import { ANOMALY, BOX_TYPES, SHAPE_TYPES, isObjectType, labeledImportKey, typePath, withTypes } from "../shell/types.js";
@@ -224,14 +224,15 @@ function openErrors(s, card, classId = "") {
 
 /**
  * Write the line under the title: what the version shown was measured on, or that it learned from every image kept to
- * measure (rather than "measured on 0 images").
+ * measure (rather than "measured on 0 images"), and whether images changed role or were excluded since.
  * @param {Object} card - the version shown.
  * @param {string} key - the line of a measured version.
  * @param {Object} params - its parameters.
  * @returns {string} the line.
  */
 function subtitle(card, key, params) {
-  return allLeftOut(card.measure) ? t("ui.evaluate.model_left_out", { model: card.number }) : t(key, params);
+  const line = allLeftOut(card.measure) ? t("ui.evaluate.model_left_out", { model: card.number }) : t(key, params);
+  return [line, changedSinceText(card)].filter(Boolean).join(". ");
 }
 
 /**

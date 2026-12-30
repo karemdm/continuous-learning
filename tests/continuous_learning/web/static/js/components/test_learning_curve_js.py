@@ -155,6 +155,33 @@ def test_a_line_joins_only_the_versions_measured_on_the_same_reference_images():
 
 
 @needs_node
+def test_a_version_next_to_a_stale_one_only_is_not_called_measured_on_other_images():
+    points = (
+        "[{number: 1, family: 'f', x: 7, value: 0.5, low: 0.4, high: 0.6, basis: 'stale:1', stale: true},"
+        " {number: 2, family: 'f', x: 8, value: 0.6, low: 0.5, high: 0.7, basis: '120:0'}]"
+    )
+    assert node_json(MODULE, "unjoined", f"unjoined({points})") == {"stale": [1], "apart": []}
+
+
+@needs_node
+def test_a_stale_version_of_a_type_that_measures_while_learning_is_asked_to_learn_again():
+    shown = dom_run(
+        MODULE,
+        CURVE_POINTS
+        + """
+        const note = (texts) => mod.drawLearningCurve(points, texts).querySelector("[data-curve-note=stale]").textContent;
+        return [note(), note(mod.ANOMALY_CURVE), note(mod.BOX_CURVE)];
+        """,
+    )
+    # classification and anomaly have no Measure again: they measure only while learning
+    assert shown == [
+        "ui.evaluate.curve.stale_learn",
+        "ui.evaluate.curve.stale_learn",
+        "ui.evaluate.curve.stale",
+    ]
+
+
+@needs_node
 def test_the_curve_names_the_versions_it_does_not_join_and_the_table_says_what_each_was_measured_on():
     shown = dom_run(
         MODULE,
@@ -171,7 +198,7 @@ def test_the_curve_names_the_versions_it_does_not_join_and_the_table_says_what_e
 def test_the_note_of_the_curve_says_lines_join_like_with_like():
     for lang in ("en", "pt"):
         texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
-        for key in ("stale", "apart"):
+        for key in ("stale", "stale_learn", "apart"):
             for form in ("one", "other"):
                 assert "{versions}" in texts[f"ui.evaluate.curve.{key}.{form}"]
         assert "All versions are measured" not in texts["ui.evaluate.curve.note"]

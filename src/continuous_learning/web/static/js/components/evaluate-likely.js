@@ -200,7 +200,7 @@ export function drawLikely(s, found) {
   if (found.status !== "measured") {
     return [drawUsed(s), el("p", { class: "muted", text: t("ui.likely.none") })].filter(Boolean);
   }
-  const differs = s.type === CLASSIFICATION ? setDiffersText(s.card?.measure, found.n) : "";
+  const differs = s.type === CLASSIFICATION ? setDiffersText(s.card?.measure, found.n, s.card?.measure_not_comparable ?? []) : "";
   // no level answers enough images Likely: the lines above say so, and an empty frame would add nothing
   const drawn = found.curve.some((row) => row.enough && row.accuracy);
   const measured = drawn ? el("p", { class: "muted", text: [t("ui.likely.measured", { count: found.n, shown: found.n }), differs].filter(Boolean).join(" ") }) : null;
