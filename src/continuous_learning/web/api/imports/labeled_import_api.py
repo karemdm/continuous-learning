@@ -7,6 +7,7 @@ labelling report.
 """
 
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, status
@@ -398,20 +399,26 @@ class CsvApply(CsvTarget, Purpose):
     unclassified: Literal["skip", "import"] = "skip"
 
 
-def read_csv(body: CsvTarget, several: bool) -> tuple[CsvScan, str]:
+def read_csv(body: CsvTarget, several: bool, workspace_root: Path) -> tuple[CsvScan, str]:
     """Read the CSV of a request.
 
     Args:
         body: the request.
         several: True when the project has several classes per image (in the classification type a class
             cell may then hold several names joined by ``;`` or ``_none``).
+        workspace_root: the data folder of the app (the CSV may not be in it, nor its rows).
 
     Returns:
         The scan and the path of the file as resolved.
+
+    Raises:
+        ExportFolderInsideWorkspace: (422) if the CSV is in the data folder of the app.
     """
     file = check_csv(body.path)
+    ensure_outside_workspace(file, workspace_root, body.path)
     several = several and body.type == CLASSIFICATION
-    return scan_csv(file, body.file_column, body.class_column, body.delimiter, several), str(file)
+    scan = scan_csv(file, body.file_column, body.class_column, body.delimiter, several, workspace_root)
+    return scan, str(file)
 
 
 @router.post("/projects/{project_id}/labeled-import/csv/preview")
@@ -427,10 +434,11 @@ def preview_csv(project_id: str, body: CsvTarget, projects: ProjectsDep) -> CsvP
     Returns:
         The names found with their image counts and the proposed mapping, the columns of the header and the
         ones used (``guessed`` is false when no usual column name was found and the first two columns were
-        taken, so the person should check them), and the rows whose file does not exist (``missing``).
+        taken, so the person should check them), and the rows whose file does not exist or may not be read
+        (``missing``: inside the data folder of the app, or on a network share other than the CSV's).
     """
     project = projects.get(project_id)
-    found, _ = read_csv(body, project.multi_label)
+    found, _ = read_csv(body, project.multi_label, projects.workspace.root)
     require_type(project, body.type)
     preview = build_preview(found.scan, project.classes_of(body.type), False, body.strip_prefix)
     return CsvPreviewOut(
@@ -468,9 +476,9 @@ def import_csv_labeled(
 
     Returns:
         The queued ``import_images`` job (202); its result has the usual counts and ``labels``, whose
-        ``missing`` lists the rows whose file was not found.
+        ``missing`` lists the rows whose file was not found or may not be read.
     """
-    found, file = read_csv(body, images.projects.get(project_id).multi_label)
+    found, file = read_csv(body, images.projects.get(project_id).multi_label, images.projects.workspace.root)
     params: dict[str, str | int] = {"source": "csv", "path": file}
     job = submit_import_labeled(
         scheduler,

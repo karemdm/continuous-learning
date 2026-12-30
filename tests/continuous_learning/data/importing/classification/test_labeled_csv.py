@@ -20,6 +20,7 @@ from continuous_learning.data.importing.classification.labeled_csv import (
     guess_columns,
     read_header,
     resolve_path,
+    row_refused,
     scan_csv,
 )
 
@@ -124,6 +125,28 @@ def test_missing_files_and_empty_cells_are_reported_not_imported(photos):
     assert found.scan.missing == ["pics/gone.jpg"]
     assert found.scan.keys == ["A", None] and found.rows == 4
     assert [item.name for item in found.scan.candidates] == ["0.jpg", "1.jpg"]
+
+
+def test_rows_in_the_data_folder_of_the_app_are_reported_not_read(photos, make_image):
+    workspace = photos / "ws"
+    make_image(workspace / "store" / "00" / "a.jpg", seed=7)
+    text = f"file,class\npics/0.jpg,A\nws/store/00/a.jpg,B\n{workspace / 'store' / '00' / 'a.jpg'},C\n"
+    found = scan_csv(write_csv(photos / "x.csv", text), None, None, workspace_root=workspace)
+    assert [item.name for item in found.scan.candidates] == ["0.jpg"]
+    assert found.scan.missing[0] == "ws/store/00/a.jpg" and len(found.scan.missing) == 2
+
+
+def test_a_row_on_another_network_share_is_never_looked_at(photos, monkeypatch):
+    monkeypatch.setattr(
+        labeled_csv, "network_share", lambda path: "\\\\evil\\share" if "evil" in str(path) else None
+    )
+    monkeypatch.setattr(labeled_csv, "file_exists", lambda folder, name, listings: pytest.fail(folder))
+    assert row_refused("evil", None, None, {})
+    seen: dict[str, bool] = {}
+    assert not row_refused("evil", "\\\\evil\\share", None, seen)  # the share of the CSV itself
+    assert seen == {"evil": False}
+    found = scan_csv(write_csv(photos / "x.csv", "file,class\nevil/a.jpg,A\n"), None, None)
+    assert found.scan.missing == ["evil/a.jpg"]
 
 
 def test_a_row_that_is_not_an_image_is_counted_apart_as_the_import_refuses_it(photos):
