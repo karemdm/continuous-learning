@@ -196,10 +196,14 @@ def test_the_likely_counts_of_the_measure_and_the_suggestions_are_two_sentences(
           likely: { n: 0 }, dont_know: { n: 40 }, classes: [], confusion: { classes: ["a", "b"], counts: [[18, 2], [4, 16]] } };
         const suggested = { n: 3, likely: 0, uncertain: 0, dont_know: 3 };
         const drawn = mod.drawMeasure({ measure, suggested }, classes, { mode: "counts" }, () => {});
-        return drawn.querySelectorAll("p.muted").map((p) => p.textContent);
+        const hints = drawn.querySelectorAll(".metric").map((tile) => tile.querySelectorAll(".metric-note")[0].textContent);
+        return [drawn.querySelectorAll("p.muted").map((p) => p.textContent), hints];
         """,
     )
-    assert shown[:2] == ["ui.evaluate.measure.no_likely", "ui.models.runs.levels"]
+    sentences, hints = shown
+    assert sentences[:2] == ["ui.evaluate.measure.no_likely", "ui.models.runs.levels"]
+    # each score says what it is where it first appears, for someone who never met Macro-F1
+    assert hints == [f"ui.evaluate.hint.{key}" for key in ("macro", "accuracy", "balanced_accuracy")]
 
 
 @needs_node
