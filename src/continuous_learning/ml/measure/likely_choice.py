@@ -80,9 +80,12 @@ def make_choice(found: JsonObject, row: JsonObject, target: float | None) -> Jso
 
     Returns:
         ``{level, target, n, coverage, accuracy, measured, chosen_at}``: ``measured`` is the number of images
-        kept to measure the curve was drawn on.
+        kept to measure the curve was drawn on. When the target was counted apart at this level (each image
+        answered with the level the target gives on the other images, as the preview showed it), also
+        ``cross_fitted`` with its ``n``, ``coverage`` and ``accuracy``: the counts of the images that chose
+        the level are the optimistic ones.
     """
-    return {
+    choice: JsonObject = {
         "level": row["level"],
         "target": target_of(row, target),
         "n": row["n"],
@@ -91,6 +94,32 @@ def make_choice(found: JsonObject, row: JsonObject, target: float | None) -> Jso
         "measured": found["n"],
         "chosen_at": utc_now(),
     }
+    apart = counted_apart(found, row)
+    if apart is not None:
+        choice["cross_fitted"] = apart
+    return choice
+
+
+def counted_apart(found: JsonObject, row: JsonObject) -> JsonObject | None:
+    """Give the counts of the target counted apart when the row chosen is the level that reaches it.
+
+    Args:
+        found: the coverage the row comes from (``target`` with ``apart`` when it was counted apart).
+        row: the row chosen.
+
+    Returns:
+        ``{n, coverage, accuracy}`` counted apart, or None when the target was not counted apart at this
+        level.
+    """
+    asked = found.get("target")
+    if not isinstance(asked, dict) or not asked.get("reachable"):
+        return None
+    level, apart = asked.get("level"), asked.get("apart")
+    if not isinstance(level, dict) or not isinstance(apart, dict) or not apart.get("accuracy"):
+        return None
+    if not math.isclose(float(level["level"]), float(row["level"]), abs_tol=TOLERANCE):
+        return None
+    return {"n": apart["n"], "coverage": apart["coverage"], "accuracy": apart["accuracy"]}
 
 
 def write_choice(project_dir: Path, number: int, choice: JsonObject) -> None:

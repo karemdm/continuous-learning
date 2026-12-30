@@ -2,7 +2,7 @@
 import json
 
 from tests.continuous_learning.web.dom_stub import dom_run
-from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node, read_static
+from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node, node_json, read_static
 
 CURVE_URL = json.dumps(STATIC_DIR.joinpath("js", "components", "learning-curve.js").as_uri())
 RUN_URL = json.dumps(STATIC_DIR.joinpath("js", "components", "run-chart.js").as_uri())
@@ -50,3 +50,16 @@ def test_now_on_the_target_level_gets_one_name_and_a_name_on_the_top_line_goes_u
     assert [name for name, _ in same] == ["ui.likely.chart.now_level"]  # one mark, one name
     assert sorted(name for name, _ in apart) == ["ui.likely.chart.level", "ui.likely.chart.now"]
     assert all(y > 18 for _, y in apart)  # under the 100% line (y 18), never across it
+
+
+@needs_node
+def test_the_name_of_the_target_level_moves_a_line_away_from_now_when_both_would_overlap():
+    box = "{top: 16, height: 240, bottom: 28}"
+    found = node_json(
+        ("components", "likely-chart.js"),
+        "levelNameY",
+        f"[levelNameY({{x: 500, y: 60}}, {{x: 505, y: 50}}, {box}), levelNameY({{x: 500, y: 60}}, {{x: 300, y: 50}}, {box}),"
+        f" levelNameY({{x: 500, y: 60}}, null, {box}), levelNameY({{x: 500, y: 20}}, {{x: 505, y: 40}}, {box})]",
+    )
+    # stacked over "Now"; left alone when far apart or with no "Now"; under "Now" when there is no room above
+    assert found == [36, 48, 48, 54]

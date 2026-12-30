@@ -36,6 +36,25 @@ def test_make_choice_keeps_what_was_measured_at_the_level():
     choice = lc.make_choice(found, row, 0.8)
     assert choice["level"] == row["level"] and choice["n"] == row["n"] and choice["target"] == 0.8
     assert choice["accuracy"] == row["accuracy"] and choice["measured"] == found["n"] and choice["chosen_at"]
+    assert "cross_fitted" not in choice  # the target was not counted apart
+
+
+def test_a_choice_keeps_the_counts_apart_the_preview_showed():
+    found = drawn(0.8)
+    row = found["curve"][2]
+    apart = {
+        "counted": "cross_fitted",
+        "folds": 5,
+        "n": 9,
+        "coverage": 0.3,
+        "right": 8,
+        "accuracy": {"value": 0.88},
+    }
+    found["target"] = {"target": 0.8, "reachable": True, "level": row, "apart": apart}
+    choice = lc.make_choice(found, row, 0.8)
+    assert choice["cross_fitted"] == {"n": 9, "coverage": 0.3, "accuracy": {"value": 0.88}}
+    # another row than the level of the target: its counts apart do not apply
+    assert "cross_fitted" not in lc.make_choice(found, found["curve"][1], 0.8)
 
 
 def test_a_choice_is_written_read_with_the_card_and_cleared(tmp_path):

@@ -18,7 +18,7 @@ import { setDiffersText, waitingKey } from "../shell/measure.js";
 import { showToast } from "../shell/toast.js";
 import { ANOMALY, CLASSIFICATION } from "../shell/types.js";
 import { drawLikelyChart } from "./likely-chart.js";
-import { choiceText, coverText, percentDown, rightText, targetPercent, usedText } from "./likely-choice.js";
+import { choiceText, coverText, latestChoice, percentDown, rightText, targetPercent, usedText } from "./likely-choice.js";
 import { reserveLink } from "./reserve-link.js";
 
 /** The share asked for at first, and the range the field takes, in percent. */
@@ -172,6 +172,7 @@ function drawTarget(s, found) {
     error.textContent = share === null ? t("ui.likely.target_invalid", { min: TARGET_MIN, max: TARGET_MAX }) : "";
     if (share !== null) {
       s.target = Math.round(share * 1000) / 10;
+      s.typed = true;  // a share typed here stays while other versions are shown
       load(s);
     }
   });
@@ -286,7 +287,7 @@ async function forget(s) {
  * @returns {Object} the state: `element` is the section.
  */
 export function createLikely(project, base) {
-  const s = { type: project.type, base, card: null, target: TARGET_DEFAULT, cache: new Map(), token: 0 };
+  const s = { type: project.type, base, card: null, target: TARGET_DEFAULT, typed: false, cache: new Map(), token: 0 };
   s.body = el("div", { class: "likely-body", "aria-live": "polite" });
   const intro = t(project.type === ANOMALY ? "ui.likely.intro_anomaly" : "ui.likely.intro");
   const head = el("div", { class: "eval-head" }, el("div", {}, el("h2", { id: "evaluate-likely-title", text: t("ui.likely.title") }), el("p", { class: "muted", text: intro }), el("p", { class: "muted", text: t("ui.help.terms.levels") })));
@@ -295,11 +296,27 @@ export function createLikely(project, base) {
 }
 
 /**
- * Show the card of a version.
+ * Give the share the target field starts from for a version: the target in force for the next round (the one chosen
+ * last, on any version), else the one the version used, else the default, in percent.
+ * @param {Object|null|undefined} card - the version card (`likely_level`).
+ * @param {Array<Object>} [cards] - every version card (`likely_choice` on those that have one).
+ * @returns {number} the share in percent, for example 96.
+ */
+export function startTarget(card, cards = []) {
+  const saved = latestChoice(cards)?.choice.target ?? card?.likely_level?.target ?? null;
+  return typeof saved === "number" ? Math.round(saved * 1000) / 10 : TARGET_DEFAULT;
+}
+
+/**
+ * Show the card of a version; the target field starts from the target in force unless a share was typed.
  * @param {Object} s - the state of the card.
  * @param {Object} card - the version card.
+ * @param {Array<Object>} [cards] - every version card, to find the target chosen last.
  */
-export function showLikely(s, card) {
+export function showLikely(s, card, cards = []) {
   s.card = card;
+  if (!s.typed) {
+    s.target = startTarget(card, cards);
+  }
   load(s);
 }

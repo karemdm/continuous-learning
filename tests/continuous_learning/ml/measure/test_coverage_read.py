@@ -138,4 +138,6 @@ def test_the_points_and_the_floors_are_read_from_answers_in_memory():
     assert reader.classes_enough(["a"] * 10 + ["b"] * 10) and not reader.classes_enough(
         ["a"] * 10 + ["b"] * 9
     )
+    # a class of the model with no image kept to measure stops the curve, as it stops the measure
+    assert not reader.classes_enough(["a"] * 10 + ["b"] * 10, ["a", "b", "c"])
     assert reader.sides_enough([True] * 10 + [False] * 10) and not reader.sides_enough([True] * 20)

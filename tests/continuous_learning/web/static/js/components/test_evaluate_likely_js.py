@@ -128,3 +128,19 @@ def test_no_chart_when_no_level_answers_enough_images_likely():
         """,
     )
     assert shown == [0, 0, True]
+
+
+@needs_node
+def test_the_target_field_starts_from_the_target_in_force():
+    chosen = (
+        "[{number: 3, likely_choice: {target: 0.995, chosen_at: '2026-12-02'}},"
+        " {number: 1, likely_choice: {target: 0.8, chosen_at: '2026-12-01'}}]"
+    )
+    found = node_json(
+        ("components", "evaluate-likely.js"),
+        "startTarget",
+        f"[startTarget({{likely_level: {{target: 0.96}}}}), startTarget({{likely_level: {{target: 0.9}}}}, {chosen}),"
+        " startTarget({likely_level: {target: null}}), startTarget(null)]",
+    )
+    # the target chosen last (on any version) first, then the one the version used, then 90%
+    assert found == [96, 99.5, 90, 90]

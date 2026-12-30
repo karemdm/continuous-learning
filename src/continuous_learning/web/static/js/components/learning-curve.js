@@ -28,8 +28,8 @@ export const BOX_CURVE = { title: "ui.evaluate.curve.box_title", axis: "ui.evalu
 const IMAGE_CURVE = { title: "ui.evaluate.curve.title", axis: "ui.evaluate.curve.axis", x: "ui.evaluate.curve.x", metric: "ui.evaluate.macro", stale: "ui.evaluate.curve.stale_learn" };
 /** The texts of the curve of a multi-label classification (micro-F1 against images per class). */
 export const MULTI_CURVE = { title: "ui.evaluate.multi.curve_title", axis: "ui.evaluate.curve.axis", x: "ui.evaluate.curve.x", metric: "ui.evaluate.multi.micro", stale: "ui.evaluate.curve.stale_learn" };
-/** The texts of the curve of the anomaly type (the image AUROC against images per class). */
-export const ANOMALY_CURVE = { title: "ui.evaluate.curve.anomaly_title", axis: "ui.evaluate.curve.axis", x: "ui.evaluate.curve.x", metric: "ui.models.compare.auroc", stale: "ui.evaluate.curve.stale_learn" };
+/** The texts of the curve of the anomaly type (the image AUROC against the Normal images learned, a whole count). */
+export const ANOMALY_CURVE = { title: "ui.evaluate.curve.anomaly_title", axis: "ui.evaluate.curve.anomaly_axis", x: "ui.evaluate.curve.anomaly_x", metric: "ui.models.compare.auroc", stale: "ui.evaluate.curve.stale_learn", whole: true };
 /** The texts of the curve of regions (mIoU against objects per class). */
 const REGION_CURVE = { title: "ui.evaluate.curve.region_title", axis: "ui.evaluate.curve.object_axis", x: "ui.evaluate.curve.object_x", metric: "ui.evaluate.region.miou", stale: "ui.evaluate.curve.stale" };
 /** The texts of the curve of masks (mask mAP50 against objects per class). */
@@ -323,9 +323,9 @@ export function tableToggle(table, title, view = { open: false }) {
  * Draw the learning curve with its legend, its table and its note.
  * @param {Array<{number: number, family?: string, familyName?: string, x: number, value: number, low: number, high: number, current: boolean}>} points - the
  *   measured versions (`curvePoints`).
- * @param {{title: string, axis: string, x: string, metric: string, stale: string}} [texts] - the text keys of the
- *   title, the axis, the x column, the metric and the note of the versions measured before the images kept to measure
- *   changed (`BOX_CURVE` for a type of boxes).
+ * @param {{title: string, axis: string, x: string, metric: string, stale: string, whole?: boolean}} [texts] - the
+ *   text keys of the title, the axis, the x column, the metric and the note of the versions measured before the images
+ *   kept to measure changed (`BOX_CURVE` for a type of boxes); `whole` when x is a count, not an average per class.
  * @returns {HTMLElement} the figure, the table toggle and the note.
  */
 export function drawLearningCurve(points, texts = IMAGE_CURVE) {
@@ -343,7 +343,7 @@ export function drawLearningCurve(points, texts = IMAGE_CURVE) {
     key.append(svg("line", { class: "chart-line chart-line-curve", x1: 0, x2: 24, y1: 6, y2: 6 }), marker(item.shape, 12, 6, 4));
     return el("li", { class: `curve-tone-${item.tone}` }, key, el("span", { text: item.name }));
   }));
-  const rows = points.map((point) => el("tr", {}, el("td", {}, `m${point.number}`), el("td", { text: point.familyName || point.family || "" }), el("td", { class: "num", text: formatDecimal(point.x, 1) }), el("td", { class: "num", text: rangeText(point) }), el("td", { class: "num", text: measuredOnText(point) }), el("td", { text: point.current ? t("ui.models.versions.current") : "" })));
+  const rows = points.map((point) => el("tr", {}, el("td", {}, `m${point.number}`), el("td", { text: point.familyName || point.family || "" }), el("td", { class: "num", text: texts.whole ? formatNumber(Math.round(point.x)) : formatDecimal(point.x, 1) }), el("td", { class: "num", text: rangeText(point) }), el("td", { class: "num", text: measuredOnText(point) }), el("td", { text: point.current ? t("ui.models.versions.current") : "" })));
   const table = el("div", { class: "table-frame chart-table" }, el("table", { class: "table" }, el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.versions.col_version") }), el("th", { scope: "col", text: t("ui.evaluate.curve.family") }), el("th", { scope: "col", class: "num", text: t(texts.x) }), el("th", { scope: "col", class: "num", text: t(texts.metric) }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.curve.measured_on") }), hiddenHead())), el("tbody", {}, ...rows)));
   const toggle = tableToggle(table, t(texts.title));
   const figure = el("figure", { class: "chart-figure curve-figure" }, el("figcaption", { class: "chart-title" }, el("span", { text: t(texts.title) }), el("span", { class: "muted", text: t(texts.axis) })), legend, chart);

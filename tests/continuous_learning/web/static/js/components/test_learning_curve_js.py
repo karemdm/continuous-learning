@@ -233,3 +233,17 @@ def test_versions_drawn_on_the_same_spot_are_named_once_and_the_table_keeps_ever
         """,
     )
     assert shown == [["m1", "m4"], 4]
+
+
+@needs_node
+def test_the_anomaly_curve_counts_the_normal_images_learned_as_a_whole_number():
+    shown = dom_run(
+        MODULE,
+        CURVE_POINTS
+        + """
+        const drawnAnomaly = mod.drawLearningCurve(points, mod.ANOMALY_CURVE);
+        return [drawnAnomaly.querySelector(".chart-table td.num").textContent, table.querySelector("td.num").textContent,
+                drawnAnomaly.querySelector("figcaption .muted").textContent];
+        """,
+    )
+    assert shown == ["5", "5.0", "ui.evaluate.curve.anomaly_axis"]

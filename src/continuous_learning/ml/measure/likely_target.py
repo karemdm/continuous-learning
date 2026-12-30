@@ -238,6 +238,7 @@ def answers_level(
     examples: Sequence[str],
     own: float | None,
     saved: JsonObject | None,
+    classes: Sequence[str] = (),
 ) -> JsonObject:
     """Decide the Likely level of a classifier from its answers on the images kept to measure.
 
@@ -248,13 +249,15 @@ def answers_level(
         examples: the images the version learned from.
         own: the level the version calibrated on its examples (None: no answer is Likely).
         saved: ``saved_target``, or None.
+        classes: the classes of the version: one with no image kept to measure is under the floor, as in the
+            measure.
 
     Returns:
         ``level_for``.
     """
     kept, _ = kept_apart(entries, examples, groups)
     points = classification_points(answers, measured_entries(kept), groups)
-    return level_for(points, classes_enough(points[3]), own, saved)
+    return level_for(points, classes_enough(points[3], classes), own, saved)
 
 
 def finetune_level(
@@ -265,6 +268,7 @@ def finetune_level(
     entries: Mapping[str, LabelEntry | None],
     groups: Mapping[str, str],
     examples: Sequence[str],
+    classes: Sequence[str] = (),
 ) -> tuple[float, JsonObject]:
     """Give a fine-tuned version the Likely level of the target chosen last, or keep its own.
 
@@ -278,6 +282,7 @@ def finetune_level(
         entries: image id to label index entry.
         groups: image id to near-duplicate group.
         examples: the images the version learned from.
+        classes: the classes the version learned.
 
     Returns:
         The margin from which an answer is Likely, and ``level_for``.
@@ -286,7 +291,7 @@ def finetune_level(
     saved = saved_target(project_dir, annotation_type)
     if saved is None:
         return threshold, level_for(([], [], [], []), False, own, None)
-    used = answers_level(answers, entries, groups, examples, own, saved)
+    used = answers_level(answers, entries, groups, examples, own, saved, classes)
     if used["source"] != TARGET:
         return threshold, used
     cut = float(used["level"])
@@ -330,7 +335,7 @@ def classification_level(
         }
         for row, image_id in enumerate(ids)
     }
-    used = answers_level(answers, entries, groups, examples, own, saved)
+    used = answers_level(answers, entries, groups, examples, own, saved, list(model.classes))
     if used["source"] != TARGET:
         return model, predictions, used
     cut = float(used["level"])

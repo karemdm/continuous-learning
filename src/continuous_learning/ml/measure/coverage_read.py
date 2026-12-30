@@ -112,16 +112,18 @@ def classification_inputs(
     return classification_points(answers, reference, groups)
 
 
-def classes_enough(truth: Sequence[str]) -> bool:
-    """Say whether the measured images of a classifier reach the floor of the measure.
+def classes_enough(truth: Sequence[str], classes: Sequence[str] = ()) -> bool:
+    """Say whether the measured images of a classifier reach the floor of ``measure.measure``.
 
     Args:
         truth: the reference class of each measured image.
+        classes: the classes of the model: one with no reference image is under the floor, so the curve waits
+            as the measure withholds its headline.
 
     Returns:
-        Whether every class has ``FLOOR_PER_CLASS`` images.
+        Whether every class of the reference and of the model has ``FLOOR_PER_CLASS`` images.
     """
-    return all(truth.count(name) >= FLOOR_PER_CLASS for name in set(truth))
+    return all(truth.count(name) >= FLOOR_PER_CLASS for name in set(truth) | set(classes))
 
 
 def sides_enough(right: Sequence[bool]) -> bool:
@@ -250,7 +252,9 @@ def version_coverage(
         current = finite_or_none(head.get("margin_threshold") if isinstance(head, dict) else None)
         scores, right, group_ids, truth = classification_inputs(project_dir, number, reference, groups)
         floor = FLOOR_PER_CLASS
-        enough = classes_enough(truth)
+        model_classes = card.get("classes")
+        names = [str(name) for name in model_classes] if isinstance(model_classes, list) else []
+        enough = classes_enough(truth, names)
     else:
         levels = card.get("levels")
         levels = levels if isinstance(levels, dict) else {}

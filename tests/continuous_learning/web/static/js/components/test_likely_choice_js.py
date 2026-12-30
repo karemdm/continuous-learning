@@ -174,3 +174,23 @@ def test_a_fine_tune_with_too_few_checking_examples_counts_them_not_every_exampl
     for language in ("en", "pt"):
         words = texts(language)["ui.likely.none_few_checking"]
         assert "{min}" in words and "{n}" in words
+
+
+@needs_node
+def test_a_kept_choice_repeats_the_counts_apart_the_preview_showed():
+    choice = (
+        "{n: 130, coverage: 1, measured: 130, accuracy: {value: 1, low: 0.97, high: 1},"
+        " cross_fitted: {n: 130, coverage: 1, accuracy: {value: 0.992, low: 0.96, high: 1}}}"
+    )
+    found = node_json(
+        MODULE,
+        "choiceText",
+        f"[choiceText(2, {choice}, 'classification'), choiceText(2, {choice}, 'anomaly'), choiceText(2, {choice}, 'classification', true),"
+        " choiceText(2, {n: 4, coverage: 1, measured: 4, accuracy: {value: 1, low: 0.5, high: 1}}, 'classification')]",
+    )
+    assert found == [
+        "ui.likely.chosen_apart",
+        "ui.likely.chosen_apart_anomaly",
+        "ui.likely.chosen_short_apart",
+        "ui.likely.chosen",  # a choice made before the counts apart were kept
+    ]

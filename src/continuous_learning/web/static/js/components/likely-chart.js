@@ -93,6 +93,27 @@ export function belowMark(y, box) {
   return Math.min(box.height - box.bottom - 4, y + 20);
 }
 
+/** How close two names of markers may come, in pixels, before the name of the target level moves a line away. */
+const NAME_ROOM = { x: 96, y: 14 };
+
+/**
+ * Place the name of the target level: above its mark, or under it when the mark sits on the top line (a name never
+ * crosses a line of the grid), and one line away from the name "Now" when both would draw over each other.
+ * @param {{x: number, y: number}} goal - the place of the mark of the target level.
+ * @param {{x: number, y: number}|null} now - the place of the name "Now", or null when it is not drawn.
+ * @param {{top: number, height: number, bottom: number}} box - the size.
+ * @returns {number} the baseline of the name.
+ */
+export function levelNameY(goal, now, box) {
+  const above = goal.y - 12 >= box.top + 14;
+  const y = above ? goal.y - 12 : belowMark(goal.y, box);
+  if (!now || Math.abs(now.x - goal.x) >= NAME_ROOM.x || Math.abs(now.y - y) >= NAME_ROOM.y) {
+    return y;
+  }
+  const over = now.y - NAME_ROOM.y;  // stacked over "Now", or under it when there is no room above
+  return over >= box.top + 14 ? over : now.y + NAME_ROOM.y;
+}
+
 /**
  * Draw the axes, the grid and the band and line of the curve.
  * @param {Object} layout - `likelyLayout`.
@@ -150,14 +171,13 @@ function drawMarks(layout, box, found) {
   if (level) {
     parts.push(svg("circle", { class: "likely-goal", cx: gx, cy: gy, r: 7 }));
   }
+  const nowName = now ? { x: nx, y: belowMark(ny, box) } : null;
   if (now) {
     parts.push(svg("polygon", { class: "likely-now", points: `${nx},${ny - 7} ${nx + 7},${ny} ${nx},${ny + 7} ${nx - 7},${ny}` }));
-    parts.push(chartText(t(same ? "ui.likely.chart.now_level" : "ui.likely.chart.now"), { x: nx, y: belowMark(ny, box), "text-anchor": edgeAnchor(nx, box) }));
+    parts.push(chartText(t(same ? "ui.likely.chart.now_level" : "ui.likely.chart.now"), { x: nx, y: nowName.y, "text-anchor": edgeAnchor(nx, box) }));
   }
   if (level && !same) {
-    // above its mark, or under it when the mark sits on the top line: a name never crosses a line of the grid
-    const above = gy - 12 >= box.top + 14;
-    parts.push(chartText(t("ui.likely.chart.level"), { x: gx, y: above ? gy - 12 : belowMark(gy, box), "text-anchor": edgeAnchor(gx, box) }));
+    parts.push(chartText(t("ui.likely.chart.level"), { x: gx, y: levelNameY({ x: gx, y: gy }, nowName, box), "text-anchor": edgeAnchor(gx, box) }));
   }
   return parts;
 }
