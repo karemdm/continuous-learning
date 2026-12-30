@@ -391,7 +391,8 @@ export function secondsLeft(run, now) {
 }
 
 /**
- * Find the epoch with the best value of a validation measure.
+ * Find the epoch with the best value of a validation measure; on a tie, the one with the lower validation loss
+ * (`val_loss`, when the epochs have it), as the fine-tuning keeps it.
  * @param {Array<Object>} history - the epochs (`epoch` and the measure, `val_macro_f1` by default).
  * @param {string} [key] - the field of the measure (`val_miou`, `val_ap50`...; see `metricOf` in run-chart).
  * @returns {number|null} the epoch number, or null for an empty history.
@@ -399,7 +400,7 @@ export function secondsLeft(run, now) {
 export function bestEpoch(history, key = "val_macro_f1") {
   let best = null;
   for (const row of history ?? []) {
-    if (best === null || row[key] > best[key]) {
+    if (best === null || row[key] > best[key] || (row[key] === best[key] && (row.val_loss ?? Infinity) < (best.val_loss ?? Infinity))) {
       best = row;
     }
   }
