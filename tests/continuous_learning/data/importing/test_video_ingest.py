@@ -49,11 +49,18 @@ def test_the_work_of_a_plan_grows_with_the_frames_kept_not_with_the_step_or_the_
     assert summary["count"] == 1000 and summary["capped"] is True
 
 
-@pytest.mark.parametrize("plan", [FramePlan(start=11.0), FramePlan(start=3.0, end=2.0)])
+@pytest.mark.parametrize(
+    "plan",
+    [FramePlan(start=11.0), FramePlan(start=10.0), FramePlan(start=1e308), FramePlan(start=3.0, end=2.0)],
+)
 def test_a_range_with_no_frame_is_refused(plan):
     with pytest.raises(AppError) as raised:
         frame_numbers(TEN_SECONDS, plan)
     assert raised.value.code == "video_range_empty"
+
+
+def test_an_end_past_the_video_is_its_end():
+    assert frame_numbers(TEN_SECONDS, FramePlan(start=9.0, end=1e308)) == [225]
 
 
 def test_the_plan_says_what_the_choice_takes_and_whether_the_cap_left_frames_out():

@@ -15,6 +15,7 @@ from continuous_learning.data.importing.video_ingest import (
     FramePlan,
     check_video,
     frame_numbers,
+    frame_range,
     plan_summary,
     spread,
 )
@@ -42,15 +43,16 @@ class VideoFramesIn(Strict):
     """The video and how its frames are taken.
 
     ``every_frames`` (one frame every N frames) and ``every_seconds`` (one every X seconds, 1 by default)
-    exclude each other; ``start`` and ``end`` are seconds of the video; ``max_frames`` caps the frames taken,
+    exclude each other; ``start`` and ``end`` are seconds of the video (finite; an end past the video is its
+    end); ``max_frames`` caps the frames taken,
     spread over the range.
     """
 
     path: TypedPath
     every_frames: int | None = Field(default=None, ge=1, le=EVERY_FRAMES_MAX)
     every_seconds: float | None = Field(default=None, ge=MIN_EVERY_SECONDS, le=EVERY_SECONDS_MAX)
-    start: float = Field(default=0.0, ge=0)
-    end: float | None = Field(default=None, gt=0)
+    start: float = Field(default=0.0, ge=0, allow_inf_nan=False)
+    end: float | None = Field(default=None, gt=0, allow_inf_nan=False)
     max_frames: int = Field(default=DEFAULT_MAX_FRAMES, ge=1, le=MAX_FRAMES_LIMIT)
 
 
@@ -138,8 +140,9 @@ def import_video(
 ) -> JobOut:
     """Queue the import of the frames of a video as images of one new task (closed).
 
-    The frames are ordinary images: each keeps the ``video``, ``frame`` and ``time`` it comes from and the
-    group ``video:<id>``; the video is copied into the project (``videos/``).
+    The video is probed first, so a start past its end is refused here and not by the job. The frames are
+    ordinary images: each keeps the ``video``, ``frame`` and ``time`` it comes from and the group
+    ``video:<id>``; the video is copied into the project (``videos/``).
 
     Args:
         project_id: the project id.
@@ -162,6 +165,8 @@ def import_video(
         PathInsideWorkspace: (422) if it is inside the data folder of the app.
         TaskNameTaken: (409) if another task has the name.
         JobSizeInvalid: (422) if ``job_size`` is not a whole number from 1 to 100000.
+        VideoNotReadable: (422) if the video cannot be read.
+        VideoRangeEmpty: (422) if no frame lies between the start and the end.
         InvalidRequest: (422) if both ``every_frames`` and ``every_seconds`` were given.
     """
     projects.get(project_id)
@@ -169,4 +174,5 @@ def import_video(
     video = check_video(body.path)
     ensure_outside_workspace(video, images.projects.workspace.root, body.path)
     target = tasks.target(project_id, body.task_name, body.job_size)
+    frame_range(probe_video(images, devices, video), plan)  # refused now rather than by the job
     return job_out(submit_import_video(scheduler, images, devices, project_id, video, plan, target))

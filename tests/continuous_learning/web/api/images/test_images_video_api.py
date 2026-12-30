@@ -1,5 +1,6 @@
 """Tests of images_video_api."""
 
+import json
 import sys
 from pathlib import Path
 
@@ -92,6 +93,7 @@ def test_the_plan_gives_thumbnails_of_the_frames_taken_only_when_asked(client, p
         ({"every_frames": 0}, 422, "invalid_request"),
         ({"every_seconds": 1e-7}, 422, "invalid_request"),
         ({"start": 9}, 422, "video_range_empty"),
+        ({"start": 1e308}, 422, "video_range_empty"),
         (
             {"path": "C:/missing/clip.mp4" if sys.platform == "win32" else "/missing/clip.mp4"},
             422,
@@ -102,6 +104,27 @@ def test_the_plan_gives_thumbnails_of_the_frames_taken_only_when_asked(client, p
 def test_a_plan_that_cannot_be_made_is_refused(client, pid, video, worker, body, status, code):
     response = client.post(f"/api/projects/{pid}/images/import-video/plan", json={"path": str(video), **body})
     assert (response.status_code, response.json()["code"]) == (status, code)
+
+
+def test_an_import_whose_start_is_past_the_video_is_refused_before_a_job_is_queued(
+    client, pid, video, worker
+):
+    response = client.post(
+        f"/api/projects/{pid}/images/import-video", json={"path": str(video), "start": 1e308}
+    )
+    assert (response.status_code, response.json()["code"]) == (422, "video_range_empty")
+    assert client.get("/api/jobs").json()["jobs"] == []
+
+
+def test_a_start_or_an_end_that_is_not_finite_is_refused(client, pid, video, worker):
+    for field in ("start", "end"):
+        body = f'{{"path": {json.dumps(str(video))}, "{field}": Infinity}}'
+        response = client.post(
+            f"/api/projects/{pid}/images/import-video/plan",
+            content=body,
+            headers={"content-type": "application/json"},
+        )
+        assert (response.status_code, response.json()["code"]) == (422, "invalid_request")
 
 
 def test_a_file_that_is_not_a_video_is_refused(client, pid, tmp_path):
