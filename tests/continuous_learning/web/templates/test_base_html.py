@@ -22,3 +22,10 @@ def test_language_and_theme_are_direct_controls_in_the_top_bar_and_stay_in_the_m
     assert ".topbar-lang, .topbar-theme { display: none; }" in css
     topbar = read_static("js", "shell", "topbar.js")
     assert "THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length]" in topbar and "ui.theme.tooltip" in topbar
+
+
+def test_the_languages_come_in_the_same_order_in_the_top_bar_the_menu_and_settings():
+    shell = read_static("..", "templates", "base.html")
+    settings = read_static("..", "templates", "index.html")
+    assert shell.count('for choice in ("pt", "en")') == 2 and 'for choice in ("en", "pt")' not in shell
+    assert 'for choice in ("pt", "en")' in settings
