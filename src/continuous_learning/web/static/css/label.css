@@ -241,6 +241,13 @@
 .label-save[data-state="error"] { color: var(--danger); }
 .label-save .icon { inline-size: var(--icon-md); block-size: var(--icon-md); }
 .label-save .btn { min-block-size: var(--control-md); }
+/* a failed save gets the whole stage-top row: its reason and its button never cut, the selection hint gives way,
+   and the image is outlined as not saved */
+.label-stage-head:has(> .label-save[data-state="error"]) { flex-wrap: wrap; flex: 1 1 100%; max-inline-size: none; }
+.label-save[data-state="error"] { flex: 1 1 100%; margin: 0; min-inline-size: 0; overflow-wrap: anywhere; }
+.label-stage-top:has(.label-save[data-state="error"]:not([hidden])) > .label-current { display: none; }
+.label-save[data-state="error"] > span:not(.save-icon) { flex: 1 1 12rem; min-inline-size: 0; }
+.label-canvas[data-save="error"]::after { content: ""; position: absolute; inset: 0; border: 2px dashed var(--danger); pointer-events: none; z-index: 3; }
 
 .label-current {
   display: flex;

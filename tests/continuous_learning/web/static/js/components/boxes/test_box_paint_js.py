@@ -13,6 +13,7 @@ const node = (tag, attrs = {}, ...kids) => {
 const root = node(
   "div", {},
   node("div", { id: "label-save" }),
+  node("div", { id: "label-canvas" }),
   node("div", { id: "label-note", hidden: "" }),
   node("span", { id: "label-next-ready", hidden: "" }),
   node("span", { id: "label-zoom" }),
