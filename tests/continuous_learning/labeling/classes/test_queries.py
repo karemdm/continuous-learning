@@ -372,6 +372,12 @@ def test_the_list_filters_by_the_level_of_the_guess_among_the_unlabelled(labels,
     assert labels.list_images(pid, "all", 0, 10, level="uncertain")[0] == 2
 
 
+def test_suggestions_give_the_guess_of_an_unlabelled_image_that_may_show_it(labels, pid, ids):
+    labels.suggest_many(pid, [(ids[0], guess("c001", "likely")), (ids[1], guess("c002", "uncertain"))])
+    labels.set_class(pid, ids[0], "c001", 0)  # labelled by a person: its guess is not shown any more
+    assert labels.suggestions(pid, "classification") == {ids[1]: ("c002", "uncertain")}
+
+
 def test_the_review_list_holds_only_pending_images_in_review_order(labels, pid, ids):
     levels = ["likely", "uncertain", "dont_know", "likely", "uncertain"]
     labels.suggest_many(pid, [(ids[i], guess("c001", level)) for i, level in enumerate(levels)])

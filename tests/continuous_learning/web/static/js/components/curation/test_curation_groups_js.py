@@ -217,3 +217,19 @@ def test_the_groups_of_a_check_are_read_a_page_at_a_time_for_the_scope_and_an_ol
         "/api/projects/p1/curation/findings?type=detection&task=3&check=duplicates&offset=0",
         "/api/projects/p1/curation/findings?type=detection&task=3&check=duplicates&offset=1",
     ]
+
+
+@needs_node
+def test_an_unlabeled_image_with_a_suggestion_shows_the_chip_of_data_instead_of_unlabeled():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const guessed = { ...image("u1", "unlabeled"), suggestion: { class_id: "c5", level: "uncertain" } };
+        const group = { id: "g1", images: [guessed, image("u2", "unlabeled")] };
+        const root = draw({ ready: true, similar_ready: true, similar: [group] }, "similar");
+        const captions = [...root.querySelectorAll(".cur-thumb figcaption")];
+        return captions.map((c) => [c.querySelector(".suggest-chip") !== null, c.textContent]);
+        """,
+    )
+    assert shown == [[True, "ui.learn.level.uncertain"], [False, "ui.curation.role.unlabeled"]]
