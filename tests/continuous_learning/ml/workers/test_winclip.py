@@ -50,11 +50,12 @@ def test_fit_keeps_the_windows_of_the_shots_and_scores_every_normal_image(python
     assert code == 0, lines
     result = lines[-1]["result"]
     assert result["normal_images"] == 3 and result["skipped"] == ["bad"] and result["shots"] == 2
-    assert result["grid"] == [14, 14] and result["bank_rows"] == 2 * (169 + 144)
+    assert result["grid"] == [14, 14] and result["bank_rows"] == 2 * (196 + 169 + 144)
     assert any(line["type"] == "warning" for line in lines)
     bank = np.load(tmp_path / "out" / "bank.npz")
-    assert bank["scale2"].shape == (338, 512) and bank["scale3"].shape == (288, 512)
-    assert bank["owners2"].shape == (338,) and bank["scales"].tolist() == [2, 3]
+    assert bank["scale1"].shape == (392, 512) and bank["scale2"].shape == (338, 512)
+    assert bank["scale3"].shape == (288, 512) and bank["owners2"].shape == (338,)
+    assert bank["scales"].tolist() == [1, 2, 3]
     assert np.load(tmp_path / "out" / "normal_scores.npy").shape == (3,)
     assert json.loads((tmp_path / "out" / "normal_ids.json").read_text()) == ["i0", "i1", "i2"]
     assert np.load(tmp_path / "out" / "normal_vectors.npy").shape == (3, 512)
