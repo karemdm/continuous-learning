@@ -167,3 +167,7 @@ def test_the_table_of_the_images_kept_to_measure_is_as_wide_as_the_measure_below
     css = read_static("css", "models.css")
     rule = css.split(".eval-reference {")[1].split("}")[0]
     assert "max-inline-size" not in rule
+
+
+def test_the_note_under_the_tiles_of_a_version_keeps_a_section_gap():
+    assert ".run-card > div > .metrics + p { margin-block-start: var(--space-4); }" in read_static("css", "models.css")
