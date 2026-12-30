@@ -14,6 +14,7 @@ from continuous_learning.archive import jobs as archive_jobs
 from continuous_learning.core.app_settings import AppSettings
 from continuous_learning.core.config import Settings
 from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors_projects import WorkspaceInUse
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.examples import Examples
@@ -237,6 +238,31 @@ def check_projects(projects: Projects, labels: Labels) -> None:
             LOGGER.info("project %s: %d images lost a suggestion of a deleted class", project.id, cleared)
 
 
+def open_workspace(app: FastAPI, settings: Settings) -> Workspace | None:
+    """Open the workspace of the app, as a server (its lock names the port) or as a command.
+
+    Args:
+        app: the application; ``app.state.server`` is set when ``serve`` runs it.
+        settings: the process settings.
+
+    Returns:
+        The workspace, or None when a server found it held: the error is then in ``app.state.refusal`` and
+        the server is asked to exit, so uvicorn prints no traceback (``serve`` says why).
+
+    Raises:
+        WorkspaceInUse: if another instance holds the workspace and a command runs the app inside itself.
+    """
+    server = getattr(app.state, "server", None)
+    try:
+        return Workspace.open(settings.workspace, settings.port if server is not None else None)
+    except WorkspaceInUse as refusal:
+        if server is None:
+            raise
+        app.state.refusal = refusal
+        server.should_exit = True
+        return None
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Open the workspace for the life of the server and release its lock at the end.
@@ -261,11 +287,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         Nothing; the server runs inside the ``with`` block.
 
     Raises:
-        WorkspaceInUse: if another instance holds the workspace (the server does not start).
+        WorkspaceInUse: if another instance holds the workspace and a command runs the app inside itself (a
+            server that finds it held exits quietly: ``open_workspace``).
     """
     settings: Settings = app.state.settings
-    served = getattr(app.state, "server", None) is not None  # else a command runs the app inside itself
-    workspace = Workspace.open(settings.workspace, settings.port if served else None)
+    workspace = open_workspace(app, settings)
+    if workspace is None:
+        yield
+        return
     try:
         projects = Projects(workspace)
         app.state.workspace = workspace

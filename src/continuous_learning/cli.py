@@ -224,7 +224,8 @@ def serve(
 
     Returns:
         The exit code: 0 after a normal stop (also Ctrl+C), 1 if the settings are invalid, the port is taken
-        or the workspace is in use (nothing is created then).
+        or the workspace is in use, also when a command takes
+        it as the server starts (nothing is created then).
     """
     try:
         settings = load_settings()
@@ -273,6 +274,10 @@ def serve(
         server.run()
     except KeyboardInterrupt:  # uvicorn raises the interrupt again after a complete shutdown: a normal stop
         LOGGER.info("Stopped by the user (Ctrl+C)")
+    refusal = getattr(app.state, "refusal", None)  # a command took the data folder after the check above
+    if refusal is not None:
+        print(refusal.translate(settings.language), file=sys.stderr)
+        return 1
     return 0
 
 
