@@ -7,11 +7,11 @@ from continuous_learning.ml.catalog.families import (
     GROUPS,
     INSTALLED,
     OTHER_GROUP,
+    TEST_PREFIX,
     Families,
     Family,
     availability,
 )
-from continuous_learning.ml.catalog.prefixes import TEST_PREFIX
 from continuous_learning.ml.core.finetune_choice import DEFAULT_FAMILY
 from continuous_learning.ml.envs.devices import Probe, best_device, device_kind
 from continuous_learning.projects.type_specs import TYPE_SPECS

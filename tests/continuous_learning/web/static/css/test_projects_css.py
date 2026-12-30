@@ -117,3 +117,11 @@ def test_the_annotation_types_table_stacks_into_cards_on_a_phone_with_the_column
 def test_the_title_of_a_number_column_ends_where_its_numbers_end():
     css = read_static("css", "projects.css")
     assert "th.num .th-sort { flex-direction: row-reverse; }" in css
+
+
+def test_the_labels_rows_keep_name_count_and_link_together_at_the_left_of_a_wide_card():
+    css = read_static("css", "projects.css")
+    assert (
+        ".labels-list { display: grid; grid-template-columns: minmax(0, 24rem) auto auto; justify-content: start;"
+        in css
+    )

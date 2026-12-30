@@ -25,10 +25,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 
 from continuous_learning.core.errors import AppError
-from continuous_learning.core.errors_labels import InvalidRequest
-from continuous_learning.core.errors_ml import RegionNotFound
 from continuous_learning.core.storage import JsonObject, read_json, utc_now, write_json
-from continuous_learning.projects.classes import clean_color as clean_color_value
 from continuous_learning.projects.project_models import refuse_hidden
 
 FORMAT_VERSION = 1
@@ -37,9 +34,24 @@ SHAPE_KINDS = ("box", "lasso", "hull")
 NAME_MAX = 60
 POINTS_MAX = 200
 COORD_MAX = 4.0  # the map is drawn in the box -1 to 1
+COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 LAYOUT = re.compile(r"^[0-9a-z]{1,40}:(umap|pca)$")  # what ``map_store.current_layout`` gives
 DEFAULT_COLOR = "#2f6fed"
 SELECTION_ID = "selection"  # the entry of the selection opened in Images (not a region of the list)
+
+
+class RegionError(AppError):
+    """A region request that cannot be kept (the field says which part)."""
+
+    def __init__(self, field: str) -> None:
+        super().__init__("invalid_request", {"field": field})
+
+
+class RegionNotFound(AppError):
+    """The project has no region with this id."""
+
+    def __init__(self, region_id: str) -> None:
+        super().__init__("region_not_found", {"region": region_id})
 
 
 def clean_name(name: str | None, fallback: str) -> str:
@@ -53,12 +65,12 @@ def clean_name(name: str | None, fallback: str) -> str:
         The name in Unicode NFC without surrounding spaces.
 
     Raises:
-        InvalidRequest: if the name is empty or longer than ``NAME_MAX``.
+        RegionError: if the name is empty or longer than ``NAME_MAX``.
         HiddenCharacter: if it has a control, text-direction or other invisible character.
     """
     text = unicodedata.normalize("NFC", fallback if name is None else name).strip()
     if not text or len(text) > NAME_MAX:
-        raise InvalidRequest("name")
+        raise RegionError("name")
     refuse_hidden(text)
     return text
 
@@ -73,11 +85,13 @@ def clean_color(color: str | None) -> str:
         The colour in lower case.
 
     Raises:
-        InvalidColor: if it is not ``#rrggbb``.
+        RegionError: if it is not ``#rrggbb``.
     """
     if color is None:
         return DEFAULT_COLOR
-    return clean_color_value(color)
+    if not COLOR.match(color):
+        raise RegionError("color")
+    return color.lower()
 
 
 def clean_shape(shape: Mapping[str, object] | None) -> JsonObject:
@@ -90,7 +104,7 @@ def clean_shape(shape: Mapping[str, object] | None) -> JsonObject:
         The shape; ``{"kind": "hull", "points": []}`` for None.
 
     Raises:
-        InvalidRequest: if the kind is unknown, a box has not two points, there are too many points or a
+        RegionError: if the kind is unknown, a box has not two points, there are too many points or a
             coordinate is not a number in the box of the map.
     """
     if shape is None:
@@ -98,18 +112,18 @@ def clean_shape(shape: Mapping[str, object] | None) -> JsonObject:
     kind = shape.get("kind")
     raw = shape.get("points")
     if kind not in SHAPE_KINDS or not isinstance(raw, list) or len(raw) > POINTS_MAX:
-        raise InvalidRequest("shape")
+        raise RegionError("shape")
     points: list[list[float]] = []
     for pair in raw:
         if not isinstance(pair, list | tuple) or len(pair) != 2:
-            raise InvalidRequest("shape")
+            raise RegionError("shape")
         if not all(isinstance(value, int | float) and not isinstance(value, bool) for value in pair):
-            raise InvalidRequest("shape")
+            raise RegionError("shape")
         if any(abs(float(value)) > COORD_MAX for value in pair):
-            raise InvalidRequest("shape")
+            raise RegionError("shape")
         points.append([round(float(pair[0]), 4), round(float(pair[1]), 4)])
     if kind == "box" and len(points) != 2:
-        raise InvalidRequest("shape")
+        raise RegionError("shape")
     return {"kind": kind, "points": points}
 
 
@@ -123,12 +137,12 @@ def clean_layout(layout: object) -> str | None:
         The name, or None.
 
     Raises:
-        InvalidRequest: if it is not None and not shaped like the name of a layout.
+        RegionError: if it is not None and not shaped like the name of a layout.
     """
     if layout is None:
         return None
     if not isinstance(layout, str) or not LAYOUT.match(layout):
-        raise InvalidRequest("layout")
+        raise RegionError("layout")
     return layout
 
 
@@ -192,7 +206,7 @@ def new_region(
         The region.
 
     Raises:
-        InvalidRequest: if a field is not valid.
+        RegionError: if a field is not valid.
     """
     following, regions = read_regions(project_dir)
     stamp = utc_now()
@@ -273,7 +287,7 @@ def change_region(project_dir: Path, region_id: str, changes: Mapping[str, objec
 
     Raises:
         RegionNotFound: if the project has no such region (the kept selection is not one).
-        InvalidRequest: if a field is not valid.
+        RegionError: if a field is not valid.
     """
     following, regions = read_regions(project_dir)
     region = find_region(regions, region_id)
@@ -325,12 +339,12 @@ def put_back(project_dir: Path, region: Mapping[str, object]) -> JsonObject:
         The region.
 
     Raises:
-        InvalidRequest: if a field is not valid or the id is taken.
+        RegionError: if a field is not valid or the id is taken.
     """
     following, regions = read_regions(project_dir)
     region_id = str(region.get("id", ""))
-    if not re.fullmatch(r"r[0-9]+", region_id) or any(item["id"] == region_id for item in regions):
-        raise InvalidRequest("id")
+    if not re.match(r"^r[0-9]+$", region_id) or any(item["id"] == region_id for item in regions):
+        raise RegionError("id")
     scope, shape, held = region.get("scope"), region.get("shape"), region.get("ids")
     restored: JsonObject = {
         "id": region_id,
