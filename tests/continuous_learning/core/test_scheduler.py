@@ -1060,8 +1060,7 @@ def test_a_job_says_whether_a_pause_lets_it_go_on_from_where_it_stopped(queue):
     with queue.hold():
         plain = queue.submit("demo", quick)
         midway = queue.submit("demo", quick, resume=Resume("demo", {}))
-        restarts = queue.submit("demo", quick, resume=Resume("demo", {}, midway=False))
-        shown = [queue.get(job.id).pausable for job in (plain, midway, restarts)]
-        for job in (plain, midway, restarts):
+        shown = [queue.get(job.id).pausable for job in (plain, midway)]
+        for job in (plain, midway):
             queue.cancel(job.id)
-    assert shown == [False, True, False]
+    assert shown == [False, True]

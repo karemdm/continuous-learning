@@ -638,4 +638,6 @@ def test_a_paused_training_is_resumed_from_train_with_start_over_beside_it():
     )
     assert shown["offered"] == ["ui.learn.resume", False, False]
     assert shown["resumed"] is True
-    assert shown["stopped"][2] is True and shown["stopped"][0] != "ui.learn.resume"  # nothing to resume: one button
+    assert (
+        shown["stopped"][2] is True and shown["stopped"][0] != "ui.learn.resume"
+    )  # nothing to resume: one button
