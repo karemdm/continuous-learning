@@ -666,7 +666,7 @@
 .video-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .video-thumb { display: grid; gap: var(--space-1); font-size: var(--text-sm); }
 .video-thumb img { inline-size: 100%; aspect-ratio: 16 / 9; object-fit: contain; border-radius: var(--radius-sm); background: var(--surface-3); }
-.video-advanced summary { cursor: pointer; min-block-size: var(--control-md); display: flex; align-items: center; }
+.video-advanced summary { cursor: pointer; padding-block: var(--space-2); }
 .video-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: var(--space-3); align-items: end; }
 .video-kinds { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--space-4); }
 .video-extra { display: grid; gap: var(--space-2); justify-items: start; }
