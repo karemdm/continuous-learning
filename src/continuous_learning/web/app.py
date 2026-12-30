@@ -321,7 +321,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             LOGGER.info("removed %s, left by a job that does not resume", removed)
         settle_all_runs(projects, scheduler.list())  # the Runs screen only reads
         add_remakes(scheduler, images, labels, families, components, probe, projects, tasks)
-        scheduler.start()
+        scheduler.start(only_mine=app.state.in_process)
         app.state.sam_helpers = SamHelpers(workspace.root)
         try:
             yield
@@ -386,6 +386,7 @@ def create_app(settings: Settings, warm: bool = False, routers: tuple[str, ...] 
     )
     app.state.settings = settings
     app.state.warm = warm
+    app.state.in_process = routers is not None  # a command of the CLI: it starts no job but its own
     app.add_middleware(BodyLimit, language=settings.language)  # runs after the guard
     app.add_middleware(LocalOnly, port=settings.port, language=settings.language)
     app.add_middleware(SecurityHeaders)  # runs before the guard, so it also marks the guard's refusals
