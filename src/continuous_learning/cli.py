@@ -11,8 +11,7 @@ import webbrowser
 from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
-
-import uvicorn
+from typing import TYPE_CHECKING
 
 from continuous_learning import __version__
 from continuous_learning.cli_api import (
@@ -54,6 +53,9 @@ from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core.bench_defaults import DEFAULT_COMPONENT, DEFAULT_FAMILY_N, DEFAULT_N
 from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
+
+if TYPE_CHECKING:
+    import uvicorn
 
 OPEN_WAIT = 60.0  # the most seconds to wait for the server to listen before giving up on opening the browser
 OPEN_POLL = 0.1  # seconds between two looks at whether the server is listening
@@ -186,7 +188,7 @@ def count_argument(value: str) -> int:
     return int(value)
 
 
-def open_when_listening(server: uvicorn.Server, url: str) -> bool:
+def open_when_listening(server: "uvicorn.Server", url: str) -> bool:
     """Open the browser at ``url`` once the server is listening, so the page never meets a refused connection.
 
     Args:
@@ -253,6 +255,7 @@ def serve(
     if bind == ALL_INTERFACES:
         LOGGER.warning(OPEN_HOST_WARNING)
     url = f"http://{settings.host}:{settings.port}"
+    uvicorn = importlib.import_module("uvicorn")  # only a server needs it: other commands start without it
     app = build_app(settings, warm=True)
     config = uvicorn.Config(
         app,
