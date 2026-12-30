@@ -1,0 +1,1 @@
+- Data: the switch that shows the answers of the images kept to measure is named Reveal the reference answers, so it no longer looks like Show labels.

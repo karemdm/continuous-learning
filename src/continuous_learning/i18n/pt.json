@@ -1589,7 +1589,7 @@
   "ui.data.filter.reference_count": "{name} ({count})",
   "ui.data.reference.badge": "Reservada",
   "ui.data.reference.chip": "Ref.: {name}",
-  "ui.reference.show": "Mostrar rótulos de referência",
+  "ui.reference.show": "Revelar as respostas de referência",
   "ui.reference.total.one": "{images} imagem tem rótulo de referência: fica reservada para medir e escondida enquanto você rotula.",
   "ui.reference.total.other": "{images} imagens têm rótulo de referência: ficam reservadas para medir e escondidas enquanto você rotula.",
   "ui.reference.seen.one": "{images} saiu da avaliação porque você a rotulou.",
