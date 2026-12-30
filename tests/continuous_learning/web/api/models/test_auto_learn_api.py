@@ -1,5 +1,7 @@
 import pytest
 
+from continuous_learning.web.api.models import auto_learn_api
+
 TYPE = "types/classification"
 
 
@@ -53,3 +55,15 @@ def test_a_type_of_boxes_has_the_setting(client, pid):
     saved = client.put(url(pid, "detection"), json={"enabled": True, "every": 5})
     assert saved.status_code == 200
     assert client.get(url(pid, "detection")).json() == {"enabled": True, "every": 5}
+
+
+class BrokenCheck:
+    def check(self, project_id, annotation_type):
+        raise ValueError("cannot check")
+
+
+def test_switching_on_is_saved_even_when_the_first_check_fails(client, pid, monkeypatch):
+    monkeypatch.setattr(auto_learn_api, "auto_learn_of", lambda request: BrokenCheck())
+    saved = client.put(url(pid), json={"enabled": True, "every": 30})
+    assert saved.status_code == 200 and saved.json() == {"enabled": True, "every": 30}
+    assert client.get(url(pid)).json() == {"enabled": True, "every": 30}

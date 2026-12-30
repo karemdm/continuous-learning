@@ -1,6 +1,8 @@
 """Tests of models_api."""
 
 import threading
+from dataclasses import replace
+from functools import partial
 
 from tests.conftest import answer_of, finetune_families, write_colour_image, write_fake_component
 from tests.continuous_learning.web.api.models.conftest import (
@@ -23,6 +25,7 @@ from continuous_learning.ml.versions.models import write_card
 from continuous_learning.ml.versions.versions import run_path, settle_runs, write_run
 from continuous_learning.projects.image_records import Candidate
 from continuous_learning.projects.project_models import ANOMALY
+from continuous_learning.web.api.models import models_api
 
 WAIT = 60
 
@@ -330,6 +333,45 @@ def test_the_errors_are_cached_until_the_reference_or_the_answers_change(
 def test_the_review_rounds_start_empty(client, tmp_path, fake_families, fake_components, colour_image):
     pid = project(client, tmp_path, fake_families, fake_components, colour_image)
     assert client.get(f"/api/projects/{pid}{TYPE}/review/rounds").json() == {"rounds": []}
+
+
+def queue_export(client, pid, asked, *args):
+    """Stands for ``submit_model_export``: notes the type, version and folder, and queues an empty job."""
+    asked.append(args[-3:])
+    return client.app.state.scheduler.submit("ml_export_model", lambda _context: {}, pid, {})
+
+
+def test_the_review_rounds_of_a_type_whose_label_is_not_a_class_are_empty(client):
+    pid = client.post("/api/projects", json={"name": "B", "types": ["detection"]}).json()["id"]
+    assert client.get(f"/api/projects/{pid}/types/detection/review/rounds").json() == {"rounds": []}
+
+
+def test_export_queues_the_job_of_the_folder(
+    client, tmp_path, fake_families, fake_components, colour_image, monkeypatch
+):
+    pid = project(client, tmp_path, fake_families, fake_components, colour_image)
+    asked = []
+    monkeypatch.setattr(models_api, "submit_model_export", partial(queue_export, client, pid, asked))
+    folder = str(tmp_path / "onnx")
+    queued = client.post(f"/api/projects/{pid}{TYPE}/models/1/export", json={"folder": folder})
+    assert queued.status_code == 202 and queued.json()["kind"] == "ml_export_model"
+    assert asked == [("classification", 1, folder)]
+
+
+def test_export_is_refused_without_onnx_or_for_a_version_that_does_not_exist(
+    client, tmp_path, fake_families, fake_components, colour_image, monkeypatch
+):
+    pid = project(client, tmp_path, fake_families, fake_components, colour_image)
+    base = f"/api/projects/{pid}{TYPE}"
+    train(client, pid, params={"epochs": 1})
+    devices = client.app.state.devices
+    probe = devices.get()
+    lacking = replace(probe, modules={**probe.modules, "onnx": None})
+    monkeypatch.setattr(devices, "get", lambda refresh=False: lacking)
+    refused = client.post(f"{base}/models/1/export", json={"folder": str(tmp_path / "onnx")})
+    assert refused.status_code == 409 and refused.json()["code"] == "export_not_installed"
+    assert "install" in refused.json()["detail"] and "pip" not in refused.json()["detail"]
+    assert client.post(f"{base}/models/3/export", json={"folder": str(tmp_path / "x")}).status_code == 404
 
 
 def test_the_anomaly_state_asks_the_normal_images_of_the_chosen_family(client):
