@@ -63,16 +63,14 @@ def test_the_progress_card_says_what_it_counts_and_what_the_goal_sets():
         """,
     )
     assert shown == ["ui.goal.hint", "ui.goal.of"]
-    for language, words in (
-        ("en", ("once for each class", "never changes learning")),
-        ("pt", ("uma vez para cada classe", "nunca muda o aprendizado")),
+    for language, words, unit in (
+        ("en", ("once for each class", "never changes learning"), "{goal:image|images}"),
+        ("pt", ("uma vez para cada classe", "nunca muda o aprendizado"), "{goal:imagem|imagens}"),
     ):
-        help_text = json.loads(
-            (STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8")
-        )[
-            "ui.goal.field_help"  # the long explanation is the tooltip of "Goal per class"
-        ]
-        assert all(word in help_text for word in words)
+        texts = json.loads((STATIC_DIR.parents[1] / "i18n" / f"{language}.json").read_text(encoding="utf-8"))
+        # the long explanation is the tooltip of "Goal per class"
+        assert all(word in texts["ui.goal.field_help"] for word in words)
+        assert texts["ui.goal.of"].endswith(unit)  # "37 of 10" never reads as boxes: the count names its unit
 
 
 @needs_node

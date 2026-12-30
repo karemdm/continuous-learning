@@ -552,11 +552,11 @@ th[aria-sort="ascending"] .th-sort, th[aria-sort="descending"] .th-sort { color:
 .goal-form .btn { min-block-size: var(--control-row); }
 .goal-card { padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
 .goal-list { display: grid; gap: var(--space-1_5); margin: var(--space-2) 0 0; padding: 0; list-style: none; }
-.goal-row, .goal-project { display: grid; grid-template-columns: minmax(8rem, 16rem) 6rem minmax(5rem, 1fr) minmax(9rem, 28rem); align-items: center; column-gap: var(--space-3); }
+.goal-row, .goal-project { display: grid; grid-template-columns: minmax(8rem, 16rem) minmax(9.5rem, max-content) minmax(5rem, 1fr) minmax(9rem, 28rem); align-items: center; column-gap: var(--space-3); }
 .goal-project { font-weight: var(--weight-strong); }
 .goal-name { display: flex; align-items: center; gap: var(--space-2); min-inline-size: 0; }
 .goal-name-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.goal-count { font-variant-numeric: tabular-nums; color: var(--text-2); }
+.goal-count { font-variant-numeric: tabular-nums; color: var(--text-2); white-space: nowrap; }
 .goal-bar { min-inline-size: 5rem; }
 .goal-note { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-2); font-size: var(--text-sm); }
 .goal-note .btn-link { padding-inline: 0; text-align: start; }  /* a link that wraps stays under the words before it */

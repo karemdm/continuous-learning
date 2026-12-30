@@ -383,7 +383,8 @@ def teaching_per_class(entries: Iterable[LabelEntry]) -> dict[str, int]:
     """Count the images that teach each class: what learning uses, as the goal counts it.
 
     An image that ``teaches`` counts once for each of its classes, or for a type of objects once for each
-    class it has an object of that is an example (``examples``), as ``object_support`` counts them.
+    class it has an object of that is an example (``examples``), however many objects of the class it has
+    (``object_support`` counts the objects).
 
     Args:
         entries: the entries of the images.
@@ -394,7 +395,7 @@ def teaching_per_class(entries: Iterable[LabelEntry]) -> dict[str, int]:
     counts: Counter[str] = Counter()
     for entry in entries:
         if teaches(entry):
-            counts.update(entry.class_ids or examples(entry))
+            counts.update(entry.class_ids or examples(entry).keys())
     return dict(counts)
 
 

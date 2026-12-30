@@ -57,12 +57,14 @@ def test_the_images_that_teach_a_class_leave_out_what_learning_leaves_out():
             "e", 1, None, None, 3, boxes=(("c001", 2), ("c002", 1)), complete=True, held=(("c001", 2),)
         ),
         LabelEntry("f", 1, None, None, 4, boxes=(("c001", 4),)),  # in progress
+        LabelEntry("g", 1, None, None, 3, boxes=(("c002", 3),), complete=True),
     ]
-    assert teaching_per_class(entries) == {"c001": 2, "c002": 2}
+    assert teaching_per_class(entries) == {"c001": 2, "c002": 3}
     assert teaching_per_class([]) == {}
     support = derive_set_support(entries[:4])  # the goal counts what learning uses, by the same rule
     assert teaching_per_class(entries[:4]) == Counter(name for names in support.values() for name in names)
-    assert teaching_per_class(entries[4:]) == dict.fromkeys(object_support(entries[4:])[1], 1)
+    # an image counts once for a class, however many objects of it it has (the support counts the objects)
+    assert (teaching_per_class(entries[4:]), object_support(entries[4:])) == ({"c002": 2}, (2, {"c002": 4}))
 
 
 def test_an_image_teaches_as_learning_reads_it():
