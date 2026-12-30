@@ -80,7 +80,8 @@ def progress_line(job: dict[str, Any], epoch: str = "") -> str:
     parts = [epoch] if epoch else []
     if progress.get("phase"):
         phase = str(progress["phase"])
-        parts.append(texts("en").get(f"ui.activity.phase.{phase}") or phase.replace("_", " "))
+        text = texts("en").get(f"ui.activity.phase.{phase}") or phase.replace("_", " ")
+        parts.append(text.replace("{found}", str(progress.get("done") or 0)))
     if progress.get("total") and progress.get("done"):
         unit = f" {progress['unit']}" if progress.get("unit") in NAMED_UNITS else ""
         parts.append(f"{progress['done']} of {progress['total']}{unit}")

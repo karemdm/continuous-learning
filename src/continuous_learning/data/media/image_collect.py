@@ -2,12 +2,14 @@
 
 import os
 import re
-from collections.abc import Iterable, Sequence
+import time
+from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from continuous_learning.core.errors_data import FolderNotFound, FolderNotReadable
 from continuous_learning.core.folder_walk import walk_folder
+from continuous_learning.core.job_entry import Cancelled
 from continuous_learning.core.storage import file_sha256
 from continuous_learning.core.system_folders import absolute_path
 from continuous_learning.projects.image_records import (
@@ -20,6 +22,11 @@ from continuous_learning.projects.image_records import (
     Collected,
 )
 from continuous_learning.projects.project_models import is_hidden
+
+LISTING_EVERY = 0.5  # seconds between two reports of the images found while a folder is listed
+
+# Told the number of images found so far while a folder is listed.
+Listed = Callable[[int], None]
 
 
 def now_group() -> str:
@@ -88,38 +95,69 @@ def upload_folder(path: str) -> str:
     return "/".join(parts)
 
 
-def collect(paths: Iterable[Path]) -> Collected:
+def collect(
+    paths: Iterable[Path], cancelled: Cancelled | None = None, listed: Listed | None = None
+) -> Collected:
     """Expand files and folders into the files to import.
 
     A folder is walked recursively in a stable order; hidden folders and macOS ``._`` files are skipped and a
     file of another type is only counted. A path given directly is always kept (it is refused with a reason if
-    it is not a supported image).
+    it is not a supported image). A big folder takes a while to list: the stop request is checked at each
+    folder and the number of images found is told every ``LISTING_EVERY`` seconds.
 
     Args:
         paths: files and/or folders.
+        cancelled: tells whether to stop listing (checked before each folder), or None.
+        listed: told the number of images found so far, or None.
 
     Returns:
-        The candidates, the number of files left out and the names of the first of them.
+        The candidates, the number of files left out and the names of the first of them; ``cancelled`` when
+        the listing stopped early.
     """
     candidates: list[Candidate] = []
-    ignored = 0
     ignored_names: list[str] = []
+    ignored = 0
+    told = time.monotonic()
     for path in paths:
         if not path.is_dir():
             candidates.append(Candidate(path, path.name, str(path.parent)))
             continue
         for folder, subfolders, files in walk_folder(path):
+            if cancelled is not None and cancelled():
+                return Collected(candidates, ignored, tuple(ignored_names), cancelled=True)
             subfolders[:] = sorted(name for name in subfolders if not name.startswith("."))
-            for name in sorted(files):
-                if name.startswith("._"):
-                    continue
-                if Path(name).suffix.lower() in EXTENSIONS:
-                    candidates.append(Candidate(Path(folder) / name, name, folder))
-                else:
-                    ignored += 1
-                    if len(ignored_names) < IGNORED_KEPT:
-                        ignored_names.append(name)
+            ignored += take_files(folder, files, candidates, ignored_names)
+            if listed is not None and time.monotonic() - told >= LISTING_EVERY:
+                listed(len(candidates))
+                told = time.monotonic()
     return Collected(candidates, ignored, tuple(ignored_names))
+
+
+def take_files(
+    folder: str, files: Iterable[str], candidates: list[Candidate], ignored_names: list[str]
+) -> int:
+    """Sort the files of one folder into images to import and files left alone.
+
+    Args:
+        folder: the folder.
+        files: the names of its files.
+        candidates: the images so far (the images of the folder are added, in name order).
+        ignored_names: the names of the first files left alone (filled up to ``IGNORED_KEPT``).
+
+    Returns:
+        How many files of the folder are left alone (macOS ``._`` files are not counted).
+    """
+    ignored = 0
+    for name in sorted(files):
+        if name.startswith("._"):
+            continue
+        if Path(name).suffix.lower() in EXTENSIONS:
+            candidates.append(Candidate(Path(folder) / name, name, folder))
+        else:
+            ignored += 1
+            if len(ignored_names) < IGNORED_KEPT:
+                ignored_names.append(name)
+    return ignored
 
 
 def common_folder(candidates: Sequence[Candidate]) -> str:

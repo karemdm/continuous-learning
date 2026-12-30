@@ -49,6 +49,9 @@ def test_progress_line_shows_state_phase_and_counts():
         "Importing images: Adding the labels"
     )
     assert progress_line(job("j1", "running", kind="new_kind")) == "New kind"
+    assert progress_line(job("j1", "running", kind="import_images", done=340, phase="listing")) == (
+        "Importing images: Looking for images: 340 so far"
+    )
 
 
 def test_a_job_is_followed_until_it_ends_and_its_chain_too(monkeypatch, capsys):

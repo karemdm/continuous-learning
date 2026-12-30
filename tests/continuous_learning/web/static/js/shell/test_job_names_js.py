@@ -72,3 +72,15 @@ def test_a_learning_has_one_name_in_every_state_and_a_failed_job_is_named_with_a
         """,
     )
     assert shown == ["Learning", "Learning", "Learning", "Learning", True]  # the badge says the state
+
+
+@needs_node
+def test_an_import_that_lists_its_folder_says_how_many_images_it_found():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        return mod.jobStep({ kind: "import_images", state: "running", params: {}, progress: { done: 1200, total: 0, phase: "listing" } });
+        """,
+    )
+    assert shown == "Looking for images: 1,200 so far"

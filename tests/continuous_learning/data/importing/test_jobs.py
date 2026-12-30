@@ -3,12 +3,14 @@ import json
 import threading
 import time
 from functools import partial
+from types import SimpleNamespace
 
 import pytest
 
 from continuous_learning.core.errors_projects import ImportInProgress
 from continuous_learning.data.importing import jobs
 from continuous_learning.data.importing.import_resume import earlier_file, read_earlier, uploads_folder
+from continuous_learning.data.media import image_collect
 from continuous_learning.data.media import image_ingest as images_module
 from continuous_learning.data.media.image_collect import check_folder
 from continuous_learning.projects.image_records import Added, Duplicate, ImportReport, Refusal
@@ -52,6 +54,18 @@ class StopAt:
             self.reached.set()
             assert self.gate.wait(WAIT)
         return self.real(path, thumb, screen=screen)
+
+
+class CancelWhileListing:
+    """A stand-in for ``collect`` that asks the job to stop before it lists the folder."""
+
+    def __init__(self, queue):
+        self.queue = queue
+        self.job_id = ""
+
+    def __call__(self, paths, cancelled, listed):
+        self.queue.cancel(self.job_id)
+        return image_collect.collect(paths, cancelled, listed)
 
 
 def wait_until_done(queue, job_id, done):
@@ -375,6 +389,22 @@ def test_a_running_import_keeps_what_the_index_holds_so_a_kill_loses_nothing(
     spy.gate.set()
     assert queue.wait(job.id, WAIT).state == "done"
     assert not keeping.exists()  # a finished import keeps nothing
+
+
+def test_an_import_cancelled_while_its_folder_is_listed_stops_there(queue, store, pid, folder, monkeypatch):
+    spy = CancelWhileListing(queue)
+    monkeypatch.setattr(jobs, "collect", spy)
+    with queue.hold():
+        spy.job_id = jobs.submit_import_folder(queue, store, pid, check_folder(str(folder))).id
+    ended = queue.wait(spy.job_id, WAIT)
+    assert ended.state == "cancelled" and ended.result["cancelled"] and store.load(pid) == {}
+
+
+def test_the_listing_of_a_folder_is_reported_as_its_own_phase():
+    calls = []
+    context = SimpleNamespace(progress=lambda *args, **named: calls.append((args, named)))
+    jobs.listing_progress(context, 6)
+    assert calls == [((6, 0), {"phase": jobs.LISTING})]
 
 
 def test_a_paused_upload_resumed_goes_on_after_the_images_it_finished(
