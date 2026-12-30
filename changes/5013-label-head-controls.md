@@ -1,0 +1,1 @@
+- Label (boxes): the whole file name stays in the head beside the saved sign, the slider that picks which suggested boxes to show has a tooltip, and one line says what Mark complete does.
