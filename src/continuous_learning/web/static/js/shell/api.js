@@ -135,6 +135,8 @@ const settled = new Map();
 let loadEnds = 0;
 /** Counts the times `settled` was emptied, so a read that began before cannot be kept after it. */
 let emptied = 0;
+/** Counts the writes and the jobs that ended (not the loads of a screen): what `wroteSince` compares. */
+let changes = 0;
 /** The writes (not GET) on their way. */
 let writing = 0;
 
@@ -151,6 +153,12 @@ function settles(path) {
 function forgetSettled() {
   settled.clear();
   emptied += 1;
+}
+
+/** Count a write or a job that ended, and forget the answers kept. */
+function changed() {
+  changes += 1;
+  forgetSettled();
 }
 
 /**
@@ -175,13 +183,13 @@ async function send(path, method, headers, body) {
   if (method === "GET") {
     return answerOf(await fetch(path, { method, headers }));
   }
-  forgetSettled(); // what was read may change with this call
+  changed(); // what was read may change with this call
   writing += 1;
   try {
     return answerOf(await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }));
   } finally {
     writing -= 1;
-    forgetSettled(); // a read that began before the call ended must not be kept either
+    changed(); // a read that began before the call ended must not be kept either
   }
 }
 
@@ -197,11 +205,12 @@ async function answerOf(response) {
 }
 
 /**
- * Mark the writes made so far, to tell later whether one was made since (`wroteSince`).
+ * Mark the writes made and the jobs that ended so far, to tell later whether one came since (`wroteSince`); the
+ * load of a screen (`beginLoad`) is not one.
  * @returns {number|null} the mark; null while a write is on its way (what it changes may not be read yet).
  */
 export function writeMark() {
-  return writing > 0 ? null : emptied;
+  return writing > 0 ? null : changes;
 }
 
 /**
@@ -210,7 +219,7 @@ export function writeMark() {
  * @returns {boolean} true when what was read since the mark may already be out of date.
  */
 export function wroteSince(mark) {
-  return mark === null || writing > 0 || emptied !== mark;
+  return mark === null || writing > 0 || changes !== mark;
 }
 
 /**
@@ -236,7 +245,7 @@ async function sharedRead(path, headers) {
   call.users += 1;
   const answer = await call.promise;
   if (JOB_PATH.test(path) && ENDED.includes(answer.data?.state)) {
-    forgetSettled(); // a job that ended changed what it worked on
+    changed(); // a job that ended changed what it worked on
   } else if (begun === emptied && Date.now() < loadEnds && answer.ok && !answer.consent && settles(path)) {
     settled.set(key, { ...answer, data: structuredClone(answer.data) });
   }
