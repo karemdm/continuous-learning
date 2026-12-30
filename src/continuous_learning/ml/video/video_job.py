@@ -293,7 +293,11 @@ def run_import_video(
     folder.mkdir(parents=True, exist_ok=True)
     info = probe_in(devices.python, video, folder, context, context.job_id)
     frames = frame_numbers(info, plan)
+    if context.cancelled():
+        return report_result(ImportReport(cancelled=True))
     video_id = hash_file(video)
+    if context.cancelled():
+        return report_result(ImportReport(cancelled=True))
     frames_folder = folder / FRAMES_FOLDER
     spec = video_spec(context.job_id, "extract", video, frames_folder, frames)
     try:

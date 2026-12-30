@@ -47,8 +47,9 @@ def devices(missing=()):
 class FakeWorker:
     """Stands in for ``run_worker``: the probe answers ``PROBED``; extract writes a picture per frame."""
 
-    def __init__(self, make_image, cancelled=False, written=None):
+    def __init__(self, make_image, cancelled=False, written=None, cancel_with=None):
         self.make_image = make_image
+        self.cancel_with = cancel_with  # a queue: the job is cancelled once the probe answered
         self.cancelled = cancelled
         self.written = written
         self.ops = []
@@ -57,6 +58,8 @@ class FakeWorker:
         self.ops.append(spec["op"])
         assert spec["worker"] == str(video_job.WORKER) and spec["inputs"]["video"].endswith("walk.mp4")
         if spec["op"] == "probe":
+            if self.cancel_with is not None:
+                self.cancel_with.cancel(context.job_id)
             return Outcome(dict(PROBED), cancelled=False)
         frames = spec["params"]["frames"] if self.written is None else self.written
         out = Path(spec["inputs"]["folder"])
@@ -112,6 +115,18 @@ def test_a_video_cancelled_while_its_frames_are_read_imports_nothing(
         video_job.submit_import_video(queue, store, devices(), pid, video, FramePlan()).id, WAIT
     )
     assert ended.result["cancelled"] is True and ended.result["counts"]["added"] == 0
+    assert store.load(pid) == {}
+
+
+def test_a_video_cancelled_while_it_is_probed_reads_no_frame(
+    queue, store, pid, video, make_image, monkeypatch
+):
+    worker = FakeWorker(make_image, cancel_with=queue)
+    monkeypatch.setattr(video_job, "run_worker", worker)
+    ended = queue.wait(
+        video_job.submit_import_video(queue, store, devices(), pid, video, FramePlan()).id, WAIT
+    )
+    assert ended.state == "cancelled" and worker.ops == ["probe"]
     assert store.load(pid) == {}
 
 
