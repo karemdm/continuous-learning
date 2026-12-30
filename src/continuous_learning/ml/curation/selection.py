@@ -12,6 +12,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from continuous_learning.core.errors_labels import InvalidRequest
+from continuous_learning.core.errors_ml import RegionNotFound
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import ROLE_ORDER, ROLE_TAUGHT
@@ -19,7 +20,7 @@ from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.classes.review import is_pending
 from continuous_learning.labeling.classes.summaries import role_of
 from continuous_learning.ml.curation.map_report import cluster_members
-from continuous_learning.ml.curation.regions import RegionNotFound, read_regions
+from continuous_learning.ml.curation.regions import read_regions
 from continuous_learning.projects.tasks import Tasks
 
 

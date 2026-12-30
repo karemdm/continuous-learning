@@ -15,6 +15,7 @@ from continuous_learning.cli_api import runner
 from continuous_learning.cli_api.transport import ApiError
 from continuous_learning.core.errors_projects import DiskFull, WorkspaceInUse
 from continuous_learning.core.workspace import Workspace
+from continuous_learning.ml.catalog import components as catalog_components
 from continuous_learning.ml.core import bench, bench_interactive
 
 OPTIONS: list[dict] = []
@@ -72,8 +73,19 @@ def test_the_command_line_starts_without_reading_the_web_app_or_the_server():
     assert done.stdout.strip() == "False False"
 
 
-def test_help_and_stop_do_not_load_numpy(tmp_path):
-    # only the command that measures (bench) needs the ML code; --help and stop answer without it
+LIGHT_COMMANDS_FORBIDDEN = (
+    "numpy",
+    "asyncio",
+    "importlib.metadata",
+    "continuous_learning.ml.catalog.families",
+    "continuous_learning.ml.envs.devices",
+    "continuous_learning.ml.core.runner",
+)
+
+
+def test_help_and_stop_do_not_load_the_ml_code_asyncio_or_the_metadata(tmp_path):
+    # only the command that measures (bench) needs the ML code, and only a command run without a server needs
+    # asyncio; --help and stop answer without them or the package metadata (only --version reads it)
     script = (
         "import sys, continuous_learning.cli as cli\n"
         "for argv in (['--help'], ['stop', '--port', '1', '--home', sys.argv[1]]):\n"
@@ -81,12 +93,12 @@ def test_help_and_stop_do_not_load_numpy(tmp_path):
         "        cli.main(argv)\n"
         "    except SystemExit:\n"
         "        pass\n"
-        "print('numpy' in sys.modules)"
+        f"print([name for name in {LIGHT_COMMANDS_FORBIDDEN!r} if name in sys.modules])"
     )
     done = subprocess.run(
         [sys.executable, "-c", script, str(tmp_path)], capture_output=True, encoding="utf-8", check=True
     )
-    assert done.stdout.strip().splitlines()[-1] == "False"
+    assert done.stdout.strip().splitlines()[-1] == "[]"
 
 
 class FakeThread:
@@ -422,7 +434,7 @@ def test_every_option_value_has_a_short_name_in_its_help():
 def test_bench_measures_with_the_fake_backbone(tmp_path, monkeypatch, capsys, fake_components):
     monkeypatch.setenv("CONTINUOUS_LEARNING_HOME", str(tmp_path / "ws"))
     monkeypatch.delenv("CONTINUOUS_LEARNING_ML_PYTHON", raising=False)
-    monkeypatch.setattr(cli, "Components", lambda: fake_components)
+    monkeypatch.setattr(catalog_components, "Components", lambda: fake_components)
     assert main(["bench", "--device", "cpu", "--n", "3", "--component", "fakenet-t"]) == 0
     assert "images/s (3 images, generated" in capsys.readouterr().out
     assert (tmp_path / "ws" / "bench.json").is_file()

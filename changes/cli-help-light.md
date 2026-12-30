@@ -1,0 +1,1 @@
+- Internal: `--help` and the commands that ask a running server no longer load the package metadata, asyncio or the ML catalogue.

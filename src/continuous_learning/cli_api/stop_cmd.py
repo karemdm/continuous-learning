@@ -27,8 +27,8 @@ from continuous_learning.core.errors_projects import (
     ServerOnOtherPort,
     ServerOtherWorkspace,
 )
+from continuous_learning.core.process_tree import kill_tree
 from continuous_learning.core.workspace import served_port, workspace_key
-from continuous_learning.ml.core.runner import kill_tree
 
 STOP_PATH = "/api/server/stop"
 # time for the server to end by itself: the open connections of a browser (10 s), then its warm workers of
