@@ -515,6 +515,18 @@ def test_a_device_lane_runs_beside_the_light_lane_and_records_its_device(queue):
     assert queue.lanes() == ["light", "scan", "cpu"]
 
 
+def test_only_a_running_job_of_a_device_lane_makes_the_device_busy(queue):
+    started, gate = threading.Event(), threading.Event()
+    queue.submit("scan", partial(hold, started, gate), lane="scan")
+    assert started.wait(WAIT) and not queue.device_busy()  # a scan or a light job is not heavy
+    started_heavy = threading.Event()
+    heavy = queue.submit("embed", partial(hold, started_heavy, gate), lane="cpu")
+    assert started_heavy.wait(WAIT) and queue.device_busy()
+    gate.set()
+    queue.wait(heavy.id, WAIT)
+    assert not queue.device_busy()
+
+
 def test_a_light_job_does_not_wait_for_a_scan_and_neither_has_a_device(queue):
     recorder, gate = Recorder(), threading.Event()
     scan = queue.submit("demo", partial(record, recorder, "scan", gate), lane="scan")

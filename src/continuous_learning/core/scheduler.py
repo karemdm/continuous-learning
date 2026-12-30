@@ -611,6 +611,18 @@ class Scheduler:
                 entry.cancel_seen = True
             return entry.cancel_requested
 
+    def device_busy(self) -> bool:
+        """Tell whether a heavy job (training, a fit, a prediction) is running in a device lane right now.
+
+        Returns:
+            True when some job of a ``cpu``, ``mps`` or ``cuda:N`` lane is running.
+        """
+        with self._cond:
+            return any(
+                DEVICE_LANE.match(entry.job.lane) and entry.job.state == RUNNING
+                for entry in self._entries.values()
+            )
+
     def ahead(self, job_id: str) -> int:
         """Count the jobs that run before a queued job: the one running in its lane and those queued first.
 
