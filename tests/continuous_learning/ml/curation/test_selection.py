@@ -11,7 +11,12 @@ from continuous_learning.ml.curation.selection import region_ids, selected_ids, 
 
 def entry(class_id, suggested=None, reference=None):
     return LabelEntry(
-        image_id="x", rev=0, class_id=class_id, source=None, suggested=suggested, reference=reference
+        image_id="x",
+        rev=0,
+        class_id=class_id,
+        source=None if class_id is None else "human",
+        suggested=suggested,
+        reference=reference,
     )
 
 

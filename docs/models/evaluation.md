@@ -47,9 +47,9 @@ classification type writes it.
   what a version without references writes.
 - The image stays `unlabeled` for the person: it appears in "to label", in suggestions and in review like any other.
 - Each image has a **role**, decided by one rule (`labeling/classes/summaries.py`, `role_of`) that Data, Curation
-  and the reports all read: `taught` (it has a class, or it is marked complete: it teaches), `measure` (it has a
-  reference that no person has seen: it is kept to measure), `in_progress` (objects that nobody marked complete) or
-  `unlabeled`. The list of images filters by role (`role=taught|measure|in_progress|unlabeled`) and the label
+  and the reports all read: `taught` (learning learns from it, the same rule as learning, `filters.teaches`),
+  `measure` (it has a reference that no person has seen: it is kept to measure), `in_progress` (work that does not
+  teach: a bulk-accepted label, or objects that nobody marked complete) or `unlabeled`. The list of images filters by role (`role=taught|measure|in_progress|unlabeled`) and the label
   summary counts the references per class.
 - **Hidden while labelling.** Label never receives the answer: the list of images tells that an image has a reference
   and gives its class only when asked (`show_reference`), which only the Data area does, after the person turns on

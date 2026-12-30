@@ -12,6 +12,7 @@ from continuous_learning.labeling.classes.constants import (
     ROLE_UNLABELED,
     Role,
 )
+from continuous_learning.labeling.classes.filters import teaches
 from continuous_learning.labeling.classes.label_index import (
     BOX_REFERENCE,
     LabelEntry,
@@ -223,18 +224,16 @@ def role_of(entry: LabelEntry | None) -> Role:
         entry: the entry of the index, or None for an image without a label file.
 
     Returns:
-        ``taught`` when it has a class, ``measure`` when it has a reference no person has seen (it is kept
-        to measure), ``taught`` when it is marked complete, ``in_progress`` when it has objects that nobody
-        marked complete, else ``unlabeled``.
+        ``taught`` when learning learns from it (``teaches``, the rule of learning), ``measure`` when it has a
+        reference no person has seen (it is kept to measure), ``in_progress`` when it holds work that does not
+        teach (a bulk-accepted label, or objects nobody marked complete), else ``unlabeled``.
     """
     if entry is None:
         return ROLE_UNLABELED
-    if entry.class_id is not None:
+    if teaches(entry):
         return ROLE_TAUGHT
     if entry.in_evaluation:
         return ROLE_MEASURE
-    if entry.labeled:
-        return ROLE_TAUGHT
     return ROLE_IN_PROGRESS if entry.started else ROLE_UNLABELED
 
 
