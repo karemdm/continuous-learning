@@ -1,0 +1,1 @@
+- A project whose tasks.json (or another data file) is damaged now says so on Overview and Data: it names the file, says the project cannot be used until it is fixed and offers to export what can be read or move the project to the trash, instead of showing 0 images and a retry that cannot work.

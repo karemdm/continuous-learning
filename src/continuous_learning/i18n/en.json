@@ -5211,5 +5211,14 @@
   "ui.export.results.written": "results.csv and results.json: the file, the answer (the class), the level in words (Likely, Uncertain, Don't know), the score from 0 to 1 and the version that answered. No image is copied.",
   "ui.export.results.written_anomaly": "results.csv and results.json: the file, the answer (Normal or the defect), the level in words (Likely, Uncertain, Don't know), the score, the anomaly score (0.5 is the threshold) and the version that answered. No image is copied.",
   "ui.export.results.written_objects": "results.csv (the objects of each image per level), results.json (each object with its class, box in pixels, level and score) and results_coco.json (COCO with a score field). No image is copied.",
-  "ui.export.results.kept": "The images kept to measure never give their answer, so the measure stays blind."
+  "ui.export.results.kept": "The images kept to measure never give their answer, so the measure stays blind.",
+  "ui.damaged.title": "{file} is damaged",
+  "ui.damaged.body": "Continuous Learning cannot read {file} in the folder of this project, so the project cannot be used until it is fixed. Nothing was changed or deleted.",
+  "ui.damaged.restore": "Put a readable copy of {file} back in the project folder and reload this page. The app keeps {file}.bak next to the file and uses it by itself when it can be read; here it could not.",
+  "ui.damaged.ways": "What you can do",
+  "ui.damaged.export": "Export what can be read",
+  "ui.damaged.export_hint": "Saves the project as one .zip file, leaving out the files that cannot be read.",
+  "ui.damaged.exporting": "Export started. Follow it in Activity.",
+  "ui.damaged.trash": "Move the project to the trash",
+  "ui.damaged.trash_hint": "A copy stays in the trash of the data folder."
 }

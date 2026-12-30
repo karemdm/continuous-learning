@@ -76,7 +76,7 @@ async function showSummary(s) {
   s.work = await mountProjectSummary(
     { nextStep: q("#next-step"), metrics: q("#project-metrics"), labels: q("#project-labels"), progress: q("#project-progress"), types: q("#project-types"), tasks: q("#project-tasks"), classes: q("#project-classes") },
     s.project,
-    { onAddClasses: () => addClasses(s), onTypeAdded: () => typeAdded(s) },
+    { onAddClasses: () => addClasses(s), onTypeAdded: () => typeAdded(s), onTrashed: leaveProject },
   );
 }
 

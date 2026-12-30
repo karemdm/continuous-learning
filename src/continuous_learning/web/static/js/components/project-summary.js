@@ -34,6 +34,7 @@ import { answersImages } from "./version-card.js";
 import { answeringVersion, suggestButton, suggestOnNew } from "./suggest-new.js";
 import { imagesCell, labelJob, progressBar } from "./task-list.js";
 import { changeTypeDialog } from "./change-type-dialog.js";
+import { damagedFile, drawDamagedProject } from "./damaged-project.js";
 import { addType, drawTypes, saveMultiLabel, tableHead } from "./project-types.js";
 import { sectionHref } from "../shell/current-project.js";
 import { modelsHref } from "../shell/routes.js";
@@ -484,6 +485,22 @@ function versionMeasured({ models, current }) {
 }
 
 /**
+ * Replace the parts of the page by the notice of a damaged file of the project.
+ * @param {Array<HTMLElement|undefined>} hidden - the parts to empty and hide (a page may not have all of them).
+ * @param {HTMLElement} host - where the notice goes.
+ * @param {Object} data - what the notice needs (see `drawDamagedProject`).
+ */
+function showDamaged(hidden, host, data) {
+  for (const part of hidden) {
+    if (part) {
+      part.hidden = true;
+      part.replaceChildren();
+    }
+  }
+  drawDamagedProject(host, data);
+}
+
+/**
  * Fill the parts of the project pages.
  * @param {Object} places - where each part goes.
  * @param {HTMLElement} places.nextStep - the next-step band.
@@ -498,10 +515,11 @@ function versionMeasured({ models, current }) {
  * @param {Function} hooks.onAddClasses - focus the field to add a class.
  * @param {Function} hooks.onTypeAdded - called after a type was added to the project or changed (the page reads it
  *   again).
+ * @param {Function} hooks.onTrashed - called after a project with a damaged file was moved to the trash.
  * @returns {Promise<string>} resolves when the parts are drawn (a failure to read is shown as a toast) with the key of
  *   the work that was running (see `readActiveWork`).
  */
-export async function mountProjectSummary({ nextStep, metrics, labels, progress, types, tasks, classes }, project, { onAddClasses, onTypeAdded }) {
+export async function mountProjectSummary({ nextStep, metrics, labels, progress, types, tasks, classes }, project, { onAddClasses, onTypeAdded, onTrashed }) {
   let list = [];
   let catalogue = [];
   let summary = { per_class: {}, teaching_per_class: {}, reference: { total: 0 } };
@@ -520,6 +538,11 @@ export async function mountProjectSummary({ nextStep, metrics, labels, progress,
       readActiveWork(project),
     ]);
   } catch (error) {
+    const file = damagedFile(error);
+    if (file !== null) {
+      showDamaged([nextStep, metrics, labels, progress, types, classes], tasks, { project, file, onTrashed });  // no counts that say it is empty
+      return "";
+    }
     report(error);
   }
   const counts = summary.per_class;

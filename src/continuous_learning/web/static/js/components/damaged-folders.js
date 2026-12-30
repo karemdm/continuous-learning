@@ -43,7 +43,7 @@ async function moveToTrash(item, general, onTrashed) {
  * @param {{id: string}} item - the folder.
  * @param {Function} onTrashed - called after the folder left the list.
  */
-function trashDialog(item, onTrashed) {
+export function trashDialog(item, onTrashed) {
   const general = el("p", { class: "field-error", role: "alert" });
   const body = el("div", { class: "form" }, el("p", { text: t("ui.projects.damaged.trash_body", { id: item.id }) }), general);
   openDialog({
