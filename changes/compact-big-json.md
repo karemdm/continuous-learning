@@ -1,0 +1,1 @@
+- Internal: the image index, the tasks, the labels, the trash and the health measures are written compact, so a change to one image of a big project rewrites them several times faster; the small files stay readable.

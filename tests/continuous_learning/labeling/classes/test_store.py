@@ -88,11 +88,11 @@ def test_bulk_replaces_any_label_and_one_damaged_file_fails_alone(labels, pid, i
     assert labels.get(pid, ids[0]).class_label.class_id == "c002"
 
 
-def write_except(original, path, error, target, data, *, backup=False):
+def write_except(original, path, error, target, data, **options):
     """Write a file as ``original`` does, but fail with ``error`` for ``path``."""
     if target == path:
         raise error
-    original(target, data, backup=backup)
+    original(target, data, **options)
 
 
 def failing_write(monkeypatch, path, error):

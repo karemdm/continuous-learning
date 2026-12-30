@@ -195,7 +195,7 @@ def write_health(project_dir: Path, measures: Mapping[str, JsonObject]) -> None:
         measures: the measures by image id.
     """
     path = project_dir / HEALTH_FILE
-    write_json(path, {"format_version": FORMAT_VERSION, "images": dict(measures)})
+    write_json(path, {"format_version": FORMAT_VERSION, "images": dict(measures)}, compact=True)
     MEASURES.drop(str(path))
 
 
