@@ -111,3 +111,9 @@ def test_a_narrow_toast_puts_its_buttons_under_the_message_instead_of_squeezing_
     toast = app[app.index(".toast {") : app.index("}", app.index(".toast {"))]
     assert "flex-wrap: wrap;" in toast
     assert ".toast-message { flex: 1 1 10rem;" in app
+
+
+def test_the_component_lists_draw_one_divider_between_them_and_the_search_box_keeps_its_gap():
+    app = read_static("css", "app.css")
+    assert ".component-row:last-child { border-block-end: 0; }" in app
+    assert "[data-component-search] { margin-block-start: var(--space-3); }" in app

@@ -1,0 +1,1 @@
+- Fixed: Settings → Components shows one divider between the installed and available lists, and the search box keeps its gap from the text above.
