@@ -101,7 +101,8 @@ def collect(
     """Expand files and folders into the files to import.
 
     A folder is walked recursively in a stable order; hidden folders and macOS ``._`` files are skipped, a
-    file of another type is only counted and a subfolder that cannot be listed is named in ``unreadable``. A
+    file of another type is only counted, a subfolder that cannot be listed is named in ``unreadable`` and a
+    data folder of the app found inside is left out and named in ``data_folders``. A
     path given directly is always kept (it is refused with a reason if it is not a supported image). A big
     folder takes a while to list: the stop request is checked at each folder and the number of images found
     is told every ``LISTING_EVERY`` seconds.
@@ -113,11 +114,12 @@ def collect(
 
     Returns:
         The candidates, the number of files left out and the names of the first of them, the subfolders that
-        could not be listed; ``cancelled`` when the listing stopped early.
+        could not be listed and the data folders left out; ``cancelled`` when the listing stopped early.
     """
     candidates: list[Candidate] = []
     ignored_names: list[str] = []
     unreadable: list[str] = []
+    data_folders: list[str] = []
     ignored = 0
     told = time.monotonic()
     for path in paths:
@@ -125,7 +127,8 @@ def collect(
             candidates.append(Candidate(path, path.name, str(path.parent)))
             continue
         refused: list[str] = []
-        for folder, subfolders, files in walk_folder(path, refused):
+        skipped: list[str] = []
+        for folder, subfolders, files in walk_folder(path, refused, skipped):
             if cancelled is not None and cancelled():
                 return Collected(candidates, ignored, tuple(ignored_names), True, tuple(unreadable))
             subfolders[:] = sorted(name for name in subfolders if not name.startswith("."))
@@ -133,8 +136,22 @@ def collect(
             if listed is not None and time.monotonic() - told >= LISTING_EVERY:
                 listed(len(candidates))
                 told = time.monotonic()
-        unreadable.extend(Path(os.path.relpath(folder, path)).as_posix() for folder in refused)
-    return Collected(candidates, ignored, tuple(ignored_names), unreadable=tuple(unreadable))
+        unreadable.extend(inside_paths(refused, path))
+        data_folders.extend(inside_paths(skipped, path))
+    return Collected(candidates, ignored, tuple(ignored_names), False, tuple(unreadable), tuple(data_folders))
+
+
+def inside_paths(folders: Iterable[str], root: Path) -> list[str]:
+    """Name folders found while walking ``root`` by their path inside it.
+
+    Args:
+        folders: the folders, as the walk gave them.
+        root: the folder walked.
+
+    Returns:
+        Each path inside ``root``, with ``/``.
+    """
+    return [Path(os.path.relpath(folder, root)).as_posix() for folder in folders]
 
 
 def take_files(

@@ -126,6 +126,7 @@ def test_report_result_has_the_counts_and_the_refused_files():
         "ignored_omitted": 3,
         "unreadable": ["locked", "deep/er"],
         "unreadable_omitted": 0,
+        "data_folders": [],
         "cancelled": False,
         "task": None,
     }
@@ -423,6 +424,17 @@ def test_a_folder_import_names_the_subfolders_it_could_not_read(
     ended = queue.wait(job.id, WAIT)
     assert ended.result["counts"]["added"] == 6 and ended.result["counts"]["unreadable"] == 1
     assert ended.result["unreadable"] == ["locked"]
+
+
+def test_a_folder_import_leaves_out_a_data_folder_of_the_app_inside_and_says_so(
+    queue, store, pid, folder, make_image
+):
+    make_image(folder / "cl-data" / "projects" / "p0001" / "cache" / "thumbs" / "x.webp", seed=41)
+    (folder / "cl-data" / "workspace.json").write_text("{}", encoding="utf-8")
+    job = jobs.submit_import_folder(queue, store, pid, check_folder(str(folder)))
+    ended = queue.wait(job.id, WAIT)
+    assert ended.result["counts"]["added"] == 6 and ended.result["counts"]["ignored"] == 0
+    assert ended.result["data_folders"] == ["cl-data"]
 
 
 def test_an_import_cancelled_while_its_folder_is_listed_stops_there(queue, store, pid, folder, monkeypatch):

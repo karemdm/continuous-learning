@@ -367,6 +367,19 @@ def unreadable_line(result: dict[str, Any]) -> list[str]:
     return [f"  not read (no permission or path too long): {names}"]
 
 
+def data_folder_line(result: dict[str, Any]) -> list[str]:
+    """Say that an import left out the data folders of the app it found inside the folder.
+
+    Args:
+        result: the result of an ``import_images`` job.
+
+    Returns:
+        One indented line (``  left out the data folder of the app: cl-data``); nothing when there was none.
+    """
+    folders = [str(name) for name in result.get("data_folders") or []]
+    return [f"  left out the data folder of the app: {', '.join(folders)}"] if folders else []
+
+
 def imported_nothing(job: dict[str, Any]) -> bool:
     """Tell whether an import ended without a single image, file or label to report.
 
@@ -509,7 +522,7 @@ def job_text(job: object) -> str:
         line = f"{line}: {', '.join(parts)}"
     if job["kind"] == "import_images" and job["state"] == "done":
         result = job.get("result") or {}
-        line = "\n".join([line, *refused_lines(result), *unreadable_line(result)])
+        line = "\n".join([line, *refused_lines(result), *unreadable_line(result), *data_folder_line(result)])
     if not job.get("error_code"):
         return line
     return f"{line}\n{message(job['error_code'], job.get('error_params') or {}, chosen_language())}"

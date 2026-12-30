@@ -136,6 +136,7 @@ def report_result(report: ImportReport) -> JsonObject:
         ``IGNORED_KEPT`` names),
         ``ignored_omitted``, ``unreadable`` (up to ``IGNORED_KEPT`` subfolders that could not be listed, by
         their path inside the folder; ``counts.unreadable`` counts them all), ``unreadable_omitted``,
+        ``data_folders`` (the data folders of the app found inside the folder and left out),
         ``cancelled`` and
         ``task`` (the task that got the added images: ``id``, ``name``, ``images``, ``open``; null when the
         import added none and no task was asked for).
@@ -171,6 +172,7 @@ def report_result(report: ImportReport) -> JsonObject:
         "ignored_omitted": report.ignored - len(report.ignored_names),
         "unreadable": list(report.unreadable[:IGNORED_KEPT]),
         "unreadable_omitted": max(len(report.unreadable) - IGNORED_KEPT, 0),
+        "data_folders": list(report.data_folders),
         "cancelled": report.cancelled,
         "task": report.task,
     }
@@ -316,6 +318,7 @@ def import_going_on(
         keeping.unlink(missing_ok=True)  # nothing will go on: what was kept in step is of no use
     whole.ignored_names = found.ignored_names
     whole.unreadable = found.unreadable
+    whole.data_folders = found.data_folders
     return report_result(whole)
 
 

@@ -68,7 +68,7 @@ function sumCounts(list) {
 /**
  * Turn a finished (or any) job into the report the page shows.
  * @param {Object} job - the job as the API gave it.
- * @returns {Object} `{jobId, state, errorCode, errorParams, counts, known, refused, refusedOmitted, duplicates, duplicatesOmitted, ignored, ignoredOmitted, unreadable, unreadableOmitted, labels, task, source,
+ * @returns {Object} `{jobId, state, errorCode, errorParams, counts, known, refused, refusedOmitted, duplicates, duplicatesOmitted, ignored, ignoredOmitted, unreadable, unreadableOmitted, dataFolders, labels, task, source,
  *   path, started, finished}`; `task` is the task that got the images (`{id, name, images, open}`, null when none was added); `known` is false when the job has no result (it failed before its end), so the counts are not real
  *   zeros; `labels` is the labelling report of an import with classes or boxes, else null; `format` is the
  *   format of an import with boxes (`coco`, `yolo` or `cvat`), else null.
@@ -90,6 +90,7 @@ function reportFromJob(job) {
     ignoredOmitted: result.ignored_omitted ?? 0,
     unreadable: result.unreadable ?? [],
     unreadableOmitted: result.unreadable_omitted ?? 0,
+    dataFolders: result.data_folders ?? [],
     labels: result.labels ?? null,
     task: result.task ?? null,
     source: job.params?.source ?? "folder",
@@ -125,6 +126,7 @@ function mergeReports(reports, cancelled) {
     ignoredOmitted: reports.reduce((total, report) => total + report.ignoredOmitted, 0),
     unreadable: reports.flatMap((report) => report.unreadable),
     unreadableOmitted: reports.reduce((total, report) => total + report.unreadableOmitted, 0),
+    dataFolders: reports.flatMap((report) => report.dataFolders),
     labels: null,
     task: reports.map((report) => report.task).filter(Boolean).at(-1) ?? null,  // its `images` is the running total
     source: "upload",
