@@ -237,7 +237,7 @@ export function openPreview(project, state, first, onStarted, tasks) {
   });
   s.handle.element.classList.add("dialog-wide");
   paint(s);
-  document.addEventListener("cl:language", () => (s.table.refresh(), s.purpose.refresh()), { signal: closed.signal });
+  document.addEventListener("cl:language", () => (s.table.refresh(), s.purpose.refresh(), paintSummary(s)), { signal: closed.signal });
 }
 
 /**
@@ -255,6 +255,9 @@ function paintSummary(s) {
   });
   if (sum.unassigned > 0) {
     s.summary.textContent += ` ${t("ui.labeled.unassigned")}`;
+  }
+  if (s.current.unreadable > 0) {
+    s.summary.textContent += ` ${t("ui.labeled.unreadable", { count: s.current.unreadable })}`;
   }
   s.purpose.hide(sum.labelled === 0);
   s.purpose.paint(s.table.classTotals(), Infinity, s.teachKeys);

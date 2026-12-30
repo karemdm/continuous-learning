@@ -102,6 +102,22 @@ def test_the_dialog_shows_the_facts_the_level_choice_and_a_row_for_each_name():
 
 
 @needs_node
+def test_the_summary_warns_of_the_files_that_cannot_be_read_only_when_there_are_some():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        open(folderState(), folder());
+        const none = document.querySelector(".labeled-summary").textContent;
+        document.querySelector("dialog").remove();
+        open(folderState(), folder({ unreadable: 2 }));
+        return [none, document.querySelector(".labeled-summary").textContent];
+        """,
+    )
+    assert "ui.labeled.unreadable" not in shown[0] and "ui.labeled.unreadable" in shown[1]
+
+
+@needs_node
 def test_a_folder_with_one_level_of_names_says_it_instead_of_offering_a_choice():
     shown = dom_run(
         MODULE,

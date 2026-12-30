@@ -1000,6 +1000,8 @@
   "ui.labeled.summary_new.one": "Será criada 1 classe nova: {names}.",
   "ui.labeled.summary_new.other": "Serão criadas {count} classes novas: {names}.",
   "ui.labeled.unassigned": "Alguns nomes ainda não têm classe. Abra cada um e escolha uma classe, ou escolha outra opção.",
+  "ui.labeled.unreadable.one": "{count} arquivo não pode ser lido e será recusado pela importação.",
+  "ui.labeled.unreadable.other": "{count} arquivos não podem ser lidos e serão recusados pela importação.",
   "ui.labeled.purpose.title": "Para que servem estes rótulos?",
   "ui.labeled.purpose.teach_some.title": "Ensinar com alguns e guardar o resto para medir",
   "ui.labeled.purpose.teach_some.help": "Algumas imagens de cada classe ensinam: viram seus exemplos. As outras ficam reservadas para medir: os rótulos delas ficam escondidos e só conferem como o modelo se sai.",

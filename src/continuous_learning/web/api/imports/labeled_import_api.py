@@ -108,6 +108,7 @@ class PreviewOut(BaseModel):
     kept_to_measure: int
     none_of_these: int = 0
     sets: list[NameSetOut] = Field(default_factory=list)
+    unreadable: int = 0
 
 
 class LevelOut(BaseModel):
@@ -223,6 +224,7 @@ def preview_out(preview: Preview) -> PreviewOut:
         kept_to_measure=preview.kept_to_measure,
         none_of_these=preview.none_of_these,
         sets=sets_out(preview.sets),
+        unreadable=preview.unreadable,
     )
 
 

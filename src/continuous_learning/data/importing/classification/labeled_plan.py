@@ -3,6 +3,7 @@
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 
+from continuous_learning.core.errors_data import ImageRefused
 from continuous_learning.data.importing.classification.labeled_names import (
     EXISTING,
     NEW,
@@ -22,6 +23,7 @@ from continuous_learning.data.importing.reference_split import (
     name_sets,
 )
 from continuous_learning.data.media.masks import Pairs, confirm_pairs, find_pairs
+from continuous_learning.data.media.thumbnails import read_image
 from continuous_learning.labeling.classes.filters import (
     ensure_box_type,
     ensure_image_class_type,
@@ -44,6 +46,7 @@ REPLACE = "replace"
 CONFLICTS_KEPT = 200  # conflicts (and missing files) listed in the result; the counts always cover all
 
 MISSING_KEPT = 200
+CHECK_LIMIT = 20_000  # images whose file the preview opens to tell whether it can be read (only the header)
 
 
 @dataclass(frozen=True)
@@ -120,6 +123,8 @@ class Preview:
         none_of_these: the images labelled with none of the classes (``NONE_NAME``), in a project with
             several classes per image; an image with several classes counts in the group of each.
         sets: the images that show exactly each set of names, for a summary that counts an image once.
+        unreadable: the images with a class whose file cannot be read as a picture (the import refuses them);
+            only the first ``CHECK_LIMIT`` images are checked, so a bigger folder may have more.
     """
 
     groups: list[PreviewGroup]
@@ -135,6 +140,7 @@ class Preview:
     kept_to_measure: int = 0
     none_of_these: int = 0
     sets: list[NameSet] = field(default_factory=list)
+    unreadable: int = 0
 
 
 @dataclass(frozen=True)
@@ -236,12 +242,40 @@ class _Tally:
     kept: int = 0
 
 
-def _tally(scan: Scan, pairs: Pairs) -> tuple[dict[str, _Tally], int, int, list[list[str]]]:
+def _unreadable(scan: Scan, pairs: Pairs) -> frozenset[int]:
+    """Find the images of the scan whose file cannot be read as a picture (only the header is read).
+
+    Args:
+        scan: what the reader found.
+        pairs: the masks paired with photos (a mask is not checked: it is imported with its photo).
+
+    Returns:
+        The positions of the unreadable files among the first ``CHECK_LIMIT`` images with a class name.
+    """
+    bad: set[int] = set()
+    checked = 0
+    for position, key in enumerate(scan.keys):
+        if position in pairs.masks or (key is None and position not in scan.sets):
+            continue
+        if checked == CHECK_LIMIT:
+            break
+        checked += 1
+        try:
+            read_image(scan.candidates[position].path)
+        except (ImageRefused, OSError):
+            bad.add(position)
+    return frozenset(bad)
+
+
+def _tally(
+    scan: Scan, pairs: Pairs, bad: frozenset[int] = frozenset()
+) -> tuple[dict[str, _Tally], int, int, list[list[str]]]:
     """Count the images and masks of each name.
 
     Args:
         scan: what the reader found.
         pairs: the masks paired with photos.
+        bad: the positions of the files that cannot be read (none is shown as the example of a name).
 
     Returns:
         The tallies by normalized name (in order of first appearance; an image with several names counts in
@@ -271,7 +305,8 @@ def _tally(scan: Scan, pairs: Pairs) -> tuple[dict[str, _Tally], int, int, list[
             names.append(entry.name)
             entry.images += 1
             entry.kept += position in scan.measure
-            entry.example = entry.example or scan.candidates[position].name
+            if position not in bad:
+                entry.example = entry.example or scan.candidates[position].name
         if names:
             found.append(names)
     return tallies, unclassified, none_of_these, found
@@ -299,7 +334,8 @@ def build_preview(
         found = find_pairs([(item.group, item.name) for item in scan.candidates])
         pairs, unsure = confirm_pairs(found, [item.path for item in scan.candidates])
         unsure += len(found.ambiguous)
-    tallies, unclassified, none_of_these, shown = _tally(scan, pairs)
+    bad = _unreadable(scan, pairs)
+    tallies, unclassified, none_of_these, shown = _tally(scan, pairs, bad)
     prefix = shared_prefix([entry.name for entry in tallies.values()])
     groups = []
     for entry in tallies.values():
@@ -329,6 +365,7 @@ def build_preview(
         kept_to_measure=sum(item.kept_to_measure for item in groups),
         none_of_these=none_of_these,
         sets=name_sets(shown, [entry.name for entry in tallies.values()]),
+        unreadable=len(bad),
     )
 
 

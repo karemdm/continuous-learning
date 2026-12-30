@@ -186,6 +186,15 @@ def test_preview_without_mask_detection_counts_the_pngs_as_images(tmp_path, data
     assert preview.total_images == 6 and preview.total_masks == 0 and preview.prefix is None
 
 
+def test_a_file_that_is_not_a_picture_is_counted_as_unreadable_and_is_never_the_example(tmp_path, dataset):
+    root = dataset.build(tmp_path / "ds", {"A": 2, "B": 1})
+    (root / "A" / "0.jpg").write_text("notanimage", encoding="utf-8")
+    found = scan_folder(check_folder(str(root)), ROOT, 1)
+    preview = build_preview(found.scan, [], True)
+    first = next(item for item in preview.groups if item.name == "A")
+    assert preview.unreadable == 1 and preview.total_images == 3 and first.example != "0.jpg"
+
+
 def test_resolve_creates_new_classes_once_and_reuses_existing_names(stack, pid):
     _, _, _, classes, _ = stack
     kept = classes.add(pid, "Crack")

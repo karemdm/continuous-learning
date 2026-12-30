@@ -1000,6 +1000,8 @@
   "ui.labeled.summary_new.one": "1 new class will be created: {names}.",
   "ui.labeled.summary_new.other": "{count} new classes will be created: {names}.",
   "ui.labeled.unassigned": "Some names have no class yet. Open each one and pick a class, or choose another option.",
+  "ui.labeled.unreadable.one": "{count} file cannot be read and will be refused by the import.",
+  "ui.labeled.unreadable.other": "{count} files cannot be read and will be refused by the import.",
   "ui.labeled.purpose.title": "What are these labels for?",
   "ui.labeled.purpose.teach_some.title": "Teach from a few, keep the rest to measure",
   "ui.labeled.purpose.teach_some.help": "Some images of each class teach: they become your examples. The others are kept to measure: their labels stay hidden and only check how well the model does.",
