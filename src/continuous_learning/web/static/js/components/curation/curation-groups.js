@@ -8,6 +8,7 @@
 import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
 import { formatDecimal } from "../../shell/format.js";
+import { suggestionChip } from "../provenance-chip.js";
 import { embedNote } from "./curation-embed.js";
 import { roleLabel, roleRank } from "./curation-text.js";
 import { readFindings } from "./curation-api.js";
@@ -32,14 +33,17 @@ function keptImage(images, chosen) {
 }
 
 /**
- * Draw one thumbnail with its role chip and, on the image a group keeps, the mark "kept". In a group of copies,
- * the picture of an active image is a toggle that makes it the image that stays.
- * @param {{id: string, name: string, role: string, image_state: string}} image - the image of a group.
+ * Draw one thumbnail with its role chip (the suggestion chip of Data for an unlabeled image the model has a
+ * suggestion for) and, on the image a group keeps, the mark "kept". In a group of copies, the picture of an active
+ * image is a toggle that makes it the image that stays.
+ * @param {{id: string, name: string, role: string, image_state: string, suggestion?: Object|null}} image - the image
+ *   of a group.
  * @param {boolean} kept - whether it is the image kept when the others are hidden or trashed.
  * @param {Function|null} onKeep - called when its picture is pressed, or null when it cannot be chosen.
+ * @param {Object} look - how to say a suggestion: `classes` (the classes of the type) and `anomaly`.
  * @returns {HTMLElement} the figure.
  */
-function thumbnail(image, kept, onKeep) {
+function thumbnail(image, kept, onKeep, look) {
   const picture = el("img", { src: `/api/images/${image.id}/thumb`, alt: "", loading: "lazy", decoding: "async" });
   const attributes = { type: "button", class: "cur-thumb-keep", "aria-pressed": String(kept), "aria-label": t("ui.curation.keep_this", { name: image.name }), title: t("ui.curation.keep_this", { name: image.name }), onclick: onKeep };
   return el(
@@ -47,7 +51,7 @@ function thumbnail(image, kept, onKeep) {
     { class: `cur-thumb${image.image_state === "excluded" ? " is-excluded" : ""}` },
     onKeep === null ? picture : el("button", attributes, picture),
     kept ? el("span", { class: "cur-chip cur-kept", text: t("ui.curation.kept") }) : null,  // on the picture: every caption keeps one line
-    el("figcaption", {}, el("span", { class: `cur-chip cur-role-${image.role}`, text: roleLabel(image.role) })),
+    el("figcaption", {}, image.suggestion ? suggestionChip(look.classes.find((item) => item.id === image.suggestion.class_id) ?? null, image.suggestion.level, "is-mini", [], look.anomaly) : el("span", { class: `cur-chip cur-role-${image.role}`, text: roleLabel(image.role) })),
     el("span", { class: "cur-thumb-name", text: image.name }),
   );
 }
@@ -119,9 +123,10 @@ function groupActions(ids, rest, copies, act) {
  * @param {string} check - `leaks`, `duplicates` or `similar`.
  * @param {Map<string, string>} chosen - the image chosen to stay, by group.
  * @param {Object} act - the actions: `select(ids)`, `excludeRest(ids)`, `trashRest(ids)` and `paint()`.
+ * @param {Object} look - how to say a suggestion: `classes` and `anomaly`.
  * @returns {HTMLElement} the card.
  */
-function groupCard(group, check, chosen, act) {
+function groupCard(group, check, chosen, act, look) {
   const copies = check !== "similar";
   const suggested = keptImage(group.images);
   const kept = copies ? keptImage(group.images, chosen.get(group.id)) : null;
@@ -131,7 +136,7 @@ function groupCard(group, check, chosen, act) {
     chosen.set(group.id, image.id);
     act.paint();
   };
-  const thumbs = shownImages(group.images, suggested, kept).map((image) => thumbnail(image, image.id === kept, copies && image.image_state === "active" ? keep(image) : null));
+  const thumbs = shownImages(group.images, suggested, kept).map((image) => thumbnail(image, image.id === kept, copies && image.image_state === "active" ? keep(image) : null, look));
   return el(
     "article",
     { class: "cur-group", "data-group": group.id },
@@ -172,7 +177,8 @@ export function drawGroups(s, check, act) {
   }
   const total = el("p", { class: "muted cur-groups-total", text: groupsTotal(count, findings.images[check]) });
   const hint = check === "similar" ? null : el("p", { class: "muted", text: t("ui.curation.keep_hint") });
-  const cards = el("div", { class: "cur-groups" }, ...listed.groups.map((group) => groupCard(group, check, s.keptChoice, act)));
+  const look = { classes: s.classes ?? [], anomaly: s.project?.type === "anomaly" };
+  const cards = el("div", { class: "cur-groups" }, ...listed.groups.map((group) => groupCard(group, check, s.keptChoice, act, look)));
   s.groupObserver?.disconnect();
   if (listed.groups.length < listed.total && !listed.failed) {
     const sentinel = el("div", { class: "cur-rows-more", "aria-hidden": "true" });

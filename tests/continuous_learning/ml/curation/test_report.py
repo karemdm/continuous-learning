@@ -4,7 +4,7 @@ from continuous_learning.data.groups import save_groups
 from continuous_learning.ml.curation.report import build_report, finding_flags
 
 
-def stores(tmp_path, by_image, taught, measure, hidden=(), in_progress=()):
+def stores(tmp_path, by_image, taught, measure, hidden=(), in_progress=(), suggested=None):
     records = {key: SimpleNamespace(name=f"{key}.jpg") for key in by_image}
     images = SimpleNamespace(
         projects=SimpleNamespace(path_of=lambda _: tmp_path),
@@ -17,6 +17,7 @@ def stores(tmp_path, by_image, taught, measure, hidden=(), in_progress=()):
             **dict.fromkeys(taught, "taught"),
             **dict.fromkeys(measure, "measure"),
         },
+        suggestions=lambda *_: suggested or {},
     )
     tasks = SimpleNamespace(membership=lambda _: {key: 2 if key == "d" else 1 for key in by_image})
     return images, labels, tasks
@@ -43,6 +44,15 @@ def test_roles_leaks_and_exclusions_are_read_from_the_current_state(tmp_path):
     }
     images, labels, tasks = stores(tmp_path, by_image, taught=["a"], measure=["b"], hidden=["b"])
     assert build_report(images, labels, tasks, "p1", "classification")["counts"]["leaks"] == 0
+
+
+def test_an_unlabeled_image_with_a_suggestion_says_it_like_the_grid_of_data(tmp_path):
+    by_image = {"a": "a", "b": "a"}
+    save_groups(tmp_path, "fp1", 0.95, by_image)
+    images, labels, tasks = stores(tmp_path, by_image, [], [], suggested={"b": ("c005", "uncertain")})
+    data = build_report(images, labels, tasks, "p1", "classification", page=("duplicates", 0, 10))
+    shown = {item["id"]: item["suggestion"] for item in data["groups"][0]["images"]}
+    assert shown == {"a": None, "b": {"class_id": "c005", "level": "uncertain"}}
 
 
 def test_the_groups_are_counted_in_the_scope_and_listed_a_page_at_a_time(tmp_path):

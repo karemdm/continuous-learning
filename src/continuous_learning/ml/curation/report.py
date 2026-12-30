@@ -36,6 +36,7 @@ class _Context:
     listed: Mapping[str, ImageRecord]
     hidden: frozenset[str]
     roles: Mapping[str, Role]
+    suggestions: Mapping[str, tuple[str | None, str | None]]
     member: Mapping[str, int]
 
     def role(self, item: str) -> Role:
@@ -61,6 +62,20 @@ class _Context:
         return frozenset(item for item, found in self.roles.items() if found == role)
 
 
+def _suggestion(context: _Context, item: str) -> JsonObject | None:
+    """Give the suggestion of an unlabeled image, as the grid of Data shows it.
+
+    Args:
+        context: the roles, the suggestions and the tasks.
+        item: the image id.
+
+    Returns:
+        Its ``class_id`` and ``level``, or None when it has no suggestion to show.
+    """
+    found = context.suggestions.get(item)
+    return None if found is None else {"class_id": found[0], "level": found[1]}
+
+
 def _describe(context: _Context, group: Sequence[str]) -> list[JsonObject] | None:
     """Describe the images of a group.
 
@@ -80,6 +95,7 @@ def _describe(context: _Context, group: Sequence[str]) -> list[JsonObject] | Non
             "name": context.listed[item].name,
             "task": context.member.get(item),
             "role": context.role(item),
+            "suggestion": _suggestion(context, item),
             "image_state": "excluded" if item in context.hidden else "active",
         }
         for item in kept
@@ -156,6 +172,7 @@ def _lists(
         images.load(project_id),
         images.exclusions.excluded_ids(project_id),
         labels.roles(project_id, annotation_type),
+        labels.suggestions(project_id, annotation_type),
         tasks.membership(project_id),
     )
     duplicate = [] if groups is None else duplicate_groups(groups.by_image)
@@ -235,6 +252,7 @@ def build_report(
         ``counts`` (groups of ``duplicates``, ``similar`` and ``leaks``) and ``images`` (their images); the
         page ``groups`` of the check and ``groups_total``. A group has an ``id`` and its ``images`` (``id``,
         ``name``, ``task``, ``role`` (``taught``, ``measure``, ``in_progress`` or ``unlabeled``),
+        ``suggestion`` (``class_id`` and ``level`` the model suggests for an unlabeled image, else null),
         ``image_state``); a leak also names its ``taught`` and ``measure`` ids.
 
     Raises:

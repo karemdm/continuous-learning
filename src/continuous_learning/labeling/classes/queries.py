@@ -43,6 +43,7 @@ from continuous_learning.labeling.classes.review import (
     is_kept,
     is_pending,
     review_rank,
+    shows_suggestion,
 )
 from continuous_learning.labeling.classes.summaries import (
     LabelCounts,
@@ -773,6 +774,35 @@ class LabelQueries(BoxLabels):
                 image_id: role
                 for image_id, entry in entries.items()
                 if (role := role_of(entry)) != ROLE_UNLABELED
+            },
+        )
+
+    def suggestions(
+        self, project_id: str, annotation_type: str
+    ) -> Mapping[str, tuple[str | None, str | None]]:
+        """Give the suggestion an unlabeled image shows (the one its list shows: none while it is held back).
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+
+        Returns:
+            The class id and the level of the suggestion by image id, for the active images with no label and
+            a suggestion they may show; kept until a label is written or the images change. Do not change it.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            DamagedFile: if ``images.json`` cannot be read.
+        """
+        return self._from_active(
+            project_id,
+            annotation_type,
+            ("suggestions",),
+            lambda _, entries: {
+                image_id: (entry.suggested, entry.level)
+                for image_id, entry in entries.items()
+                if role_of(entry) == ROLE_UNLABELED and shows_suggestion(entry)
             },
         )
 
