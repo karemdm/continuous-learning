@@ -6,10 +6,12 @@ import sys
 from continuous_learning.cli_api.jobs import job_text, wait_for_job
 from continuous_learning.cli_api.results_cmd import export_results, results_text
 from continuous_learning.cli_api.runner import (
+    TYPE_HELP,
     add_no_wait_option,
     id_segment,
     positive_number,
     project_options,
+    resolve_type,
     run_command,
     typed_path,
 )
@@ -59,7 +61,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             "masks or mask_classes (default: coco)"
         ),
     )
-    export.add_argument("--type", default=None, help="annotation type (default: the first of the project)")
+    export.add_argument("--type", default=None, help=TYPE_HELP)
     export.add_argument(
         "--reference",
         action="store_true",
@@ -123,35 +125,21 @@ def export_project(transport: Transport, args: argparse.Namespace) -> object:
     """
     folder = str(args.folder.resolve())
     if args.results or args.run_on is not None:
-        args.type = args.type or first_type(transport, args.project)
+        resolve_type(transport, args)
         return export_results(transport, args)
     if args.model is not None:
-        kind = args.type or first_type(transport, args.project)
+        kind = resolve_type(transport, args)
         base = f"/api/projects/{id_segment(args.project)}/types/{id_segment(kind)}"
         route = f"{base}/models/{args.model}/export"
         job = transport.call("POST", route, {"folder": folder})
     elif args.training_set:
+        resolve_type(transport, args)
         job = transport.call(
             "POST", f"/api/projects/{id_segment(args.project)}/export/training-set", training_body(args)
         )
     else:
         job = transport.call("POST", f"/api/projects/{id_segment(args.project)}/export", dataset_body(args))
     return job if args.no_wait else wait_for_job(transport, job)
-
-
-def first_type(transport: Transport, project_id: str) -> str:
-    """Give the first annotation type of a project, the one ``--model`` exports from by default.
-
-    Args:
-        transport: the connection to the API.
-        project_id: the project.
-
-    Returns:
-        The id of the type.
-    """
-    project = transport.call("GET", f"/api/projects/{id_segment(project_id)}")
-    assert isinstance(project, dict)
-    return str(project["types"][0])
 
 
 def training_body(args: argparse.Namespace) -> dict[str, object]:

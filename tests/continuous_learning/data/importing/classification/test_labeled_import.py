@@ -4,6 +4,7 @@ import pytest
 
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.data.groups import save_groups
+from continuous_learning.data.importing.classification.labeled_csv import scan_csv
 from continuous_learning.data.importing.classification.labeled_folder import ROOT, scan_folder
 from continuous_learning.data.importing.classification.labeled_import import submit_import_labeled
 from continuous_learning.data.importing.classification.labeled_names import NEW
@@ -159,3 +160,15 @@ def test_the_result_names_the_files_that_are_not_images(stack, pid, tmp_path, da
     ended = purpose_run(stack, pid, scan_folder(check_folder(str(root)), ROOT, 1).scan, "teach_all")
     assert ended.result["counts"]["ignored"] == 1
     assert ended.result["ignored"] == ["labels.csv"] and ended.result["ignored_omitted"] == 0
+
+
+def test_a_file_a_csv_lists_twice_with_two_classes_is_a_conflict_and_not_a_duplicate(
+    stack, pid, tmp_path, make_image
+):
+    make_image(tmp_path / "a.jpg", seed=1)
+    make_image(tmp_path / "b.jpg", seed=2)
+    (tmp_path / "t.csv").write_text("file,class\na.jpg,Crack\na.jpg,Free\nb.jpg,Free\n", encoding="utf-8")
+    scan = scan_csv(tmp_path / "t.csv", None, None).scan
+    ended = purpose_run(stack, pid, scan, "teach_all")
+    assert ended.result["counts"]["duplicates"] == 0 and ended.result["duplicates"] == []
+    assert ended.result["labels"]["in_import"] == 1

@@ -629,7 +629,8 @@
         </section>
         <section class="card" aria-labelledby="set-api">
           <h2 id="set-api" data-i18n="ui.settings.api">{{ t["ui.settings.api"] }}</h2>
-          <p><span data-i18n="ui.settings.api_address">{{ t["ui.settings.api_address"] }}</span>: <code>{{ request.base_url }}api</code></p>
+          <p><span data-i18n="ui.settings.api_address">{{ t["ui.settings.api_address"] }}</span>: <code>{{ request.base_url }}api</code>
+            (<a href="{{ request.base_url }}api/openapi.json" target="_blank" rel="noopener"><code>openapi.json</code></a>)</p>
         </section>
       </div>
       <div class="cards" role="tabpanel" id="set-panel-shortcuts" aria-labelledby="set-tab-shortcuts" data-settings-panel="shortcuts" hidden>

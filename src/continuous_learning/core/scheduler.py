@@ -528,7 +528,7 @@ class Scheduler:
                 for entry in self._entries.values()
                 if entry.job.state in FINISHED_STATES
                 and not entry.job.resumable
-                and (project is None or entry.job.project == project)
+                and (project is None or belongs_to(entry.job, project))
             ]
             for job in gone:
                 del self._entries[job.id]
