@@ -90,8 +90,9 @@ class ResultPlan:
         project: the project.
         options: what was asked.
         answered: the images with an answer, in import order.
-        without_answer: the chosen images with no answer (labelled, or never answered).
-        held: the chosen images kept to measure, whose answer is never written.
+        without_answer: the chosen images with no answer (labelled, or never answered), the images kept to
+            measure apart.
+        held: every chosen image kept to measure (with an answer or not), whose answer is never written.
     """
 
     project: Project
@@ -145,14 +146,12 @@ def plan_results(
     _, answered = labels.list_images(
         project_id, "all", 0, total, annotation_type=kind, only=chosen, suggested=True
     )
-    _, pending = labels.list_images(
-        project_id, "all", 0, total, annotation_type=kind, only=chosen, suggested=True, include_reference=True
-    )
+    _, every = labels.list_images(project_id, "all", 0, total, annotation_type=kind, only=chosen)
     if not answered:
         raise NoResultsToExport
-    held = len(pending) - len(answered)
+    held = sum(1 for _, entry in every if entry is not None and entry.in_evaluation)
     return ResultPlan(
-        project, options, tuple(record for record, _ in answered), len(chosen) - len(pending), held
+        project, options, tuple(record for record, _ in answered), len(chosen) - len(answered) - held, held
     )
 
 

@@ -1,4 +1,4 @@
-"""The images kept to measure in an export of classes: said when left out, exported apart when asked.
+"""The images kept to measure in an export: said when left out, exported apart when asked.
 
 An image kept to measure has a reference class and no class of its own (``LabelEntry.reference``), so the
 scope ``labeled`` does not pick it, and the scopes ``all`` and ``selected`` do not write it as an image with
@@ -9,11 +9,17 @@ no label. An export of classes never drops one silently:
 - with it, every scope picks it, and in class folders it goes to ``reference/<class>/`` (its
   masks to ``masks/reference/<class>/``), apart from the images that teach; in the CSV it has no class and
   its class in ``reference_class_id`` and ``reference_class_name``, as with the scope ``all``.
+
+An export of boxes or shapes follows the same rule for an image kept to measure with no label of its own
+(``is_measure_only``): without ``include_reference`` it is left out and counted, never written as an image
+with no object (a format such as YOLO would read it as a background image); with it, it carries the objects
+of its reference and the manifest lists it in ``kept_to_measure_images``.
 """
 
 from collections.abc import Sequence
 
 from continuous_learning.labeling.classes.label_index import BOX_REFERENCE, LabelEntry
+from continuous_learning.labeling.classes.records import LabelRecord
 
 REFERENCE_FOLDER = "reference"
 REFERENCE_MASKS = f"masks/{REFERENCE_FOLDER}"  # the masks of the images under ``reference/``
@@ -30,6 +36,18 @@ def is_held_back(entry: LabelEntry | None) -> bool:
         True for an image the scope ``labeled`` does not pick because it is kept to measure.
     """
     return entry is not None and entry.class_id is None and entry.reference not in (None, BOX_REFERENCE)
+
+
+def is_measure_only(label: LabelRecord) -> bool:
+    """Tell whether an image of an export of boxes or shapes is kept to measure and has no label of its own.
+
+    Args:
+        label: the label of the image in the annotation type.
+
+    Returns:
+        True when it has a reference and no object, no ``complete`` mark and no absent class of its own.
+    """
+    return label.reference is not None and not label.objects and not label.complete and not label.absent
 
 
 def labeled_rows[Row](

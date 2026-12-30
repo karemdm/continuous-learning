@@ -1,0 +1,1 @@
+- An export of boxes or shapes leaves the images kept to measure out unless asked for (they no longer go out as images with no object) and says how many; an export of the results counts every image kept to measure.
