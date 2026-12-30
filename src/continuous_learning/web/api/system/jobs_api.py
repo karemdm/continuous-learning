@@ -14,7 +14,7 @@ from continuous_learning.ml.core.run_folder import ask_to_keep_best
 from continuous_learning.ml.core.train_run import TRAIN
 from continuous_learning.ml.segmentation.sam import SAM_ENCODE
 from continuous_learning.projects.project_models import CLASSIFICATION
-from continuous_learning.web.api.deps import SchedulerDep
+from continuous_learning.web.api.deps import OffsetQuery, SchedulerDep
 
 router = APIRouter(prefix="/api")
 
@@ -222,7 +222,7 @@ def list_jobs(
     state: Annotated[list[JobState] | None, Query()] = None,
     kind: Annotated[list[str] | None, Query(max_length=FILTER_MAX)] = None,
     limit: Annotated[int | None, Query(ge=1, le=LIMIT_MAX)] = None,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: OffsetQuery = 0,
     actions: bool = False,
     hide_internal: bool = False,
 ) -> JobListOut:

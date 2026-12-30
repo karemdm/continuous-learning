@@ -8,6 +8,7 @@ from fastapi import Depends, Query
 
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.projects.image_records import ImageRecord
+from continuous_learning.web.api.deps import OffsetQuery
 from continuous_learning.web.api.images.images_schemas import PAGE_DEFAULT, PAGE_MAX
 
 EVERYTHING = 10**9
@@ -30,7 +31,7 @@ class PageQuery:
 
 
 def page_query(
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: OffsetQuery = 0,
     limit: Annotated[int, Query(ge=1, le=PAGE_MAX)] = PAGE_DEFAULT,
     around: Annotated[str | None, Query(min_length=1, max_length=ID_MAX)] = None,
 ) -> PageQuery:

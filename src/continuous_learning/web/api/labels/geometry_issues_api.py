@@ -15,7 +15,13 @@ from pydantic import BaseModel
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.data.media.geometry_shown import ShownIssue, shown_issues
 from continuous_learning.labeling.checks.issues import Limits
-from continuous_learning.web.api.deps import CheckSettingsDep, GeometryIgnoresDep, LabelsDep, TasksDep
+from continuous_learning.web.api.deps import (
+    CheckSettingsDep,
+    GeometryIgnoresDep,
+    LabelsDep,
+    OffsetQuery,
+    TasksDep,
+)
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH, Strict
 
 router = APIRouter(prefix="/api")
@@ -118,7 +124,7 @@ def list_geometry_issues(
     include_ignored: bool = False,
     task: Annotated[int | None, Query(ge=1)] = None,
     job: Annotated[int | None, Query(ge=1)] = None,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: OffsetQuery = 0,
     limit: Annotated[int, Query(ge=0, le=PAGE_MAX)] = 100,
 ) -> GeometryIssuesOut:
     """List the geometry issues of the labelled images of an annotation type.

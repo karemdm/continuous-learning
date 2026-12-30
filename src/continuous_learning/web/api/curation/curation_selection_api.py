@@ -20,7 +20,7 @@ from continuous_learning.ml.curation.review_queue import pending_queue, send_to_
 from continuous_learning.ml.curation.role_switch import switch_roles
 from continuous_learning.ml.curation.selection import selected_ids, summarize
 from continuous_learning.projects.project_models import default_type
-from continuous_learning.web.api.deps import ImagesDep, LabelsDep, TasksDep
+from continuous_learning.web.api.deps import OFFSET_MAX, ImagesDep, LabelsDep, TasksDep
 from continuous_learning.web.api.images.images_schemas import PAGE_MAX, REMOVE_MAX, ImageListOut
 from continuous_learning.web.api.images.images_views import listed_items
 from continuous_learning.web.api.projects.projects_api import Strict
@@ -35,7 +35,7 @@ class SelectionIn(Strict):
     cluster: int | None = Field(default=None, ge=0)
     regions: list[str] | None = Field(default=None, max_length=50)
     task: int | None = Field(default=None, ge=1)
-    offset: int = Field(default=0, ge=0)
+    offset: int = Field(default=0, ge=0, le=OFFSET_MAX)
     limit: int = Field(default=120, ge=1, le=PAGE_MAX)
     annotation_type: str | None = Field(default=None, alias="type")
 

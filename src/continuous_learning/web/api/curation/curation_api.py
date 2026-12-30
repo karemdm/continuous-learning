@@ -43,6 +43,7 @@ from continuous_learning.web.api.deps import (
     DevicesDep,
     ImagesDep,
     LabelsDep,
+    OffsetQuery,
     SchedulerDep,
     TasksDep,
 )
@@ -208,7 +209,7 @@ def curation_label_check(
     scheduler: SchedulerDep,
     annotation_type: Annotated[str | None, Query(alias="type")] = None,
     task: Annotated[int | None, Query(ge=1)] = None,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: OffsetQuery = 0,
     limit: Annotated[int, Query(ge=1, le=CHECK_PAGE_MAX)] = CHECK_PAGE,
 ) -> LabelCheckOut:
     """Give the possible mislabels of a project (classification and anomaly), a page at a time.
@@ -373,7 +374,7 @@ def curation_health(
     min_sharpness: Annotated[float, Query(ge=0, le=1_000_000)] = Thresholds.min_sharpness,
     task: Annotated[int | None, Query(ge=1)] = None,
     tile: Literal["unusable", "odd", "exposure", "blurry"] | None = None,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: OffsetQuery = 0,
     limit: Annotated[int, Query(ge=1, le=HEALTH_PAGE_MAX)] = HEALTH_PAGE,
     ids: bool = False,
 ) -> CurationHealthOut:
@@ -485,7 +486,7 @@ def curation_findings(
     annotation_type: Annotated[str | None, Query(alias="type")] = None,
     task: Annotated[int | None, Query(ge=1)] = None,
     check: Literal["leaks", "duplicates", "similar"] | None = None,
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: OffsetQuery = 0,
     limit: Annotated[int, Query(ge=1, le=FINDINGS_PAGE_MAX)] = FINDINGS_PAGE,
 ) -> FindingsOut:
     """Count the duplicates, similar images and leaks of a scope, with a page of the groups of one check.
