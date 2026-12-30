@@ -114,6 +114,7 @@ export async function startFromField(onChange) {
     { class: "field template-start" },
     el("label", { class: "field-label", id: "np-source-label", for: "np-source", text: t("ui.template.start.label") }),
     select,
+    el("p", { class: "muted field-hint", text: t("ui.template.start.hint") }),  // what a template or a project brings
     preview,
   );
   select.addEventListener("change", () => {

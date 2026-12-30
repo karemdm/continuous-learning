@@ -155,7 +155,7 @@ function classRow({ item, count, missing }, goal, unlabeled, alone, kept) {
     "li",
     { class: "goal-row" },
     el("span", { class: "goal-name" }, classSwatch(item), el("span", { class: "goal-name-text", text: shownClassName(item) })),
-    el("span", { class: "goal-count num", text: t("ui.goal.of", { count: formatNumber(count), goal: formatNumber(goal) }) }),
+    el("span", { class: "goal-count num", text: count > goal ? t("ui.goal.over", { count: formatNumber(count), n: count, goal: formatNumber(goal) }) : t("ui.goal.of", { count: formatNumber(count), goal: formatNumber(goal) }) }),
     goalBar(count, goal, shownClassName(item)),
     el("span", { class: "goal-note" }, note, link),
   );

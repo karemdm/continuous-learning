@@ -58,17 +58,21 @@ function toReview(projectId) {
  * levels, and to label.
  * @param {Object} review - the `suggestions` block of the summary.
  * @param {string} projectId - the project (for the links).
+ * @param {boolean} learned - whether a version exists: before the first learning the suggestions and their levels
+ *   are all zero, so their rows are left out.
  * @returns {HTMLElement[]} the rows.
  */
-function reviewRows(review, projectId) {
+function reviewRows(review, projectId, learned) {
   const levels = ["likely", "uncertain", "dont_know"].map((level) =>
     el("span", { class: `labels-level is-${level}` }, el("span", { class: "suggest-icon", "aria-hidden": "true" }, icon(LEVEL_ICONS[level])), el("span", { text: `${levelText(level)} ${formatNumber(review[level] ?? 0)}` })),
   );
   return [
     labelsRow(t("ui.project.labels.person"), review.labeled, { text: t("ui.project.labels.show_labeled"), onClick: () => toData(projectId, "labeled") }),
     ...(review.batch_accepted > 0 ? [el("div", { class: "labels-sub" }, el("dt", { text: t("ui.project.labels.batch") }), el("dd", { class: "num", text: formatNumber(review.batch_accepted) }))] : []),
-    labelsRow(t("ui.project.labels.suggestions"), review.to_review, { text: t("ui.project.labels.review"), onClick: () => toReview(projectId) }),
-    el("div", { class: "labels-sub" }, el("dt", { class: "sr-only", text: t("ui.review.levels") }), el("dd", { class: "labels-levels" }, ...levels)),
+    ...(learned ? [
+      labelsRow(t("ui.project.labels.suggestions"), review.to_review, { text: t("ui.project.labels.review"), onClick: () => toReview(projectId) }),
+      el("div", { class: "labels-sub" }, el("dt", { class: "sr-only", text: t("ui.review.levels") }), el("dd", { class: "labels-levels" }, ...levels)),
+    ] : []),
     labelsRow(t("ui.status.to_label"), review.to_label, { text: t("ui.project.labels.show_to_label"), onClick: () => toData(projectId, "to_label") }),
   ];
 }
@@ -81,8 +85,9 @@ function reviewRows(review, projectId) {
  *   rows of the flags and checks, and no card without them).
  * @param {string} projectId - the project (for the links).
  * @param {HTMLElement[]} [marks] - the rows of the flags and checks (`markRows`), after the others.
+ * @param {boolean} [learned=true] - whether the type has a version; without one the rows of the suggestions are left out.
  */
-export function drawLabels(host, review, projectId, marks = []) {
+export function drawLabels(host, review, projectId, marks = [], learned = true) {
   host.hidden = !review && marks.length === 0;
   if (host.hidden) {
     host.replaceChildren();
@@ -93,7 +98,7 @@ export function drawLabels(host, review, projectId, marks = []) {
     el(
       "div",
       { class: "labels-card" },
-      el("dl", { class: "labels-list" }, ...(review ? reviewRows(review, projectId) : []), ...marks),
+      el("dl", { class: "labels-list" }, ...(review ? reviewRows(review, projectId, learned) : []), ...marks),
     ),
   );
 }

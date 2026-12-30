@@ -216,7 +216,7 @@ function syncMultiLabel(form) {
 
 /**
  * Send the New project form.
- * @param {Object} form - `name`, `description`, `general`, `body`, `cards`, `multi`, `start`, `taken`, `onCreated` and
+ * @param {Object} form - `name`, `description`, `general`, `hint`, `body`, `cards`, `multi`, `start`, `taken`, `onCreated` and
  *   `check`.
  * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the form or the API refused it.
  */
@@ -255,13 +255,15 @@ async function createProject(form) {
 }
 
 /**
- * Set the main button of the New project dialog: it stays off until the types are read.
+ * Set the main button of the New project dialog: it stays off until the types are read; while the name is empty the
+ * line under the form says why.
  * @param {Object} form - the form of `createProject`.
  * @param {boolean} valid - whether the fields can be sent.
  * @param {HTMLButtonElement} button - the main button.
  * @returns {boolean} true when the project can be created.
  */
 function checkWhenComplete(form, valid, button) {
+  form.hint.textContent = !valid && form.name.input.value.trim() === "" ? t("ui.project.create_needs_name") : "";  // why the button is off
   button.disabled = !valid || form.cards === null;
   return valid && form.cards !== null;
 }
@@ -298,8 +300,9 @@ export async function newProjectDialog(onCreated) {
   const name = makeField({ id: "np-name", label: t("ui.project.field.name"), value: "" });
   const description = makeField({ id: "np-description", label: t("ui.project.field.description"), value: "", multiline: true });
   const general = el("p", { class: "field-error", role: "alert" });
-  const body = el("div", { class: "form" }, name.row, description.row, general);
-  const form = { name, description, general, body, cards: null, multi: null, start: null, taken: new Set(), onCreated, check: () => true };
+  const hint = el("p", { class: "muted field-hint", id: "np-create-hint", role: "status" });
+  const body = el("div", { class: "form" }, name.row, description.row, general, hint);
+  const form = { name, description, general, hint, body, cards: null, multi: null, start: null, taken: new Set(), onCreated, check: () => true };
   // Enter with no type goes to the types, it creates nothing
   submitOnEnter(body, () => form.cards !== null && (form.cards.hidden || typeChosen(body, general)));
   // choosing a type answers the "choose at least one type" error
@@ -319,6 +322,7 @@ export async function newProjectDialog(onCreated) {
   const submit = () => dialog.element.querySelector(".dialog-foot .btn-primary");
   const check = watchFields({ name, description, submit, nameRule: freeNameRule(form.taken) });
   form.check = () => checkWhenComplete(form, check(), submit());
+  name.input.addEventListener("input", () => form.check());  // the line that says why the button is off follows the name
   form.check();
   await fillNewProject(form);
 }

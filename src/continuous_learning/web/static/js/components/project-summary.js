@@ -541,7 +541,7 @@ export async function mountProjectSummary({ nextStep, metrics, labels, progress,
   drawNextStep(nextStep, { counts: numbers, kind: typeKind(project), projectId: project.id, newest: newestVersion(versions), onAddClasses, onResume: () => resumeJob(work.paused.id).then(onTypeAdded, () => undefined), onSuggest: (model) => suggestOnNew(typePath(project.id, project.type), model).then(onTypeAdded, () => undefined) });
   drawMetrics(metrics, numbers);
   if (labels) {
-    drawLabels(labels, images > 0 ? waiting : null, project.id, images > 0 ? markRows(marks, project, labelsRow) : []);
+    drawLabels(labels, images > 0 ? waiting : null, project.id, images > 0 ? markRows(marks, project, labelsRow) : [], versions.models.length > 0);
   }
   if (progress) {
     const unlabeled = Math.max(0, labelableImages(images, references) - numbers.labeled);
