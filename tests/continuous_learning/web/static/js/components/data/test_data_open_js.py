@@ -58,8 +58,8 @@ s.inLabel = document.createElement("span");
 const settle = async () => { for (let i = 0; i < 8; i++) { await tick(); } };
 const asked = (part) => requests.some((r) => r.url.includes(part));
 globalThis.addEventListener = () => {};
-const ended = (id) => ({ id, kind: "import_images", state: "done", params: { source: "folder" },
-  result: { counts: { added: 2 } }, finished: "2026-01-01T00:00:00Z" });
+const ended = (id, finished = new Date().toISOString()) => ({ id, kind: "import_images", state: "done",
+  params: { source: "folder" }, result: { counts: { added: 2 } }, finished });
 s.tasks = [];
 s.tab = "tasks";
 """
@@ -119,6 +119,20 @@ def test_a_dismissed_import_shows_no_report_and_does_not_move_the_tab():
         """,
     )
     assert shown == {"tab": "tasks", "report": None, "reads": True}
+
+
+@needs_node
+def test_an_import_of_days_ago_shows_no_report_when_the_page_opens():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        jobs = [ended("j1", "2026-01-01T00:00:00Z")];
+        await mod.openPage(s);
+        return { tab: s.tab, report: s.shownReport };
+        """,
+    )
+    assert shown == {"tab": "tasks", "report": None}
 
 
 @needs_node

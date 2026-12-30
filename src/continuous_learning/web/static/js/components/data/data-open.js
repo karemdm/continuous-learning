@@ -17,6 +17,19 @@ import { readReview, reserveShare } from "./data-review.js";
 import { paintTrash } from "./data-trash.js";
 import { COUNTS_RECHECK_MS, dismissedExportKey, dismissedKey, gridScope, landedKey } from "./data-state.js";
 
+/** How long after it ended the report of an import is shown when the page opens (ms); after that it lives in Activity. */
+const REPORT_MS = 60 * 60 * 1000;
+
+/**
+ * Tell whether an import ended recently enough for its report to be news: one from days ago is not shown again.
+ * @param {{finished: string|null}} job - the import job.
+ * @returns {boolean} true when it ended within the hour (or has no end time).
+ */
+function endedRecently(job) {
+  const ended = Date.parse(job.finished ?? "");
+  return Number.isNaN(ended) || Date.now() - ended < REPORT_MS;
+}
+
 /**
  * Show the last export, or follow the one that runs; only the newest result keeps its details open.
  * @param {Object} s - the state of the page.
@@ -67,7 +80,7 @@ async function findJobs(s) {
     s.importsMark = importsMark({ running, last });
     if (running) {
       follow(s, trackJob(running, { onChange: s.progress.update, signal: s.signal }));
-    } else if (last && last.id !== readSetting(dismissedKey(s.project.id), "")) {
+    } else if (last && last.id !== readSetting(dismissedKey(s.project.id), "") && endedRecently(last)) {
       const report = await readReportOfLast(last, finished);
       if (s.signal.aborted) {
         return false;
