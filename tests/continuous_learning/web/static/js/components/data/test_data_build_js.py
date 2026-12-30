@@ -47,3 +47,27 @@ def test_only_classes_have_the_learn_button_in_data():
         """,
     )
     assert shown == [1, 0]
+
+
+@needs_node
+def test_the_learn_panel_of_data_tells_its_review_filter_that_a_learning_is_paused():
+    shown = dom_run(
+        ("components", "data-library.js"),
+        page_script()
+        + DATA_PAGE
+        + """
+        const paused = { id: "l1", kind: "learn_and_suggest", state: "cancelled", resumable: true,
+          params: { type: "classification" } };
+        const root = await mountData({}, "", {
+          "/api/families*": { families: [{ id: "f1", functionality: "classification" }] },
+          "/api/jobs*": { jobs: [paused] },
+          "/api/projects/p0001/types/classification/models": {
+            models: [], current: null, state: { can_learn: true },
+          },
+        });
+        await tick();
+        await tick();
+        return [...root.querySelectorAll(".review-learn-first")].map((note) => note.textContent.trim());
+        """,
+    )
+    assert shown == ["ui.review.learn_paused"]
