@@ -229,3 +229,77 @@ return { refused, toast, answered, other: other?.name };
 """,
     )
     assert seen == {"refused": None, "toast": 1, "answered": {"ok": 1}, "other": "TypeError"}
+
+
+@needs_node
+def test_a_mark_is_null_while_a_write_is_on_its_way_and_a_write_that_ends_after_it_counts():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const before = mod.writeMark();
+        let release;
+        const held = new Promise((resolve) => { release = resolve; });
+        globalThis.fetch = async (url, init) => {
+          calls.push({ url, init });
+          await held;
+          return reply(200, {});
+        };
+        const write = mod.api("/api/x", { method: "POST", body: {} });
+        const during = mod.writeMark();
+        const duringCounts = mod.wroteSince(before);
+        release();
+        await write;
+        const after = mod.writeMark();
+        return {
+          before: typeof before, during, duringCounts,
+          afterCounts: mod.wroteSince(before), after: typeof after, markAfterCounts: mod.wroteSince(after),
+        };
+        """,
+    )
+    assert shown == {
+        "before": "number",
+        "during": None,
+        "duringCounts": True,
+        "afterCounts": True,
+        "after": "number",
+        "markAfterCounts": False,
+    }
+
+
+@needs_node
+def test_a_null_mark_always_counts_and_a_read_alone_is_not_a_write():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const mark = mod.writeMark();
+        next = reply(200, { id: "x" });
+        await mod.api("/api/x");
+        return { nullCounts: mod.wroteSince(null), readAlone: mod.wroteSince(mark) };
+        """,
+    )
+    assert shown == {"nullCounts": True, "readAlone": False}
+
+
+@needs_node
+def test_a_job_that_ended_counts_as_a_write_and_a_job_still_running_does_not():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const mark = mod.writeMark();
+        next = reply(200, { state: "running" });
+        await mod.api("/api/jobs/j1");
+        const running = mod.wroteSince(mark);
+        const ended = [];
+        for (const state of ["done", "failed", "cancelled"]) {
+          const since = mod.writeMark();
+          next = reply(200, { state });
+          await mod.api("/api/jobs/j1");
+          ended.push(mod.wroteSince(since));
+        }
+        return { running, ended };
+        """,
+    )
+    assert shown == {"running": False, "ended": [True, True, True]}
