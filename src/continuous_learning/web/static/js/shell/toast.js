@@ -63,24 +63,24 @@ function floorTop(side, panel) {
 }
 
 /**
- * Say whether `target` is the last thing its box shows (nothing in the flow under it, like the line of the
- * suggestions under the bar below the image).
+ * Give the last thing the box of `target` shows in its flow (the target itself, or a line under it such as the bar of
+ * the suggestions and its hint).
  * @param {HTMLElement} target - the part of the page the toasts follow.
- * @returns {boolean} true when nothing in the flow of its box comes after it.
+ * @returns {HTMLElement} the last shown element of its box that is not placed over the others.
  */
 function lastInBox(target) {
   const shown = [...target.parentElement.children].filter((item) => item.getBoundingClientRect().height > 0);
-  return shown.filter((item) => !["absolute", "fixed"].includes(getComputedStyle(item).position)).at(-1) === target;
+  return shown.filter((item) => !["absolute", "fixed"].includes(getComputedStyle(item).position)).at(-1) ?? target;
 }
 
 /**
  * Place the toasts above `target`, left aligned with it, and above the answers of a review when they are in view.
  * A side panel that stands beside the target takes them instead: as wide as the panel and just above the controls
  * at its bottom (the elements with `data-toast-floor`), so they cover neither the image nor those controls. A panel
- * too narrow for a toast to read on one row (its list would be covered) leaves them just under the target, as wide
- * as it, over the line below it (the bar of the suggestions), so they cover neither the image, the list nor the
- * controls of the target (Mark complete, Undo, the image number); with no such line, the box of the target keeps a
- * free row under it (`data-toast-room`).
+ * too narrow for a toast to read on one row (its list would be covered) leaves them under the target, as wide as
+ * it: the box of the target keeps a free row at its end (`data-toast-room`) and they sit there, under the lines that
+ * follow the target (the bar of the suggestions, its slider and its hint), so they cover neither the image, the
+ * list, the controls of the target (Mark complete, Undo, the image number) nor those lines.
  * @param {{target: HTMLElement, region: HTMLElement, side: HTMLElement|null}} s - the part of the page, the region
  *   of the toasts and the panel beside it (if any).
  */
@@ -93,8 +93,8 @@ function placeToasts(s) {
   const over = aside && !beside;
   region.classList.toggle("toasts-beside", beside);
   region.classList.toggle("toasts-over", over);
-  // with nothing under the target, its box keeps a free row there for them (the toasts never cover the bar)
-  target.parentElement.toggleAttribute(ROOM, over && lastInBox(target));
+  // the box keeps a free row at its end for them: they never cover the bar, its slider or its hint
+  target.parentElement.toggleAttribute(ROOM, over);
   if (beside) {
     region.style.setProperty("--toast-right", `${Math.round(Math.max(window.innerWidth - panel.right, ANCHOR_GAP))}px`);
     region.style.setProperty("--toast-width", `${Math.round(panel.width)}px`);
@@ -109,7 +109,7 @@ function placeToasts(s) {
     }
   }
   if (over) {
-    region.style.setProperty("--toast-top", `${Math.round(target.getBoundingClientRect().bottom)}px`);  // after the free row
+    region.style.setProperty("--toast-top", `${Math.round(lastInBox(target).getBoundingClientRect().bottom)}px`);  // in the free row
   } else {
     region.style.removeProperty("--toast-top");
   }
@@ -232,10 +232,11 @@ export function anchorToasts(target, signal, side = null) {
   document.addEventListener("scroll", place, { capture: true, passive: true });
   const observer = new ResizeObserver(place);
   observer.observe(target);
+  observer.observe(target.parentElement);  // a line under the target that grows (its hint wraps) moves the free row
   // the target can move without changing size (the bar below it grows a row): place again for each new toast
   const arrivals = new MutationObserver(place);
   arrivals.observe(region, { childList: true });
-  // a line under the target that shows or hides (the bar of the suggestions) decides whether the free row is kept
+  // a line under the target that shows or hides (the bar of the suggestions) moves the free row
   arrivals.observe(target.parentElement, { subtree: true, attributeFilter: ["hidden"] });
   signal.addEventListener(
     "abort",

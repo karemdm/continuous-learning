@@ -186,33 +186,7 @@ def test_a_side_panel_beside_the_target_takes_the_toasts_over_it():
 
 
 @needs_node
-def test_a_narrow_side_panel_leaves_the_toasts_just_under_the_bar_below_the_image():
-    shown = dom_run(
-        MODULE,
-        SETUP
-        + """
-        const target = document.createElement("div");
-        target.rect = { left: 40, top: 700, right: 700, bottom: 750, width: 660, height: 50 };
-        document.body.append(target);
-        globalThis.innerHeight = 800;
-        const side = document.createElement("aside");
-        side.rect = { left: 720, top: 100, right: 1000, bottom: 780, width: 280, height: 680 };
-        document.body.append(side);
-        const controller = new AbortController();
-        mod.anchorToasts(target, controller.signal, side);
-        const style = (name) => region.style.getPropertyValue(name);
-        const placed = { over: region.classList.contains("toasts-over"), beside: region.classList.contains("toasts-beside"), width: style("--toast-width"), top: style("--toast-top") };
-        controller.abort();
-        return { placed, after: [region.classList.contains("toasts-over"), style("--toast-width"), style("--toast-top")] };
-        """,
-    )
-    # under the bar (Mark complete, Undo, the image number stay in view), over the line below it
-    assert shown["placed"] == {"over": True, "beside": False, "width": "660px", "top": "750px"}
-    assert shown["after"] == [False, "", ""]
-
-
-@needs_node
-def test_with_nothing_under_the_bar_its_box_keeps_a_free_row_for_the_toasts():
+def test_a_narrow_side_panel_leaves_the_toasts_in_a_free_row_under_the_lines_below_the_bar():
     shown = dom_run(
         MODULE,
         SETUP
@@ -226,26 +200,31 @@ def test_with_nothing_under_the_bar_its_box_keeps_a_free_row_for_the_toasts():
         line.rect = { left: 40, top: 755, right: 700, bottom: 790, width: 660, height: 35 };
         stage.append(work, target, line);
         document.body.append(stage);
+        globalThis.innerHeight = 900;
         const side = document.createElement("aside");
         side.rect = { left: 720, top: 100, right: 1000, bottom: 780, width: 280, height: 680 };
         document.body.append(side);
         const controller = new AbortController();
         mod.anchorToasts(target, controller.signal, side);
-        const withLine = stage.hasAttribute("data-toast-room");
+        const style = (name) => region.style.getPropertyValue(name);
+        const read = () => ({ over: region.classList.contains("toasts-over"), room: stage.hasAttribute("data-toast-room"), width: style("--toast-width"), top: style("--toast-top") });
+        const withLine = read();
         line.rect = { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
         windowListeners.resize.forEach((fn) => fn());
-        const alone = stage.hasAttribute("data-toast-room");
+        const alone = read();
         side.rect = { left: 720, top: 100, right: 1140, bottom: 780, width: 420, height: 680 };
         windowListeners.resize.forEach((fn) => fn());
-        const beside = stage.hasAttribute("data-toast-room");
-        side.rect = { left: 720, top: 100, right: 1000, bottom: 780, width: 280, height: 680 };
-        windowListeners.resize.forEach((fn) => fn());
+        const beside = read();
         controller.abort();
-        return { withLine, alone, beside, after: stage.hasAttribute("data-toast-room") };
+        return { withLine, alone, beside, after: [read().over, read().room, read().width, read().top] };
         """,
     )
-    # the line of the suggestions takes the toasts; without it the row is kept, never over the bar or the image
-    assert shown == {"withLine": False, "alone": True, "beside": False, "after": False}
+    # under the line of the suggestions (its slider and hint stay in view), or under the bar when it is alone
+    assert shown["withLine"] == {"over": True, "room": True, "width": "660px", "top": "790px"}
+    assert shown["alone"] == {"over": True, "room": True, "width": "660px", "top": "750px"}
+    # a wide panel takes them: no free row
+    assert shown["beside"]["over"] is False and shown["beside"]["room"] is False
+    assert shown["after"] == [False, False, "", ""]
 
 
 def test_toasts_under_the_bar_stay_inside_the_window():

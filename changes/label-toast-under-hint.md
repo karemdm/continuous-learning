@@ -1,0 +1,1 @@
+- Label: beside a narrow side panel, the toast of an answer sits in a free row under the bar of the suggestions, so the slider, the count and the line that says to Mark complete stay in view.
