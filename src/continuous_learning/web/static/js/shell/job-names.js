@@ -45,17 +45,19 @@ function nameParams(job) {
 }
 
 /**
- * Give the name of the job as the person knows it: in the present while it waits or runs, in the past only once it is
- * done; a failed or cancelled job keeps the name of the action, so it never claims it happened.
+ * Give the name of the job as the person knows it: in the present while it waits or runs, in the past once it is
+ * done, and as a plain noun ("Model training") once it failed or was cancelled, so it claims neither that it is going
+ * on nor that it happened.
  * @param {{kind: string, state?: string, params?: Object}} job - the job of the API.
  * @returns {string} the translated kind ("Installing SAM 2.1" names the component), or the kind itself when it has no
  *   text.
  */
 export function jobName(job) {
-  const ended = job.state === "done" && hasText(`ui.activity.kind.${nameKindOf(job)}.ended`);
-  const kindKey = `ui.activity.kind.${nameKindOf(job)}${ended ? ".ended" : ""}`;
+  const kind = nameKindOf(job);
+  const suffix = { done: ".ended", failed: ".stopped", cancelled: ".stopped" }[job.state] ?? "";
+  const kindKey = `ui.activity.kind.${kind}${hasText(`ui.activity.kind.${kind}${suffix}`) ? suffix : ""}`;
   const kindText = t(kindKey, nameParams(job));
-  return kindText === kindKey ? nameKindOf(job) : kindText;
+  return kindText === kindKey ? kind : kindText;
 }
 
 /**
