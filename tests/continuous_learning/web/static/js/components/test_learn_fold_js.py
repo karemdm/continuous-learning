@@ -78,6 +78,21 @@ def test_the_model_line_says_when_an_earlier_version_writes_the_suggestions():
 
 
 @needs_node
+def test_the_model_line_names_the_newest_as_current_and_a_clearly_better_version():
+    # nothing pinned: the newest suggests, so it is the current one; an older one measures clearly better
+    shown = dom_run(
+        ("components", "learn-fold.js"),
+        """
+        const measured = (number, value, low, high) => ({ number, measure: { status: "measured", primary: "macro_f1", n: 36, macro_f1: { value, low, high } } });
+        const models = [measured(10, 0.52, 0.37, 0.66), measured(9, 1, 0.9, 1), measured(8, 0.7, 0.6, 0.8)];
+        const info = { models, current: null, suggesting: 10 };
+        return [mod.suggestingOf(info), mod.earlierText(info), mod.betterLine(info), mod.betterLine({ models, suggesting: 9 })];
+        """,
+    )
+    assert shown == [10, "", "ui.learn.switch.better", ""]
+
+
+@needs_node
 def test_the_model_line_of_data_and_label_reads_the_suggestions_again_after_a_change_of_version():
     shown = dom_run(
         ("components", "learn-panel.js"),

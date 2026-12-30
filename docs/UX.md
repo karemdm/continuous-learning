@@ -13,8 +13,9 @@ This document describes the application as it is.
 
 **Words.** One word per thing, on every screen, in pt and en. *Images kept to measure* ("reservadas para medir"): the
 labeled images the model never learns from, used only to measure it; their hidden labels are *reference labels*
-("rótulos de referência"), and "reference" is used for nothing else. *Current* ("atual") is only the version a person
-pinned with Make current; the version the learning wrote last is the *latest* ("mais recente"). The *checking examples* ("exemplos de conferência") are the part of the examples a fine-tuning sets aside while it trains, to pick its best epoch; they are never called validation and are not the images kept to measure, and the run card says so. Jargon (macro-F1,
+("rótulos de referência"), and "reference" is used for nothing else. *Current* ("atual") is the version that suggests, on every
+screen: the one a person pinned with Make current, else the version the learning wrote last, the *latest* ("mais
+recente"); a version is *pinned* ("fixada") only by Make current. The *checking examples* ("exemplos de conferência") are the part of the examples a fine-tuning sets aside while it trains, to pick its best epoch; they are never called validation and are not the images kept to measure, and the run card says so. Jargon (macro-F1,
 accuracy, recall, n, embeddings, head, LoRA, ONNX) gets a one-line gloss where it first appears. The
 leave-one-out figure of a version that learns from examples is called "on its own examples" and is never shown as
 the measure. In Runs, a line says that n falls when images leave the measure, and Compare says that only the images
@@ -1465,8 +1466,12 @@ reference macro-F1 with its interval and n (or "Not enough data (n 7)" or "No im
 current. The table has no scroll box of its own (the page scrolls); a row is one 40 px line and a long value ends in an
 ellipsis with the whole text in its tooltip. The validation metric (the macro-F1 of a fine-tuned version, the
 leave-one-out accuracy "on its own examples" of one that learns from examples) is in the card of the version, not in the
-table. A 12/16 muted line above the table says which version writes the suggestions, or that none was chosen and the
-newest learning by examples writes them (it is a normal state, not a notice); Make current pins one. Links in the
+table. A 12/16 muted line above the table names the current version, the one that suggests, and why: pinned, or the
+newest while none is pinned, when each new learning takes its place (it is a normal state, not a notice); Make current
+pins one. When another version measures clearly better on the same images kept to measure (the same metric and n, none
+measured before those images changed, and its whole interval above the whole interval of the current one), the line
+names it with both values and points to Compare; Data, Label (next to **Change version**) and the summary of
+Evaluate say the same. Links in the
 tables (run, version) are brand colour and underlined on hover and focus only.
 On a phone (under 768 px) a version is a **card**, not a table row: line 1 "m7" and the family and size (it wraps) with the
 44 px menu button inside the card at the right; line 2 the run and the date (12/16, muted); then the labelled values
@@ -1481,10 +1486,11 @@ the parameters used, with the value used next to the one asked when the training
 
 - **Make current** never happens by itself: a dialog says that from then on only this version writes the suggestions,
   that the answers it kept for the images nobody labeled are written as suggestions and that no label changes; the
-  button of the dialog confirms. The row of the current version shows a **Current** badge; the other rows offer
+  button of the dialog confirms. The row of the current version shows a **Current** badge, pinned or not; the other rows offer
   **Make current** in their menu, and the one primary **Make current** button is in the card of the version opened.
-- **Change version** in the model line of Data and Label (a small secondary button at the end of the line "Version
-  m3, learned from 11 examples. Details", or "trained on 11 images" for a type of objects, shown from two versions
+  While no version is pinned, the card of the current one offers **Pin as current** (secondary) instead.
+- **Change version** in the model line of Data and Label (a small secondary button at the end of the line "Current
+  version m3, learned from 11 examples. Details", or "trained on 11 images" for a type of objects, shown from two versions
   on; while nothing learns the folded line has no box around it, like a line of the page) opens a small picker: the versions, newest first, each with
   its family and head, its measured score (or "Not measured") and the **Current** badge on the one that writes the
   suggestions now. Choosing one runs the same **Make current** dialog and job: its kept answers become the

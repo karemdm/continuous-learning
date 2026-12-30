@@ -236,3 +236,20 @@ def test_the_sections_built_on_the_measure_wait_in_one_line_while_it_has_no_numb
         " waitingKey(undefined, 'x')]",
     )
     assert found == [None, "ui.evaluate.waits_for_measure", "x"]
+
+
+@needs_node
+def test_a_version_is_clearly_better_only_with_its_whole_interval_above_on_the_same_images():
+    cards = (
+        "[{number: 3, measure: {status: 'measured', primary: 'macro_f1', n: 36, macro_f1: {value: 0.5, low: 0.4, high: 0.6}}},"  # noqa: E501 (JavaScript)
+        " {number: 2, measure: {status: 'measured', primary: 'macro_f1', n: 36, macro_f1: {value: 0.9, low: 0.8, high: 1}}},"  # noqa: E501 (JavaScript)
+        " {number: 1, measure: {status: 'measured', primary: 'macro_f1', n: 36, macro_f1: {value: 0.7, low: 0.55, high: 0.8}}},"  # noqa: E501 (JavaScript)
+        " {number: 4, measure: {status: 'measured', primary: 'macro_f1', n: 20, macro_f1: {value: 1, low: 0.9, high: 1}}},"  # noqa: E501 (JavaScript)
+        " {number: 5, measure_not_comparable: ['roles'], measure: {status: 'measured', primary: 'macro_f1', n: 36,"  # noqa: E501 (JavaScript)
+        " macro_f1: {value: 1, low: 0.95, high: 1}}}]"
+    )
+    expression = f"[betterVersion({cards}, 3), betterVersion({cards}, 2), betterVersion({cards}, 9), betterVersion({cards}, null)]"  # noqa: E501 (JavaScript)
+    better, best, missing, none = node_json(("shell", "measure.js"), "betterVersion", expression)
+    # m1 overlaps m3, m4 was measured on other images and m5 before they changed: only m2 is clearly better
+    assert better == {"number": 2, "value": 0.9, "own": 0.5}
+    assert best is None and missing is None and none is None

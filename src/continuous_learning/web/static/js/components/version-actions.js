@@ -60,12 +60,13 @@ export function writesSuggestions(card) {
  * Ask whether a version becomes the current one, and say what that does.
  * @param {Object} options - what to show.
  * @param {number} options.number - the version.
- * @param {number|null} options.current - the version that is current now.
+ * @param {number|null} options.current - the current version now, the one that suggests (the pinned one, else the
+ *   newest), or null when none suggests.
  * @param {boolean} options.answers - the version has suggestions to write (`writesSuggestions`).
  * @returns {Promise<boolean>} true when the person confirmed.
  */
 export function confirmMakeCurrent({ number, current, answers }) {
-  const from = current === null ? t("ui.models.current.from_none") : t("ui.models.current.from", { model: current });
+  const from = current === null ? t("ui.models.current.from_none") : t(current === number ? "ui.models.current.from_same" : "ui.models.current.from", { model: current });
   const facts = el(
     "ul",
     { class: "learn-consent-facts" },

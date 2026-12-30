@@ -178,6 +178,59 @@ function plainValue(score) {
 }
 
 /**
+ * Give the main value of a measured version with its interval: the metric its measure names in `primary`, or the
+ * micro-F1 of a version of several classes per image (a plain number, so its interval is the number itself).
+ * @param {Object} card - a measured version card.
+ * @returns {{value: number, low: number, high: number}} the value and its 95% interval.
+ */
+function primaryEstimate(card) {
+  return card.measure.multi_label ? plainValue(card.measure.micro_f1) : card.measure[card.measure.primary];
+}
+
+/**
+ * Tell whether the measure of a version can be weighed against another one: measured, with a main value that has an
+ * interval (the micro-F1 of several classes per image has none) and not measured before the images kept to measure
+ * changed.
+ * @param {Object|undefined} card - a version card.
+ * @returns {boolean} true when it can.
+ */
+function comparableMeasure(card) {
+  const measured = measureStatus(card?.measure) === "measured" && !card.measure.multi_label;
+  return measured && (card.measure_not_comparable ?? []).length === 0 && typeof primaryEstimate(card)?.low === "number";
+}
+
+/**
+ * Name what a measure was taken on, as far as the card tells: its main metric, its reference images and the ones left
+ * out as nearly the same as an example.
+ * @param {Object} card - a measured version card.
+ * @returns {string} for example "macro_f1:36:0": two versions with the same one were measured on the same images.
+ */
+function measureBasis(card) {
+  return `${card.measure.primary}:${measureN(card.measure)}:${card.measure.similar_to_example ?? 0}`;
+}
+
+/**
+ * Find a version that measures clearly better than a given one on the same images kept to measure: both measured
+ * with the same main metric on the same reference images (the same count, the same near-duplicates left out, neither
+ * measured before those images changed), and the whole interval of the other above the whole interval of this one.
+ * @param {Array<Object>} cards - the version cards of the type.
+ * @param {number|null} number - the version to weigh (the one that suggests), or null for none.
+ * @returns {{number: number, value: number, own: number}|null} the best such version with its value and the value of
+ *   the one weighed, or null when none is clearly better.
+ */
+export function betterVersion(cards, number) {
+  const own = cards.find((card) => card.number === number);
+  if (!comparableMeasure(own)) {
+    return null;
+  }
+  const ceiling = primaryEstimate(own).high;
+  const better = cards
+    .filter((card) => card.number !== number && comparableMeasure(card) && measureBasis(card) === measureBasis(own) && primaryEstimate(card).low > ceiling)
+    .sort((a, b) => primaryEstimate(b).value - primaryEstimate(a).value || b.number - a.number);
+  return better.length === 0 ? null : { number: better[0].number, value: primaryEstimate(better[0]).value, own: primaryEstimate(own).value };
+}
+
+/**
  * Pick the points of the learning curve: the versions that were measured, with their examples per class and their
  * model family (one line per family). The value is the main metric the measure names in `primary` (one type per
  * curve). Each point says what it was measured on: `n` reference images with `left` of them left out as nearly the
@@ -195,7 +248,7 @@ export function curvePoints(cards, current, families = []) {
     .filter((card) => measureStatus(card.measure) === "measured")
     .map((card) => {
       const family = families.find((item) => item.id === card.family);
-      const value = card.measure.multi_label ? plainValue(card.measure.micro_f1) : card.measure[card.measure.primary];
+      const value = primaryEstimate(card);
       const n = measureN(card.measure);
       const left = card.measure.similar_to_example ?? 0;
       const stale = (card.measure_not_comparable ?? []).length > 0;

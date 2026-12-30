@@ -287,6 +287,8 @@ export function answersImages(card) {
  * @param {Array<Object>} options.classes - the classes of the type.
  * @param {boolean} options.isCurrent - this version is the current one. The version in use (the current one, or the one
  *   the suggestions come from) says when the labels changed since it learned (`data_changed` of the list).
+ * @param {boolean} [options.pinned=true] - the current version was pinned; while none is, the newest is the current one and
+ *   its card offers to pin it instead of making it current.
  * @param {boolean} options.canCompare - there are two or more versions, so one can be compared with another.
  * @param {{open: boolean}} options.view - whether the table of the epochs is shown.
  * @param {Object} options.actions - `{makeCurrent, predict, export, exportData, compare, remove}` handlers
@@ -299,13 +301,14 @@ export function answersImages(card) {
  *   the list), or null when they come from none; when it is another version, the tile of the suggestions says so.
  * @returns {HTMLElement} the card.
  */
-export function drawVersionCard(card, { families, classes, isCurrent, canCompare, view, actions, predicting, review = null, suggesting }) {
+export function drawVersionCard(card, { families, classes, isCurrent, pinned = true, canCompare, view, actions, predicting, review = null, suggesting }) {
   const finetuned = isFinetuned(card);
   const family = families.find((item) => item.id === card.family);
   const title = `m${card.number} · ${versionName(card, families)}`;
   const buttons = [];
-  if (!isCurrent) {
-    buttons.push(el("button", { type: "button", class: "btn btn-primary", onclick: () => actions.makeCurrent(card.number) }, icon("check"), el("span", { text: t("ui.models.versions.make_current") })));
+  if (!isCurrent || !pinned) {
+    const label = isCurrent ? "ui.models.versions.pin_current" : "ui.models.versions.make_current";
+    buttons.push(el("button", { type: "button", class: `btn ${isCurrent ? "btn-secondary" : "btn-primary"}`, onclick: () => actions.makeCurrent(card.number) }, icon("check"), el("span", { text: t(label) })));
   }
   const shapes = isShapeCard(card);
   const filesMissing = card.model_files_missing === true;  // imported without the files of its model: nothing that loads it

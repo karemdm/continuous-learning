@@ -329,3 +329,16 @@ def test_after_a_reload_an_onnx_export_still_running_is_followed_to_its_message(
     assert shown["polled"] == ["/api/jobs/j5"]
     done = ENGLISH["ui.models.export.done"].replace("{model}", "4").replace("{folder}", "C:/out/m4")
     assert shown["toast"][0] == "toast toast-ok toast-has-action toast-path" and done in shown["toast"][1]
+
+
+@needs_node
+def test_pinning_the_version_that_already_suggests_says_it_keeps_suggesting():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        mod.confirmMakeCurrent({ number: 10, current: 10, answers: true });
+        return document.querySelector("dialog").textContent;
+        """,
+    )
+    assert ENGLISH["ui.models.current.from_same"].replace("{model}", "10") in shown
