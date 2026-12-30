@@ -9,7 +9,7 @@ the status code of every route that starts a job.
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import Depends, Request
+from fastapi import Depends, Query, Request
 from fastapi import Path as PathParam
 
 from continuous_learning.core.scheduler import Scheduler
@@ -33,6 +33,8 @@ from continuous_learning.projects.projects import Projects
 from continuous_learning.projects.tasks import Tasks
 from continuous_learning.projects.templates import Templates
 
+OFFSET_MAX = 2**31 - 1  # the largest offset of a page: more is refused, as every list is far shorter
+OffsetQuery = Annotated[int, Query(ge=0, le=OFFSET_MAX)]  # the ``offset`` query of a paged route
 ACCEPTED = 202  # the status of a route that starts a job and answers before it ends
 
 

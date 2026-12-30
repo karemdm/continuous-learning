@@ -9,7 +9,7 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
 
 from continuous_learning.projects.image_records import IMAGE_TRASHED
-from continuous_learning.web.api.deps import ImageTrashDep
+from continuous_learning.web.api.deps import ImageTrashDep, OffsetQuery
 from continuous_learning.web.api.images.images_schemas import REMOVE_MAX, ImageIds
 from continuous_learning.web.api.projects.projects_api import Strict
 
@@ -65,7 +65,7 @@ def move_to_trash(project_id: str, body: ImageIds, trash: ImageTrashDep) -> IdsO
 def list_trash(
     project_id: str,
     trash: ImageTrashDep,
-    offset: int = Query(0, ge=0),
+    offset: OffsetQuery = 0,
     limit: int = Query(200, ge=1, le=500),
 ) -> TrashListOut:
     """List the images in the trash of the project, the most recently deleted first.

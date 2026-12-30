@@ -143,6 +143,7 @@ def test_list_filters_by_part_of_the_file_name(client, pid, folder):
     [
         ({"q": "x" * 201}, "q"),
         ({"offset": -1}, "offset"),
+        ({"offset": 2**63 - 1}, "offset"),
         ({"limit": 0}, "limit"),
         ({"limit": 501}, "limit"),
         ({"limit": "many"}, "limit"),

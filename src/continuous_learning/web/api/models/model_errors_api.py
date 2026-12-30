@@ -9,7 +9,7 @@ from continuous_learning.labeling.classes.filters import ensure_box_type
 from continuous_learning.ml.versions.errors import image_errors as errors_of_image
 from continuous_learning.ml.versions.errors import model_errors as errors_of_version
 from continuous_learning.projects.project_models import require_type
-from continuous_learning.web.api.deps import ImagesDep, LabelsDep, VersionNumber
+from continuous_learning.web.api.deps import ImagesDep, LabelsDep, OffsetQuery, VersionNumber
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH
 
 router = APIRouter(prefix="/api")
@@ -51,7 +51,7 @@ def model_errors(
         list[Literal["extra", "duplicate", "wrong_class", "poor_fit", "missed"]] | None, Query()
     ] = None,
     sort: Literal["worst", "missed", "extra"] = "worst",
-    offset: Annotated[int, Query(ge=0)] = 0,
+    offset: OffsetQuery = 0,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ) -> ErrorsOut:
     """Give one page of the errors of a version of boxes on the reference images (read only).
