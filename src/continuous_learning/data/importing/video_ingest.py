@@ -190,12 +190,15 @@ def frame_range(info: VideoInfo, plan: FramePlan) -> tuple[int, int]:
         The two frame numbers, both included.
 
     Raises:
-        VideoRangeEmpty: if no frame lies between the start and the end.
+        VideoRangeEmpty: if no frame lies between the start and the end (a start at or after the end of the
+            video included).
     """
+    if not plan.start < info.duration:  # also keeps a huge start from overflowing below
+        raise VideoRangeEmpty()
     first = math.ceil(plan.start * info.fps - 1e-9)
     last = info.frames - 1
-    if plan.end is not None:
-        last = min(last, math.floor(plan.end * info.fps + 1e-9))
+    if plan.end is not None:  # an end past the video is its end
+        last = min(last, math.floor(min(plan.end, info.duration) * info.fps + 1e-9))
     if first > last:
         raise VideoRangeEmpty()
     return first, last
