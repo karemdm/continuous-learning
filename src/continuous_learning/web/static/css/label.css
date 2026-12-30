@@ -204,6 +204,9 @@
 }
 @container stage-top (min-width: 560px) {
   .label-stage-top > .label-stage-head { flex: 0 1 auto; max-inline-size: 55%; }  /* the whole file name, then the strip of the state */
+  /* a suggestion needs its chip whole (class, level, score) beside the answers: the file name gives way first (its
+     full text is the tooltip and the Info tab) */
+  .label-stage-top:has(> .label-current > .suggest-chip) > .label-stage-head { max-inline-size: 40%; }
   .label-stage-top > .label-current { flex: 1 1 0; }
   .label-stage-top > :not(.label-stage-head):not(.label-current):not(.geo-strip) { order: 1; }  /* a strip of the held images goes under the row */
   /* the options of the shape tools take their own line, but with a geometry warning they join the name and the
@@ -212,6 +215,10 @@
   .label-stage-top:has(> .geo-strip:not([hidden])) > .poly-options { flex: 0 1 auto; order: 0; min-block-size: 0; }
   .label-stage-top:has(> .geo-strip:not([hidden])):has(> .poly-options) > .label-current { flex: 1 1 8rem; }
   .label-stage-top:has(> .poly-options) > .geo-strip { flex-basis: 100%; }
+}
+/* a narrow row with a suggestion: Note is its icon (its name is the tooltip and the accessible name) */
+@container stage-top (min-width: 560px) and (max-width: 680px) {
+  .label-stage-top:has(> .label-current > .suggest-chip) .label-note-button > span:not(.note-count) { display: none; }
 }
 /* below 1000 px the row has no room for the position and the size: the bar under the image and Info say them */
 @container stage-top (min-width: 560px) and (max-width: 999px) {
@@ -291,8 +298,14 @@
    (label-learn.css) and the chip gives way only past its room (it ends in an ellipsis), so both stay inside */
 @container (max-width: 800px) {
   .label-current { gap: var(--space-2); }
-  .label-current > .suggest-chip { max-inline-size: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }  /* the level is the icon (its word is in the tooltip) */
-  .label-current > .suggest-chip:has(.suggest-score) { max-inline-size: 20rem; }  /* the score beside the level keeps the name in sight */
+  .label-current > .suggest-chip { max-inline-size: 20rem; overflow: hidden; white-space: nowrap; }
+}
+/* a narrower strip leaves the threshold of an anomaly score to the tooltip, then says the level by its icon and the
+   score alone (the word and its dot are in the tooltip) */
+@container (max-width: 600px) {
+  .label-current > .suggest-chip .suggest-threshold { display: none; }
+}
+@container (max-width: 500px) {
   .label-current > .suggest-chip .suggest-word { display: none; }
 }
 /* the sentence of an image with no label is the only help of a first image: on a narrow strip it takes two smaller
