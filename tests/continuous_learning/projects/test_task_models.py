@@ -29,6 +29,7 @@ from continuous_learning.projects.task_models import (
     jobs_of,
     parse_job_size,
     revived,
+    state_of_json,
     with_job_state,
     with_task_images,
     without_images,
@@ -156,6 +157,16 @@ def test_the_task_round_trips_through_json_and_ignores_unknown_fields():
     assert Task.from_json({"id": 1, "name": "n", "images": ["a"]}) == Task(1, "n", "", None, ("a",))
     with pytest.raises(KeyError):
         Task.from_json({"id": 1, "name": "n"})
+
+
+def test_the_state_is_read_from_the_tasks_file_and_a_bad_shape_raises():
+    task = Task(2, "Two", "t", None, ("a",))
+    state = state_of_json({"next_id": 3, "tasks": [task.to_json()]})
+    assert state.next_id == 3 and state.tasks == (task,) and state.placed == {"a": 2}
+    with pytest.raises(ValueError):
+        state_of_json({"next_id": "a", "tasks": []})
+    with pytest.raises(TypeError):
+        state_of_json({"next_id": 1, "tasks": [{"id": 1, "name": "n", "images": 5}]})
 
 
 def test_the_job_states_round_trip_and_an_unknown_state_is_damage():

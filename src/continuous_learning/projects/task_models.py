@@ -523,3 +523,21 @@ class TaskState:
             The state.
         """
         return cls(next_id, tasks, {item: task.id for task in tasks for item in task.images})
+
+
+def state_of_json(data: JsonObject) -> TaskState:
+    """Read the tasks of the content of ``tasks.json``, already at the current format version.
+
+    Args:
+        data: the JSON object.
+
+    Returns:
+        The state.
+
+    Raises:
+        KeyError: if ``next_id``, ``tasks`` or a field a task needs is missing.
+        TypeError: if a field has the wrong type.
+        ValueError: if a number is not a number or a job state is unknown.
+    """
+    tasks = tuple(Task.from_json(item) for item in data["tasks"])
+    return TaskState.of(int(data["next_id"]), tasks)

@@ -1,3 +1,4 @@
+import hashlib
 import json
 import zipfile
 from functools import partial
@@ -19,7 +20,7 @@ from continuous_learning.archive.reader import ArchiveManifest, read_manifest
 from continuous_learning.archive.writer import ArchiveOptions, write_archive
 from continuous_learning.core import disk_space
 from continuous_learning.core.errors_archive import ArchiveDamaged, ArchiveInvalid, ArchiveNewerFormat
-from continuous_learning.core.errors_projects import DiskSpaceLow, NameTaken
+from continuous_learning.core.errors_projects import DiskSpaceLow, NameTaken, TypeUnknown
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.projects import projects as projects_module
 from continuous_learning.projects.image_records import Candidate
@@ -237,6 +238,54 @@ def test_an_archive_naming_files_outside_their_folders_is_refused(kit, tmp_path,
         projects = Projects(workspace)
         with pytest.raises(ArchiveDamaged):
             import_archive(projects, tmp_path / "a.zip", no_progress, never)
+        assert projects.list_projects() == []
+
+
+def rewrite(source_path, target_path, member, change):
+    """Copy an archive with one project file changed and its manifest entry measured again."""
+    with zipfile.ZipFile(source_path) as source:
+        data = change(source.read(member))
+        manifest = json.loads(source.read("manifest.json"))
+        for entry in manifest["files"]:
+            if entry["path"] == member:
+                entry.update(sha256=hashlib.sha256(data).hexdigest(), bytes=len(data))
+        with zipfile.ZipFile(target_path, "w") as target:
+            for name in source.namelist():
+                body = {member: data, "manifest.json": json.dumps(manifest).encode()}.get(name)
+                target.writestr(name, source.read(name) if body is None else body)
+
+
+def set_value(key, value, raw):
+    return json.dumps({**json.loads(raw), key: value}).encode()
+
+
+def nested(_):
+    return b"[" * 200_000 + b"]" * 200_000
+
+
+@pytest.mark.parametrize(
+    ("member", "change", "error"),
+    [
+        ("project/project.json", partial(set_value, "types", ["classification", "nope"]), TypeUnknown),
+        ("project/tasks.json", partial(set_value, "tasks", [{"id": "x", "images": 5}]), ArchiveDamaged),
+        ("project/tasks.json", partial(set_value, "next_id", "a"), ArchiveDamaged),
+        ("project/tasks.json", partial(set_value, "next_id", 10**400), ArchiveDamaged),
+        ("project/tasks.json", partial(set_value, "next_id", 2**60), ArchiveDamaged),
+        ("project/tasks.json", nested, ArchiveDamaged),
+        ("project/images.json", nested, ArchiveDamaged),
+    ],
+)
+def test_a_project_file_the_app_could_not_read_is_refused_before_anything_is_written(
+    kit, tmp_path, member, change, error
+):
+    tasks = {"format_version": 1, "next_id": 1, "tasks": []}
+    (kit.project_dir / "tasks.json").write_text(json.dumps(tasks), encoding="utf-8")
+    write_archive(kit.projects, kit.pid, tmp_path / "a.zip")
+    rewrite(tmp_path / "a.zip", tmp_path / "b.zip", member, change)
+    with Workspace.open(tmp_path / "other") as workspace:
+        projects = Projects(workspace)
+        with pytest.raises(error):
+            import_archive(projects, tmp_path / "b.zip", no_progress, never)
         assert projects.list_projects() == []
 
 

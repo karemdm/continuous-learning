@@ -66,6 +66,7 @@ from continuous_learning.projects.task_models import (
     job_of,
     jobs_of,
     revived,
+    state_of_json,
     unique_name,
     with_task_images,
     without_images,
@@ -673,8 +674,7 @@ class Tasks:
         token = self._cache.token()
         data = read_json(path, FORMAT_VERSION, backup=True)
         try:
-            tasks = tuple(Task.from_json(item) for item in data["tasks"])
-            state = TaskState.of(int(data["next_id"]), tasks)
+            state = state_of_json(data)
         except (KeyError, TypeError, ValueError, AttributeError) as error:
             raise DamagedFile(path) from error
         self._cache.put_read(project_id, stamp, token, state)
