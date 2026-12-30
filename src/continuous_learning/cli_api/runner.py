@@ -9,14 +9,21 @@ import argparse
 import json
 import socket
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import quote
 
 from continuous_learning.cli_api.jobs import job_failed
-from continuous_learning.cli_api.transport import ApiError, Transport, connect, wait_for_server
+from continuous_learning.cli_api.transport import (
+    ApiError,
+    InProcessTransport,
+    Transport,
+    connect,
+    wait_for_server,
+)
 from continuous_learning.core.config import (
     DEFAULT_PORT,
     ENV_HOME,
@@ -418,6 +425,28 @@ def held_refusal(error: WorkspaceInUse, port: int) -> AppError:
     return ServerNotListening(port, error.params["pid"], error.params["host"])
 
 
+@contextmanager
+def queue_only(transport: Transport, args: argparse.Namespace) -> Iterator[bool]:
+    """Keep the app a command runs inside itself from starting the job the command queues with ``--no-wait``.
+
+    A command that asks for the job to run on another machine (``--run-on``) waits for its own jobs, so it is
+    left alone.
+
+    Args:
+        transport: the connection to the API.
+        args: the parsed options (``no_wait``, and ``run_on`` for the commands that have it).
+
+    Yields:
+        True when the jobs only wait (no server runs and ``--no-wait`` was given), else False.
+    """
+    waits = getattr(args, "no_wait", False) is False or getattr(args, "run_on", None) is not None
+    if waits or not isinstance(transport, InProcessTransport):
+        yield False
+        return
+    with transport.hold_jobs():
+        yield True
+
+
 def run_command(args: argparse.Namespace, action: Action, formatter: Formatter) -> int:
     """Connect to the API, run the action and print its result.
 
@@ -436,7 +465,7 @@ def run_command(args: argparse.Namespace, action: Action, formatter: Formatter) 
     if args.port is not None:
         settings = replace(settings, port=args.port)
     try:
-        with connect(settings) as transport:
+        with connect(settings) as transport, queue_only(transport, args) as queued_only:
             result = action(transport, args)
     except WorkspaceInUse as error:
         if held_here(error, settings.port) and wait_for_server(settings):  # it was only starting
@@ -445,4 +474,6 @@ def run_command(args: argparse.Namespace, action: Action, formatter: Formatter) 
     except (ApiError, AppError) as error:
         return fail(error, settings.language, args.json)
     print(json.dumps(result, indent=2) if args.json else formatter(result))
+    if queued_only:
+        print(f"No app runs on port {settings.port}: the job starts when 'serve' runs.", file=sys.stderr)
     return FAILED if job_failed(result) else OK

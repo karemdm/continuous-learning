@@ -20,10 +20,11 @@ from continuous_learning.cli_api.runner import (
     id_segment,
     local_time,
     port_option,
+    queue_only,
     resolve_type,
     run_command,
 )
-from continuous_learning.cli_api.transport import ApiError
+from continuous_learning.cli_api.transport import ApiError, InProcessTransport
 from continuous_learning.core.config import ENV_HOME, ENV_PORT
 from continuous_learning.core.errors_projects import TypeChoiceNeeded, TypeNotInProject, WorkspaceInUse
 from continuous_learning.core.workspace import Workspace
@@ -229,3 +230,16 @@ def test_a_workspace_held_by_another_machine_is_named_and_not_waited_for(tmp_pat
     error = json.loads(capsys.readouterr().err)["error"]
     assert error["code"] == "server_on_other_host" and error["params"] == {"host": "other-pc"}
     assert "other-pc" in error["detail"] and not waited.called
+
+
+def test_without_a_server_no_wait_holds_the_jobs_and_with_one_or_without_no_wait_it_does_not():
+    local = MagicMock(spec=InProcessTransport)
+    args = argparse.Namespace(no_wait=True)
+    with queue_only(local, args) as queued_only:
+        assert queued_only is True
+        local.hold_jobs.assert_called_once_with()
+    local = MagicMock(spec=InProcessTransport)
+    for other, given in ((local, argparse.Namespace(no_wait=False)), (MagicMock(), args)):
+        with queue_only(other, given) as queued_only:
+            assert queued_only is False
+    local.hold_jobs.assert_not_called()
