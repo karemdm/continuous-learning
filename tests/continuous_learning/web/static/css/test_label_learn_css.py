@@ -46,3 +46,11 @@ def test_every_not_class_button_stays_in_view_on_a_narrow_strip():
     assert "overflow: hidden;" in name and "text-overflow: ellipsis;" in name
     paint = read_static("js", "components", "label", "label-paint.js")
     assert 'title: t("ui.review.not_class_title", { name: item.name })' in paint  # the whole name
+
+
+def test_a_narrow_thumbnail_of_the_queue_gives_the_class_name_the_room_of_its_swatch():
+    css = read_static("css", "label-learn.css")
+    narrow = css[css.index("@container (max-width: 8rem) {") :].split("\n}\n")[0]
+    assert ".queue-mark .suggest-chip .class-swatch { display: none; }" in narrow
+    assert ".queue-mark .suggest-chip { padding-inline: var(--space-1); }" in narrow
+    assert "suggest-level" not in narrow  # the icon of the level stays
