@@ -1,0 +1,1 @@
+- Activity: in the header popover each job and its project line now read as one block, separated from the next job by a hairline.
