@@ -771,8 +771,12 @@ def test_the_summary_and_the_sample_of_suggested_boxes(client, pid, ids, boxes):
 
 def test_the_bound_of_a_checked_sample_follows_the_count_of_wrong_boxes(client, pid, boxes):
     types = f"/api/projects/{pid}/types/detection/suggestions"
-    assert client.get(f"{types}/bound", params={"checked": 30}).json() == {"checked": 30, "wrong": 0, "k": 10}
+    assert client.get(f"{types}/bound", params={"checked": 30}).json()["k"] == 10
     assert client.get(f"{types}/bound", params={"checked": 30, "wrong": 1}).json()["k"] == 6
+    whole = client.get(f"{types}/bound", params={"checked": 8, "total": 8}).json()  # the sample is the batch
+    assert (whole["unchecked"], whole["most"], whole["k"]) == (0, 0, None)
+    rest = client.get(f"{types}/bound", params={"checked": 14, "total": 40}).json()
+    assert (rest["unchecked"], rest["most"], rest["k"]) == (26, 6, 4)
     assert client.get(f"{types}/bound", params={"checked": 3, "wrong": 4}).status_code == 422
     flat = f"/api/projects/{pid}/types/nothing/suggestions/bound"
     assert client.get(flat, params={"checked": 3}).json()["code"] == "type_not_available"

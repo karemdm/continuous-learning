@@ -196,11 +196,18 @@ class MaskSampleOut(BaseModel):
 
 
 class BoxBoundOut(BaseModel):
-    """Answer of ``GET .../suggestions/bound``: ``k`` of "up to about 1 in k may still be wrong"."""
+    """Answer of ``GET .../suggestions/bound``: ``k`` of "up to about 1 in k may still be wrong".
+
+    With the size of the batch (``total``), ``unchecked`` counts the suggestions accepted without a check and
+    ``most`` how many of them may still be wrong; ``k`` is null when nothing is left unchecked.
+    """
 
     checked: int
     wrong: int
-    k: int
+    k: int | None
+    total: int | None = None
+    unchecked: int | None = None
+    most: int | None = None
 
 
 class CheckedIn(Strict):

@@ -18,6 +18,10 @@ and nothing is written.
 - ``error_bound`` turns what the person found in the sample into the ``k`` of "up to about 1 in k may still be
   wrong": the exact one-sided 95% upper bound (Clopper-Pearson) of the share of wrong boxes, valid for the
   whole batch because the sample is a simple random one. It is a bound, never "safe".
+- ``unchecked_bound`` does the same for a batch of known size: the checked suggestions are not at risk (a
+  wrong one leaves its image out, a right one is written as checked), so it bounds how many of the
+  suggestions left unchecked may be wrong, with the exact bound of a draw without replacement
+  (hypergeometric). When the sample holds the whole batch, nothing is accepted unchecked.
 """
 
 import math
@@ -169,6 +173,67 @@ def _at_most(wrong: int, checked: int, share: float) -> float:
         log_ways = math.lgamma(checked + 1) - math.lgamma(found + 1) - math.lgamma(checked - found + 1)
         total += math.exp(log_ways + found * log_wrong + (checked - found) * log_right)
     return total
+
+
+def _hyper_at_most(wrong: int, checked: int, bad: int, total: int) -> float:
+    """Give the chance of at most ``wrong`` wrong ones in ``checked`` drawn from a batch with ``bad`` wrong.
+
+    Args:
+        wrong: the number of wrong ones found, at least 0.
+        checked: the number drawn, without replacement.
+        bad: the number of wrong ones in the batch.
+        total: the size of the batch, at least ``checked`` and ``bad``.
+
+    Returns:
+        The hypergeometric probability ``P(X <= wrong)``.
+    """
+    log_all = math.lgamma(total + 1) - math.lgamma(checked + 1) - math.lgamma(total - checked + 1)
+    chance = 0.0
+    for found in range(max(0, checked - (total - bad)), min(wrong, bad, checked) + 1):
+        log_ways = (
+            math.lgamma(bad + 1)
+            - math.lgamma(found + 1)
+            - math.lgamma(bad - found + 1)
+            + math.lgamma(total - bad + 1)
+            - math.lgamma(checked - found + 1)
+            - math.lgamma(total - bad - checked + found + 1)
+        )
+        chance += math.exp(log_ways - log_all)
+    return chance
+
+
+def unchecked_bound(total: int, checked: int, wrong: int) -> tuple[int, int]:
+    """Say how many of the suggestions of a batch left unchecked may still be wrong after a random sample.
+
+    The sample is a simple random one drawn without replacement from the ``total`` suggestions of the batch,
+    so the exact one-sided 95% upper bound of the wrong ones in the batch is the largest number under which
+    finding at most ``wrong`` wrong ones in ``checked`` still has a chance of 5% or more (hypergeometric). The
+    checked ones are not at risk, so the bound of the unchecked rest is that number less ``wrong``; it is
+    never below 1 while some are unchecked, so the claim is never "none".
+
+    Args:
+        total: how many suggestions the batch has.
+        checked: how many of them the person checked.
+        wrong: how many of those were wrong (at most ``checked``).
+
+    Returns:
+        ``(unchecked, most)``: the suggestions left unchecked and how many of them may still be wrong;
+        ``(0, 0)`` when the sample holds the whole batch.
+    """
+    checked = max(checked, 0)
+    wrong = min(max(wrong, 0), checked)
+    unchecked = max(total - checked, 0)
+    if unchecked == 0:
+        return 0, 0
+    total = checked + unchecked
+    low, high = wrong, wrong + unchecked  # P(X <= wrong) falls as the wrong ones of the batch grow
+    while low < high:
+        middle = (low + high + 1) // 2
+        if _hyper_at_most(wrong, checked, middle, total) >= BOUND_RISK:
+            low = middle
+        else:
+            high = middle - 1
+    return unchecked, max(1, low - wrong)
 
 
 def error_bound(checked: int, wrong: int) -> int | None:

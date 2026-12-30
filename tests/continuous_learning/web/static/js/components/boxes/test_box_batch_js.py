@@ -27,7 +27,8 @@ const dialog = () => document.body.querySelector("dialog");
 const sampleButton = () => dialog().querySelector(".batch-form .btn");
 const waitFor = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const sample = async (list = boxes) => {
-  respond = (path) => (path.includes("/suggestions/sample") ? { boxes: list, masks: list } : { k: 5 });
+  respond = (path) => (path.includes("/suggestions/sample") ? { boxes: list, masks: list }
+    : { k: 5, unchecked: 10, most: 2 });
   sampleButton().click();
   await tick();
   await tick();
@@ -127,7 +128,7 @@ def test_marking_a_suggestion_pressed_and_the_bound_of_the_checked_ones_is_asked
     found = dom_run(MODULE, script)
     assert found["pressed"] == [["true", "false"], ["false", "true"]]
     assert found["marks"] == ["right", "wrong"]
-    assert found["bound"] == {"checked": "2", "wrong": "1"}
+    assert found["bound"] == {"checked": "2", "wrong": "1", "total": "12"}  # the size of the batch
     assert found["verdict"] == "ui.boxbatch.bound.wrong ui.boxbatch.left_out"
 
 
@@ -149,7 +150,7 @@ def test_changing_a_mark_replaces_the_earlier_one_and_all_right_marks_give_the_r
     found = dom_run(MODULE, script)
     assert found == {
         "mark": "right",
-        "bound": {"checked": "1", "wrong": "0"},
+        "bound": {"checked": "1", "wrong": "0", "total": "12"},
         "verdict": "ui.boxbatch.bound.right",
     }
 
@@ -388,3 +389,22 @@ def test_the_accept_is_bound_to_the_runs_of_the_sample_and_a_refusal_asks_for_a_
     }
     assert (found["form"], found["progress"], found["sample"], found["accept"]) == (False, True, True, False)
     assert found["verdict"] in {"Changed", "error.sample_changed"}
+
+
+@needs_node
+def test_the_sentence_of_the_bound_says_none_is_unchecked_or_counts_when_one_in_k_reads_oddly():
+    script = """
+    const keys = [
+      [{ k: null, unchecked: 0, most: 0 }, true], [{ k: null, unchecked: 0, most: 0 }, false],
+      [{ k: 4, unchecked: 26, most: 6 }, true], [{ k: 26, unchecked: 26, most: 1 }, true],
+      [{ k: 1, unchecked: 26, most: 26 }, false],
+    ];
+    return keys.map(([out, right]) => mod.boundKey(out, right));
+    """
+    assert dom_run(MODULE, script) == [
+        "ui.boxbatch.bound.right_all",
+        "ui.boxbatch.bound.wrong_all",
+        "ui.boxbatch.bound.right",
+        "ui.boxbatch.bound.right_most",
+        "ui.boxbatch.bound.wrong_most",
+    ]

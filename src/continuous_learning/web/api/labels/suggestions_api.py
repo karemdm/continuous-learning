@@ -24,6 +24,7 @@ from continuous_learning.labeling.boxes.batch import (
     level_runs,
     sample,
     summarize,
+    unchecked_bound,
 )
 from continuous_learning.labeling.classes.constants import (
     BOX_TYPES,
@@ -175,6 +176,7 @@ def get_box_bound(
     projects: ProjectsDep,
     checked: Annotated[int, Query(ge=1, le=SAMPLE_MAX)],
     wrong: Annotated[int, Query(ge=0, le=SAMPLE_MAX)] = 0,
+    total: Annotated[int | None, Query(ge=1)] = None,
 ) -> BoxBoundOut:
     """Say how rare the wrong boxes or masks of a batch may still be after a sample was checked.
 
@@ -184,17 +186,25 @@ def get_box_bound(
         projects: the project store.
         checked: how many of the sample the person checked.
         wrong: how many of them were wrong (at most ``checked``).
+        total: how many suggestions the batch has, when known.
 
     Returns:
-        ``k`` for "up to about 1 in k may still be wrong": the exact one-sided 95% upper bound
-        (Clopper-Pearson) of the share of wrong ones. 422 ``type_not_available`` for an unknown type,
-        ``invalid_request`` for ``wrong`` above ``checked``; 404 ``project_not_found`` or ``type_not_found``.
+        Without ``total``, ``k`` for "up to about 1 in k may still be wrong": the exact one-sided 95% upper
+        bound (Clopper-Pearson) of the share of wrong ones. With ``total``, ``unchecked`` (the suggestions
+        accepted without a check) and ``most`` (how many of them may still be wrong: the exact bound of a draw
+        without replacement), and ``k`` the share ``most`` of ``unchecked`` as "1 in k" (null when nothing is
+        unchecked). 422 ``type_not_available`` for an unknown type, ``invalid_request`` for ``wrong`` above
+        ``checked``; 404 ``project_not_found`` or ``type_not_found``.
     """
     require_scope_type(annotation_type)
     require_type(projects.get(project_id), annotation_type)
     if wrong > checked:
         raise InvalidRequest("wrong")
-    return BoxBoundOut(checked=checked, wrong=wrong, k=error_bound(checked, wrong) or 1)
+    if total is None:
+        return BoxBoundOut(checked=checked, wrong=wrong, k=error_bound(checked, wrong) or 1)
+    unchecked, most = unchecked_bound(total, checked, wrong)
+    k = unchecked // most if most else None
+    return BoxBoundOut(checked=checked, wrong=wrong, k=k, total=total, unchecked=unchecked, most=most)
 
 
 @router.post(TYPE_PATH + "/suggestions/clear")
