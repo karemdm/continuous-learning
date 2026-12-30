@@ -48,7 +48,9 @@ answers[TYPES] = { status: 200, body: { types: [{ id: "classification",
 const TYPE = TYPES + "/classification";
 answers["/api/projects/p1/tasks?type=classification"] = { status: 200, body: { tasks: [] } };
 answers["/api/types"] = { status: 200, body: { types: [] } };
-answers[TYPE + "/labels/summary"] = { status: 200, body: { per_class: {}, reference: { total: 0 } } };
+answers[TYPE + "/labels/summary"] = {
+  status: 200, body: { per_class: {}, teaching_per_class: {}, reference: { total: 0 } },
+};
 answers[TYPE + "/models"] = { status: 200, body: { models: [], current: null } };
 answers["/api/jobs?project=p1"] = { status: 200, body: { jobs: [] } };
 const make = () => {

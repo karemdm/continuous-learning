@@ -414,7 +414,8 @@ const labelRoutes = ({ pictures = PICTURES, summary = {}, over = {} } = {}) => (
   "/api/projects/p0001/tasks": { tasks: [] },
   [`${BASE}/labels/summary`]: {
     type: TYPE, total_images: pictures.length, labeled: 0, unlabeled: pictures.length,
-    per_class: {}, reference: { total: 0, per_class: {}, seen: 0, paired: 0, agree: 0, floor: 0 },
+    per_class: {}, teaching_per_class: {},
+    reference: { total: 0, per_class: {}, seen: 0, paired: 0, agree: 0, floor: 0 },
     damaged: [],
     suggestions: null, ...summary },
   [`${BASE}/goal`]: {},
