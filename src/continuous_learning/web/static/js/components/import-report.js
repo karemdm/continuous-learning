@@ -169,6 +169,9 @@ function lineOf(report) {
   if (counts.ignored > 0) {
     parts.push(t("ui.data.report.sum.ignored", { count: counts.ignored }));  // a folder with no image says why nothing came
   }
+  if (counts.unreadable > 0) {
+    parts.push(t("ui.data.report.sum.unreadable", { count: counts.unreadable }));
+  }
   if (report.known && labels?.kept > 0) {
     parts.push(t(labels.format ? "ui.data.report.sum.kept_boxes" : "ui.data.report.sum.kept_classes", { count: labels.kept }));
   }
@@ -270,24 +273,27 @@ function duplicateGroups(duplicates) {
 }
 
 /**
- * Build the three lists of files of a report: refused (with the reason), duplicates and ignored.
+ * Build the lists of a report: the files refused (with the reason), duplicates and ignored, and the folders
+ * that could not be read.
  * @param {Object} report - the report.
- * @returns {{refused: ?HTMLElement, duplicates: ?HTMLElement, ignored: ?HTMLElement}} each list, or null when
- *   the report has no such files or does not know its counts.
+ * @returns {{refused: ?HTMLElement, duplicates: ?HTMLElement, ignored: ?HTMLElement, unreadable: ?HTMLElement}}
+ *   each list, or null when the report has no such files or does not know its counts.
  */
 function fileLists(report) {
   const { counts } = report;
-  const none = { refused: null, duplicates: null, ignored: null };
+  const none = { refused: null, duplicates: null, ignored: null, unreadable: null };
   if (!report.known) {
     return none;
   }
   const refusedRows = report.refused.map((item) => ({ name: item.name, reason: codeText(item.code, item.params) }));
   const duplicateRows = duplicateGroups(report.duplicates);
   const ignoredRows = report.ignored.map((name) => ({ name, reason: t("ui.data.report.ignored_reason") }));
+  const unreadableRows = (report.unreadable ?? []).map((name) => ({ name, reason: t("ui.data.report.unreadable_reason") }));
   return {
     refused: counts.refused > 0 ? fileList({ rows: refusedRows, omitted: report.refusedOmitted, kind: "refused", summary: t("ui.data.report.refused_open", { count: counts.refused }) }) : null,
     duplicates: counts.duplicates > 0 ? fileList({ rows: duplicateRows, omitted: report.duplicatesOmitted, kind: "dup", summary: t("ui.data.report.duplicates_open", { count: counts.duplicates }) }) : null,
     ignored: counts.ignored > 0 ? fileList({ rows: ignoredRows, omitted: report.ignoredOmitted, kind: "ignored", summary: t("ui.data.report.ignored_open", { count: counts.ignored }) }) : null,
+    unreadable: counts.unreadable > 0 ? fileList({ rows: unreadableRows, omitted: report.unreadableOmitted ?? 0, kind: "refused", summary: t("ui.data.report.unreadable_open", { count: counts.unreadable }) }) : null,
   };
 }
 
@@ -338,6 +344,9 @@ export function createImportReport(report, { skipped = 0, onShowNew, onDismiss, 
   if (counts.ignored > 0) {
     figures.push(figure({ kind: "ignored", value: counts.ignored, label: t("ui.data.report.ignored", { count: counts.ignored }), hint: t("ui.data.report.ignored_hint") }));
   }
+  if (counts.unreadable > 0) {
+    figures.push(figure({ kind: "refused", value: counts.unreadable, label: t("ui.data.report.unreadable", { count: counts.unreadable }), hint: t("ui.data.report.unreadable_hint") }));
+  }
 
   const origin = [sourceOf(report), report.state === "done" && report.task ? report.task.name : ""].filter(Boolean).join(" · ");
   const more = el(
@@ -352,6 +361,7 @@ export function createImportReport(report, { skipped = 0, onShowNew, onDismiss, 
     lists.refused,
     lists.duplicates,
     lists.ignored,
+    lists.unreadable,
   );
   const toggle = el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-expanded": String(expanded), "aria-controls": "report-more" }, el("span", { text: t("ui.data.report.details") }));
   toggle.addEventListener("click", () => {

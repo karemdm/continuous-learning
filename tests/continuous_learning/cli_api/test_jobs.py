@@ -2,12 +2,14 @@ from continuous_learning.cli_api import jobs
 from continuous_learning.cli_api.jobs import (
     epoch_text,
     extended_line,
+    import_counts,
     imported_nothing,
     job_failed,
     job_text,
     kind_name,
     progress_line,
     read_run,
+    unreadable_line,
     wait_for_job,
 )
 from continuous_learning.cli_api.transport import ApiError
@@ -31,6 +33,13 @@ class Script:
 
     def call(self, method, path, body=None):
         return self.answers.pop(0)
+
+
+def test_an_import_names_a_few_of_the_folders_it_could_not_read():
+    result = {"counts": {"added": 1, "unreadable": 4}, "unreadable": ["a", "b/c", "d", "e"]}
+    assert import_counts(result) == ["1 added", "4 folders not read"]
+    assert unreadable_line(result) == ["  not read (no permission or path too long): a, b/c, d, ..."]
+    assert unreadable_line({"counts": {"added": 1}}) == []
 
 
 def test_progress_line_shows_state_phase_and_counts():

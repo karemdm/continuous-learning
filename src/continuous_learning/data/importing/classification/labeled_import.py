@@ -383,6 +383,7 @@ def run_import_labeled(
         partial(place_in_task, project_id, target),
     )
     report.ignored_names = plan.ignored_names
+    report.unreadable = plan.unreadable
     _unlist_repeats(report, plan)
     tally, conflicts, stopped, used = _label_all(images, labels, project_id, plan, report.resolved, context)
     _put_tags(images, project_id, plan, report.resolved)

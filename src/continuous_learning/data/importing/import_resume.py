@@ -110,6 +110,7 @@ def merged(earlier: Earlier, report: ImportReport) -> ImportReport:
         refused=earlier.report.refused + report.refused,
         ignored=report.ignored,
         ignored_names=report.ignored_names,
+        unreadable=report.unreadable,
         cancelled=report.cancelled,
         masks=earlier.report.masks + report.masks,
         masks_unsure=earlier.report.masks_unsure if earlier.paths else report.masks_unsure,

@@ -20,7 +20,12 @@ router = APIRouter(prefix="/api")
 JobState = Literal["queued", "running", "done", "failed", "cancelled"]
 LIMIT_MAX = 500
 FILTER_MAX = 20
-FILE_LISTS = ("refused", "duplicates", "ignored")  # the files an import names: ``GET /api/jobs/{id}`` only
+FILE_LISTS = (
+    "refused",
+    "duplicates",
+    "ignored",
+    "unreadable",
+)  # the files an import names: ``GET /api/jobs/{id}`` only
 
 
 class ProgressOut(BaseModel):
@@ -89,8 +94,9 @@ class JobListOut(BaseModel):
     first, then the ended ones by the time they ended, newest first; a finished step of a bigger action
     (the embedding a learning or a suggestion reads first, ``params.step_of``) is left out once the job
     it queued (``next_job``) is in the history, and the time it ran is added to that job's
-    ``earlier_seconds``. The result of a job leaves out the files an import names (``refused``,
-    ``duplicates``, ``ignored``: up to 200 names each); its counts stay and ``GET /api/jobs/{id}`` has them.
+    ``earlier_seconds``. The result of a job leaves out the files and folders an import names (``refused``,
+    ``duplicates``, ``ignored``, ``unreadable``: up to 200 names each); its counts stay and
+    ``GET /api/jobs/{id}`` has them.
     """
 
     jobs: list[JobOut]
