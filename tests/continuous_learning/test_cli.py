@@ -6,6 +6,7 @@ import sys
 from urllib.parse import unquote
 
 import pytest
+import uvicorn
 
 from continuous_learning import __version__, cli
 from continuous_learning.cli import build_parser, main
@@ -59,11 +60,14 @@ def test_python_dash_m_runs_the_command_line(monkeypatch, capsys):
     assert __version__ in capsys.readouterr().out
 
 
-def test_the_command_line_starts_without_reading_the_web_app():
-    # --help, --version and the commands that ask a running server do not wait for the web app and its modules
-    script = "import sys, continuous_learning.cli; print('continuous_learning.web.app' in sys.modules)"
+def test_the_command_line_starts_without_reading_the_web_app_or_the_server():
+    # --help, --version and the commands that ask a running server wait for neither the web app nor uvicorn
+    script = (
+        "import sys, continuous_learning.cli\n"
+        "print('continuous_learning.web.app' in sys.modules, 'uvicorn' in sys.modules)"
+    )
     done = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, check=True)
-    assert done.stdout.strip() == "False"
+    assert done.stdout.strip() == "False False"
 
 
 def test_help_and_stop_do_not_load_numpy(tmp_path):
@@ -134,8 +138,8 @@ def served(monkeypatch, tmp_path):
     monkeypatch.delenv("CONTINUOUS_LEARNING_LOG_LEVEL", raising=False)
     monkeypatch.setattr(cli, "port_in_use", lambda host, port: False)  # a real server may hold the port
     monkeypatch.setattr(cli, "health_of", lambda settings: None)  # nor does it answer for a real app
-    monkeypatch.setattr(cli.uvicorn, "Config", fake_config)
-    monkeypatch.setattr(cli.uvicorn, "Server", FakeServer)
+    monkeypatch.setattr(uvicorn, "Config", fake_config)
+    monkeypatch.setattr(uvicorn, "Server", FakeServer)
     monkeypatch.setattr(cli, "setup_logging", lambda workspace, level: calls.append({"log": level}))
     return calls
 
@@ -153,7 +157,7 @@ def test_serve_runs_uvicorn_on_loopback_with_the_default_port(served):
 
 
 def test_serve_stops_cleanly_when_the_server_raises_the_interrupt_after_shutdown(served, monkeypatch):
-    monkeypatch.setattr(cli.uvicorn, "Server", InterruptedServer)
+    monkeypatch.setattr(uvicorn, "Server", InterruptedServer)
     assert main(["serve"]) == 0
 
 
