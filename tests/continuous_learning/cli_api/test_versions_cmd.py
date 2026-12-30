@@ -71,7 +71,7 @@ def test_each_version_is_one_line_with_its_measure_and_the_current_one_marked():
         "models": [
             {"number": 3, "family": "cls", "created": day, "measure": measured},
             {"number": 2, "family": "det-matching-ntt", "created": before, "measure": boxes},
-            {"number": 1},
+            {"number": 1, "model_files_missing": True},
         ],
         "current": 1,
     }
@@ -80,7 +80,7 @@ def test_each_version_is_one_line_with_its_measure_and_the_current_one_marked():
         "Version  Family            Created           Measure",
         f"m3       cls               {newer}  macro-F1 0.91 (0.86-0.94), n 24",
         f"m2       det-matching-ntt  {older}  mAP50 0.50 (0.40-0.60), n 9",
-        "m1       -                 -                 not measured  current",
+        "m1       -                 -                 not measured  current  without model files",
     ]
     assert versions_text({"models": [], "current": None}) == "No versions."
 

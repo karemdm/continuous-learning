@@ -75,7 +75,12 @@ def test_the_text_names_the_file_or_the_new_project():
         "kind": "import_project",
         "result": {"project": "p2", "name": "Demo"},
     }
-    assert archive_text(done).splitlines()[1] == "New project: p2  Demo"
+    assert archive_text(done).splitlines()[1:] == ["New project: p2  Demo"]
+    done["result"]["skipped"] = {"cache": 21, "weights": 2, "weights_missing": 1, "log": 0, "new_reason": 3}
+    assert archive_text(done).splitlines()[2] == (
+        "Left out: 21 cache files (made again when needed); 2 weights files (not chosen); "
+        "1 version without the files of its model"
+    )
     assert (
         archive_text({"id": "j3", "state": "cancelled", "kind": "export_project", "result": {}}).count("\n")
         == 0

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from tests.continuous_learning.ml.versions.conftest import write_card_with_files
 
 from continuous_learning import __version__
 from continuous_learning.core.errors_data import ExportFolderNotEmpty, PathInsideWorkspace
@@ -13,6 +14,7 @@ from continuous_learning.core.errors_ml import (
     AnomalyNotExportable,
     FamilyNotExportable,
     MlPythonUnavailable,
+    ModelFilesMissing,
     ModelNotExportable,
     MultiLabelNotExportable,
     WeightsConsentRequired,
@@ -113,6 +115,11 @@ def test_refusals_before_queueing(train_kit, tmp_path):
     write_card(project_dir, 4, {**detector, "family": "det-finetune-rfdetr", "variant": "nano"})
     with pytest.raises(ModelNotExportable):  # a detector without weights
         export(train_kit, tmp_path / "m", train_kit.devices, number=4)
+    files = {"files": ["weights/m.json"]}
+    imported = {**detector, "family": "det-finetune-rfdetr", "params": {}, "artefact": files}
+    write_card(project_dir, 6, imported)  # an archive imported without the files of its model
+    with pytest.raises(ModelFilesMissing):
+        export(train_kit, tmp_path / "m", train_kit.devices, number=6)
     card = {"type": "classification", "approach": "matching", "family": "det-matching-ntt"}
     write_card(project_dir, 5, card)
     with pytest.raises(FamilyNotExportable) as raised:  # by example: learning again would not help
@@ -149,7 +156,9 @@ def test_an_anomaly_version_says_the_type_has_no_export_instead_of_asking_to_lea
 def test_a_detector_that_exports_is_queued_without_its_pretrained_weights(train_kit, tmp_path, monkeypatch):
     project_dir = train_kit.images.projects.path_of(train_kit.pid)
     card = {"type": "classification", "approach": "finetune", "family": "det-finetune-rfdetr", "params": {}}
-    write_card(project_dir, 1, {**card, "variant": "nano", "artefact": {"files": ["weights/model.json"]}})
+    write_card_with_files(
+        project_dir, 1, {**card, "variant": "nano", "artefact": {"files": ["weights/model.json"]}}
+    )
     monkeypatch.setattr(me, "run_detector_export", lambda *_: {"cancelled": True})
     with train_kit.scheduler.hold():
         job = me.submit_model_export(  # the weights cache is empty: a fine-tuned version has its own
@@ -420,7 +429,7 @@ def test_a_fine_tuned_version_of_regions_is_queued_with_the_spec_of_its_worker(
     """The export of a U-Net version runs the ``export`` of ``sem_finetune.py`` on it."""
     train_kit.images.projects.add_type(train_kit.pid, "segmentation")
     project_dir = train_kit.images.projects.path_of(train_kit.pid)
-    write_card(project_dir, 1, unet_card())
+    write_card_with_files(project_dir, 1, unet_card())
     devices = ProbeWith(train_kit.devices, {"onnx": "1.17"})
     monkeypatch.setattr(me, "component_specs", lambda *_: {"dino": RESNET})
     monkeypatch.setattr(me, "finish_export", finish_spy)
@@ -467,7 +476,7 @@ def test_a_matching_version_of_regions_or_of_objects_is_still_refused(train_kit,
 def test_a_version_of_regions_is_never_read_as_a_memory_version(train_kit, tmp_path, monkeypatch):
     train_kit.images.projects.add_type(train_kit.pid, "segmentation")
     project_dir = train_kit.images.projects.path_of(train_kit.pid)
-    write_card(project_dir, 1, region_card())
+    write_card_with_files(project_dir, 1, region_card())
     (version_dir(project_dir, 1) / HEAD_FILE).write_bytes(b"not the head of a memory version")
     devices = ProbeWith(train_kit.devices, {"onnx": "1.17"})
     with pytest.raises(WeightsConsentRequired):  # the backbone of the regions, not the memory head
@@ -583,6 +592,16 @@ def test_a_file_that_does_not_give_the_answers_of_the_model_is_never_delivered(
         ("detection", {"number": 1, "approach": "matching", "family": "det-matching-ntt"}, False),
         ("detection", {"number": 1, "approach": "finetune", "family": "fake-detect", "variant": "x"}, False),
         ("classification", {"number": 1, "approach": "finetune", "component": {"id": "c"}}, True),
+        (
+            "classification",
+            {
+                "number": 1,
+                "approach": "finetune",
+                "component": {"id": "c"},
+                "artefact": {"file": "weights/m.pt"},
+            },
+            False,
+        ),
         ("classification", {"number": 1, "approach": "memory"}, False),
         ("classification", {"number": 1, "approach": "memory", "head": True}, True),
         ("classification", {"number": 1, "approach": "memory", "head": True, "multi_label": True}, False),
@@ -596,6 +615,7 @@ def test_a_file_that_does_not_give_the_answers_of_the_model_is_never_delivered(
         "detector-by-example",
         "detector-family-gone",
         "fine-tuned-classes",
+        "model-files-missing",
         "memory-without-head",
         "memory-with-head",
         "several-classes-per-image",
@@ -603,8 +623,10 @@ def test_a_file_that_does_not_give_the_answers_of_the_model_is_never_delivered(
     ],
 )
 def test_the_card_says_whether_a_version_exports(tmp_path, annotation_type, card, offered):
+    if offered:  # a version that exports has the files of its model
+        write_card_with_files(tmp_path, 1, card)
     if card.pop("head", False):
-        (version_dir(tmp_path, 1) / HEAD_FILE).parent.mkdir(parents=True)
+        (version_dir(tmp_path, 1) / HEAD_FILE).parent.mkdir(parents=True, exist_ok=True)
         (version_dir(tmp_path, 1) / HEAD_FILE).write_bytes(b"")
     assert me.is_exportable(Families(), Components(), tmp_path, annotation_type, card) is offered
 

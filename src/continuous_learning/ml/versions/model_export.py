@@ -76,6 +76,7 @@ from continuous_learning.core.errors_ml import (
     FamilyNotExportable,
     FamilyNotFound,
     MlPythonUnavailable,
+    ModelFilesMissing,
     ModelNotExportable,
     MultiLabelNotExportable,
 )
@@ -124,7 +125,7 @@ from continuous_learning.ml.versions.instance_export import (
     instance_describer,
     is_instance_card,
 )
-from continuous_learning.ml.versions.models import HEAD_FILE, version_card, version_dir
+from continuous_learning.ml.versions.models import HEAD_FILE, require_model_files, version_card, version_dir
 from continuous_learning.projects.project_models import ANOMALY, require_type
 
 EXPORT = "ml_export_model"
@@ -657,6 +658,7 @@ def export_choices(
         MultiLabelNotExportable: if the version gives several classes per image.
         FamilyNotExportable: if the family has no network of its own to export or does not export.
         ModelNotExportable: if the version did not keep what its family exports.
+        ModelFilesMissing: if the version misses a file of its model (an archive imported without them).
         FamilyNotFound: if the family of a detector or of a version of regions left the catalogue.
     """
     number = int(card["number"])
@@ -666,10 +668,11 @@ def export_choices(
         raise MultiLabelNotExportable(number)
     regions = region_choice(families, components, card) if annotation_type in SHAPE_TYPES else None
     finetuned = card.get("approach") == FINETUNE
-    if regions is None and not finetuned:
-        _require_memory_head(project_dir, number, card)
     detector_version = regions is None and finetuned and "component" not in card
     detector = detector_choice(families, components, card) if detector_version else None
+    require_model_files(project_dir, card)  # after the kinds of version that never export
+    if regions is None and not finetuned:
+        _require_memory_head(project_dir, number, card)
     return regions, detector
 
 
@@ -695,6 +698,7 @@ def is_exportable(
         MultiLabelNotExportable,
         FamilyNotExportable,
         ModelNotExportable,
+        ModelFilesMissing,
         FamilyNotFound,
         ComponentNotFound,
     ):

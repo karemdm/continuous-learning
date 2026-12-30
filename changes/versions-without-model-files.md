@@ -1,0 +1,1 @@
+- A version imported without the files of its model says so (Versions card, the versions command and the API), is refused up front for suggest, measure and ONNX export, and the archive command lists what an import or export left out.

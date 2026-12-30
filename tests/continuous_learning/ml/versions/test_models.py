@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from continuous_learning.core.errors_ml import ModelNotFound
+from continuous_learning.core.errors_ml import ModelFilesMissing, ModelNotFound
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.data.groups import save_groups
 from continuous_learning.data.media.exclusions import Exclusions
@@ -19,13 +19,16 @@ from continuous_learning.ml.versions.models import (
     drop_unfinished,
     has_version,
     holder,
+    lacks_model_files,
     list_cards,
+    model_files,
     models_dir,
     next_number,
     numbers,
     read_card,
     read_check,
     read_support,
+    require_model_files,
     reserve_number,
     retire_number,
     retired_highest,
@@ -287,3 +290,20 @@ def test_a_version_keeps_the_near_duplicate_groups_of_its_examples_and_images_ke
     write_card(tmp_path, 1, {"type": "classification"}, ["a" * 16], ["c" * 16, "d" * 16])
     near = json.loads((version_dir(tmp_path, 1) / "near.json").read_text(encoding="utf-8"))
     assert near["groups"] == {"a" * 16: "g1", "c" * 16: "g1"}  # only its images; d is its own group
+
+
+def test_a_version_without_a_file_of_its_model_is_told_apart_and_refused(tmp_path):
+    assert model_files({"artefact": {"kind": "weights", "file": "weights/model.pt"}}) == ("weights/model.pt",)
+    assert model_files({"artefact": {"kind": "head", "files": ["head.npz"]}}) == ("head.npz",)
+    assert model_files({}) == ()
+    write_card(tmp_path, 1, {"type": "detection", "artefact": {"files": ["weights/model.json"]}})
+    write_card(tmp_path, 2, {"type": "detection"})  # lists no file: nothing to miss
+    first, second = read_card(tmp_path, 1), read_card(tmp_path, 2)
+    assert lacks_model_files(tmp_path, first) and not lacks_model_files(tmp_path, second)
+    with pytest.raises(ModelFilesMissing) as refused:
+        require_model_files(tmp_path, first)
+    assert (refused.value.code, refused.value.params) == ("model_files_missing", {"model": 1})
+    (version_dir(tmp_path, 1) / "weights").mkdir()
+    (version_dir(tmp_path, 1) / "weights" / "model.json").write_text("{}", encoding="utf-8")
+    assert not lacks_model_files(tmp_path, first)
+    require_model_files(tmp_path, first)

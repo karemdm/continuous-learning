@@ -425,3 +425,21 @@ def test_the_checking_tile_of_a_fine_tune_names_the_measure_its_epochs_record():
     assert box_note == words("ui.models.card.validation_note_epoch", n=14, epoch=3)
     assert macro_label == ENGLISH["ui.models.chart.macro"] and macro_value == "0.50"
     assert macro_note == words("ui.models.card.validation_note", n=14, epoch=3)
+
+
+@needs_node
+def test_a_version_without_the_files_of_its_model_says_so_and_offers_neither_suggest_nor_export():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const node = draw({ artefact: { kind: "head" }, exportable: false, model_files_missing: true }, { isCurrent: true });
+        const exported = node.querySelectorAll("button").find((item) => item.textContent === english["ui.models.export.button"]);
+        return [texts(node, "button span"), texts(node, ".badge"), texts(node, "p.muted"), exported.disabled, exported.getAttribute("title")];
+        """,
+    )
+    buttons, badges, notes, disabled, title = shown
+    assert ENGLISH["ui.models.predict.button"] not in buttons
+    assert ENGLISH["ui.models.versions.files_missing"] in badges
+    assert ENGLISH["ui.models.versions.files_missing_help"] in notes
+    assert disabled and title == ENGLISH["ui.models.versions.files_missing_help"]

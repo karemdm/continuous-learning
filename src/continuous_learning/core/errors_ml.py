@@ -427,6 +427,13 @@ class ModelNotExportable(AppError):
         super().__init__("model_not_exportable", {"model": model})
 
 
+class ModelFilesMissing(AppError):
+    """A version whose card lists model files that its folder lacks (an archive imported without them)."""
+
+    def __init__(self, model: int) -> None:
+        super().__init__("model_files_missing", {"model": model})
+
+
 class FamilyNotExportable(AppError):
     """The family of a version has no export to ONNX: it finds by example, derives, or does not export."""
 

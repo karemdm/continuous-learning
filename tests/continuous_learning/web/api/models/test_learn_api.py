@@ -325,8 +325,15 @@ def test_each_version_says_whether_it_exports_to_onnx(client):
     fine = {"type": "classification", "approach": "finetune", "component": {"id": "c"}, "support": {"n": 0}}
     write_card(folder, 1, {**fine, "family": "cls-finetune-timm"})
     write_card(folder, 2, {"type": "classification", "family": "fake-memory", "support": {"n": 0}})
+    imported = {
+        **fine,
+        "family": "cls-finetune-timm",
+        "artefact": {"kind": "weights", "file": "weights/m.pt"},
+    }
+    write_card(folder, 3, imported)  # its file did not come with it
     models = client.get(f"/api/projects/{pid}/{TYPE}/models").json()["models"]
-    assert {card["number"]: card["exportable"] for card in models} == {1: True, 2: False}  # 2 kept no head
+    assert {card["number"]: card["exportable"] for card in models} == {1: True, 2: False, 3: False}
+    assert {card["number"]: card["model_files_missing"] for card in models} == {1: False, 2: False, 3: True}
 
 
 def test_the_anomaly_models_say_how_many_normal_images_are_missing(client, parts):
