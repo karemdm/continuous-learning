@@ -107,7 +107,7 @@ def belongs_to(job: Job, project: str) -> bool:
     Returns:
         True when the project of the job, or the project its result names, is this one.
     """
-    made = job.result.get("project") if job.result else None
+    made = job.result.get("project") if isinstance(job.result, dict) else None
     return (job.project or made) == project
 
 

@@ -777,6 +777,12 @@ def test_the_jobs_of_a_project_include_the_import_that_made_it(workspace):
     assert [job.id for job in scheduler.list("p0001")] == ["j0008"]
 
 
+def test_a_job_whose_result_is_not_a_mapping_still_lists_under_its_project(workspace):
+    plain = stored_job(9, "done", result=True, finished="2026-01-01T00:00:04+00:00")
+    scheduler = restarted(workspace, plain)
+    assert [job.id for job in scheduler.list("p0001")] == ["j0009"]
+
+
 def test_a_job_found_running_after_its_resume_ends_interrupted_so_a_crash_never_loops(workspace):
     stored = stored_job(1, "running", resumed=1, crashes=1, resume={"name": "demo", "args": {}})
     job = restarted(workspace, stored).get("j0001")
