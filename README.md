@@ -188,7 +188,7 @@ fine-tuning family of classification trains).
 If a server answers on the port the command talks to it; if none does, the command runs the app itself and
 stops it at the end (only one instance can open a workspace). `--json` prints the answer of the API, `--port`
 says where to look, and the exit code is 0 when it worked, 1 when it was refused and 2 for a wrong option. The
-address of the API is in **Settings**. Only `trash purge` and `runs --delete` delete data for good (`jobs clear` only forgets the finished jobs of the list; paused ones stay).
+address of the API is in **Settings**. Only `trash purge` and `runs --delete` delete data for good (`jobs clear` only forgets the finished jobs of the list; paused and interrupted ones stay).
 
 ## Quick start
 
