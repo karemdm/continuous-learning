@@ -16,7 +16,7 @@ import time
 import urllib.error
 import urllib.request
 from collections.abc import Iterator, MutableMapping
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from typing import TYPE_CHECKING, Any, Protocol
 
 from continuous_learning.core.config import Settings
@@ -28,6 +28,8 @@ from continuous_learning.core.workspace import workspace_key
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
+
+    from continuous_learning.core.scheduler import Scheduler
 
 PROBE_SECONDS = 5.0  # no server refuses at once; only one busy with an import answers late
 CALL_SECONDS = 600.0  # a route that works (an import) may take a while
@@ -226,6 +228,15 @@ class InProcessTransport:
         self.host = f"{settings.host}:{settings.port}"
         self.language = settings.language
         self.loop = loop
+
+    def hold_jobs(self) -> AbstractContextManager[None]:
+        """Keep the app from starting any job while the block lasts: a job queued meanwhile only waits.
+
+        Returns:
+            A context manager for the block that queues without running.
+        """
+        scheduler: Scheduler = self.app.state.scheduler
+        return scheduler.hold()
 
     def call(self, method: str, path: str, body: JsonValue = None) -> JsonValue:
         """Send one request to the app.
