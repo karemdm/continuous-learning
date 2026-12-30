@@ -141,6 +141,28 @@ export function formatDuration(seconds) {
 }
 
 /**
+ * Format a time in a video as a clock: minutes and seconds, with the hours when there are some.
+ * @param {number} seconds - the time, from 0.
+ * @returns {string} for example "0:07", "12:30" or "1:02:05" (whole seconds, rounded down).
+ */
+export function formatClock(seconds) {
+  const whole = Math.max(0, Math.floor(seconds));
+  const hours = Math.floor(whole / 3600);
+  const minutes = Math.floor((whole % 3600) / 60);
+  const rest = String(whole % 60).padStart(2, "0");
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${minutes}:${rest}`;
+}
+
+/**
+ * Say where a frame taken from a video comes from.
+ * @param {{frame: number, time: number}|null|undefined} video - the `video` of an image of the API.
+ * @returns {string} for example "frame 250 · 0:10", or "" for an image that did not come from a video.
+ */
+export function videoFrameText(video) {
+  return video ? t("ui.data.video.frame", { frame: formatNumber(video.frame), time: formatClock(video.time) }) : "";
+}
+
+/**
  * Give the name of the last folder (or file) of a path, so a report says "MT_Crack" and not the whole path.
  * @param {string|null|undefined} path - a path written with `/` or `\`, with or without a final separator.
  * @returns {string} the last part, or the path itself when it has no parts (for example "/"), or "" for no path.

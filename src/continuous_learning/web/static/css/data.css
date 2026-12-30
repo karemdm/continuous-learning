@@ -657,3 +657,18 @@
 .input-row { display: flex; gap: var(--space-2); align-items: stretch; }
 .input-row .input { flex: 1; min-inline-size: 0; }
 @media (max-width: 767px) { .data-tabs .tab { min-block-size: var(--hit-min); } }  /* the tabs of Data are tap targets of 44 px on a phone */
+
+/* ---------- the plan of a video import: what it is, how many images, a strip of frames ---------- */
+
+.video-plan { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+.video-plan p { margin: 0; }
+.video-count { font-weight: 600; }
+.video-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.video-thumb { display: grid; gap: var(--space-1); font-size: var(--text-sm); }
+.video-thumb img { inline-size: 100%; aspect-ratio: 16 / 9; object-fit: contain; border-radius: var(--radius-sm); background: var(--surface-3); }
+.video-advanced summary { cursor: pointer; min-block-size: var(--control-md); display: flex; align-items: center; }
+.video-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: var(--space-3); align-items: end; }
+.video-kinds { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.video-extra { display: grid; gap: var(--space-2); justify-items: start; }
+.video-extra p { margin: 0; }
+.video-plan[hidden], .video-extra[hidden], .video-strip[hidden], .video-plan p[hidden] { display: none; }

@@ -24,6 +24,7 @@ const PATHS = {
   palette: "M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2 0-1.5-1-1.5-1-3 0-1 1-2 2-2h3a3 3 0 0 0 3-3c0-4.5-4-8-9-8z",
   warning: "M12 4l9 16H3zM12 10v4M12 17h.01",
   image: "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM7.5 10a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M21 16l-5-5-8 8",  // the Data section of the sidebar
+  film: "M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8 4v16M16 4v16M4 8h4M4 12h4M4 16h4M16 8h4M16 12h4M16 16h4",  // a video
   tag: "M3 12V4h8l10 10-8 8zM6.3 8.5a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0-2.4 0",  // the Label section of the sidebar
   lock: "M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3",
   tasks: "M4 6h16M4 12h16M4 18h10",

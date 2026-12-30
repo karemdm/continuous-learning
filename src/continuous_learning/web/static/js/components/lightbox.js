@@ -16,7 +16,7 @@
 import { api, errorText } from "../shell/api.js";
 import { closeAndClean } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
-import { formatNumber } from "../shell/format.js";
+import { formatNumber, videoFrameText } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 
@@ -91,6 +91,7 @@ function tell(box, image) {
   meta.textContent = [
     t("ui.data.lightbox.position", { index: formatNumber(box.current + 1), total: formatNumber(total()) }),
     t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }),
+    videoFrameText(image.video),
     describe(image),
   ].filter(Boolean).join(" · ");
   marks?.show(image);

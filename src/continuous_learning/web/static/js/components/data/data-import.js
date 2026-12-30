@@ -15,6 +15,7 @@ import { createImportReport } from "../import-report.js";
 import { trackJob, uploadFiles } from "../import-session.js";
 import { openLabeledImport } from "../labeled-dialog.js";
 import { addFilesDialog } from "../task-dialogs.js";
+import { videoDialog } from "../video-dialog.js";
 import { readCounts } from "./data-flags.js";
 import { offerPairedMasks } from "./data-masks.js";
 import { paint, setBusy } from "./data-paint.js";
@@ -235,11 +236,13 @@ function followJob(s, job) {
 /**
  * Start one of the ways to add images (the buttons and the phone menu both end here).
  * @param {Object} s - the state of the page.
- * @param {string} kind - "files", "folder" or "labeled".
+ * @param {string} kind - "files", "folder", "video" or "labeled".
  */
 export function startImport(s, kind) {
   const { project, tasks } = s;
-  if (kind === "folder") {
+  if (kind === "video") {
+    videoDialog(project.id, tasks, (job) => followJob(s, job));
+  } else if (kind === "folder") {
     folderDialog(project.id, tasks, (job) => followJob(s, job), offersMasks(project), () => startImport(s, "labeled"));
   } else if (kind === "labeled") {
     (BOX_TYPES.has(project.type) ? openBoxesImport : SHAPE_TYPES.has(project.type) ? openShapesImport : openLabeledImport)(project, (job) => followJob(s, job), null, tasks);
