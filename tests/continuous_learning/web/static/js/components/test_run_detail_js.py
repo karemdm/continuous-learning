@@ -261,8 +261,8 @@ def test_a_training_that_went_on_says_it_resumed_from_the_epochs_it_kept():
         """,
     )
     assert shown == [
-        "ui.models.run.resumed",
-        "ui.models.run.resumed",  # before its first batch says how many it kept
+        "ui.models.run.resumed_epochs",
+        "ui.models.run.resumed_epochs",  # before its first batch says how many it kept
         "ui.models.run.restarted",  # it started again from the first epoch
         "ui.models.run.resumed",  # a step that kept what the earlier attempt did
         0,

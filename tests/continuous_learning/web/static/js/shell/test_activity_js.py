@@ -11,6 +11,7 @@ RESUMED = (
     "ui.activity.resumed",
     "ui.activity.resumed_epochs",
     "ui.models.run.resumed",
+    "ui.models.run.resumed_epochs",
 )  # the notes of a job that kept work after a restart
 
 
@@ -35,7 +36,7 @@ const words = {
   "ui.models.state.done": "Done", "ui.models.state.running": "Running", "ui.models.state.failed": "Failed", "ui.models.state.cancelled": "Cancelled",
   "ui.activity.result.added": "{count} added", "ui.activity.result.duplicates.one": "{count} duplicate",
   "ui.activity.result.duplicates.other": "{count} duplicates",
-  "ui.activity.pause": "Pause", "ui.activity.kept": "Kept {done} of {total}", "ui.activity.kept_epochs": "Kept {done} of {total} epochs",
+  "ui.activity.pause": "Pause", "ui.activity.kept": "Kept {done} of {total}", "ui.activity.kept_epochs": "Kept {done} of {total} epochs, next {next}",
   "ui.models.state.paused": "Paused", "ui.activity.resume": "Resume", "ui.activity.panel.active": "Running and waiting", "ui.activity.panel.ended": "Recently ended",
   "ui.models.run.left": "about {time} left", "ui.activity.pausing": "Pausing…", "ui.activity.running.one": "{count} running", "ui.activity.running.other": "{count} running",
   "error.disk_full": "Disk is full", "error.unknown": "Unexpected {code}",
@@ -624,17 +625,19 @@ def test_a_pause_that_would_start_again_asks_first_and_a_paused_job_shows_what_i
 
 
 @needs_node
-def test_a_paused_training_shows_the_epochs_it_kept_not_the_batches():
+def test_a_paused_training_shows_the_epochs_it_kept_and_the_epoch_resume_starts():
     shown = dom_run(
         MODULE,
         SETUP
         + """
-        const progress = { done: 3, total: 20, unit: "epochs", phase: "train" };
-        await start([job({ id: "j3", kind: "train", state: "cancelled", resumable: true, progress })]);
-        return { row: rows()[0] };
+        const paused = (done) => job({ id: "j3", kind: "train", state: "cancelled", resumable: true, progress: { done, total: 20, unit: "epochs", phase: "train" } });
+        const live = (unit) => mod.liveRow(job({ kind: "ml_train", state: "running", progress: { done: 3, total: 12, unit } })).querySelector("button").getAttribute("title");
+        return [mod.endedRow(paused(3)).textContent, mod.endedRow(paused(0)).textContent, live("batches"), live("images")];
         """,
     )
-    assert shown["row"]["text"].endswith("Kept 3 of 20 epochs")
+    assert "Kept 3 of 20 epochs, next 4" in shown[0]
+    assert "Kept 0 of 20 epochs, next 1" in shown[1]  # a pause in the first epoch keeps none, and says so
+    assert shown[2] == "ui.activity.pause_epochs" and shown[3] is None  # only a training warns its epoch starts again
 
 
 @needs_node

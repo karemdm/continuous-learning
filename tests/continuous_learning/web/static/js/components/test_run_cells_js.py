@@ -155,3 +155,13 @@ def test_a_paused_run_says_its_files_are_kept_to_go_on():
     expression = "[runReason({state: 'cancelled', resumable: true}), runReason({state: 'cancelled'})]"
     paused, plain = node_json(MODULE, "runReason", expression)
     assert paused == "ui.models.runs.paused_note" and plain != paused
+
+
+@needs_node
+def test_a_paused_training_says_resume_goes_on_from_its_last_complete_epoch():
+    expression = (
+        "[runReason({state: 'cancelled', resumable: true, kind: 'finetune', epochs: 3, history: []}),"
+        " runReason({state: 'cancelled', resumable: true, kind: 'finetune', epochs: 3, history: [{}, {}, {}]})]"
+    )
+    first, last = node_json(MODULE, "runReason", expression)
+    assert first == last == "ui.models.runs.paused_epochs_note"

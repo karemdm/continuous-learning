@@ -2,7 +2,7 @@
  * The activity button of the top bar: how many jobs of the queue are running or waiting (the badge) and, in a small
  * panel under it that opens on any screen, up to 5 of those jobs (what and which step, which project, how far, the time
  * left, with Pause), the last 3 that ended (done, failed, paused or canceled, each linking to where its result shows,
- * with Resume when a paused or interrupted one can go on from where it stopped) and a
+ * with Resume when a paused or interrupted one can go on from what it kept) and a
  * link to the Activity page (`pages/activity.js`), where the history, the filters and the versions live. While the
  * panel is open the queue is read every few seconds; closed, only the count is, more slowly. A failed request is
  * ignored, the next one tries again.
@@ -351,7 +351,8 @@ export function liveRow(job, afterPause = () => undefined) {
   }
   const asked = Boolean(job.cancel_requested);
   const text = t(asked ? "ui.activity.pausing" : "ui.activity.pause");
-  row.append(el("button", { type: "button", class: "btn btn-secondary btn-sm activity-cancel", disabled: asked, onclick: () => pauseAndRefresh(job, afterPause) }, icon("pause"), el("span", { text })));
+  const help = job.state === "running" && job.progress?.unit === "batches" ? t("ui.activity.pause_epochs") : undefined;  // the epoch under way is not kept
+  row.append(el("button", { type: "button", class: "btn btn-secondary btn-sm activity-cancel", disabled: asked, title: help, onclick: () => pauseAndRefresh(job, afterPause) }, icon("pause"), el("span", { text })));
   return row;
 }
 
@@ -371,17 +372,19 @@ async function pauseAndRefresh(job, afterPause) {
 /**
  * Build the row of a job that ended, in the panel and on the Activity page: the row of the page and, for a paused or
  * interrupted job that kept what it had done, what it kept and Resume, which puts it back in the queue to go on from
- * where it stopped.
+ * what it kept (a training, from its last complete epoch).
  * @param {Object} job - the job of the API.
  * @param {Function} [afterResume] - called once the queue was read again after Resume (the page draws its list again).
  * @returns {HTMLElement} the list item.
  */
 export function endedRow(job, afterResume = () => undefined) {
   const row = jobRow(job);
-  const { done, total, unit } = job.progress ?? {};
-  if (job.resumable && total > 0 && done > 0) {
-    const key = unit === "epochs" ? "ui.activity.kept_epochs" : "ui.activity.kept";
-    row.querySelector(".activity-kind").append(el("span", { class: "activity-phase muted", text: t(key, { done: formatNumber(done), total: formatNumber(total) }) }));
+  const { done = 0, total, unit } = job.progress ?? {};
+  const epochs = unit === "epochs";  // a training keeps its complete epochs: Resume starts the next one, even from none
+  if (job.resumable && total > 0 && (done > 0 || epochs)) {
+    const key = epochs ? "ui.activity.kept_epochs" : "ui.activity.kept";
+    const next = formatNumber(Math.min(done + 1, total));
+    row.querySelector(".activity-kind").append(el("span", { class: "activity-phase muted", text: t(key, { done: formatNumber(done), total: formatNumber(total), next }) }));
   }
   if (job.resumable) {
     row.append(el("button", { type: "button", class: "btn btn-secondary btn-sm activity-resume", text: t("ui.activity.resume"), onclick: () => resumeAndRefresh(job, afterResume) }));

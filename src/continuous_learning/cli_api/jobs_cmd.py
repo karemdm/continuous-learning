@@ -27,9 +27,11 @@ ACTIVITY = "ui.activity.kind."  # the texts that name each kind of job (``<kind>
 SHOWN_ONLY = {"learn_by_example"}  # a name the activity gives some ``ml_train`` jobs, not a kind
 NAMED = {key.removeprefix(ACTIVITY).partition(".")[0] for key in texts("en") if key.startswith(ACTIVITY)}
 KINDS = tuple(sorted(NAMED - SHOWN_ONLY))
+EPOCH_UNITS = {"batches", "epochs"}  # the progress of a training, which keeps only its complete epochs
 PAUSE_HELP = (
-    "pause a job (also: cancel): it stops and keeps what it did, and jobs resume goes on from there; a"
-    " job that cannot go on from the middle starts again from the beginning"
+    "pause a job (also: cancel): it stops and keeps what it did, and jobs resume goes on from there (a"
+    " training keeps its complete epochs: the epoch under way starts again); a job that cannot go on from"
+    " the middle starts again from the beginning"
 )
 
 
@@ -77,7 +79,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     )
     for name, text, aliases in (
         ("pause", PAUSE_HELP, ["cancel"]),
-        ("resume", "resume a paused or interrupted job from where it stopped, showing its progress", []),
+        ("resume", "resume a paused or interrupted job from what it kept, showing its progress", []),
         ("wait", "wait until a job ends, showing its progress", []),
     ):
         action = actions.add_parser(
@@ -275,19 +277,23 @@ def pause_text(result: object) -> str:
         result: what ``pause_job`` gave.
 
     Returns:
-        The line of the job; a running job says it stops at its next check, and a job that cannot go on from
-        the middle says it starts again from the beginning.
+        The line of the job; a running job says it stops at its next check, a training says it keeps only
+        its complete epochs, and a job that cannot go on from the middle says it starts again from the
+        beginning.
     """
     assert isinstance(result, dict)
     job = result["job"]
     lines = [job_text(job)]
     if job["state"] == "running":
         lines.append("It stops at its next check.")
-    lines.append(
-        f"jobs resume {job['id']} goes on from where it stopped."
-        if job.get("pausable")
-        else "It cannot go on from where it stopped: running it again starts from the beginning."
-    )
+    if not job.get("pausable"):
+        lines.append("It cannot go on from where it stopped: running it again starts from the beginning.")
+    elif (job.get("progress") or {}).get("unit") in EPOCH_UNITS:
+        lines.append(
+            f"jobs resume {job['id']} goes on from the last complete epoch: the epoch under way starts again."
+        )
+    else:
+        lines.append(f"jobs resume {job['id']} goes on from what it kept.")
     return "\n".join(lines)
 
 

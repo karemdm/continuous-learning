@@ -129,8 +129,13 @@ def test_pause_asks_the_api_and_says_whether_resume_goes_on_or_starts_again():
     assert transport.calls == [("POST", "/api/jobs/j0007/cancel")]
     assert pause_text(result).splitlines()[1:] == [
         "It stops at its next check.",
-        "jobs resume j0007 goes on from where it stopped.",
+        "jobs resume j0007 goes on from what it kept.",
     ]
+    progress = {"done": 3, "total": 12, "unit": "batches"}
+    training = {**job("j0007", "running"), "pausable": True, "progress": progress}
+    assert pause_text({"job": training}).endswith(
+        "jobs resume j0007 goes on from the last complete epoch: the epoch under way starts again."
+    )
     paused = pause_text({"job": {**job("j0007", "cancelled"), "resumable": True, "pausable": True}})
     assert ": paused" in paused
     stopped = pause_text({"job": job("j0007", "cancelled")})
