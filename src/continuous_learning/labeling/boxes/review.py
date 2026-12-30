@@ -253,7 +253,8 @@ def review_boxes(
         op: the answer; ``class_id`` (for ``correct``) must already be a class of the type; ``bbox`` is the
             box after the person moved or resized it (``accept`` or ``correct``, never with ``batch``),
             already checked and clamped to the image (``boxes.clean_bbox``).
-        batch: True for the batch action (``accept`` only): the box is ``accepted_batch``.
+        batch: True for the batch action (``accept`` only): the box is ``accepted_batch``, or ``confirmed``
+            when ``op.checked`` (a person checked it in the sample).
         stamp: the time of the write.
         use_as_example: with ``batch``, the person also chose "Also use as examples": the box keeps
             ``use_as_example: true``, the one way an ``accepted_batch`` box teaches.
@@ -272,6 +273,8 @@ def review_boxes(
     """
     if op.action not in (ACCEPT, CORRECT, REJECT) or (batch and op.action != ACCEPT):
         raise InvalidRequest("action")
+    if batch and op.checked:
+        batch, use_as_example = False, False
     if use_as_example and not batch:
         raise InvalidRequest("use_as_example")
     if op.bbox is not None and (batch or op.action == REJECT):

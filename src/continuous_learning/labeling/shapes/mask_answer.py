@@ -251,7 +251,8 @@ def review_mask(
         block: the segmentation block before the answer.
         op: the answer; ``class_id`` (for ``correct``) must already be a class of the type; ``mask`` is the
             pixels after the person edited them (``correct`` only).
-        batch: True for the batch action (``accept`` only): the objects are ``accepted_batch``.
+        batch: True for the batch action (``accept`` only): the objects are ``accepted_batch``, or
+            ``confirmed`` when ``op.checked`` (a person checked it in the sample).
         stamp: the time of the write.
         image_id: the image id.
         load: reads the pixels of a stored suggestion.
@@ -281,7 +282,7 @@ def review_mask(
         return MaskAnswer(*rejection(block, guess, op.suggestion_id, stamp), {})
     suggested = str(guess.get("class") or "")
     if op.action == ACCEPT:
-        class_id, source = suggested, ACCEPTED_BATCH if batch else CONFIRMED
+        class_id, source = suggested, ACCEPTED_BATCH if batch and not op.checked else CONFIRMED
     else:
         changed_class = op.class_id is not None and op.class_id != suggested
         if not changed_class and op.mask is None:

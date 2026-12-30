@@ -192,10 +192,18 @@ class BoxBoundOut(BaseModel):
     k: int
 
 
-class AcceptLikelyIn(Strict):
-    """Body of ``POST .../suggestions/accept-likely``: the scope, the opt-in to teach, the images left out.
+class CheckedIn(Strict):
+    """One suggestion a person marked right in the sample of a batch accept: its image and its id."""
 
-    ``leave_out`` lists the images whose suggestion the person marked wrong in the sample.
+    image_id: str = Field(min_length=1, max_length=64)
+    id: str = Field(min_length=1, max_length=64)
+
+
+class AcceptLikelyIn(Strict):
+    """Body of ``POST .../suggestions/accept-likely``: the scope, the opt-in to teach, the sample answers.
+
+    ``leave_out`` lists the images whose suggestion the person marked wrong in the sample; ``checked`` the
+    suggestions marked right in it, written as ``confirmed`` (they teach) and not as batch-accepted.
     """
 
     task: int | None = Field(default=None, ge=1)
@@ -204,6 +212,7 @@ class AcceptLikelyIn(Strict):
     leave_out: list[Annotated[str, Field(min_length=1, max_length=64)]] = Field(
         default_factory=list, max_length=SAMPLE_MAX
     )
+    checked: list[CheckedIn] = Field(default_factory=list, max_length=SAMPLE_MAX)
 
 
 class WrittenIn(Strict):

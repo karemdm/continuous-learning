@@ -200,6 +200,17 @@ function leftOut(s) {
 }
 
 /**
+ * Give the suggestions of the sample marked right on an image not left out: written as checked by a person, they teach.
+ * @param {Object} s - the state of the dialog (`marks` by position in the sample, `drawn` the sampled items).
+ * @param {string[]} skip - the images left out.
+ * @returns {{image_id: string, id: string}[]} the image and the id of each suggestion.
+ */
+function checkedOf(s, skip) {
+  const right = [...s.marks].filter(([place, ok]) => ok && !skip.includes(s.drawn[place].image_id));
+  return right.map(([place]) => ({ image_id: s.drawn[place].image_id, id: s.drawn[place].id }));
+}
+
+/**
  * Give the weight to the two buttons: opening the sample is the main step until a box is marked, then accepting is.
  * @param {Object} s - the state of the dialog.
  */
@@ -432,7 +443,8 @@ async function stopJob(s, shown, id) {
 }
 
 /**
- * Give the body of the request of the job: the example choice, the task and job worked on and the images left out.
+ * Give the body of the request of the job: the example choice, the task and job worked on, the images left out and
+ * the suggestions checked right.
  * @param {Object} s - the state of the dialog.
  * @returns {Object} the body.
  */
@@ -447,6 +459,10 @@ function requestOf(s) {
   const skip = leftOut(s);
   if (skip.length > 0) {
     request.leave_out = skip;
+  }
+  const checked = checkedOf(s, skip);
+  if (checked.length > 0) {
+    request.checked = checked;
   }
   return request;
 }

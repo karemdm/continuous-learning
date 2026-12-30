@@ -1,0 +1,1 @@
+- Accept all Likely saves the sample images you mark Right as checked labels that teach the next model; the rest of the batch stays batch-accepted.

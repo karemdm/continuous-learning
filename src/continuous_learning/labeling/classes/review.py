@@ -88,6 +88,8 @@ class ReviewOp:
             (None keeps the suggested one).
         mask: masks and regions only, for ``correct``: the pixels after the person edited the suggestion,
             ``(height, width)`` booleans (None keeps the suggested pixels).
+        checked: the batch action only: a person checked this suggestion in the sample and marked it right,
+            so it is written as ``confirmed`` (it teaches) instead of ``accepted_batch``.
     """
 
     suggestion_id: str
@@ -95,6 +97,7 @@ class ReviewOp:
     class_id: str | None = None
     bbox: tuple[float, float, float, float] | None = None
     mask: NDArray[np.bool_] | None = None
+    checked: bool = False
 
 
 @dataclass(frozen=True)

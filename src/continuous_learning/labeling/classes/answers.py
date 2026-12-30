@@ -84,7 +84,8 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
             rev: the revision of the label in the annotation type that the client saw.
             ops: the answers; exactly one (the class of an image), or for boxes one or more of the same action
                 on different suggested boxes (one write, one undo).
-            batch: True for the batch action: ``accept`` writes ``accepted_batch`` (the only way to it).
+            batch: True for the batch action: ``accept`` writes ``accepted_batch`` (the only way to it), or
+                ``confirmed`` for an answer a person checked in the sample (``ReviewOp.checked``).
             annotation_type: the annotation type; its label is the class of the whole image, boxes or masks.
             run: the run of the suggestion the screen showed; when given and the stored suggestion comes from
                 another run (a newer version replaced it), nothing is written. None skips the check (older
@@ -146,7 +147,8 @@ class ClassAnswers(BoxAnswers, ShapeAnswers):
             if op.action == REJECT:
                 changed = _rejected(project, annotation_type, current, guess, op, stamp)
             else:
-                changed = self._answered(project, annotation_type, current, guess, op, batch, stamp)
+                as_batch = batch and not op.checked
+                changed = self._answered(project, annotation_type, current, guess, op, as_batch, stamp)
             self._store(project_id, stored.with_record(changed), annotation_type)
             return changed
 

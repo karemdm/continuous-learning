@@ -100,6 +100,19 @@ def test_the_images_marked_wrong_in_the_sample_are_left_out_and_stay_pending(kit
     assert len(labels.get(pid, ids[1], annotation_type="detection").suggestions) == 2  # still to review
 
 
+def test_the_boxes_marked_right_in_the_sample_are_confirmed_and_the_rest_stay_batch_accepted(kit):
+    labels, pid, ids = kit
+    suggestions = labels.get(pid, ids[0], annotation_type="detection").suggestions
+    likely = next(item["id"] for item in suggestions if item["level"] == "likely")
+    result = run_accept_likely(labels, pid, "detection", None, True, Context(), checked={(ids[0], likely)})
+    box = accepted(labels, pid, ids[0])[0]
+    assert box["source"] == "confirmed" and "use_as_example" not in box  # checked by a person: it teaches
+    assert accepted(labels, pid, ids[1])[0]["source"] == "accepted_batch"
+    written = [(item["image_id"], item["rev"]) for item in result["written"]]
+    assert undo_accepted(labels, pid, "detection", written)["undone"] == 3
+    assert accepted(labels, pid, ids[0]) == []
+
+
 def test_the_explicit_opt_in_makes_the_boxes_examples(kit):
     labels, pid, ids = kit
     run_accept_likely(labels, pid, "detection", None, True, Context())
@@ -153,9 +166,11 @@ def test_the_likely_class_of_whole_images_is_accepted_as_a_batch(tmp_path):
             ],
         )
         assert [image for image, _ in pending_pool(labels, pid, "classification", None)] == ids
-        done = run_accept_likely(labels, pid, "classification", None, False, Context())
+        checked = {(ids[2], labels.get(pid, ids[2]).suggestions[0]["id"])}  # marked right in the sample
+        done = run_accept_likely(labels, pid, "classification", None, False, Context(), checked=checked)
         assert (done["accepted"], done["images"], done["skipped"]) == (2, 2, [])
         assert labels.get(pid, ids[0]).class_label.source == "accepted_batch"
+        assert labels.get(pid, ids[2]).class_label.source == "confirmed"
         assert labels.get(pid, ids[1]).class_label is None
         assert [item["image_id"] for item in done["written"]] == [ids[0], ids[2]]
         labels.set_class(pid, ids[2], "c001", rev=done["written"][1]["rev"])  # changed since: kept

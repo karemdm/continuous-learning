@@ -261,9 +261,12 @@ def test_the_dialog_for_whole_images_shows_the_images_and_asks_for_no_example():
     open({ whole: true, base: "/api/projects/p1/types/classification" });
     const title = dialog().querySelector(".dialog-title").textContent;
     const example = dialog().querySelector("#batch-example") !== null;
-    await sample();
+    await sample([...boxes, { ...boxes[0], id: "b3", image_id: "i2" }]);
     const pictures = [...dialog().querySelectorAll("img.batch-whole")].map((n) => n.getAttribute("src"));
-    dialog().querySelectorAll(".batch-card")[1].querySelector('[data-right="false"]').click();
+    const cards = dialog().querySelectorAll(".batch-card");
+    cards[0].querySelector('[data-right="true"]').click();
+    cards[1].querySelector('[data-right="false"]').click();
+    cards[2].querySelector('[data-right="true"]').click();
     respond = (path) => (path.includes("accept-likely")
       ? { id: "j1", state: "queued" } : { id: "j1", state: "done", result: {} });
     const foot = [...dialog().querySelectorAll(".dialog-foot .btn")];
@@ -277,8 +280,10 @@ def test_the_dialog_for_whole_images_shows_the_images_and_asks_for_no_example():
     )
     found = dom_run(MODULE, script)
     assert found["title"] == "ui.boxbatch.class.title" and found["example"] is False
-    assert found["pictures"] == ["/api/images/i1/thumb", "/api/images/i2/thumb"] and found["canvases"] == 0
-    assert found["body"] == {"leave_out": ["i2"]}  # the image marked wrong stays to review
+    assert found["pictures"][:2] == ["/api/images/i1/thumb", "/api/images/i2/thumb"]
+    assert found["canvases"] == 0
+    # the image marked wrong stays to review; the one marked right on another image is sent as checked
+    assert found["body"] == {"leave_out": ["i2"], "checked": [{"image_id": "i1", "id": "b1"}]}
 
 
 @needs_node

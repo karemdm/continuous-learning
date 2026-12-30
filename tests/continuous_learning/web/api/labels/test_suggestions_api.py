@@ -369,12 +369,15 @@ def test_the_likely_classes_of_a_scope_are_counted_sampled_and_accepted_as_a_bat
     assert (kept["params"]["leave_out"], kept["result"]["accepted"]) == (1, 1)
     undone = client.post(f"{base}/undo-likely", json={"images": kept["result"]["written"]})
     assert undone.json()["undone"] == 1
-    queued = client.post(f"{base}/accept-likely", json={})
+    right = [{"image_id": ids[1], "id": item["id"]} for item in drawn if item["image_id"] == ids[1]]
+    queued = client.post(f"{base}/accept-likely", json={"checked": right})  # marked right in the sample
     assert queued.status_code == 202 and queued.json()["kind"] == "class_accept_likely"
     done = wait_for_job(client, queued.json()["id"])
     assert done["state"] == "done" and (done["result"]["accepted"], done["result"]["images"]) == (2, 2)
-    label = client.get(f"/api/projects/{project}/{TYPE}/labels/{ids[0]}").json()
-    assert label["source"] == "accepted_batch"
+    assert done["params"]["checked"] == 1
+    labels_url = f"/api/projects/{project}/{TYPE}/labels"
+    sources = [client.get(f"{labels_url}/{image}").json()["source"] for image in ids[:2]]
+    assert sources == ["accepted_batch", "confirmed"]
     assert client.get(f"{base}/summary").json()["images"] == {"likely": 0, "uncertain": 1}
     assert client.post(f"{base}/undo-likely", json={"images": []}).status_code == 422
     back = client.post(f"{base}/undo-likely", json={"images": done["result"]["written"]})
