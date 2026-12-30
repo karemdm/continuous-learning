@@ -200,35 +200,35 @@ a.crumb-text:hover { color: var(--text); text-decoration: underline; }
 .activity-panel { inline-size: min(28rem, 92vw); max-inline-size: min(28rem, 92vw); }
 .activity-list { list-style: none; margin: 0; padding: 0; }
 .activity-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--space-3); align-items: baseline; padding: var(--space-1_5) var(--space-3); font-size: var(--text-base); }
-.activity-kind { min-inline-size: 0; overflow-wrap: anywhere; } /* "kind · step" may wrap: at 375 px it must not run over the project */
+.activity-kind { min-inline-size: 0; overflow-wrap: anywhere; } /* "kind · step" may wrap: at 375 px it must not run over the state */
 .activity-phase { display: block; font-size: var(--text-sm); }
-.activity-project { max-inline-size: 7rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.activity-project { display: block; font-size: var(--text-sm); }  /* under the name: a job and its project are one block */
+.activity-project:empty { display: none; }
 .activity-state { font-variant-numeric: tabular-nums; }
-.activity-panel .activity-row { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; row-gap: var(--space-0_5);
-  padding-block: var(--space-2); border-block-end: 1px solid var(--border); }  /* a job and its project are one block */
+.activity-panel .activity-row { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center;
+  padding-block: var(--space-2); border-block-end: 1px solid var(--border); }
 .activity-panel .activity-row:last-child { border-block-end: 0; }
-.activity-panel .activity-project { grid-column: 1; grid-row: 2; max-inline-size: none; white-space: normal; overflow-wrap: anywhere; }
-.activity-panel .activity-state { grid-column: 2; grid-row: 1; }
-.activity-panel .activity-cancel, .activity-panel .activity-resume { grid-column: 3; grid-row: 1 / span 2; }
 .activity-panel .is-ended .activity-phase.muted { display: none; }  /* the panel keeps the result; the date and time taken are on the Activity page */
 .activity-bar { display: block; inline-size: 100%; block-size: 0.375rem; margin-block-start: var(--space-1); }
 .activity-list { max-block-size: min(60vh, 28rem); overflow-y: auto; }
 .activity-error { color: var(--danger); }
 .activity-all { border-block-start: 1px solid var(--border); margin-block-start: var(--space-1); }
-/* the Activity page: the chips and the project on one line, the rows as a wide table, the pager under them */
+/* the Activity page: the chips and the project on one line, the rows across the width, the pager under them */
 .activity-toolbar { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: var(--space-3); margin-block-end: var(--space-4); }
 .activity-page-filters { display: flex; flex-wrap: wrap; gap: var(--space-1_5); }
 .activity-project-pick { display: grid; gap: var(--space-1); min-inline-size: min(18rem, 100%); }
 .activity-page-card { padding: 0; overflow: hidden; }
 .activity-page-list { max-block-size: none; overflow: visible; }
-.activity-page-list .activity-row { grid-template-columns: minmax(0, 3fr) minmax(10rem, 2fr) minmax(6rem, 9rem) 6.5rem; padding: var(--space-3) var(--space-4); border-block-end: 1px solid var(--border); }
+/* the job, its project and details on the left; Pause or Resume and then the state on the right, on one line and
+   centred in the row, the state always at the right edge so the states of every row line up */
+.activity-page-list .activity-row { grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: var(--space-4);
+  padding: var(--space-3) var(--space-4); border-block-end: 1px solid var(--border); }
 .activity-page-list .activity-row:last-child { border-block-end: 0; }
-.activity-page-list .activity-state:last-child { grid-column: 3 / -1; justify-self: end; }  /* no button after it: the status ends at the right edge of the row */
-.activity-page-list .activity-project { max-inline-size: none; white-space: normal; overflow-wrap: anywhere; }
+.activity-page-list .activity-state { grid-column: 3; grid-row: 1; justify-self: end; }
 .activity-page-list .activity-kind { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-3); }
 .activity-page-list .activity-kind > :first-child, .activity-page-list .activity-bar { flex: 0 0 100%; }  /* the name on its own line, then the result, time and date side by side */
 .activity-page-list .activity-phase { display: inline; }
-.activity-page-list .activity-cancel, .activity-page-list .activity-resume { grid-column: 4; justify-self: end; align-self: center; }
+.activity-page-list .activity-cancel, .activity-page-list .activity-resume { grid-column: 2; grid-row: 1; }
 .activity-page-list .menu-empty { padding: var(--space-5) var(--space-4); }
 .activity-page-card > .pager { padding: var(--space-3) var(--space-4); border-block-start: 1px solid var(--border); }
 .pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
@@ -293,9 +293,10 @@ a.crumb-text:hover { color: var(--text); text-decoration: underline; }
   .bottombar .nav-item span { max-inline-size: 100%; line-height: 1.15; overflow-wrap: anywhere; text-wrap: balance; }  /* a long label wraps to a second line, never cut with an ellipsis (320 px, text expansion) */
   .more-panel { inset-block: auto calc(100% + var(--space-1)); inset-inline-end: 0; inline-size: 14rem; }
   .app-menu-panel { position: fixed; inset-block-start: 52px; inset-inline: var(--space-2); inline-size: auto; max-inline-size: none; }
-  .activity-page-list .activity-row { grid-template-columns: minmax(0, 1fr) auto; }
-  .activity-page-list .activity-project { grid-column: 1; grid-row: 2; }
-  .activity-page-list .activity-cancel, .activity-page-list .activity-resume { grid-column: 2; grid-row: 2; }
+  .activity-page-list .activity-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: var(--space-2); }
+  .activity-page-list .activity-kind { grid-row: 1 / span 2; }
+  .activity-page-list .activity-state { grid-column: 2; grid-row: 1; }
+  .activity-page-list .activity-cancel, .activity-page-list .activity-resume { grid-column: 2; grid-row: 2; justify-self: end; }
   .activity-project-pick { inline-size: 100%; }
   .activity-panel { position: fixed; inset-block-start: 52px; inset-inline: var(--space-2); inline-size: auto; max-inline-size: none; }
   .toasts { inset-block-end: 4.5rem; }

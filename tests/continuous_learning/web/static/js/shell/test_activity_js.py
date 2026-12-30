@@ -84,9 +84,12 @@ const start = async (given) => {
   mod.initActivity();
   await settle();
 };
+// the name and the details of a row, without its project (shown under the name)
+const kindText = (row) => row.querySelector(".activity-kind").children
+  .filter((part) => !part.classList.contains("activity-project")).map((part) => part.textContent).join("");
 const rows = () => list.querySelectorAll(".activity-row").map((row) => ({
   state: row.dataset.jobState,
-  text: row.querySelector(".activity-kind").textContent,
+  text: kindText(row),
   project: row.querySelector(".activity-project")?.textContent,
   tail: row.querySelector(".activity-state")?.textContent,
   link: row.querySelector("a")?.getAttribute("href") ?? null,
@@ -140,8 +143,7 @@ def test_a_done_job_is_named_in_the_past_and_one_that_waits_runs_failed_or_cance
         SETUP
         + """
         await start([]);
-        const name = (kind, state) => mod.jobRow({ id: "j1", kind, project: "p0001", state, params: {} })
-          .querySelector(".activity-kind").textContent;
+        const name = (kind, state) => kindText(mod.jobRow({ id: "j1", kind, project: "p0001", state, params: {} }));
         return [["import_images", "queued"], ["import_images", "running"], ["import_images", "done"],
           ["import_images", "failed"], ["import_images", "cancelled"], ["ml_embed", "done"]].map(([kind, state]) => name(kind, state));
         """,
@@ -211,7 +213,7 @@ def test_a_finished_import_says_what_it_added_and_how_long_it_took():
         const texts = [
           job({ kind: "import_images", ...times, result: result({ added: 60, duplicates: 0, refused: 0 }) }),
           job({ kind: "import_images", ...times, result: result({ added: 0, duplicates: 1, refused: 0 }) }),
-        ].map((item) => mod.jobRow(item).querySelector(".activity-kind").textContent);
+        ].map((item) => kindText(mod.jobRow(item)));
         return texts;
         """,
     )
@@ -263,7 +265,7 @@ def test_a_finished_job_that_started_again_adds_the_time_of_its_earlier_attempts
         + """
         const times = { state: "done", started: "2026-12-18T10:00:00+00:00", finished: "2026-12-18T10:00:02+00:00" };
         return [job({ kind: "import_images", ...times, resumed: 1, earlier_seconds: 10 }), job({ kind: "import_images", ...times })]
-          .map((item) => mod.jobRow(item).querySelector(".activity-kind").textContent);
+          .map((item) => kindText(mod.jobRow(item)));
         """,
     )
     assert "12 sec" in shown[0] and "2 sec" in shown[1] and "12 sec" not in shown[1]
@@ -277,7 +279,7 @@ def test_a_canceled_or_failed_job_says_how_long_it_ran_and_a_running_one_does_no
         + """
         const times = { started: "2026-12-18T10:00:00+00:00", finished: "2026-12-18T10:00:02+00:00", earlier_seconds: 10 };
         return ["cancelled", "failed", "running"]
-          .map((state) => mod.jobRow(job({ kind: "import_images", state, ...times })).querySelector(".activity-kind").textContent);
+          .map((state) => kindText(mod.jobRow(job({ kind: "import_images", state, ...times }))));
         """,
     )
     assert "12 sec" in shown[0] and "12 sec" in shown[1] and "sec" not in shown[2]
@@ -562,7 +564,7 @@ def test_a_component_job_names_the_component_and_its_error_names_it_too():
         const failed = job({ kind: "ml_install_extra", project: null, state: "failed", params: { extra: "sam" },
           error_code: "extra_install_offline", error_params: { component: { en: "SAM 2.1", pt: "SAM 2.1" } } });
         const unknown = job({ kind: "ml_install_extra", project: null, params: { extra: "custom" } });
-        return [failed, unknown].map((item) => mod.jobRow(item).querySelector(".activity-kind").textContent);
+        return [failed, unknown].map((item) => kindText(mod.jobRow(item)));
         """,
     )
     assert shown[0].startswith("Install of SAM 2.1") and "No connection for SAM 2.1" in shown[0]
