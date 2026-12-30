@@ -198,6 +198,57 @@ def test_auroc_counts_ties_as_half_and_empty_sides_as_nan():
     assert np.isnan(anomaly.auroc(np.array([]), np.array([0.3])))
 
 
+def pairwise_auroc(normal: np.ndarray, abnormal: np.ndarray) -> float:
+    """Compare every defect score with every Normal score, the reference the ranks must match."""
+    if not normal.size or not abnormal.size:
+        return float("nan")
+    above = (abnormal[:, None] > normal[None, :]).sum() + 0.5 * (abnormal[:, None] == normal[None, :]).sum()
+    return float(above / (normal.size * abnormal.size))
+
+
+def test_the_auroc_from_ranks_equals_every_pair_compared():
+    generator = np.random.default_rng(7)
+    for size in (1, 2, 5, 40, 301):
+        normal = generator.integers(0, 6, size) / 4.0  # many ties
+        abnormal = generator.normal(0.8, 0.6, size + 3).round(1)
+        assert anomaly.auroc(normal, abnormal) == pairwise_auroc(normal, abnormal)
+    odd_normal = np.array([np.nan, -np.inf, 0.0, 1.0, np.inf, -0.0])
+    odd_abnormal = np.array([np.inf, np.nan, 0.0, 2.0, np.nan])
+    assert anomaly.auroc(odd_normal, odd_abnormal) == pairwise_auroc(odd_normal, odd_abnormal)
+    assert anomaly.auroc(odd_abnormal, odd_normal) == pairwise_auroc(odd_abnormal, odd_normal)
+
+
+def test_the_bootstrap_from_ranks_equals_the_one_of_every_pair_compared(monkeypatch):
+    generator = np.random.default_rng(2)
+    flags = generator.random(120) < 0.4
+    values = (generator.normal(0.2, 0.1, 120) + flags * 0.1).round(2)
+    groups = [f"g{index // 3}" for index in range(120)]
+    ranked = anomaly.bootstrap_auroc(values, flags, groups, 300, 5)
+    monkeypatch.setattr(anomaly, "auroc", pairwise_auroc)
+    assert anomaly.bootstrap_auroc(values, flags, groups, 300, 5) == ranked
+
+
+def test_a_measure_is_kept_by_its_inputs_and_handed_out_as_a_copy(monkeypatch):
+    scores = [0.1] * 12 + [0.9] * 12
+    groups = [f"p{index}" for index in range(24)]
+    first = anomaly.measure_auroc(scores, [False] * 12 + [True] * 12, groups, resamples=50, seed=9)
+    first["auroc"]["value"] = -1.0
+    monkeypatch.setattr(anomaly, "bootstrap_auroc", None)  # a second computation would fail
+    again = anomaly.measure_auroc(scores, [False] * 12 + [True] * 12, groups, resamples=50, seed=9)
+    assert again["auroc"]["value"] == 1.0
+    assert anomaly.measure_key(np.array(scores), np.zeros(24, bool), groups, 50, 9) != anomaly.measure_key(
+        np.array(scores), np.zeros(24, bool), groups, 50, 10
+    )
+
+
+def test_the_kept_measures_are_bounded(monkeypatch):
+    monkeypatch.setattr(anomaly, "MEASURED_KEPT", 2)
+    monkeypatch.setattr(anomaly, "_measured", anomaly.OrderedDict())
+    for seed in range(4):
+        anomaly.measure_auroc([0.1, 0.9], [False, True], ["a", "b"], seed=seed)
+    assert len(anomaly._measured) == 2
+
+
 def test_measure_auroc_states():
     assert anomaly.measure_auroc([], [], [])["status"] == NO_REFERENCE
     few = anomaly.measure_auroc([0.1, 0.9], [False, True], ["a", "b"])
