@@ -58,7 +58,7 @@ def test_the_lightbox_arrows_and_keys_walk_the_images(page, server, tmp_path):
     page.wait_for_function("() => document.querySelector('.lightbox-title').textContent === 'img2.png'")
     page.keyboard.press("ArrowRight")
     page.wait_for_function("() => document.querySelector('.lightbox-title').textContent === 'img3.png'")
-    assert "4 of 4" in dialog.locator(".lightbox-meta").inner_text()
+    assert "4 of 4" in dialog.locator("#lightbox-meta").inner_text()
     dialog.get_by_role("button", name="Previous image").click()
     page.wait_for_function("() => document.querySelector('.lightbox-title').textContent === 'img2.png'")
     page.keyboard.press("ArrowLeft")

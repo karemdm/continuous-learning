@@ -42,7 +42,7 @@ def test_the_overview_labels_card_is_a_three_column_grid_without_its_own_legend(
     assert shown["cells"] == ["labels-name", "labels-count num", "labels-link"]
     css = read_static("css", "projects.css")
     # one grid for the whole list: every row is a subgrid, so the counts and links of all the rows line up
-    assert ".labels-list { display: grid; grid-template-columns: minmax(0, 1fr) auto auto;" in css
+    assert ".labels-list { display: grid; grid-template-columns: minmax(0, 24rem) auto auto; " in css
     assert ".labels-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid;" in css
     assert ".labels-link { grid-column: 1 / -1;" in css  # under the name on a phone
 
