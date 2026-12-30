@@ -212,11 +212,11 @@ class ExportParentNotFound(AppError):
         super().__init__("export_parent_not_found", {"path": path, "parent": parent})
 
 
-class ExportFolderInsideWorkspace(AppError):
-    """The folder chosen for an export is inside the workspace of the app."""
+class PathInsideWorkspace(AppError):
+    """A path chosen by the person is the data folder of the app or is inside it."""
 
     def __init__(self, path: str) -> None:
-        super().__init__("export_folder_inside_workspace", {"path": path})
+        super().__init__("path_inside_workspace", {"path": path})
 
 
 class NothingToExport(AppError):

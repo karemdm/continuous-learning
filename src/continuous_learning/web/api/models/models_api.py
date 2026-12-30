@@ -691,7 +691,7 @@ def export_model(
     Returns:
         202 with the queued ``ml_export_model`` job (its result says whether ONNX Runtime checked the file);
         404 ``model_not_found``; 409 ``model_not_predictable``, ``export_folder_not_empty`` or
-        ``export_not_installed``; 422 ``export_folder_inside_workspace`` or ``export_parent_not_found``.
+        ``export_not_installed``; 422 ``path_inside_workspace`` or ``export_parent_not_found``.
     """
     ensure_confirmed(body.folder, body.confirmed)
     job = submit_model_export(

@@ -8,7 +8,6 @@ from PIL import Image
 from tests.continuous_learning.data.export.conftest import turned_picture
 
 from continuous_learning.core.errors_data import (
-    ExportFolderInsideWorkspace,
     ExportFolderNotEmpty,
     ExportFolderNotWritable,
     ExportNameEnd,
@@ -16,6 +15,7 @@ from continuous_learning.core.errors_data import (
     ExportPathTooLong,
     FolderNotAbsolute,
     FolderNotFound,
+    PathInsideWorkspace,
 )
 from continuous_learning.data.export.files import _copy_file, check_export_folder, write_csv
 from continuous_learning.data.export.upright import ORIENTATION_TAG
@@ -36,9 +36,9 @@ def test_the_export_folder_must_be_new_or_empty_and_outside_the_workspace(tmp_pa
         check_export_folder(str(tmp_path / "nope" / "out"), workspace.root)
     assert caught.value.params["path"] == str(tmp_path / "nope" / "out")
     assert caught.value.params["parent"] == str((tmp_path / "nope").resolve())
-    with pytest.raises(ExportFolderInsideWorkspace):
+    with pytest.raises(PathInsideWorkspace):
         check_export_folder(str(workspace.root / "projects" / "out"), workspace.root)
-    with pytest.raises(ExportFolderInsideWorkspace):
+    with pytest.raises(PathInsideWorkspace):
         check_export_folder(str(workspace.root), workspace.root)
 
 

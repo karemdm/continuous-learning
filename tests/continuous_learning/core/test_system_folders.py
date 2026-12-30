@@ -5,10 +5,10 @@ import pytest
 
 from continuous_learning.core import system_folders
 from continuous_learning.core.errors_data import (
-    ExportFolderInsideWorkspace,
     FolderIsDriveRoot,
     FolderIsSystem,
     FolderNotAbsolute,
+    PathInsideWorkspace,
     PathUnreachable,
 )
 from continuous_learning.core.system_folders import (
@@ -92,7 +92,7 @@ def test_the_data_folder_of_the_app_and_what_is_in_it_are_refused(tmp_path):
     ensure_outside_workspace(tmp_path / "photos", root, "photos")
     ensure_outside_workspace(tmp_path / "ws2", root, "ws2")  # same prefix, other folder
     for inside in (root, root / "store" / "new"):
-        with pytest.raises(ExportFolderInsideWorkspace):
+        with pytest.raises(PathInsideWorkspace):
             ensure_outside_workspace(inside, root, str(inside))
 
 
@@ -150,5 +150,5 @@ def test_the_data_folder_is_refused_however_it_is_written(tmp_path):
     root.mkdir()
     drive, rest = str(root)[0], str(root)[2:]
     for typed in (f"\\\\?\\{root}\\x", f"\\\\.\\{root}", f"\\\\localhost\\{drive}$" + rest + "\\x"):
-        with pytest.raises(ExportFolderInsideWorkspace):
+        with pytest.raises(PathInsideWorkspace):
             ensure_outside_workspace(Path(typed), root, typed)

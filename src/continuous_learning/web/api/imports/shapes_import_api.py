@@ -164,7 +164,7 @@ def preview_shapes(project_id: str, body: ShapeTarget, projects: ProjectsDep) ->
         the images not found.
 
     Raises:
-        ExportFolderInsideWorkspace: (422) if the folder is the data folder of the app or is inside it.
+        PathInsideWorkspace: (422) if the folder is the data folder of the app or is inside it.
         TypeNotAvailable: (422) if the annotation type does not label with polygons and masks.
         BoxFileNotReadable: (422) if the source is not in the format.
         BoxFormatUnknown: (422) if the format does not fit the path or cannot be told from it.
@@ -210,7 +210,7 @@ def import_shapes(
         The queued ``import_images`` job (202); its result has the usual counts, ``task`` and ``labels``.
 
     Raises:
-        ExportFolderInsideWorkspace: (422) if the folder is the data folder of the app or is inside it.
+        PathInsideWorkspace: (422) if the folder is the data folder of the app or is inside it.
         TaskNameTaken: (409) if another task has the name.
         JobSizeInvalid: (422) if ``job_size`` is not a whole number from 1 to 100000.
         BoxFileNotReadable: (422) if the source is not in the format.

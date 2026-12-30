@@ -133,4 +133,4 @@ def test_a_labelme_folder_gives_polygons_and_refuses_the_other_shapes(client, pi
 
 def test_the_data_folder_of_the_app_is_not_read_as_a_source(client, pid):
     response = preview(client, pid, client.app.state.workspace.root)
-    assert response.status_code == 422 and response.json()["code"] == "export_folder_inside_workspace"
+    assert response.status_code == 422 and response.json()["code"] == "path_inside_workspace"

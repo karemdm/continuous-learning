@@ -1,0 +1,1 @@
+- Internal: the error for a path inside the data folder is named for what it is (a path, not only an export folder), and its message covers imports, CSV files and new folders.

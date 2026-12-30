@@ -109,7 +109,7 @@
   "error.csv_too_few_columns": "The CSV needs at least two columns, one with the file and one with the class. The file has {count}: {columns}.",
   "error.column_missing": "The column “{column}” is not in the header of the CSV. The columns in the file: {columns}.",
   "error.export_folder_not_empty": "The folder already has files. An export never overwrites anything: choose a new or empty folder.",
-  "error.export_folder_inside_workspace": "The folder is inside the data folder of the app. Choose a folder outside it.",
+  "error.path_inside_workspace": "This path is the data folder of the app or is inside it. Choose one outside it.",
   "error.export_folder_not_writable": "The app is not allowed to write in the folder. Choose another folder, for example one inside Documents or Pictures.",
   "error.export_path_too_long": "The path of this folder is too long for Windows once the files of the export are inside it. Choose a folder with a shorter path, closer to the start of the drive (for example C:\\Exports\\Flowers).",
   "error.export_name_end": "The folder name “{name}” ends with a dot or a space. Windows drops them, so the files would go to another folder. Remove the dot or the space.",

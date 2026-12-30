@@ -68,7 +68,7 @@ def create_folder(parent: str, name: str, workspace_root: Path) -> str:
     Raises:
         FolderNameInvalid: if the name is not one plain folder name.
         FolderNotFound: if the parent is not absolute, does not exist or is not a folder.
-        ExportFolderInsideWorkspace: if the new folder would be in the data folder of the app.
+        PathInsideWorkspace: if the new folder would be in the data folder of the app.
         FolderExists: if a folder or a file of that name is already there.
         ExportFolderNotWritable: if the system refuses to create it (permissions, a full disk, a lock).
     """

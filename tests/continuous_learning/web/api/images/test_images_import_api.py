@@ -188,4 +188,4 @@ def test_the_data_folder_of_the_app_is_not_imported(client, pid):
     (inside / "cache").mkdir(exist_ok=True)
     for path in (inside, inside / "cache"):
         response = import_folder(client, pid, path)
-        assert response.status_code == 422 and response.json()["code"] == "export_folder_inside_workspace"
+        assert response.status_code == 422 and response.json()["code"] == "path_inside_workspace"

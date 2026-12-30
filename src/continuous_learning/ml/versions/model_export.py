@@ -745,7 +745,7 @@ def submit_model_export(
         FamilyNotFound: if the family of a detector or of a version of regions is no longer in the catalogue.
         WeightsConsentRequired: if the weights of the backbone of a memory version or of a version of regions
             (the encoder of a fine-tuned one) are no longer cached.
-        ExportFolderInsideWorkspace: if the folder is in the workspace.
+        PathInsideWorkspace: if the folder is in the workspace.
         ExportFolderNotEmpty: if the folder has something in it.
         ExportParentNotFound: if the folder above it does not exist.
         MlPythonUnavailable: if the ML Python does not answer.

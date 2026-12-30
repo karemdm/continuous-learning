@@ -129,7 +129,7 @@ def images_folder_of(body: BoxTarget, workspace_root: Path) -> Path | None:
     Raises:
         FolderNotAbsolute: (422) if it is not a full path.
         FolderNotFound: (422) if it is not a folder.
-        ExportFolderInsideWorkspace: (422) if it is the data folder of the app or is inside it.
+        PathInsideWorkspace: (422) if it is the data folder of the app or is inside it.
         FolderIsDriveRoot: (409) if it is the root of a drive and ``confirmed`` is False.
         FolderIsSystem: (409) if it is a system folder and ``confirmed`` is False.
     """
@@ -288,7 +288,7 @@ def preview_boxes(project_id: str, body: BoxTarget, projects: ProjectsDep) -> Bo
         file and the names file used.
 
     Raises:
-        ExportFolderInsideWorkspace: (422) if the folder is the data folder of the app or is inside it.
+        PathInsideWorkspace: (422) if the folder is the data folder of the app or is inside it.
         TypeNotAvailable: (422) if the annotation type does not label with boxes.
         BoxFileNotReadable: (422) if the source is not in the format.
     """
@@ -342,7 +342,7 @@ def import_boxes(
         The queued ``import_images`` job (202); its result has the usual counts, ``task`` and ``labels``.
 
     Raises:
-        ExportFolderInsideWorkspace: (422) if the folder is the data folder of the app or is inside it.
+        PathInsideWorkspace: (422) if the folder is the data folder of the app or is inside it.
         TaskNameTaken: (409) if another task has the name.
         JobSizeInvalid: (422) if ``job_size`` is not a whole number from 1 to 100000.
         BoxFileNotReadable: (422) if the source is not in the format.

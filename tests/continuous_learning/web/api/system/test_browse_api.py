@@ -69,7 +69,7 @@ def test_a_new_folder_is_refused_with_a_clear_code(client, tree):
         ({"parent": str(tree), "name": "../up"}, 422, "folder_name_invalid"),
         ({"parent": str(tree), "name": "photos"}, 409, "folder_exists"),
         ({"parent": str(tree / "nope"), "name": "new"}, 422, "folder_not_found"),
-        ({"parent": str(workspace), "name": "new"}, 422, "export_folder_inside_workspace"),
+        ({"parent": str(workspace), "name": "new"}, 422, "path_inside_workspace"),
     ]
     for body, status, code in cases:
         answer = client.post("/api/browse/folder", json=body)
