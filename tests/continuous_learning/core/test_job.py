@@ -12,6 +12,7 @@ def test_a_job_written_to_queue_json_reads_back_the_same_without_its_eta():
         params={"family": "x"},
         done=3,
         total=9,
+        unit="epochs",
         phase="train",
         kept=2,
         error_code="disk_full",
