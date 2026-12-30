@@ -11,8 +11,8 @@
  *   alone: Likely has a check, Uncertain a triangle, Don't know a question mark; Don't know offers no class.
  * - Beside the level, the model score as a decimal with the mark of the language ("Likely · 0.82"), never a
  *   percentage; its tooltip says it is a score of the model, not a probability (`addScore`). An anomaly suggestion
- *   says its score and the threshold ("0.73 · threshold 0.50"); a suggestion without a score says "—". An image kept
- *   to measure never shows a score.
+ *   says its score and the threshold ("0.73 · threshold 0.50"; the threshold gives way first on a narrow strip, the
+ *   tooltip says it whole); a suggestion without a score says "—". An image kept to measure never shows a score.
  * @module components/provenance-chip
  */
 
@@ -108,7 +108,8 @@ export function suggestionChip(item, level, extra = "", rejected = [], anomaly =
  * @param {{value: ?number, threshold?: ?number, anomaly?: boolean}} score - the score (null when the suggestion has
  *   none: a hard mask, "None of these"); in the anomaly type how different from Normal the image is, with the
  *   threshold of the version on that scale (null without one).
- * @returns {{text: string, said: string}} for example `{text: "0.82", said: "Model score 0.82: ..."}`, or "—" and why.
+ * @returns {{text: string, said: string, threshold?: string}} for example `{text: "0.82", said: "Model score 0.82:
+ *   ..."}`, or "—" and why; in the anomaly type also the words of the threshold ("threshold 0.50").
  */
 export function scoreWords(score) {
   if (score.anomaly) {
@@ -116,7 +117,7 @@ export function scoreWords(score) {
       return { text: "—", said: t("ui.learn.score.said_no_threshold") };
     }
     const values = { score: formatDecimal(score.value), threshold: formatDecimal(score.threshold) };
-    return { text: t("ui.learn.score.anomaly", values), said: t("ui.learn.score.said_anomaly", values) };
+    return { text: values.score, threshold: t("ui.learn.score.threshold", values), said: t("ui.learn.score.said_anomaly", values) };
   }
   if (score.value == null) {
     return { text: "—", said: t("ui.learn.score.said_none") };
@@ -137,7 +138,11 @@ export function addScore(chip, score) {
     return chip;
   }
   const words = scoreWords(score);
-  chip.querySelector(".suggest-level")?.append(el("span", { class: "suggest-score", text: words.text }));
+  const parts = [el("span", { class: "suggest-score", text: words.text })];
+  if (words.threshold) {
+    parts.push(el("span", { class: "suggest-threshold", text: words.threshold }));
+  }
+  chip.querySelector(".suggest-level")?.append(...parts);
   const said = `${chip.title}. ${words.said}`;
   chip.title = said;
   chip.setAttribute("aria-label", said);

@@ -294,7 +294,7 @@ def test_the_review_bar_wraps_and_the_toast_stays_above_the_toolbar():
     assert ".box-threshold { display: flex; flex-wrap: wrap;" in label
     assert (
         "@container (max-width: 800px)" in label
-        and ".label-current > .suggest-chip { max-inline-size: 14rem;" in label
+        and ".label-current > .suggest-chip { max-inline-size: 20rem;" in label
     )
     toast = read_static("js", "shell", "toast.js")
     assert "new MutationObserver(place)" in toast  # the toolbar can move when the bar below it grows a row
@@ -396,8 +396,16 @@ def test_the_answers_end_the_strip_so_accept_does_not_move_with_the_class_name()
 def test_the_class_chip_of_the_review_strip_keeps_its_name_on_a_narrow_strip():
     # the answers squeezed the chip to one letter: they take their short words
     css = read_label_css()
-    assert ".label-current > .suggest-chip { max-inline-size: 14rem;" in css
-    assert ".label-current > .suggest-chip .suggest-word { display: none; }" in css
+    assert ".label-current > .suggest-chip { max-inline-size: 20rem;" in css
+    # the score is never cut: the anomaly threshold goes first, then the word of the level with its dot
+    chip = ".label-current > .suggest-chip"
+    assert f"@container (max-width: 600px) {{\n  {chip} .suggest-threshold {{ display: none; }}" in css
+    assert f"@container (max-width: 500px) {{\n  {chip} .suggest-word {{ display: none; }}" in css
+    assert ".suggest-score { flex: none;" in css
+    assert '.suggest-word:has(+ .suggest-score)::after { content: "·";' in css
+    # the file name gives way before the chip of a suggestion
+    head = ".label-stage-top:has(> .label-current > .suggest-chip) > .label-stage-head"
+    assert f"{head} {{ max-inline-size: 40%; }}" in css
     assert "@container (max-width: 640px) {\n  .answer-buttons .answer-long { display: none; }" in css
     assert ".answer-buttons .answer-short { display: inline; }" in css
 
