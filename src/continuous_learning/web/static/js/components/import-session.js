@@ -156,7 +156,8 @@ function failedReport(error) {
  * Describe a job as the state of the progress card.
  * @param {Object} job - the job.
  * @returns {Object} `{stage, done, total, eta}` where stage is "queued", "scanning" (total not known yet),
- *   "importing" (the images) or "labeling" (the classes set on them after the images).
+ *   "frames" (the frames of a video being read), "importing" (the images) or "labeling" (the classes set on them
+ *   after the images).
  */
 function stateFromJob(job) {
   const total = job.progress.total;
@@ -167,6 +168,8 @@ function stateFromJob(job) {
     stage = "scanning";
   } else if (job.progress.unit === "labels") {
     stage = "labeling";
+  } else if (job.progress.phase === "frames") {
+    stage = "frames";
   }
   return { stage, done: job.progress.done, total, eta: job.eta_seconds };
 }
