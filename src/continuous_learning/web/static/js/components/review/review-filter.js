@@ -82,8 +82,8 @@ const SEGMENT_COUNTS = { to_label: "to_label", review: "to_review", labeled: "la
  * @param {Function} [options.scope] - gives the task and job of the scope bar (null: the whole project), which the
  *   button names.
  * @returns {Object} the filter: `element`, `set(state)`, `state()`, `setCounts(counts, model)`, `setModel(hasModel)`,
- *   `setNewer(model)`, `setOrderReady(ready)`, `openCount()` (the number on the open segment), `show()` (as the Show
- *   button) and `refresh()` (texts again).
+ *   `setNewer(model)`, `setLearning(on)`, `setPaused(on)`, `setOrderReady(ready)`, `openCount()` (the number on the
+ *   open segment), `show()` (as the Show button) and `refresh()` (texts again).
  */
 export function createReviewFilter({ onChange, onEverything = null, listsEverything = () => true, boxes = false, onShow = null, ordering = false, different = false, onLearn = null, onClear = null, onBatch = null, scope = () => null, words = t }) {
   const s = createState({ onChange, onEverything, listsEverything, boxes, onShow, ordering, onLearn, onClear, onBatch, scope, words });
@@ -102,6 +102,7 @@ export function createReviewFilter({ onChange, onEverything = null, listsEveryth
     setOrderReady: (ready) => setOrderReady(s, ready),
     setLikely: (likely) => setLikely(s, likely),
     setLearning: (on) => setLearning(s, on),
+    setPaused: (on) => setPaused(s, on),
     newer: () => s.newer,
     openCount: () => openCount(s),
     show: () => show(s),
@@ -126,6 +127,7 @@ function createState(options) {
     model: null,
     hasModel: true,
     learning: false,
+    paused: false,
     announced: null,
     newer: null,
     showState: "idle",
@@ -439,7 +441,7 @@ function paint(s) {
   s.includeHelp.textContent = t("ui.review.include_help");
   s.includeRow.title = s.includeHelp.textContent;
   s.learnNote.hidden = canReview(s) || s.state.segment === "review";  // there the empty list says it
-  s.learnText.textContent = t(s.learning ? "ui.review.learn_running" : "ui.review.learn_first");
+  s.learnText.textContent = t(s.learning ? "ui.review.learn_running" : s.paused ? "ui.review.learn_paused" : "ui.review.learn_first");
   if (s.learnLink) {
     s.learnLink.textContent = t("ui.review.learn_first_link");
     s.learnLink.hidden = s.learning;  // never asks to start what already runs
@@ -552,6 +554,18 @@ function setLikely(s, likely) {
 function setLearning(s, on) {
   if (s.learning !== on) {
     s.learning = on;
+    paint(s);
+  }
+}
+
+/**
+ * Say whether a learning of this type is paused and can go on: the note before any suggestion then asks to resume it.
+ * @param {Object} s - the state of the filter.
+ * @param {boolean} on - a learning is paused.
+ */
+function setPaused(s, on) {
+  if (s.paused !== on) {
+    s.paused = on;
     paint(s);
   }
 }

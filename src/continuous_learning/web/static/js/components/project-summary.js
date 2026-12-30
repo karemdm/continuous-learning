@@ -19,7 +19,7 @@ import { formatDecimal, formatNumber, formatPercent } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { jobName, jobProgress } from "../shell/job-names.js";
-import { projectJobs } from "../shell/poll.js";
+import { findPausedJob, projectJobs, resumeJob } from "../shell/poll.js";
 import { requestTask } from "../shell/image-filter.js";
 import { BOX_TYPES, LEARN_TYPES, SHAPE_TYPES, loadCatalogue, typePath } from "../shell/types.js";
 import { classSwatch, shownClassName } from "./class-chip.js";
@@ -64,13 +64,15 @@ export { labelableImages };
  * @param {boolean} [counts.measured] - whether the current version has a measure (false when it ended without one).
  * @param {boolean} [counts.learning] - whether a learning of the type is queued or running (`learningJob`, its job,
  *   names it in the band).
- * @returns {"classes"|"images"|"learning"|"measure"|"label"|"review"|"keep"|"goal"|"ready"|"done"|"version"|"versions"|"current"|"unmeasured"} no classes yet,
- *   no images yet, a learning runs, every image is a reference, suggestions wait for review and no image is left without one, nothing
+ * @param {boolean} [counts.paused] - whether the last learning of the type was paused and can go on from where it
+ *   stopped (`pausedJob`, its job, is what Resume puts back in the queue).
+ * @returns {"classes"|"images"|"learning"|"paused"|"measure"|"label"|"review"|"keep"|"goal"|"ready"|"done"|"version"|"versions"|"current"|"unmeasured"} no classes yet,
+ *   no images yet, a learning runs, a learning waits to be resumed, every image is a reference, suggestions wait for review and no image is left without one, nothing
  *   labeled yet, some labeled, some labeled with every class at its goal and no version yet, everything that can be labeled is (and references remain: ready to learn), or every
  *   image labeled; when versions exist and nothing is left to label, "version" (the only one is not current: there is
  *   nothing to choose among), "versions" (several, none current), "current" (up to date) or "unmeasured" (current, but with no measure).
  */
-export function pickNextStep({ classes, images, labeled, references = 0, toReview = 0, toLabel = 0, versions = 0, goalReached = false, hasCurrent = false, measured = true, learning = false }) {
+export function pickNextStep({ classes, images, labeled, references = 0, toReview = 0, toLabel = 0, versions = 0, goalReached = false, hasCurrent = false, measured = true, learning = false, paused = false }) {
   if (classes === 0) {
     return "classes";
   }
@@ -79,6 +81,9 @@ export function pickNextStep({ classes, images, labeled, references = 0, toRevie
   }
   if (learning) {
     return "learning";  // the button to learn would invite a second click while one runs
+  }
+  if (paused) {
+    return "paused";  // Learn would start a second learning beside the paused one
   }
   const work = labelableImages(images, references);
   if (toReview > 0 && toLabel === 0 && labeled < work) {
@@ -221,10 +226,11 @@ function typeKind(project) {
  * @param {Object|null} data.newest - the card of the newest version (null when none): after a learning with no current
  *   version, the band says how good it is.
  * @param {Function} data.onAddClasses - called when "Add classes" is pressed.
+ * @param {Function} data.onResume - called when "Resume learning" is pressed (the step of a paused learning).
  * @param {Function} data.onSuggest - called when "Suggest on the new images" is pressed (offered while labeling goes
  *   on, when `counts.suggest` names the version that writes the suggestions and the images it has not seen).
  */
-function drawNextStep(host, { counts, kind, projectId, newest, onAddClasses, onSuggest }) {
+function drawNextStep(host, { counts, kind, projectId, newest, onAddClasses, onResume, onSuggest }) {
   const step = pickNextStep(counts);
   const learningJob = step === "learning" ? counts.learningJob ?? null : null;  // named as Activity names it
   const work = labelableImages(counts.images, counts.references);
@@ -244,6 +250,8 @@ function drawNextStep(host, { counts, kind, projectId, newest, onAddClasses, onS
   });
   const action = step === "classes"
     ? el("button", { type: "button", class: "btn btn-primary", onclick: onAddClasses }, icon("plus"), t("ui.next.add_classes"))
+    : step === "paused"
+    ? el("button", { type: "button", class: "btn btn-primary", onclick: onResume }, icon("sparkle"), t("ui.learn.resume"))
     : stepLink(step, projectId, counts);
   host.hidden = false;
   host.replaceChildren(
@@ -435,22 +443,24 @@ function workOf(job, type) {
   return job.kind === "ml_embed" && own !== PREDICT_KIND && owner === undefined ? null : WORK_KINDS[own];
 }
 /**
- * Read the work of the type that is queued or running.
+ * Read the work of the type that is queued or running, and the learning that waits to be resumed.
  * @param {Object} project - the project with its `type`.
- * @returns {Promise<{learning: boolean, predicting: boolean, key: string, job: Object|null}>} whether a learning
- *   runs, whether a new suggestion is being made, a key that changes when this work starts or ends (the page reads
- *   the summary again then) and the job of the learning (the running one first), null when none waits or runs.
+ * @returns {Promise<{learning: boolean, predicting: boolean, key: string, job: Object|null, paused: Object|null}>}
+ *   whether a learning runs, whether a new suggestion is being made, a key that changes when this work starts or ends
+ *   (the page reads the summary again then), the job of the learning (the running one first), null when none waits or
+ *   runs, and the paused learning that can go on (`findPausedJob`), null when there is none.
  */
 export async function readActiveWork(project) {
   let jobs = [];
   try {
     jobs = await projectJobs(project.id);
   } catch {
-    return { learning: false, predicting: false, key: "", job: null };
+    return { learning: false, predicting: false, key: "", job: null, paused: null };
   }
+  const paused = await findPausedJob(project.id, (job) => workOf(job, project.type) === LEARNING, Promise.resolve(jobs));
   const active = jobs.filter((job) => ["queued", "running"].includes(job.state) && workOf(job, project.type) !== null);
   const learning = active.filter((job) => workOf(job, project.type) === LEARNING).sort((a, b) => (a.state === "running" ? -1 : 0) - (b.state === "running" ? -1 : 0));
-  return { learning: learning.length > 0, predicting: active.some((job) => workOf(job, project.type) === PREDICT_KIND), key: active.map((job) => job.id).join(","), job: learning[0] ?? null };
+  return { learning: learning.length > 0, predicting: active.some((job) => workOf(job, project.type) === PREDICT_KIND), key: active.map((job) => job.id).join(","), job: learning[0] ?? null, paused };
 }
 
 /**
@@ -497,7 +507,7 @@ export async function mountProjectSummary({ nextStep, metrics, labels, progress,
   let versions = { models: [], current: null };
   let marks = null;
   let goalInfo = { goal: 10, pace: null };
-  let work = { learning: false, predicting: false, key: "", job: null };
+  let work = { learning: false, predicting: false, key: "", job: null, paused: null };
   try {
     [{ tasks: list }, catalogue, summary, versions, marks, goalInfo, work] = await Promise.all([
       api(`/api/projects/${project.id}/tasks?type=${encodeURIComponent(project.type)}`, { quiet: true }),
@@ -519,7 +529,7 @@ export async function mountProjectSummary({ nextStep, metrics, labels, progress,
   // a type of boxes also counts the images marked complete (they teach what is background)
   const complete = BOX_TYPES.has(project.type) ? (summary.complete ?? 0) : null;
   const waiting = summary.suggestions ?? null;  // what the card "Labels" counts
-  const numbers = { classes: project.classes.length, images, labeled: current?.labeled ?? 0, references, tasks: list.length, complete, toReview: waiting?.to_review ?? 0, toLabel: waiting?.to_label ?? 0, versions: versions.models.length, goalReached: goalReached(project, project.classes, teaching, goalInfo.goal), firstVersion: versions.models[0]?.number, hasCurrent: versions.current !== null, measured: versionMeasured(versions), learning: work.learning, learningJob: work.job };
+  const numbers = { classes: project.classes.length, images, labeled: current?.labeled ?? 0, references, tasks: list.length, complete, toReview: waiting?.to_review ?? 0, toLabel: waiting?.to_label ?? 0, versions: versions.models.length, goalReached: goalReached(project, project.classes, teaching, goalInfo.goal), firstVersion: versions.models[0]?.number, hasCurrent: versions.current !== null, measured: versionMeasured(versions), learning: work.learning, learningJob: work.job, paused: work.paused !== null };
   const answering = versions.models.find((model) => model.number === answeringVersion(versions));
   if (answering && answersImages(answering) && numbers.toLabel > 0) {
     numbers.suggest = { model: answering.number, count: numbers.toLabel, running: work.predicting };  // the answering version has not seen these images
@@ -527,7 +537,7 @@ export async function mountProjectSummary({ nextStep, metrics, labels, progress,
   if (LEARN_TYPES.has(project.type)) {
     numbers.learnLabel = examplesLabel(project.type, counts, project.classes.find((item) => item.reserved)?.id ?? null, numbers.labeled);
   }
-  drawNextStep(nextStep, { counts: numbers, kind: typeKind(project), projectId: project.id, newest: newestVersion(versions), onAddClasses, onSuggest: (model) => suggestOnNew(typePath(project.id, project.type), model).then(onTypeAdded, () => undefined) });
+  drawNextStep(nextStep, { counts: numbers, kind: typeKind(project), projectId: project.id, newest: newestVersion(versions), onAddClasses, onResume: () => resumeJob(work.paused.id).then(onTypeAdded, () => undefined), onSuggest: (model) => suggestOnNew(typePath(project.id, project.type), model).then(onTypeAdded, () => undefined) });
   drawMetrics(metrics, numbers);
   if (labels) {
     drawLabels(labels, images > 0 ? waiting : null, project.id, images > 0 ? markRows(marks, project, labelsRow) : []);

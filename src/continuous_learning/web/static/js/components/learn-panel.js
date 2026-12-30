@@ -27,7 +27,7 @@ import { formatDuration, formatNumber, formatPercent } from "../shell/format.js"
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { learnsKind, variantLabel } from "../shell/families.js";
-import { cancelJob, findActiveJob, pollJob } from "../shell/poll.js";
+import { cancelJob, findActiveJob, findPausedJob, pollJob, resumeJob } from "../shell/poll.js";
 import { modelsHref } from "../shell/routes.js";
 import { showToast } from "../shell/toast.js";
 import { ANOMALY, typePath } from "../shell/types.js";
@@ -61,6 +61,8 @@ function modelsQuery(type, options) {
  *   level filters from the first model on).
  * @param {Function} [options.onBusy] - called with true when a learning starts to wait or run here, false when it
  *   ended (the screen stops asking to learn first meanwhile).
+ * @param {Function} [options.onPaused] - called with true when the last learning of the type was paused and can go on
+ *   (the button then resumes it), false when there is none to resume (the screen says it instead of "learn first").
  * @param {Function} [options.getOptions] - gives more fields for the body of `POST .../learn` (variant, device,
  *   head...) chosen in Models; Label and Data give none and send the family and size kept from Train (`train-choice.js`).
  * @param {Function} [options.getBlock] - gives the reason the choice made on the screen cannot learn (for example no
@@ -96,8 +98,8 @@ function modelsQuery(type, options) {
  *   button (put it in a header), the card (progress, result and hint; put it under the header), `refresh()` (read
  *   the state again; call it after labels change), `busy()` and `latest()` (the card the result line describes, the current version or else the newest, or null).
  */
-export function createLearnPanel({ projectId, type, signal, onLearned, onStarted = () => undefined, onState = () => undefined, onBusy = () => undefined, getOptions = null, getBlock = () => "", isReady = () => true, primary = false, compact = false, fold = false, onOpenVersion = null, autoLearn = false, toTrain = false, openFold = true, goalLine = false, known = null, jobs = null, families = null, multiLabel = false }) {
-  const s = createState({ projectId, type, signal, onLearned, onStarted, onState, onBusy, getOptions, getBlock, isReady, compact, fold, onOpenVersion, toTrain, openFold, goalLine, known, jobs, families, multiLabel });
+export function createLearnPanel({ projectId, type, signal, onLearned, onStarted = () => undefined, onState = () => undefined, onBusy = () => undefined, onPaused = () => undefined, getOptions = null, getBlock = () => "", isReady = () => true, primary = false, compact = false, fold = false, onOpenVersion = null, autoLearn = false, toTrain = false, openFold = true, goalLine = false, known = null, jobs = null, families = null, multiLabel = false }) {
+  const s = createState({ projectId, type, signal, onLearned, onStarted, onState, onBusy, onPaused, getOptions, getBlock, isReady, compact, fold, onOpenVersion, toTrain, openFold, goalLine, known, jobs, families, multiLabel });
   buildElements(s, primary, autoLearn);
   registerLearnCommand(s.button, s.reason, () => act(s), signal);
   paint(s);
@@ -122,13 +124,14 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onStarted
  * Make the state of the panel.
  * @param {Object} options - the options of `createLearnPanel`.
  * @returns {Object} the state: `learnable` is null until the families are read (false for a kind with no learning
- *   family yet), `normalId` the id of the reserved Normal class (anomaly type, to count its images) and `acting` what
- *   the fold last opened for (a choice of the person is kept until something new needs them).
+ *   family yet), `normalId` the id of the reserved Normal class (anomaly type, to count its images), `acting` what
+ *   the fold last opened for (a choice of the person is kept until something new needs them) and `paused` the paused
+ *   learning the button resumes (null when there is none).
  */
 function createState(options) {
   const { families } = options;
   const s = { ...options, base: typePath(options.projectId, options.type), info: null, families: families ?? [], learnable: families ? learnsKind(families, options.type) : null };
-  return Object.assign(s, { running: null, phase: null, autoTimer: null, failure: null, failureCode: "", normalId: null, acting: false });
+  return Object.assign(s, { running: null, phase: null, autoTimer: null, failure: null, failureCode: "", normalId: null, acting: false, paused: null });
 }
 
 /**
@@ -140,7 +143,8 @@ function createState(options) {
 function buildElements(s, primary, autoLearn) {
   s.reason = el("span", { class: "learn-reason muted", id: `learn-reason-${s.projectId}` });
   s.button = el("button", { type: "button", class: `btn ${primary ? "btn-primary" : "btn-secondary"} learn-button`, onclick: () => act(s) }, icon("sparkle"), el("span", { class: "learn-label" }));
-  s.wrap = el("div", { class: "learn-host" }, s.button, s.reason);
+  s.restart = el("button", { type: "button", class: "btn btn-secondary learn-restart", hidden: true, onclick: () => act(s, true) }, el("span"));
+  s.wrap = el("div", { class: "learn-host" }, s.button, s.restart, s.reason);
   s.title = el("p", { class: "learn-title", id: `learn-title-${s.projectId}` });
   s.bar = el("progress", { class: "import-bar learn-bar", max: "100", hidden: true, "aria-labelledby": s.title.id });
   s.numbers = el("span", { class: "learn-numbers" });
@@ -207,6 +211,11 @@ function helpText(s, newest) {
  */
 function paintButton(s, state, newest) {
   const { button, reason, toTrain } = s;
+  s.restart.hidden = !resumes(s);
+  if (resumes(s)) {
+    paintResume(s, state);
+    return;
+  }
   const unknown = s.info === null;  // the versions are not read yet: no label that could be wrong
   const trainLabel = newest ? t("ui.learn.button_again") : t(trainKey(s.type));  // a version exists: the same words as Models > Train
   button.querySelector(".learn-label").textContent = unknown ? t("ui.loading") : toTrain ? trainLabel : learnLabel(s, newest, state);
@@ -225,6 +234,31 @@ function paintButton(s, state, newest) {
   const said = s.goalLine && counted ? "" : why || missing;
   reason.title = reason.textContent = said;  // the title: Data draws it on one line that can end in an ellipsis
   reason.hidden = !reason.textContent;
+}
+
+/**
+ * Tell whether the button resumes a paused learning: one is paused and nothing runs here.
+ * @param {Object} s - the state of the panel.
+ * @returns {boolean} true while Resume is the action of the button.
+ */
+function resumes(s) {
+  return s.paused !== null && s.running === null;
+}
+
+/**
+ * Draw the button as Resume of the paused learning, with Start over beside it and the reason that says why.
+ * @param {Object} s - the state of the panel.
+ * @param {Object|undefined} state - the learn state of the type, when it is read.
+ */
+function paintResume(s, state) {
+  const { button, reason, restart } = s;
+  button.querySelector(".learn-label").textContent = t("ui.learn.resume");
+  button.disabled = false;
+  button.title = reason.title = reason.textContent = t("ui.learn.resume_reason");
+  reason.hidden = false;
+  restart.lastElementChild.textContent = t("ui.learn.start_over");
+  restart.title = t("ui.learn.start_over_help");
+  restart.disabled = s.learnable === false || !state || (!s.toTrain && !state.can_learn) || s.getBlock() !== "";
 }
 
 /**
@@ -256,6 +290,10 @@ function paint(s) {
   if (s.wasBusy !== (running !== null)) {  // the screen says no "learn first" while a learning runs
     s.wasBusy = running !== null;
     s.onBusy(s.wasBusy);
+  }
+  if (s.wasPaused !== resumes(s)) {  // nor while one waits to be resumed
+    s.wasPaused = resumes(s);
+    s.onPaused(s.wasPaused);
   }
   s.working.hidden = running === null;
   s.cancel.lastElementChild.textContent = t("ui.learn.pause");
@@ -419,6 +457,7 @@ async function refresh(s, fresh = true) {
     const known = fresh || query !== "" ? null : s.known?.();
     s.info = s.learnable ? known ?? await api(`${base}/models${query}`, { quiet: true }) : { models: [], state: null };
     s.unseen = s.learnable ? await readUnseen(base, s.info) : null;
+    s.paused = s.learnable ? await findPausedJob(s.projectId, (item) => ownJob(s, item)) : null;
     if (type === ANOMALY && s.learnable) {
       s.normalId = (await api(`${base}/classes`, { quiet: true })).classes.find((item) => item.reserved === true)?.id ?? null;
     }
@@ -474,10 +513,16 @@ async function stop(s) {
 }
 
 /**
- * Do what the button says: open Train for a type of objects, else ask for a learning (none while a value is wrong).
+ * Do what the button says: resume the paused learning, open Train for a type of objects, else ask for a learning
+ * (none while a value is wrong).
  * @param {Object} s - the state of the panel.
+ * @param {boolean} [fresh=false] - start a new learning even when one is paused (Start over).
  */
-function act(s) {
+function act(s, fresh = false) {
+  if (!fresh && resumes(s)) {
+    resume(s);
+    return;
+  }
   if (!s.toTrain && !s.isReady()) {
     return;
   }
@@ -593,6 +638,27 @@ async function start(s, consent, again = false) {
       return;
     }
     keepFailure(s, error);
+  }
+  await finish(s, ended);
+}
+
+/**
+ * Resume the paused learning where it stopped and follow it as one started here; a refusal (it can no longer go on)
+ * shows as a toast and the panel reads the jobs again.
+ * @param {Object} s - the state of the panel.
+ * @returns {Promise<void>} resolves when the learning ended or was refused.
+ */
+async function resume(s) {
+  const { paused } = s;
+  Object.assign(s, { running: {}, paused: null, failure: null, failureCode: "" });
+  paint(s);
+  let ended = null;
+  try {
+    const job = await resumeJob(paused.id);
+    s.onStarted();
+    ended = await follow(s, job);
+  } catch (error) {
+    ended = null;  // the request already said why
   }
   await finish(s, ended);
 }

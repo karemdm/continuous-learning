@@ -199,6 +199,27 @@ def test_the_next_step_says_a_learning_runs_instead_of_offering_to_learn():
 
 
 @needs_node
+def test_the_next_step_offers_to_resume_a_paused_learning_instead_of_starting_a_second_one():
+    shown = dom_run(
+        MODULE,
+        SUMMARY
+        + """
+        const paused = { id: "j1", kind: "learn_and_suggest", state: "cancelled", resumable: true, params: { type: "classification" } };
+        const call = { images: 10, labeled: 10, references: 2 };
+        const step = await mount({ ...call, jobs: [paused] });
+        step.buttons[0].click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const lost = await mount({ ...call, jobs: [{ ...paused, resumable: false }] });
+        const later = await mount({ ...call, jobs: [{ ...paused, id: "j2", state: "done" }, paused] });
+        return { step: [step.title, step.text, step.button, step.href], asked: step.asked.map(([url]) => url), lost: lost.title, later: later.title };
+        """,
+    )
+    assert shown["step"] == ["ui.next.paused.title", "ui.next.paused.text", "ui.learn.resume", None]
+    assert shown["asked"] == ["/api/jobs/j1/resume"]
+    assert shown["lost"] == shown["later"] == "ui.next.ready.title"  # nothing left to resume: learn as before
+
+
+@needs_node
 def test_the_next_step_offers_to_suggest_on_the_images_the_answering_version_has_not_seen():
     shown = dom_run(
         MODULE,
