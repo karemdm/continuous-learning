@@ -1,0 +1,1 @@
+- Jobs: a job that failed or was cancelled is named with a noun ("Model training") in Activity, so it no longer reads as running.

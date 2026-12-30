@@ -58,3 +58,17 @@ def test_a_running_job_says_its_step_its_count_and_the_time_left_and_a_waiting_o
     )
     assert shown[0].startswith("Reading the training examples · 9 of 31 · ") and "2 min" in shown[0]
     assert shown[1] == "Reading the training examples · 9 of 31" and shown[2] == ""
+
+
+@needs_node
+def test_a_failed_or_cancelled_job_is_named_with_a_noun_and_never_as_running_or_done():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const job = (state) => mod.jobName({ kind: "ml_train", state, params: { family: "cls-linear-x" } });
+        const install = mod.jobName({ kind: "ml_install_extra", state: "failed", params: { extra: "opencv" } });
+        return [job("running"), job("done"), job("failed"), job("cancelled"), install.startsWith("Installation of")];
+        """,
+    )
+    assert shown == ["Training the model", "Model trained", "Model training", "Model training", True]
