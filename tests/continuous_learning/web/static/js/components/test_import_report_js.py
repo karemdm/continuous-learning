@@ -212,3 +212,20 @@ def test_the_folders_that_could_not_be_read_are_counted_and_listed_with_why():
     )
     assert shown["lists"] == ["Folders not read (2)"] and shown["tile"] == "2Folders not read"
     assert shown["rows"][0] == "lockedCould not be listed: no permission, or the path is too long."
+
+
+@needs_node
+def test_a_data_folder_of_the_app_left_out_is_said_in_the_line_and_the_details():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const card = report({ dataFolders: ["cl-data"] });
+        return { line: card.querySelector("h2").textContent, notes: card.querySelectorAll(".report-note").map((item) => item.textContent) };
+        """,
+    )
+    assert shown["line"] == "Import finished: 3 added and 1 data folder of the app left out."
+    assert (
+        "The data folder of the app found inside was left out (cl-data): its copies and thumbnails are not images to import."
+        in shown["notes"]
+    )

@@ -1,5 +1,6 @@
 from continuous_learning.cli_api import jobs
 from continuous_learning.cli_api.jobs import (
+    data_folder_line,
     epoch_text,
     extended_line,
     import_counts,
@@ -40,6 +41,13 @@ def test_an_import_names_a_few_of_the_folders_it_could_not_read():
     assert import_counts(result) == ["1 added", "4 folders not read"]
     assert unreadable_line(result) == ["  not read (no permission or path too long): a, b/c, d, ..."]
     assert unreadable_line({"counts": {"added": 1}}) == []
+
+
+def test_an_import_says_it_left_out_the_data_folder_of_the_app():
+    assert data_folder_line({"data_folders": ["cl-data"]}) == [
+        "  left out the data folder of the app: cl-data"
+    ]
+    assert data_folder_line({"data_folders": []}) == []
 
 
 def test_progress_line_shows_state_phase_and_counts():

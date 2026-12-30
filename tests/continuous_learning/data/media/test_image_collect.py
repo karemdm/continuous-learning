@@ -42,6 +42,14 @@ def test_collect_stops_at_the_next_folder_when_asked_and_tells_the_images_found(
     assert stopped.cancelled and len(stopped.candidates) == 1  # the top folder, then d0, then stop
 
 
+def test_collect_leaves_out_a_data_folder_of_the_app_and_names_it(src, make_image):
+    make_image(src / "a.png", seed=1)
+    make_image(src / "home" / "projects" / "p0001" / "store" / "b.png", seed=2)
+    (src / "home" / "workspace.json").write_text("{}", encoding="utf-8")
+    found = collect([src])
+    assert [c.name for c in found.candidates] == ["a.png"] and found.data_folders == ("home",)
+
+
 def test_collect_of_a_single_file_uses_its_folder_as_group(src, make_image):
     path = make_image(src / "a.png")
     assert collect([path]).candidates == [Candidate(path, "a.png", str(src))]

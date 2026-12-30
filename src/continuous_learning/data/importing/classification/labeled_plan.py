@@ -68,6 +68,7 @@ class Scan:
             these"; ``keys`` has None), by position.
         ignored_names: the names of the first files left out (``Collected.ignored_names``).
         unreadable: the subfolders the reader could not list (``Collected.unreadable``).
+        data_folders: the data folders of the app the reader left out (``Collected.data_folders``).
     """
 
     candidates: list[Candidate]
@@ -79,6 +80,7 @@ class Scan:
     sets: dict[int, tuple[str, ...]] = field(default_factory=dict)
     ignored_names: tuple[str, ...] = ()
     unreadable: tuple[str, ...] = ()
+    data_folders: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -205,6 +207,7 @@ class LabeledPlan:
             position.
         ignored_names: the names of the first non-image files left out.
         unreadable: the subfolders the reader could not list.
+        data_folders: the data folders of the app the reader left out.
     """
 
     candidates: list[Candidate]
@@ -225,6 +228,7 @@ class LabeledPlan:
     sets: dict[int, tuple[str, ...]] = field(default_factory=dict)
     ignored_names: tuple[str, ...] = ()
     unreadable: tuple[str, ...] = ()
+    data_folders: tuple[str, ...] = ()
 
 
 @dataclass
@@ -526,6 +530,7 @@ def build_plan(
         sets,
         scan.ignored_names,
         scan.unreadable,
+        scan.data_folders,
     )
 
 

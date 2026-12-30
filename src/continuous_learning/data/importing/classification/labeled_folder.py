@@ -249,6 +249,7 @@ def scan_folder(
         sets=sets,
         ignored_names=found.ignored_names,
         unreadable=found.unreadable,
+        data_folders=found.data_folders,
     )
     return FolderScan(scan, anchor, level or 1, levels, suggested, export)
 

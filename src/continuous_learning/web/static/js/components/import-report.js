@@ -172,6 +172,9 @@ function lineOf(report) {
   if (counts.unreadable > 0) {
     parts.push(t("ui.data.report.sum.unreadable", { count: counts.unreadable }));
   }
+  if (report.dataFolders?.length > 0) {  // the copies and thumbnails of the app are never offered as images
+    parts.push(t("ui.data.report.sum.data_folders", { count: report.dataFolders.length }));
+  }
   if (report.known && labels?.kept > 0) {
     parts.push(t(labels.format ? "ui.data.report.sum.kept_boxes" : "ui.data.report.sum.kept_classes", { count: labels.kept }));
   }
@@ -357,6 +360,7 @@ export function createImportReport(report, { skipped = 0, onShowNew, onDismiss, 
     report.known ? el("ul", { class: "figures" }, ...figures) : null,
     ...(report.known && report.labels ? labelDetails(report.labels) : []),
     note ? el("p", { class: "report-note", text: note }) : null,
+    report.dataFolders?.length > 0 ? el("p", { class: "report-note muted", text: t("ui.data.report.data_folders_note", { path: report.dataFolders.join(", ") }) }) : null,
     skipped > 0 ? el("p", { class: "report-note muted", text: t("ui.data.report.skipped", { count: skipped }) }) : null,
     lists.refused,
     lists.duplicates,

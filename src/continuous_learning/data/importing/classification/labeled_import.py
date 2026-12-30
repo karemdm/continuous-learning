@@ -384,6 +384,7 @@ def run_import_labeled(
     )
     report.ignored_names = plan.ignored_names
     report.unreadable = plan.unreadable
+    report.data_folders = plan.data_folders
     _unlist_repeats(report, plan)
     tally, conflicts, stopped, used = _label_all(images, labels, project_id, plan, report.resolved, context)
     _put_tags(images, project_id, plan, report.resolved)

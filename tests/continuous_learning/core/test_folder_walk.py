@@ -30,6 +30,18 @@ def test_a_folder_that_cannot_be_listed_is_left_out_and_named_when_asked(tmp_pat
     assert [folder for folder, _, _ in walk_folder(tmp_path)] == walked  # without a list: left out silently
 
 
+def test_a_data_folder_of_the_app_inside_is_left_out_with_all_it_holds_and_named_when_asked(tmp_path):
+    data = tmp_path / "photos" / "cl-data"
+    (data / "projects" / "p0001" / "store").mkdir(parents=True)
+    (data / "workspace.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "photos" / "day").mkdir()
+    skipped: list[str] = []
+    walked = [folder for folder, _, _ in walk_folder(tmp_path, data_folders=skipped)]
+    assert walked == [str(tmp_path), str(tmp_path / "photos"), str(tmp_path / "photos" / "day")]
+    assert skipped == [str(data)]
+    assert [folder for folder, _, _ in walk_folder(data)][0] == str(data)  # the folder chosen is walked
+
+
 def refuse(name, real, path):
     if os.path.basename(path) == name:
         raise PermissionError(13, "denied", path)

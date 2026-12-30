@@ -252,6 +252,8 @@ class Collected:
             the ones found so far).
         unreadable: the subfolders that could not be listed (no permission, a path too long), by their path
             inside the folder chosen, with ``/``; their files are not in ``candidates``.
+        data_folders: the data folders of the app found inside the folder chosen and left out (their copies
+            and thumbnails are not images to import), by their path inside it, with ``/``.
     """
 
     candidates: list[Candidate]
@@ -259,6 +261,7 @@ class Collected:
     ignored_names: tuple[str, ...] = ()
     cancelled: bool = False
     unreadable: tuple[str, ...] = ()
+    data_folders: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -334,6 +337,8 @@ class ImportReport:
         ignored_names: the names of the first of them, to list them (the count always covers all).
         unreadable: the subfolders that could not be listed while walking folders (their path inside the
             folder chosen); their files are neither imported nor counted.
+        data_folders: the data folders of the app found while walking folders and left out (their path inside
+            the folder chosen).
         cancelled: True when the import stopped early because of the cancel check.
         masks: segmentation masks recognised and kept with their images (already kept ones included).
         masks_unsure: files that looked like a mask by name but not by content (or matched several images)
@@ -354,6 +359,7 @@ class ImportReport:
     ignored: int = 0
     ignored_names: tuple[str, ...] = ()
     unreadable: tuple[str, ...] = ()
+    data_folders: tuple[str, ...] = ()
     cancelled: bool = False
     masks: int = 0
     masks_unsure: int = 0
