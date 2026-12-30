@@ -3542,7 +3542,6 @@
   "ui.evaluate.box.complete.all": "Reference lists every object",
   "ui.evaluate.box.complete.some": "Reference lists every object on some images",
   "ui.evaluate.box.complete.none": "Reference may not list every object",
-  "ui.evaluate.box.complete_n": "{images} {images:image|images}, those that list every object",
   "ui.evaluate.box.precision_off": "Not available: the reference may be incomplete.",
   "ui.evaluate.box.classes_title": "Per class",
   "ui.evaluate.box.classes_caption": "Images, boxes, AP50 and recall of each class",

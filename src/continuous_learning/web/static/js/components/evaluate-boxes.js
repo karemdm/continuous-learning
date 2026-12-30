@@ -118,8 +118,7 @@ function drawTiles(measure, classes, dataHref) {
     return el("div", { class: "box-short", role: "status" }, el("span", { class: "ring-dashed ring-lg", "aria-hidden": "true" }), el("p", { text: t("ui.evaluate.box.not_enough", { class: classOf(classes, short.class).name, count: short.instances, n: formatNumber(short.instances), floor: measure.floor }) }), el("a", { class: "btn btn-secondary btn-sm", href: dataHref, text: t("ui.models.boxrun.reserve") }));
   }
   const n = t("ui.models.measure.box_n", { images: formatNumber(measure.n.images), boxes: formatNumber(measure.n.instances) });
-  const precisionNote = measure.precision ? t("ui.evaluate.box.complete_n", { images: formatNumber(measure.complete?.images ?? 0) }) : t("ui.evaluate.box.precision_off");
-  return el("ul", { class: "box-tiles", "aria-label": t("ui.evaluate.box.tiles") }, ...TILES.map(([key, label]) => boxTile(t(label), measure[key] ?? null, key === "precision" ? precisionNote : n, key === "map50")));
+  return el("ul", { class: "box-tiles", "aria-label": t("ui.evaluate.box.tiles") }, ...TILES.map(([key, label]) => boxTile(t(label), measure[key] ?? null, key === "precision" && !measure.precision ? t("ui.evaluate.box.precision_off") : n, key === "map50")));
 }
 
 /**
