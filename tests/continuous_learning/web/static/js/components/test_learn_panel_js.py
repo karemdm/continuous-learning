@@ -330,6 +330,20 @@ def test_the_header_learn_button_gives_the_reason_as_title_and_description():
 
 
 @needs_node
+def test_label_says_beside_the_button_only_what_is_needed_as_its_goal_line_names_the_classes():
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        routes["/models"] = [200, { models: [], current: null, state: state({ can_learn: false, classes_ready: 1, per_class: { a: 9, b: 0 }, min_per_class: 2 }) }];
+        const { button, reason } = await panelOf({ goalLine: true });
+        return [button.title, reason.textContent, reason.title];
+        """,
+    )
+    assert shown == ["ui.learn.reason.few", "ui.learn.reason.few_unnamed", "ui.learn.reason.few"]
+
+
+@needs_node
 def test_data_opens_with_the_version_box_closed_while_label_opens_it_on_new_examples():
     shown = dom_run(
         MODULE,

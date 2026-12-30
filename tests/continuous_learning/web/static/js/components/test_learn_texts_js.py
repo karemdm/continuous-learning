@@ -224,6 +224,22 @@ def test_the_reason_learn_is_off_for_want_of_examples_names_the_classes_that_are
 
 
 @needs_node
+def test_the_reason_leaves_the_short_classes_to_a_line_that_names_them():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const counts = { per_class: { a: 15, b: 0 }, class_names: { a: "Rose", b: "Daisy" }, min_per_class: 2, min_classes: 2 };
+        return [mod.shortText(counts, false), mod.shortText({ ...counts, per_class: { a: 15 } }, false)];
+        """,
+    )
+    assert shown == [
+        "Needs at least 2 classes with 2 examples each.",
+        "Needs at least 2 classes with 2 examples each. Add another class.",
+    ]
+
+
+@needs_node
 def test_the_reason_learn_is_off_names_the_normal_images_the_chosen_family_needs_above_the_suggestions_minimum():
     shown = dom_run(
         MODULE,

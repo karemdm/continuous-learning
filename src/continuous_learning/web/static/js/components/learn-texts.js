@@ -308,14 +308,19 @@ export function missingText(state) {
 /**
  * Say why a type cannot learn yet for want of examples: how many each class needs and which classes are short.
  * @param {Object} state - the learn state of the type (`per_class`, `class_names`, `min_per_class`, `min_classes`).
+ * @param {boolean} [named] - name the short classes; false where a line nearby already names them (the goal line of
+ *   Label), so the sentence stays short and whole.
  * @returns {string} the sentence; without a short class (the project has too few classes) it asks for another class, or for the classes when there is none.
  */
-export function shortText(state) {
+export function shortText(state, named = true) {
   const per = state.min_per_class ?? 1;
   const names = shortClassNames(state, per);
   const params = { minimum: state.min_classes ?? 2, per_class: per, names: formatList(names) };
   const none = Object.keys(state.per_class ?? {}).length === 0;
-  return t(names.length > 0 ? "ui.learn.reason.few" : (none ? "ui.learn.reason.no_classes" : "ui.learn.reason.few_classes"), params);
+  if (names.length > 0) {
+    return t(named ? "ui.learn.reason.few" : "ui.learn.reason.few_unnamed", params);
+  }
+  return t(none ? "ui.learn.reason.no_classes" : "ui.learn.reason.few_classes", params);
 }
 
 /**
