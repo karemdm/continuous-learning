@@ -45,6 +45,10 @@ from continuous_learning.core.errors_projects import (
 OK = 0
 FAILED = 1
 DEFAULT_TYPE = "classification"  # the type kept when a project has several and --type is not given
+TYPE_HELP = (  # the one rule of every command with --type
+    f"annotation type (default: the only one of the project; with several, {DEFAULT_TYPE} if it has it,"
+    " else name one)"
+)
 DEVICE_HELP = "auto, cpu, mps or cuda:N (default: auto)"
 PORT_DEFAULT = f"default: {DEFAULT_PORT} or {ENV_PORT}"  # the --port of every command
 HOME_HELP = f"data folder (default: ~/.continuous-learning or {ENV_HOME})"  # the --home of every command
@@ -215,11 +219,7 @@ def add_type_option(parser: argparse.ArgumentParser) -> None:
     Args:
         parser: the parser of the command.
     """
-    parser.add_argument(
-        "--type",
-        default=None,
-        help=f"annotation type (default: the only one of the project, else {DEFAULT_TYPE})",
-    )
+    parser.add_argument("--type", default=None, help=TYPE_HELP)
 
 
 def resolve_type(transport: Transport, args: argparse.Namespace) -> str:

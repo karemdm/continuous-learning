@@ -2,6 +2,7 @@ import pytest
 
 from continuous_learning.cli import build_parser
 from continuous_learning.cli_api.export_cmd import export_project, export_text, run
+from continuous_learning.core.errors_projects import TypeChoiceNeeded
 
 
 def test_help_names_the_options(capsys):
@@ -48,10 +49,10 @@ def test_the_layout_and_the_output_reach_the_request_only_when_given(tmp_path, e
 class ProjectTransport(FakeTransport):
     def call(self, method, path, body=None):
         self.calls.append((method, path, body))
-        return {"types": ["detection", "segmentation"]} if method == "GET" else {"id": "j1"}
+        return {"types": ["detection"]} if method == "GET" else {"id": "j1"}
 
 
-def test_a_version_is_exported_to_onnx_from_the_first_type_by_default(tmp_path):
+def test_a_version_is_exported_to_onnx_from_the_only_type_by_default(tmp_path):
     args = build_parser().parse_args(
         ["export", "--project", "p1", "--no-wait", "--model", "3", str(tmp_path)]
     )
@@ -71,7 +72,7 @@ def test_a_training_set_takes_the_type_the_format_and_the_output(tmp_path):
     transport = FakeTransport()
     export_project(transport, args)
     body = {"folder": str(tmp_path), "type": "segmentation", "format": "masks", "output": "instance"}
-    assert transport.calls == [("POST", "/api/projects/p1/export/training-set", body)]
+    assert transport.calls[-1] == ("POST", "/api/projects/p1/export/training-set", body)
 
 
 def test_a_version_and_a_training_set_cannot_both_be_asked(tmp_path):
@@ -133,3 +134,15 @@ def test_an_empty_path_is_a_usage_error_not_the_current_folder(capsys, args):
         build_parser().parse_args(args)
     assert exit_info.value.code == 2
     assert "an empty one is not the current folder" in capsys.readouterr().err
+
+
+def test_a_version_of_a_project_with_several_types_asks_to_name_one(tmp_path):
+    class Several(FakeTransport):
+        def call(self, method, path, body=None):
+            return {"types": ["detection", "segmentation"]}
+
+    args = build_parser().parse_args(
+        ["export", "--project", "p1", "--no-wait", "--model", "3", str(tmp_path)]
+    )
+    with pytest.raises(TypeChoiceNeeded):
+        export_project(Several(), args)

@@ -798,6 +798,16 @@ def test_the_jobs_of_a_project_include_the_import_that_made_it(workspace):
     assert [job.id for job in scheduler.list("p0001")] == ["j0008"]
 
 
+def test_clearing_the_jobs_of_a_project_takes_the_same_ones_the_list_shows(workspace):
+    made = stored_job(
+        7, "done", project=None, result={"project": "p0007"}, finished="2026-01-01T00:00:02+00:00"
+    )
+    other = stored_job(8, "done", finished="2026-01-01T00:00:03+00:00")
+    scheduler = restarted(workspace, made, other)
+    assert scheduler.forget_finished("p0007") == ("j0007",)
+    assert [job.id for job in scheduler.list()] == ["j0008"]
+
+
 def test_a_job_whose_result_is_not_a_mapping_still_lists_under_its_project(workspace):
     plain = stored_job(9, "done", result=True, finished="2026-01-01T00:00:04+00:00")
     scheduler = restarted(workspace, plain)

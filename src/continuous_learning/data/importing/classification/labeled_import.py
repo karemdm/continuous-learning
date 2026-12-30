@@ -104,6 +104,7 @@ from continuous_learning.labeling.classes.store import BULK_CHUNK
 from continuous_learning.labeling.classes.summaries import ClassImport
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
+from continuous_learning.projects.image_records import ImportReport
 from continuous_learning.projects.project_models import ANOMALY, CLASSIFICATION
 from continuous_learning.projects.tasks import ImportTarget
 
@@ -166,6 +167,29 @@ def _first_classes(
             before, after = names.get(chosen[image_id].class_id, ""), names.get(class_id, "")
             conflicts.append(_conflict(label, before, after, True))
     return chosen, conflicts, measured, sets
+
+
+def _unlist_repeats(report: ImportReport, plan: LabeledPlan) -> None:
+    """Take out of the duplicates a file the import lists twice with two classes (it is a conflict instead).
+
+    Args:
+        report: what the import did; its ``duplicates`` lose the repeated rows.
+        plan: the plan (the class of each candidate).
+    """
+    first: dict[str, str] = {}
+    for position in sorted(report.resolved):
+        image_id, class_id = report.resolved[position], plan.class_ids[position]
+        if class_id == NO_CLASS:
+            continue
+        if image_id not in first:
+            first[image_id] = class_id
+        elif first[image_id] != class_id:
+            name = plan.candidates[position].name
+            repeat = next(
+                (item for item in report.duplicates if (item.id, item.name) == (image_id, name)), None
+            )
+            if repeat is not None:
+                report.duplicates.remove(repeat)
 
 
 def _wanted(item: Labelled, sets: dict[str, tuple[str, ...]], several_per_image: bool) -> ClassImport:
@@ -355,6 +379,7 @@ def run_import_labeled(
         partial(place_in_task, project_id, target),
     )
     report.ignored_names = plan.ignored_names
+    _unlist_repeats(report, plan)
     tally, conflicts, stopped, used = _label_all(images, labels, project_id, plan, report.resolved, context)
     _put_tags(images, project_id, plan, report.resolved)
     report.cancelled = report.cancelled or stopped
