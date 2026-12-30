@@ -160,18 +160,19 @@ def shifted(progress: Progress, done: int, total: int, received: int, _size: int
     progress(done + received, total)
 
 
-def model_name(component: Component, variant: Variant) -> str:
+def model_name(component: Component, variant: Variant, language: str = "en") -> str:
     """Name a model as the person knows it: the component and its size, the name once.
 
     Args:
         component: the component (``SigLIP 2``).
         variant: its variant, whose label is the size (``ViT-B/16``) or already holds the name
             (``BioCLIP ViT-B/16``).
+        language: the language of the component name (the English one when it has none in this language).
 
     Returns:
         For example ``SigLIP 2 ViT-B/16``, or ``BioCLIP ViT-B/16``.
     """
-    name = component.name.get("en", component.id)
+    name = component.name.get(language) or component.name.get("en", component.id)
     stem = name.split()[0]
     return variant.label if stem.casefold() in variant.label.casefold() else f"{name} {variant.label}"
 
