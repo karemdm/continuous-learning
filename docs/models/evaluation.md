@@ -53,7 +53,7 @@ classification type writes it.
   summary counts the references per class.
 - **Hidden while labelling.** Label never receives the answer: the list of images tells that an image has a reference
   and gives its class only when asked (`show_reference`), which only the Data area does, after the person turns on
-  "Show reference labels" (off by default, so the person is not anchored by it).
+  "Reveal the reference answers" (off by default, so the person is not anchored by it).
 - If the person labels an image that has a reference, both stay: the person's label teaches (support) and the image
   **leaves the reference evaluation for good** (`seen_at`; clearing the label does not bring it back). The pair feeds
   the statistic "your labels agree with the dataset's on 93% of 41 images" (`reference.paired` and `reference.agree`

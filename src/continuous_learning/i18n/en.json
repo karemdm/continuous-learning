@@ -1589,7 +1589,7 @@
   "ui.data.filter.reference_count": "{name} ({count})",
   "ui.data.reference.badge": "Kept",
   "ui.data.reference.chip": "Ref: {name}",
-  "ui.reference.show": "Show reference labels",
+  "ui.reference.show": "Reveal the reference answers",
   "ui.reference.total.one": "{images} image has a reference label: it is kept to measure and hidden while you label.",
   "ui.reference.total.other": "{images} images have a reference label: they are kept to measure and hidden while you label.",
   "ui.reference.seen.one": "{images} left the measure because you labeled it.",

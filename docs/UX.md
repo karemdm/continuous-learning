@@ -1808,10 +1808,10 @@ table of names, "What are these labels for?", with three radio cards that say th
 
 **How reference labels look**
 
-| Place | Hidden (default) | With "Show reference labels" |
+| Place | Hidden (default) | With "Reveal the reference answers" |
 |---|---|---|
 | Data grid | **Teal "Reference" badge** (lock icon) on a **dashed teal** border, no class chip or colour; filter chips All, Unlabeled, Labeled, the class filter, **Reference** | The badge reads "Ref: Crack"; the border stays dashed (a solid border means the label teaches) |
-| Data line above the grid | "1,282 images have a reference label: they are kept to measure and hidden while you label." plus, once the person labelled some, how many left the evaluation and "Your labels agree with the dataset on 50% of 2 images"; the "Show reference labels" switch (off) | The same line, switch on (kept in this browser) |
+| Data line above the grid | "1,282 images have a reference label: they are kept to measure and hidden while you label." plus, once the person labelled some, how many left the evaluation and "Your labels agree with the dataset on 50% of 2 images"; the "Reveal the reference answers" switch (off) | The same line, switch on (kept in this browser) |
 | Label | Not in the canvas, the header, the class counts or the progress bar; the queue treats the image as **unlabeled** and asks the server without the answers; the Info tab says "This image has a reference label (hidden)." without the class | No switch: the person labels blind |
 | Review | Not shown while judging a suggestion (blind) | No switch: the person judges blind |
 | Evolve | Source of the metrics | Per-image error lists ("model said Fray, reference says Crack") |

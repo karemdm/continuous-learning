@@ -1,7 +1,7 @@
 /**
  * The line of the Data page about reference labels: how many images are kept to measure (hidden while the
  * person labels), how many left the evaluation because the person labelled them, how well the person's labels
- * agree with the dataset's, and the "Show reference labels" switch.
+ * agree with the dataset's, and the "Reveal the reference answers" switch.
  *
  * The "Keep some to measure" button is how a person who labels by hand gets images to measure: it is shown
  * whenever the project has labelled images, also when no reference exists yet.
