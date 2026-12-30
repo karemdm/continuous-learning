@@ -556,7 +556,7 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   reference, "keep to measure" moves the polygons, masks and `complete` of a label into it and "use as
   examples" moves them back with `source: human` and `via: import`. The mask file of a reference is never
   served by `GET .../masks/{oid}.png`, which reads the label only.
-- **Paired masks into labels** (`data/importing/mask_import.py`). The mask files an import paired with the
+- **Paired masks into labels** (`data/importing/segmentation/mask_import.py`). The mask files an import paired with the
   images (`images.json` `masks`) label nothing by themselves. `GET .../types/{type}/paired-masks` lists their
   pixel values (palette index, grey level, or `r<<16 | g<<8 | b` in colour) with the number of images that
   have each; `POST` the same path with the class of each value (`values: [{value, class_id}]`, the other
@@ -680,8 +680,9 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
 ### 3.2.1 Labelled datasets: import with classes and export
 
 A dataset can come with its classes outside the images. Two readers turn their source into a `Scan` (the files and the
-class *name* found for each): `data/importing/labeled_folder.py` (class folders, ImageFolder) and `data/importing/labeled_csv.py` (a CSV). The rest is
-shared (`data/importing/labeled_import.py`).
+class *name* found for each): `data/importing/classification/labeled_folder.py` (class folders, ImageFolder) and
+`data/importing/classification/labeled_csv.py` (a CSV). The rest is shared
+(`data/importing/classification/labeled_import.py`).
 
 - **Folder level.** The class is the name of one folder above the image; the person picks which, counted from the
   chosen folder (`root`: 1 = the folder right under it) or from the image (`file`: 1 = its parent, 2 = the
@@ -1594,9 +1595,17 @@ or failed learning, and `trash purge` the projects already deleted to the trash.
   workspace in use says so and exits with 1). The routes, the errors and the language (`Accept-Language`) are the
   ones of the interface. Such a command starts only the jobs it queues or resumes: the jobs already waiting in
   `queue.json` stay there for the server, so `jobs wait` on one of them says it waits for the app and exits with 1
-  instead of waiting forever. The web app is read only when a command has to run it (`build_app`, through
+  instead of waiting forever. `--home` points the command at another data folder, as `CONTINUOUS_LEARNING_HOME`
+  does for the server. The web app is read only when a command has to run it (`build_app`, through
   `importlib`), so `--help`, `--version` and the commands that ask a running server start without it.
-- **Runner** (`cli_api/runner.py`): the options every command takes (`--json`, `--port`), the output and the exit
+- **Paths**: a folder or file typed for an import, an export, an archive or a new folder is refused with
+  `path_inside_workspace` (422) when it is the data folder or inside it. The check (`system_folders.is_inside`)
+  does not trust the spelling: the `\\?\` and `\\.\` prefixes are taken off, an administrative share of the
+  same machine (`\\localhost\C$`) is read as its drive, and a path whose folder above it is the same folder on
+  disk (a junction, a short name) is inside too. The rows of a CSV written by someone else are held to the
+  same check and to the share of the CSV: a row inside the data folder or on another network share is not
+  read and is reported as not found.
+- **Runner** (`cli_api/runner.py`): the options every command takes (`--json`, `--port`, `--home`), the output and the exit
   code. `--json` prints the answer of the API as it is; without it the command prints short lines.
 - **Exit codes**: 0 it worked; 1 the API or the settings refused (the text goes to stderr; with `--json` stderr holds
   `{"error": {"code", "detail", "params"}}`); 2 a wrong option.
@@ -1840,7 +1849,7 @@ removed by `gc`.
   touched: the app's installs use `<home>/cache/pip` (`--cache-dir`). The rule `CacheBusy` of `ml/core/cleanup.py` applies
   to every kind. Settings shows the components (`components-card.js`) and the caches (`storage-card.js`) from
   `GET /envs`, `GET /families`, `GET /cache` and `GET /storage`.
-- Pretrained weights come from an allow-list (`ml/backbones.py`: id, repo, **pinned revision**, expected sha256,
+- Pretrained weights come from an allow-list (the catalogue of `ml/catalog/components.py`, downloaded by `ml/catalog/weights.py`: id, repo, **pinned revision**, expected sha256,
   dims, size, licence, `needs_token`, `cacheable`); anything else needs explicit confirmation. The cache is
   opt-in, shows consent, size and a delete button; `HF_HUB_OFFLINE=1` once complete. Gated weights (DINOv3,
   SAM 3): token only in the keyring, passed to the worker by environment variable, never in `spec.json`, logs or
@@ -1930,7 +1939,7 @@ Commit and pull request rules are in [../CONTRIBUTING.md](../CONTRIBUTING.md).
 | Throughput unknown per device | Slow UX | `bench`, device-aware defaults, interactive priority, background reindex |
 | One JSON per image does not scale past about 50,000 images | Slow listing | In-memory index saved to `labels.index.json` (implemented, tested with 5,000 labels); `Labels` is the one interface, so SQLite could replace the files later without an API change |
 | Windows sync folders or antivirus block `os.replace` | Sporadic write failures | Retries with growing delay; warning when the workspace is in a sync folder |
-| torch/timm pin breaks CI | Red CI | single `ml/pins.py`; `ml-workers` on Linux, Windows weekly |
+| torch/timm pin breaks CI | Red CI | one table of pinned requirements (`ml/catalog/extras.py`, kept equal to `pyproject.toml` by a test); `ml-workers` on Linux, Windows weekly |
 | Path exposure via folder import | Read outside root | resolve paths, refuse `..` and escaping symlinks, roots chosen in the UI, traversal tests |
 | Sensitive data in images | Confidentiality | Everything local; no uploads; weights only downloaded; GPS EXIF stripped on export |
 | Gated-weight tokens | Secret leak | keyring + process environment only; masked in logs |
