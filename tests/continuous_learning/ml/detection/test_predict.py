@@ -90,3 +90,13 @@ def test_the_current_derived_version_predicts_again_on_its_recorded_source(kit):
     again = kit.scheduler.wait(job.id, WAIT)
     assert again.state == "done", (again.error_code, again.error_params)
     assert again.result["predicted"] == len(found["unlabelled"]) + len(found["references"])
+
+
+def test_a_prediction_cancelled_while_the_worker_runs_reports_it_and_writes_nothing(kit, monkeypatch):
+    kit.populate(teach=6, references=0, unlabelled=2)
+    kit.scheduler.wait(kit.train().id, WAIT)
+    write_current(kit.project_dir, "detection", 1)
+    monkeypatch.setattr(predict, "run_operation", lambda *_: None)
+    job = predict.submit_predict(kit.scheduler, kit.images, kit.labels, kit.families, kit.devices, kit.pid)
+    done = kit.scheduler.wait(job.id, WAIT)
+    assert done.result == {"cancelled": True, "model": 1}

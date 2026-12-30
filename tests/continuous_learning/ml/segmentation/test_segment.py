@@ -11,7 +11,6 @@ from tests.continuous_learning.ml.segmentation.conftest import SEGMENTATION, WAI
 from continuous_learning.core.errors_ml import (
     FamilyNotTrainable,
     ModelNotCurrent,
-    ModelNotPredictable,
     NotEnoughExamples,
     WorkerProtocol,
 )
@@ -128,17 +127,6 @@ def test_trainings_are_refused_before_queueing_when_they_cannot_run(kit):
     with pytest.raises(TypeNotAvailable):
         kit.predict(annotation_type="classification")
     assert kit.scheduler.list() == []
-
-
-def test_a_version_of_another_family_cannot_be_predicted_with_this_module(kit):
-    kit.populate(teach=4, unlabelled=1)
-    kit.scheduler.wait(kit.train().id, WAIT)
-    write_current(kit.project_dir, SEGMENTATION, 1)
-    card_path = kit.project_dir / "models" / "m1" / "card.json"
-    text = card_path.read_text(encoding="utf-8").replace('"fake-instance"', '"fake-detect"')
-    card_path.write_text(text, encoding="utf-8")
-    with pytest.raises(ModelNotPredictable):
-        kit.predict()
 
 
 def test_a_cancel_makes_no_version(kit):

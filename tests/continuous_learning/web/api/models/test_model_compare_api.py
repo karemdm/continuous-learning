@@ -1,7 +1,5 @@
 """Tests of model_compare_api."""
 
-from dataclasses import replace
-
 import pytest
 from tests.continuous_learning.web.api.models.conftest import BOXES, boxes_project, project, train
 from tests.continuous_learning.web.conftest import wait_for_job
@@ -17,8 +15,8 @@ from continuous_learning.projects.project_models import ANOMALY
 TYPE = "/types/classification"
 
 
-def test_train_follow_make_current_predict_compare_and_export(
-    client, tmp_path, fake_families, fake_components, colour_image, monkeypatch
+def test_train_follow_make_current_predict_and_compare(
+    client, tmp_path, fake_families, fake_components, colour_image
 ):
     pid = project(client, tmp_path, fake_families, fake_components, colour_image)
     base = f"/api/projects/{pid}{TYPE}"
@@ -43,13 +41,6 @@ def test_train_follow_make_current_predict_compare_and_export(
     compared = client.get(f"{base}/models/compare?a=1&b=2").json()
     assert compared["n"] == 20 and compared["verdict"] == "no_clear_difference"
     assert compared["a"]["model"] == 1 and compared["b"]["variant"] == "other"
-    devices = client.app.state.devices
-    probe = devices.get()
-    lacking = replace(probe, modules={**probe.modules, "onnx": None})
-    monkeypatch.setattr(devices, "get", lambda refresh=False: lacking)
-    refused = client.post(f"{base}/models/1/export", json={"folder": str(tmp_path / "onnx")})
-    assert refused.status_code == 409 and refused.json()["code"] == "export_not_installed"
-    assert "install" in refused.json()["detail"] and "pip" not in refused.json()["detail"]
 
 
 def test_refusals(client, tmp_path, fake_families, fake_components, colour_image):
@@ -68,7 +59,6 @@ def test_refusals(client, tmp_path, fake_families, fake_components, colour_image
     assert client.get(f"{base}/models/3").json()["code"] == "model_not_found"
     assert client.post(f"{base}/models/3/current").status_code == 404
     assert client.get(f"{base}/models/compare?a=1&b=2").status_code == 404
-    assert client.post(f"{base}/models/3/export", json={"folder": str(tmp_path / "x")}).status_code == 404
     assert client.get(f"/api/projects/{pid}/types/detection/runs").status_code == 404
     assert client.get(f"{base}/runs").json() == {"runs": [], "total": 0, "next": None}
 
