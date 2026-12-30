@@ -15,6 +15,7 @@ from tests.continuous_learning.data.importing.segmentation.conftest import (
     write_masks,
 )
 
+from continuous_learning.core.errors import AppError
 from continuous_learning.data.importing.classification.labeled_names import IGNORE, NEW
 from continuous_learning.data.importing.classification.labeled_plan import ClassChoice
 from continuous_learning.data.importing.reference_split import plan_sets
@@ -27,6 +28,7 @@ from continuous_learning.data.importing.segmentation.shape_plan import (
 )
 from continuous_learning.labeling.checks.issues import Limits
 from continuous_learning.labeling.checks.settings import CheckSettings
+from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.geometry import polygon_to_mask
 from continuous_learning.labeling.shapes.mask_files import resolve
 from continuous_learning.labeling.shapes.mask_pixels import decode_png, iou, rle_encode
@@ -243,3 +245,73 @@ def test_the_report_counts_the_geometry_issues_with_the_thresholds_of_the_settin
         "issues": len(found),
         "kinds": {"tiny": len(found)},
     }
+
+
+def write_coco_of(root, annotations, names=("a.jpg", "b.jpg")):
+    images = [{"id": number, "file_name": name} for number, name in enumerate(names, start=1)]
+    categories = [{"id": 1, "name": "Cell"}]
+    data = {"images": images, "annotations": annotations, "categories": categories}
+    path = root / "ann.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
+def cell(image_id, segmentation, **extra):
+    return {"id": image_id, "image_id": image_id, "category_id": 1, "segmentation": segmentation, **extra}
+
+
+def run_cell(stack, pid, source, **options):
+    choices = [ClassChoice("Cell", NEW)]
+    return run(stack, pid, "coco", source, SEGMENTATION, choices=choices, **options).result["labels"]
+
+
+def test_a_crowd_region_is_refused_and_counted_under_its_image(stack, pid, pictures):
+    source = write_coco_of(
+        pictures, [cell(1, [corners(*CELL_RECT)]), cell(2, [corners(*DUST_RECT)], iscrowd=1)]
+    )
+    report = run_cell(stack, pid, source)
+    assert report["refused"] == {"shape_crowd": 1}
+    assert report["refused_items"] == [{"image": "b.jpg", "reason": "shape_crowd"}]
+    assert report["unlabeled"] == 1  # b.jpg has no shape left and no mark
+
+
+def test_an_image_without_shapes_or_a_complete_mark_is_unlabeled(stack, pid, pictures):
+    source = write_coco_of(pictures, [cell(1, [corners(*CELL_RECT)])])
+    report = run_cell(stack, pid, source, all_listed=False)
+    assert report["unlabeled"] == 1 and report["complete"] == 0 and report["taught"] == 1
+
+
+def test_the_same_image_listed_twice_is_labelled_once_and_counted(stack, pid, pictures):
+    (pictures / "images" / "c.jpg").write_bytes((pictures / "images" / "a.jpg").read_bytes())
+    source = write_coco_of(
+        pictures,
+        [cell(1, [corners(*CELL_RECT)]), cell(3, [corners(*DUST_RECT)])],
+        names=("a.jpg", "b.jpg", "c.jpg"),
+    )
+    report = run_cell(stack, pid, source)
+    assert report["in_import"] == 1 and report["taught"] == 2
+    found, _ = stored_masks(stack, pid, ids_by_name(stack, pid)["a.jpg"], SEGMENTATION)
+    assert len(found) == 1  # the first listing wins
+
+
+def test_a_shape_refused_while_building_drops_the_complete_mark_and_may_leave_nothing(stack, pid, pictures):
+    flat = [[4, 4, 10, 4, 20, 4]]  # three points on a line: no area
+    source = write_coco_of(pictures, [cell(1, [corners(*CELL_RECT)]), cell(1, flat), cell(2, flat)])
+    report = run_cell(stack, pid, source)
+    assert report["refused"] == {"shape_empty": 2}
+    assert report["complete"] == 0 and report["unlabeled"] == 1  # a.jpg lost its mark, b.jpg has no object
+    _, label = stored_masks(stack, pid, ids_by_name(stack, pid)["a.jpg"], SEGMENTATION)
+    assert len(label.objects) == 1 and not label.complete
+
+
+def refuse_every_image(self, project_id, entries, *args, **kwargs):
+    return {entry.image_id: AppError("shape_invalid") for entry in entries}
+
+
+def test_an_image_whose_label_cannot_be_saved_is_refused_as_invalid(stack, pid, pictures, monkeypatch):
+    source = write_coco_of(pictures, [cell(1, [corners(*CELL_RECT)])])
+    monkeypatch.setattr(Labels, "import_shape_batch", refuse_every_image)
+    report = run_cell(stack, pid, source)
+    assert report["refused"] == {"shape_invalid": 2}  # a.jpg and b.jpg (No object)
+    assert {item["image"] for item in report["refused_items"]} == {"a.jpg", "b.jpg"}
+    assert report["taught"] == 0
