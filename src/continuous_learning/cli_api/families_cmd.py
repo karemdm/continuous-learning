@@ -52,10 +52,13 @@ def variants_text(family: dict[str, Any]) -> str:
 
     Returns:
         The variant ids separated by commas: ``*`` after the ones with downloaded weights and ``(default)``
-        after the one a job gets when it names none; ``-`` for a family with no variants.
+        after the one a job gets when it names none (the default of the recommended device); ``-`` for a
+        family with no variants.
     """
     defaults = family.get("defaults") or {}
-    chosen = next((item.get("variant") for item in defaults.values() if item.get("variant")), None)
+    device = family.get("recommended_device")
+    chosen = (defaults.get(device) or {}).get("variant") if device else None
+    chosen = chosen or next((item.get("variant") for item in defaults.values() if item.get("variant")), None)
     names = []
     for variant in family.get("variants") or []:
         weights = variant.get("weights") or {}

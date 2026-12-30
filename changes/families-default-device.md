@@ -1,0 +1,1 @@
+- `families` marks as (default) the variant of the recommended device, the one `learn` takes, not the first device listed.
