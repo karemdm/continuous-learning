@@ -207,9 +207,9 @@ function helpText(s, newest) {
  */
 function paintButton(s, state, newest) {
   const { button, reason, toTrain } = s;
-  const unknown = s.info === null && !toTrain;  // the versions are not read yet: no label that could be wrong
+  const unknown = s.info === null;  // the versions are not read yet: no label that could be wrong
   const trainLabel = newest ? t("ui.learn.button_again") : t(trainKey(s.type));  // a version exists: the same words as Models > Train
-  button.querySelector(".learn-label").textContent = toTrain ? trainLabel : unknown ? t("ui.loading") : learnLabel(s, newest, state);
+  button.querySelector(".learn-label").textContent = unknown ? t("ui.loading") : toTrain ? trainLabel : learnLabel(s, newest, state);
   const later = s.learnable === false;  // no family of this kind yet: the route is not called at all
   const choice = s.getBlock();
   button.disabled = later || s.running !== null || !state || (!toTrain && !state.can_learn) || choice !== "";
@@ -217,7 +217,7 @@ function paintButton(s, state, newest) {
   const why = later ? t("ui.learn.reason.later") : state && !toTrain && !state.can_learn ? missing || t("ui.learn.reason.few", { ready: state.classes_ready }) : choice;
   // below the Normal images of the suggestions, the button says that it learns without suggesting
   button.title = unknown ? "" : [why || missing || helpText(s, newest), modelNote(s)].filter(Boolean).join(" ");
-  if (toTrain) {
+  if (toTrain && !unknown) {
     button.title = t(`${trainKey(s.type)}.help`);
   }
   // the goal line of Label already gives the Normal images the suggestions need: one number on screen
@@ -268,9 +268,11 @@ function paint(s) {
   hint.hidden = s.toTrain || running !== null || !newest || !state.can_learn;
   hint.querySelector(".learn-hint-text").textContent = hint.hidden ? "" : `${s.compact ? learnedText(newest) : ""} ${againText(newest.number, fresh, info.current ?? null, info.suggesting ?? null)}`.trim();
   paintSuggest(s, hint);
-  const auto = s.learnable && state ? state.auto ?? null : null;
-  s.autoRow?.update(auto);
-  s.autoBar?.update(auto);
+  if (info !== null) {  // before the state is read the bar keeps its room unseen (see `createAutoLearnBar`)
+    const auto = s.learnable && state ? state.auto ?? null : null;
+    s.autoRow?.update(auto);
+    s.autoBar?.update(auto);
+  }
   card.hidden = running === null && s.failed.hidden && (s.autoBar !== null || (line.hidden && hint.hidden && (s.autoRow?.element.hidden ?? true)));
   if (s.fold) {
     paintFold(s, shown, fresh > 0);

@@ -68,9 +68,9 @@ function paintBar(s) {
  * Create the bar.
  * @param {Object} options - how it works.
  * @param {HTMLElement[]} options.content - what the popover holds (the row of the setting, and the model line).
- * @returns {{element: HTMLElement, update: Function, refreshTexts: Function, close: Function}} the bar (hidden until
- *   `update` gets a block), `update(auto)` (draw the state; null hides the bar), `refreshTexts()` (after a change of
- *   language) and `close()` (close the popover).
+ * @returns {{element: HTMLElement, update: Function, refreshTexts: Function, close: Function}} the bar (it keeps its
+ *   room but is not seen until the first `update`, so the header does not move when the state arrives), `update(auto)`
+ *   (draw the state; null hides the bar), `refreshTexts()` (after a change of language) and `close()` (close the popover).
  */
 export function createAutoLearnBar({ content }) {
   const panelId = `auto-pop-${Math.random().toString(36).slice(2, 8)}`;
@@ -79,7 +79,7 @@ export function createAutoLearnBar({ content }) {
   const set = el("span", { class: "auto-bar-set" });
   const button = el("button", { type: "button", class: "btn btn-ghost auto-bar-button", "aria-haspopup": "dialog", "aria-controls": panelId }, label, state, el("span", { class: "auto-bar-dot", "aria-hidden": "true", text: "·" }), set);
   const panel = el("div", { class: "auto-pop", id: panelId, role: "dialog", hidden: true }, ...content);
-  const element = el("div", { class: "auto-bar", hidden: true }, button, panel);
+  const element = el("div", { class: "auto-bar is-pending" }, button, panel);
   const s = { auto: null, label, state, set, button, panel, element };
   const popover = createPopover({ wrapper: element, button, panel, onOpen: () => fitPanel(s) });
 
@@ -88,6 +88,7 @@ export function createAutoLearnBar({ content }) {
     element,
     update(next) {
       s.auto = next;
+      element.classList.remove("is-pending");
       element.hidden = !next;
       if (!next) {
         popover.close(false);
