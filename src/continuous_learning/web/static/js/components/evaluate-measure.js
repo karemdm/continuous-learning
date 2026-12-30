@@ -14,6 +14,7 @@ import { classChip, classOf, classSwatch } from "./class-chip.js";
 import { drawAnomalyMeasure } from "./evaluate-anomaly.js";
 import { glossNote } from "./evaluate-gloss.js";
 import { intervalBar } from "./interval-bar.js";
+import { percentDown, percentUp, targetPercent } from "./likely-choice.js";
 import { drawMultiMeasure } from "./evaluate-multi.js";
 import { reserveLink } from "./reserve-link.js";
 import { hiddenHead } from "./table-head.js";
@@ -164,28 +165,27 @@ export function evaluateNext({ status, shown, current, measured, missed = false,
 
 /**
  * Give the sentence about the Likely answers: how many, their share of the images kept to measure, how many of them are
- * right and how many are Don't know. The share right (rounded down, so 199 of 200 is 99%, never 100%) comes only with
- * enough Likely answers, with its 95% interval and whether that interval reaches the target; with fewer answers only the
- * counts, as on the coverage curve. A measure written before the interval existed keeps its plain sentence.
+ * right and how many are Don't know, rounded as everywhere else (`likely-choice.js`): the share right and the low end
+ * down (199 of 200 is 99%, never 100%), the high end up. The share right comes only with enough Likely answers,
+ * with its 95% interval and whether that interval reaches the target; with fewer answers only the counts, as on the
+ * coverage curve. A measure written before the interval existed keeps its plain sentence.
  * @param {{n: number, share: number, right?: number, min_answers?: number, accuracy: number|{value: number, low: number, high: number}|null}} likely - the `likely` of a measure.
  * @param {number} dont - the Don't know answers.
  * @param {number} target - the share right the Likely level aims at.
  * @returns {{key: string, params: Object<string, string>}} the i18n key and its parameters.
  */
 export function likelyText(likely, dont, target) {
-  const floor = (value) => formatPercent(Math.floor(value * 100 + 1e-9) / 100);
   const accuracy = likely.accuracy;
   const base = { n: formatNumber(likely.n), share: formatPercent(likely.share), dont: formatNumber(dont) };
   if (typeof accuracy === "number") {
-    return { key: "ui.evaluate.measure.likely", params: { ...base, right: formatNumber(Math.round(accuracy * likely.n)), accuracy: floor(accuracy) } };
+    return { key: "ui.evaluate.measure.likely", params: { ...base, right: formatNumber(Math.round(accuracy * likely.n)), accuracy: percentDown(accuracy) } };
   }
   const right = formatNumber(likely.right ?? 0);
   if (!accuracy) {
     return { key: "ui.evaluate.measure.likely_few", params: { ...base, right, min: formatNumber(likely.min_answers ?? 10) } };
   }
   const verdict = accuracy.low >= target ? "ui.evaluate.measure.likely_reaches" : accuracy.high < target ? "ui.evaluate.measure.likely_below" : "ui.evaluate.measure.likely_unsure";
-  const ceil = formatPercent(Math.ceil(accuracy.high * 100 - 1e-9) / 100);
-  return { key: verdict, params: { ...base, right, accuracy: floor(accuracy.value), low: floor(accuracy.low), high: ceil, target: formatPercent(target) } };
+  return { key: verdict, params: { ...base, right, accuracy: percentDown(accuracy.value), low: percentDown(accuracy.low), high: percentUp(accuracy.high), target: targetPercent(target) } };
 }
 
 /**

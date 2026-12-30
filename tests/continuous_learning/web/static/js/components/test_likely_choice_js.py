@@ -31,6 +31,27 @@ def test_the_chosen_likely_level_is_the_last_one_written_with_its_shares_rounded
 
 
 @needs_node
+def test_likely_shares_use_one_rounding_rule_the_count_as_usual_the_interval_never_narrower():
+    words = json.dumps(
+        {"ui.likely.cover": "{shown}/{total} ({share})", "ui.likely.right": "{value} ({low}-{high})"}
+    )
+    i18n_url = json.dumps(STATIC_DIR.joinpath("js", "shell", "i18n.js").as_uri())
+    measure_url = json.dumps(STATIC_DIR.joinpath("js", "components", "evaluate-measure.js").as_uri())
+    found = dom_run(
+        MODULE,
+        f"""globalThis.fetch = async () => ({{ ok: true, status: 200, json: async () => ({words}) }});
+        await (await import({i18n_url})).setLanguage("en", false);
+        const {{ likelyText }} = await import({measure_url});
+        const accuracy = {{ value: 0.6667, low: 0.4, high: 0.9093 }};
+        const measured = likelyText({{ n: 123, share: 123 / 130, right: 8, accuracy }}, 0, 0.9).params;
+        return [mod.percentUp(0.9093), mod.percentDown(0.9093), mod.coverText({{ n: 123, coverage: 123 / 130 }}, 130),
+                mod.rightText(accuracy), measured.share, measured.low, measured.high];""",
+    )
+    # Measure and the curve write 123 of 130 (94.6%) and the high end 90.9% the same way
+    assert found == ["91%", "90%", "123/130 (95%)", "66% (40%-91%)", "95%", "40%", "91%"]
+
+
+@needs_node
 def test_a_version_says_which_likely_level_it_used_and_why_it_kept_its_own():
     accuracy = "{value: 0.97, low: 0.92, high: 0.99}"
     used = (
