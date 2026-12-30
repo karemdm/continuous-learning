@@ -398,10 +398,12 @@ export function isAnomalyCard(card) {
  * @param {Object} card - a version card.
  * @param {boolean} [named=true] - name the metric; false in a column whose header names it already (masks and
  *   regions keep the name: their column names both metrics).
+ * @param {boolean} [short=false] - a short line for the table: an anomaly version without enough images to measure
+ *   says the counts and the floor without the sentence around them (the sentence goes in the tooltip).
  * @returns {string} the value with its interval and n (images), "Not enough data (n)", "Learned from the images kept to
  *   measure (n)" or "No reference".
  */
-export function referenceCell(card, named = true) {
+export function referenceCell(card, named = true, short = false) {
   const measure = card.measure ?? { status: "none" };
   const status = measureStatus(measure);
   const shapes = isShapeCard(card);
@@ -422,7 +424,7 @@ export function referenceCell(card, named = true) {
     return t(measure.multi_label ? "ui.models.versions.measured_multi" : boxes ? "ui.models.versions.measured_boxes" : "ui.models.versions.measured", { value, n });
   }
   if (status === "not_enough_data" && isAnomalyCard(card)) {
-    return t("ui.models.versions.not_enough_anomaly", { normal: formatNumber(measure.normal ?? 0), abnormal: formatNumber(measure.abnormal ?? 0), floor: formatNumber(measure.floor ?? 0) });
+    return t(short ? "ui.models.versions.not_enough_anomaly_short" : "ui.models.versions.not_enough_anomaly", { normal: formatNumber(measure.normal ?? 0), abnormal: formatNumber(measure.abnormal ?? 0), floor: formatNumber(measure.floor ?? 0) });
   }
   if (allLeftOut(measure)) {
     return t("ui.models.versions.left_out", { count: measure.similar_to_example, shown: formatNumber(measure.similar_to_example) });
