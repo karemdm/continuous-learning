@@ -1,0 +1,1 @@
+- Fixed: listing the jobs of a project no longer fails when a job's result is not a mapping.

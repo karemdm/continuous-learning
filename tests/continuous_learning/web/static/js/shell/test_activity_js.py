@@ -637,7 +637,9 @@ def test_a_paused_training_shows_the_epochs_it_kept_and_the_epoch_resume_starts(
     )
     assert "Kept 3 of 20 epochs, next 4" in shown[0]
     assert "Kept 0 of 20 epochs, next 1" in shown[1]  # a pause in the first epoch keeps none, and says so
-    assert shown[2] == "ui.activity.pause_epochs" and shown[3] is None  # only a training warns its epoch starts again
+    assert (
+        shown[2] == "ui.activity.pause_epochs" and shown[3] is None
+    )  # only a training warns its epoch starts again
 
 
 @needs_node
