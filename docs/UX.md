@@ -763,12 +763,19 @@ Uncertain, without marking the image).
   pencil: corrected; a batch-accepted label has a muted glyph and the tag "Batch", it does not teach); the tooltip
   says "Labeled by a person: Crack" and the mark. The chip of a suggestion is neutral (never the class colour),
   1.5 px dashed in `--suggest-line` (dotted for Don't know), with the class swatch and name and the level as an
-  icon and a word (Likely check, Uncertain triangle, Don't know question mark; never a percentage, a score or a
-  digit); its tooltip says "Suggestion: Crack, Likely. Not a label yet". Thumbnails of the Label queue and the
+  icon and a word (Likely check, Uncertain triangle, Don't know question mark; never a percentage), then the model
+  score as a decimal with the mark of the language ("Likely · 0.82", "Provável · 0,82"; the score of the first class,
+  of the box or of the mask; "—" for a suggestion without one, as the hard masks of some versions), always on screen
+  (it stays when the word gives way on a narrow strip); its tooltip says "Suggestion: Crack, Likely. Not a label yet"
+  and that the number is a score of the model, not a probability. An image kept to measure never shows a score (the
+  API leaves it out too, even when the person asked to see its suggestion). In Data the score is in the tooltips:
+  of the suggestion chip of a tile (read the first time the pointer rests on it) and of the marks chip of a tile of
+  objects (the scores of its suggestions); there is no filter by score. Thumbnails of the Label queue and the
   Data grid have a solid frame for a person's label, a dashed one for a suggestion and none for nothing yet; the
   selection ring always wins. The legend line (a sample of each chip and its meaning) sits under the queue.
   In the anomaly type the chip says the side first: "Abnormal · Crack · Likely" for a defect class, "Normal · Uncertain"
-  for the reserved class (the answer bar and the Info tab); the side is never a score. The Info tab adds "Looks like"
+  for the reserved class (the answer bar and the Info tab), then the anomaly score and the threshold of the version
+  on the same scale ("0.73 · threshold 0.50"; "—" while the version has no threshold). The Info tab adds "Looks like"
   with one sentence of why, by side and level (for example "Different from the Normal images by more than the
   threshold of this version"). The Learn button counts what it learns from: "Learn from 320 Normal images".
 - **Suggestions to review** (built, Label): above the work area the review filter splits the images in scope
@@ -835,7 +842,8 @@ version shown kept no such order, the **?** is outlined and the popover says so.
 - **Most different first** (built, Label, anomaly): in "Suggestions to review" of an anomaly type the Order menu
   adds **Most different first** (`sort=different`): the suggestions by how far the image is from Normal on the
   score of the version shown (the score of the defect side, or one minus the score of the Normal side), so the
-  clearest defects come first and the doubtful ones last. The score itself is never shown; the levels stay words.
+  clearest defects come first and the doubtful ones last. The chip of each suggestion shows that score beside its
+  level.
 - **Reject in an anomaly type with two classes** (built, Label): with Normal and one defect class, **X** answers
   "It is <the other class>" at once (the button reads "It is Normal" on a Defect suggestion), the toast says
   "Corrected to Normal." with Undo; a second, quiet button **Send to “To label”** keeps the plain reject (the image

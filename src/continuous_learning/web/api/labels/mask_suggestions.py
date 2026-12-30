@@ -27,9 +27,10 @@ class MaskSuggestionOut(BaseModel):
     """One suggested mask or region of ``GET .../suggestions/{image_id}`` (never a label until answered).
 
     ``kind`` is ``mask`` (one object) or ``region`` (the pixels of a class, one unit). ``bbox`` and
-    ``area`` are relative to the image; the level is a word, never a number (``score`` only orders and
-    filters). ``check`` is true for a suggestion a version found on an image a person marked as having no
-    object: accepting it takes that mark off.
+    ``area`` are relative to the image; the level is a word, and ``score`` (the model score, never a
+    probability) orders, filters and is shown beside it; it is null on an image kept to measure. ``check``
+    is true for a suggestion a version found on an image a person marked as having no object: accepting it
+    takes that mark off.
     """
 
     id: str
@@ -37,7 +38,7 @@ class MaskSuggestionOut(BaseModel):
     class_id: str
     bbox: list[float]
     area: float
-    score: float
+    score: float | None
     level: str
     check: bool = False
 
@@ -50,10 +51,12 @@ def live_masks(record: LabelRecord, include_reference: bool = False) -> list[Mas
         include_reference: True to give the suggestions of an image whose reference no person has seen.
 
     Returns:
-        The suggestions; none for an image kept to measure that nobody has seen.
+        The suggestions; none for an image kept to measure that nobody has seen, and without their scores
+        when ``include_reference`` gives them.
     """
     if record.reference_hidden(include_reference):
         return []
+    blind = record.reference_hidden()
     return [
         MaskSuggestionOut(
             id=str(item["id"]),
@@ -61,7 +64,7 @@ def live_masks(record: LabelRecord, include_reference: bool = False) -> list[Mas
             class_id=str(item["class"]),
             bbox=[float(value) for value in item["bbox"]],
             area=float(item["area"]),
-            score=float(item["score"]),
+            score=None if blind else float(item["score"]),
             level=str(item["level"]),
             check=bool(item.get("check")),
         )

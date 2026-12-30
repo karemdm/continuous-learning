@@ -9,10 +9,15 @@
  * - The chip of a suggestion is neutral (never the class colour) with a dashed outline (dotted for Don't know), the
  *   class swatch and name, and the level as an icon and a word. The level is never a percentage and never colour
  *   alone: Likely has a check, Uncertain a triangle, Don't know a question mark; Don't know offers no class.
+ * - Beside the level, the model score as a decimal with the mark of the language ("Likely · 0.82"), never a
+ *   percentage; its tooltip says it is a score of the model, not a probability (`addScore`). An anomaly suggestion
+ *   says its score and the threshold ("0.73 · threshold 0.50"); a suggestion without a score says "—". An image kept
+ *   to measure never shows a score.
  * @module components/provenance-chip
  */
 
 import { el } from "../shell/dom.js";
+import { formatDecimal } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { classSwatch, onColor } from "./class-chip.js";
@@ -96,6 +101,47 @@ export function suggestionChip(item, level, extra = "", rejected = [], anomaly =
     named ? el("span", { class: "suggest-name", text: suggestedName(named, anomaly) }) : null,
     el("span", { class: "suggest-level" }, el("span", { class: "suggest-icon", "aria-hidden": "true" }, icon(LEVEL_ICONS[level])), el("span", { class: "suggest-word", text: levelText(level) })),
   );
+}
+
+/**
+ * Give the words of the model score of a suggestion: the short text beside the level and the sentence of its tooltip.
+ * @param {{value: ?number, threshold?: ?number, anomaly?: boolean}} score - the score (null when the suggestion has
+ *   none: a hard mask, "None of these"); in the anomaly type how different from Normal the image is, with the
+ *   threshold of the version on that scale (null without one).
+ * @returns {{text: string, said: string}} for example `{text: "0.82", said: "Model score 0.82: ..."}`, or "—" and why.
+ */
+export function scoreWords(score) {
+  if (score.anomaly) {
+    if (score.value == null || score.threshold == null) {
+      return { text: "—", said: t("ui.learn.score.said_no_threshold") };
+    }
+    const values = { score: formatDecimal(score.value), threshold: formatDecimal(score.threshold) };
+    return { text: t("ui.learn.score.anomaly", values), said: t("ui.learn.score.said_anomaly", values) };
+  }
+  if (score.value == null) {
+    return { text: "—", said: t("ui.learn.score.said_none") };
+  }
+  const shown = formatDecimal(score.value);
+  return { text: shown, said: t("ui.learn.score.said", { score: shown }) };
+}
+
+/**
+ * Add the model score beside the level of a suggestion chip and say it in its tooltip and accessible name.
+ * @param {HTMLElement} chip - the chip (`suggestionChip` or `setSuggestionChip`).
+ * @param {?{value: ?number, threshold?: ?number, anomaly?: boolean}} score - the score (`scoreWords`), or null on
+ *   an image kept to measure: nothing is added.
+ * @returns {HTMLElement} the same chip.
+ */
+export function addScore(chip, score) {
+  if (!score) {
+    return chip;
+  }
+  const words = scoreWords(score);
+  chip.querySelector(".suggest-level")?.append(el("span", { class: "suggest-score", text: words.text }));
+  const said = `${chip.title}. ${words.said}`;
+  chip.title = said;
+  chip.setAttribute("aria-label", said);
+  return chip;
 }
 
 /**

@@ -17,10 +17,10 @@ A version writes one suggestion per connected part of each mask (``mask_parts.ke
 areas are two suggestions with their own boxes; a part of an object keeps its score, a part of a region gets
 the mean probability under its own pixels.
 
-``bbox`` and ``area`` are relative to the image. The level is ``likely`` or ``uncertain``, never shown as a
-number. The suggestions of an image are ordered Uncertain first, then Likely, best score first inside a level
-(``review.suggestion_rank``). A mask that overlaps a mask a person rejected on the image, of the same
-class and by ``REJECTED_IOU`` or more, is left out until the rejection is forgotten.
+``bbox`` and ``area`` are relative to the image. The level is ``likely`` or ``uncertain``, shown as a word
+with the score beside it. The suggestions of an image are ordered Uncertain first, then Likely, best score
+first inside a level (``review.suggestion_rank``). A mask that overlaps a mask a person rejected on the
+image, of the same class and by ``REJECTED_IOU`` or more, is left out until the rejection is forgotten.
 
 A **check** (``check: true``) is a suggestion on an image a person marked as having no object (complete with
 no shape, or a class marked "not here") that contradicts the mark (``contradicting_masks``), as for boxes

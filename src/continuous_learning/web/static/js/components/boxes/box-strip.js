@@ -12,7 +12,7 @@ import { classSwatch } from "../class-chip.js";
 import { SIZE_MAX, SIZE_MIN, sizeOfSlider, SLIDER_STEPS, sliderOfSize } from "../shapes/mask-pixels.js";
 import { KIND_WORDS } from "../shapes/mask-review.js";
 import { positionText } from "../label/label-queue.js";
-import { suggestionChip } from "../provenance-chip.js";
+import { addScore, suggestionChip } from "../provenance-chip.js";
 import { answerSuggestion } from "./box-answers.js";
 import { copiedText, paintCopy } from "./box-copy.js";
 import { paintCopyPick } from "./box-copy-pick.js";
@@ -154,7 +154,7 @@ export function paintStrip(s) {
   }
   if (guess) {
     holder.dataset.review = "yes";
-    holder.replaceChildren(...(held ? [held[0]] : []), ...reviewStrip(s, guess));
+    holder.replaceChildren(...(held ? [held[0]] : []), ...reviewStrip(s, guess, held !== null));
     return;
   }
   const current = s.byId.get(s.currentId);
@@ -223,17 +223,20 @@ export function fixTools(s) {
 }
 
 /**
- * Build the strip of the suggested box that is selected: its place in the list, its chip and the answers.
+ * Build the strip of the suggested box that is selected: its place in the list, its chip with the model score beside
+ * the level ("—" for the hard masks of a version without scores; none on an image kept to measure) and the answers.
  * @param {Object} s - the state of the screen (`createState`).
  * @param {Object} guess - the suggested box.
+ * @param {boolean} [held=false] - the image is kept to measure: its score is never shown.
  * @returns {HTMLElement[]} the parts of the strip.
  */
-export function reviewStrip(s, guess) {
+export function reviewStrip(s, guess, held = false) {
   const look = s.review.look(guess);
   const editing = s.review.editing();
+  const hard = s.shaped && !s.review.scored();
   return [
     el("span", { class: "current-state", text: t(s.shaped ? "ui.maskreview.position" : "ui.boxreview.position", { kind: s.shaped ? t(KIND_WORDS[guess.kind]) : "", index: formatNumber(s.review.index() + 1), total: formatNumber(s.review.count()) }) }),
-    suggestionChip(s.byId.get(look.classId) ?? null, guess.level),
+    addScore(suggestionChip(s.byId.get(look.classId) ?? null, guess.level), held ? null : { value: hard ? null : (guess.score ?? null) }),
     el(
       "span",
       { class: "answer-buttons", role: "group", "aria-label": t("ui.review.answers") },

@@ -21,7 +21,7 @@ export function scored(s) {
  * @returns {boolean} true when it is shown.
  */
 export function shown(s, item) {
-  return !scored(s) || (Number(item.score ?? 0) >= s.threshold && s.levels.has(item.level));
+  return !scored(s) || ((item.score == null || Number(item.score) >= s.threshold) && s.levels.has(item.level));
 }
 
 /** The suggestions that wait for an answer, the test of one that is drawn and those the keys can reach. */

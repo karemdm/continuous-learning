@@ -20,13 +20,13 @@ class BoxSuggestionOut(BaseModel):
     """One suggested box of ``GET .../suggestions/{image_id}`` (never a label until a person answers it).
 
     ``check`` is true for a box a version found on an image a person marked as having no object: accepting it
-    takes that mark off.
+    takes that mark off. ``score`` is the model score (null on an image kept to measure).
     """
 
     id: str
     class_id: str
     bbox: list[float]
-    score: float
+    score: float | None
     level: str
     check: bool = False
 
@@ -41,6 +41,10 @@ class SuggestionOut(BaseModel):
     ``suggestion_changed``). ``classes``, in a project with several classes per image, lists every class whose
     score reaches its threshold (empty: "none of these"); null otherwise. ``rejected_none`` says that it
     offers a class because a person rejected "none of these" on the image (the rejection still stands).
+    ``score`` is the model score a screen shows beside the level, never a probability: the score of the
+    first class, or in the anomaly type how different from Normal the image is, with ``threshold`` the
+    threshold of the version on that scale (null without one). Every score is null on an image kept to
+    measure, even when ``include_reference`` gives its suggestion.
     """
 
     image_id: str
@@ -60,6 +64,8 @@ class SuggestionOut(BaseModel):
     provides_scores: bool | None = None
     classes: list[TopOut] | None = None
     rejected_none: bool = False
+    score: float | None = None
+    threshold: float | None = None
 
 
 class AcceptSet(Strict):

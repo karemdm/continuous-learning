@@ -150,6 +150,17 @@
 .info-list .suggest-name { overflow: visible; text-overflow: clip; white-space: normal; }
 .suggest-level { flex: none; display: inline-flex; align-items: center; gap: 2px; font-weight: var(--weight-medium); }
 .suggest-icon { display: inline-grid; }
+/* the model score beside the level ("Likely · 0.82"): a number of the model, never a percentage; it stays when the
+   word of the level gives way on a narrow strip */
+.suggest-score {
+  min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--text-2); font-variant-numeric: tabular-nums;
+}
+.suggest-score::before { content: "·"; margin-inline: var(--space-1); }
+/* a cramped chip keeps its class name and cuts the score instead (the tooltip says it whole) */
+.suggest-chip:has(.suggest-score) > .suggest-name { flex-shrink: 0; max-inline-size: 8em; }
+.suggest-chip > .suggest-level:has(.suggest-score) { flex-shrink: 1; min-inline-size: 0; }
+.info-list .suggest-chip:has(.suggest-score) > .suggest-name { flex-shrink: 1; max-inline-size: none; }
 .suggest-icon .icon { inline-size: var(--icon-sm); block-size: var(--icon-sm); }
 .is-likely > .suggest-level .suggest-icon, .chip-level.is-likely .suggest-icon { color: var(--conf-likely); }
 .is-uncertain > .suggest-level .suggest-icon, .chip-level.is-uncertain .suggest-icon { color: var(--conf-uncertain); }

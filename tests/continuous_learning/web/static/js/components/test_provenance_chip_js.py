@@ -38,3 +38,27 @@ def test_the_chip_of_a_set_names_every_class_and_a_dont_know_set_names_none():
         """,
     )
     assert shown == ["Sky, Tree", 2, None]
+
+
+@needs_node
+def test_the_score_sits_beside_the_level_and_its_tooltip_says_it_is_not_a_probability():
+    shown = dom_run(
+        ("components", "provenance-chip.js"),
+        """
+        const crack = { name: "Crack", color: "#ff0000" };
+        const words = (score) => {
+          const chip = mod.addScore(mod.suggestionChip(crack, "likely"), score);
+          return [chip.querySelector(".suggest-level .suggest-score")?.textContent ?? null, chip.title];
+        };
+        return [words({ value: 0.823 }), words({ value: null }), words({ value: 0.73, threshold: 0.5, anomaly: true }),
+          words({ value: 0.2, threshold: null, anomaly: true }), words(null)];
+        """,
+    )
+    said = "ui.learn.suggestion.is"
+    assert shown == [
+        ["0.82", f"{said}. ui.learn.score.said"],
+        ["—", f"{said}. ui.learn.score.said_none"],
+        ["ui.learn.score.anomaly", f"{said}. ui.learn.score.said_anomaly"],
+        ["—", f"{said}. ui.learn.score.said_no_threshold"],
+        [None, said],  # an image kept to measure: no score at all
+    ]

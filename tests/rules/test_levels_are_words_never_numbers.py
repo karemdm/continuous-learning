@@ -1,9 +1,9 @@
-"""A suggestion shows its level as an icon and a word, never a percentage, a score or a margin.
+"""A suggestion shows its level as an icon and a word, with the model score beside it, never a percentage.
 
 The texts that carry a level or a suggestion (the level words, the suggestion and provenance sentences, the
-legend) have no ``%`` and no digit, and the chip that draws a suggestion never reads its score. The numbers
-of a suggestion (``top[].score``, ``near[].similarity``) stay in the Info tab, never on a face, a list or a
-tooltip.
+legend) have no ``%`` and no digit; the score is a decimal written with the mark of the language, beside the
+word, and its texts never say it as a percentage. The chip never reads the margin or the similarity of a
+suggestion.
 """
 
 import json
@@ -26,6 +26,16 @@ def test_level_and_provenance_texts_have_no_percentage_or_digit(lang):
     assert not bad
 
 
-def test_the_chips_never_read_a_score():
+@pytest.mark.parametrize("lang", ["pt", "en"])
+def test_score_texts_have_no_percentage(lang):
+    texts = json.loads((ROOT / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
+    found = {key: text for key, text in texts.items() if key.startswith("ui.learn.score.")}
+    assert len(found) >= 5
+    assert not [key for key, text in found.items() if "%" in text]
+
+
+def test_the_chips_write_the_score_as_a_decimal_never_a_percentage():
     code = CHIP.read_text(encoding="utf-8")
-    assert "score" not in code and "similarity" not in code and "margin" not in code and "%" not in code
+    assert "formatDecimal(" in code
+    assert "formatPercent" not in code and "%" not in code
+    assert "similarity" not in code and "margin" not in code

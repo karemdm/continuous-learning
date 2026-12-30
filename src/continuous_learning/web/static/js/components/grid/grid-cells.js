@@ -11,6 +11,7 @@ import { wordsFor } from "../shapes/shape-words.js";
 import { stateHint, stateIcon, stateOf, stateText } from "../status-mark.js";
 import { isNoneOfThese, miniSetChips, setText } from "../class-set.js";
 import { LEVEL_ICONS, personText, suggestionChip, suggestionText } from "../provenance-chip.js";
+import { showOutlineScores } from "./grid-score.js";
 
 const RETRY_MS = 1500;  // how long a thumbnail that failed waits before it is asked once more
 
@@ -18,7 +19,8 @@ const RETRY_MS = 1500;  // how long a thumbnail that failed waits before it is a
  * Build the chip of a type of boxes: the state and the number of boxes, as in the Label queue, and the icon of the
  * level of a suggestion that waits for an answer with the number of suggested objects, which the outlines write
  * when they are read (dashed, like the suggested boxes on the picture; dotted for Don't know). The outlines on
- * the picture say the classes, in their colours, for the labels and the suggestions alike.
+ * the picture say the classes, in their colours, for the labels and the suggestions alike. Its tooltip also gives the
+ * model scores of the suggestions once the outlines are read (`grid-score.js`).
  * @param {Object} image - the image, with its `status`, `boxes` and `suggestion`.
  * @param {string} state - its state (`stateOf`).
  * @param {{level: string, said: string}|null} guess - the level of its suggestion and the words that say it, or
@@ -32,7 +34,7 @@ function marksChip(image, state, guess, shaped) {
   const said = [marked ? stateHint(image, wordsFor(shaped)) : "", guess?.said ?? ""].filter(Boolean).join(" · ");
   return el(
     "span",
-    { class: `thumb-marks${level ? ` is-suggested is-${level}` : ""}`, title: said },
+    { class: `thumb-marks${level ? ` is-suggested is-${level}` : ""}`, title: said, "data-said": said },
     marked ? stateIcon(state) : null,
     marked ? el("span", { class: "thumb-marks-boxes", "aria-hidden": "true", text: String(image.boxes ?? 0) }) : null,  // a count chip: the outlines on the picture say the kind
     level ? el("span", { class: "suggest-icon", "aria-hidden": "true" }, icon(LEVEL_ICONS[level])) : null,
@@ -80,6 +82,7 @@ export function paintClass(cell, image, classes, shaped) {
     if (count) {
       count.textContent = cell.dataset.guesses ?? "";  // the outlines counted the suggestions
     }
+    showOutlineScores(cell);  // and gave their scores
   } else if (guess) {
     cell.append(el("span", { class: "thumb-suggest" }, suggestionChip(guessed, guess.level, "is-mini", rejected)));
   }

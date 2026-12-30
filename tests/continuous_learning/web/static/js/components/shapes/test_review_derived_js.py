@@ -58,7 +58,7 @@ return [
 ];
 """,
     )
-    assert found == [True, False, False, False, True]
+    assert found == [True, False, False, True, True]  # no score (kept to measure): the slider lets it pass
 
 
 @needs_node

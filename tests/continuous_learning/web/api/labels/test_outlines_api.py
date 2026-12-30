@@ -71,12 +71,13 @@ def test_outline_of_skips_an_object_with_nothing_to_draw():
 
 def test_outlines_of_add_the_pending_suggestions_after_the_objects_up_to_the_limit():
     box = {"kind": "box", "class": "c1", "bbox": [0.1, 0.1, 0.2, 0.2]}
-    guess = {"kind": "box", "class": "c2", "bbox": [0.5, 0.5, 0.2, 0.2], "level": "uncertain"}
-    drawn = outlines_of([box], [guess])
-    assert [(item.class_id, item.suggested, item.level) for item in drawn] == [
-        ("c1", False, None),
-        ("c2", True, "uncertain"),
+    guess = {"kind": "box", "class": "c2", "bbox": [0.5, 0.5, 0.2, 0.2], "level": "uncertain", "score": 0.4}
+    drawn = outlines_of([{**box, "score": 1.0}], [guess])
+    assert [(item.class_id, item.suggested, item.level, item.score) for item in drawn] == [
+        ("c1", False, None, None),
+        ("c2", True, "uncertain", 0.4),
     ]
+    assert outlines_of([], [guess], no_score=True)[0].score is None  # kept to measure, or hard masks
     assert len(outlines_of([box] * OBJECTS_MAX, [guess])) == OBJECTS_MAX
 
 

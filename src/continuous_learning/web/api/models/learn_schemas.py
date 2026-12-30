@@ -81,10 +81,10 @@ class ModelsOut(BaseModel):
 
 
 class TopOut(BaseModel):
-    """One of the best classes of a suggestion."""
+    """One of the best classes of a suggestion (``score`` is null on an image kept to measure)."""
 
     class_id: str
-    score: float
+    score: float | None
 
 
 class NearOut(BaseModel):
