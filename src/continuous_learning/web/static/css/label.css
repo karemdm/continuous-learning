@@ -203,7 +203,6 @@
 @container stage-top (min-width: 560px) {
   .label-stage-top > .label-stage-head { flex: 0 1 auto; max-inline-size: 40%; }
   .label-stage-top > .label-current { flex: 1 1 0; }
-  .label-stage-top:has(> .label-current > .answer-buttons) > .label-stage-head { max-inline-size: 28%; }  /* the room goes to the suggestion and its answers */
   .label-stage-top > :not(.label-stage-head):not(.label-current):not(.geo-strip) { order: 1; }  /* a strip of the held images goes under the row */
   /* the options of the shape tools take their own line, but with a geometry warning they join the name and the
      state strip and the warning takes the line of its own: two lines with or without it, so the image keeps its
@@ -231,11 +230,13 @@
 @container stage-top (max-width: 720px) {
   .label-app[data-kind="classes"]:has(.label-check:not([hidden])) .current-state { display: none; }  /* the chip says it */
 }
-.label-name { flex: 0 1 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-md); line-height: 1.25; }
+/* the file name is the last part of the head to shrink: the position and the size give way first, and the name keeps
+   at least 16 characters (all of it is in its title) */
+.label-name { flex: 0 1 auto; min-inline-size: min(16ch, 100%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-md); line-height: 1.25; }
 @media (max-width: 767px) {
   .label-name { display: none; }  /* the file name is in the Info tab */
 }
-.label-meta { flex: none; min-inline-size: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-base); font-variant-numeric: tabular-nums; }
+.label-meta { flex: 0 1000 auto; min-inline-size: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--text-base); font-variant-numeric: tabular-nums; }
 .label-save { flex: none; display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 0 auto; font-weight: var(--weight-medium); color: var(--muted); }
 .label-save[data-state="saved"] { color: var(--ok); }
 .label-save[data-state="error"] { color: var(--danger); }

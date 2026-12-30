@@ -1,0 +1,1 @@
+- Label: the image file name is shown whole when there is room and keeps at least 16 characters; the position and size beside it give way first.

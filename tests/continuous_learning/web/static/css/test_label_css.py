@@ -390,12 +390,10 @@ def test_the_answers_end_the_strip_so_accept_does_not_move_with_the_class_name()
 
 
 def test_the_class_chip_of_the_review_strip_keeps_its_name_on_a_narrow_strip():
-    # the answers squeezed the chip to one letter: they take their short words and the file name gives way
+    # the answers squeezed the chip to one letter: they take their short words
     css = read_label_css()
     assert ".label-current > .suggest-chip { max-inline-size: 14rem;" in css
     assert ".label-current > .suggest-chip .suggest-word { display: none; }" in css
-    head = ".label-stage-top:has(> .label-current > .answer-buttons) > .label-stage-head"
-    assert f"{head} {{ max-inline-size: 28%; }}" in css
     assert "@container (max-width: 640px) {\n  .answer-buttons .answer-long { display: none; }" in css
     assert ".answer-buttons .answer-short { display: inline; }" in css
 
@@ -524,9 +522,12 @@ def test_the_status_of_the_sam_bar_takes_two_lines_instead_of_a_few_letters():
     assert "-webkit-line-clamp: 2" in rule and "white-space: nowrap" not in rule
 
 
-def test_the_position_line_keeps_its_whole_width_on_a_wide_row_and_shrinks_on_a_phone():
+def test_the_file_name_is_the_last_part_of_the_head_to_shrink():
+    # the position line gives way first and the name keeps 16 characters, with or without answers in the strip
     css = read_static("css", "label.css")
-    assert ".label-meta { flex: none; min-inline-size: 0;" in css
+    assert ".label-meta { flex: 0 1000 auto; min-inline-size: 0;" in css
+    assert ".label-name { flex: 0 1 auto; min-inline-size: min(16ch, 100%);" in css
+    assert "> .label-stage-head { max-inline-size: 28%; }" not in css
     assert ".label-meta { flex: 0 1 auto;" in read_static("css", "label-responsive.css")
 
 
