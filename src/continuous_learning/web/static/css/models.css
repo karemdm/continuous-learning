@@ -201,11 +201,12 @@
 @media (min-width: 768px) {
   .versions-table tbody td { block-size: 40px; padding-block: 0; white-space: nowrap; max-inline-size: 12rem; overflow: hidden; text-overflow: ellipsis; }  /* narrow enough that the "Current" column stays inside the frame at 1280 px */
   .versions-table tbody td:first-child { max-inline-size: none; overflow: visible; }
+  .versions-table tbody td:nth-child(2) { max-inline-size: none; white-space: normal; line-height: 1.25; }  /* the family takes the free room and wraps to two lines before it is cut */
   .versions-table tbody td:first-child > .btn + .btn { margin-inline-start: var(--space-2); }
   .versions-table tbody td:first-child > .btn:first-child { min-inline-size: 5ch; justify-content: flex-start; }  /* m9 and m10: the runs beside them line up */
 }
 @media (min-width: 1440px) {
-  .versions-table tbody td { max-inline-size: 22rem; }  /* a wide window has the room for the whole family name */
+  .versions-table tbody td { max-inline-size: 22rem; }
 }
 
 /* phone: a version is a card, one fill. Line 1: "m7" and the family (it wraps); line 2: the
