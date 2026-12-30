@@ -41,7 +41,7 @@ from continuous_learning.ml.segmentation.state import is_segmenter, segment_lear
 from continuous_learning.ml.versions.card_warnings import shown_warnings
 from continuous_learning.ml.versions.data_state import data_changed, labels_fingerprint
 from continuous_learning.ml.versions.model_export import is_exportable
-from continuous_learning.ml.versions.models import list_cards, support_missing
+from continuous_learning.ml.versions.models import lacks_model_files, list_cards, support_missing
 from continuous_learning.ml.versions.versions import list_runs, read_current, run_of, suggesting_version
 from continuous_learning.projects.project_models import ANOMALY, DETECTION
 from continuous_learning.web.api.deps import (
@@ -199,7 +199,8 @@ def models(
     Returns:
         The cards, newest first (each with ``run``: the ``{job, seq}`` of the run that made it, and
         ``needs_reinstall``: its family lost its extra, so it cannot suggest until it is installed again;
-        ``exportable``: it can be exported to ONNX (``ml/versions/model_export.py``);
+        ``exportable``: it can be exported to ONNX (``ml/versions/model_export.py``); ``model_files_missing``:
+        a file of its model is not in its folder (an archive imported without them), so it cannot suggest;
         ``data_changed``: the labels of the type changed since it learned;
         ``stale``: a version that derives boxes follows an older region version; ``warned`` and
         ``params_used``: the warnings it kept and the parameters they changed, ``card_warnings``), the
@@ -327,7 +328,8 @@ def shown_cards(
         The cards, oldest first, each with ``support_missing`` (how many of the images it learned from the
         project no longer has; None when the list was not kept), ``data_changed`` (the labels of the type
         changed since it learned; None when the card kept no fingerprint), ``run``, ``needs_reinstall``,
-        ``exportable``, ``source_stale``, ``stale`` and the warnings it kept.
+        ``exportable``, ``model_files_missing`` (a file of its model is not in its folder: an archive
+        imported without them), ``source_stale``, ``stale`` and the warnings it kept.
     """
     project_dir = images.projects.path_of(project_id)
     project_types = images.projects.get(project_id).types
@@ -345,6 +347,7 @@ def shown_cards(
                 "run": made_by.get(int(card["number"])),
                 "needs_reinstall": card.get("family") in reinstall,
                 "exportable": is_exportable(families, components, project_dir, annotation_type, card),
+                "model_files_missing": lacks_model_files(project_dir, card),
                 "source_stale": is_stale(project_dir, card, DETECTION in project_types),
                 "stale": derived.stale(project_dir, families, card),
                 **shown_warnings(card),

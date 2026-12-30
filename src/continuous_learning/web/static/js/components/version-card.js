@@ -308,7 +308,8 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
     buttons.push(el("button", { type: "button", class: "btn btn-primary", onclick: () => actions.makeCurrent(card.number) }, icon("check"), el("span", { text: t("ui.models.versions.make_current") })));
   }
   const shapes = isShapeCard(card);
-  if (isCurrent && answersImages(card)) {
+  const filesMissing = card.model_files_missing === true;  // imported without the files of its model: nothing that loads it
+  if (isCurrent && answersImages(card) && !filesMissing) {
     buttons.push(el("button", { type: "button", class: "btn btn-secondary", disabled: predicting?.busy === true, onclick: () => actions.predict(card.number) }, icon("sparkle"), el("span", { text: t("ui.models.predict.button") })));
   }
   if (card.exportable === true) {  // the server decides which versions export to ONNX
@@ -316,8 +317,9 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
   }
   if (card.exportable === false) {  // stays in view, disabled, with the reason
     const exportReason = `export-reason-${card.number}`;
-    buttons.push(el("button", { type: "button", class: "btn btn-secondary", disabled: true, title: t("ui.models.export.unavailable"), "aria-describedby": exportReason }, icon("download"), el("span", { text: t("ui.models.export.button") })));
-    buttons.push(el("span", { id: exportReason, class: "sr-only", text: t("ui.models.export.unavailable") }));
+    const why = t(filesMissing ? "ui.models.versions.files_missing_help" : "ui.models.export.unavailable");
+    buttons.push(el("button", { type: "button", class: "btn btn-secondary", disabled: true, title: why, "aria-describedby": exportReason }, icon("download"), el("span", { text: t("ui.models.export.button") })));
+    buttons.push(el("span", { id: exportReason, class: "sr-only", text: why }));
   }
   const reasonId = `compare-reason-${card.number}`;
   buttons.push(el("button", { type: "button", class: "btn btn-secondary", disabled: !canCompare, title: canCompare ? null : t("ui.models.compare.needs_two"), "aria-describedby": canCompare ? null : reasonId, onclick: () => actions.compare(card.number) }, icon("compare"), el("span", { text: t("ui.models.compare.with") })));
@@ -326,9 +328,10 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
   }
   // the only place a version is deleted: a visible button, not a menu of one item
   buttons.push(el("button", { type: "button", class: "btn btn-secondary btn-danger-outline", "aria-label": t("ui.models.versions.delete_named", { model: card.number }), onclick: () => actions.remove(card.number) }, icon("trash"), el("span", { text: t("ui.models.delete.button") })));
-  const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h2", { text: title }), isCurrent ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.versions.current") })) : null, (isCurrent || suggesting === card.number) && card.data_changed === true ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.data_changed_help"), text: t("ui.models.versions.data_changed") }) : null, shapes && card.output ? el("span", { class: "badge", text: t(card.output === "region_probs" ? "ui.models.output.region_probs" : "ui.models.output.instance_masks") }) : null, card.source_stale ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.stale_help"), text: t("ui.models.versions.stale") }) : null, card.stale ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.stale_regions_help"), text: t("ui.models.versions.stale_regions") }) : null, card.needs_reinstall ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.needs_reinstall_help"), text: t("ui.models.versions.needs_reinstall") }) : null), el("div", { class: "card-actions" }, ...buttons));
+  const head = el("div", { class: "run-head" }, el("div", { class: "run-title" }, el("h2", { text: title }), isCurrent ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.versions.current") })) : null, (isCurrent || suggesting === card.number) && card.data_changed === true ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.data_changed_help"), text: t("ui.models.versions.data_changed") }) : null, shapes && card.output ? el("span", { class: "badge", text: t(card.output === "region_probs" ? "ui.models.output.region_probs" : "ui.models.output.instance_masks") }) : null, card.source_stale ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.stale_help"), text: t("ui.models.versions.stale") }) : null, card.stale ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.stale_regions_help"), text: t("ui.models.versions.stale_regions") }) : null, card.needs_reinstall ? el("span", { class: "badge badge-warn", title: t("ui.models.versions.needs_reinstall_help"), text: t("ui.models.versions.needs_reinstall") }) : null, filesMissing ? el("span", { class: "badge badge-warn", text: t("ui.models.versions.files_missing") }) : null), el("div", { class: "card-actions" }, ...buttons));
   const note = card.source && card.approach === "derived" && !shapes ? el("p", { class: "muted version-source", text: [t(card.source.type === ANOMALY ? "ui.models.versions.follows_anomaly" : "ui.models.versions.follows", { model: card.source.model }), isCurrent ? t("ui.models.predict.derived") : ""].filter(Boolean).join(" ") }) : isCurrent && !answersImages(card) ? el("p", { class: "muted", text: t("ui.models.predict.memory") }) : card.output === "region_probs" && card.provides_scores === false ? el("p", { class: "muted", text: t("ui.models.output.no_scores") }) : null;
   const status = predicting ? el("p", { class: "muted", role: "status", text: predicting.text }) : null;
+  const missing = filesMissing ? el("p", { class: "muted version-files-missing", text: t("ui.models.versions.files_missing_help") }) : null;
   const boxes = isBoxCard(card) || shapes;
   const examplesNote = shapes ? t("ui.models.card.object_note", { objects: formatNumber(card.counts?.instances ?? 0) }) : boxes ? t("ui.models.card.box_note", { boxes: formatNumber(card.counts?.instances ?? 0) }) : "";
   const accepted = review && review.reviewed > 0
@@ -342,7 +345,7 @@ export function drawVersionCard(card, { families, classes, isCurrent, canCompare
   const dataLink = card.support_missing !== null && actions.exportData ? el("button", { type: "button", class: "btn btn-link version-data-link", onclick: () => actions.exportData(card.number) }, icon("download"), el("span", { text: t("ui.versiondata.link") })) : null;
   const params = finetuned && Object.keys(card.params ?? {}).length > 0 ? el("details", { class: "run-params" }, el("summary", { text: t("ui.models.run.params") }), el("dl", { class: "facts" }, ...paramRows(card, family).flatMap(([label, value]) => [el("dt", { text: label }), el("dd", { text: value })]))) : null;
   const curves = finetuned && (card.history?.length ?? 0) > 0 ? drawCurves({ history: card.history, epochs: card.history.length, type: card.type }, card.best_epoch ?? null, view) : null;
-  return el("section", { class: "run-card", "aria-label": title }, head, note, status, el("h3", { class: "side-label", text: t("ui.models.card.measure") }), measureTiles(card), similarNote(card.measure), changedNote(card), ...(isAnomalyCard(card) ? anomalyLevelNotes(card.levels).map((text) => el("p", { class: "muted anomaly-note", text })) : []), likelyUsedNote(card), normalAboveLink(card), el("h3", { class: "side-label", text: t("ui.models.card.learned") }), learned, ...(finetuned ? splitNote(card.split) : []), accepted, rejections, ...warningNotes(card.warned), perClass, curves, facts, dataLink, params);
+  return el("section", { class: "run-card", "aria-label": title }, head, missing, note, status, el("h3", { class: "side-label", text: t("ui.models.card.measure") }), measureTiles(card), similarNote(card.measure), changedNote(card), ...(isAnomalyCard(card) ? anomalyLevelNotes(card.levels).map((text) => el("p", { class: "muted anomaly-note", text })) : []), likelyUsedNote(card), normalAboveLink(card), el("h3", { class: "side-label", text: t("ui.models.card.learned") }), learned, ...(finetuned ? splitNote(card.split) : []), accepted, rejections, ...warningNotes(card.warned), perClass, curves, facts, dataLink, params);
 }
 
 /**

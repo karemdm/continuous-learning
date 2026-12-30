@@ -5,6 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from tests.continuous_learning.ml.versions.conftest import write_card_with_files
 
 from continuous_learning.core.errors_ml import FamilyNotExportable, ModelNotExportable
 from continuous_learning.ml.catalog.components import Components
@@ -12,7 +13,7 @@ from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core.runner import Limits
 from continuous_learning.ml.versions import instance_export as ie
 from continuous_learning.ml.versions import model_export as me
-from continuous_learning.ml.versions.models import version_dir, write_card
+from continuous_learning.ml.versions.models import version_dir
 
 WAIT = 60
 FAST = Limits(heartbeat=20.0, cancel_grace=5.0, exit_grace=5.0, poll=0.02)
@@ -174,7 +175,7 @@ def test_the_maskrcnn_file_is_described_with_objects_and_pasted_masks(train_kit,
 def test_an_instance_version_is_queued_as_an_export_of_its_worker(train_kit, tmp_path, monkeypatch):
     train_kit.images.projects.add_type(train_kit.pid, "segmentation")
     project_dir = train_kit.images.projects.path_of(train_kit.pid)
-    write_card(project_dir, 1, instance_card("ins-finetune-maskrcnn", "r50fpn"))
+    write_card_with_files(project_dir, 1, instance_card("ins-finetune-maskrcnn", "r50fpn"))
     monkeypatch.setattr(me, "component_specs", lambda *_: {"detector": DETECTOR})
     monkeypatch.setattr(me, "finish_export", finish_spy)
     monkeypatch.setattr(me, "require_consent_to_run", lambda *_: None)

@@ -159,11 +159,14 @@ def version_cells(card: dict[str, Any], current: int | None) -> tuple[str, ...]:
 
     Returns:
         ``m<number>`` (as the app names it), the family, the local date and minute it was made and its
-        measure, with ``current`` after the measure for the current version.
+        measure, with ``current`` after the measure for the current version and ``without model files``
+        for a version imported without the files of its model (it cannot suggest nor be exported).
     """
     measure = measure_text(card.get("measure"))
     if card.get("number") == current:
         measure += "  current"
+    if card.get("model_files_missing"):
+        measure += "  without model files"
     created = card.get("created")
     return (
         f"m{card.get('number')}",

@@ -53,6 +53,7 @@ from continuous_learning.ml.versions.models import (
     models_dir,
     numbers,
     read_card,
+    require_model_files,
     retired_types,
     version_dir,
 )
@@ -149,7 +150,8 @@ def predicting_version(project_dir: Path, annotation_type: str, model: int | Non
     Raises:
         NoVersionYet: if no version answers for the type.
         ModelNotCurrent: if ``model`` is not the current version, or, while none is current, not the newest.
-        DamagedFile: if the file of the current versions cannot be read.
+        ModelFilesMissing: if the version misses a file of its model (an archive imported without them).
+        DamagedFile: if the file of the current versions, or the card of the version, cannot be read.
     """
     answering = suggesting_version(project_dir, annotation_type)
     if answering is None:
@@ -157,6 +159,8 @@ def predicting_version(project_dir: Path, annotation_type: str, model: int | Non
     number = answering if model is None else model
     if number != answering:
         raise ModelNotCurrent(number, read_current(project_dir, annotation_type), answering)
+    if card_path(project_dir, number).is_file():
+        require_model_files(project_dir, read_card(project_dir, number))
     return number
 
 

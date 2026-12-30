@@ -77,6 +77,7 @@ from continuous_learning.ml.measure.boxes import (
 from continuous_learning.ml.measure.measure import SEED
 from continuous_learning.ml.versions.models import (
     read_support,
+    require_model_files,
     version_card,
     version_dir,
     write_measure,
@@ -440,15 +441,18 @@ def submit_measure(
         TypeNotAvailable: if the label of the annotation type is not a set of boxes.
         ModelNotFound: if the version does not exist.
         ModelNotPredictable: if the version was not made by a detector that predicts in a worker.
+        ModelFilesMissing: if the version misses a file of its model (an archive imported without them).
         FamilyNotFound: if its family is no longer in the catalogue.
         WeightsConsentRequired: if the weights of a component of the version are no longer downloaded.
     """
     require_type(images.projects.get(project_id), annotation_type)
     ensure_box_type(annotation_type)
-    card = version_card(images.projects.path_of(project_id), annotation_type, model)
+    project_dir = images.projects.path_of(project_id)
+    card = version_card(project_dir, annotation_type, model)
     family = families.get(str(card["family"]))
     if not is_detector(family) or not card.get("artefact", {}).get("files"):
         raise ModelNotPredictable(model)
+    require_model_files(project_dir, card)
     probe = devices.get()
     resolved = resolve_device(device, probe, runnable_kinds(family))
     check_ready(family, probe, resolved)

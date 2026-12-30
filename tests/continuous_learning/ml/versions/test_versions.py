@@ -3,7 +3,7 @@ import shutil
 
 import pytest
 
-from continuous_learning.core.errors_ml import ModelNotCurrent, NoVersionYet
+from continuous_learning.core.errors_ml import ModelFilesMissing, ModelNotCurrent, NoVersionYet
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.ml.versions.models import reserve_number, retire_number, write_card
 from continuous_learning.ml.versions.versions import (
@@ -138,6 +138,12 @@ def test_the_version_to_predict_with_is_the_one_that_answers(tmp_path):
     with pytest.raises(ModelNotCurrent) as pinned:
         predicting_version(tmp_path, "detection", 2)
     assert (pinned.value.code, pinned.value.params) == ("model_not_current", {"model": 2, "current": 1})
+
+
+def test_a_version_without_the_files_of_its_model_is_refused_before_it_predicts(tmp_path):
+    write_card(tmp_path, 1, {"type": "detection", "artefact": {"files": ["weights/model.json"]}})
+    with pytest.raises(ModelFilesMissing):
+        predicting_version(tmp_path, "detection", None)
 
 
 def test_a_run_log_numbers_the_runs_of_a_type_and_never_reuses_a_number(tmp_path):

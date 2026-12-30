@@ -36,7 +36,7 @@ from pathlib import Path
 import numpy as np
 
 from continuous_learning.core.errors import AppError
-from continuous_learning.core.errors_ml import ModelNotFound
+from continuous_learning.core.errors_ml import ModelFilesMissing, ModelNotFound
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.stamp_cache import StampCache, file_stamp
 from continuous_learning.core.storage import JsonObject, read_json, write_bytes, write_json
@@ -311,6 +311,54 @@ def version_dir(project_dir: Path, number: int) -> Path:
         ``<project>/models/m<number>``.
     """
     return models_dir(project_dir) / f"m{number}"
+
+
+def model_files(card: JsonObject) -> tuple[str, ...]:
+    """Name the files of a version that are its model, as its card lists them.
+
+    Args:
+        card: the card of the version.
+
+    Returns:
+        The paths relative to the version folder (``artefact.files``, or ``artefact.file``); empty when the
+        card lists none.
+    """
+    artefact = card.get("artefact")
+    if not isinstance(artefact, dict):
+        return ()
+    files = artefact.get("files")
+    if isinstance(files, list):
+        return tuple(str(name) for name in files)
+    single = artefact.get("file")
+    return (str(single),) if single else ()
+
+
+def lacks_model_files(project_dir: Path, card: JsonObject) -> bool:
+    """Tell whether a version misses a file of its model (an archive imported without them).
+
+    Args:
+        project_dir: the project folder.
+        card: the card of the version.
+
+    Returns:
+        True when a file its card lists is not in its folder.
+    """
+    folder = version_dir(project_dir, int(card["number"]))
+    return any(not (folder / name).is_file() for name in model_files(card))
+
+
+def require_model_files(project_dir: Path, card: JsonObject) -> None:
+    """Refuse a version that misses a file of its model before a job tries to load it.
+
+    Args:
+        project_dir: the project folder.
+        card: the card of the version.
+
+    Raises:
+        ModelFilesMissing: if a file its card lists is not in its folder.
+    """
+    if lacks_model_files(project_dir, card):
+        raise ModelFilesMissing(int(card["number"]))
 
 
 def write_head(project_dir: Path, number: int, arrays: dict[str, np.ndarray]) -> Path:
