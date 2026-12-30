@@ -1,1 +1,0 @@
-- Pause and the paused state of a training now say honestly that Resume goes on from the last complete epoch, how many epochs were kept and that the epoch under way starts again (Runs, Activity, CLI).

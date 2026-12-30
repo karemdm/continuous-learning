@@ -1,1 +1,0 @@
-- App settings, Storage: every cache says its state the same way ("12 files", "420 vectors" or "Empty") and every clear button reads "Clear".

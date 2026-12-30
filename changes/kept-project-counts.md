@@ -1,1 +1,0 @@
-- Internal: the counts of a whole project are kept through one helper with named keys; the write mark of the API client counts writes and ended jobs only, not the load of a screen.

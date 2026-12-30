@@ -1,1 +1,0 @@
-- Accept all Likely draws its sample at random from the whole batch, so the "up to about 1 in k may still be wrong" bound (now the exact one-sided 95% bound) holds when one class dominates, and the dialog says that the items marked right in the sample teach the next model.

@@ -1,1 +1,0 @@
-- A paused training still says what its progress counts (epochs, bytes, labels) after the app restarts.

@@ -1,1 +1,0 @@
-- Internal: tests for the refused, unlabeled, repeated and unsaved shapes of the polygon and mask import report.

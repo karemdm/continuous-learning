@@ -1,1 +1,0 @@
-- Internal: tests no longer assert on elapsed wall-clock time; they count reads and waits instead.

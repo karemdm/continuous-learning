@@ -1,1 +1,0 @@
-- Internal: page test fixtures answer the teaching counts and the Labels card rows like the app.

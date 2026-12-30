@@ -1,1 +1,0 @@
-- Internal: one blank line between top-level statements in the component catalog.

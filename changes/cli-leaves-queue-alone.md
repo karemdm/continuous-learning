@@ -1,1 +1,0 @@
-- A command of the CLI run without a server no longer starts the jobs already in the queue.

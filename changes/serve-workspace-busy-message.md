@@ -1,1 +1,0 @@
-- serve says in one line that a command of the app holds the data folder, instead of printing a traceback.

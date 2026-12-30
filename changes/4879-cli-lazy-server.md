@@ -1,1 +1,0 @@
-- Command line: `--help`, `--version` and the commands that ask a running app start faster, as the web server is read only by `serve`.

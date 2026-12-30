@@ -1,1 +1,0 @@
-- The Activity page reads the jobs five times slower while none of its jobs runs or waits, and every few seconds again as soon as one does.

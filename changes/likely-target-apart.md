@@ -1,1 +1,0 @@
-- Fixed: a Likely target reached only on the images that chose the level is no longer used; the version keeps its own level and Evaluate gives the count of Likely answers counted apart.

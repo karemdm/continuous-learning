@@ -1,1 +1,0 @@
-- Suggest on the new images works while no version is current: the newest version, which writes the suggestions, answers the images added after it (without becoming current), and Overview, Label, Train and the "Nothing new to learn" dialog offer it.

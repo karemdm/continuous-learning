@@ -1,1 +1,0 @@
-- Overview, Labels card: no row has an icon any more, so every name starts at the same place.

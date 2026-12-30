@@ -1,1 +1,0 @@
-- Evaluate explains Macro-F1, accuracy and balanced accuracy in one line each and words the Likely level and its counts for a newcomer.
