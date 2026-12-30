@@ -158,6 +158,7 @@
 .box-threshold:has(.threshold-why:not([hidden])) .threshold-foot { display: contents; }
 .box-threshold .threshold-why { grid-column: 1 / -1; }
 .threshold-note { grid-column: 1 / -1; margin: 0; font-size: var(--text-sm); }
+.threshold-complete { grid-column: 1 / -1; margin: 0; font-size: var(--text-sm); }  /* what Mark complete does, under the answers' bar */
 .threshold-note[hidden] { display: none; }
 .threshold-count { font-size: var(--text-base); color: var(--text); font-variant-numeric: tabular-nums; }
 .threshold-ask { position: absolute; inset-inline: 0; inset-block-end: calc(100% + var(--space-1)); z-index: 6; box-shadow: var(--elev-2, 0 4px 16px rgb(0 0 0 / 0.18)); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
@@ -178,6 +179,7 @@
   .box-threshold .threshold-count { order: 4; flex: none; font-size: var(--text-sm); color: var(--text-2); white-space: nowrap; }
   .box-threshold .btn-link, .box-threshold .threshold-why { order: 5; flex: none; }
   .box-threshold .threshold-actions { order: 7; margin-inline-start: auto; }
+  .box-threshold .threshold-complete { order: 9; flex: 1 1 100%; }
   .box-threshold .threshold-why.is-reason { order: 8; flex: 1 1 100%; }  /* why Likely is not there yet: its own row */
   .box-threshold { container: threshold / inline-size; }
 }

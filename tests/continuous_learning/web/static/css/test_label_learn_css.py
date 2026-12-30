@@ -24,7 +24,8 @@ def test_the_reason_learn_is_disabled_keeps_learn_at_the_top_right_of_label():
     assert ".label-head > :is(.label-goal, .label-auto) { order: 2; }" in wide
     assert '::after { content: ""; order: 1; flex-basis: 100%; }' in wide
     learn = read_static("js", "components", "learn-panel.js")
-    assert "reason.title = reason.textContent = said;" in learn  # whole in the tooltip
+    assert "reason.textContent = said;" in learn
+    assert "reason.title = said && (why || missing);" in learn  # whole in the tooltip
 
 
 def test_clear_suggestions_stays_on_one_line_on_a_phone():

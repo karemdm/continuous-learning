@@ -1,5 +1,5 @@
 /**
- * The class filter of Data and Label: the button "+ Class" (opens the picker with checkboxes), one chip per class
+ * The class filter of Data and Label: the chip "+ Class" (opens the picker with checkboxes), one chip per class
  * in the filter (swatch, name, and an "x" that removes it) and "Clear". The classes are shown inside the segment
  * that is selected (the page composes them with it). The bar draws up to `MAX_CHIPS` chips and then "+N", which
  * opens the picker; on a narrow screen it draws two. A polite live region says what is shown.
@@ -47,7 +47,10 @@ export function shortName(name) {
  */
 export function createClassFilter({ projectId, type, classes, onChange }) {
   const s = { projectId, type, classes, onChange, ids: [], phone: window.matchMedia(PHONE) };
-  s.add = el("button", { type: "button", class: "btn btn-secondary btn-sm class-add", "data-class-add": "" });
+  // a chip like Tags beside it: the same size, the same small icon
+  s.addLabel = el("span");
+  const add = { type: "button", class: "chip class-add", "data-class-add": "" };
+  s.add = el("button", add, icon("plus"), s.addLabel);
   s.chips = el("ul", { class: "class-chips" });
   s.tail = el("div", { class: "class-tail" });
   s.live = el("p", { class: "sr-only", role: "status", "aria-live": "polite" });
@@ -213,7 +216,7 @@ function paint(s) {
   s.element.dataset.mounted = s.element.isConnected ? "yes" : "no";
   const limit = s.phone.matches ? MAX_CHIPS_PHONE : MAX_CHIPS;
   const items = s.ids.map((id) => s.classes.find((item) => item.id === id)).filter(Boolean);
-  s.add.textContent = t("ui.filter.add_class");
+  s.addLabel.textContent = t("ui.filter.add_class");
   s.add.hidden = s.classes.length === 0;  // a type with no class yet has nothing to choose
   s.chips.setAttribute("aria-label", t("ui.filter.class_title"));
   const rest = [];

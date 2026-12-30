@@ -47,3 +47,20 @@ def test_the_add_button_shows_only_when_the_type_has_classes():
         """,
     )
     assert shown == {"none": True, "some": False}
+
+
+@needs_node
+def test_the_add_button_is_a_chip_with_a_small_icon_like_the_tags_chip_beside_it():
+    shown = dom_run(
+        ("components", "class-filter.js"),
+        """
+        globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
+        const filter = mod.createClassFilter({ projectId: "p1", type: "classification", classes: [{ id: "c1", name: "Cat", color: "#123456" }], onChange() {} });
+        const add = filter.element.querySelector("[data-class-add]");
+        return [add.className, add.querySelector("svg.icon") !== null, add.textContent];
+        """,
+    )
+    assert shown == ["chip class-add", True, "ui.filter.add_class"]
+    css = read_static("css", "tags.css")
+    assert ".tag-filter-button .icon, .class-filter .class-add .icon {" in css
+    assert ".label-queue .class-filter { flex: 0 1 auto; }" in read_static("css", "label.css")

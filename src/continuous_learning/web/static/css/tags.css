@@ -74,6 +74,11 @@
 
 /* the filter: a chip button, then a panel with the tags, the mode and Clear */
 .tag-filter { flex: none; }
+/* the Tags chip and the "+ Class" chip of the class filter are one kind of control: the same height and small icon */
+.tag-filter-button .icon, .class-filter .class-add .icon {
+  inline-size: var(--icon-sm);
+  block-size: var(--icon-sm);
+}
 .tag-filter-panel { inset-inline: 0 auto; inline-size: min(18rem, calc(100vw - 2 * var(--space-4))); padding: var(--space-2); }
 .tag-filter-list { display: flex; flex-direction: column; max-block-size: 14rem; overflow-y: auto; }
 .tag-filter-row { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-1_5); }

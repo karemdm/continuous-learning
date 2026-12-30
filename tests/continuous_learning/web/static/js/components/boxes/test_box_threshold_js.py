@@ -38,6 +38,24 @@ def test_accept_in_batch_is_gone_without_a_likely_box_and_one_line_says_why_and_
 
 
 @needs_node
+def test_the_bar_explains_the_slider_and_what_mark_complete_does():
+    shown = dom_run(
+        MODULE,
+        BAR
+        + """
+        bar.setTally({ shown: 2, total: 2, acceptable: 0 });
+        const slider = bar.element.querySelector("input");
+        return [slider.title, slider.getAttribute("aria-label"), bar.element.querySelector(".threshold-complete").textContent];
+        """,
+    )
+    assert shown == [
+        "ui.boxreview.threshold.help",
+        "ui.boxreview.threshold.label",
+        "ui.boxreview.threshold.complete_hint",
+    ]
+
+
+@needs_node
 def test_shift_a_asks_in_the_bar_and_close_gives_the_focus_back():
     shown = dom_run(
         MODULE,
