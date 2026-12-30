@@ -1521,7 +1521,7 @@ the parameters used, with the value used next to the one asked when the training
   that Train gets the images it learned from, Test the images it was measured on (Validation stays empty) and that the
   images go with the labels they have now, then the format and the folder as in the training set dialog. The job runs
   in the queue; a message says when it starts and, when it is done, the folder and the images of train and test.
-- **Compare with...** fills the comparison below; it is disabled, with the reason "Compare needs two versions." as tooltip and description, while the type has fewer than two versions (numbers need not be contiguous after deletions).
+- **View comparison** sets the comparison below to this version and the current one (or the newest other one) and scrolls to it; it is disabled, with the reason "Compare needs two versions." as tooltip and description, while the type has fewer than two versions (numbers need not be contiguous after deletions).
 
 **Compare** picks the version compared against (A) and the one judged (B) and shows the verdict of the paired group
 bootstrap on the images kept to measure both answered: *better*, *no clear difference*, *worse* or *not enough data*, each with
