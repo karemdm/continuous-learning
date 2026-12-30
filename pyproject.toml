@@ -80,6 +80,8 @@ openclip = ["torch>=2.8,<2.17", "torchvision>=0.23,<0.30", "timm>=1.0", "open_cl
 # UMAP (the layout of the Curation similarity map): umap-learn, which brings numba and pynndescent; scikit-learn
 # also gives the map its HDBSCAN and agglomerative (Ward) clusters
 umap = ["umap-learn>=0.5", "scikit-learn>=1.5"]
+# video import: OpenCV decodes the videos into frames (headless: no GUI libraries)
+video = ["opencv-python-headless>=4.10"]
 dev = [
     "pytest>=8",
     "pytest-cov>=5",

@@ -1,4 +1,4 @@
-"""``continuous-learning import``: images, a folder or a CSV of classes, boxes or shapes, through the app."""
+"""``continuous-learning import``: images, video frames, a folder or CSV of classes, boxes or shapes."""
 
 import argparse
 import sys
@@ -21,6 +21,7 @@ from continuous_learning.labeling.classes.constants import IMAGE_CLASS_TYPES
 
 KINDS = {
     "images": "/images/import-folder",
+    "video": "/images/import-video",
     "labeled": "/labeled-import/folder",
     "csv": "/labeled-import/csv",
     "boxes": "/labeled-import/boxes",
@@ -38,10 +39,12 @@ SHAPE_TYPE = "segmentation"  # the route of shapes needs the type: the one segme
 APPLY_ONLY = ("purpose", "conflicts", "unclassified")  # options of the apply that the preview does not read
 UNCLASSIFIED_DEFAULT = {"labeled": "skip", "csv": "import"}  # as the app starts them: a CSV keeps its rows
 CLASS_KINDS = ("labeled", "csv")  # the kinds that choose a type with --type: boxes and shapes have one each
+NO_PREVIEW = ("images", "video")  # the kinds that import at once, with no classes to map first
+VIDEO_OPTIONS = ("every_frames", "every_seconds", "start", "end", "max_frames")
 
 
 def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    """Add ``import`` with ``images``, ``labeled``, ``csv``, ``boxes`` and ``shapes``.
+    """Add ``import`` with ``images``, ``video``, ``labeled``, ``csv``, ``boxes`` and ``shapes``.
 
     Args:
         commands: the sub-parsers of the program.
@@ -49,11 +52,12 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     imports = commands.add_parser(
         "import",
         parents=[common_options()],
-        help="import images, a labeled dataset, boxes or shapes into a project",
+        help="import images, the frames of a video, a labeled dataset, boxes or shapes into a project",
     )
     kinds = imports.add_subparsers(dest="kind", metavar="kind", required=True)
     helps = {
         "images": "every image of a folder, with no labels",
+        "video": "frames of a video as images, with no labels (needs the video extra)",
         "labeled": "a folder whose subfolders are the classes (the classes the preview proposes)",
         "csv": "the files a CSV lists with their classes (several classes per image joined by ; in a"
         " multi-label project)",
@@ -63,6 +67,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     }
     paths = {
         "images": "the folder of the images",
+        "video": "the video file",
         "labeled": "the folder whose subfolders are the classes",
         "csv": "the CSV file",
         "boxes": "the file or folder of the annotations",
@@ -76,7 +81,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             description=f"Import {text}. Nothing is deleted."
             + (
                 " An image already in the project is skipped."
-                if kind == "images"
+                if kind in NO_PREVIEW
                 else " A label that differs is kept unless --on-conflict replace."
             ),
         )
@@ -102,8 +107,10 @@ def add_kind_options(sub: argparse.ArgumentParser, kind: str) -> None:
 
     Args:
         sub: the parser of one kind.
-        kind: ``images``, ``labeled``, ``csv``, ``boxes`` or ``shapes``.
+        kind: ``images``, ``video``, ``labeled``, ``csv``, ``boxes`` or ``shapes``.
     """
+    if kind == "video":
+        add_video_options(sub)
     if kind == "boxes":
         sub.add_argument(
             "--format",
@@ -131,14 +138,14 @@ def add_kind_options(sub: argparse.ArgumentParser, kind: str) -> None:
             metavar="FOLDER",
             help="the folder of the images",
         )
-    if kind != "images":
+    if kind not in NO_PREVIEW:
         sub.add_argument(
             "--purpose",
             choices=("teach_some", "measure_all", "teach_all"),
             default=None,
             help="what the labels are for (default: teach_some: a few per class teach, the rest measure)",
         )
-    if kind != "images":
+    if kind not in NO_PREVIEW:
         sub.add_argument(
             "--on-conflict",
             choices=("keep", "replace"),
@@ -160,6 +167,85 @@ def add_kind_options(sub: argparse.ArgumentParser, kind: str) -> None:
             default=None,
             help="annotation type the classes go to (default: classification)",
         )
+
+
+def add_video_options(sub: argparse.ArgumentParser) -> None:
+    """Add the options that choose the frames of a video: the step, the range and the cap.
+
+    Args:
+        sub: the parser of ``import video``.
+    """
+    step = sub.add_mutually_exclusive_group()
+    step.add_argument(
+        "--every-frames",
+        type=positive_number,
+        default=None,
+        metavar="N",
+        help="take one frame every N frames",
+    )
+    step.add_argument(
+        "--every-seconds",
+        type=positive_seconds,
+        default=None,
+        metavar="S",
+        help="take one frame every S seconds (default: 1)",
+    )
+    sub.add_argument(
+        "--start", type=seconds_value, default=None, metavar="S", help="first second to take (default: 0)"
+    )
+    sub.add_argument(
+        "--end",
+        type=positive_seconds,
+        default=None,
+        metavar="S",
+        help="last second to take (default: the end)",
+    )
+    sub.add_argument(
+        "--max-frames",
+        type=positive_number,
+        default=None,
+        metavar="N",
+        help="the most frames to take, spread over the range (default: 1000)",
+    )
+
+
+def seconds_value(text: str) -> float:
+    """Read a time in seconds, 0 or more.
+
+    Args:
+        text: the value typed.
+
+    Returns:
+        The seconds.
+
+    Raises:
+        argparse.ArgumentTypeError: if it is not a number of 0 or more.
+    """
+    try:
+        value = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"not a number of seconds: {text}") from None
+    if not value >= 0 or value == float("inf"):
+        raise argparse.ArgumentTypeError(f"not a number of seconds: {text}")
+    return value
+
+
+def positive_seconds(text: str) -> float:
+    """Read a time in seconds, more than 0.
+
+    Args:
+        text: the value typed.
+
+    Returns:
+        The seconds.
+
+    Raises:
+        argparse.ArgumentTypeError: if it is not a number above 0.
+    """
+    value = seconds_value(text)
+    if value <= 0:
+        raise argparse.ArgumentTypeError(f"must be more than 0: {text}")
+    return value
 
 
 def add_csv_options(sub: argparse.ArgumentParser) -> None:
@@ -204,7 +290,16 @@ def body_of(args: argparse.Namespace) -> dict[str, object]:
     body: dict[str, object] = {"path": str(args.path.resolve())}
     if args.kind == "shapes":
         body["type"] = SHAPE_TYPE
-    for name in ("task_name", "job_size", "format", "type", "purpose", "file_column", "class_column"):
+    for name in (
+        "task_name",
+        "job_size",
+        "format",
+        "type",
+        "purpose",
+        "file_column",
+        "class_column",
+        *VIDEO_OPTIONS,
+    ):
         value = getattr(args, name, None)
         if value is not None:
             body[name] = value
@@ -277,7 +372,7 @@ def start_import(transport: Transport, args: argparse.Namespace) -> object:
     base = f"/api/projects/{id_segment(args.project)}"
     body = body_of(args)
     route = KINDS[args.kind]
-    if args.kind != "images":
+    if args.kind not in NO_PREVIEW:
         preview = transport.call(
             "POST", f"{base}{route}/preview", {k: v for k, v in body.items() if k not in APPLY_ONLY}
         )
@@ -295,7 +390,7 @@ def start_import(transport: Transport, args: argparse.Namespace) -> object:
 
 
 def run(args: argparse.Namespace) -> int:
-    """Run ``import images``, ``labeled``, ``csv``, ``boxes`` or ``shapes``.
+    """Run ``import images``, ``video``, ``labeled``, ``csv``, ``boxes`` or ``shapes``.
 
     Args:
         args: the parsed options.

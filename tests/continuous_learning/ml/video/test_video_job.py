@@ -1,0 +1,177 @@
+import json
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from continuous_learning.core.errors import AppError
+from continuous_learning.data.importing.video_ingest import VIDEOS_FOLDER, FramePlan, frame_file
+from continuous_learning.data.media.images import Images
+from continuous_learning.ml.core.runner import Outcome
+from continuous_learning.ml.video import video_job
+from continuous_learning.projects.image_records import UPLOAD_FOLDER, VideoFrame
+from continuous_learning.projects.tasks import Tasks
+
+WAIT = 10
+PROBED = {"fps": 10.0, "frames": 30, "width": 64, "height": 48}
+
+
+@pytest.fixture
+def store(projects):
+    return Images(projects)
+
+
+@pytest.fixture
+def pid(projects):
+    return projects.create("Street").id
+
+
+@pytest.fixture
+def tasks(projects, store):
+    return Tasks(projects, store)
+
+
+@pytest.fixture
+def video(tmp_path):
+    clip = tmp_path / "walk.mp4"
+    clip.write_bytes(b"not decoded: the worker is a fake")
+    return clip
+
+
+def devices(missing=()):
+    probe = SimpleNamespace(missing=lambda modules: [name for name in modules if name in missing])
+    return SimpleNamespace(python=Path(sys.executable), get=lambda refresh=False: probe)
+
+
+class FakeWorker:
+    """Stands in for ``run_worker``: the probe answers ``PROBED``; extract writes a picture per frame."""
+
+    def __init__(self, make_image, cancelled=False, written=None):
+        self.make_image = make_image
+        self.cancelled = cancelled
+        self.written = written
+        self.ops = []
+
+    def __call__(self, python, spec, folder, context):
+        self.ops.append(spec["op"])
+        assert spec["worker"] == str(video_job.WORKER) and spec["inputs"]["video"].endswith("walk.mp4")
+        if spec["op"] == "probe":
+            return Outcome(dict(PROBED), cancelled=False)
+        frames = spec["params"]["frames"] if self.written is None else self.written
+        out = Path(spec["inputs"]["folder"])
+        for frame in frames:
+            self.make_image(out / frame_file(frame), seed=frame)
+        return Outcome({"written": frames}, cancelled=self.cancelled)
+
+
+def test_the_frames_of_a_video_become_images_of_a_task_with_their_origin(
+    queue, store, tasks, pid, video, make_image, monkeypatch
+):
+    worker = FakeWorker(make_image)
+    monkeypatch.setattr(video_job, "run_worker", worker)
+    target = tasks.target(pid, name="Walk", job_size=None)
+    job = video_job.submit_import_video(queue, store, devices(), pid, video, FramePlan(), target)
+    assert (
+        job.kind == "import_images" and job.params["source"] == "video" and job.params["name"] == "walk.mp4"
+    )
+    ended = queue.wait(job.id, WAIT)
+    assert ended.state == "done", ended.error_code
+    assert worker.ops == ["probe", "extract"]
+    assert ended.result["counts"]["added"] == 3
+    assert ended.result["task"] == {"id": 1, "name": "Walk", "images": 3, "open": False}
+    video_id = ended.result["video"]["id"]
+    assert ended.result["video"] == {
+        "id": video_id,
+        "name": "walk.mp4",
+        "fps": 10.0,
+        "frames": 30,
+        "duration": 3.0,
+        "width": 64,
+        "height": 48,
+        "taken": 3,
+    }
+    records = sorted(store.load(pid).values(), key=lambda record: record.name)
+    assert [record.name for record in records] == [
+        "walk_f0000000.jpg",
+        "walk_f0000010.jpg",
+        "walk_f0000020.jpg",
+    ]
+    assert {record.group for record in records} == {f"video:{video_id}"}
+    assert records[1].video == VideoFrame(video_id, 10, 1.0)
+    kept = store.projects.path_of(pid) / VIDEOS_FOLDER
+    assert (kept / f"{video_id}.mp4").read_bytes() == video.read_bytes()
+    assert json.loads((kept / f"{video_id}.json").read_text(encoding="utf-8"))["taken"] == 3
+
+
+def test_a_video_cancelled_while_its_frames_are_read_imports_nothing(
+    queue, store, pid, video, make_image, monkeypatch
+):
+    monkeypatch.setattr(video_job, "run_worker", FakeWorker(make_image, cancelled=True))
+    ended = queue.wait(
+        video_job.submit_import_video(queue, store, devices(), pid, video, FramePlan()).id, WAIT
+    )
+    assert ended.result["cancelled"] is True and ended.result["counts"]["added"] == 0
+    assert store.load(pid) == {}
+
+
+def test_a_video_with_no_frame_read_fails_as_not_readable(queue, store, pid, video, make_image, monkeypatch):
+    monkeypatch.setattr(video_job, "run_worker", FakeWorker(make_image, written=[]))
+    ended = queue.wait(
+        video_job.submit_import_video(queue, store, devices(), pid, video, FramePlan()).id, WAIT
+    )
+    assert ended.state == "failed" and ended.error_code == "video_not_readable"
+
+
+def test_without_the_video_extra_nothing_is_queued(queue, store, pid, video):
+    with pytest.raises(AppError) as raised:
+        video_job.submit_import_video(queue, store, devices(missing=("cv2",)), pid, video, FramePlan())
+    assert raised.value.code == "video_extra_missing"
+
+
+def test_a_worker_that_cannot_load_opencv_says_the_extra_is_missing():
+    missing = AppError("worker_error", {"error": "ModuleNotFoundError"})
+    assert video_job.worker_failure(missing).code == "video_extra_missing"
+    other = AppError("worker_error", {"error": "ValueError"})
+    assert video_job.worker_failure(other) is other
+
+
+def test_a_probe_for_a_request_runs_in_a_folder_it_removes(store, video, make_image, monkeypatch):
+    folders = []
+
+    def probe_only(python, spec, folder, context):
+        folders.append(folder)
+        assert not context.cancelled()
+        context.progress(0, 1)
+        return Outcome(dict(PROBED), cancelled=False)
+
+    monkeypatch.setattr(video_job, "run_worker", probe_only)
+    info = video_job.probe_video(store, devices(), video)
+    assert (info.fps, info.frames, info.width, info.height) == (10.0, 30, 64, 48)
+    assert folders[0].parent == store.projects.workspace.root / UPLOAD_FOLDER and not folders[0].exists()
+
+
+def test_a_probe_that_reads_no_frame_rate_is_refused(store, video, monkeypatch):
+    monkeypatch.setattr(
+        video_job, "run_worker", lambda *args: Outcome({"fps": 0, "frames": 0}, cancelled=False)
+    )
+    with pytest.raises(AppError) as raised:
+        video_job.probe_video(store, devices(), video)
+    assert raised.value.code == "video_not_readable"
+
+
+def test_an_import_still_waiting_is_queued_again_with_its_video_plan_and_task(
+    queue, store, tasks, pid, video, make_image, monkeypatch
+):
+    monkeypatch.setattr(video_job, "run_worker", FakeWorker(make_image))
+    target = tasks.target(pid, name="Walk", job_size=2)
+    plan = FramePlan(every_frames=15)
+    with queue.hold():
+        job = video_job.submit_import_video(queue, store, devices(), pid, video, plan, target)
+        queue.cancel(job.id)
+    stored = json.loads((queue.workspace.root / "queue.json").read_text(encoding="utf-8"))["jobs"][-1]
+    assert stored["resume"]["name"] == video_job.RESUME_VIDEO
+    again = video_job.resume_import_video(queue, store, devices(), tasks, **stored["resume"]["args"])
+    assert again.params == job.params
+    ended = queue.wait(again.id, WAIT)
+    assert ended.result["counts"]["added"] == 2 and ended.result["task"]["name"] == "Walk"

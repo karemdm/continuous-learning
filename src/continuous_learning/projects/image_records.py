@@ -130,6 +130,43 @@ class MaskRef:
 
 
 @dataclass(frozen=True)
+class VideoFrame:
+    """Where an image taken from a video comes from, as the ``video``, ``frame`` and ``time`` of its entry.
+
+    Attributes:
+        video: the id of the video (first 16 hex digits of the SHA-256 of its bytes).
+        frame: the number of the frame in the video, from 0.
+        time: the time of the frame in the video, in seconds.
+    """
+
+    video: str
+    frame: int
+    time: float
+
+    def to_json(self) -> JsonObject:
+        """Turn the origin into the fields it adds to the entry of the image.
+
+        Returns:
+            ``video``, ``frame`` and ``time``.
+        """
+        return {"video": self.video, "frame": self.frame, "time": self.time}
+
+    @classmethod
+    def from_json(cls, data: JsonObject) -> "VideoFrame | None":
+        """Read the origin from the entry of an image.
+
+        Args:
+            data: the entry.
+
+        Returns:
+            The origin, or None for an image that did not come from a video.
+        """
+        if "video" not in data:
+            return None
+        return cls(video=str(data["video"]), frame=int(data["frame"]), time=float(data["time"]))
+
+
+@dataclass(frozen=True)
 class ImageRecord:
     """An image of a project, as written in ``images.json``.
 
@@ -145,6 +182,7 @@ class ImageRecord:
         added: import time, ISO 8601 UTC.
         group: the folder it was imported from; the images of a group are the candidates for near-duplicates.
         masks: the segmentation masks that came with it, in order of arrival (empty for most images).
+        video: the video and the frame it was taken from, or None.
     """
 
     id: str
@@ -158,6 +196,7 @@ class ImageRecord:
     added: str
     group: str
     masks: tuple[MaskRef, ...] = ()
+    video: VideoFrame | None = None
 
     @property
     def folder(self) -> str:
@@ -188,6 +227,8 @@ class ImageRecord:
         }
         if self.masks:
             data["masks"] = [mask.to_json() for mask in self.masks]
+        if self.video is not None:
+            data.update(self.video.to_json())
         return data
 
     @classmethod
@@ -217,6 +258,7 @@ class ImageRecord:
             added=str(data["added"]),
             group=str(data.get("group", "")),
             masks=tuple(MaskRef.from_json(mask) for mask in data.get("masks", [])),
+            video=VideoFrame.from_json(data),
         )
 
 
@@ -231,6 +273,7 @@ class Candidate:
         source: what to record as the origin (an upload has no path of its own); empty means ``path``.
         folder: the folder the file had inside an upload (the browser's relative path), used only to pair
             masks with images; empty means ``group``.
+        video: the video and the frame a frame taken from a video comes from, or None.
     """
 
     path: Path
@@ -238,6 +281,7 @@ class Candidate:
     group: str
     source: str = ""
     folder: str = ""
+    video: VideoFrame | None = None
 
 
 @dataclass(frozen=True)

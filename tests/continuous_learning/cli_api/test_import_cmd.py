@@ -272,3 +272,40 @@ def test_on_conflict_replace_goes_to_the_apply_only_and_images_have_no_such_opti
     kinds = next(a for a in commands.choices["import"]._actions if isinstance(a, argparse._SubParsersAction))
     assert "--on-conflict" not in kinds.choices["images"].description
     assert "--on-conflict" in kinds.choices["labeled"].description
+
+
+def test_a_video_is_imported_at_once_with_the_frames_chosen(tmp_path):
+    clip = tmp_path / "walk.mp4"
+    args = build_parser().parse_args(
+        ["import", "video", "--project", "p1", "--every-seconds", "0.5", "--start", "2", "--end", "8.5"]
+        + ["--max-frames", "40", "--task-name", "Walk", "--no-wait", str(clip)]
+    )
+    transport = PreviewTransport()
+    start_import(transport, args)
+    ((method, route, body),) = transport.calls
+    assert (method, route) == ("POST", "/api/projects/p1/images/import-video")
+    assert body == {
+        "path": str(clip.resolve()),
+        "task_name": "Walk",
+        "every_seconds": 0.5,
+        "start": 2.0,
+        "end": 8.5,
+        "max_frames": 40,
+    }
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        ["--every-frames", "5", "--every-seconds", "1"],
+        ["--every-frames", "0"],
+        ["--every-seconds", "0"],
+        ["--start", "-1"],
+        ["--end", "nan"],
+        ["--purpose", "teach_all"],
+    ],
+)
+def test_a_video_refuses_options_that_cannot_choose_frames(capsys, options):
+    with pytest.raises(SystemExit) as exit_info:
+        build_parser().parse_args(["import", "video", "--project", "p1", *options, "walk.mp4"])
+    assert exit_info.value.code == 2

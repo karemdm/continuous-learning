@@ -1,0 +1,357 @@
+"""Frames of a video as images of a task: which frames to take, how they are named and where the video stays.
+
+A video is read in the ML Python (``ml/workers/video_frames.py``, OpenCV of the ``video`` extra); this module
+holds what does not decode anything, so the core stays without OpenCV:
+
+- the **plan**: the frames to take, one every N frames or every X seconds between a start and an end (one per
+  second by default), at most ``max_frames`` spread evenly over the range;
+- the **candidates**: the JPEG files the worker wrote, as ordinary files of an image import, each with the
+  ``video``, ``frame`` and ``time`` it comes from and the group ``video:<id>``;
+- the **original**: the video is copied once to ``<project>/videos/<id><ext>`` with what was read of it
+  (``<id>.json``: name, frame rate, frames, size, frames taken).
+"""
+
+import math
+import shutil
+from dataclasses import dataclass
+from pathlib import Path
+
+from continuous_learning.core.errors_data import (
+    FileNotFound,
+    VideoNotReadable,
+    VideoRangeEmpty,
+    VideoTypeUnsupported,
+)
+from continuous_learning.core.storage import JsonObject, write_json
+from continuous_learning.core.system_folders import absolute_path
+from continuous_learning.projects.image_records import Candidate, VideoFrame
+
+VIDEO_EXTENSIONS: tuple[str, ...] = (
+    ".mp4",
+    ".avi",
+    ".mov",
+    ".mkv",
+    ".webm",
+    ".m4v",
+    ".mpg",
+    ".mpeg",
+    ".wmv",
+)
+VIDEOS_FOLDER = "videos"  # in the project folder: the originals and what was read of them
+GROUP_PREFIX = "video:"  # the group of the frames of a video: this and the id of the video
+DEFAULT_EVERY_SECONDS = 1.0
+DEFAULT_MAX_FRAMES = 1000  # frames one import takes at most unless asked otherwise
+MAX_FRAMES_LIMIT = 100_000
+FRAME_DIGITS = 7  # frame numbers in the names of the files: f0000042.jpg
+FRAME_EXTENSION = ".jpg"
+TIME_DIGITS = 3  # the time of a frame is kept to the millisecond
+VIDEO_FORMAT = 1
+
+
+@dataclass(frozen=True)
+class VideoInfo:
+    """What the probe of a video read.
+
+    Attributes:
+        fps: frames per second.
+        frames: the number of frames.
+        width: width of a frame in pixels.
+        height: height of a frame in pixels.
+    """
+
+    fps: float
+    frames: int
+    width: int
+    height: int
+
+    @property
+    def duration(self) -> float:
+        """Give the length of the video.
+
+        Returns:
+            Seconds.
+        """
+        return self.frames / self.fps
+
+    def to_json(self) -> JsonObject:
+        """Turn the information into JSON.
+
+        Returns:
+            ``fps``, ``frames``, ``duration`` (seconds), ``width`` and ``height``.
+        """
+        return {
+            "fps": self.fps,
+            "frames": self.frames,
+            "duration": round(self.duration, TIME_DIGITS),
+            "width": self.width,
+            "height": self.height,
+        }
+
+
+@dataclass(frozen=True)
+class FramePlan:
+    """How to take frames from a video.
+
+    Attributes:
+        every_frames: take one frame every this many frames; None to go by ``every_seconds``.
+        every_seconds: take one frame every this many seconds (used when ``every_frames`` is None).
+        start: the time of the first frame that may be taken, in seconds.
+        end: the time after which no frame is taken, in seconds; None for the end of the video.
+        max_frames: the most frames to take; more are spread evenly over the range.
+    """
+
+    every_frames: int | None = None
+    every_seconds: float = DEFAULT_EVERY_SECONDS
+    start: float = 0.0
+    end: float | None = None
+    max_frames: int = DEFAULT_MAX_FRAMES
+
+    def to_json(self) -> JsonObject:
+        """Turn the plan into JSON (the arguments of a job that is queued again).
+
+        Returns:
+            The fields of the plan.
+        """
+        return {
+            "every_frames": self.every_frames,
+            "every_seconds": self.every_seconds,
+            "start": self.start,
+            "end": self.end,
+            "max_frames": self.max_frames,
+        }
+
+    @classmethod
+    def from_json(cls, data: JsonObject) -> "FramePlan":
+        """Read a plan written by ``to_json``.
+
+        Args:
+            data: the fields.
+
+        Returns:
+            The plan.
+        """
+        every_frames = data.get("every_frames")
+        end = data.get("end")
+        return cls(
+            every_frames=None if every_frames is None else int(every_frames),
+            every_seconds=float(data.get("every_seconds", DEFAULT_EVERY_SECONDS)),
+            start=float(data.get("start", 0.0)),
+            end=None if end is None else float(end),
+            max_frames=int(data.get("max_frames", DEFAULT_MAX_FRAMES)),
+        )
+
+
+def check_video(path: str) -> Path:
+    """Validate the video given for an import.
+
+    Args:
+        path: the file as typed (``~`` is expanded), a full path.
+
+    Returns:
+        The absolute file.
+
+    Raises:
+        FolderNotAbsolute: if it is not a full path.
+        FileNotFound: if it does not exist or is not a file.
+        VideoTypeUnsupported: if its extension is not one of ``VIDEO_EXTENSIONS``.
+    """
+    video = absolute_path(path)
+    if not video.is_file():
+        raise FileNotFound(path)
+    if video.suffix.lower() not in VIDEO_EXTENSIONS:
+        raise VideoTypeUnsupported(path)
+    return video.resolve()
+
+
+def check_info(info: VideoInfo, path: str) -> None:
+    """Refuse a video whose probe found no frame rate, no frame or no size.
+
+    Args:
+        info: what the probe read.
+        path: the video, for the error.
+
+    Raises:
+        VideoNotReadable: if a value is missing.
+    """
+    if not (info.fps > 0 and info.frames > 0 and info.width > 0 and info.height > 0):
+        raise VideoNotReadable(path)
+
+
+def frame_range(info: VideoInfo, plan: FramePlan) -> tuple[int, int]:
+    """Give the first and the last frame the plan may take.
+
+    Args:
+        info: the video.
+        plan: the plan.
+
+    Returns:
+        The two frame numbers, both included.
+
+    Raises:
+        VideoRangeEmpty: if no frame lies between the start and the end.
+    """
+    first = math.ceil(plan.start * info.fps - 1e-9)
+    last = info.frames - 1
+    if plan.end is not None:
+        last = min(last, math.floor(plan.end * info.fps + 1e-9))
+    if first > last:
+        raise VideoRangeEmpty()
+    return first, last
+
+
+def spread(frames: list[int], most: int) -> list[int]:
+    """Keep at most ``most`` frames, evenly spread from the first to the last.
+
+    Args:
+        frames: the frames, in order.
+        most: the most to keep (at least 1).
+
+    Returns:
+        The frames kept, in order.
+    """
+    if len(frames) <= most:
+        return frames
+    if most == 1:
+        return frames[:1]
+    step = (len(frames) - 1) / (most - 1)
+    return [frames[round(index * step)] for index in range(most)]
+
+
+def planned_numbers(info: VideoInfo, plan: FramePlan) -> list[int]:
+    """Give every frame the steps of the plan reach, before ``max_frames`` is applied.
+
+    Args:
+        info: the video.
+        plan: the plan.
+
+    Returns:
+        The frame numbers, in order, without repeats.
+
+    Raises:
+        VideoRangeEmpty: if no frame lies between the start and the end.
+    """
+    first, last = frame_range(info, plan)
+    if plan.every_frames is not None:
+        return list(range(first, last + 1, plan.every_frames))
+    step = plan.every_seconds * info.fps
+    count = math.floor((last - first) / step + 1e-9) + 1
+    return sorted({first + round(index * step) for index in range(count)})
+
+
+def frame_numbers(info: VideoInfo, plan: FramePlan) -> list[int]:
+    """Give the frames the plan takes.
+
+    Args:
+        info: the video.
+        plan: the plan.
+
+    Returns:
+        The frame numbers, in order, without repeats; at most ``plan.max_frames``, spread over the range.
+
+    Raises:
+        VideoRangeEmpty: if no frame lies between the start and the end.
+    """
+    return spread(planned_numbers(info, plan), plan.max_frames)
+
+
+def plan_summary(info: VideoInfo, plan: FramePlan, name: str) -> JsonObject:
+    """Describe what an import of the video with the plan takes, for the plan the interface shows.
+
+    Args:
+        info: the video.
+        plan: the plan.
+        name: the file name of the video.
+
+    Returns:
+        ``video`` (``name`` and ``VideoInfo.to_json``) and ``plan`` (the plan, ``count`` of frames taken,
+        ``first`` and ``last`` frame numbers and ``capped``: true when ``max_frames`` left frames out).
+
+    Raises:
+        VideoRangeEmpty: if no frame lies between the start and the end.
+    """
+    planned = planned_numbers(info, plan)
+    frames = spread(planned, plan.max_frames)
+    return {
+        "video": {"name": name, **info.to_json()},
+        "plan": {
+            **plan.to_json(),
+            "count": len(frames),
+            "first": frames[0],
+            "last": frames[-1],
+            "capped": len(planned) > len(frames),
+        },
+    }
+
+
+def frame_file(frame: int) -> str:
+    """Name the file the worker writes for a frame.
+
+    Args:
+        frame: the frame number.
+
+    Returns:
+        ``f<number>.jpg``, the number with ``FRAME_DIGITS`` digits.
+    """
+    return f"f{frame:0{FRAME_DIGITS}d}{FRAME_EXTENSION}"
+
+
+def frame_candidates(
+    folder: Path, video: Path, video_id: str, fps: float, frames: list[int]
+) -> list[Candidate]:
+    """Give the frames the worker wrote as files of an image import.
+
+    Args:
+        folder: the folder the worker wrote the frames to.
+        video: the video they come from.
+        video_id: the id of the video.
+        fps: the frame rate of the video, for the time of each frame.
+        frames: the frames written, in order.
+
+    Returns:
+        One candidate per frame, named ``<video name>_f<number>.jpg``, in the group ``video:<id>``; its
+        source is the video followed by its name, so the frames of one video share a folder.
+    """
+    group = f"{GROUP_PREFIX}{video_id}"
+    candidates: list[Candidate] = []
+    for frame in frames:
+        name = f"{video.stem}_{frame_file(frame)}"
+        origin = VideoFrame(video_id, frame, round(frame / fps, TIME_DIGITS))
+        candidates.append(Candidate(folder / frame_file(frame), name, group, str(video / name), video=origin))
+    return candidates
+
+
+def keep_original(project_dir: Path, video: Path, video_id: str, info: VideoInfo, taken: int) -> Path:
+    """Copy the video into the project (once) and write what was read of it beside it.
+
+    Args:
+        project_dir: the folder of the project.
+        video: the video.
+        video_id: its id.
+        info: what the probe read.
+        taken: the frames this import took.
+
+    Returns:
+        The copy, ``videos/<id><ext>``.
+
+    Raises:
+        DiskFull: if the disk has no space left.
+        OSError: if the copy failed.
+    """
+    folder = project_dir / VIDEOS_FOLDER
+    folder.mkdir(parents=True, exist_ok=True)
+    kept = folder / f"{video_id}{video.suffix.lower()}"
+    if not kept.is_file():
+        partial = kept.with_name(kept.name + ".part")
+        shutil.copyfile(video, partial)
+        partial.replace(kept)
+    data: JsonObject = {
+        "format_version": VIDEO_FORMAT,
+        "id": video_id,
+        "name": video.name,
+        "source": str(video),
+        "file": kept.name,
+        **info.to_json(),
+        "taken": taken,
+    }
+    write_json(folder / f"{video_id}.json", data)
+    return kept

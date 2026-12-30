@@ -123,15 +123,15 @@ jobs:
           cache-dependency-path: |
             pyproject.toml
             constraints.txt
-      - name: Install (CPU-only PyTorch first, then the ml extra)
+      - name: Install (CPU-only PyTorch first, then the ml and video extras)
         run: |
           python -m pip install --upgrade pip
           # torch and torchvision from the same CPU index: a torchvision from PyPI does not match torch+cpu and
           # makes `import timm` fail, which skipped every ml test
           python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-          python -m pip install -e ".[dev,ml]" -c constraints.txt
-      - name: Check that torch and timm import (the ml tests skip without them)
-        run: python -c "import torch, timm, torchvision; print(torch.__version__, torchvision.__version__, timm.__version__)"
+          python -m pip install -e ".[dev,ml,video]" -c constraints.txt
+      - name: Check that torch, timm and OpenCV import (the ml tests skip without them)
+        run: python -c "import torch, timm, torchvision, cv2; print(torch.__version__, torchvision.__version__, timm.__version__, cv2.__version__)"
       - name: Audit of the installed ml dependencies, PyTorch included (fails on any known vulnerability)
         run: |
           # frozen before pip-audit is installed, so only the app's packages are checked; the +cpu local tag

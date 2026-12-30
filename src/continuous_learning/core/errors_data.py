@@ -91,6 +91,34 @@ class FileNotReadable(AppError):
         super().__init__("file_not_readable", {"path": path})
 
 
+class VideoExtraMissing(AppError):
+    """Reading a video needs the ``video`` extra (OpenCV) in the ML Python, and it is not installed."""
+
+    def __init__(self) -> None:
+        super().__init__("video_extra_missing")
+
+
+class VideoTypeUnsupported(AppError):
+    """The file chosen is not a video of a type the import reads (by its extension)."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("video_type_unsupported", {"path": path})
+
+
+class VideoNotReadable(AppError):
+    """The video could not be opened or has no frame rate or no frame."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("video_not_readable", {"path": path})
+
+
+class VideoRangeEmpty(AppError):
+    """The start and the end chosen leave no frame of the video to take."""
+
+    def __init__(self) -> None:
+        super().__init__("video_range_empty")
+
+
 class TableNotReadable(AppError):
     """The CSV is empty, has no header or is not text this program can read."""
 

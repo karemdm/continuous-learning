@@ -472,6 +472,7 @@ class ImageIngest(ImageStore):
             height=info.height,
             added=utc_now(),
             group=candidate.group,
+            video=candidate.video,
         )
         run.report.added.append(Added(found.image_id, candidate.name))
         run.dirty += 1

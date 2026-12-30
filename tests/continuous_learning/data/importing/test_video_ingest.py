@@ -1,0 +1,112 @@
+import json
+
+import pytest
+
+from continuous_learning.core.errors import AppError
+from continuous_learning.data.importing.video_ingest import (
+    VIDEOS_FOLDER,
+    FramePlan,
+    VideoInfo,
+    check_info,
+    check_video,
+    frame_candidates,
+    frame_file,
+    frame_numbers,
+    keep_original,
+    plan_summary,
+    spread,
+)
+from continuous_learning.projects.image_records import VideoFrame
+
+TEN_SECONDS = VideoInfo(fps=25.0, frames=250, width=320, height=240)
+
+
+def test_by_default_one_frame_per_second_is_taken():
+    assert frame_numbers(TEN_SECONDS, FramePlan()) == [0, 25, 50, 75, 100, 125, 150, 175, 200, 225]
+
+
+def test_every_n_frames_within_a_start_and_an_end():
+    plan = FramePlan(every_frames=10, start=2.0, end=3.0)
+    assert frame_numbers(TEN_SECONDS, plan) == [50, 60, 70]
+
+
+def test_every_x_seconds_with_a_frame_rate_that_is_not_whole():
+    info = VideoInfo(fps=29.97, frames=300, width=1, height=1)
+    assert frame_numbers(info, FramePlan(every_seconds=2.5)) == [0, 75, 150, 225]
+
+
+def test_the_cap_spreads_the_frames_from_the_first_to_the_last():
+    assert frame_numbers(TEN_SECONDS, FramePlan(every_frames=1, max_frames=3)) == [0, 124, 249]
+    assert spread([4, 5, 6], 1) == [4] and spread([4, 5], 5) == [4, 5]
+
+
+@pytest.mark.parametrize("plan", [FramePlan(start=11.0), FramePlan(start=3.0, end=2.0)])
+def test_a_range_with_no_frame_is_refused(plan):
+    with pytest.raises(AppError) as raised:
+        frame_numbers(TEN_SECONDS, plan)
+    assert raised.value.code == "video_range_empty"
+
+
+def test_the_plan_says_what_the_choice_takes_and_whether_the_cap_left_frames_out():
+    summary = plan_summary(TEN_SECONDS, FramePlan(max_frames=4), "walk.mp4")
+    assert summary["video"] == {
+        "name": "walk.mp4",
+        "fps": 25.0,
+        "frames": 250,
+        "duration": 10.0,
+        "width": 320,
+        "height": 240,
+    }
+    assert summary["plan"]["count"] == 4 and summary["plan"]["capped"] is True
+    assert (summary["plan"]["first"], summary["plan"]["last"]) == (0, 225)
+    assert plan_summary(TEN_SECONDS, FramePlan(), "walk.mp4")["plan"]["capped"] is False
+
+
+def test_a_plan_is_read_back_from_its_json():
+    plan = FramePlan(every_frames=5, start=1.5, end=4.0, max_frames=20)
+    assert FramePlan.from_json(json.loads(json.dumps(plan.to_json()))) == plan
+    assert FramePlan.from_json({}) == FramePlan()
+
+
+def test_a_video_path_must_be_a_file_of_a_video_type(tmp_path):
+    clip = tmp_path / "clip.MP4"
+    clip.write_bytes(b"x")
+    assert check_video(str(clip)) == clip.resolve()
+    (tmp_path / "notes.txt").write_text("x", encoding="utf-8")
+    codes = []
+    for name in ("missing.mp4", "notes.txt"):
+        with pytest.raises(AppError) as raised:
+            check_video(str(tmp_path / name))
+        codes.append(raised.value.code)
+    assert codes == ["file_not_found", "video_type_unsupported"]
+
+
+def test_a_video_without_a_frame_rate_or_a_frame_is_not_readable():
+    check_info(TEN_SECONDS, "a.mp4")
+    for info in (VideoInfo(0.0, 10, 1, 1), VideoInfo(25.0, 0, 1, 1), VideoInfo(25.0, 10, 0, 0)):
+        with pytest.raises(AppError) as raised:
+            check_info(info, "a.mp4")
+        assert raised.value.code == "video_not_readable"
+
+
+def test_the_frames_become_candidates_of_the_group_of_the_video(tmp_path):
+    video = tmp_path / "walk.mp4"
+    found = frame_candidates(tmp_path / "frames", video, "ab" * 8, 25.0, [0, 37])
+    assert [item.name for item in found] == ["walk_f0000000.jpg", "walk_f0000037.jpg"]
+    assert found[1].path == tmp_path / "frames" / frame_file(37)
+    assert {item.group for item in found} == {"video:" + "ab" * 8}
+    assert found[1].video == VideoFrame("ab" * 8, 37, 1.48)
+    assert found[1].source == str(video / "walk_f0000037.jpg")
+
+
+def test_the_original_is_copied_once_with_what_was_read_of_it(tmp_path):
+    video = tmp_path / "Walk.MP4"
+    video.write_bytes(b"video bytes")
+    project = tmp_path / "project"
+    kept = keep_original(project, video, "cd" * 8, TEN_SECONDS, 10)
+    assert kept == project / VIDEOS_FOLDER / ("cd" * 8 + ".mp4") and kept.read_bytes() == b"video bytes"
+    video.write_bytes(b"changed")
+    keep_original(project, video, "cd" * 8, TEN_SECONDS, 4)
+    assert kept.read_bytes() == b"video bytes"
+    data = json.loads((project / VIDEOS_FOLDER / ("cd" * 8 + ".json")).read_text(encoding="utf-8"))
+    assert data["name"] == "Walk.MP4" and data["taken"] == 4 and data["fps"] == 25.0 and data["frames"] == 250

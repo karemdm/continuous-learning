@@ -57,6 +57,7 @@ from continuous_learning.ml.segmentation.sam_helper import SamHelpers
 from continuous_learning.ml.versions import model_export
 from continuous_learning.ml.versions.model_export import MODULES as EXPORT_MODULES
 from continuous_learning.ml.versions.models import list_cards
+from continuous_learning.ml.video import video_job
 from continuous_learning.projects.annotation_types import AnnotationTypes
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
@@ -82,6 +83,7 @@ API_ROUTERS: tuple[str, ...] = (
     "projects.templates_api",
     "images.images_api",
     "images.images_import_api",
+    "images.images_video_api",
     "images.images_trash_api",
     "images.images_exclusions_api",
     "images.images_tags_api",
@@ -207,6 +209,7 @@ def add_remakes(
         archive_jobs.RESUME_IMPORT: partial(archive_jobs.resume_import, scheduler, projects),
         import_jobs.RESUME_FOLDER: partial(import_jobs.resume_import_folder, scheduler, images, tasks),
         import_jobs.RESUME_UPLOADS: partial(import_jobs.resume_import_uploads, scheduler, images, tasks),
+        video_job.RESUME_VIDEO: partial(video_job.resume_import_video, scheduler, images, devices, tasks),
         dataset_export.RESUME_DATASET: partial(
             export_remakes.resume_dataset, scheduler, images, labels, tasks
         ),
