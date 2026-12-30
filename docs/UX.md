@@ -17,7 +17,7 @@ labeled images the model never learns from, used only to measure it; their hidde
 screen: the one a person pinned with Make current, else the version the learning wrote last, the *latest* ("mais
 recente"); a version is *pinned* ("fixada") only by Make current. A *score* ("pontuação") is a number a model gives or a measure reaches; a *note* ("nota") is
 only a comment a person writes. A *run* ("execução") is one learning, from start to end, paused, cancelled and failed
-ones included; a *version* ("versão", m10) is the model a finished run made (run 10 makes m10), the one that suggests
+ones included; a *version* ("versão", m10) is the model a finished run made (the next number, not the run's), the one that suggests
 and is measured. Runs and Versions each say so in one line. The *checking examples* ("exemplos de conferência") are the part of the examples a fine-tuning sets aside while it trains, to pick its best epoch; they are never called validation and are not the images kept to measure, and the run card says so. Jargon (macro-F1,
 accuracy, recall, n, embeddings, head, LoRA, ONNX) gets a one-line gloss where it first appears. The
 leave-one-out figure of a version that learns from examples is called "on its own examples" and is never shown as
