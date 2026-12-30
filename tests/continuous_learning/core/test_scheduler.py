@@ -9,6 +9,7 @@ import pytest
 
 from continuous_learning.core import queue_file as queue_file_module
 from continuous_learning.core import scheduler as scheduler_module
+from continuous_learning.core.errors_install import MlEnvBusy
 from continuous_learning.core.errors_jobs import (
     JobActive,
     JobFinished,
@@ -185,6 +186,37 @@ def test_find_active_gives_the_newest_waiting_or_running_job_with_the_same_param
     queue.wait(second.id, WAIT)
     assert queue.get(first.id).state == "done"
     assert queue.find_active("demo", "p0001", {"head": "knn"}) is None  # ended jobs are not twins
+
+
+def test_submit_exclusive_waits_for_no_device_lane_and_gives_back_the_same_work_already_queued(queue):
+    exclusive = partial(queue.submit_exclusive, "install", quick, {"family": "f1"}, "cpu")
+    started, gate = threading.Event(), threading.Event()
+    busy = queue.submit("embed", partial(hold, started, gate), lane="cpu")
+    assert started.wait(WAIT)
+    with pytest.raises(MlEnvBusy):
+        exclusive()  # a job waits or runs in a device lane: the environment is not free
+    gate.set()
+    queue.wait(busy.id, WAIT)
+    light_started, light_gate = threading.Event(), threading.Event()
+    light = queue.submit("demo", partial(hold, light_started, light_gate))  # the light lane is not a device
+    assert light_started.wait(WAIT)
+    first = exclusive()
+    assert first.lane == "cpu" and first.params == {"family": "f1"}
+    light_gate.set()
+    queue.wait(light.id, WAIT)
+    queue.wait(first.id, WAIT)
+    assert queue.get(first.id).state == "done"
+
+
+def test_submit_exclusive_gives_back_the_active_twin_even_while_a_device_lane_works(queue):
+    started, gate = threading.Event(), threading.Event()
+    first = queue.submit_exclusive("install", partial(hold, started, gate), {"family": "f1"}, "cpu")
+    assert started.wait(WAIT)
+    assert queue.submit_exclusive("install", quick, {"family": "f1"}, "cpu").id == first.id
+    with pytest.raises(MlEnvBusy):
+        queue.submit_exclusive("install", quick, {"family": "f2"}, "cpu")  # other work: the lane is busy
+    gate.set()
+    queue.wait(first.id, WAIT)
 
 
 def test_submit_once_gives_back_the_active_twin_and_queues_the_work_once_from_two_calls(queue, at_once):

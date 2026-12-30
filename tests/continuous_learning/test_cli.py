@@ -13,7 +13,7 @@ from continuous_learning import __version__, cli
 from continuous_learning.cli import build_parser, main
 from continuous_learning.cli_api import runner
 from continuous_learning.cli_api.transport import ApiError
-from continuous_learning.core.errors_projects import WorkspaceInUse
+from continuous_learning.core.errors_projects import DiskFull, WorkspaceInUse
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.ml.core import bench, bench_interactive
 
@@ -260,6 +260,18 @@ def test_serve_says_so_when_the_workspace_is_in_use(served, tmp_path, capsys):
     err = capsys.readouterr().err
     assert "in use" in err and "Traceback" not in err
     assert "workspace_in_use" not in err  # only the message, never the raw log line with the path
+    assert served == []
+
+
+def refuse_to_open(root):
+    raise DiskFull(root)
+
+
+def test_serve_prints_the_translated_error_when_the_workspace_cannot_be_opened(served, monkeypatch, capsys):
+    monkeypatch.setattr(Workspace, "open", staticmethod(refuse_to_open))
+    assert main(["serve"]) == 1
+    err = capsys.readouterr().err
+    assert "disk" in err.lower() and "Traceback" not in err
     assert served == []
 
 
