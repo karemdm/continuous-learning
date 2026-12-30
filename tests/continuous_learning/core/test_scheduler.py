@@ -368,11 +368,11 @@ def test_progress_is_written_at_most_once_per_interval(workspace):
         context = scheduler_module.JobContext(scheduler, scheduler._entries[job.id])
         context.progress(5, 10)  # same instant as the write of "running": not written
         stored = queue_file(workspace)["jobs"][0]["progress"]
-        assert stored == {"done": 0, "total": 0, "phase": None, "kept": 0}
+        assert stored == {"done": 0, "total": 0, "unit": "items", "phase": None, "kept": 0}
         clock.now += scheduler_module.PERSIST_INTERVAL + 0.1
         context.progress(7, 10)
         stored = queue_file(workspace)["jobs"][0]["progress"]
-        assert stored == {"done": 7, "total": 10, "phase": None, "kept": 0}
+        assert stored == {"done": 7, "total": 10, "unit": "items", "phase": None, "kept": 0}
         assert scheduler.get(job.id).done == 7  # readers always see the latest
         context.progress(2, 10, kept=5)  # a worker that names its kept images before it passes them
         assert (scheduler.get(job.id).done, scheduler.get(job.id).kept) == (2, 2)
@@ -601,7 +601,13 @@ def test_a_job_keeps_the_phase_it_reports_and_writes_it_to_queue_json(workspace)
     finally:
         gate.set()
         scheduler.shutdown()
-    assert queue_file(workspace)["jobs"][0]["progress"] == {"done": 1, "total": 4, "phase": None, "kept": 0}
+    assert queue_file(workspace)["jobs"][0]["progress"] == {
+        "done": 1,
+        "total": 4,
+        "unit": "items",
+        "phase": None,
+        "kept": 0,
+    }
 
 
 def test_the_params_a_running_job_adds_are_in_its_view_and_do_not_change_what_it_matches(workspace):
@@ -742,6 +748,21 @@ def test_a_running_job_that_can_be_made_again_goes_back_to_the_queue_and_keeps_i
         assert (done.state, done.result, done.resumed) == ("done", {"value": 3}, 1)
         assert calls == [3] and [item.id for item in scheduler.list()] == ["j0001"]  # no other job
         assert queue_file(workspace)["jobs"][0]["resume"] is None  # kept only while it waits or runs
+    finally:
+        scheduler.shutdown()
+
+
+def test_a_scheduler_started_for_a_command_starts_only_the_jobs_the_command_queues(workspace):
+    holder, calls = {}, []
+    stored = stored_job(9, "queued", resume={"name": "demo", "args": {"value": 3}})
+    scheduler = restarted(workspace, stored, remake=partial(queue_again, holder, calls))
+    holder["scheduler"] = scheduler
+    scheduler.start(only_mine=True)
+    try:
+        own = scheduler.submit("demo", quick)
+        assert scheduler.wait(own.id, WAIT).state == "done"
+        assert (scheduler.get("j0009").state, calls) == ("queued", [])  # not started, and not remade
+        assert queue_file(workspace)["jobs"][0]["resumed"] == 0
     finally:
         scheduler.shutdown()
 
