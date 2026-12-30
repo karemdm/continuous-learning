@@ -211,6 +211,21 @@ def test_with_no_run_a_training_promises_charts_and_a_learning_by_example_does_n
 
 
 @needs_node
+def test_the_link_to_every_run_is_drawn_only_when_there_is_a_run():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const link = (panel) => panel.element.querySelector(".train-run .btn-link") !== null;
+        const none = await panelOf({ families: [family("cls-ft", "finetune")] });
+        const some = await panelOf({ families: [family("cls-ft", "finetune")], runs: [{ job: "j1", kind: "finetune", state: "done", family: "other", variant: "s", device: "cpu", epochs: 10, support: { images: 10 }, started: "2026-01-01T00:00:00Z", finished: "2026-01-01T00:01:40Z" }] });
+        return [link(none.panel), link(some.panel)];
+        """,
+    )
+    assert shown == [False, True]
+
+
+@needs_node
 def test_a_learning_by_example_that_failed_away_from_train_shows_its_failure_once_with_try_again():
     shown = dom_run(
         MODULE,

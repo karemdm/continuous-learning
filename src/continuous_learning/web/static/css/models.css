@@ -108,6 +108,7 @@
 .side-actions .learn-button { min-block-size: var(--control-lg); }
 .train-run { margin-block-start: var(--space-6); }
 .train-run > h2 { margin-block-end: var(--space-3); }
+.train-run > .btn-link { padding-inline: 0; }
 @media (max-width: 767px) {
   .side-actions { position: sticky; inset-block-end: calc(56px + env(safe-area-inset-bottom, 0px) + var(--space-2)); z-index: 5; padding: var(--space-2); margin-inline: calc(-1 * var(--space-2)); background: var(--surface); border-block-start: 1px solid var(--border); }
 }
