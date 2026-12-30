@@ -186,3 +186,8 @@ def test_each_family_of_the_learning_curve_takes_a_chart_series_colour_never_a_s
     tones = re.findall(r"\.curve-tone-(\d) \{ --tone: var\(--series-(\d)\); \}", css)
     assert [(int(tone), int(series)) for tone, series in tones] == [(index, index + 1) for index in range(8)]
     assert not re.search(r"\.curve-tone-\d \{ --tone: var\(--(ok|warn|info|danger|brand)\)", css)
+
+
+def test_the_measure_of_a_version_wraps_in_the_table_instead_of_ending_in_an_ellipsis():
+    css = read_static("css", "models.css")
+    assert ".versions-table tbody td:nth-child(5) { white-space: normal; line-height: 1.25; }" in css
