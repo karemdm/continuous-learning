@@ -8,7 +8,7 @@ import pytest
 
 from continuous_learning.core.errors_projects import ImportInProgress
 from continuous_learning.data.importing import jobs
-from continuous_learning.data.importing.import_resume import uploads_folder
+from continuous_learning.data.importing.import_resume import earlier_file, read_earlier, uploads_folder
 from continuous_learning.data.media import image_ingest as images_module
 from continuous_learning.data.media.image_collect import check_folder
 from continuous_learning.projects.image_records import Added, Duplicate, ImportReport, Refusal
@@ -353,6 +353,28 @@ def test_a_cancelled_import_resumed_goes_on_after_the_images_it_finished(
     (task,) = tasks.load(pid)
     assert ended.result["task"] == {"id": task.id, "name": task.name, "images": 30, "open": False}
     assert len(task.images) == 30 and not task.open
+
+
+def test_a_running_import_keeps_what_the_index_holds_so_a_kill_loses_nothing(
+    queue, store, pid, tmp_path, make_image, monkeypatch
+):
+    root = tmp_path / "many"
+    for number in range(10):
+        make_image(root / f"{number:02d}.jpg", seed=number)
+    monkeypatch.setattr(images_module, "worker_count", lambda: 1)  # the files are read in order
+    monkeypatch.setattr(images_module, "batch_size", lambda known: 2)  # the index is written every 2 images
+    spy = StopAt(6, images_module.read_image)
+    monkeypatch.setattr(images_module, "read_image", spy)
+    job = jobs.submit_import_folder(queue, store, pid, check_folder(str(root)))
+    assert spy.reached.wait(WAIT)
+    wait_until_done(queue, job.id, 5)
+    keeping = earlier_file(queue.workspace.root, job.id)
+    kept = read_earlier(keeping)  # what a resume after a kill would read now
+    assert kept is not None and kept.images == 4 and len(kept.report.added) == 4
+    assert {item.id for item in kept.report.added} == set(store.load(pid))
+    spy.gate.set()
+    assert queue.wait(job.id, WAIT).state == "done"
+    assert not keeping.exists()  # a finished import keeps nothing
 
 
 def test_a_paused_upload_resumed_goes_on_after_the_images_it_finished(
