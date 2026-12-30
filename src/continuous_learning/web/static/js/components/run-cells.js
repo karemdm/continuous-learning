@@ -159,13 +159,19 @@ export function examplesCell(run) {
 }
 
 /**
- * Say why a run did not make a version, in words.
- * @param {Object} run - a run (`state`, `error`).
+ * Say why a run did not make a version, in words. A paused fine-tuning tells the epochs it kept: its checkpoint is
+ * written at the end of each epoch, so Resume starts the epoch under way again.
+ * @param {Object} run - a run (`state`, `error`, `kind`, `epochs`, `history`).
  * @returns {string} the sentence, or "" for a run that is running or done.
  */
 export function runReason(run) {
   if (run.resumable) {
-    return t("ui.models.runs.paused_note");
+    const total = Number(run.epochs ?? 0);
+    if (total <= 0) {
+      return t("ui.models.runs.paused_note");
+    }
+    const done = Math.min((run.history ?? []).length, total);
+    return t("ui.models.runs.paused_epochs_note", { done: formatNumber(done), total: formatNumber(total), next: formatNumber(Math.min(done + 1, total)) });
   }
   if (run.state === "cancelled") {
     return t("ui.models.runs.cancelled_note");

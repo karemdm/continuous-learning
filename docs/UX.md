@@ -129,7 +129,8 @@ earlier attempts and steps included. A running learning has that one name on eve
 reports and the count and time left of that step: the learn panel of Data and Label ("Learning by examples · Reading
 the training examples", "9 of 31 · up to about 19 min left"; one line on Label), the next step of Overview and the
 steps of Models, which stay on reading while a learning by examples reads its examples. A cancelled or interrupted job that kept what it had done shows **Resume**, which puts it
-back in the queue to go on from where it stopped. A job that went on after a restart or a resume says so while it waits
+back in the queue to go on from what it kept (a training, from its last complete epoch: the epoch under way when it
+paused starts again, and its Pause button says so). A job that went on after a restart or a resume says so while it waits
 or runs ("This process stopped before the end and started again", or "Resumed where it stopped: 24 of 72
 were already done" when it kept the images it had done); once it ended, its row says how it ended.
 
@@ -1412,8 +1413,9 @@ the measure tile, the levels as counts ("Likely 812 · Uncertain 140 · Don't kn
 one muted line each ("A batch of 4 images was too large: the training went on with 2 images per batch."), the
 examples per class, the head and backbone of a learning from examples, the per-epoch chart only for a training with a
 history, the split and the parameters, where a value the training changed follows the one asked ("Batch size 4 (2
-used)"); a running run names its step and has **Pause**; a paused run says that its working files and checkpoint
-are kept and has **Resume**; a failed one says why ("Failed: ...", or "Interrupted when the app closed"). Paused,
+used)"); a running run names its step and has **Pause**; a paused run says that its working files and the checkpoint
+of its last complete epoch are kept, how many epochs are complete and that Resume starts the next one again, and has
+**Resume**; a failed one says why ("Failed: ...", or "Interrupted when the app closed"). Paused,
 canceled and failed runs stay in the list, each with **Delete**, and a button under the list deletes all of them.
 A training or a learning that waits in the queue is on top as **Queued learning · #2 in line** (its place among the
 jobs that wait for the same device) with a **Queued** badge and no number yet (it gets one when it starts); its card

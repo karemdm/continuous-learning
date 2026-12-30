@@ -3,7 +3,7 @@
  * are rows of the same table (run, family and size, examples, reference measure, state, version, started; the origin
  * is in the card of the run), so a short learning and a long training are compared by the same columns; the card
  * of the selected run changes (the per-epoch chart only when the run has a history). Paused, canceled and failed runs
- * stay in the list with the reason in words; a paused one has Resume, which goes on from where it stopped. A
+ * stay in the list with the reason in words; a paused one has Resume, which goes on from what it kept. A
  * learning that waits in the queue is on top, without a number yet, and can be removed from the queue there. A run is named by its number (`seq`), which never changes; a run rebuilt from
  * an old version carries a "Rebuilt" chip. Nothing here makes a version current, sets a threshold or promotes.
  * On a phone the table becomes a list of cards that open in place.
@@ -126,7 +126,7 @@ async function pause(s, run) {
 }
 
 /**
- * Put a paused learning back in the queue, so it goes on from where it stopped, and read the list again; a refusal
+ * Put a paused learning back in the queue, so it goes on from what it kept, and read the list again; a refusal
  * (the same work already runs...) shows as a toast.
  * @param {Object} s - the state of the tab.
  * @param {string} job - the job id.
@@ -261,7 +261,8 @@ function cardHead(s, run) {
   const open = run.model && run.model_exists !== false && ctx.hasVersion(run.model) ? el("button", { type: "button", class: "btn btn-primary btn-sm", onclick: () => ctx.openVersion(run.model) }, el("span", { text: t("ui.models.run.open_version", { model: run.model }) })) : null;
   const stopping = run.cancel_requested === true;
   const words = run.state === "queued" ? "ui.models.run.remove_queue" : stopping ? "ui.models.run.stopping" : "ui.models.run.pause";
-  const pauseButton = ["running", "queued"].includes(run.state) ? el("button", { type: "button", class: "btn btn-secondary btn-sm", disabled: stopping, onclick: () => pause(s, run) }, icon(run.state === "queued" ? "stop" : "pause"), el("span", { text: t(words) })) : null;
+  const help = run.state === "running" && Number(run.epochs ?? 0) > 0 ? t("ui.activity.pause_epochs") : undefined;  // the epoch under way is not kept
+  const pauseButton = ["running", "queued"].includes(run.state) ? el("button", { type: "button", class: "btn btn-secondary btn-sm", disabled: stopping, title: help, onclick: () => pause(s, run) }, icon(run.state === "queued" ? "stop" : "pause"), el("span", { text: t(words) })) : null;
   const resumeButton = run.resumable ? el("button", { type: "button", class: "btn btn-primary btn-sm", onclick: () => resume(s, run.job) }, el("span", { text: t("ui.activity.resume") })) : null;
   const remove = deleteRunButton(ctx.base, run, runName(run), () => removed(s, (item) => item.job === run.job));
   return el("div", { class: "run-head" }, el("div", { class: "run-title" }, heading, stateBadge(shownState(run)), run.origin === "rebuilt" ? el("span", { class: "badge", text: t("ui.models.runs.rebuilt_chip") }) : null), el("div", { class: "card-actions" }, open, pauseButton, resumeButton, remove));
