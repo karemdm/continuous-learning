@@ -46,6 +46,13 @@
   --danger: light-dark(#c0322a, #ff8a80);  --danger-soft: light-dark(#fdeceb, #33191a);
   --info:   light-dark(#0b62a0, #7cc0f5);  --info-soft:   light-dark(#e5f0fa, #122434);
 
+  /* chart series: one hue per series in a fixed order (a family of the learning curve), never a status colour's
+     job; light and dark steps checked apart for colour-blind separation, the marker shape is the second cue */
+  --series-1: light-dark(#257de0, #338ced);  --series-2: light-dark(#f47230, #e76624);
+  --series-3: light-dark(#00b894, #00a888);  --series-4: light-dark(#f2a600, #d28e05);
+  --series-5: light-dark(#ee7fac, #e24d8b);  --series-6: light-dark(#008a17, #0aac23);
+  --series-7: light-dark(#6a4ce2, #9887ef);  --series-8: light-dark(#ec4647, #eb6263);
+
   /* area accents: the 2 px nav indicator and the nav icon only, never a fill, a button or a title */
   --area-overview:  light-dark(#2457d6, #7aa2ff);
   --area-data:      light-dark(#0a6f7a, #4fc8d1);

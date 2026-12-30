@@ -115,15 +115,18 @@ def test_the_learning_curve_draws_one_line_per_family_with_points_of_the_same_ex
     expression = (
         f"(() => {{ const layout = curveLayout({points}, {box}); return ["  # noqa: E501 (JavaScript)
         f"curveSeries({points}).map((item) => [item.family, item.name, item.tone, item.shape]), "
+        "curveSeries(Array.from({length: 9}, (_, i) => ({number: i, family: `f${i}`, x: 1, value: 0.5}))).map((item) => `${item.tone} ${item.shape}`), "
         "layout.series.map((item) => [item.family, item.points.map((point) => point.number), item.segments[0].band !== '']), "  # noqa: E501 (JavaScript)
         "layout.points.map((point) => [point.number, Math.round(point.px * 10) / 10]), "
         "layout.xTicks.map((tick) => [tick.value, Math.round(tick.x * 10) / 10]) ]; })()"
     )
-    families, lines, placed, ticks = node_json(
+    families, nine, lines, placed, ticks = node_json(
         ("components", "learning-curve.js"), "curveLayout, curveSeries", expression
     )
     # one colour per family, in the order of the first version of each
-    assert families == [["ft", "Fine-tuning", 0, "circle"], ["mem", "Memory", 1, "circle"]]
+    assert families == [["ft", "Fine-tuning", 0, "circle"], ["mem", "Memory", 1, "square"]]
+    # eight colours in order; a ninth family takes the first colour again with another marker, so no two look alike
+    assert [int(item.split()[0]) for item in nine] == [0, 1, 2, 3, 4, 5, 6, 7, 0] and len(set(nine)) == 9
     # each family joins its own versions only
     assert lines == [["ft", [1, 4], True], ["mem", [2, 3], True]]
     by_number = dict((number, px) for number, px in placed)

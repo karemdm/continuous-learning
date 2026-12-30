@@ -1,0 +1,1 @@
+- The learning curve of Evaluate gives each model family its own colour from a chart palette (no longer two near-identical blues or the status colours) and its own marker, and the legend lines up in readable columns.
