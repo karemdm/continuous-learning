@@ -19,6 +19,7 @@
   "error.server_other_workspace": "O app na porta {port} está aberto com outra pasta de dados. Informe em --port a porta do app aberto com esta pasta de dados ou feche esse app.",
   "error.server_not_running": "Nada responde na porta {port}, então não há app para parar nela. Informe em --port a porta do app.",
   "error.server_lost": "O app na porta {port} parou de responder antes de o comando terminar. Inicie-o de novo e veja jobs list antes de rodar o comando outra vez.",
+  "error.job_needs_server": "O job {job} espera na fila pelo app, e o app não está aberto: nenhum comando o inicia. Inicie o app (continuous-learning serve) e rode jobs wait de novo.",
   "error.project_not_found": "Este projeto não existe. Um projeto apagado fica na Lixeira, onde pode ser restaurado.",
   "error.import_in_progress": "O projeto “{project}” já tem uma importação na fila ou em andamento. Um projeto aceita uma importação por vez: aguarde terminar, ou cancele, e tente de novo.",
   "ui.reason.import": "há uma importação em andamento",

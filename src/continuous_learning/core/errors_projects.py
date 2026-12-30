@@ -151,6 +151,13 @@ class ServerLost(AppError):
         super().__init__("server_lost", {"port": port})
 
 
+class JobNeedsServer(AppError):
+    """A command without a server was asked to wait for a job that only the server starts."""
+
+    def __init__(self, job_id: str) -> None:
+        super().__init__("job_needs_server", {"job": job_id})
+
+
 class ProjectNotFound(AppError):
     """There is no project with the id."""
 

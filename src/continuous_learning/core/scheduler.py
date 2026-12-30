@@ -127,8 +127,7 @@ class Scheduler:
         self._started = False
         self._stopping = False
         self._held = 0  # while above zero, no lane starts a job (``hold``)
-        self._only_mine = False  # a command of the CLI: the lanes start only the jobs it queued (``start``)
-        self._mine: set[str] = set()  # the jobs queued or resumed by this process
+        self._left: frozenset[str] = frozenset()  # the jobs of queue.json a command leaves to the server
         self._saved_at = 0.0
         self._recover()
 
@@ -138,14 +137,16 @@ class Scheduler:
         Calling it again does nothing.
 
         Args:
-            only_mine: a command that runs the app inside itself: the lanes start only the jobs this process
-                queues or resumes, so the jobs already in ``queue.json`` stay as they are for the server.
+            only_mine: a command that runs the app inside itself: the jobs waiting in ``queue.json`` stay as
+                they are for the server, and the lanes start only the jobs this process queues or resumes.
         """
         with self._cond:
             if self._started:
                 return
             self._started = True
-            self._only_mine = only_mine
+            if only_mine:  # read from queue.json: no run yet (``remakes`` makes it again when it starts)
+                waiting = (entry for entry in self._entries.values() if entry.job.state == QUEUED)
+                self._left = frozenset(entry.job.id for entry in waiting if entry.run is None)
             self._stopping = False
             for lane in (*LANES, *(entry.job.lane for entry in self._entries.values())):
                 self._start_lane(lane)
@@ -257,7 +258,6 @@ class Scheduler:
             job = Job(f"j{number:04d}", kind, lane, project, QUEUED, utc_now(), dict(params or {}))
             job.device = lane if DEVICE_LANE.match(lane) else None
             self._entries[job.id] = Entry(job, run, cleanup, resume, first=first)
-            self._mine.add(job.id)
             if self._started and not self._stopping:
                 self._start_lane(lane)
             self._save()
@@ -481,7 +481,6 @@ class Scheduler:
             job.resumed += 1  # the Runs and Activity screens tell it went on from where it stopped
             entry.run, entry.cleanup, entry.steps = None, None, {}
             entry.app_stop = entry.cancel_requested = entry.cancel_seen = False
-            self._mine.add(job_id)
             if self._started and not self._stopping:
                 self._start_lane(job.lane)
             self._save()
@@ -742,9 +741,7 @@ class Scheduler:
             The job, or None when nothing is queued in the lane.
         """
         queued = lane_queue(self._entries.values(), lane)
-        if self._only_mine:
-            queued = [entry for entry in queued if entry.job.id in self._mine]
-        return queued[0] if queued else None
+        return next((entry for entry in queued if entry.job.id not in self._left), None)
 
     def _execute(self, entry: Entry) -> None:
         """Run a job and record how it ended.
