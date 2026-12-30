@@ -85,9 +85,9 @@ def with_progress(steps, started, gate, context):
 
 
 def with_phases(started, gate, steps, context):
-    started.set()
     for step in steps:
         context.progress(*step)
+    started.set()
     assert gate.wait(WAIT)
     return {}
 
@@ -97,8 +97,8 @@ def quick(context):
 
 
 def with_bytes(started, gate, context):
-    started.set()
     context.progress(5, 100, "bytes")
+    started.set()
     assert gate.wait(WAIT)
     return {}
 
