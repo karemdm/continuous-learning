@@ -7,6 +7,7 @@ from pathlib import Path
 from continuous_learning.ml.catalog import extras, install
 from continuous_learning.ml.envs import envs
 from continuous_learning.ml.envs.devices import Device, Probe
+from continuous_learning.web.api.system import ml_api
 
 WAIT = 30
 
@@ -271,3 +272,18 @@ def test_the_onnx_extra_of_the_export_installs_by_the_standalone_route(client, m
     assert response.status_code == 202 and response.json()["params"] == {"extra": "onnx"}
     assert poll(client, response.json()["id"], {"done", "failed"})["kind"] == "ml_install_extra"
     assert {"onnx>=1.17", "onnxruntime>=1.17"} <= set(pip.commands[0])
+
+
+def test_the_families_read_the_weights_on_disk_once_until_a_job_ends(client, monkeypatch):
+    calls = []
+    read = ml_api.variant_weights
+    monkeypatch.setattr(ml_api, "variant_weights", lambda *args: calls.append(args) or read(*args))
+    first = client.get("/api/families").json()
+    read_once = len(calls)
+    assert read_once > 0
+    assert client.get("/api/families").json() == first
+    assert client.get("/api/families?functionality=classification").status_code == 200
+    assert len(calls) == read_once
+    client.app.state.scheduler.finished.call(None)  # a download, a removal or an install ended
+    assert client.get("/api/families").json() == first
+    assert len(calls) == 2 * read_once
