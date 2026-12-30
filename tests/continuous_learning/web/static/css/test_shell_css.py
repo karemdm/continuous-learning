@@ -14,3 +14,8 @@ def test_the_top_bar_stays_in_view_on_a_wide_screen_and_table_heads_stop_under_i
     assert "body:not([data-workspace]) .topbar { position: sticky; inset-block-start: 0;" in wide
     assert "body:not([data-workspace]) .table thead th { inset-block-start: 48px; }" in wide
     assert "body:not([data-workspace]) .table-frame .table thead th { inset-block-start: 0; }" in wide
+
+
+def test_the_status_of_an_activity_row_without_a_button_ends_at_the_right_edge_of_the_row():
+    css = read_static("css", "shell.css")
+    assert ".activity-page-list .activity-state:last-child { grid-column: 3 / -1; justify-self: end; }" in css

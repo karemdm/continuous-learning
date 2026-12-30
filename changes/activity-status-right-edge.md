@@ -1,0 +1,1 @@
+- Activity: the status of a finished process ends at the right edge of its row instead of leaving the right part empty.
