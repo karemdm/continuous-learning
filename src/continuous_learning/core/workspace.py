@@ -192,17 +192,19 @@ class Workspace:
         """
         return self.root / WORKSPACE_FILE
 
-    def next_id(self, kind: str) -> int:
+    def next_id(self, kind: str, floor: int = 0) -> int:
         """Take the next number of a counter and persist it, so a number is never used twice.
 
         Args:
             kind: the counter name, for example ``project``.
+            floor: the highest number already named on disk; the new number is above it, so a counter that
+                restarted (a lost ``workspace.json``) never gives a number of something that exists.
 
         Returns:
             The new number, starting at 1.
         """
         with self._guard:
-            number = self._counters.get(kind, 0) + 1
+            number = max(self._counters.get(kind, 0), floor) + 1
             self._counters[kind] = number
             self._save()
             return number

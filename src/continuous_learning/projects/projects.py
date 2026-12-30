@@ -170,7 +170,7 @@ class Projects:
         text = clean_text(description, DESCRIPTION_MAX)
         with self._registry:
             self._ensure_free(clean, ignore=None)
-            project_id = f"p{self.workspace.next_id(PROJECT_COUNTER):04d}"
+            project_id = f"p{self.workspace.next_id(PROJECT_COUNTER, self._highest_number()):04d}"
             stamp = utc_now()
             project = Project(project_id, clean, text, chosen, stamp, stamp, multi_label=multi_label)
             if classes is None:
@@ -180,6 +180,20 @@ class Projects:
                 project = replace(project, classes=classes, next_class=next_class)
             self._write(project)
         return project
+
+    def _highest_number(self) -> int:
+        """Find the highest project number named by a folder of the list or of the trash.
+
+        Returns:
+            The number, 0 when there is no folder; a new id above it never names an existing project.
+        """
+        numbers = [0]
+        for parent in (self.folder, self.workspace.root / TRASH_FOLDER):
+            for path in parent.iterdir() if parent.is_dir() else []:
+                match = PROJECT_ID_PATTERN.match(path.name)
+                if match is not None and path.is_dir():
+                    numbers.append(int(match.group()[1:]))
+        return max(numbers)
 
     def list_projects(self) -> list[Project]:
         """List the projects whose ``project.json`` can be read, without probing their data files.

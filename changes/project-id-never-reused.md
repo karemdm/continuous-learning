@@ -1,0 +1,1 @@
+- A project or template id is always above the folders and files that exist, so a lost `workspace.json` no longer makes a new project overwrite an old one.

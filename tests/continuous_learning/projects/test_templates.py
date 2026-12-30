@@ -75,6 +75,12 @@ def test_list_is_by_name_and_skips_a_damaged_file(templates, source, workspace):
     assert [item.name for item in templates.list_templates()] == ["A first", "b second"]
 
 
+def test_a_lost_counter_never_gives_the_id_of_an_existing_file(templates, source, workspace):
+    first = templates.save("One", "", source, {})
+    workspace._counters.clear()
+    assert templates.save("Two", "", source, {}).id != first.id
+
+
 def test_a_name_is_unique_ignoring_case_and_not_empty(templates, source):
     templates.save("Welds", "", source, {})
     with pytest.raises(TemplateNameTaken):
