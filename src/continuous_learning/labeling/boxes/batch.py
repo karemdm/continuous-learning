@@ -13,6 +13,8 @@ and nothing is written.
 - ``sample`` draws a seeded simple random sample of the boxes of one level, in random order, so every box of
   the batch has the same chance to be checked whatever its class, and the first boxes checked are a random
   sample too. A class that makes up most of the batch makes up most of the sample.
+- ``level_runs`` names the runs the suggestions of one level come from, so a batch accept can tell that a
+  newer version replaced them after the sample was drawn.
 - ``error_bound`` turns what the person found in the sample into the ``k`` of "up to about 1 in k may still be
   wrong": the exact one-sided 95% upper bound (Clopper-Pearson) of the share of wrong boxes, valid for the
   whole batch because the sample is a simple random one. It is a bound, never "safe".
@@ -110,7 +112,8 @@ def sample(pool: Pool, level: str, count: int, seed: int) -> list[JsonObject]:
         seed: the seed of the draw.
 
     Returns:
-        ``[{image_id, id, kind, class_id, bbox, level}]``, at most ``count`` (fewer when the scope has fewer).
+        ``[{image_id, id, kind, class_id, bbox, level, run}]``, at most ``count`` (fewer when the scope has
+        fewer); ``run`` is the run that made the suggestion, or None when it was not recorded.
     """
     items: list[JsonObject] = [
         {
@@ -120,12 +123,33 @@ def sample(pool: Pool, level: str, count: int, seed: int) -> list[JsonObject]:
             "class_id": str(item["class"]),
             "bbox": [float(value) for value in item.get("bbox", WHOLE_IMAGE)],
             "level": level,
+            "run": str(item["run"]) if item.get("run") else None,
         }
         for image_id, suggestions in pool
         for item in suggestions
         if item.get("level") == level
     ]
     return random.Random(seed).sample(items, min(max(count, 0), len(items)))
+
+
+def level_runs(pool: Pool, level: str) -> list[str]:
+    """Name the runs that made the suggestions of one level of a scope.
+
+    Args:
+        pool: the suggested boxes of each image pending review.
+        level: ``likely`` or ``uncertain``.
+
+    Returns:
+        The runs, sorted, each once; a suggestion without a recorded run adds none.
+    """
+    return sorted(
+        {
+            str(item["run"])
+            for _, suggestions in pool
+            for item in suggestions
+            if item.get("level") == level and item.get("run")
+        }
+    )
 
 
 def _at_most(wrong: int, checked: int, share: float) -> float:

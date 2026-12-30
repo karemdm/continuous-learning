@@ -666,7 +666,11 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   `POST .../suggestions/accept-likely` queues the light job `box_accept_likely` that accepts every Likely box of the
   scope as `accepted_batch` (with `use_as_example` only on the explicit opt-in), leaving out the images of `leave_out`
   (those with a suggestion the person marked wrong in the sample, up to 300; they stay pending review); one image is
-  one write, an image that cannot be written is skipped and listed with its reason (`labeling/boxes/accept.py`). The four routes also serve the
+  one write, an image that cannot be written is skipped and listed with its reason (`labeling/boxes/accept.py`).
+  The sample gives the `run` of each suggestion and `runs`, the runs the suggestions of the level come from; the
+  accept sends `runs` back (and the run of each suggestion of `checked`), so a newer version that replaced the
+  suggestions after the sample was drawn is refused with 409 `sample_changed` before anything is queued, and an
+  image replaced while the job runs is skipped with `sample_changed`. The four routes also serve the
   segmentation type for its masks and regions (`Labels.pending_mask_suggestions`): the sample comes as `masks`, the
   summary adds `provides_scores` of the version that suggests, the job is `mask_accept_likely`, and
   `use_as_example` is refused (see `docs/models/segmentation.md`).

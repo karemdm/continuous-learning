@@ -350,3 +350,41 @@ def test_a_batch_that_wrote_everything_closes_at_once_and_one_with_skipped_image
     assert found["undo"]["body"] == {"images": [{"image_id": "i1", "rev": 2}]}
     assert found["said"] == "ui.boxbatch.undone"
     assert [item["undone"] for item in found["done"]] == [False, True]
+
+
+@needs_node
+def test_the_accept_is_bound_to_the_runs_of_the_sample_and_a_refusal_asks_for_a_new_sample():
+    script = (
+        SETUP
+        + """
+    open();
+    const drawn = boxes.map((item) => ({ ...item, run: "r1" }));
+    respond = (path) => (path.includes("/suggestions/sample") ? { boxes: drawn, runs: ["r1"] } : { k: 5 });
+    sampleButton().click();
+    await tick();
+    await tick();
+    dialog().querySelectorAll(".batch-card")[0].querySelector('[data-right="true"]').click();
+    respond = () => ({ status: 409, body: { code: "sample_changed", params: {}, detail: "Changed" } });
+    const acceptButton = () => [...dialog().querySelectorAll(".dialog-foot .btn")].find(
+      (b) => b.textContent === "ui.boxbatch.accept");
+    acceptButton().click();
+    await tick();
+    await tick();
+    const sent = calls.find((call) => call.path.endsWith("/suggestions/accept-likely"));
+    return {
+      body: sent.body, form: dialog().querySelector(".batch-form").hidden,
+      progress: dialog().querySelector(".batch-progress").hidden,
+      sample: dialog().querySelector(".batch-sample").hidden,
+      verdict: dialog().querySelector(".batch-verdict").textContent,
+      accept: acceptButton().hidden,
+    };
+    """
+    )
+    found = dom_run(MODULE, script)
+    assert found["body"] == {
+        "use_as_example": False,
+        "checked": [{"image_id": "i1", "id": "b1", "run": "r1"}],
+        "runs": ["r1"],
+    }
+    assert (found["form"], found["progress"], found["sample"], found["accept"]) == (False, True, True, False)
+    assert found["verdict"] in {"Changed", "error.sample_changed"}

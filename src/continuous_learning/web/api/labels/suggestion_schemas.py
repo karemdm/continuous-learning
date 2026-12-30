@@ -155,14 +155,20 @@ class BoxSampleItem(BaseModel):
     class_id: str
     bbox: list[float]
     level: str
+    run: str | None = None
 
 
 class BoxSampleOut(BaseModel):
-    """Answer of ``GET .../suggestions/sample``: ``boxes`` in the order drawn."""
+    """Answer of ``GET .../suggestions/sample``: ``boxes`` in the order drawn.
+
+    ``runs`` names the runs the suggestions of the level come from in the whole scope: the batch accept sends
+    them back, so it is refused when a newer version replaced the suggestions after the draw.
+    """
 
     level: str
     seed: int
     boxes: list[BoxSampleItem]
+    runs: list[str] = Field(default_factory=list)
 
 
 class MaskSampleItem(BaseModel):
@@ -174,14 +180,19 @@ class MaskSampleItem(BaseModel):
     class_id: str
     bbox: list[float]
     level: str
+    run: str | None = None
 
 
 class MaskSampleOut(BaseModel):
-    """Answer of ``GET .../suggestions/sample`` for the segmentation type: ``masks`` in the order drawn."""
+    """Answer of ``GET .../suggestions/sample`` for the segmentation type: ``masks`` in the order drawn.
+
+    ``runs`` names the runs the suggestions of the level come from in the whole scope (as for boxes).
+    """
 
     level: str
     seed: int
     masks: list[MaskSampleItem]
+    runs: list[str] = Field(default_factory=list)
 
 
 class BoxBoundOut(BaseModel):
@@ -193,10 +204,11 @@ class BoxBoundOut(BaseModel):
 
 
 class CheckedIn(Strict):
-    """One suggestion a person marked right in the sample of a batch accept: its image and its id."""
+    """One suggestion a person marked right in the sample of a batch accept: its image, its id and its run."""
 
     image_id: str = Field(min_length=1, max_length=64)
     id: str = Field(min_length=1, max_length=64)
+    run: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 class AcceptLikelyIn(Strict):
@@ -204,6 +216,8 @@ class AcceptLikelyIn(Strict):
 
     ``leave_out`` lists the images whose suggestion the person marked wrong in the sample; ``checked`` the
     suggestions marked right in it, written as ``confirmed`` (they teach) and not as batch-accepted.
+    ``runs`` are the runs of the sample (``runs`` of the sample answer): when given, the accept is refused if
+    the Likely suggestions of the scope now come from other runs.
     """
 
     task: int | None = Field(default=None, ge=1)
@@ -213,6 +227,9 @@ class AcceptLikelyIn(Strict):
         default_factory=list, max_length=SAMPLE_MAX
     )
     checked: list[CheckedIn] = Field(default_factory=list, max_length=SAMPLE_MAX)
+    runs: list[Annotated[str, Field(min_length=1, max_length=64)]] | None = Field(
+        default=None, max_length=SAMPLE_MAX
+    )
 
 
 class WrittenIn(Strict):

@@ -481,6 +481,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "no_suggestion",
         "no_likely_suggestion",
         "suggestion_changed",
+        "sample_changed",
         "nothing_to_undo",
         "model_not_found",
         "region_not_found",

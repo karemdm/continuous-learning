@@ -104,13 +104,31 @@ def test_the_boxes_marked_right_in_the_sample_are_confirmed_and_the_rest_stay_ba
     labels, pid, ids = kit
     suggestions = labels.get(pid, ids[0], annotation_type="detection").suggestions
     likely = next(item["id"] for item in suggestions if item["level"] == "likely")
-    result = run_accept_likely(labels, pid, "detection", None, True, Context(), checked={(ids[0], likely)})
+    checked = {(ids[0], likely, "j9")}
+    result = run_accept_likely(labels, pid, "detection", None, True, Context(), checked=checked)
     box = accepted(labels, pid, ids[0])[0]
     assert box["source"] == "confirmed" and "use_as_example" not in box  # checked by a person: it teaches
     assert accepted(labels, pid, ids[1])[0]["source"] == "accepted_batch"
     written = [(item["image_id"], item["rev"]) for item in result["written"]]
     assert undo_accepted(labels, pid, "detection", written)["undone"] == 3
     assert accepted(labels, pid, ids[0]) == []
+
+
+def test_the_images_whose_suggestions_a_newer_run_replaced_are_skipped_and_never_confirmed(kit):
+    labels, pid, ids = kit
+    newer = {"boxes": SUGGESTED, "model": 3, "run": "j10"}
+    labels.suggest_boxes_many(pid, [(ids[0], newer)])
+    likely = next(
+        item["id"]
+        for item in labels.get(pid, ids[0], annotation_type="detection").suggestions
+        if item["level"] == "likely"
+    )
+    checked = {(ids[0], likely, "j9")}  # checked on the sample of the older run
+    result = run_accept_likely(labels, pid, "detection", None, True, Context(), checked=checked, runs={"j9"})
+    assert result["skipped"] == [{"image_id": ids[0], "code": "sample_changed"}] and result["images"] == 2
+    assert accepted(labels, pid, ids[0]) == []  # the newer suggestion stays to review
+    run_accept_likely(labels, pid, "detection", ids[:1], False, Context(), checked=checked)
+    assert accepted(labels, pid, ids[0])[0]["source"] == "accepted_batch"  # another run: not checked
 
 
 def test_the_explicit_opt_in_makes_the_boxes_examples(kit):
@@ -166,7 +184,7 @@ def test_the_likely_class_of_whole_images_is_accepted_as_a_batch(tmp_path):
             ],
         )
         assert [image for image, _ in pending_pool(labels, pid, "classification", None)] == ids
-        checked = {(ids[2], labels.get(pid, ids[2]).suggestions[0]["id"])}  # marked right in the sample
+        checked = {(ids[2], labels.get(pid, ids[2]).suggestions[0]["id"], "r1")}  # marked right in the sample
         done = run_accept_likely(labels, pid, "classification", None, False, Context(), checked=checked)
         assert (done["accepted"], done["images"], done["skipped"]) == (2, 2, [])
         assert labels.get(pid, ids[0]).class_label.source == "accepted_batch"

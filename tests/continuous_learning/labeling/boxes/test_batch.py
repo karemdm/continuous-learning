@@ -1,4 +1,4 @@
-from continuous_learning.labeling.boxes.batch import error_bound, rank_steps, sample, summarize
+from continuous_learning.labeling.boxes.batch import error_bound, level_runs, rank_steps, sample, summarize
 
 
 def box(number, class_id, level, score):
@@ -94,3 +94,15 @@ def test_the_suggested_class_of_a_whole_image_is_sampled_with_the_whole_image():
     whole = {"id": "s1", "kind": "class", "class": "c1", "score": 0.9, "level": "likely"}
     (drawn,) = sample([("i1", [whole])], "likely", 5, 0)
     assert (drawn["bbox"], drawn["kind"], drawn["class_id"]) == ([0.0, 0.0, 1.0, 1.0], "class", "c1")
+
+
+def test_the_sample_names_the_run_of_each_suggestion_and_the_runs_of_the_level():
+    first = [{**box(1, "c1", "likely", 0.9), "run": "j2"}, {**box(2, "c1", "uncertain", 0.4), "run": "j3"}]
+    made = [("i1", first)]
+    made.append(("i2", [box(1, "c1", "likely", 0.8), {**box(2, "c1", "likely", 0.7), "run": "j1"}]))
+    assert sorted(str(item["run"]) for item in sample(made, "likely", 5, 0)) == ["None", "j1", "j2"]
+    assert (level_runs(made, "likely"), level_runs(made, "uncertain"), level_runs([], "likely")) == (
+        ["j1", "j2"],
+        ["j3"],
+        [],
+    )

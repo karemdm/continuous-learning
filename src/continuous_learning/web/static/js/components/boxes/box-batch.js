@@ -9,7 +9,8 @@
  * Cancel), leaving out the images of what was marked wrong (they stay to review one by one); the boxes become
  * `accepted_batch`, which is not an example, unless the person ticks "Also use as examples" (those marked right in
  * the sample are written `confirmed` and teach). Images the job could not write are listed with the reason, with an
- * Undo that takes the batch back. Nothing is ever called safe.
+ * Undo that takes the batch back. Nothing is ever called safe. The accept sends the runs the sample was drawn from:
+ * when a newer version replaced the suggestions meanwhile, the server refuses it and the dialog asks for a new sample.
  *
  * The same dialog serves the segmentation type (`shaped`): the sample is of masks and regions, each crop shows the
  * pixels of the suggestion tinted over the image, the words say masks, and there is no "Also use as examples"
@@ -145,7 +146,7 @@ function reasonLines(skipped) {
 function createState(options) {
   const { scope, likely, shaped, whole } = options;
   const own = whole ? "ui.boxbatch.class." : shaped ? "ui.maskbatch." : "ui.boxbatch.";  // the words that name the thing; the rest is shared
-  const s = { ...options, own, query: new URLSearchParams(scope ? scopeQuery(scope) : {}), marks: new Map(), cards: [], drawn: [], running: false, boundTimer: null, sampled: 0, result: null, undone: false, closing: new AbortController(), dialog: null };
+  const s = { ...options, own, query: new URLSearchParams(scope ? scopeQuery(scope) : {}), marks: new Map(), cards: [], drawn: [], runs: null, running: false, boundTimer: null, sampled: 0, result: null, undone: false, closing: new AbortController(), dialog: null };
   s.sampleHost = el("div", { class: "batch-sample", hidden: true });
   s.verdict = el("p", { class: "batch-verdict", role: "status", "aria-live": "polite" });
   s.example = el("input", { type: "checkbox", id: "batch-example" });
@@ -205,11 +206,14 @@ function leftOut(s) {
  * Give the suggestions of the sample marked right on an image not left out: written as checked by a person, they teach.
  * @param {Object} s - the state of the dialog (`marks` by position in the sample, `drawn` the sampled items).
  * @param {string[]} skip - the images left out.
- * @returns {{image_id: string, id: string}[]} the image and the id of each suggestion.
+ * @returns {{image_id: string, id: string, run: ?string}[]} the image, the id and the run of each suggestion.
  */
 function checkedOf(s, skip) {
   const right = [...s.marks].filter(([place, ok]) => ok && !skip.includes(s.drawn[place].image_id));
-  return right.map(([place]) => ({ image_id: s.drawn[place].image_id, id: s.drawn[place].id }));
+  return right.map(([place]) => {
+    const item = s.drawn[place];
+    return item.run ? { image_id: item.image_id, id: item.id, run: item.run } : { image_id: item.image_id, id: item.id };
+  });
 }
 
 /**
@@ -315,6 +319,7 @@ async function drawSample(s) {
     paintWeight(s);
     const drawn = s.shaped ? out.masks : out.boxes;
     s.drawn = drawn;
+    s.runs = out.runs ?? null;
     s.sampled = drawn.length;
     s.sampleHost.hidden = false;
     s.cards = drawn.map((item, place) => cardOf(s, item, place));
@@ -466,7 +471,31 @@ function requestOf(s) {
   if (checked.length > 0) {
     request.checked = checked;
   }
+  if (s.runs !== null) {
+    request.runs = s.runs;
+  }
   return request;
+}
+
+/**
+ * Go back to the sample step after the server refused the accept because the suggestions changed since the draw:
+ * the old sample and its marks are dropped and the verdict says why a new sample is needed.
+ * @param {Object} s - the state of the dialog.
+ * @param {Error} error - the refusal (`sample_changed`).
+ */
+function sampleAgain(s, error) {
+  s.marks.clear();
+  s.drawn = [];
+  s.cards = [];
+  s.runs = null;
+  s.sampled = 0;
+  s.sampleHost.replaceChildren();
+  s.sampleHost.hidden = true;
+  s.progress.hidden = true;
+  s.form.hidden = false;
+  s.dialog.element.querySelector(".dialog-foot .btn-primary")?.removeAttribute("hidden");
+  paintWeight(s);
+  s.verdict.textContent = errorText(error);
 }
 
 /**
@@ -494,7 +523,11 @@ async function accept(s) {
       showEnd(s, ended);
     }
   } catch (error) {
-    s.progress.replaceChildren(el("p", { class: "notice notice-error", role: "alert", text: errorText(error) }));
+    if (error?.code === "sample_changed") {
+      sampleAgain(s, error);
+    } else {
+      s.progress.replaceChildren(el("p", { class: "notice notice-error", role: "alert", text: errorText(error) }));
+    }
   }
   s.running = false;
   return false;

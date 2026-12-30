@@ -1,0 +1,1 @@
+- Accept all Likely is bound to the version its sample was drawn from: when a newer version replaced the suggestions, the accept is refused and asks for a new sample.

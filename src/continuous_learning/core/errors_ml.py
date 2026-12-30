@@ -299,6 +299,13 @@ class SuggestionChanged(AppError):
         )
 
 
+class SampleChanged(AppError):
+    """The Likely suggestions of a batch come from other runs than the sample a person checked."""
+
+    def __init__(self) -> None:
+        super().__init__("sample_changed")
+
+
 class NoLikelySuggestion(AppError):
     """A batch accept was asked where no image pending review has a Likely suggestion."""
 
