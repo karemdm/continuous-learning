@@ -17,6 +17,7 @@ import { showToast } from "../shell/toast.js";
 import { ANOMALY, typePath } from "../shell/types.js";
 import { classSwatch, shownClassName } from "./class-chip.js";
 import { daysLeftText, paceText, readPace } from "./goal-status.js";
+import { damagedFile } from "./damaged-project.js";
 
 const GOAL_MIN = 1;
 const GOAL_MAX = 10000;
@@ -287,7 +288,9 @@ export async function readGoal(project) {
   try {
     return { goal: (await api(`${typePath(project.id, project.type)}/goal`, { quiet: true })).per_class, pace: await pace };
   } catch (error) {
-    report(error);
+    if (damagedFile(error) === null) {
+      report(error);  // a damaged file is said once, by the page
+    }
     return { goal: 10, pace: await pace };
   }
 }

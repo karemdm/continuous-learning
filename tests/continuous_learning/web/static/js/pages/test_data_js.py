@@ -27,7 +27,7 @@ globalThis.fetch = async (path) => {
 };
 const make = (id) => {
   const root = document.createElement("div");
-  for (const name of ["data-loading", "data-error-text", "data-error"]) {
+  for (const name of ["data-loading", "data-error-text", "data-error", "data-damaged"]) {
     const node = document.createElement("div");
     node.setAttribute("id", name);
     root.append(node);
@@ -55,7 +55,7 @@ def test_the_page_reads_the_project_and_then_its_types_from_the_type_route():
     stop();
     return calls;
     """)
-    assert found == ["/api/projects/p1", "/api/projects/p1/types"]
+    assert found == ["/api/projects/p1", "/api/projects/p1/types", "/api/projects/p1/tasks?type=detection"]
 
 
 @needs_node
@@ -67,7 +67,7 @@ def test_a_project_the_router_just_read_is_not_read_again():
     stop();
     return calls;
     """)
-    assert found == ["/api/projects/p1/types"]
+    assert found == ["/api/projects/p1/types", "/api/projects/p1/tasks?type=detection"]
 
 
 @needs_node
@@ -111,3 +111,23 @@ def test_the_page_starts_again_when_another_project_becomes_the_current_one_unti
     return [same, other, restarts.length];
     """)
     assert found == [0, 1, 1]
+
+
+@needs_node
+def test_a_damaged_tasks_file_is_named_instead_of_opening_the_library():
+    found = run("""
+    answers["/api/projects/p1"] = { status: 200, body: { id: "p1", name: "Demo" } };
+    answers["/api/projects/p1/types"] = { status: 200, body: { types: [{ id: "detection", classes: [] }] } };
+    answers["/api/projects/p1/tasks?type=detection"] = { status: 409,
+      body: { code: "damaged_file", params: { file: "tasks.json" } } };
+    const root = make("p1");
+    const stop = mod.showData(root, () => {});
+    await settle();
+    stop();
+    return {
+      title: root.querySelector("#data-damaged h2")?.textContent ?? null,
+      loading: root.querySelector("#data-loading").hidden,
+      error: root.querySelector("#data-error").hidden,
+    };
+    """)
+    assert found == {"title": "ui.damaged.title", "loading": True, "error": True}

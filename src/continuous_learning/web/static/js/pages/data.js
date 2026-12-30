@@ -4,11 +4,38 @@
  * @module pages/data
  */
 
+import { drawDamagedProject, readDamagedFile } from "../components/damaged-project.js";
 import { mountLibrary } from "../components/data-library.js";
 import { api, errorText } from "../shell/api.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
 import { startLoading } from "../shell/loading.js";
 import { withTypes } from "../shell/types.js";
+
+/** Leave a project that went to the trash: forget it and open the Projects list. */
+function leaveProject() {
+  setCurrentProject(null);
+  window.location.hash = "#/projects";
+}
+
+/**
+ * Mount the library, or, when a data file of the project cannot be read, say which one and what to do.
+ * @param {HTMLElement} root - the page.
+ * @param {Object} project - the project with its types (see `withTypes`).
+ * @param {AbortSignal} signal - aborted when the person leaves the page.
+ * @returns {Promise<void>} resolves when the page is shown.
+ */
+async function mountOrExplain(root, project, signal) {
+  const file = await readDamagedFile(project);
+  if (signal.aborted) {
+    return;
+  }
+  if (file === null) {
+    await mountLibrary(root, project, signal);
+    return;
+  }
+  root.querySelector("#data-loading").hidden = true;
+  drawDamagedProject(root.querySelector("#data-damaged"), { project, file, onTrashed: leaveProject });
+}
 
 /**
  * Show the Data page.
@@ -36,7 +63,7 @@ export function showData(root, restart, opened = null) {
   const stopLoading = startLoading(root.querySelector("#data-loading"), "tiles", restart, 0);
   const read = opened === null ? api(`/api/projects/${shown.id}`, { quiet: true }) : Promise.resolve(opened);
   read.then(withTypes).then(
-    (project) => (signal.aborted ? undefined : mountLibrary(root, project, signal)),
+    (project) => (signal.aborted ? undefined : mountOrExplain(root, project, signal)),
     (error) => {
       if (signal.aborted) {
         return;

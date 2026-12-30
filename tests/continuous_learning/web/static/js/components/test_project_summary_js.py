@@ -526,3 +526,22 @@ def test_each_task_row_has_open_and_label_side_by_side_with_no_menu():
         ],
         True,
     ]
+
+
+@needs_node
+def test_a_damaged_tasks_file_replaces_the_counts_by_a_notice_that_names_it():
+    shown = dom_run(
+        MODULE,
+        SUMMARY
+        + """
+        globalThis.fetch = async () => ({ ok: false, status: 409, headers: new Headers(),
+          json: async () => ({ code: "damaged_file", params: { file: "tasks.json" } }) });
+        const places = Object.fromEntries(["nextStep", "metrics", "labels", "types", "tasks", "classes"].map((name) => [name, document.createElement("section")]));
+        const project = { id: "p1", name: "Cats", type: "detection", typeList: [], classes: [] };
+        await mod.mountProjectSummary(places, project, { onAddClasses() {}, onTypeAdded() {}, onTrashed() {} });
+        return { title: places.tasks.querySelector("h2")?.textContent ?? null, tasks: places.tasks.hidden,
+          hidden: ["nextStep", "metrics", "labels", "types", "classes"].map((name) => places[name].hidden),
+          toasts: toasts.children.length };
+        """,
+    )
+    assert shown == {"title": "ui.damaged.title", "tasks": False, "hidden": [True] * 5, "toasts": 0}
