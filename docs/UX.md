@@ -353,8 +353,10 @@ at least 3:1 in light and dark, checked in `tests/rules/test_contrast.py`), so i
 The Overview card **Progress** (title above the card, like **Labels** and **Classes**) shows a labeling goal: one
 number for every class of the annotation type worked on, 10 until the person changes it with the field **Goal per
 class** and **Save goal** (1 to 10000, kept per project and type in `goal.json`, so a template or an export never
-carries it). The first row, **Whole project**, adds what the classes reach (an image counts only up to the goal of its
-class); each class has "12 of 10", a thin bar with `role="progressbar"` and its words as value text, and either
+carries it). It counts images that teach a class, never objects: an image counts once for each class it has, however
+many boxes or shapes of it (Models > Train counts the objects, in its own words). The first row, **All classes, up to
+the goal each**, adds what the classes reach (each class counts only up to the goal); each class has "12 of 10
+images", a thin bar with `role="progressbar"` and its words as value text, and either
 "Goal reached" or "6 missing" with the link **Label this class**. A goal is a plan: nothing waits for it and no
 label changes. With at least 20 labels the card adds two quiet lines: "About 2.5 images a day over the last 7 days (an
 estimate)" and "About 3 days left at that pace to reach the goal (an estimate)". The pace is the labels a person made

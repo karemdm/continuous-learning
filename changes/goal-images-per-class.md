@@ -1,0 +1,1 @@
+- The goal on Overview counts images per class, once per image however many boxes or shapes it has, and says so.
