@@ -68,8 +68,8 @@ function progressOf(state) {
       line: t("ui.data.import.sent", { percent: formatPercent(state.bytesTotal ? sent / state.bytesTotal : 0) }),
     };
   }
-  if (state.total === 0) {
-    return { fraction: null, line: "" };
+  if (state.total === 0) {  // the folder is still listed: the images found so far, once there are some
+    return { fraction: null, line: state.done > 0 ? t("ui.data.import.found", { count: state.done }) : "" };
   }
   if (state.stage === "labeling") {  // every image is added: the bar stays full and the labels have their own count
     return { fraction: 1, line: t("ui.data.import.labeling_progress", { done: state.done, total: state.total, count: state.total }) };

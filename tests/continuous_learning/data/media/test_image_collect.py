@@ -31,6 +31,17 @@ def test_collect_is_sorted_and_counts_other_files(src, make_image):
     assert found.ignored == 1 and found.ignored_names == ("x.txt",)
 
 
+def test_collect_stops_at_the_next_folder_when_asked_and_tells_the_images_found(src, make_image, monkeypatch):
+    for number in range(3):
+        make_image(src / f"d{number}" / "a.png", seed=number)
+    monkeypatch.setattr(image_collect, "LISTING_EVERY", 0)
+    told: list[int] = []
+    assert len(collect([src], listed=told.append).candidates) == 3 and told[-1] == 3
+    checks = iter([False, False, True])
+    stopped = collect([src], lambda: next(checks))
+    assert stopped.cancelled and len(stopped.candidates) == 1  # the top folder, then d0, then stop
+
+
 def test_collect_of_a_single_file_uses_its_folder_as_group(src, make_image):
     path = make_image(src / "a.png")
     assert collect([path]).candidates == [Candidate(path, "a.png", str(src))]

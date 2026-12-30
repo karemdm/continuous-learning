@@ -36,6 +36,7 @@ from continuous_learning.projects.image_records import Candidate, Collected, Imp
 from continuous_learning.projects.tasks import ImportTarget, Tasks
 
 IMPORT_IMAGES = "import_images"
+LISTING = "listing"  # the phase of an import while its folder is listed
 RESUME_FOLDER = "images.import_folder"  # how ``resume_import_folder`` is named in the ``Resume`` of its job
 RESUME_UPLOADS = (
     "images.import_uploads"  # how ``resume_import_uploads`` is named in the ``Resume`` of its job
@@ -205,8 +206,18 @@ def run_import_folder(
     Returns:
         The result of the job, see ``report_result``.
     """
-    found = collect([folder])
+    found = collect([folder], context.cancelled, partial(listing_progress, context))
     return import_going_on(images, project_id, found, context, detect_masks, target)
+
+
+def listing_progress(context: JobContext, found: int) -> None:
+    """Report how many images the listing of the folder found so far (the total is not known yet).
+
+    Args:
+        context: the context of the job.
+        found: the images found so far.
+    """
+    context.progress(found, 0, phase=LISTING)
 
 
 def run_import_uploads(
@@ -267,6 +278,8 @@ def import_going_on(
     """
     keeping = earlier_file(images.projects.workspace.root, context.job_id)
     earlier = read_earlier(keeping) or Earlier()
+    if found.cancelled:  # stopped while the folder was listed: nothing more was imported
+        return report_result(merged(earlier, ImportReport(ignored=found.ignored, cancelled=True)))
     candidates = [item for item in found.candidates if str(item.path) not in earlier.paths]
     task = earlier.report.task
     if target is not None and task is not None:

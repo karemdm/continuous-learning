@@ -66,11 +66,14 @@ def test_the_bar_shows_the_fraction_and_is_indeterminate_before_the_total_is_kno
         const quarter = bar.value;
         card.update(state({ done: 0, total: 0 }));
         const unknown = { has: bar.hasAttribute("value"), line: q(".import-line").textContent };
+        card.update(state({ stage: "scanning", done: 1200, total: 0 }));
+        const listing = { has: bar.hasAttribute("value"), line: q(".import-line").textContent };
         card.update(state({ stage: "sending", bytesSent: 50, bytesTotal: 200 }));
-        return { quarter, unknown, sending: bar.value, line: q(".import-line").textContent };
+        return { quarter, unknown, listing, sending: bar.value, line: q(".import-line").textContent };
         """,
     )
     assert shown["quarter"] == 25 and shown["unknown"] == {"has": False, "line": ""}
+    assert shown["listing"] == {"has": False, "line": "ui.data.import.found"}
     assert shown["sending"] == 25 and shown["line"] == "ui.data.import.sent"
 
 

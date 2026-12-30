@@ -1,0 +1,1 @@
+- Import images now shows how many images it has found while it lists a big folder, and Cancel stops the listing within a moment instead of after the whole folder was read.

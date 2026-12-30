@@ -60,7 +60,7 @@ export function jobStep(job) {
     return "";
   }
   const phaseKey = phase ? `ui.activity.phase.${phase}` : `ui.activity.kind.${job.kind}`;
-  const phaseText = phase || job.params?.step_of ? t(phaseKey) : phaseKey;
+  const phaseText = phase || job.params?.step_of ? t(phaseKey, { found: formatNumber(job.progress?.done ?? 0) }) : phaseKey;
   return phaseText === phaseKey || phaseText === jobName(job) ? "" : phaseText;
 }
 

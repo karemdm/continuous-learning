@@ -248,11 +248,14 @@ class Collected:
         candidates: the files to try, in a stable order.
         ignored: files inside folders that are not images (by extension) and were left alone.
         ignored_names: the names of the first of them (up to ``IGNORED_KEPT``), to list them in the report.
+        cancelled: whether the listing stopped because the job was asked to stop (the files are then only
+            the ones found so far).
     """
 
     candidates: list[Candidate]
     ignored: int
     ignored_names: tuple[str, ...] = ()
+    cancelled: bool = False
 
 
 @dataclass(frozen=True)
