@@ -177,7 +177,7 @@ def _manifest_counts(
     Returns:
         ``images``, ``labeled``, ``unlabeled``, ``masks`` and, for an export of objects, ``boxes`` or
         ``shapes`` and ``in_progress`` (images with objects not marked complete) when there are some, then
-        ``kept_to_measure_left_out`` when the scope ``labeled`` left images kept to measure out
+        ``kept_to_measure_left_out`` when the export left images kept to measure out
         (``held_back.py``), then ``overlapping`` or ``multipart`` when the format lost something.
     """
     counts: JsonObject = {

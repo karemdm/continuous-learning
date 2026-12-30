@@ -64,9 +64,9 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "--reference",
         action="store_true",
         help=(
-            "also export what was kept to measure: the boxes or shapes of a format, or the images of "
-            "classes (in class folders under reference/<class>/; in the CSV with reference_class_id and "
-            "reference_class_name)"
+            "also export the images kept to measure, left out otherwise: in a format with the boxes or "
+            "shapes of their reference; for classes in class folders under reference/<class>/, in the CSV "
+            "with reference_class_id and reference_class_name"
         ),
     )
     what = export.add_mutually_exclusive_group()
@@ -192,13 +192,13 @@ def dataset_body(args: argparse.Namespace) -> dict[str, object]:
 
 
 def export_text(job: object) -> str:
-    """Write the end of an export, with the labeled images kept to measure it left out.
+    """Write the end of an export, with the images kept to measure it left out.
 
     Args:
         job: the job that ended.
 
     Returns:
-        The line of ``job_text`` and, when the scope ``labeled`` left images kept to measure out, a line that
+        The line of ``job_text`` and, when the export left images kept to measure out, a line that
         says how many and that ``--reference`` exports them; for the answers, the line of ``results_text``.
     """
     line = job_text(job)
@@ -212,8 +212,8 @@ def export_text(job: object) -> str:
     if not left_out:
         return line
     if left_out == 1:
-        return f"{line}\n1 labeled image kept to measure was left out; --reference exports it too."
-    return f"{line}\n{left_out} labeled images kept to measure were left out; --reference exports them too."
+        return f"{line}\n1 image kept to measure was left out; --reference exports it too."
+    return f"{line}\n{left_out} images kept to measure were left out; --reference exports them too."
 
 
 def option_without_its_export(args: argparse.Namespace) -> str | None:

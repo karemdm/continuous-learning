@@ -13,6 +13,7 @@ from continuous_learning.data.export.held_back import (
     REFERENCE_FOLDER,
     REFERENCE_MASKS,
     goes_apart,
+    is_measure_only,
     labeled_rows,
     without_held_back,
 )
@@ -511,10 +512,17 @@ def plan_picked(
 
     Returns:
         The plan.
+
+    Raises:
+        NothingToExport: if every image of an export of boxes or shapes is kept to measure and they were not
+            asked for.
     """
     project, chosen, held_back = picked.project, picked.chosen, picked.held_back
     if options.annotation_type in BOX_TYPES | SHAPE_TYPES:
-        return plan_objects(images, labels, project, options, chosen, tasks)
+        planned = plan_objects(images, labels, project, options, chosen, tasks)
+        if not planned.items:  # every image picked is kept to measure, and they were not asked for
+            raise NothingToExport
+        return planned
     member = {} if tasks is None else tasks.membership(project.id)
     tagged = {} if tags is None else tags.of_images(project.id)
     namer = Namer()
@@ -617,14 +625,20 @@ def plan_objects(
 
     Returns:
         The plan: the images are flat in ``images/`` (their stems are unique for YOLO) and carry their boxes
-        or shapes.
+        or shapes. An image kept to measure with no label of its own goes in only with
+        ``options.include_reference`` (then with the objects of its reference); otherwise it is left out and
+        counted in ``held_back``, never written as an image with no object.
     """
     numbers = {item.id: position for position, item in enumerate(project.classes_of(options.annotation_type))}
     member = {} if tasks is None else tasks.membership(project.id)
     namer = Namer()
     items: list[ExportItem] = []
+    held_back = 0
     for record, _ in chosen:
         label = labels.get(project.id, record.id, annotation_type=options.annotation_type)
+        if is_measure_only(label) and not options.include_reference:
+            held_back += 1  # its objects are the reference: without them it would read as an empty image
+            continue
         found: tuple[box_formats.Box, ...] = ()
         found_flags: tuple[frozenset[str], ...] = ()
         drawn: tuple[shape_formats.ShapeItem, ...] = ()
@@ -638,7 +652,7 @@ def plan_objects(
         )
         measure = options.include_reference and not label_boxes and label.reference is not None
         if measure and label.reference is not None:
-            # Kept to measure: exported only when asked, otherwise the image leaves with no box at all.
+            # Kept to measure: exported only when asked, with the objects of its reference.
             label_boxes = label.reference.objects
             complete = complete or label.reference.complete
         if options.annotation_type in SHAPE_TYPES:
@@ -685,4 +699,5 @@ def plan_objects(
         )
     used = {item.task for item in items}
     listed = () if tasks is None else tuple(t for t in tasks.load(project.id) if t.id in used)
-    return ExportPlan(project, options, items, tuple(ExportTask(t.id, t.name, t.job_size) for t in listed))
+    listed_tasks = tuple(ExportTask(t.id, t.name, t.job_size) for t in listed)
+    return ExportPlan(project, options, items, listed_tasks, held_back)

@@ -209,25 +209,56 @@ def boxes_source(stack, tmp_path, make_image):
     return pid, expected
 
 
-def test_reference_boxes_are_never_exported(stack, tmp_path, make_image):
-    root = tmp_path / "src"
-    build_yolo(root, make_image, 4, unlabeled=True)
-    pid = new_project(stack, "Reference")
+def import_kept_to_measure(stack, root, pid, purpose):
+    """Import the YOLO folder ``root`` into ``pid``, keeping its boxes to measure as ``purpose`` says."""
     projects, images, labels, classes, scheduler = stack
-    scan = scan_boxes(root, "yolo")
     choices = [ClassChoice(name, NEW) for name in NAMES]
     job = submit_import_boxes(
-        scheduler, images, labels, classes, pid, scan, choices, False, {}, purpose="measure_all"
+        scheduler,
+        images,
+        labels,
+        classes,
+        pid,
+        scan_boxes(root, "yolo"),
+        choices,
+        False,
+        {},
+        purpose=purpose,
+        per_class=1,
     )
     assert scheduler.wait(job.id, WAIT).state == "done"
-    with pytest.raises(NothingToExport):
-        plan_export(
-            images, labels, pid, ExportOptions(scope="labeled", annotation_type="detection", format="coco")
-        )
-    done = export(stack, pid, tmp_path / "out", annotation_type="detection", format="coco")
-    assert done.result["counts"]["boxes"] == 0 and done.result["counts"]["labeled"] == 0
+
+
+def test_images_whose_boxes_are_all_kept_to_measure_are_exported_only_when_asked(stack, tmp_path, make_image):
+    build_yolo(tmp_path / "src", make_image, 4)
+    pid = new_project(stack, "Reference")
+    import_kept_to_measure(stack, tmp_path / "src", pid, "measure_all")
+    _, images, labels, _, _ = stack
+    for scope in ("all", "labeled"):
+        with pytest.raises(NothingToExport):
+            plan_export(images, labels, pid, ExportOptions(scope, annotation_type="detection", format="coco"))
+    asked = ExportOptions(annotation_type="detection", format="yolo", include_reference=True)
+    plan = plan_export(images, labels, pid, asked)
+    assert len(plan.items) == 4 and all(item.measure for item in plan.items) and plan.held_back == 0
+    assert sum(len(item.boxes) for item in plan.items) > 0
+
+
+def test_an_export_of_boxes_leaves_the_images_kept_to_measure_out_and_counts_them(
+    stack, tmp_path, make_image
+):
+    build_yolo(tmp_path / "src", make_image, 6)
+    pid = new_project(stack, "Some")
+    import_kept_to_measure(stack, tmp_path / "src", pid, "teach_some")
+    _, images, labels, _, _ = stack
+    plan = plan_export(images, labels, pid, ExportOptions(annotation_type="detection", format="yolo"))
+    assert plan.held_back > 0 and len(plan.items) + plan.held_back == 6
+    assert all(item.labeled and not item.measure for item in plan.items)
+    done = export(stack, pid, tmp_path / "out", annotation_type="detection", format="yolo")
+    manifest = json.loads((tmp_path / "out" / "manifest.json").read_text(encoding="utf-8"))
+    assert done.result["counts"]["kept_to_measure_left_out"] == plan.held_back
     assert (
-        json.loads((tmp_path / "out" / "annotations.json").read_text(encoding="utf-8"))["annotations"] == []
+        manifest["counts"]["unlabeled"] == 0
+        and len(list((tmp_path / "out" / "images").iterdir())) == 6 - plan.held_back
     )
 
 

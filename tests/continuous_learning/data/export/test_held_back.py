@@ -1,7 +1,8 @@
 """Tests of export.held_back."""
 
-from continuous_learning.data.export.held_back import goes_apart, is_held_back, labeled_rows
+from continuous_learning.data.export.held_back import goes_apart, is_held_back, is_measure_only, labeled_rows
 from continuous_learning.labeling.classes.label_index import BOX_REFERENCE, LabelEntry
+from continuous_learning.labeling.classes.records import LabelRecord, ReferenceLabel
 
 
 def entry(class_id=None, reference=None):
@@ -12,6 +13,17 @@ def test_an_image_is_held_back_when_kept_to_measure_with_a_class_and_without_its
     assert is_held_back(entry(reference="c1"))
     assert not is_held_back(entry("c1", reference="c1")) and not is_held_back(entry())
     assert not is_held_back(entry(reference=BOX_REFERENCE)) and not is_held_back(None)
+
+
+def test_an_image_of_objects_is_measure_only_when_kept_to_measure_without_a_label_of_its_own():
+    reference = ReferenceLabel("", "2026", "measure_all", objects=({"kind": "box", "class": "c1"},))
+    assert is_measure_only(LabelRecord("i", reference=reference))
+    assert not is_measure_only(
+        LabelRecord("i", objects=({"kind": "box", "class": "c1"},), reference=reference)
+    )
+    assert not is_measure_only(LabelRecord("i", reference=reference, complete=True))
+    assert not is_measure_only(LabelRecord("i", reference=reference, absent=("c1",)))
+    assert not is_measure_only(LabelRecord("i"))
 
 
 def test_the_labeled_rows_count_the_images_kept_to_measure_or_keep_them_when_asked():

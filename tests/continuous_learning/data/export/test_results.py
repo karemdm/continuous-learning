@@ -150,10 +150,12 @@ def test_a_tag_and_a_selection_narrow_the_images(stack, tmp_path):
 def test_an_image_kept_to_measure_never_gives_its_answer(stack, tmp_path):
     project, _, labels, _ = stack
     cat = class_id(project, "Cat")
-    labels.import_references(project.id, [ClassImport(IDS[0], cat)], "measure_some")
+    references = [ClassImport(IDS[0], cat), ClassImport(IDS[3], cat)]
+    labels.import_references(project.id, references, "measure_some")
     labels.suggest_many(project.id, [(IDS[0], guess(cat)), (IDS[1], guess(cat))])
     done = run(stack, tmp_path / "out", ResultOptions("classification"))
-    assert done.result["counts"]["kept_to_measure_left_out"] == 1
+    # both images kept to measure are counted as such, the one without an answer too
+    assert done.result["counts"] == {"images": 1, "without_answer": 1, "kept_to_measure_left_out": 2}
     assert IDS[0] not in (tmp_path / "out" / "results.csv").read_text(encoding="utf-8-sig")
 
 
