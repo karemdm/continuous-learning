@@ -152,7 +152,7 @@
   "error.task_closed": "The task is closed: images can no longer be added to it, and it cannot be reopened.",
   "error.task_not_empty_confirm": "Deleting the task also moves its {images} {images:image|images} to the trash of the project, with their labels. Confirm the number of images to go on.",
   "error.job_not_empty_confirm": "Deleting job {job} of the task also moves its {images} {images:image|images} to the trash of the project, with their labels. Confirm the number of images to go on.",
-  "error.interrupted": "The process was interrupted because the app was closed or stopped. Nothing was run again; start it again if you still need it.",
+  "error.interrupted": "The process was interrupted because the app was closed or stopped. Nothing was run again: Resume goes on from where it stopped, or start it again if Resume is not offered.",
   "error.worker_crashed": "The model stopped unexpectedly. Try again; if it happens again, restart the app.",
   "error.worker_timeout": "The model stopped answering, so it was stopped. Try again; if it happens again, restart the app.",
   "error.worker_time_limit": "The process ran longer than the limit set in Settings ({minutes} min), so it was stopped. Raise the limit or leave it at 0 for no limit.",

@@ -152,7 +152,7 @@
   "error.task_closed": "A task está fechada: não dá mais para adicionar imagens a ela, nem reabri-la.",
   "error.task_not_empty_confirm": "Apagar a task também move as {images} {images:imagem|imagens} dela para a lixeira do projeto, com os rótulos. Confirme o número de imagens para continuar.",
   "error.job_not_empty_confirm": "Apagar o job {job} da task também move as {images} {images:imagem|imagens} dele para a lixeira do projeto, com os rótulos. Confirme o número de imagens para continuar.",
-  "error.interrupted": "O processo foi interrompido porque o app foi fechado ou parou. Nada foi executado de novo; comece outra vez se ainda precisar.",
+  "error.interrupted": "O processo foi interrompido porque o app foi fechado ou parou. Nada foi executado de novo: Retomar continua de onde parou, ou comece outra vez se Retomar não aparecer.",
   "error.worker_crashed": "O modelo parou de forma inesperada. Tente de novo; se acontecer outra vez, reinicie o app.",
   "error.worker_timeout": "O modelo parou de responder e foi interrompido. Tente de novo; se acontecer outra vez, reinicie o app.",
   "error.worker_time_limit": "O processo passou do limite definido em Configurações ({minutes} min) e foi interrompido. Aumente o limite ou deixe 0 para não ter limite.",

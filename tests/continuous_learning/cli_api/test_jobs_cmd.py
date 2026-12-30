@@ -48,13 +48,13 @@ def job(job_id, state, **extra):
 
 def test_list_sends_the_filters_and_the_limit():
     args = build_parser().parse_args(
-        ["jobs", "list", "--project", "p1", "--state", "failed", "--state", "done", "--kind", "ml_train"]
+        ["jobs", "list", "--project", "p1", "--state", "waiting", "--state", "done", "--kind", "ml_train"]
     )
     transport = FakeTransport([{}, {"jobs": [], "total": 0}])
     list_jobs(transport, args)
     assert transport.calls == [
         ("GET", "/api/projects/p1"),
-        ("GET", "/api/jobs?limit=20&project=p1&state=failed&state=done&kind=ml_train"),
+        ("GET", "/api/jobs?limit=20&project=p1&state=queued&state=done&kind=ml_train"),
     ]
 
 
@@ -75,6 +75,15 @@ def test_list_tells_a_paused_job_from_a_canceled_one():
     answer = list_jobs(transport, args)
     assert transport.calls == [("GET", "/api/jobs?limit=500&state=cancelled")]
     assert answer == {"jobs": [paused], "total": 3}  # one past the page of the API may be paused too
+
+
+def test_list_tells_an_interrupted_job_from_a_failed_one():
+    interrupted = job("j0002", "failed", resumable=True, error_code="interrupted")
+    failed = job("j0001", "failed", resumable=False, error_code="interrupted")
+    args = build_parser().parse_args(["jobs", "list", "--state", "interrupted"])
+    transport = FakeTransport([{"jobs": [interrupted, failed], "total": 2}])
+    assert list_jobs(transport, args) == {"jobs": [interrupted], "total": 1}
+    assert transport.calls == [("GET", "/api/jobs?limit=500&state=failed")]
 
 
 @pytest.mark.parametrize(

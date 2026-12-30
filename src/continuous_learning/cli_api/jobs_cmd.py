@@ -16,8 +16,9 @@ from continuous_learning.cli_api.runner import (
 from continuous_learning.cli_api.transport import Transport
 from continuous_learning.core.errors import texts
 
-STATES = ("waiting", "running", "done", "failed", "canceled", "paused")  # the words the list prints
-API_STATES = {"waiting": "queued", "canceled": "cancelled", "paused": "cancelled"}  # the others are the same
+STATES = ("waiting", "running", "done", "failed", "canceled", "paused", "interrupted")  # the words printed
+API_STATES = {"waiting": "queued", "canceled": "cancelled", "paused": "cancelled", "interrupted": "failed"}
+SHARED_STATES = ({"paused", "canceled"}, {"interrupted", "failed"})  # two words of one state of the API
 OLD_WORDS = {"queued": "waiting", "cancelled": "canceled"}  # the API names, still taken
 HEADER = ("ID", "Project", "State", "Created", "Activity")
 DEFAULT_LIMIT = 20
@@ -56,7 +57,8 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         type=state_argument,
         choices=STATES,
         default=None,
-        help="repeat for several (paused: a canceled job that kept its work)",
+        help="repeat for several (paused, interrupted: a canceled job, or one the app stopped, that Resume"
+        " can go on with)",
     )
     listing.add_argument(
         "--kind",
@@ -92,8 +94,8 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "clear",
         parents=[common_options(True)],
         help="clear the finished jobs from the history",
-        description="Clear the finished jobs (done, failed, canceled) from the history; waiting, running and"
-        " paused jobs stay.",
+        description="Clear the finished jobs (done, failed, canceled) from the history; waiting, running,"
+        " paused and interrupted jobs stay.",
     )
     clear.add_argument("--project", default=None, metavar="ID", help="only the jobs of this project")
 
@@ -144,8 +146,9 @@ def state_argument(value: str) -> str:
 def list_jobs(transport: Transport, args: argparse.Namespace) -> object:
     """Ask the API for the jobs, in the states chosen by the words the list prints.
 
-    ``paused`` and ``canceled`` are both ``cancelled`` for the API: when only one of them is chosen, the
-    command asks for the most the API gives and keeps the jobs whose word matches.
+    ``paused`` and ``canceled`` are both ``cancelled`` for the API, ``interrupted`` and ``failed`` both
+    ``failed``: when only one word of such a pair is chosen, the command asks for the most the API gives and
+    keeps the jobs whose word matches.
 
     Args:
         transport: the connection to the API.
@@ -155,7 +158,7 @@ def list_jobs(transport: Transport, args: argparse.Namespace) -> object:
         The answer of ``GET /api/jobs``, with only the jobs of the chosen words.
     """
     words = set(args.state or [])
-    split = len(words & {"paused", "canceled"}) == 1
+    split = any(len(words & pair) == 1 for pair in SHARED_STATES)
     query: list[tuple[str, str]] = [("limit", str(MAX_LIMIT if split else args.limit))]
     check_project(transport, args)
     if args.project:

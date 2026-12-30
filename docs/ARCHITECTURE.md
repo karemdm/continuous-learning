@@ -1584,7 +1584,7 @@ A command that queues a job follows it (`cli_api/jobs.py`): it polls `GET /jobs/
 progress to stderr (`kind state phase done/total unit`), follows `next_job` (the embedding before a learning), and
 prints the job that ended; `--no-wait` prints the queued job and stops. A job that fails or is cancelled exits with
 1 and its `error_code`. `jobs list --state` takes the words the list prints (`waiting`, `running`, `done`, `failed`,
-`canceled`, `paused`). `jobs clear` only drops finished jobs from the history (paused ones stay, with what they kept); `runs --delete` deletes the working files of a paused, canceled
+`canceled`, `paused`, `interrupted`: a failed job the app stopped that Resume can go on with). `jobs clear` only drops finished jobs from the history (paused and interrupted ones stay, with what they kept); `runs --delete` deletes the working files of a paused, canceled
 or failed learning, and `trash purge` the projects already deleted to the trash.
 
 - **Transport** (`cli_api/transport.py`): if a server answers `GET /api/health` on the port (default 8095,

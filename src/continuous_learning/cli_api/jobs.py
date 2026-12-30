@@ -13,6 +13,7 @@ from continuous_learning.core.errors import message, texts
 FINISHED = ("done", "failed", "cancelled")
 BY_EXAMPLE = re.compile(r"-(matching|derived)-")  # the families that learn by examples and train nothing
 STATE_WORDS = {"queued": "waiting", "done": "done", "failed": "failed", "cancelled": "canceled"}
+RESUMABLE_WORDS = {"cancelled": "paused", "failed": "interrupted"}  # the words of a job Resume can go on with
 
 
 def state_word(job: dict[str, Any]) -> str:
@@ -22,10 +23,11 @@ def state_word(job: dict[str, Any]) -> str:
         job: a job (or a run) as the API gives it.
 
     Returns:
-        ``paused`` for a cancelled one that kept its work (``resumable``), else the word of its state.
+        ``paused`` for a cancelled one that kept its work (``resumable``), ``interrupted`` for a failed one
+        the app stopped that Resume can go on with, else the word of its state.
     """
-    if job["state"] == "cancelled" and job.get("resumable"):
-        return "paused"
+    if job.get("resumable") and job["state"] in RESUMABLE_WORDS:
+        return RESUMABLE_WORDS[job["state"]]
     return str(STATE_WORDS.get(job["state"], job["state"]))
 
 
