@@ -76,6 +76,83 @@ def test_a_training_set_takes_the_type_the_format_and_the_output(tmp_path):
     assert transport.calls[-1] == ("POST", "/api/projects/p1/export/training-set", body)
 
 
+def test_a_training_set_takes_the_split_as_the_dialog_has_it(tmp_path):
+    options = ["--train", "60", "--val", "20", "--test", "20", "--seed", "7", "--no-stratify", "--no-group"]
+    args = build_parser().parse_args(
+        ["export", "--project", "p1", "--no-wait", "--training-set", *options, "--measure", str(tmp_path)]
+    )
+    transport = FakeTransport()
+    export_project(transport, args)
+    body = transport.calls[-1][2]
+    assert body == {
+        "folder": str(tmp_path),
+        "type": "classification",
+        "train": 60,
+        "val": 20,
+        "test": 20,
+        "seed": 7,
+        "stratify": False,
+        "group": False,
+        "measure": True,
+    }
+
+
+@pytest.mark.parametrize("option", ["--reference", "--measure"])
+def test_reference_and_measure_both_put_the_images_kept_to_measure_in_test(tmp_path, option):
+    args = build_parser().parse_args(
+        ["export", "--project", "p1", "--no-wait", "--training-set", option, str(tmp_path)]
+    )
+    transport = FakeTransport()
+    export_project(transport, args)
+    assert transport.calls[-1][2] == {"folder": str(tmp_path), "type": "classification", "measure": True}
+
+
+@pytest.mark.parametrize("share", ["101", "-1", "x"])
+def test_a_share_that_is_not_a_percent_is_a_usage_error(tmp_path, share):
+    with pytest.raises(SystemExit) as exit_info:
+        build_parser().parse_args(["export", "--project", "p1", "--training-set", "--train", share, "x"])
+    assert exit_info.value.code == 2
+
+
+class SplitTransport:
+    """Answers a project, the previews with and without the images kept to measure, and a job that ended."""
+
+    def __init__(self):
+        self.calls = []
+
+    def call(self, method, path, body=None):
+        self.calls.append((method, path, body))
+        if path.endswith("split-preview"):
+            return {"parts": {"train": {"images": 14 + 20 * body["measure"]}, "test": {"images": 3}}}
+        if method == "GET" and path.startswith("/api/jobs/"):
+            return {
+                "id": "j1",
+                "kind": "export_dataset",
+                "state": "done",
+                "result": {"counts": {"images": 17}},
+            }
+        return {"types": ["detection"]} if method == "GET" else {"id": "j1", "state": "queued"}
+
+
+def test_a_training_set_without_the_images_kept_to_measure_says_how_many_were_left_out(tmp_path):
+    args = build_parser().parse_args(["export", "--project", "p1", "--training-set", str(tmp_path)])
+    transport = SplitTransport()
+    job = export_project(transport, args)
+    previews = [call[2] for call in transport.calls if call[1].endswith("split-preview")]
+    assert [preview["measure"] for preview in previews] == [False, True]
+    assert export_text(job).splitlines()[1].startswith("20 images kept to measure were left out")
+
+
+def test_a_training_set_with_them_asks_no_preview_and_says_nothing_left_out(tmp_path):
+    args = build_parser().parse_args(
+        ["export", "--project", "p1", "--training-set", "--measure", str(tmp_path)]
+    )
+    transport = SplitTransport()
+    job = export_project(transport, args)
+    assert not [call for call in transport.calls if call[1].endswith("split-preview")]
+    assert len(export_text(job).splitlines()) == 1
+
+
 def test_a_version_and_a_training_set_cannot_both_be_asked(tmp_path):
     with pytest.raises(SystemExit):
         build_parser().parse_args(
@@ -99,7 +176,10 @@ def test_the_end_of_an_export_says_how_many_images_kept_to_measure_it_left_out()
         (["--tag", "cat"], "--tag needs --results"),
         (["--model", "1", "--output", "instance"], "--output cannot go with --model"),
         (["--training-set", "--layout", "csv"], "--layout cannot go with --training-set"),
-        (["--training-set", "--reference"], "--reference cannot go with --training-set"),
+        (["--model", "1", "--reference"], "--reference cannot go with --model"),
+        (["--seed", "3"], "--seed needs --training-set"),
+        (["--measure"], "--measure needs --training-set"),
+        (["--no-group", "--results"], "--no-group needs --training-set"),
         (["--results", "--scope", "labeled"], "--scope cannot go with --results"),
         (["--results", "--format", "coco"], "--format cannot go with --results"),
         (["--model", "1", "--format", "coco"], "--format cannot go with --model"),
