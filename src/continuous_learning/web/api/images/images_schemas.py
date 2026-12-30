@@ -73,6 +73,17 @@ class FlagOut(BaseModel):
     at: str
 
 
+class ImageVideoOut(BaseModel):
+    """Where a frame taken from a video comes from.
+
+    ``id`` is the id of the video, ``frame`` the number of the frame (from 0), ``time`` its time in seconds.
+    """
+
+    id: str
+    frame: int
+    time: float
+
+
 class ImageOut(BaseModel):
     """An image of a project.
 
@@ -85,6 +96,7 @@ class ImageOut(BaseModel):
     ``tags`` are the image tags (``data/media/tags.py``), sorted without regard to case.
     ``flag`` is null while the image is not flagged and ``checked_at`` while its label in the annotation type
     of the list is not checked (``data/media/image_marks.py``).
+    ``video`` is null unless the image is a frame taken from a video.
     ``status`` is the state of the image in a type of boxes or shapes (``labeling/boxes/status.py``):
     ``to_label``, ``in_progress``, ``complete`` or ``no_object``; null in the other types.
     """
@@ -112,6 +124,7 @@ class ImageOut(BaseModel):
     tags: list[str] = []
     flag: FlagOut | None = None
     checked_at: str | None = None
+    video: ImageVideoOut | None = None
 
 
 class OrderOut(BaseModel):

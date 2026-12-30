@@ -1,0 +1,1 @@
+- The plan of a video import gives thumbnails of the frames taken, and the images list says which video, frame and time a frame comes from.

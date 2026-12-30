@@ -7,7 +7,8 @@ Two operations:
 - ``extract``: writes the frames ``spec["params"]["frames"]`` (in order) as JPEG files ``f<number>.jpg`` in
   ``spec["inputs"]["folder"]``. A frame whose file is already there is not written again, so an import that
   goes on after a stop starts where it was. Frames close to each other are read in turn; a far one is reached
-  by a seek. A frame past the real end of the video is left out.
+  by a seek. A frame past the real end of the video is left out. With ``spec["params"]["max_side"]`` each
+  frame is shrunk so that its longer side has at most that many pixels (the thumbnails of the plan).
 
 Without OpenCV the module does not load (an ``ImportError``), the worker ends with an error and the server
 says the extra is missing. Standard library and ``cv2`` only.
@@ -38,6 +39,7 @@ class Family:
         self.folder = Path(str(inputs.get("folder") or "."))
         self.frames = [int(frame) for frame in params.get("frames") or []]
         self.quality = int(params.get("quality") or JPEG_QUALITY)
+        self.max_side = int(params.get("max_side") or 0)
 
     def probe(self, session: Any) -> dict[str, Any]:
         """Read the frame rate, the number of frames and the size of the video.
@@ -90,6 +92,8 @@ class Family:
                 image, position = read_frame(capture, position, frame)
                 if image is None:
                     break  # past the real end of the video
+                if self.max_side > 0:
+                    image = shrink(image, self.max_side)
                 write_jpeg(target, image, self.quality)
                 written.append(frame)
             session.progress(PHASE, len(written), total)
@@ -149,6 +153,24 @@ def read_frame(capture: Any, position: int, frame: int) -> tuple[Any, int]:
     if not ok or image is None:
         return None, position
     return image, position + 1
+
+
+def shrink(image: Any, max_side: int) -> Any:
+    """Make an image smaller so that its longer side has at most ``max_side`` pixels.
+
+    Args:
+        image: the image (BGR).
+        max_side: the most pixels of the longer side.
+
+    Returns:
+        The image itself when it is already that small, else a smaller copy.
+    """
+    height, width = image.shape[:2]
+    scale = max_side / max(height, width)
+    if scale >= 1:
+        return image
+    size = (max(1, round(width * scale)), max(1, round(height * scale)))
+    return cv2.resize(image, size, interpolation=cv2.INTER_AREA)
 
 
 def write_jpeg(target: Path, image: Any, quality: int) -> None:

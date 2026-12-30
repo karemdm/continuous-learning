@@ -1,14 +1,15 @@
 """The import of a video: its frames become images of a task, by the same ``import_images`` job as a folder.
 
 The video is read in the ML Python by ``ml/workers/video_frames.py`` (OpenCV, the ``video`` extra): ``probe``
-answers at once for the plan the interface shows; the job probes again, copies the video into the project
-(``videos/``), has the worker write the frames of the plan to its run folder and imports them as the files of
-a folder import (``import_going_on``): the same progress, cancel, duplicates and task, and an import that the
-app stopped goes on where it was (frames already written are not read again, images already added are not
-added again). Each image keeps the ``video``, ``frame`` and ``time`` it comes from and the group
-``video:<id>``.
+answers at once for the plan the interface shows (``video_thumbs`` adds a few small frames); the job probes
+again, copies the video into the project (``videos/``), has the worker write the frames of the plan to its run
+folder and imports them as the files of a folder import (``import_going_on``): the same progress, cancel,
+duplicates and task, and an import that the app stopped goes on where it was (frames already written are not
+read again, images already added are not added again). Each image keeps the ``video``, ``frame`` and ``time``
+it comes from and the group ``video:<id>``.
 """
 
+import base64
 import shutil
 import tempfile
 from functools import partial
@@ -30,10 +31,12 @@ from continuous_learning.data.importing.jobs import (
     target_params,
 )
 from continuous_learning.data.importing.video_ingest import (
+    TIME_DIGITS,
     FramePlan,
     VideoInfo,
     check_info,
     frame_candidates,
+    frame_file,
     frame_numbers,
     keep_original,
 )
@@ -53,6 +56,8 @@ RESUME_VIDEO = "images.import_video"  # how ``resume_import_video`` is named in 
 FRAMES_FOLDER = "frames"  # in the run folder of the job: the JPEG files the worker writes
 PROBE_PREFIX = "video-probe-"  # a folder under the ``tmp`` of the workspace while a plan is probed
 MISSING_MODULE = "ModuleNotFoundError"
+THUMB_SIDE = 160  # pixels of the longer side of a thumbnail of the plan
+THUMB_QUALITY = 80
 
 
 class QuietContext:
@@ -94,7 +99,12 @@ def ensure_video_extra(devices: DeviceProbe) -> None:
 
 
 def video_spec(
-    job_id: str, op: str, video: Path, folder: Path | None = None, frames: list[int] | None = None
+    job_id: str,
+    op: str,
+    video: Path,
+    folder: Path | None = None,
+    frames: list[int] | None = None,
+    options: JsonObject | None = None,
 ) -> JsonObject:
     """Write down what the video worker needs.
 
@@ -104,6 +114,7 @@ def video_spec(
         video: the video.
         folder: where ``extract`` writes the frames.
         frames: the frames ``extract`` writes.
+        options: more parameters of ``extract`` (``max_side``, ``quality``).
 
     Returns:
         The spec.
@@ -118,7 +129,7 @@ def video_spec(
         "device": "cpu",
         "threads": 0,
         "seed": 0,
-        "params": {"frames": frames or []},
+        "params": {"frames": frames or [], **(options or {})},
         "inputs": {"video": str(video), "folder": str(folder or "")},
     }
 
@@ -172,6 +183,20 @@ def probe_in(
     return info
 
 
+def request_folder(images: Images) -> Path:
+    """Make the folder a worker that answers a request runs in, under the ``tmp`` of the workspace.
+
+    Args:
+        images: the image store (it gives the workspace).
+
+    Returns:
+        A new, empty folder; the caller removes it.
+    """
+    parent = images.projects.workspace.root / UPLOAD_FOLDER
+    parent.mkdir(parents=True, exist_ok=True)
+    return Path(tempfile.mkdtemp(prefix=PROBE_PREFIX, dir=parent))
+
+
 def probe_video(images: Images, devices: DeviceProbe, video: Path) -> VideoInfo:
     """Probe a video for a request, in a folder of its own under the ``tmp`` of the workspace.
 
@@ -188,11 +213,49 @@ def probe_video(images: Images, devices: DeviceProbe, video: Path) -> VideoInfo:
         VideoNotReadable: if the video cannot be read.
     """
     ensure_video_extra(devices)
-    parent = images.projects.workspace.root / UPLOAD_FOLDER
-    parent.mkdir(parents=True, exist_ok=True)
-    folder = Path(tempfile.mkdtemp(prefix=PROBE_PREFIX, dir=parent))
+    folder = request_folder(images)
     try:
         return probe_in(devices.python, video, folder, QuietContext())
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def video_thumbs(
+    images: Images, devices: DeviceProbe, video: Path, fps: float, frames: list[int]
+) -> list[JsonObject]:
+    """Read a few frames of a video as small JPEG pictures, for the plan the interface shows.
+
+    Args:
+        images: the image store (it gives the workspace).
+        devices: the device probe (it gives the ML Python).
+        video: the video, as checked by ``check_video``.
+        fps: its frame rate, for the time of each frame.
+        frames: the frames to show, in order.
+
+    Returns:
+        One ``{frame, time, image}`` per frame the worker could read; ``image`` is a ``data:`` URL of a JPEG
+        whose longer side has at most ``THUMB_SIDE`` pixels.
+
+    Raises:
+        VideoExtraMissing: if the ML Python has no OpenCV.
+        AppError: any other failure of the worker.
+    """
+    folder = request_folder(images)
+    try:
+        written = folder / FRAMES_FOLDER
+        options: JsonObject = {"max_side": THUMB_SIDE, "quality": THUMB_QUALITY}
+        spec = video_spec("", "extract", video, written, frames, options)
+        try:
+            outcome = run_worker(devices.python, spec, folder, QuietContext())
+        except AppError as error:
+            raise worker_failure(error) from error
+        thumbs: list[JsonObject] = []
+        for number in outcome.result.get("written") or []:
+            frame = int(number)
+            data = base64.b64encode((written / frame_file(frame)).read_bytes()).decode("ascii")
+            time = round(frame / fps, TIME_DIGITS)
+            thumbs.append({"frame": frame, "time": time, "image": f"data:image/jpeg;base64,{data}"})
+        return thumbs
     finally:
         shutil.rmtree(folder, ignore_errors=True)
 

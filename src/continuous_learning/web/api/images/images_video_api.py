@@ -1,4 +1,4 @@
-"""Importing the frames of a video: the plan (what it is and which frames a choice takes) and the job."""
+"""Importing the frames of a video: the plan (the video, the frames a choice takes, thumbnails); the job."""
 
 from typing import Any
 
@@ -13,9 +13,11 @@ from continuous_learning.data.importing.video_ingest import (
     MAX_FRAMES_LIMIT,
     FramePlan,
     check_video,
+    frame_numbers,
     plan_summary,
+    spread,
 )
-from continuous_learning.ml.video.video_job import probe_video, submit_import_video
+from continuous_learning.ml.video.video_job import probe_video, submit_import_video, video_thumbs
 from continuous_learning.web.api.deps import (
     ACCEPTED,
     DevicesDep,
@@ -32,10 +34,11 @@ router = APIRouter(prefix="/api")
 
 EVERY_FRAMES_MAX = 100_000
 EVERY_SECONDS_MAX = 3600.0
+THUMBS_MAX = 12
 
 
-class VideoPlanIn(Strict):
-    """Body of ``POST .../images/import-video/plan``: the video and how its frames are taken.
+class VideoFramesIn(Strict):
+    """The video and how its frames are taken.
 
     ``every_frames`` (one frame every N frames) and ``every_seconds`` (one every X seconds, 1 by default)
     exclude each other; ``start`` and ``end`` are seconds of the video; ``max_frames`` caps the frames taken,
@@ -50,14 +53,23 @@ class VideoPlanIn(Strict):
     max_frames: int = Field(default=DEFAULT_MAX_FRAMES, ge=1, le=MAX_FRAMES_LIMIT)
 
 
-class VideoImportIn(VideoPlanIn):
+class VideoPlanIn(VideoFramesIn):
+    """Body of ``POST .../images/import-video/plan``: the video, the plan and the thumbnails asked for.
+
+    ``thumbs``: how many of the frames taken come back as small pictures (none by default), spread over them.
+    """
+
+    thumbs: int = Field(default=0, ge=0, le=THUMBS_MAX)
+
+
+class VideoImportIn(VideoFramesIn):
     """Body of ``POST .../images/import-video``: the plan, and the task the frames go to."""
 
     task_name: str | None = None
     job_size: int | None = None
 
 
-def plan_of(body: VideoPlanIn) -> FramePlan:
+def plan_of(body: VideoFramesIn) -> FramePlan:
     """Read the plan of a request.
 
     Args:
@@ -89,8 +101,9 @@ def plan_video_import(
         devices: the device probe (it gives the ML Python, where OpenCV reads the video).
 
     Returns:
-        ``video`` (``name``, ``fps``, ``frames``, ``duration``, ``width``, ``height``) and ``plan`` (the
-        choices, ``count``, ``first``, ``last`` and ``capped``).
+        ``video`` (``name``, ``fps``, ``frames``, ``duration``, ``width``, ``height``), ``plan`` (the
+        choices, ``count``, ``first``, ``last`` and ``capped``) and ``thumbs`` (``frame``, ``time`` and
+        ``image``, a ``data:`` URL of a small JPEG; empty unless asked for).
 
     Raises:
         FileNotFound: (422) if the file does not exist.
@@ -106,7 +119,10 @@ def plan_video_import(
     video = check_video(body.path)
     ensure_outside_workspace(video, images.projects.workspace.root, body.path)
     info = probe_video(images, devices, video)
-    return plan_summary(info, plan, video.name)
+    summary = plan_summary(info, plan, video.name)
+    shown = spread(frame_numbers(info, plan), body.thumbs) if body.thumbs else []
+    summary["thumbs"] = video_thumbs(images, devices, video, info.fps, shown) if shown else []
+    return summary
 
 
 @router.post("/projects/{project_id}/images/import-video", status_code=ACCEPTED)
