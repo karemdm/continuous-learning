@@ -180,7 +180,7 @@ def test_overview_starts_the_walk_and_label_opens_on_it():
         const filter = await import({URLS["filter"]});
         const project = await import({URLS["project"]});
         project.setCurrentProject({{ id: "p1", name: "P" }});
-        const row = (kind, name, count, link) => ({{ name, link }});
+        const row = (name, count, link) => ({{ name, link }});
         const rows = links.markRows({{ not_checked: 4, flagged: 0 }}, {{ id: "p1", type: "detection" }}, row);
         [rows[0].link].flat().find((item) => item.text === "ui.check.open").onClick();
         const asked = filter.takeRequestedReview("p1");
