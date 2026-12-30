@@ -1,0 +1,1 @@
+- In Evaluate of the anomaly type, the ROC curve now fills the width of its card like the other charts, with its help and table beside it on a wide screen, and the names of the marked thresholds never sit on the curve.
