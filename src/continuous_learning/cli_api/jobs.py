@@ -264,7 +264,8 @@ def import_counts(result: dict[str, Any]) -> list[str]:
 
     Returns:
         The images added (always), the duplicates, refused, ignored and masks, then the labels, boxes and
-        shapes set, the boxes or shapes refused (``refused_lines`` gives the reasons), the classes made, the
+        shapes set (all of them, with how many teach and how many are kept to measure), the boxes or shapes
+        refused (``refused_lines`` gives the reasons), the classes made, the
         images that took the imported label instead of theirs, the images that kept a different label, the
         files listed twice, skipped or not found, each only when there are some.
     """
@@ -278,8 +279,11 @@ def import_counts(result: dict[str, Any]) -> list[str]:
         [
             (labels.get("set", 0), "labels"),
             (labels.get("reference", 0), "reference"),
-            (labels.get("boxes", 0), "boxes"),
-            (labels.get("objects", 0), "shapes"),
+        ]
+    )
+    parts += _object_counts(labels)
+    parts += counted(
+        [
             (refused, "shapes_refused" if labels.get("shapes") else "boxes_refused"),
             (len(labels.get("classes_created") or []), "classes"),
             (labels.get("replaced", 0), "replaced"),
@@ -289,6 +293,28 @@ def import_counts(result: dict[str, Any]) -> list[str]:
             (labels.get("missing_count", 0), "missing"),
         ]
     )
+    return parts
+
+
+def _object_counts(labels: dict[str, Any]) -> list[str]:
+    """Write the boxes or shapes an import set, with the share of the ones kept to measure.
+
+    Args:
+        labels: the ``labels`` of the result of an ``import_images`` job.
+
+    Returns:
+        ``"21 boxes"``, or ``"111 boxes (21 teach, 90 kept to measure)"`` when some were kept to measure, and
+        the same for the shapes; nothing for a count of zero.
+    """
+    parts: list[str] = []
+    for taught, kept, key in (
+        (labels.get("boxes", 0), labels.get("reference_boxes", 0), "boxes"),
+        (labels.get("objects", 0), labels.get("reference_objects", 0), "shapes"),
+    ):
+        text = counted([(taught + kept, key)])
+        if text and kept:
+            text = [f"{text[0]} ({taught} teach, {kept} kept to measure)"]
+        parts += text
     return parts
 
 

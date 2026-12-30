@@ -169,7 +169,7 @@ def _items(
                 )
             continue
         group = group_of(image_id, planned.candidate.group, by_image)
-        chosen[image_id] = BoxItem(image_id, kept, planned.complete, group)
+        chosen[image_id] = BoxItem(image_id, kept, planned.complete, group, planned.role)
         first_name[image_id] = planned.candidate.name
     return list(chosen.values())
 
@@ -243,7 +243,10 @@ def _label_all(
     items = _items(images, plan, project_id, resolved, tally)
     names = {item.id: item.name for item in images.projects.get(project_id).classes_of(plan.annotation_type)}
     taught = choose_taught_sets(
-        [Tagged(item.image_id, frozenset(box.class_id for box in item.boxes), item.group) for item in items],
+        [
+            Tagged(item.image_id, frozenset(box.class_id for box in item.boxes), item.group, item.role)
+            for item in items
+        ],
         plan.purpose,
         plan.per_class,
         plan.seed,

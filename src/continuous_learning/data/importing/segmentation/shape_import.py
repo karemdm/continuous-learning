@@ -235,7 +235,12 @@ def _label_all(
     names = {item.id: item.name for item in images.projects.get(project_id).classes_of(plan.annotation_type)}
     taught = choose_taught_sets(
         [
-            Tagged(item.image_id, frozenset(class_id for class_id, _ in item.planned.shapes), item.group)
+            Tagged(
+                item.image_id,
+                frozenset(class_id for class_id, _ in item.planned.shapes),
+                item.group,
+                item.planned.role,
+            )
             for item in items
         ],
         plan.purpose,

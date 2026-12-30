@@ -231,6 +231,8 @@ class ExportItem:
             image, else empty.
         none_of_these: True when the image is labelled with none of the classes (several classes per image).
         reference_none: True when the image is kept to measure with none of the classes (the same).
+        measure: True when the objects of the image (boxes or shapes) are the ones kept to measure, exported
+            because the export asked for them.
     """
 
     record: ImageRecord
@@ -250,6 +252,7 @@ class ExportItem:
     reference_classes: tuple[str, ...] = ()
     none_of_these: bool = False
     reference_none: bool = False
+    measure: bool = False
 
     @property
     def class_numbers(self) -> list[int]:
@@ -633,7 +636,8 @@ def plan_objects(
                 label.complete,
             )
         )
-        if options.include_reference and not label_boxes and label.reference is not None:
+        measure = options.include_reference and not label_boxes and label.reference is not None
+        if measure and label.reference is not None:
             # Kept to measure: exported only when asked, otherwise the image leaves with no box at all.
             label_boxes = label.reference.objects
             complete = complete or label.reference.complete
@@ -676,6 +680,7 @@ def plan_objects(
                 complete,
                 drawn,
                 box_flags=found_flags,
+                measure=bool(measure),
             )
         )
     used = {item.task for item in items}

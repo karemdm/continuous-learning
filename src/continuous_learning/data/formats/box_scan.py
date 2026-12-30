@@ -84,12 +84,15 @@ class ImageBoxes:
         refused: the reason of each box the reader could not use.
         in_progress: True when the source says the image is not complete (an export of this app writes
             ``"complete": false`` for an image in progress), so an import never marks it complete.
+        role: ``teach`` or ``measure`` when the manifest of an export of this app says which images teach and
+            which are kept to measure, else None (``export_marks.py``).
     """
 
     candidate: Candidate
     boxes: list[RawBox] = field(default_factory=list)
     refused: list[str] = field(default_factory=list)
     in_progress: bool = False
+    role: str | None = None
 
 
 @dataclass(frozen=True)

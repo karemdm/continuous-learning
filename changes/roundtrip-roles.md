@@ -1,0 +1,1 @@
+- Export and import keep which images teach and which are kept to measure for boxes, polygons and masks in every format (the manifest lists them), and the import report counts every box or shape with how many teach and how many are kept to measure.

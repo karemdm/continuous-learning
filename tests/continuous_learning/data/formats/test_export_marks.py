@@ -4,6 +4,7 @@ from continuous_learning.data.formats.box_scan import BoxScan, ImageBoxes, RawBo
 from continuous_learning.data.formats.export_marks import (
     IN_PROGRESS_LIST,
     MANIFEST_FILE,
+    MEASURE_LIST,
     UNLABELED_LIST,
     mark_boxes,
     mark_shapes,
@@ -31,6 +32,26 @@ def test_the_manifest_is_read_from_the_export_from_a_file_in_it_and_from_its_ann
         marks = read_marks(source)
         assert marks.unlabeled == {(tmp_path / "images" / "a.jpg").resolve()}
         assert marks.in_progress == {(tmp_path / "images" / "b.jpg").resolve()}
+
+
+def test_the_manifest_tells_which_images_teach_and_which_are_kept_to_measure(tmp_path, make_image):
+    images = tmp_path / "images"
+    for name in ("a.jpg", "b.jpg"):
+        make_image(images / name, size=SIZE)
+    box = RawBox("cat", (0.1, 0.1, 0.2, 0.2))
+
+    def scan():
+        return BoxScan("coco", [entry(images / "a.jpg", [box]), entry(images / "b.jpg", [box])])
+
+    write_manifest(tmp_path, {MEASURE_LIST: ["images/b.jpg"]})
+    marks = read_marks(tmp_path)
+    assert marks.roles and marks.measure == {(images / "b.jpg").resolve()}
+    assert [item.role for item in mark_boxes(scan(), tmp_path).images] == ["teach", "measure"]
+    write_manifest(tmp_path, {MEASURE_LIST: []})  # an export with nothing kept to measure: all teach
+    assert [item.role for item in mark_boxes(scan(), tmp_path).images] == ["teach", "teach"]
+    write_manifest(tmp_path, {})  # a manifest that does not know the roles leaves them to the import
+    assert not read_marks(tmp_path).roles
+    assert [item.role for item in mark_boxes(scan(), tmp_path).images] == [None, None]
 
 
 def test_a_manifest_of_another_tool_or_a_path_out_of_the_export_is_ignored(tmp_path):

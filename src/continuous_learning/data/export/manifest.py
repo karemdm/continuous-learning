@@ -16,7 +16,11 @@ from continuous_learning.data.export.plan import (
     ExportItem,
     ExportPlan,
 )
-from continuous_learning.data.formats.export_marks import IN_PROGRESS_LIST, UNLABELED_LIST
+from continuous_learning.data.formats.export_marks import (
+    IN_PROGRESS_LIST,
+    MEASURE_LIST,
+    UNLABELED_LIST,
+)
 from continuous_learning.labeling.classes.constants import SHAPE_TYPES
 from continuous_learning.projects.project_models import ProjectClass
 
@@ -85,18 +89,20 @@ def build_manifest(
 
 
 def _states(written: Sequence[ExportItem]) -> JsonObject:
-    """List the images of an export of objects whose state the format cannot say (``export_marks.py``).
+    """List the images of an export of objects whose state or role the format cannot say.
 
     Args:
         written: the items that were copied.
 
     Returns:
-        ``unlabeled_images`` (no label) and ``in_progress_images`` (objects, not marked complete): the paths
-        of the images in the export folder, so an import of it leaves them so.
+        ``unlabeled_images`` (no label), ``in_progress_images`` (objects, not marked complete) and
+        ``kept_to_measure_images`` (the objects are the ones kept to measure): the paths of the images in the
+        export folder, so an import of it leaves them so and keeps which images teach.
     """
     return {
         UNLABELED_LIST: [str(item.image.target) for item in written if not item.labeled],
         IN_PROGRESS_LIST: [str(item.image.target) for item in written if item.labeled and not item.complete],
+        MEASURE_LIST: [str(item.image.target) for item in written if item.measure],
     }
 
 

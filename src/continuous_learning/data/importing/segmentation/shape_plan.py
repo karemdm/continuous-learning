@@ -158,12 +158,14 @@ class PlannedShapes:
         shapes: ``(class id, shape)`` of each shape kept, in the order of the source.
         complete: True when the image is marked complete.
         refused: the reasons the reader refused shapes of the image.
+        role: ``teach`` or ``measure`` when the export it comes from says it, else None.
     """
 
     candidate: Candidate
     shapes: list[tuple[str, RawShape]]
     complete: bool
     refused: list[str]
+    role: str | None = None
 
 
 @dataclass(frozen=True)
@@ -638,7 +640,7 @@ def build_shape_plan(
             else:
                 kept.append((class_id, shape))
         complete = all_listed and _lists_all(refused, bool(kept), entry)
-        planned.append(PlannedShapes(entry.candidate, kept, complete, refused))
+        planned.append(PlannedShapes(entry.candidate, kept, complete, refused, entry.role))
     return ShapePlan(
         planned,
         skipped,

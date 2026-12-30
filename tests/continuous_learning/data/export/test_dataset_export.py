@@ -555,6 +555,56 @@ def test_an_unlabeled_image_stays_unlabeled_after_an_export_and_an_import(
     assert boxes_of(stack, again) == boxes_of(stack, pid)  # extra.jpg has no label, img1.jpg No object
 
 
+def roles_of(stack, pid):
+    """``{file name: "teach" or "measure"}`` of the images with boxes, drawn or kept to measure."""
+    found = {}
+    for image_id, record in stack[1].load(pid).items():
+        label = stack[2].get(pid, image_id, annotation_type="detection")
+        if label.objects:
+            found[record.name] = "teach"
+        elif label.reference is not None and label.reference.objects:
+            found[record.name] = "measure"
+    return found
+
+
+@pytest.mark.parametrize("annotation_format", ["coco", "yolo", "cvat", "voc", "labelme"])
+def test_the_images_that_teach_and_the_ones_kept_to_measure_survive_an_export_and_an_import(
+    stack, tmp_path, make_image, annotation_format
+):
+    root = tmp_path / "src"
+    build_yolo(root, make_image, 8)
+    pid = new_project(stack, "Roles")
+    projects, images, labels, classes, scheduler = stack
+    scan = scan_boxes(root, "yolo")
+    choices = [ClassChoice(name, NEW) for name in NAMES]
+    job = submit_import_boxes(
+        scheduler, images, labels, classes, pid, scan, choices, False, {}, purpose="measure_all"
+    )
+    assert scheduler.wait(job.id, WAIT).state == "done"
+    by_name = {item.name: item.id for item in projects.get(pid).classes_of("detection")}
+    names = {key: record.name for key, record in images.load(pid).items()}
+    for image_id in [key for key, name in names.items() if name in ("img0.jpg", "img2.jpg", "img3.jpg")]:
+        boxes = [BoxInput(None, by_name[NAMES[0]], [0.1, 0.1, 0.5, 0.5], HUMAN)]
+        labels.set_boxes(pid, image_id, boxes, 0, complete=True)
+    before = roles_of(stack, pid)
+    assert sorted(before.values()).count("teach") == 3 and sorted(before.values()).count("measure") == 4
+    out = tmp_path / "out"
+    export(stack, pid, out, annotation_type="detection", format=annotation_format, include_reference=True)
+    stored = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+    assert len(stored["kept_to_measure_images"]) == 5  # img1 has no box
+    again = new_project(stack, "Again")
+    files = {"coco": "annotations.json", "cvat": "annotations.xml"}
+    scan = scan_boxes(
+        out / files[annotation_format] if annotation_format in files else out, annotation_format
+    )
+    scan_choices = [ClassChoice(name, NEW) for name in {b.name for i in scan.images for b in i.boxes}]
+    job = submit_import_boxes(
+        scheduler, images, labels, classes, again, scan, scan_choices, False, {}, purpose="teach_some"
+    )
+    assert scheduler.wait(job.id, WAIT).state == "done"
+    assert roles_of(stack, again) == before
+
+
 class ReadsByThread:
     """Wrap ``Labels.get``: count the reads of the main thread (a request) and of the others (a job)."""
 

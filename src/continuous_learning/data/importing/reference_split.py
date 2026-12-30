@@ -38,6 +38,8 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
+from continuous_learning.data.formats.export_marks import MEASURE as MEASURE_ROLE
+from continuous_learning.data.formats.export_marks import TEACH as TEACH_ROLE
 from continuous_learning.data.groups import NEAR_PREFIX
 from continuous_learning.labeling.classes.reserve import fill_whole, rank
 
@@ -164,11 +166,13 @@ class Tagged:
         image_id: the image id.
         classes: the classes it shows (empty for an image with no object).
         group: the group of the image (``group_of``).
+        role: ``teach`` or ``measure`` when the export the image comes from says so, else None.
     """
 
     image_id: str
     classes: frozenset[str]
     group: str
+    role: str | None = None
 
 
 @dataclass(frozen=True)
@@ -290,13 +294,18 @@ def choose_taught_sets(
 
     Returns:
         The ids that teach: all of them for ``teach_all``, none for ``measure_all``, else the count of each
-        set of classes ``plan_sets`` gives, drawn among its images as ``choose_taught`` draws a class.
+        set of classes ``plan_sets`` gives, drawn among its images as ``choose_taught`` draws a class. An
+        image an export of this app kept to measure (``role`` ``measure``) never teaches, and for
+        ``teach_some`` an image it says teaches does, so the split of the export is kept; only the images
+        with no role are drawn.
     """
-    everyone = list(items)
+    everyone = [item for item in items if item.role != MEASURE_ROLE]
     if purpose == TEACH_ALL:
         return {item.image_id for item in everyone}
     if purpose == MEASURE_ALL:
         return set()
+    fixed = {item.image_id for item in everyone if item.role == TEACH_ROLE}
+    everyone = [item for item in everyone if item.role != TEACH_ROLE]
     by_set: dict[frozenset[str], list[Labelled]] = defaultdict(list)
     for item in everyone:
         by_set[item.classes].append(Labelled(item.image_id, "", item.group))
@@ -305,4 +314,4 @@ def choose_taught_sets(
     taught: set[str] = set()
     for members, count in plan.items():
         taught.update(_draw(by_set[members], count, seed))
-    return taught
+    return taught | fixed
