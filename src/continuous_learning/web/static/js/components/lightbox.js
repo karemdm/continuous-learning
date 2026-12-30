@@ -13,6 +13,7 @@
  * @module components/lightbox
  */
 
+import { api, errorText } from "../shell/api.js";
 import { closeAndClean } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
@@ -65,6 +66,22 @@ function swapPicture(box, mine, original) {
 }
 
 /**
+ * Say why the picture of an image did not come when the server knows: a file the app does not have (a project from
+ * an archive made without the images) says how to bring it back. Any other failure leaves the thumbnail alone.
+ * @param {Object} box - the options, the position and the elements of the lightbox.
+ * @param {number} mine - the token of the image.
+ * @param {string} src - address of the picture.
+ */
+function tellMissing(box, mine, src) {
+  api(src, { quiet: true }).catch((error) => {
+    if (mine === box.token && error?.code === "image_file_missing") {
+      box.missing.textContent = errorText(error);
+      box.missing.hidden = false;
+    }
+  });
+}
+
+/**
  * Say what the image is and draw its label: the line under its name, the overlay and the part under the picture.
  * @param {Object} box - the options, the position and the elements of the lightbox.
  * @param {Object} image - the image shown.
@@ -101,11 +118,13 @@ function show(box) {
   picture.alt = image.name;
   picture.classList.add("is-loading");
   picture.src = `/api/images/${image.id}/thumb`;
+  box.missing.hidden = true;
+  const screen = `/api/images/${image.id}/screen`;
   const original = new Image();
-  original.src = `/api/images/${image.id}/screen`;
+  original.src = screen;
   original.decode().then(
     () => swapPicture(box, mine, original),  // decoded: the swap paints at once, the thumbnail stays till then
-    () => {},  // not an image the browser can show: the thumbnail stays
+    () => tellMissing(box, mine, screen),  // not an image the browser can show: the thumbnail stays
   );
   previous.disabled = box.current === 0;
   next.disabled = box.current >= total() - 1;
@@ -153,6 +172,7 @@ async function move(box, step) {
 export function openLightbox({ index, imageAt, total, loadMore, onClose, marks = null, describe = () => "", extra = null, openInLabel = null, readAgain = null }) {
   const title = el("h2", { class: "lightbox-title", id: "lightbox-title" });
   const meta = el("p", { class: "muted lightbox-meta", id: "lightbox-meta", "aria-live": "polite" });
+  const missing = el("p", { class: "lightbox-meta", role: "status", hidden: true });
   const picture = el("img", { class: "lightbox-img", alt: "", decoding: "async" });
   const previous = el("button", { type: "button", class: "btn btn-secondary lightbox-nav", "aria-label": t("ui.data.lightbox.previous") }, icon("back"));
   const next = el("button", { type: "button", class: "btn btn-secondary lightbox-nav", "aria-label": t("ui.data.lightbox.next") }, icon("open"));
@@ -163,13 +183,13 @@ export function openLightbox({ index, imageAt, total, loadMore, onClose, marks =
   const dialog = el(
     "dialog",
     { class: "lightbox", role: "dialog", "aria-modal": "true", "aria-labelledby": "lightbox-title", "aria-describedby": "lightbox-meta" },
-    el("div", { class: "lightbox-head" }, el("div", { class: "lightbox-text" }, title, meta), el("div", { class: "lightbox-tools" }, marks?.control, closeX)),
+    el("div", { class: "lightbox-head" }, el("div", { class: "lightbox-text" }, title, meta, missing), el("div", { class: "lightbox-tools" }, marks?.control, closeX)),
     el("div", { class: "lightbox-stage" }, previous, figure, next),
     el("div", { class: "lightbox-foot" }, extra?.element, el("div", { class: "lightbox-actions" }, closeText, toLabel)),
   );
 
   const box = { imageAt, readAgain, total, loadMore, marks, describe, extra, current: index, token: 0, size: null };
-  Object.assign(box, { title, meta, picture, figure, previous, next });
+  Object.assign(box, { title, meta, missing, picture, figure, previous, next });
   const fit = new ResizeObserver(() => fitPicture(box));  // a resized window keeps the picture in the area
   fit.observe(figure);
   const fitOverlay = marks ? new ResizeObserver(() => fitMarks(marks, picture)) : null;

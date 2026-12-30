@@ -33,6 +33,7 @@ def test_what_an_attempt_finished_is_read_back_by_the_next_one(tmp_path: Path):
     report = ImportReport(
         added=[Added("a", "0.png")],
         duplicates=[Duplicate("a", "1.png", True, "1.png")],
+        restored=[Added("r", "4.png")],
         refused=[Refusal("2.png", "image_too_large", {"pixels": 9})],
         masks=1,
         masks_unsure=2,
@@ -48,6 +49,7 @@ def test_what_an_attempt_finished_is_read_back_by_the_next_one(tmp_path: Path):
         report.duplicates,
         report.refused,
     )
+    assert earlier.report.restored == report.restored
     assert (earlier.report.masks, earlier.report.masks_unsure, earlier.report.task) == (1, 2, report.task)
 
 
@@ -62,9 +64,14 @@ def test_a_missing_or_damaged_file_starts_the_import_again(tmp_path: Path):
 def test_the_report_of_an_attempt_adds_to_the_earlier_one(tmp_path: Path):
     before = ImportReport(added=[Added("a", "a.png")], masks=1, masks_unsure=2, task={"id": 1, "images": 1})
     earlier = Earlier(frozenset({"a.png"}), 1, before)
-    now = ImportReport(added=[Added("b", "b.png")], duplicates=[Duplicate("a", "c.png", True)])
+    now = ImportReport(
+        added=[Added("b", "b.png")],
+        duplicates=[Duplicate("a", "c.png", True)],
+        restored=[Added("r", "r.png")],
+    )
     whole = merged(earlier, now)
     assert [item.id for item in whole.added] == ["a", "b"] and len(whole.duplicates) == 1
+    assert [item.id for item in whole.restored] == ["r"]
     assert (whole.masks, whole.masks_unsure) == (1, 2)  # unsure masks are of the whole folder, found once
     assert whole.task == {"id": 1, "images": 2}
 

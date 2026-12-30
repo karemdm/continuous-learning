@@ -50,13 +50,13 @@ function splitBatches(files, maxBytes = BATCH_MAX_BYTES, maxFiles = BATCH_MAX_FI
 
 /**
  * Add up a few counts.
- * @param {Object[]} list - objects with `added`, `duplicates`, `refused`, `ignored`, `total`, `masks` and
- *   `masks_unsure`.
- * @returns {{added: number, duplicates: number, refused: number, ignored: number, total: number, masks: number,
- *   masks_unsure: number}} the sums.
+ * @param {Object[]} list - objects with `added`, `duplicates`, `restored`, `refused`, `ignored`, `total`, `masks`
+ *   and `masks_unsure`.
+ * @returns {{added: number, duplicates: number, restored: number, refused: number, ignored: number, total: number,
+ *   masks: number, masks_unsure: number}} the sums.
  */
 function sumCounts(list) {
-  const sum = { added: 0, duplicates: 0, refused: 0, ignored: 0, total: 0, masks: 0, masks_unsure: 0 };
+  const sum = { added: 0, duplicates: 0, restored: 0, refused: 0, ignored: 0, total: 0, masks: 0, masks_unsure: 0 };
   for (const counts of list) {
     for (const key of Object.keys(sum)) {
       sum[key] += counts[key] ?? 0;

@@ -15,6 +15,7 @@
  * @module components/label/label-canvas
  */
 
+import { api, errorText } from "../../shell/api.js";
 import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
 
@@ -484,17 +485,29 @@ function loaded(s, mine, src) {
   }
 }
 
+/** The answer of the server that says why a picture did not come, when it is not the generic "could not load". */
+const TOLD_CODES = ["image_file_missing"];
+
 /**
- * Say that the picture could not be read (unless another image was shown in the meantime).
+ * Say that the picture could not be read (unless another image was shown in the meantime). The address is asked
+ * again for the reason: a file the app does not have (a project from an archive made without the images) says
+ * how to bring it back.
  * @param {Object} s - the state of the canvas.
  * @param {number} mine - the token of the image.
+ * @param {string} src - address of the picture.
  */
-function notLoaded(s, mine) {
-  if (mine === s.token) {
-    s.picture.classList.remove("is-loading");
-    s.failure.textContent = t("ui.label.image_failed");
-    s.failure.hidden = false;
+function notLoaded(s, mine, src) {
+  if (mine !== s.token) {
+    return;
   }
+  s.picture.classList.remove("is-loading");
+  s.failure.textContent = t("ui.label.image_failed");
+  s.failure.hidden = false;
+  api(src, { quiet: true }).catch((error) => {
+    if (mine === s.token && TOLD_CODES.includes(error?.code)) {
+      s.failure.textContent = errorText(error);
+    }
+  });
 }
 
 /**
@@ -525,7 +538,7 @@ function show(s, { thumb, screen = "", src, alt, width, height }) {
   const picture = new Image();
   picture.src = first;
   // decoded before the swap: a large picture swapped in on its load alone paints black while it decodes
-  picture.decode().then(() => loaded(s, mine, first), () => notLoaded(s, mine));
+  picture.decode().then(() => loaded(s, mine, first), () => notLoaded(s, mine, first));
 }
 
 /**

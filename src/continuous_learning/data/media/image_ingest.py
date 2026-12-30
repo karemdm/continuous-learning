@@ -348,7 +348,12 @@ class ImageIngest(ImageStore):
             mask_id = hash_file(candidate.path)
         except OSError:
             mask_id = ""
-        if any(mask.id == mask_id for mask in record.masks):  # an earlier import already kept it
+        kept = next((mask for mask in record.masks if mask.id == mask_id), None)
+        if kept is not None:  # an earlier import already kept it; its file comes back when the store lost it
+            try:
+                self._store_mask(candidate.path, mask_id, kept.ext)
+            except ImageRefused:
+                pass  # the file left as it was: the mask stays missing, as before this import
             run.report.masks += 1
             return None
         extension = read_mask(candidate.path, record.width, record.height) if mask_id else None
@@ -414,6 +419,9 @@ class ImageIngest(ImageStore):
         if found.refused is not None:
             raise found.refused
         existing = run.known.get(found.image_id)
+        if existing is not None and not self.original_path(existing.id, existing.extension).is_file():
+            self._restore(existing, candidate, run)
+            return found.image_id
         if existing is not None:
             self._duplicate(existing, candidate, run)
             return found.image_id
@@ -484,6 +492,30 @@ class ImageIngest(ImageStore):
         run.report.duplicates.append(
             Duplicate(existing.id, candidate.name, is_new, inner_path(candidate, run.root))
         )
+
+    def _restore(self, existing: ImageRecord, candidate: Candidate, run: ImportRun) -> None:
+        """Put back in the store the original of an image the project lists without its file.
+
+        The record stays as it is (its labels, name and task with it); it only gets the folder of the file
+        when it had none (an archive keeps only the names), and the name of the file as an alias when it is
+        new.
+
+        Args:
+            existing: the image the file is the original of.
+            candidate: the file.
+            run: the state of the import.
+
+        Raises:
+            ImageRefused: if the file is not a usable image or changed while it was copied.
+            DiskFull: if the disk has no space left.
+        """
+        self._store(candidate.path, existing.id)
+        names = {existing.name, *existing.aliases}
+        aliases = existing.aliases if candidate.name in names else (*existing.aliases, candidate.name)
+        source = existing.source if existing.folder else candidate.source or str(candidate.path)
+        run.known[existing.id] = replace(existing, aliases=aliases, source=source)
+        run.report.restored.append(Added(existing.id, candidate.name))
+        run.dirty += 1
 
     def _store(self, path: Path, image_id: str) -> ImageInfo:
         """Put the original in the store (when it is not there yet) and make its thumbnail.

@@ -103,7 +103,7 @@ function lookOf(report) {
   if (report.state === "cancelled" || report.counts.refused > 0 || needsAttention(report.labels)) {
     return { tone: "warn", iconName: "warning" };
   }
-  if (report.counts.added === 0) {
+  if (report.counts.added === 0 && !(report.counts.restored > 0)) {
     return { tone: "info", iconName: "check" };  // nothing new: a note, not a success
   }
   return { tone: "ok", iconName: "check" };
@@ -159,6 +159,9 @@ function lineOf(report) {
   const parts = [t("ui.data.report.sum.added", { count: counts.added })];
   if (counts.duplicates > 0) {
     parts.push(t("ui.data.report.sum.duplicates", { count: counts.duplicates }));
+  }
+  if (counts.restored > 0) {
+    parts.push(t("ui.data.report.sum.restored", { count: counts.restored }));
   }
   if (counts.refused > 0) {
     parts.push(t("ui.data.report.sum.refused", { count: counts.refused }));
@@ -314,6 +317,9 @@ export function createImportReport(report, { skipped = 0, onShowNew, onDismiss, 
   const figures = [figure({ kind: "ok", value: counts.added, label: t("ui.data.report.added", { count: counts.added }), hint: t("ui.data.report.added_hint") })];
   if (counts.duplicates > 0) {  // a zero is left out unless it is the reason for the state ("0 added")
     figures.push(figure({ kind: "dup", value: counts.duplicates, label: t("ui.data.report.duplicates", { count: counts.duplicates }), hint: t("ui.data.report.duplicates_hint") }));
+  }
+  if (counts.restored > 0) {
+    figures.push(figure({ kind: "ok", value: counts.restored, label: t("ui.data.report.restored", { count: counts.restored }), hint: t("ui.data.report.restored_hint") }));
   }
   if (counts.refused > 0) {
     figures.push(figure({ kind: "refused", value: counts.refused, label: t("ui.data.report.refused", { count: counts.refused }), hint: t("ui.data.report.refused_hint") }));

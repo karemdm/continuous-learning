@@ -82,6 +82,21 @@ def test_the_line_of_a_folder_with_no_image_says_the_files_were_ignored():
 
 
 @needs_node
+def test_images_whose_file_came_back_are_said_restored_not_duplicates():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const made = report({ counts: counts({ added: 0, restored: 40, total: 40 }) });
+        const figures = [...made.querySelectorAll(".report-more *")].map((node) => node.textContent);
+        return { line: made.querySelector("h2").textContent, cls: made.className, restored: figures.some((text) => text === "Restored") };
+        """,
+    )
+    assert shown["line"] == "Import finished: 0 added and 40 restored."
+    assert shown["cls"] == "report report-compact report-ok" and shown["restored"] is True
+
+
+@needs_node
 def test_a_clean_import_report_becomes_a_toast_after_a_while():
     """The import report kept a row above the images until it was hidden."""
     shown = dom_run(

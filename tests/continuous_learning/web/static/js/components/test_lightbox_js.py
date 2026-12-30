@@ -176,3 +176,26 @@ def test_the_original_replaces_the_thumbnail_only_once_it_is_decoded_and_only_fo
     assert seen["before"] == ["/api/images/a/thumb", True]
     assert seen["stale"] == "/api/images/b/thumb"  # the first original came after the second image was shown
     assert seen["after"] == "/api/images/b/screen" and seen["loading"] is False
+
+
+@needs_node
+def test_a_picture_whose_file_the_app_lacks_says_how_to_bring_it_back():
+    seen = dom_run(
+        MODULE,
+        """
+        globalThis.Image = class { decode() { return Promise.reject(new Error("no picture")); } };
+        mockApi({ "/api/images/i0/screen": { status: 409, json: { code: "image_file_missing", params: {}, detail: "not in the app" } },
+          "/api/images/i1/screen": { status: 500, json: { code: "unknown", params: {} } } });
+        const images = [0, 1].map((n) => ({ id: `i${n}`, name: `img${n}.jpg`, width: 64, height: 48 }));
+        mod.openLightbox({ index: 0, imageAt: (n) => images[n] ?? null, total: () => 2, loadMore: async () => {}, onClose() {} });
+        const dialog = document.querySelector("dialog");
+        const note = () => dialog.querySelector(".lightbox-text [role=status]");
+        for (let i = 0; i < 5; i += 1) await tick();
+        const missing = { hidden: note().hidden, text: note().textContent };
+        dialog.querySelectorAll(".lightbox-nav")[1].click();
+        for (let i = 0; i < 5; i += 1) await tick();
+        return { missing, other: note().hidden };
+        """,
+    )
+    assert seen["missing"] == {"hidden": False, "text": "not in the app"}
+    assert seen["other"] is True  # another failure leaves the thumbnail without a note

@@ -409,6 +409,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "form_part_too_large",
         "invalid_request",
         "image_not_found",
+        "image_file_missing",
         "folder_not_found",
         "folder_has_no_image",
         "folder_not_absolute",

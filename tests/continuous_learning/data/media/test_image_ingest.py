@@ -2,6 +2,7 @@
 
 import errno
 import io
+import json
 import os
 import shutil
 
@@ -56,6 +57,45 @@ def test_importing_the_same_folder_again_adds_nothing(store, projects, pid, src,
     assert again.added == [] and len(again.duplicates) == 3
     assert [d.alias for d in again.duplicates] == [False, False, False]  # same names: no new alias
     assert index_file(projects, pid) == before
+
+
+def test_a_listed_image_whose_file_the_store_lost_is_restored_not_a_duplicate(
+    store, projects, pid, src, make_image
+):
+    for n in range(2):
+        make_image(src / f"{n}.png", seed=n)
+    import_files(store, pid, src)
+    records = store.load(pid)
+    lost = next(iter(records.values()))
+    store.original_path(lost.id, lost.extension).unlink()
+    store.thumb_path(lost.id).unlink()
+    again = import_files(store, pid, src)
+    assert [item.id for item in again.restored] == [lost.id] and len(again.duplicates) == 1
+    assert again.added == [] and store.original_path(lost.id, lost.extension).is_file()
+    assert store.thumbnail_of(lost.id).is_file() and store.load(pid)[lost.id] == lost  # labels and task kept
+    assert import_files(store, pid, src).restored == []  # back in the store: a duplicate from now on
+
+
+def test_a_restored_image_without_a_folder_takes_the_one_of_the_file(store, projects, pid, src, make_image):
+    make_image(src / "a.png", seed=1)
+    import_files(store, pid, src)
+    data = index_file(projects, pid)
+    ((image_id, entry),) = data["images"].items()
+    entry["source"] = "a.png"  # an archive keeps the name only
+    (projects.path_of(pid) / "images.json").write_text(json.dumps(data), encoding="utf-8")
+    store.original_path(image_id, entry["ext"]).unlink()
+    import_files(store, pid, src / "a.png")
+    assert store.load(pid)[image_id].source == str(src / "a.png")
+
+
+def test_a_kept_mask_whose_file_the_store_lost_comes_back(store, projects, pid, src, make_image):
+    make_image(src / "a.jpg", seed=1)
+    write_mask(src / "a.png")
+    import_files(store, pid, src)
+    (mask,) = next(iter(store.load(pid).values())).masks
+    store.mask_path(mask.id, mask.ext).unlink()
+    again = import_files(store, pid, src)
+    assert again.masks == 1 and store.mask_path(mask.id, mask.ext).is_file()
 
 
 def test_same_bytes_with_another_name_in_a_later_import_is_an_alias(store, pid, src, tmp_path, make_image):
