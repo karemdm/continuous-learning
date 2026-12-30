@@ -58,8 +58,8 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         type=positive_number,
         default=None,
         metavar="N",
-        help="most passes over the images of a training (boxes, shapes, fine-tuning families; default: the"
-        " family's own)",
+        help="passes over the images of a training (boxes, shapes, fine-tuning families; default: the"
+        " family's own); a small project runs more, to reach the minimum of steps",
     )
     learn.add_argument("--download", action="store_true", help="agree to download the weights when needed")
     learn.add_argument(

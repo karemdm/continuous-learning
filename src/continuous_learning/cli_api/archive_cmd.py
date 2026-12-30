@@ -120,7 +120,8 @@ def archive_text(job: object) -> str:
     if job.get("state") != "done" or not isinstance(result, dict):
         return line
     if result.get("file"):
-        return f"{line}\nFile: {result['file']}"
+        folder = (job.get("params") or {}).get("folder")  # an export names where it wrote the file
+        return f"{line}\nFile: {Path(folder) / result['file'] if folder else result['file']}"
     if result.get("project"):
         return f"{line}\nNew project: {result['project']}  {result.get('name', '')}".rstrip()
     return line

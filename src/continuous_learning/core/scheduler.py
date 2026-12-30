@@ -97,6 +97,20 @@ def is_lane(name: str) -> bool:
     return name in LANES or bool(DEVICE_LANE.match(name))
 
 
+def belongs_to(job: Job, project: str) -> bool:
+    """Tell whether a job is one of a project's: it works on the project, or it made the project.
+
+    Args:
+        job: the job.
+        project: the project id.
+
+    Returns:
+        True when the project of the job, or the project its result names, is this one.
+    """
+    made = job.result.get("project") if job.result else None
+    return (job.project or made) == project
+
+
 class Scheduler:
     """The job queue of an open workspace. Thread-safe; call ``start`` once and ``shutdown`` at the end."""
 
@@ -341,14 +355,17 @@ class Scheduler:
         """List the jobs, newest first.
 
         Args:
-            project: only the jobs of this project; None lists all.
+            project: only the jobs of this project; None lists all. A job that made the project (an archive
+                import) belongs to it too: its result names it.
 
         Returns:
             Copies of the jobs, with their ETA.
         """
         with self._cond:
             entries = reversed(list(self._entries.values()))
-            return [self._view(entry) for entry in entries if project is None or entry.job.project == project]
+            return [
+                self._view(entry) for entry in entries if project is None or belongs_to(entry.job, project)
+            ]
 
     def find_active(self, kind: str, project: str | None, params: Mapping[str, object]) -> Job | None:
         """Find a job that is still waiting or running and asks for the same work.

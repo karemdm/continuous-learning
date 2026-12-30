@@ -34,7 +34,8 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             "List the learnings of a type, newest first. --delete JOB deletes a paused, canceled or failed"
             " one with what it owns (its row in the jobs list, working files, checkpoint and log);"
             " --delete-stopped deletes all of them. Downloaded weights, embeddings, thumbnails and versions"
-            " stay."
+            " stay. A run read from an archive keeps the job id of the project it came from: the jobs list"
+            " does not have it."
         ),
     )
     add_type_option(runs)

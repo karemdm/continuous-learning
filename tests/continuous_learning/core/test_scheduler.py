@@ -767,6 +767,16 @@ def test_a_scheduler_started_for_a_command_starts_only_the_jobs_the_command_queu
         scheduler.shutdown()
 
 
+def test_the_jobs_of_a_project_include_the_import_that_made_it(workspace):
+    made = stored_job(
+        7, "done", project=None, result={"project": "p0007"}, finished="2026-01-01T00:00:02+00:00"
+    )
+    other = stored_job(8, "done", finished="2026-01-01T00:00:03+00:00")
+    scheduler = restarted(workspace, made, other)
+    assert [job.id for job in scheduler.list("p0007")] == ["j0007"]
+    assert [job.id for job in scheduler.list("p0001")] == ["j0008"]
+
+
 def test_a_job_found_running_after_its_resume_ends_interrupted_so_a_crash_never_loops(workspace):
     stored = stored_job(1, "running", resumed=1, crashes=1, resume={"name": "demo", "args": {}})
     job = restarted(workspace, stored).get("j0001")
