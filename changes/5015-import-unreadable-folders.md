@@ -1,1 +1,0 @@
-- A folder import now reports the subfolders it could not read (no permission, or a path too long) with their count and names, in the import report of Data and in the CLI, instead of leaving their images out without a word.

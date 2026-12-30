@@ -1,1 +1,0 @@
-- In Models > Versions of the anomaly type, a version without enough images to measure shows a short line with the counts and the minimum, and the measure column wraps to a second line instead of hiding the counts at narrower widths.

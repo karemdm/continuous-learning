@@ -1,1 +1,0 @@
-- Every page now names the same current version, the one that suggests (the pinned one, else the newest), and Versions, Data, Label and Evaluate say when another version measures clearly better on the same images kept to measure.

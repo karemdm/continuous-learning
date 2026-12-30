@@ -1,1 +1,0 @@
-- Fixed: a project with several types keeps its row to about two lines in the Projects list, with the type chips two to a line.

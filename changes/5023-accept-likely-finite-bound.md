@@ -1,1 +1,0 @@
-- Accept all Likely: the verdict of the sample now bounds only the suggestions accepted without a check, counting the size of the batch, and says so when the sample holds the whole batch.

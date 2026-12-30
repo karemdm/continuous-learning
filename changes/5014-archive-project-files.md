@@ -1,1 +1,0 @@
-- An imported archive is refused when its project file names an unknown annotation type, its tasks file cannot be read or holds an out-of-range id, or a file is nested too deep to read, instead of giving a broken project or an unknown error.

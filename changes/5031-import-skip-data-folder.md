@@ -1,1 +1,0 @@
-- A folder import now leaves out the data folder of the app found inside the chosen folder (its copies and thumbnails), and the import report and the CLI say so.

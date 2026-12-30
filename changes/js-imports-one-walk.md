@@ -1,1 +1,0 @@
-- The server start looks up the files its JavaScript modules import in one walk of the static folder instead of one disk check per import statement.

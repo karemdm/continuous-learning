@@ -1,1 +1,0 @@
-- Models, Evaluate and Settings open faster: the list of the families no longer checks the downloaded weights of every variant on disk again until a download, removal or install ends or the weights folders change.

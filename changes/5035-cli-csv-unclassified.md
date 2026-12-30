@@ -1,1 +1,0 @@
-- The CLI imports the CSV rows with no class by default, without a label, as the app does, and --unclassified skip|import chooses for a CSV or a folder of classes; a skip says how many and how to import them.

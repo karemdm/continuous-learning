@@ -1,1 +1,0 @@
-- Internal: the test comparing an archive written by many threads with one thread ignores the time stamp of the manifest.

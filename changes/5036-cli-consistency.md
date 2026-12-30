@@ -1,1 +1,0 @@
-- The CLI refuses a folder with no image the same way whatever other files it holds, and projects, trash and notes list when no action is given, as jobs does.

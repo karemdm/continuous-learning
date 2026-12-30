@@ -1,1 +1,0 @@
-- Label: the Note button, the saved sign and the label state no longer overlap in the head, the whole file name and image size show while there is room (the slider of suggested boxes has a tooltip and one line says what Mark complete does), the reason beside Learn is short and whole, and the "+ Class" and Tags filters are one kind of chip, side by side.

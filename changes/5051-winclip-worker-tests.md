@@ -1,1 +1,0 @@
-- Internal: the WinCLIP worker has tests that run with a stand-in for open_clip, so they run in the ml job.
