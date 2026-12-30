@@ -68,12 +68,14 @@ function createState(options) {
   s.why = el("span", { class: "threshold-why muted", hidden: true });  // why no Likely box can be accepted, in view
   s.ask = el("div", { class: "threshold-ask", role: "group", hidden: true });
   s.actions = el("span", { class: "threshold-actions" }, s.batch);
+  s.complete = el("p", { class: "muted threshold-complete" });  // what Mark complete does, as it is not one of the answers
   s.foot = el("div", { class: "threshold-foot" }, s.count, s.more, s.why, s.actions);
   s.element = el(
     "div",
     { class: "box-threshold", role: "group", hidden: true },
     el("div", { class: "threshold-line" }, s.few, s.slider, s.many),
     s.foot,
+    s.complete,
     s.ask,
   );
   return s;
@@ -125,6 +127,8 @@ function paint(s) {
   slider.max = String(s.steps.length - 1);
   slider.value = String(s.steps.length - 1 - s.place);
   slider.setAttribute("aria-label", t("ui.boxreview.threshold.label"));
+  slider.title = t("ui.boxreview.threshold.help");
+  s.complete.textContent = t("ui.boxreview.threshold.complete_hint");
   const text = t("ui.boxreview.threshold.count", { count: tally.total, shown: formatNumber(tally.shown), total: formatNumber(tally.total) });
   slider.setAttribute("aria-valuetext", text);
   const hidden = tally.total > 0 && tally.shown === 0;

@@ -201,7 +201,7 @@
   .label-stage-top > .geo-strip .geo-text { flex-basis: 6rem; }
 }
 @container stage-top (min-width: 560px) {
-  .label-stage-top > .label-stage-head { flex: 0 1 auto; max-inline-size: 40%; }
+  .label-stage-top > .label-stage-head { flex: 0 1 auto; max-inline-size: 55%; }  /* the whole file name, then the strip of the state */
   .label-stage-top > .label-current { flex: 1 1 0; }
   .label-stage-top > :not(.label-stage-head):not(.label-current):not(.geo-strip) { order: 1; }  /* a strip of the held images goes under the row */
   /* the options of the shape tools take their own line, but with a geometry warning they join the name and the
