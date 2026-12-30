@@ -82,7 +82,7 @@ function multiTile(measure, n, [label, key]) {
  * @returns {HTMLElement[]} the tiles.
  */
 export function multiTiles(measure) {
-  const n = t("ui.models.measure.n", { n: formatNumber(measure.n) });
+  const n = t("ui.models.measure.images_n", { n: formatNumber(measure.n) });
   return TILES.map((spec) => multiTile(measure, n, spec));
 }
 

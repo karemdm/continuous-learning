@@ -1,0 +1,1 @@
+- The Versions table shares the Runs header for the measure, lets the family wrap instead of cutting it, and the metric cards say "36 images" instead of "n 36".

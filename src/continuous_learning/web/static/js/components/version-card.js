@@ -180,7 +180,7 @@ export function measureTiles(card) {
   if (measure.multi_label) {
     return el("div", {}, el("div", { class: "metrics" }, ...multiTiles(measure)), el("p", { class: "muted", text: t("ui.evaluate.multi.gloss") }));
   }
-  const n = t("ui.models.measure.n", { n: formatNumber(measure.n) });
+  const n = t("ui.models.measure.images_n", { n: formatNumber(measure.n) });
   const part = (label, key) => el("div", { class: "metric" }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-value", text: formatDecimal(measure[key].value) }), el("span", { class: "metric-range", text: t("ui.models.measure.interval", { low: formatDecimal(measure[key].low), high: formatDecimal(measure[key].high) }) }), el("span", { class: "metric-note muted", text: n }));
   if (measure.auroc) {
     const shares = measure.at_threshold;

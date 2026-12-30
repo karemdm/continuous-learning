@@ -220,7 +220,7 @@ export function drawMeasure(card, classes, view, redraw) {
     // the anomaly type leads with what its threshold catches; how well it ranks (the AUROC) is a detail
     return drawAnomalyMeasure(card, [intervalHow(measure), similarNote(measure)]);
   }
-  const n = t("ui.models.measure.n", { n: formatNumber(measure.n) });
+  const n = t("ui.models.measure.images_n", { n: formatNumber(measure.n) });
   const tile = (label, key) => el("div", { class: "metric" }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-value", text: formatDecimal(measure[key].value) }), el("span", { class: "metric-range", text: t("ui.models.measure.interval", { low: formatDecimal(measure[key].low), high: formatDecimal(measure[key].high) }) }), intervalBar(measure[key]), el("span", { class: "metric-note muted", text: n }));
   const likely = measure.likely;
   const target = card.likely_level?.source === "target" ? card.likely_level.target : (likely?.target ?? 0.9);

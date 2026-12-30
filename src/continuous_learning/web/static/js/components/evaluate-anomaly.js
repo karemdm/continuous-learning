@@ -55,7 +55,7 @@ function shareTile(label, found, total) {
  */
 function rankDetails(measure, notes) {
   const auroc = measure.auroc;
-  const tile = el("div", { class: "metric" }, el("span", { class: "metric-label", text: t("ui.models.compare.auroc") }), el("span", { class: "metric-value", text: formatDecimal(auroc.value) }), el("span", { class: "metric-range", text: t("ui.models.measure.interval", { low: formatDecimal(auroc.low), high: formatDecimal(auroc.high) }) }), intervalBar(auroc), el("span", { class: "metric-note muted", text: t("ui.models.measure.n", { n: formatNumber(measure.n) }) }));
+  const tile = el("div", { class: "metric" }, el("span", { class: "metric-label", text: t("ui.models.compare.auroc") }), el("span", { class: "metric-value", text: formatDecimal(auroc.value) }), el("span", { class: "metric-range", text: t("ui.models.measure.interval", { low: formatDecimal(auroc.low), high: formatDecimal(auroc.high) }) }), intervalBar(auroc), el("span", { class: "metric-note muted", text: t("ui.models.measure.images_n", { n: formatNumber(measure.n) }) }));
   return el("details", { class: "anomaly-rank" }, el("summary", { text: t("ui.evaluate.anomaly.rank") }), el("p", { class: "muted", text: t("ui.evaluate.anomaly.rank_gloss") }), el("div", { class: "metrics" }, tile), ...notes);
 }
 
