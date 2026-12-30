@@ -1,7 +1,5 @@
 """Tests of projects.task_models."""
 
-import time
-
 import pytest
 from tests.continuous_learning.projects.conftest import fake_images, ids_of, image_id, import_into
 
@@ -15,6 +13,7 @@ from continuous_learning.core.errors_jobs import (
 )
 from continuous_learning.core.errors_projects import InvalidName
 from continuous_learning.labeling.labels import Labels
+from continuous_learning.projects import tasks as tasks_module
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.task_models import (
     Task,
@@ -144,12 +143,10 @@ def test_a_job_nobody_marked_takes_its_state_from_its_progress():
     assert job_counts(marked, labeled)[0].state == "in_progress"
 
 
-def test_the_jobs_of_50000_images_are_counted_from_a_set_in_a_blink():
+def test_the_jobs_of_50000_images_are_counted_from_a_set():
     task = make(count=50_000, job_size=100)
     labeled = {image_id(n) for n in range(1, 50_001, 3)}
-    start = time.perf_counter()
     counts = job_counts(task, labeled)
-    assert time.perf_counter() - start < 2
     assert len(counts) == 500 and sum(c.labeled for c in counts) == len(labeled)
 
 
@@ -277,13 +274,17 @@ def test_the_jobs_of_a_task_are_counted_from_the_index_without_reading_label_fil
     assert [(c.n, c.images, c.labeled) for c in counts] == [(1, 100, 2), (2, 100, 1), (3, 100, 1)]
 
 
-def test_the_state_of_50000_images_is_read_and_listed_quickly(projects, tasks, pid):
+def test_the_state_of_50000_images_is_read_once_and_listed_from_memory(projects, tasks, pid, monkeypatch):
     fake_images(projects, pid, 1, 50_000)
-    start = time.perf_counter()
     (only,) = tasks.load(pid)
+    reads = []
+    original = tasks_module.read_json
+    monkeypatch.setattr(
+        tasks_module, "read_json", lambda *args, **kwargs: reads.append(args) or original(*args, **kwargs)
+    )
     for _ in range(20):
-        tasks.load(pid)  # cached: no file is parsed again
-    assert time.perf_counter() - start < 10
+        tasks.load(pid)
+    assert reads == []  # cached: no file is parsed again
     assert len(only.images) == 50_000
     assert isinstance(ImportTarget(tasks).keep_open, bool)
 

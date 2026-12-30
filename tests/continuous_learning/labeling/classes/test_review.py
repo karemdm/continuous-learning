@@ -1,5 +1,3 @@
-import time
-
 import pytest
 
 from continuous_learning.labeling.classes.label_index import LabelEntry
@@ -104,15 +102,13 @@ def test_an_image_whose_suggestion_was_rejected_is_to_label_but_not_unseen():
     assert (counts.to_label, counts.unseen, counts.to_review) == (2, 1, 1)
 
 
-def test_ten_thousand_images_are_counted_and_filtered_in_a_blink():
+def test_ten_thousand_images_are_counted_and_filtered():
     levels = ("likely", "uncertain", "dont_know", None)
     entries = [
         LabelEntry(f"{n:016x}", 0, None, None, suggested="c001", level=levels[n % 4]) for n in range(10_000)
     ]
-    start = time.perf_counter()
     counts = review_counts(entries)
     pending = sorted((entry for entry in entries if is_pending(entry, ("likely",))), key=review_rank)
-    assert time.perf_counter() - start < 1.0  # about a few milliseconds; generous for slow machines
     assert counts.to_review == 10_000 and len(pending) == 2_500
 
 

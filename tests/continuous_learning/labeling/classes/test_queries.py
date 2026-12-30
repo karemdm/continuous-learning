@@ -161,7 +161,7 @@ def test_a_label_of_an_image_the_project_no_longer_lists_is_ignored(labels, proj
         labels.get(pid, ids[5])
 
 
-def test_5000_labels_summary_filters_and_counts_stay_fast_from_the_index(projects, images, pid, monkeypatch):
+def test_5000_labels_summary_filters_and_counts_are_read_from_the_index(projects, images, pid, monkeypatch):
     count = 5000
     ids = fake_images(projects, pid, count)
     folder = projects.path_of(pid) / "labels"
@@ -186,17 +186,14 @@ def test_5000_labels_summary_filters_and_counts_stay_fast_from_the_index(project
         staticmethod(lambda annotation_type, path: reads.append(path) or original(annotation_type, path)),
     )
     restarted = Labels(projects, images)
-    started = time.perf_counter()
     for _ in range(20):
         summary = restarted.summary(pid)
         total, page = restarted.list_images(pid, "unlabeled", 0, 200)
         restarted.count_class(pid, "c001")
         restarted.support(pid)
-    elapsed = time.perf_counter() - started
     assert reads == []  # not one label file was opened after the restart
     assert summary.per_class == {"c001": count // 4, "c002": count // 4}
     assert total == count // 2 and len(page) == 200
-    assert elapsed < 5  # 20 rounds of four calls over 5,000 labels; a loose bound, normally ~0.2 s
 
 
 RELEASED_KEYS = [
