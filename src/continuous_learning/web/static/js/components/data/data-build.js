@@ -181,6 +181,7 @@ export function buildLearn(s) {
     onState: (data) => onModelState(s, data),
     onStarted: () => closeImportReport(s),
     onBusy: (busy) => s.reviewFilter?.setLearning(busy),
+    onPaused: (paused) => s.reviewFilter?.setPaused(paused),
   });
   if (!isObjectType(project.type)) {
     q("#data-learn").append(s.learn.button);

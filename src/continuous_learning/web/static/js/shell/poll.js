@@ -5,7 +5,8 @@
  * aborted, which the pages do when the person leaves them. A failed request (the server is busy, or the
  * network blinked) is retried more slowly; only "this job does not exist" ends the loop with an error.
  * `cancelJob` asks the queue to stop one, `resumeJob` to go on with one that was cancelled or interrupted. `projectJobs` reads the jobs of a project. `findActiveJob` finds a job that
- * is still waiting or running, to follow it again after a reload or a visit to another screen.
+ * is still waiting or running, to follow it again after a reload or a visit to another screen, and `findPausedJob` the
+ * paused one a screen offers to resume.
  * @module shell/poll
  */
 
@@ -253,6 +254,24 @@ export async function findActiveJob(projectId, matches, jobs = null) {
   try {
     const listed = await (jobs ?? projectJobs(projectId));
     return listed.find((job) => !FINISHED_STATES.includes(job.state) && matches(job)) ?? null;
+  } catch (error) {
+    return null;
+  }
+}
+
+/**
+ * Find the paused job of a work: the newest ended job that matches, when it was paused and can go on from where it
+ * stopped. A work that ended after it (done, failed or started over) leaves nothing to resume.
+ * @param {string} projectId - the project.
+ * @param {Function} matches - called with a job; true for a job of the work.
+ * @param {Promise<Object[]>|null} [jobs] - the job list the page already asks for (see `projectJobs`); null reads it.
+ * @returns {Promise<Object|null>} the paused job as the API gives it, or null (also when the list could not be read).
+ */
+export async function findPausedJob(projectId, matches, jobs = null) {
+  try {
+    const listed = await (jobs ?? projectJobs(projectId));
+    const last = listed.find((job) => FINISHED_STATES.includes(job.state) && matches(job)) ?? null;
+    return last !== null && last.state === "cancelled" && last.resumable === true ? last : null;
   } catch (error) {
     return null;
   }

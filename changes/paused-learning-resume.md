@@ -1,0 +1,1 @@
+- A paused learning shows on Overview, Label, Data and Models > Train: the Learn button becomes Resume learning (with Start over beside it), and Overview offers Resume instead of starting a second learning.

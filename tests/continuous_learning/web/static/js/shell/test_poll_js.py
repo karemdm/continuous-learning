@@ -186,6 +186,29 @@ return { found: found.id, none, url: urls[0] };
 
 
 @needs_node
+def test_the_paused_job_is_the_newest_ended_one_that_matches_when_it_can_go_on():
+    seen = dom_run(
+        MODULE,
+        PAGE
+        + """
+const learn = (id, state, extra = {}) => ({ id, state, kind: "learn", ...extra });
+const ask = async (ended) => {
+  answers = [{ body: { jobs: [{ id: "r", state: "running", kind: "import" }] } }, { body: { jobs: ended } }];
+  return (await mod.findPausedJob("p1", (item) => item.kind === "learn"))?.id ?? null;
+};
+const other = { id: "i", state: "done", kind: "import" };
+const paused = await ask([other, learn("b", "cancelled", { resumable: true }), learn("a", "done")]);
+const later = await ask([learn("c", "done"), learn("b", "cancelled", { resumable: true })]);
+const lost = await ask([learn("b", "cancelled", { resumable: false })]);
+answers = [{ status: 500, body: { code: "boom" } }];
+const unread = await mod.findPausedJob("p1", () => true);
+return { paused, later, lost, unread };
+""",
+    )
+    assert seen == {"paused": "b", "later": None, "lost": None, "unread": None}
+
+
+@needs_node
 def test_an_unreadable_list_of_jobs_means_there_is_nothing_to_reattach():
     seen = dom_run(
         MODULE,

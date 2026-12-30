@@ -441,6 +441,40 @@ def test_a_learning_whose_family_is_not_installed_offers_install_in_place_of_ret
 
 
 @needs_node
+def test_a_paused_learning_turns_learn_into_resume_and_start_over_learns_anew():
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        const job = (state, extra = {}) => ({ id: "l1", kind: "learn_and_suggest", state, params: { type: "classification" }, ...extra });
+        routes["/api/jobs?project"] = [200, { jobs: [job("cancelled", { resumable: true })] }];
+        routes["/api/jobs/l1/resume"] = [200, job("queued")];
+        routes["/api/jobs/l1"] = [200, job("done", { result: { model: 1 } })];
+        routes["/api/jobs/l2"] = [200, { ...job("done", { result: { model: 2 } }), id: "l2" }];
+        routes["/learn"] = [200, { ...job("queued"), id: "l2" }];
+        const told = [];
+        const { button, reason, panel, learned } = await panelOf({ onPaused: (on) => told.push(on) });
+        const restart = panel.button.querySelector(".learn-restart");
+        const before = [label(button), reason.textContent, restart.hidden, restart.textContent];
+        routes["/api/jobs?project"] = [200, { jobs: [job("done")] }];
+        button.click();
+        await settle();
+        const resumed = [label(button), restart.hidden, learned.length];
+        routes["/api/jobs?project"] = [200, { jobs: [job("cancelled", { resumable: true })] }];
+        await panel.refresh();
+        restart.click();
+        await settle();
+        return { before, resumed, told, posts: requests.filter((r) => r.method === "POST").map((r) => r.path), learned };
+        """,
+    )
+    assert shown["before"] == ["ui.learn.resume", "ui.learn.resume_reason", False, "ui.learn.start_over"]
+    assert shown["resumed"] == ["ui.learn.button", True, 1]
+    assert shown["told"][:3] == [False, True, False]
+    assert shown["posts"] == ["/api/jobs/l1/resume", "/api/projects/p1/types/classification/learn"]
+    assert shown["learned"] == [{"model": 1}, {"model": 2}]
+
+
+@needs_node
 def test_a_learning_with_nothing_new_asks_and_learns_again_on_purpose():
     shown = dom_run(
         MODULE,

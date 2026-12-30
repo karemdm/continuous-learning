@@ -92,13 +92,22 @@ def test_while_a_learning_runs_the_note_before_any_suggestion_says_they_come_whe
         const said = () => [note().firstChild.textContent, note().querySelector("button").hidden];
         filter.setLearning(true);
         const running = said();
+        filter.setPaused(true);
+        const both = said();
         filter.setLearning(false);
-        return [running, said()];
+        const paused = said();
+        filter.setPaused(false);
+        return [running, both, paused, said()];
         """,
     )
-    assert shown == [["ui.review.learn_running", True], ["ui.review.learn_first", False]]
+    assert shown == [
+        ["ui.review.learn_running", True],
+        ["ui.review.learn_running", True],
+        ["ui.review.learn_paused", False],
+        ["ui.review.learn_first", False],
+    ]
     for language in ("en", "pt"):
-        assert texts(language)["ui.review.learn_running"]
+        assert texts(language)["ui.review.learn_running"] and texts(language)["ui.review.learn_paused"]
 
 
 @needs_node
