@@ -176,6 +176,7 @@ src/continuous_learning/ml/
   components/<id>.json       a shared network (backbone, segmenter or detector): preprocessing, output, pinned weights
                              per variant; a detector also its architecture (`config`, merged with the variant's)
   weights.py                 consented download, SHA-256 check, cache under the workspace
+  weights_states.py          the weights state of every variant, kept until a job ends or the weights folders change
   sam_helper.py              the warm SAM 2.1 workers of click-to-segment: start, decode, idle stop
   embeddings.py              EmbeddingStore: the workspace cache keyed by (image hash, extractor_fp)
   embed.py                   the ml_embed job: weights, missing images, worker, segments, groups

@@ -1,5 +1,6 @@
 """Routes of the ML plumbing: the devices, the family catalogue and a self check that runs a worker."""
 
+from functools import partial
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -20,9 +21,9 @@ from continuous_learning.ml.catalog.families import (
 )
 from continuous_learning.ml.catalog.install import can_install, submit_install
 from continuous_learning.ml.catalog.weights import consent_error, missing_weights
+from continuous_learning.ml.catalog.weights_states import WEIGHTS_STATES, family_variants
 from continuous_learning.ml.envs.devices import DEVICE_KINDS, DeviceProbe, best_device, short_name
 from continuous_learning.ml.envs.envs import removable_extras
-from continuous_learning.projects.projects import Projects
 from continuous_learning.web.api.deps import (
     ACCEPTED,
     ComponentsDep,
@@ -309,18 +310,17 @@ def list_devices(devices: DevicesDep, scheduler: SchedulerDep, refresh: bool = F
     )
 
 
-def _variants(family: Family, projects: Projects, components: Components) -> list[dict[str, Any]]:
+def _variants(family: Family, root: Path, components: Components) -> list[dict[str, Any]]:
     """Describe the variants of a family, each with the state of its weights (see ``variant_weights``).
 
     Args:
         family: the family.
-        projects: the projects (the workspace is their root).
+        root: the workspace, where the weights are kept.
         components: the component catalogue.
 
     Returns:
         The variants as the manifest gives them, each with a ``weights`` entry (None when it has none).
     """
-    root = projects.workspace.root
     backbone = family.components[0] if family.components else None
     return [
         {**item, "weights": variant_weights(root, components, item, backbone)} for item in family.variants
@@ -356,11 +356,13 @@ def list_families(
     """
     if functionality is not None and functionality not in PREFIXES:
         raise InvalidRequest("functionality")
-    setting = request.app.state.settings.ml_python
-    removable = removable_extras(setting, projects.workspace.root, devices.python)
+    root = projects.workspace.root
+    removable = removable_extras(request.app.state.settings.ml_python, root, devices.python)
+    kept = WEIGHTS_STATES.read(root, components)
+    describe = partial(_variants, root=root, components=components)
     return FamiliesOut(
         families=[
-            family_out(family, devices, _variants(family, projects, components), removable)
+            family_out(family, devices, family_variants(kept, family, describe), removable)
             for family in families.select(functionality)
         ],
         damaged=[DamagedFamilyOut(**vars(item)) for item in families.damaged],
