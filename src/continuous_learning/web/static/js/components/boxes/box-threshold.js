@@ -1,15 +1,19 @@
 /**
  * The bar of the review of suggested boxes (docs/UX.md 4.1): the slider that decides which
- * suggestions are shown, the live count and "Accept all Likely (whole task)…".
+ * suggestions are shown, the live count, "Accept all Likely (whole task)…" and "Accept all above 0,25…".
  *
  * The slider goes from "Few and sure" (only the boxes with the highest scores) to "Many and risky" (every
  * suggestion). Its steps are the cutoffs the server places by rank of the scores of the project (`thresholds` of
- * `GET .../suggestions/summary`), so each step adds a similar number of boxes; the slider shows no number (the chip
- * of the selected box gives its score). It only hides: nothing stored changes. The place is kept per project in the browser. `[` and `]` move it one
- * step. When it hides every box of the image the count says so with "Show more".
+ * `GET .../suggestions/summary`), so each step adds a similar number of boxes. Beside it the score of the model of
+ * the step is written as a decimal of the language (0,25 / 0.25), and the person can type one, between two steps
+ * too; a mark on the slider shows where Likely starts (`likely_from`). It only hides: nothing stored changes. The
+ * place is kept per project in the browser. `[` and `]` move it one step. When it hides every box of the image the
+ * count says so with "Show more".
  *
  * "Accept all Likely (whole task)…" (job, task or project, as the scope bar says) opens the batch dialog
- * (`box-batch.js`) for the whole scope. It sits at the end of the bar, never in the strip of the selected box, so it is
+ * (`box-batch.js`) for the whole scope; it stays the main action. "Accept all above 0,25…", a link after it, opens
+ * the same dialog for every box of the scope with a score of at least the one of the slider, Uncertain ones too
+ * (they stay `accepted_batch`, never examples; `review/score-cutoff.js`). It sits at the end of the bar, never in the strip of the selected box, so it is
  * not read as a second Accept; while the scope has no Likely box it is not there and one short line says why. The bar
  * also shows when the image on screen has no suggestion but the scope still has Likely boxes.
  *
@@ -24,6 +28,7 @@ import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { readSetting, writeSetting } from "../../shell/store.js";
 import { batchText, buildEnds, paintEnds, returnFocus } from "../review/review-levels.js";
+import { buildCutoff, cutoffOf, paintCutoff, setCutoffInfo } from "../review/score-cutoff.js";
 
 /** The levels a suggested box can have. */
 const BOX_LEVELS = ["likely", "uncertain"];
@@ -62,18 +67,19 @@ function createState(options) {
   const s = { isComplete: () => false, scope: () => null, ...options, key: `box_threshold_${projectId}`, steps: [0], place: 0, tally: { shown: 0, total: 0, acceptable: 0 }, asking: false, ready: false, batchBoxes: 0, reserved: false, likely: null, askFrom: null };
   buildEnds(s);
   s.slider = el("input", { type: "range", class: "threshold-range", min: "0", max: "0", step: "1", value: "0", oninput: () => move(s, s.steps.length - 1 - Number(s.slider.value)) });
+  buildCutoff(s, () => typed(s));
   s.count = el("span", { class: "threshold-count", role: "status", "aria-live": "polite" });
   s.more = el("button", { type: "button", class: "btn btn-link btn-sm", onclick: () => showMore(s) });
   s.batch = el("button", { type: "button", class: "btn btn-secondary btn-sm threshold-batch", onclick: () => s.onBatch() });
   s.why = el("span", { class: "threshold-why muted", hidden: true });  // why no Likely box can be accepted, in view
   s.ask = el("div", { class: "threshold-ask", role: "group", hidden: true });
-  s.actions = el("span", { class: "threshold-actions" }, s.batch);
+  s.actions = el("span", { class: "threshold-actions" }, s.batch, s.above);
   s.complete = el("p", { class: "muted threshold-complete" });  // what Mark complete does, as it is not one of the answers
   s.foot = el("div", { class: "threshold-foot" }, s.count, s.more, s.why, s.actions);
   s.element = el(
     "div",
     { class: "box-threshold", role: "group", hidden: true },
-    el("div", { class: "threshold-line" }, s.few, s.slider, s.many),
+    el("div", { class: "threshold-line" }, s.few, s.track, s.many, s.cutoff),
     s.foot,
     s.complete,
     s.ask,
@@ -89,9 +95,18 @@ function createState(options) {
  */
 function move(s, next) {
   s.place = Math.max(0, Math.min(s.steps.length - 1, next));
+  s.typed = null;
+  typed(s);
+}
+
+/**
+ * Keep the place of the slider and show the suggestions from the score of the bar (typed or of the step).
+ * @param {Object} s - the state of the bar.
+ */
+function typed(s) {
   writeSetting(s.key, String(s.place));
   paint(s);
-  s.onChange(s.steps[s.place]);
+  s.onChange(cutoffOf(s));
 }
 
 /**
@@ -139,6 +154,7 @@ function paint(s) {
   s.more.textContent = t("ui.boxreview.threshold.more");
   s.more.hidden = !hidden;
   paintButtons(s, answered);
+  paintCutoff(s, s.ready);
   element.hidden = tally.total === 0 && s.batchBoxes === 0 && !s.reserved;
   s.actions.hidden = element.hidden;
   element.classList.toggle("is-batch-only", tally.total === 0 && !answered);
@@ -216,6 +232,7 @@ function onAskKey(s, event) {
  */
 function setSteps(s, thresholds) {
   s.steps = thresholds.length > 0 ? [...thresholds] : [0];
+  s.typed = null;
   s.ready = true;
   const saved = Number(readSetting(s.key, "0"));
   s.place = Math.max(0, Math.min(s.steps.length - 1, Number.isFinite(saved) ? saved : 0));
@@ -267,12 +284,14 @@ function reserve(s, on) {
  *   the slider.
  * @param {Function} options.onAcceptAll - called when the person confirms the boxes of the image that are shown (Shift+A).
  * @param {Function} options.onBatch - called when the person opens "Accept all Likely (whole task)…".
+ * @param {Function} options.onAbove - called with the score of the bar when the person opens "Accept all above 0,25…".
  * @param {Function} [options.scope] - gives the task and job of the scope bar (null: the whole project).
  * @param {Function} [options.isComplete] - tells whether the image on screen is marked complete.
  * @returns {Object} the bar: `element`, `setSteps(thresholds)`, `setTally(tally)`, `value()`,
  *   `step(direction)` (1 for more boxes, -1 for fewer: the keys `[` and `]`), `setBatch(count, likely)`, `reserve(on)`
  *   (keep the room of the bar while every suggestion of the image is answered), `levels()` (every level), `askAcceptAll()`,
- *   `asking()` and `refresh()` (texts again).
+ *   `asking()`, `refresh()` (texts again) and `setCutoffInfo({count, likelyFrom})` (the suggestions of the scope and
+ *   where Likely starts).
  */
 export function createBoxThreshold(options) {
   const s = createState(options);
@@ -284,12 +303,23 @@ export function createBoxThreshold(options) {
     setSteps: (thresholds) => setSteps(s, thresholds),
     setBatch: (count, calibration = null) => setBatch(s, count, calibration),
     setTally: (next) => setTally(s, next),
-    value: () => s.steps[s.place],
+    value: () => cutoffOf(s),
     reserve: (on) => reserve(s, on),
     levels: () => new Set(BOX_LEVELS),
     step: (direction) => move(s, s.place - direction),
     askAcceptAll: () => askAcceptAll(s),
     asking: () => s.asking,
     refresh: () => paint(s),
+    setCutoffInfo: (info) => takeCutoffInfo(s, info),
   };
+}
+
+/**
+ * Take the suggestions of the scope and where Likely starts, and draw the bar again.
+ * @param {object} s - the state of the bar.
+ * @param {{count: number|null, likelyFrom: number|null}} info - what the summary says.
+ */
+function takeCutoffInfo(s, info) {
+  setCutoffInfo(s, info);
+  paint(s);
 }

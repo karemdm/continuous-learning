@@ -1,17 +1,20 @@
 /**
  * The bar of the review of suggested masks and regions: the slider that decides which suggestions of the image are
- * shown, the live count and "Accept all Likely (whole task)…".
+ * shown, the live count, "Accept all Likely (whole task)…" and "Accept all above 0,25…".
  *
  * The slider is there only when the version that suggested gives real scores (`provides_scores`):
  * their steps are the cutoffs the server places by rank of the scores of the whole scope (`thresholds` of
  * `GET .../suggestions/summary`, as for boxes), so each step adds a similar number of suggestions and the place is kept
- * per project; until the scope answers they are the scores of the suggestions of the image on screen (the number of a
- * score is never shown). For hard
+ * per project; until the scope answers they are the scores of the suggestions of the image on screen. Beside the
+ * slider the score of the step is written as a decimal of the language (0,25 / 0.25), and the person can type one,
+ * between two steps too; a mark shows where Likely starts (`review/score-cutoff.js`). For hard
  * masks every suggestion is Uncertain, so the bar leaves them out and says so. The slider only hides: nothing stored
  * changes. `[` and `]` move it one step. Shift+A accepts every suggestion of the image the slider shows, whatever its
  * level, after one question (no button: Mark complete accepts the Likely ones too) and does nothing while none is shown. "Accept all Likely (whole task)…" (job,
  * task or project, as the scope bar says) opens the batch dialog (`box-batch.js`) for the whole scope; it sits at the
- * end of the bar, and while the scope has no Likely suggestion it is not there and one short line says why.
+ * end of the bar, and while the scope has no Likely suggestion it is not there and one short line says why. "Accept
+ * all above 0,25…", a link after it, opens the same dialog for every suggestion of the scope with a score of at least
+ * the one of the slider, Uncertain ones too (they stay `accepted_batch`, never examples).
  * @module components/shapes/mask-threshold
  */
 
@@ -20,6 +23,7 @@ import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { readSetting, writeSetting } from "../../shell/store.js";
 import { batchText, buildEnds, paintEnds, returnFocus } from "../review/review-levels.js";
+import { buildCutoff, cutoffOf, paintCutoff, setCutoffInfo } from "../review/score-cutoff.js";
 
 /** The levels a suggested mask can have. */
 const LEVELS = ["likely", "uncertain"];
@@ -34,14 +38,15 @@ function createState(options) {
   // scopeSteps: true once the scope gave its cutoffs, the scores of the image no longer set the steps
   buildEnds(s);
   s.slider = el("input", { type: "range", class: "threshold-range", min: "0", max: "0", step: "1", value: "0", oninput: () => move(s, s.steps.length - 1 - Number(s.slider.value)) });
-  s.line = el("div", { class: "threshold-line" }, s.few, s.slider, s.many);
+  buildCutoff(s, () => typed(s));
+  s.line = el("div", { class: "threshold-line" }, s.few, s.track, s.many, s.cutoff);
   s.count = el("span", { class: "threshold-count", role: "status", "aria-live": "polite" });
   s.more = el("button", { type: "button", class: "btn btn-link btn-sm", onclick: () => showMore(s) });
   s.batch = el("button", { type: "button", class: "btn btn-secondary btn-sm threshold-batch", onclick: () => s.onBatch() });
   s.why = el("span", { class: "threshold-why muted", hidden: true });
   s.note = el("p", { class: "threshold-note muted", hidden: true });
   s.ask = el("div", { class: "threshold-ask", role: "group", hidden: true });
-  s.actions = el("span", { class: "threshold-actions" }, s.batch);
+  s.actions = el("span", { class: "threshold-actions" }, s.batch, s.above);
   s.foot = el("div", { class: "threshold-foot" }, s.count, s.more, s.why, s.actions);
   s.element = el("div", { class: "box-threshold mask-threshold", role: "group", hidden: true }, s.line, s.note, s.foot, s.ask);
   return s;
@@ -54,11 +59,20 @@ function createState(options) {
  */
 function move(s, next) {
   s.place = Math.max(0, Math.min(s.steps.length - 1, next));
+  s.typed = null;
+  typed(s);
+}
+
+/**
+ * Keep the place of the slider and show the suggestions from the score of the bar (typed or of the step).
+ * @param {Object} s - the state of the bar.
+ */
+function typed(s) {
   if (s.scopeSteps) {
     writeSetting(s.key, String(s.place));
   }
   paint(s);
-  s.onChange(s.steps[s.place]);
+  s.onChange(cutoffOf(s));
 }
 
 /**
@@ -134,6 +148,7 @@ function paint(s) {
   s.more.textContent = t("ui.maskreview.threshold.more");
   s.more.hidden = !hidden;
   paintActions(s, answered);
+  paintCutoff(s, scored);
   s.element.hidden = tally.total === 0 && s.batchCount === 0 && !s.reserved;
   s.actions.hidden = s.element.hidden;
   s.element.classList.toggle("is-batch-only", tally.total === 0 && !answered);
@@ -192,6 +207,7 @@ function onAskKey(s, event) {
  */
 function setSteps(s, thresholds) {
   s.steps = thresholds.length > 0 ? [...thresholds] : [0];
+  s.typed = null;
   s.scopeSteps = true;
   const saved = Number(readSetting(s.key, "0"));
   s.place = Math.max(0, Math.min(s.steps.length - 1, Number.isFinite(saved) ? saved : 0));
@@ -250,6 +266,7 @@ function setScores(s, scores) {
   s.seen = joined;
   s.steps = [0, ...new Set(scores)];
   s.place = 0;
+  s.typed = null;
   paint(s);
 }
 
@@ -294,15 +311,17 @@ function step(s, direction) {
  * @param {Function} options.onChange - called with the score from which suggestions are shown when the slider moves.
  * @param {Function} options.onAcceptAll - called when the person confirms the suggestions of the image that are shown (Shift+A).
  * @param {Function} options.onBatch - called when the person opens "Accept all Likely (whole task)…".
+ * @param {Function} options.onAbove - called with the score of the bar when the person opens "Accept all above 0,25…".
  * @param {Function} [options.isComplete] - tells whether the image on screen is marked complete.
  * @param {Function} [options.scope] - gives the task and job of the scope bar (null: the whole project).
  * @returns {Object} the bar, with the same face as `createBoxThreshold`: `element`, `setSteps`,
  *   `setBatch(count, likely)`, `setTally`, `value()`, `levels()`, `step(direction)`, `askAcceptAll()`, `asking()` and `refresh()`, plus
  *   `setScored(on)`, `setSource(model)` (the version of the suggestions of the image, when not the one of the header)
- *   and `setScores(scores)` (the steps of the image on screen, used until the scope gives its own).
+ *   `setScores(scores)` (the steps of the image on screen, used until the scope gives its own) and
+ *   `setCutoffInfo({count, likelyFrom})` (the suggestions of the scope and where Likely starts).
  */
-export function createMaskThreshold({ projectId, onChange, onAcceptAll, onBatch, isComplete = () => false, scope = () => null }) {
-  const s = createState({ projectId, onChange, onAcceptAll, onBatch, isComplete, scope });
+export function createMaskThreshold({ projectId, onChange, onAcceptAll, onBatch, onAbove, isComplete = () => false, scope = () => null }) {
+  const s = createState({ projectId, onChange, onAcceptAll, onBatch, onAbove, isComplete, scope });
   s.ask.addEventListener("keydown", (event) => onAskKey(s, event));
   paint(s);
   return {
@@ -314,11 +333,22 @@ export function createMaskThreshold({ projectId, onChange, onAcceptAll, onBatch,
     setScores: (scores) => setScores(s, scores),
     setTally: (next) => setTally(s, next),
     reserve: (on) => reserve(s, on),
-    value: () => (s.scored ? s.steps[s.place] : 0),
+    value: () => (s.scored ? cutoffOf(s) : 0),
     levels: () => new Set(LEVELS),
     step: (direction) => step(s, direction),
     askAcceptAll: () => askAcceptAll(s),
     asking: () => s.asking,
     refresh: () => paint(s),
+    setCutoffInfo: (info) => takeCutoffInfo(s, info),
   };
+}
+
+/**
+ * Take the suggestions of the scope and where Likely starts, and draw the bar again.
+ * @param {object} s - the state of the bar.
+ * @param {{count: number|null, likelyFrom: number|null}} info - what the summary says.
+ */
+function takeCutoffInfo(s, info) {
+  setCutoffInfo(s, info);
+  paint(s);
 }

@@ -46,7 +46,7 @@ import { createBoxReview } from "./box-review.js";
 import { acceptAll, deleteSelection, forgetRejected, useRegionSuggestion } from "./box-answers.js";
 import { buildCopyButton } from "./box-copy.js";
 import { buildCopyPick } from "./box-copy-pick.js";
-import { applyReview, createClass, maskUrl, openBatch, readSteps, refreshSummary, segmentService, showNewer } from "./box-data.js";
+import { applyReview, createClass, maskUrl, openAbove, openBatch, readSteps, refreshSummary, segmentService, showNewer } from "./box-data.js";
 import { closeDraw, deleteRow, digitOf, duplicateSelected, filterChanged, hideAll, hoverRow, modelSeen, openDraw, pickedSuggestion, reviewChanged, rowsVisibility, scopeChanged, selectBox, selectRow, swipeImage, thresholdChanged, tuneChanged } from "./box-hooks.js";
 import { askConflict, changed, readCurrentAgain, removeAllBoxes, reviewSaved, saved, toggleAbsent, toggleComplete, travel } from "./box-marks.js";
 import { canLeave, chooseClass, cycleFill, imageGone, keysBackToImage, setQueueOpen, setTool, showImage, visible } from "./box-nav.js";
@@ -181,6 +181,7 @@ export function buildReview(s) {
     onChange: (value) => thresholdChanged(s, value),
     onAcceptAll: () => acceptAll(s),
     onBatch: () => openBatch(s),
+    onAbove: (score) => openAbove(s, score),
     isComplete: () => Boolean(currentState(s)?.complete),
     scope: () => s.scope,
   });

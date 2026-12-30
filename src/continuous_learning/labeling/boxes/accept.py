@@ -13,6 +13,10 @@ Likely suggestion now comes from another run (a newer version replaced it) is sk
 ``sample_changed``, and a suggestion marked right counts as checked only while it is the one drawn. A cancel
 stops between two images and keeps what was written. The result lists the images written with their new
 revision, so the batch can be undone image by image (``undo_accepted``) while nobody changed them since.
+
+Boxes, masks and regions can also be accepted from a score of the model instead of the level ("Accept all
+above 0.25"): every suggestion with a score of at least it is accepted, Uncertain ones too, always
+``accepted_batch`` (never examples, and with no sample to check).
 """
 
 from collections.abc import Collection, Sequence
@@ -55,22 +59,63 @@ def pending_pool(
     return labels.pending_box_suggestions(project_id, annotation_type, only)
 
 
-def has_likely(pool: PendingPool, leave_out: Collection[str] = frozenset()) -> bool:
+def chosen(suggestions: Sequence[JsonObject], min_score: float | None = None) -> list[JsonObject]:
+    """Pick the suggestions of an image that a batch accepts.
+
+    Args:
+        suggestions: the suggestions of the image.
+        min_score: None for the Likely ones; else every suggestion with a score of at least it, whatever its
+            level (a suggestion with no score is never picked).
+
+    Returns:
+        The suggestions to accept, in their order.
+    """
+    if min_score is None:
+        return [item for item in suggestions if item.get("level") == LIKELY]
+    return [item for item in suggestions if (score := score_of(item)) is not None and score >= min_score]
+
+
+def score_of(item: JsonObject) -> float | None:
+    """Read the score of a suggestion.
+
+    Args:
+        item: the suggestion.
+
+    Returns:
+        Its score, or None when it has none (a hard mask).
+    """
+    score = item.get("score")
+    return float(score) if isinstance(score, int | float) and not isinstance(score, bool) else None
+
+
+def has_likely(
+    pool: PendingPool, leave_out: Collection[str] = frozenset(), min_score: float | None = None
+) -> bool:
     """Tell whether a batch accept would find anything to accept.
 
     Args:
         pool: the suggestions of the images pending review (``pending_pool``).
         leave_out: images not to accept.
+        min_score: None for the Likely suggestions, else the score from which they are accepted.
 
     Returns:
-        True when an image not left out has a Likely suggestion.
+        True when an image not left out has a suggestion to accept.
     """
-    return any(
-        item.get("level") == LIKELY
-        for image_id, suggestions in pool
-        if image_id not in leave_out
-        for item in suggestions
-    )
+    return any(chosen(suggestions, min_score) for image_id, suggestions in pool if image_id not in leave_out)
+
+
+def count_above(pool: PendingPool, min_score: float) -> tuple[int, int]:
+    """Count what "Accept all above" a score would accept.
+
+    Args:
+        pool: the suggestions of the images pending review (``pending_pool``).
+        min_score: the score from which suggestions are accepted.
+
+    Returns:
+        ``(suggestions, images)``: the suggestions with a score of at least it and the images that have one.
+    """
+    found = [len(chosen(suggestions, min_score)) for _, suggestions in pool]
+    return sum(found), sum(1 for count in found if count > 0)
 
 
 def job_kind(annotation_type: str) -> str:
@@ -98,6 +143,7 @@ def run_accept_likely(
     leave_out: Collection[str] = frozenset(),
     checked: Collection[tuple[str, str, str | None]] = frozenset(),
     runs: Collection[str] | None = None,
+    min_score: float | None = None,
 ) -> JsonObject:
     """Accept the Likely suggestions of the images of a scope (the function the scheduler calls).
 
@@ -115,6 +161,9 @@ def run_accept_likely(
         runs: the runs the Likely suggestions of the scope came from when the sample was drawn; an image
             whose Likely suggestion comes from another run is skipped with ``sample_changed``. None skips
             the check (nothing was sampled).
+        min_score: when given, every suggestion with a score of at least it is accepted instead of the
+            Likely ones, Uncertain ones too (boxes, masks and regions; sent with no sample, no ``checked``
+            and no ``use_as_example``, so they are all ``accepted_batch``).
 
     Returns:
         ``{accepted, images, written: [{image_id, rev}], skipped: [{image_id, code}], cancelled}``.
@@ -131,7 +180,7 @@ def run_accept_likely(
         if context.cancelled():
             break
         context.progress(done, len(pool))
-        likely = [item for item in suggestions if item.get("level") == LIKELY]
+        likely = chosen(suggestions, min_score)
         if not likely:
             continue
         run = str(likely[0]["run"]) if likely[0].get("run") else None

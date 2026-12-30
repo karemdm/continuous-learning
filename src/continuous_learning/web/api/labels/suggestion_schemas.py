@@ -135,6 +135,13 @@ class BoxLikelyOut(BaseModel):
     images_left: int | None = None
 
 
+class BoxAboveOut(BaseModel):
+    """What "Accept all above" a score would accept in a scope: the suggestions and their images."""
+
+    boxes: int
+    images: int
+
+
 class BoxSummaryOut(BaseModel):
     """Answer of ``GET .../suggestions/summary``: the suggested boxes, masks or regions of a scope.
 
@@ -142,7 +149,9 @@ class BoxSummaryOut(BaseModel):
     masks and regions); ``thresholds`` are the cutoffs of the slider of the Label screen, ascending
     from 0 and placed by rank of the scores of the scope; ``likely`` is the calibration of the version that
     suggests (null without one); ``provides_scores`` (segmentation only) says whether that version gives
-    real scores, so the cutoffs mean something (null when it cannot be told). Never labels.
+    real scores, so the cutoffs mean something (null when it cannot be told). ``likely_from`` is the score
+    from which that version calls a suggestion Likely (null while it cannot call any). ``above`` counts the
+    suggestions with a score of at least the ``above`` asked (null when none was asked). Never labels.
     """
 
     model: int | None
@@ -151,6 +160,8 @@ class BoxSummaryOut(BaseModel):
     thresholds: list[float]
     likely: BoxLikelyOut | None = None
     provides_scores: bool | None = None
+    likely_from: float | None = None
+    above: BoxAboveOut | None = None
 
 
 class BoxSampleItem(BaseModel):
@@ -230,7 +241,9 @@ class AcceptLikelyIn(Strict):
     ``leave_out`` lists the images whose suggestion the person marked wrong in the sample; ``checked`` the
     suggestions marked right in it, written as ``confirmed`` (they teach) and not as batch-accepted.
     ``runs`` are the runs of the sample (``runs`` of the sample answer): when given, the accept is refused if
-    the Likely suggestions of the scope now come from other runs.
+    the Likely suggestions of the scope now come from other runs. ``min_score`` (boxes, masks and regions)
+    accepts every suggestion with a score of at least it instead of the Likely ones, Uncertain ones too; it
+    goes without a sample, so without ``checked``, ``runs`` and ``use_as_example``.
     """
 
     task: int | None = Field(default=None, ge=1)
@@ -243,6 +256,7 @@ class AcceptLikelyIn(Strict):
     runs: list[Annotated[str, Field(min_length=1, max_length=64)]] | None = Field(
         default=None, max_length=SAMPLE_MAX
     )
+    min_score: float | None = Field(default=None, ge=0.0, le=1.0, allow_inf_nan=False)
 
 
 class WrittenIn(Strict):

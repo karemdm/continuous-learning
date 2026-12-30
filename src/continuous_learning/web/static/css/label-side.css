@@ -151,7 +151,13 @@
 .threshold-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-inline-size: 0; }
 .threshold-line[hidden] { display: none; }
 .threshold-end { flex: none; font-size: var(--text-sm); color: var(--text-2); white-space: nowrap; }
-.threshold-range { flex: 1 1 8rem; min-inline-size: 6rem; max-inline-size: 22rem; accent-color: var(--brand); min-block-size: 24px; }
+.threshold-track { position: relative; display: flex; align-items: center; flex: 1 1 8rem; min-inline-size: 6rem; max-inline-size: 22rem; }
+.threshold-range { inline-size: 100%; margin: 0; accent-color: var(--brand); min-block-size: 24px; }
+/* where Likely starts on the slider: a thin tick over the track, centred on the thumb of that step */
+.threshold-likely { position: absolute; inset-block: 3px; inline-size: 2px; inset-inline-start: calc(8px + (100% - 16px) * var(--at, 0) - 1px); border-radius: 1px; background: var(--conf-likely); pointer-events: none; }
+.threshold-likely[hidden] { display: none; }
+/* the score of the model of the slider, as a decimal the person can also type */
+.threshold-score { flex: none; inline-size: 4.5rem; min-block-size: 28px; padding-inline: var(--space-1); text-align: center; font-variant-numeric: tabular-nums; }
 .threshold-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
 .threshold-why { font-size: var(--text-sm); }
 /* the reason no suggestion is Likely takes a row of its own, as wide as the bar, not the narrow column of the foot */
@@ -167,15 +173,16 @@
 .threshold-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .threshold-actions[hidden] { display: none; }
 .threshold-count.is-skeleton { display: inline-block; inline-size: 140px; block-size: 16px; border-radius: var(--radius-xs); background: var(--surface-3); }
-.threshold-range.is-waiting { visibility: hidden; }
+.threshold-range.is-waiting, .threshold-range.is-waiting ~ .threshold-likely { visibility: hidden; }
 /* from 1100 px the bar is one 40 px row (two when the stage is narrower than its parts): the captions at the ends of the track, the count, the level toggles */
 @media (min-width: 1100px) {
   .box-threshold { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-block-size: var(--control-lg); padding-block: 0; }  /* a second row when the stage is narrow (the side panel takes room): nothing is clipped */
   .box-threshold .threshold-line, .box-threshold .threshold-foot { display: contents; }
   .box-threshold .threshold-end { font-size: var(--text-xs, 0.75rem); line-height: 1.33; white-space: normal; }
   .box-threshold .threshold-end:first-child { order: 1; inline-size: 96px; text-align: end; }
-  .box-threshold .threshold-range { order: 2; flex: 1 1 120px; min-inline-size: 120px; max-inline-size: 240px; }  /* grows up to 240 px: with the side panel the bar keeps one row */
+  .box-threshold .threshold-track { order: 2; flex: 1 1 120px; min-inline-size: 120px; max-inline-size: 240px; }  /* grows up to 240 px: with the side panel the bar keeps one row */
   .box-threshold .threshold-end:nth-child(3) { order: 3; inline-size: 100px; }
+  .box-threshold .threshold-score { order: 3; }
   .box-threshold .threshold-count { order: 4; flex: none; font-size: var(--text-sm); color: var(--text-2); white-space: nowrap; }
   .box-threshold .btn-link, .box-threshold .threshold-why { order: 5; flex: none; }
   .box-threshold .threshold-actions { order: 7; margin-inline-start: auto; }
@@ -187,7 +194,7 @@
    give way; the slider keeps its name for screen readers and on hover */
 @container threshold (max-width: 759px) {
   .box-threshold .threshold-end { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .box-threshold .threshold-range { flex: 1 1 6rem; min-inline-size: 6rem; }
+  .box-threshold .threshold-track { flex: 1 1 6rem; min-inline-size: 6rem; }
 }
 .box-threshold.is-answered { min-block-size: 66px; }  /* the height of the bar with its reason line */
 .box-threshold.is-answered .threshold-line, .box-threshold.is-answered .threshold-actions, .box-threshold.is-answered .threshold-ask { visibility: hidden; }  /* the bar keeps its size, so the image keeps its place */
@@ -220,7 +227,8 @@
 @media (max-width: 767px) {
   .label-stage > .box-threshold { grid-row: 7; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); padding-inline: 0; margin-block-start: var(--space-2); }
   .threshold-foot { justify-content: space-between; order: -1; }
-  .threshold-range { min-block-size: 44px; max-inline-size: none; }
+  .threshold-track { max-inline-size: none; }
+  .threshold-range, .threshold-score { min-block-size: 44px; }
   .threshold-end { font-size: var(--text-xs, 0.75rem); white-space: normal; max-inline-size: 5.5rem; text-align: center; line-height: 1.2; }
   .threshold-batch { min-block-size: 44px; }
   .box-threshold .btn-link { min-block-size: 44px; }
@@ -237,12 +245,14 @@
   .review-filter .chip, .review-filter .btn { min-block-size: 44px; }
 }
 
-/* 768 to 1099 px: the captions stay at the ends of the track, as at the other widths */
+/* 768 to 1099 px: the captions stay at the ends of the track, as at the other widths; the slider and its score take
+   the whole row, and the count and Accept all go to the row under it */
 @media (min-width: 768px) and (max-width: 1099px) {
+  .box-threshold { grid-template-columns: minmax(0, 1fr); }
   .threshold-line { flex-wrap: nowrap; }
   .threshold-line .threshold-end { font-size: var(--text-xs, 0.75rem); line-height: 1.33; white-space: normal; inline-size: 96px; }
   .threshold-line .threshold-end:first-child { text-align: end; }
-  .threshold-line .threshold-range { flex: 0 1 240px; }
+  .threshold-line .threshold-track { flex: 0 1 240px; }
 }
 
 /* the goal per class and the pace: one quiet line in the header of Label, after the progress */

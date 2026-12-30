@@ -125,6 +125,29 @@ def anomaly_threshold(project_dir: Path, number: int | None) -> float | None:
     return ANOMALY_THRESHOLD if isinstance(levels, dict) and levels.get("threshold") is not None else None
 
 
+def likely_from_of(project_dir: Path, number: int | None) -> float | None:
+    """Give the score from which a version of boxes, masks or regions calls a suggestion Likely.
+
+    Args:
+        project_dir: the project folder.
+        number: the version, or None.
+
+    Returns:
+        The score, or None without a version, without a calibration that reaches Likely or when its card
+        cannot be read.
+    """
+    if number is None:
+        return None
+    try:
+        levels = read_card(project_dir, number).get("levels")
+    except (DamagedFile, OSError):
+        return None
+    found = levels.get("likely_from") if isinstance(levels, dict) else None
+    if not isinstance(found, int | float) or isinstance(found, bool):
+        return None
+    return float(found) if 0.0 <= found <= 1.0 else None
+
+
 def anomaly_of(
     labels: Labels, project_id: str, annotation_type: str, record: LabelRecord
 ) -> tuple[str | None, float | None] | None:

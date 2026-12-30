@@ -17,13 +17,17 @@
  * pixels of the suggestion tinted over the image, the words say masks, and there is no "Also use as examples"
  * (the batch of masks and regions never teaches). It also serves the types of a class of the whole image
  * (`whole`): the sample shows the images with their suggested class, and there is no "Also use as examples" either.
+ *
+ * With `above` ("Accept all above 0,25…" of boxes, masks and regions) the dialog accepts every suggestion of the
+ * scope with a score of at least the one of the slider, Uncertain ones too: it says how many and that they stay as
+ * reviewed and never become examples, with no sample and no "Also use as examples", then runs the same job.
  * @module components/boxes/box-batch
  */
 
 import { api, codeText, errorText } from "../../shell/api.js";
 import { openDialog } from "../../shell/dialog.js";
 import { el } from "../../shell/dom.js";
-import { formatNumber } from "../../shell/format.js";
+import { formatDecimal, formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { FINISHED_STATES, cancelJob, pollJob } from "../../shell/poll.js";
 import { scopeQuery } from "../scope-bar.js";
@@ -145,7 +149,7 @@ function reasonLines(skipped) {
  * @returns {Object} the state.
  */
 function createState(options) {
-  const { scope, likely, shaped, whole } = options;
+  const { scope, likely, shaped, whole, above } = options;
   const own = whole ? "ui.boxbatch.class." : shaped ? "ui.maskbatch." : "ui.boxbatch.";  // the words that name the thing; the rest is shared
   const s = { ...options, own, query: new URLSearchParams(scope ? scopeQuery(scope) : {}), marks: new Map(), cards: [], drawn: [], runs: null, running: false, boundTimer: null, sampled: 0, result: null, undone: false, closing: new AbortController(), dialog: null };
   s.sampleHost = el("div", { class: "batch-sample", hidden: true });
@@ -154,7 +158,7 @@ function createState(options) {
   const exampleRow = el("div", { class: "batch-example" }, el("span", { class: "batch-example-line" }, s.example, el("label", { for: "batch-example", text: t("ui.boxbatch.example") })), el("p", { class: "muted", text: t("ui.boxbatch.example_hint") }));
   s.openSample = el("button", { type: "button", class: "btn btn-primary", text: t(`${own}sample`, { count: sampleSize(likely.boxes) }), onclick: () => drawSample(s) });
   s.progress = el("div", { class: "batch-progress", hidden: true });
-  s.form = el(
+  s.form = above ? aboveForm(s) : el(
     "div",
     { class: "form batch-form" },
     el("p", { text: t(`${own}intro`, { boxes: formatNumber(likely.boxes), images: formatNumber(likely.images) }) }),
@@ -166,6 +170,18 @@ function createState(options) {
   );
   s.body = el("div", { class: "batch-dialog" }, s.form, s.progress);
   return s;
+}
+
+/**
+ * Build the form of "Accept all above 0,25…": how many suggestions have that score or more, and what accepting
+ * them means (Uncertain ones too, never examples).
+ * @param {Object} s - the state of the dialog (`above`: the score and the suggestions and images from it).
+ * @returns {HTMLElement} the form.
+ */
+function aboveForm(s) {
+  const { score, boxes, images } = s.above;
+  const words = { score: formatDecimal(score), boxes: formatNumber(boxes), images: formatNumber(images) };
+  return el("div", { class: "form batch-form" }, el("p", { text: t(`${s.own}above.intro`, words) }), el("p", { class: "muted", text: t("ui.likelybatch.above_note") }), s.verdict);
 }
 
 /**
@@ -239,7 +255,7 @@ function checkedOf(s, skip) {
  * @param {Object} s - the state of the dialog.
  */
 function paintWeight(s) {
-  const marked = s.marks.size > 0;
+  const marked = s.marks.size > 0 || Boolean(s.above);
   s.openSample.classList.toggle("btn-primary", !marked);
   s.openSample.classList.toggle("btn-secondary", marked);
   const accepting = s.dialog.element.querySelector(".dialog-foot .btn:last-child");
@@ -474,7 +490,7 @@ async function stopJob(s, shown, id) {
  * @returns {Object} the body.
  */
 function requestOf(s) {
-  const request = s.shaped || s.whole ? {} : { use_as_example: s.example.checked };
+  const request = s.above ? { min_score: s.above.score } : s.shaped || s.whole ? {} : { use_as_example: s.example.checked };
   if (s.scope?.task) {
     request.task = s.scope.task;
     if (s.scope.job) {
@@ -578,12 +594,14 @@ function onClose(s) {
  *   what is stored).
  * @param {boolean} [options.closeWhenDone] - true: a job that wrote everything closes the dialog at once (the screen
  *   says it, with an Undo); false: the end stays in the dialog.
+ * @param {?{score: number, boxes: number, images: number}} [options.above] - "Accept all above": the score of the
+ *   slider and the suggestions and images from it (boxes, masks and regions; no sample).
  * @returns {{element: HTMLDialogElement, close: Function}} the dialog.
  */
-export function openBoxBatch({ base, scope, likely, className, onDone, shaped = false, whole = false, closeWhenDone = false }) {
-  const s = createState({ base, scope, likely, className, onDone, shaped, whole, closeWhenDone });
+export function openBoxBatch({ base, scope, likely, className, onDone, shaped = false, whole = false, closeWhenDone = false, above = null }) {
+  const s = createState({ base, scope, likely, className, onDone, shaped, whole, closeWhenDone, above });
   s.dialog = openDialog({
-    title: t(`${s.own}title`),
+    title: above ? t(`${s.own}above.title`, { score: formatDecimal(above.score) }) : t(`${s.own}title`),
     body: s.body,
     actions: [{ label: t("ui.boxbatch.accept"), kind: "primary", onClick: () => accept(s) }],
     onClose: () => onClose(s),

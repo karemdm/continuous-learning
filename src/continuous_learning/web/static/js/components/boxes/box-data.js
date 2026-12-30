@@ -3,10 +3,11 @@
  * @module components/boxes/box-data
  */
 
-import { api } from "../../shell/api.js";
+import { api, errorText } from "../../shell/api.js";
 import { withClassIds, statusSegment } from "../../shell/image-filter.js";
 import { cancelJob } from "../../shell/poll.js";
 import { writeSetting } from "../../shell/store.js";
+import { showToast } from "../../shell/toast.js";
 import { openBoxBatch } from "./box-batch.js";
 import { readCheckCounts } from "../label/label-check.js";
 import { addClass } from "../label/label-classes.js";
@@ -151,6 +152,7 @@ export async function readSteps(s) {
     s.likelyInScope = { boxes: out.boxes.likely ?? 0, images: out.images.likely ?? 0 };
     s.scopeScored = out.provides_scores === true;
     s.threshold.setBatch(s.likelyInScope.boxes, out.likely ?? null);
+    s.threshold.setCutoffInfo({ count: (out.boxes.likely ?? 0) + (out.boxes.uncertain ?? 0), likelyFrom: out.likely_from ?? null });
     if (!s.shaped || s.scopeScored) {
       s.threshold.setSteps(out.thresholds);
     }
@@ -175,6 +177,32 @@ export function openBatch(s) {
     className: (id) => s.byId.get(id)?.name ?? id,
     onDone: () => window.location.reload(),  // the labels changed under every cached image: start from what is stored
   });
+}
+
+/**
+ * Open the dialog that accepts every box (or mask and region) of the scope with a score of at least the one of the
+ * slider, Uncertain ones too, after it says how many there are.
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {number} score - the score of the slider.
+ * @returns {Promise<void>} resolves when the dialog is open (or the count could not be read: a message says why).
+ */
+export async function openAbove(s, score) {
+  const query = new URLSearchParams(s.scope ? scopeQuery(s.scope) : {});
+  query.set("above", String(score));
+  try {
+    const out = await api(`${s.base}/suggestions/summary?${query}`, { quiet: true });
+    openBoxBatch({
+      base: s.base,
+      scope: s.scope,
+      shaped: s.shaped,
+      likely: s.likelyInScope ?? { boxes: 0, images: 0 },
+      above: { score, ...out.above },
+      className: (id) => s.byId.get(id)?.name ?? id,
+      onDone: () => window.location.reload(),  // the labels changed under every cached image: start from what is stored
+    });
+  } catch (error) {
+    showToast(errorText(error), { kind: "error" });
+  }
 }
 
 /**

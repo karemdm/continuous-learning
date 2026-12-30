@@ -731,7 +731,13 @@ the reason while the scope has no Likely suggestion) also keeps one row on a nar
 ends of the slider give way, and stay in its name and tooltip. The bar has no level toggles (the level chips over the
 list pick the images, the slider how many suggestions of the image are shown) and no per-image accept button (*Mark
 complete* accepts the Likely rest after asking, and `Shift + A` accepts the suggestions the slider shows, Likely or
-Uncertain, without marking the image).
+Uncertain, without marking the image). For boxes, masks and regions with scores, a small field after the slider
+writes the score of the model of its step as a decimal of the language ("0,25" in pt, "0.25" in en, never a
+percentage) and takes a typed score, between two steps too (`[` and `]` move by steps again); a thin green tick on
+the slider marks where Likely starts, and its tooltip says from which score. After *Accept all Likely*, which stays
+the main action, the link *Accept all above 0,25...* opens the same dialog for every suggestion of the scope with
+that score or more: it says how many there are and that Uncertain ones are accepted too, with no sample, and they stay
+as reviewed and are never used as examples. Images kept to measure are never counted nor accepted.
 
 - **Header strip** (built, 40 px): the same 20/28 title as every screen (the breadcrumb names the project, so there is
   no subtitle), the task select and the progress in **one line** ("22 of 1,009 labeled (2%)" with the
