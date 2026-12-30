@@ -94,7 +94,7 @@
   "error.path_unreachable": "O local de rede não responde. Verifique a conexão ou copie os arquivos para uma pasta local.",
   "error.folder_is_system": "A pasta é do sistema operacional ou está dentro dele. Importar ou exportar aí raramente é o que se quer: pode demorar muito, misturar arquivos que não são seus ou falhar. Para continuar mesmo assim, clique no botão de novo.",
   "error.folder_is_drive_root": "A pasta é a raiz de um disco, com tudo o que há nele. Importar ou exportar aí raramente é o que se quer: pode demorar muito ou misturar arquivos que não são seus. Para continuar mesmo assim, clique no botão de novo.",
-  "error.folder_name_invalid": "Este nome não pode ser usado para uma pasta. Digite um só nome, sem barras, sem os sinais : * ? < > | e aspas, e sem ponto no fim.",
+  "error.folder_name_invalid": "Este nome não pode ser usado para uma pasta. Digite um só nome de até 255 caracteres, sem barras, sem os sinais : * ? < > | e aspas, sem ponto no fim e que não seja um nome que o Windows reserva para dispositivos (CON, PRN, AUX, NUL, COM1 a COM9, LPT1 a LPT9, mesmo com extensão).",
   "error.folder_exists": "Já existe uma pasta ou um arquivo com esse nome aqui. Abra pela lista ou escolha outro nome.",
   "error.file_not_found": "O arquivo não existe ou não é um arquivo.",
   "error.file_not_readable": "O arquivo não pode ser lido. Verifique as permissões.",

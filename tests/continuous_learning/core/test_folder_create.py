@@ -11,8 +11,9 @@ from continuous_learning.core.errors_data import (
     FolderNameInvalid,
     FolderNotFound,
     PathInsideWorkspace,
+    PathUnreachable,
 )
-from continuous_learning.core.folder_create import MAX_NAME, clean_folder_name, create_folder
+from continuous_learning.core.folder_create import MAX_NAME, clean_folder_name, create_folder, is_device_name
 
 
 @pytest.fixture
@@ -66,6 +67,26 @@ def test_a_relative_missing_or_file_parent_is_not_found(places):
     for bad in ("relative", str(exports / "missing"), str(exports / "a.txt")):
         with pytest.raises(FolderNotFound):
             create_folder(bad, "new", workspace)
+
+
+def silent_share(path, typed):
+    raise PathUnreachable(typed)
+
+
+def test_a_share_that_does_not_answer_is_told_before_the_folder_is_looked_at(places, monkeypatch):
+    monkeypatch.setattr(folder_create, "require_reachable", silent_share)
+    monkeypatch.setattr(folder_create.os.path, "isabs", lambda path: True)  # a UNC path on any system
+    monkeypatch.setattr(folder_create.os.path, "isdir", lambda path: pytest.fail("the folder was looked at"))
+    with pytest.raises(PathUnreachable) as caught:
+        create_folder(r"\\10.255.255.7\share", "x", places[1])
+    assert caught.value.code == "path_unreachable"
+
+
+@pytest.mark.parametrize(
+    ("name", "device"), [("CON", True), ("com1.json", True), ("console", False), ("a", False)]
+)
+def test_a_device_name_is_told_with_or_without_an_extension(name, device):
+    assert is_device_name(name) is device
 
 
 def test_nothing_is_made_in_the_data_folder_of_the_app(places):

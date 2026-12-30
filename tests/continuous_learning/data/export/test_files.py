@@ -13,6 +13,7 @@ from continuous_learning.core.errors_data import (
     ExportNameEnd,
     ExportParentNotFound,
     ExportPathTooLong,
+    FolderNameInvalid,
     FolderNotAbsolute,
     FolderNotFound,
     PathInsideWorkspace,
@@ -76,6 +77,14 @@ def test_another_failure_while_probing_is_left_to_the_job(tmp_path, workspace, m
 
     monkeypatch.setattr(tempfile, "TemporaryFile", fail)
     assert check_export_folder(str(tmp_path / "empty"), workspace.root).is_dir()
+
+
+@pytest.mark.parametrize("name", ["CON", "nul.txt", "COM1/out"])
+def test_a_folder_name_windows_keeps_for_a_device_is_refused_like_new_folder_does(tmp_path, workspace, name):
+    with pytest.raises(FolderNameInvalid) as caught:
+        check_export_folder(str(tmp_path) + "/" + name, workspace.root)
+    assert caught.value.params["name"] == name.split("/")[0]
+    assert not (tmp_path / name.split("/")[0]).exists()
 
 
 @pytest.mark.parametrize("name", ["trail.", "trail ", "a./out"])

@@ -94,7 +94,7 @@
   "error.path_unreachable": "The network location does not answer. Check the connection, or copy the files to a local folder.",
   "error.folder_is_system": "The folder belongs to the operating system or is inside it. Importing or exporting there is rarely what you want: it can take very long, mix in files that are not yours or fail. To go on anyway, press the button again.",
   "error.folder_is_drive_root": "The folder is the root of a drive, with everything on it. Importing or exporting there is rarely what you want: it can take very long or mix in files that are not yours. To go on anyway, press the button again.",
-  "error.folder_name_invalid": "This name cannot be used for a folder. Type one name, without slashes or the signs : * ? < > | and quotes, and not ending with a dot.",
+  "error.folder_name_invalid": "This name cannot be used for a folder. Type one name of up to 255 characters, without slashes or the signs : * ? < > | and quotes, not ending with a dot, and not a name Windows keeps for a device (CON, PRN, AUX, NUL, COM1 to COM9, LPT1 to LPT9, even with an extension).",
   "error.folder_exists": "There is already a folder or a file with that name here. Open it from the list, or choose another name.",
   "error.file_not_found": "The file does not exist or is not a file.",
   "error.file_not_readable": "The file cannot be read. Check its permissions.",
