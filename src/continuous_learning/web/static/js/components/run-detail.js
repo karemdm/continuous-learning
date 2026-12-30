@@ -95,20 +95,40 @@ export function splitNote(split) {
 
 /**
  * Say that the job of a run stopped and started again from the beginning, or that it went on from what it kept and
- * how much was already done: the epochs a training kept (it goes on from its last complete epoch) (its log has them before its first batch tells), else
- * what the step it runs kept (while it goes on, that it still makes one version; once it ended, only what happened).
+ * how much was already done: the epochs a training kept (it goes on from its last complete epoch; while it runs, its
+ * log has them before its first batch tells), else what the step it runs kept. While it goes on, it also says that
+ * it still makes one version; once it ended (paused again, cancelled, failed), only what happened, so a run that
+ * went on from its checkpoint never reads as started again.
  * @param {{resumed?: number, state: string, kept_epochs?: number, epochs?: number, history?: Array<Object>,
  *   progress?: {done?: number, total?: number, kept?: number}}} run - the run of the API.
  * @returns {Array<HTMLElement>} the line (none when the job never went back to the queue).
  */
 export function restartedNote(run) {
-  const epochs = run.kept_epochs ?? (run.history ?? []).length;
-  const [kept, total] = epochs > 0 ? [epochs, run.epochs ?? 0] : [run.progress?.kept ?? 0, run.progress?.total ?? 0];
+  if ((run.resumed ?? 0) === 0) {
+    return [];
+  }
   const goesOn = ["running", "queued"].includes(run.state);
-  const resumed = epochs > 0 ? "ui.models.run.resumed_epochs" : "ui.models.run.resumed";
-  const key = goesOn ? (kept > 0 ? resumed : "ui.models.run.restarted") : "ui.models.run.restarted_ended";  // a stopped run promises no version
-  const text = t(key, { done: formatNumber(kept), total: formatNumber(total) });
-  return (run.resumed ?? 0) > 0 ? [el("p", { class: "muted run-restarted", text })] : [];
+  // once it ended, its history also holds the epochs made after it went on: only the log says what it kept
+  const epochs = run.kept_epochs ?? (goesOn ? (run.history ?? []).length : 0);
+  const [kept, total] = epochs > 0 ? [epochs, run.epochs ?? 0] : [run.progress?.kept ?? 0, run.progress?.total ?? 0];
+  return [el("p", { class: "muted run-restarted", text: t(restartedKey(goesOn, kept > 0, epochs > 0), { done: formatNumber(kept), total: formatNumber(total) }) })];
+}
+
+/**
+ * Choose the sentence of `restartedNote`; a run that ended promises no version.
+ * @param {boolean} goesOn - true while the run is running or queued.
+ * @param {boolean} kept - true when it went on from what an earlier attempt did.
+ * @param {boolean} epochs - true when what it kept is counted in epochs.
+ * @returns {string} the key of the sentence.
+ */
+function restartedKey(goesOn, kept, epochs) {
+  if (!kept) {
+    return goesOn ? "ui.models.run.restarted" : "ui.models.run.restarted_ended";
+  }
+  if (epochs) {
+    return goesOn ? "ui.models.run.resumed_epochs" : "ui.models.run.resumed_epochs_ended";
+  }
+  return goesOn ? "ui.models.run.resumed" : "ui.models.run.resumed_ended";
 }
 
 /**
