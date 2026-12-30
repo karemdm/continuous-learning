@@ -1,0 +1,1 @@
+- Fixed: two files with the same bytes in two class folders count again as a duplicate in the import report.

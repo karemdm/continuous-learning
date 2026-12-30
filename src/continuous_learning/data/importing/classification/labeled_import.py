@@ -57,6 +57,7 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import replace
 from functools import partial
+from pathlib import Path
 
 from continuous_learning.core.errors_data import TagNameEmpty, TagNameSeparator, TagNameTooLong
 from continuous_learning.core.job import Job
@@ -172,19 +173,22 @@ def _first_classes(
 def _unlist_repeats(report: ImportReport, plan: LabeledPlan) -> None:
     """Take out of the duplicates a file the import lists twice with two classes (it is a conflict instead).
 
+    Two files with the same bytes stay a duplicate: only the same file listed twice is taken out.
+
     Args:
         report: what the import did; its ``duplicates`` lose the repeated rows.
         plan: the plan (the class of each candidate).
     """
-    first: dict[str, str] = {}
+    first: dict[str, tuple[str, Path]] = {}
     for position in sorted(report.resolved):
         image_id, class_id = report.resolved[position], plan.class_ids[position]
+        candidate = plan.candidates[position]
         if class_id == NO_CLASS:
             continue
         if image_id not in first:
-            first[image_id] = class_id
-        elif first[image_id] != class_id:
-            name = plan.candidates[position].name
+            first[image_id] = (class_id, candidate.path)
+        elif first[image_id][0] != class_id and first[image_id][1] == candidate.path:
+            name = candidate.name
             repeat = next(
                 (item for item in report.duplicates if (item.id, item.name) == (image_id, name)), None
             )
