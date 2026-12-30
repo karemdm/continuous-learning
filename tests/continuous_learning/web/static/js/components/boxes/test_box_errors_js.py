@@ -72,3 +72,19 @@ def test_the_errors_view_loads_the_8_bit_view_of_each_image():
         """,
     )
     assert shown == ["/api/images/i1/view", "/api/images/i1/view"]
+
+
+@needs_node
+def test_got_it_keeps_the_recorded_strip_hidden_on_the_next_visit():
+    shown = dom_run(
+        MODULE,
+        VIEW
+        + """
+        const first = view.element.querySelector(".errors-strip");
+        const before = first.hidden;
+        first.querySelector("button").click();
+        const again = mod.createBoxErrors({ base: "/api/projects/p1", number: 2, classes: [] });
+        return [before, first.hidden, again.element.querySelector(".errors-strip").hidden];
+        """,
+    )
+    assert shown == [False, True, True]

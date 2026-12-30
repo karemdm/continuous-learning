@@ -163,7 +163,7 @@ function errorItem(error, classes) {
  * @param {Object} s - the state of the view.
  */
 function gotIt(s) {
-  writeSetting(SEEN_KEY, true);
+  writeSetting(SEEN_KEY, "1");
   s.strip.hidden = true;
 }
 
@@ -194,7 +194,7 @@ function createState(options) {
   const number = options.number;
   const s = { ...options, query: { threshold: null, saved: null, classId: options.classId, kinds: new Set(KINDS), sort: "worst", offset: 0, mode: "side", hidden: false }, rows: [], total: 0, at: 0, asked: 0 };
   const summary = el("p", { class: "errors-summary", text: t("ui.evaluate.errors.summary") });
-  s.strip = el("div", { class: "notice notice-info errors-strip", hidden: readSetting(SEEN_KEY, false) === true }, el("p", { text: t("ui.evaluate.errors.recorded") }), el("button", { type: "button", class: "btn btn-ghost btn-sm", text: t("ui.evaluate.errors.got_it"), onclick: () => gotIt(s) }));
+  s.strip = el("div", { class: "notice notice-info errors-strip", hidden: readSetting(SEEN_KEY, "") === "1" }, el("p", { text: t("ui.evaluate.errors.recorded") }), el("button", { type: "button", class: "btn btn-ghost btn-sm", text: t("ui.evaluate.errors.got_it"), onclick: () => gotIt(s) }));
   s.filters = buildFilters(s);
   s.grid = el("ul", { class: "errors-grid", "aria-label": t("ui.evaluate.errors.images") });
   s.more = el("button", { type: "button", class: "btn btn-secondary btn-sm", hidden: true, text: t("ui.evaluate.errors.more"), onclick: () => load(s, true) });
