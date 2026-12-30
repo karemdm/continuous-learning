@@ -1,0 +1,1 @@
+- Internal: wrap a long comment in the Label CSS tests.
