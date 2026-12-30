@@ -433,7 +433,7 @@ A whole scope (the project, a task or a job) is reviewed as for boxes. `GET .../
 suggested masks and regions and the images per level and gives the `thresholds` of the slider, score cutoffs placed
 by rank of the scores of the scope, so each step adds a similar number of suggestions and the place is kept per
 project; it also says whether the version that suggested gives real scores (`provides_scores`). `GET
-.../suggestions/sample` draws a seeded sample of masks and regions (`masks`), class by class in turn, and `GET
+.../suggestions/sample` draws a seeded sample of masks and regions (`masks`), drawn at random from the level, and `GET
 .../suggestions/bound` gives the error bound of a checked sample. `POST .../suggestions/accept-likely` queues the
 light job `mask_accept_likely`, which accepts every Likely mask and region of the scope as `accepted_batch` (a
 region becomes one polygon per connected part); they stay as reviewed and are never examples, so
