@@ -31,6 +31,7 @@ from pathlib import Path
 
 from continuous_learning.archive.ahead import in_order
 from continuous_learning.archive.contents import weight_files
+from continuous_learning.archive.label_check import ProjectClassIds, check_label, class_ids_of
 from continuous_learning.archive.manifest import CHUNK, PROJECT_PREFIX, Counter
 from continuous_learning.archive.media import (
     IMAGE_DAMAGED,
@@ -49,6 +50,7 @@ from continuous_learning.core.job_entry import Cancelled
 from continuous_learning.core.scheduler import JOB_COUNTER
 from continuous_learning.core.storage import JsonObject, utc_now, write_bytes
 from continuous_learning.data.media.image_trash_file import TRASH_FILE
+from continuous_learning.labeling.classes.constants import LABELS_FOLDER
 from continuous_learning.ml.versions.models import CARD_FILE, FOLDER_PATTERN, MODELS_FOLDER
 from continuous_learning.ml.versions.versions import settle_runs
 from continuous_learning.projects.image_records import (
@@ -353,7 +355,7 @@ def is_card(relative: str) -> bool:
     )
 
 
-def check_file(relative: str, data: bytes, member: str) -> None:
+def check_file(relative: str, data: bytes, member: str, class_ids: ProjectClassIds | None = None) -> None:
     """Refuse a project file the app could not read, or whose records name files outside their folders.
 
     The image index and the image trash name the stored files of their images and masks by id and extension;
@@ -367,6 +369,7 @@ def check_file(relative: str, data: bytes, member: str) -> None:
         relative: its path in the project folder, with ``/``.
         data: the bytes to write.
         member: its name in the archive, for the error.
+        class_ids: the class ids by annotation type of the project, to check the label files against.
 
     Raises:
         ArchiveDamaged: if a file does not have the expected shape, a task id is beyond ``TASK_ID_MAX`` or a
@@ -385,6 +388,8 @@ def check_file(relative: str, data: bytes, member: str) -> None:
         elif relative in (IMAGES_FILE, TRASH_FILE):
             for key, entry in json.loads(data.decode("utf-8"))["images"].items():
                 ImageRecord.from_json(str(key), entry)
+        elif relative.startswith(f"{LABELS_FOLDER}/"):
+            check_label(relative, data, class_ids)
         elif is_card(relative):
             artefact = json.loads(data.decode("utf-8")).get("artefact") or {}
             names = list(artefact.get("files") or []) + ([artefact["file"]] if "file" in artefact else [])
@@ -472,6 +477,8 @@ class ArchiveImport:
         Yields:
             The file to write and its bytes; None for a file already copied or kept.
         """
+        project_member = PROJECT_PREFIX + PROJECT_FILE
+        class_ids = class_ids_of(self.archive.read(project_member)) if project_member in names else None
         for member in names:
             relative = member[len(PROJECT_PREFIX) :]
             target = staging / remap.relative(relative)
@@ -480,7 +487,7 @@ class ArchiveImport:
                 yield target, None
                 continue
             data = project_bytes(self.archive.read(member), relative, remap, member)
-            check_file(relative, data, member)
+            check_file(relative, data, member, class_ids)
             self.counter.see(relative, data)
             if relative == PROJECT_FILE:
                 self.project_file = data
