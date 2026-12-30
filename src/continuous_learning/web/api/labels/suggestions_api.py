@@ -70,6 +70,7 @@ from continuous_learning.web.api.labels.suggestion_schemas import (
     UndoLikelyOut,
 )
 from continuous_learning.web.api.labels.suggestion_views import (
+    anomaly_of,
     box_suggestion_out,
     edited_size,
     likely_of,
@@ -349,7 +350,7 @@ def get_suggestion(
 
     Returns:
         The suggestion; ``has_suggestion`` is false when there is none, a person already labelled the image
-        or it is held back.
+        or it is held back. The scores of an image kept to measure are null.
     """
     record = labels.get(project_id, image_id, annotation_type=annotation_type)
     if annotation_type in BOX_TYPES:
@@ -361,6 +362,7 @@ def get_suggestion(
         images,
         project_id,
         include_reference,
+        anomaly_of(labels, project_id, annotation_type, record),
     )
 
 

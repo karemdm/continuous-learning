@@ -102,6 +102,7 @@ def test_a_suggestion_of_an_image_kept_to_measure_is_held_back_unless_asked(clie
     assert client.get(f"{paths(pid, ids[12])}/masks/s1.png").status_code == 409
     asked = client.get(paths(pid, ids[12]) + "?include_reference=true").json()
     assert len(asked["masks"]) == 2
+    assert [item["score"] for item in asked["masks"]] == [None, None]  # kept to measure: no score
     assert client.get(f"{paths(pid, ids[12])}/masks/s1.png?include_reference=true").status_code == 200
 
 

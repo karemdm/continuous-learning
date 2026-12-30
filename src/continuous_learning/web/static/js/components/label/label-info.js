@@ -11,7 +11,7 @@ import { el } from "../../shell/dom.js";
 import { formatDate, formatDay, formatNumber } from "../../shell/format.js";
 import { classChip, classSwatch } from "../class-chip.js";
 import { t } from "../../shell/i18n.js";
-import { DONT_KNOW, personChip, setSuggestionChip, suggestionChip } from "../provenance-chip.js";
+import { DONT_KNOW, addScore, personChip, setSuggestionChip, suggestionChip } from "../provenance-chip.js";
 
 /** The one sentence of why, by side and level (the keys are written out so a text is never left unused). */
 const WHY = {
@@ -208,13 +208,14 @@ function nearItem(example) {
  * Add the suggestion of a model: the class (or the set) and the level, the second option and the strip "Looks like
  * these".
  * @param {Object} s - the state of the panel.
- * @param {Object} suggestion - `{item, level, anomaly, second, model, near: [{imageId, item}]}`; with several classes
- *   per image `set` is the suggested classes (a "None of these" stand-in for an empty set) and `second` is null.
+ * @param {Object} suggestion - `{item, level, anomaly, score, second, model, near: [{imageId, item}]}` (`score` is
+ *   the model score beside the level, null on an image kept to measure); with several classes per image `set` is the
+ *   suggested classes (a "None of these" stand-in for an empty set) and `second` is null.
  */
 function paintSuggestion(s, suggestion) {
-  const chip = suggestion.set
+  const chip = addScore(suggestion.set
     ? setSuggestionChip(suggestion.set, suggestion.level)
-    : suggestionChip(suggestion.item, suggestion.level, "", [], suggestion.anomaly === true);
+    : suggestionChip(suggestion.item, suggestion.level, "", [], suggestion.anomaly === true), suggestion.score ?? null);
   row(s, "ui.learn.info.suggestion", chip);
   if (suggestion.second && suggestion.level !== DONT_KNOW) {
     row(s, "ui.learn.info.second", classChip(suggestion.second));

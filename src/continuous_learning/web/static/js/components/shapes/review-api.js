@@ -72,7 +72,7 @@ export function reviewViewApi(s) {
      * Give the scores of the suggestions of the image on screen, from the lowest, for the steps of the slider.
      * @returns {number[]} the scores.
      */
-    scores: () => s.items.filter((item) => !item.pending).map((item) => Number(item.score ?? 0)).sort((first, second) => first - second),
+    scores: () => s.items.filter((item) => !item.pending && item.score != null).map((item) => Number(item.score)).sort((first, second) => first - second),
     tally() {
       const open = s.items.filter((entry) => !entry.pending);
       return { shown: open.filter((item) => shown(s, item)).length, total: open.length };

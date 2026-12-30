@@ -2,7 +2,8 @@
 
 ``GET /api/projects/{id}/types/{type}/outlines?ids=a,b`` gives, for each image of the list, its objects in
 paint order: the class id and the kind, with the ``bbox`` of a box or a mask and the outer ring of a polygon,
-then the guesses of a model nobody answered yet, marked ``suggested`` with their ``level``. A mask or a
+then the guesses of a model nobody answered yet, marked ``suggested`` with their ``level`` and ``score`` (null
+on an image kept to measure and for the hard masks of a version without scores). A mask or a
 region (a label or a suggestion) also gives ``rings``: its pixels traced on a grid of at most ``MASK_GRID``
 cells a side, the outer ring and the holes of each part, so a thumbnail fills the pixels and not only the box
 around them. Values are relative to the image (0 to 1) and rounded; a long ring keeps every n-th vertex, and
@@ -25,6 +26,7 @@ from pydantic import BaseModel
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.labeling.classes.constants import SHAPE_TYPES
 from continuous_learning.labeling.classes.label_index import READ_THREADS
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.geometry import mask_to_polygons
@@ -32,6 +34,7 @@ from continuous_learning.labeling.shapes.mask_files import resolve
 from continuous_learning.labeling.shapes.mask_review import KINDS
 from continuous_learning.web.api.deps import LabelsDep
 from continuous_learning.web.api.images.images_views import parse_ids
+from continuous_learning.web.api.labels.mask_suggestions import version_gives_scores
 from continuous_learning.web.api.projects.projects_api import TYPE_PATH
 
 router = APIRouter(prefix="/api")
@@ -53,6 +56,7 @@ class OutlineOut(BaseModel):
     rings: list[list[list[float]]] | None = None
     suggested: bool = False
     level: str | None = None  # how sure the model is of a suggestion (likely, uncertain, dont_know)
+    score: float | None = None  # the model score of a suggestion (null on an image kept to measure)
 
 
 class OutlinesOut(BaseModel):
@@ -118,15 +122,19 @@ def mask_rings(folder: Path, image_id: str, item: dict[str, object]) -> list[lis
 
 
 def outline_of(
-    item: dict[str, object], suggested: bool = False, rings: list[list[list[float]]] | None = None
+    item: dict[str, object],
+    suggested: bool = False,
+    rings: list[list[list[float]]] | None = None,
+    no_score: bool = False,
 ) -> OutlineOut | None:
     """Give the outline of one stored object or suggestion.
 
     Args:
         item: the object as the label file keeps it (``kind``, ``class``, ``bbox`` or ``points``).
         suggested: True for a guess of a model, which a thumbnail draws apart from the labels (dashed by its
-            ``level``).
+            ``level``, with its ``score`` in the tooltip).
         rings: the traced pixels of a mask or a region (``mask_rings``).
+        no_score: True to leave the score of a suggestion out (an image kept to measure, hard masks).
 
     Returns:
         The outline, or None for an object with nothing to draw.
@@ -135,16 +143,29 @@ def outline_of(
     class_id = str(item.get("class", ""))
     stated = item.get("level")
     level = stated if suggested and isinstance(stated, str) else None
+    found = item.get("score")
+    score = float(found) if suggested and not no_score and isinstance(found, (int, float)) else None
     points = item.get("points")
     if kind == "polygon" and isinstance(points, list) and len(points) >= 3:
         return OutlineOut(
-            class_id=class_id, kind=kind, points=thin_ring(points), suggested=suggested, level=level
+            class_id=class_id,
+            kind=kind,
+            points=thin_ring(points),
+            suggested=suggested,
+            level=level,
+            score=score,
         )
     bbox = item.get("bbox")
     if isinstance(bbox, list) and len(bbox) == 4:
         rounded = [round(float(value), DIGITS) for value in bbox]
         return OutlineOut(
-            class_id=class_id, kind=kind, bbox=rounded, rings=rings, suggested=suggested, level=level
+            class_id=class_id,
+            kind=kind,
+            bbox=rounded,
+            rings=rings,
+            suggested=suggested,
+            level=level,
+            score=score,
         )
     return None
 
@@ -154,6 +175,7 @@ def outlines_of(
     suggestions: Iterable[JsonObject],
     folder: Path | None = None,
     image_id: str = "",
+    no_score: bool = False,
 ) -> list[OutlineOut]:
     """Give the outlines of an image: its objects, then its pending suggestions, at most ``OBJECTS_MAX``.
 
@@ -162,13 +184,14 @@ def outlines_of(
         suggestions: the guesses of a model still waiting for an answer.
         folder: the folder of the project, to trace the masks (None draws a mask as its box).
         image_id: the image.
+        no_score: True to leave the scores of the suggestions out (``outline_of``).
 
     Returns:
         The outlines to draw.
     """
     tagged = chain(((item, False) for item in objects), ((item, True) for item in suggestions))
     drawn = (
-        outline_of(item, guess, mask_rings(folder, image_id, item) if folder is not None else None)
+        outline_of(item, guess, mask_rings(folder, image_id, item) if folder is not None else None, no_score)
         for item, guess in tagged
     )
     return list(islice((outline for outline in drawn if outline is not None), OBJECTS_MAX))
@@ -194,7 +217,12 @@ def image_outlines(
         record = labels.get(project_id, image_id, annotation_type=annotation_type)
     except ImageNotFound:
         return None
-    drawn = outlines_of(record.objects, record.suggestions, folder, image_id)
+    model = record.suggestions[0].get("model") if record.suggestions else None
+    shaped = annotation_type in SHAPE_TYPES and isinstance(model, int)
+    hard = shaped and version_gives_scores(folder, model) is False  # hard masks have no score
+    drawn = outlines_of(
+        record.objects, record.suggestions, folder, image_id, record.reference_hidden() or hard
+    )
     return image_id, drawn, len(record.suggestions)
 
 

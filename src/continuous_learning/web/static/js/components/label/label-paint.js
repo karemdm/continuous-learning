@@ -16,7 +16,7 @@ import { positionText, queueTitle } from "./label-queue.js";
 import { historyLines } from "./label-history.js";
 import { canFinishJob, createScopeStrip, finishJob } from "./label-scope.js";
 import { noneChip } from "../class-set.js";
-import { DONT_KNOW, personChip, rejectedNote, setSuggestionChip, suggestionChip } from "../provenance-chip.js";
+import { DONT_KNOW, addScore, personChip, rejectedNote, setSuggestionChip, suggestionChip } from "../provenance-chip.js";
 import { emptyList } from "../review/review-empty.js";
 import { accept, otherSide, reject, rejectClass, sendToLabel } from "./label-answer.js";
 import { isChecking, paintCheck, showCheckEnd } from "./label-check.js";
@@ -168,6 +168,7 @@ export function paintCurrent(s) {
           item: guessed,
           level: guess.level,
           anomaly: s.project.type === ANOMALY,
+          score: guessScore(s, image, guess),
           set: several ? setItems(s, guess) : null,
           second: several ? null : (s.byId.get(guess.top[1]?.class_id) ?? null),
           model: guess.model,
@@ -182,7 +183,7 @@ export function paintCurrent(s) {
     holder.replaceChildren(
       ...held,
       ...(guess
-        ? [strip(s, guess, guessed), answerButtons(s, guessed), setDrops(s, guess), rejectedLine(s, guess, guessed)].filter(Boolean)
+        ? [strip(s, guess, guessed, image), answerButtons(s, guessed), setDrops(s, guess), rejectedLine(s, guess, guessed)].filter(Boolean)
         : held.length > 0 || s.loadingSuggestion === image.id ? [] : [el("span", { class: "current-state", text: t(noLabelKey(s)), title: t(noLabelKey(s)) })]),
     );
     return;
@@ -219,17 +220,30 @@ function setChips(s, image, source) {
 }
 
 /**
- * Build the chip of the suggestion in the strip; it is described by the note of the classes rejected there.
+ * Give the model score of the suggestion on screen, as the chip shows it beside the level (`addScore`).
+ * @param {Object} s - the state of the editor.
+ * @param {Object} image - the image on screen.
+ * @param {Object} guess - its suggestion, with `score` and, in the anomaly type, `threshold`.
+ * @returns {?Object} the score; null on an image kept to measure, which never shows one.
+ */
+function guessScore(s, image, guess) {
+  return isHeld(s, image) ? null : { value: guess.score ?? null, threshold: guess.threshold ?? null, anomaly: s.project.type === ANOMALY };
+}
+
+/**
+ * Build the chip of the suggestion in the strip, with the model score beside the level; it is described by the note
+ * of the classes rejected there.
  * @param {Object} s - the state of the editor.
  * @param {Object} guess - the suggestion on screen.
  * @param {Object|null} guessed - the suggested class, or null.
+ * @param {Object} image - the image on screen.
  * @returns {HTMLElement} the chip.
  */
-function strip(s, guess, guessed) {
+function strip(s, guess, guessed, image) {
   const rejected = rejectedItems(s, guess);
-  const chip = s.multi && Array.isArray(guess.classes)
+  const chip = addScore(s.multi && Array.isArray(guess.classes)
     ? setSuggestionChip(setItems(s, guess), guess.level, rejected)
-    : suggestionChip(guessed, guess.level, "", rejected, s.project.type === ANOMALY);
+    : suggestionChip(guessed, guess.level, "", rejected, s.project.type === ANOMALY), guessScore(s, image, guess));
   if (rejected.length > 0 || rejectedNone(s, guess)) {
     chip.setAttribute("aria-describedby", "label-suggest-note");
   }

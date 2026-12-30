@@ -5,7 +5,7 @@ from typing import Any
 
 from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_labels import InvalidRequest
-from continuous_learning.core.errors_projects import TypeNotAvailable
+from continuous_learning.core.errors_projects import DamagedFile, TypeNotAvailable
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.accept import pending_pool
 from continuous_learning.labeling.boxes.review import standing_rejections
@@ -18,6 +18,8 @@ from continuous_learning.labeling.classes.records import LabelRecord
 from continuous_learning.labeling.classes.review import rejected_classes, rejected_none
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.learning.likely import likely_calibration
+from continuous_learning.ml.versions.models import read_card
+from continuous_learning.projects.project_models import ANOMALY
 from continuous_learning.web.api.deps import LabelsDep, TasksDep
 from continuous_learning.web.api.labels.mask_suggestions import (
     live_masks,
@@ -35,6 +37,7 @@ from continuous_learning.web.api.models.learn_schemas import NearOut, TopOut
 # the types whose suggestions a scope can count, sample and accept
 SCOPE_TYPES = BOX_TYPES | SHAPE_TYPES | IMAGE_CLASS_TYPES
 SCOPE_NAMES = ", ".join(sorted(SCOPE_TYPES))  # what ``type_not_available`` names for another type
+ANOMALY_THRESHOLD = 0.5  # the threshold of a version on the scale of its anomaly score (``map_values``)
 
 
 def require_scope_type(annotation_type: str) -> None:
@@ -82,8 +85,89 @@ def live_suggestion(record: LabelRecord, include_reference: bool = True) -> dict
     return dict(record.suggestions[0])
 
 
+def shown_score(guess: dict[str, Any], normal: str | None) -> float | None:
+    """Give the model score a screen shows beside the level of a suggestion (never a probability).
+
+    Args:
+        guess: the live suggestion of the image.
+        normal: the id of the Normal class in the anomaly type, None in another type.
+
+    Returns:
+        The score of the first class (of the suggested set with several classes per image); in the anomaly
+        type how different from Normal the image is, 0 to 1; None when the suggestion has no score.
+    """
+    ranked = guess["classes"] if "classes" in guess else guess.get("top", [])
+    if normal is None:
+        return float(ranked[0]["score"]) if ranked else None
+    side = next((item for item in ranked if item["class"] != normal), None)
+    if side is not None:
+        return round(float(side["score"]), 4)
+    return next((round(1.0 - float(item["score"]), 4) for item in ranked), None)
+
+
+def anomaly_threshold(project_dir: Path, number: int | None) -> float | None:
+    """Give the threshold of an anomaly version on the scale of the score a screen shows.
+
+    Args:
+        project_dir: the project folder.
+        number: the version, or None.
+
+    Returns:
+        ``ANOMALY_THRESHOLD`` when the version has a threshold, None without one or when its card cannot be
+        read.
+    """
+    if number is None:
+        return None
+    try:
+        levels = read_card(project_dir, number).get("levels")
+    except (DamagedFile, OSError):
+        return None
+    return ANOMALY_THRESHOLD if isinstance(levels, dict) and levels.get("threshold") is not None else None
+
+
+def anomaly_of(
+    labels: Labels, project_id: str, annotation_type: str, record: LabelRecord
+) -> tuple[str | None, float | None] | None:
+    """Give what the score of an anomaly suggestion is read with: the Normal class and the threshold.
+
+    Args:
+        labels: the label store.
+        project_id: the project.
+        annotation_type: the annotation type.
+        record: the label of the image.
+
+    Returns:
+        The id of the Normal class and the threshold of the version that suggested (``anomaly_threshold``);
+        None in another type.
+    """
+    if annotation_type != ANOMALY:
+        return None
+    classes = labels.projects.get(project_id).classes_of(annotation_type)
+    normal = next((item.id for item in classes if item.reserved), None)
+    model = record.suggestions[0].get("model") if record.suggestions else None
+    number = model if isinstance(model, int) else None
+    return normal, anomaly_threshold(labels.projects.path_of(project_id), number)
+
+
+def top_out(items: list[dict[str, Any]], blind: bool) -> list[TopOut]:
+    """Turn ranked classes into their JSON shape.
+
+    Args:
+        items: the classes with their scores, best first.
+        blind: True on an image kept to measure: the scores are left out.
+
+    Returns:
+        The classes, each with its score or null.
+    """
+    return [TopOut(class_id=item["class"], score=None if blind else item["score"]) for item in items]
+
+
 def suggestion_out(
-    record: LabelRecord, images: Images, project_id: str, include_reference: bool = False
+    record: LabelRecord,
+    images: Images,
+    project_id: str,
+    include_reference: bool = False,
+    anomaly: tuple[str | None, float | None] | None = None,
 ) -> SuggestionOut:
     """Turn the suggestion of an image into its JSON shape (examples that left the project are dropped).
 
@@ -92,10 +176,12 @@ def suggestion_out(
         images: the image store.
         project_id: the project.
         include_reference: True to give the guess of an image whose reference no person has seen.
+        anomaly: in the anomaly type, the id of the Normal class and the threshold of the version
+            (``anomaly_threshold``); None in another type.
 
     Returns:
         The response model; ``rejected`` lists only the rejections that still stand (not the forgotten ones),
-        as the image list does.
+        as the image list does. On an image kept to measure every score is null.
     """
     guess = live_suggestion(record, include_reference)
     if guess is None:
@@ -111,13 +197,15 @@ def suggestion_out(
         )
     known = images.load(project_id)
     standing = rejected_classes(record.rejected_suggestions)  # a rejection a person forgot no longer counts
+    blind = record.reference_hidden()
+    normal, threshold = anomaly if anomaly is not None else (None, None)
     return SuggestionOut(
         image_id=record.image_id,
         has_suggestion=True,
         model=guess.get("model"),
         class_id=guess.get("class"),
         level=guess.get("level"),
-        top=[TopOut(class_id=item["class"], score=item["score"]) for item in guess.get("top", [])],
+        top=top_out(guess.get("top", []), blind),
         near=[
             NearOut(image_id=item["image"], class_id=item["class"], similarity=item["similarity"])
             for item in guess.get("near", [])
@@ -126,10 +214,10 @@ def suggestion_out(
         rev=record.rev,
         run=guess.get("run"),
         rejected=[str(name) for name in guess.get("rejected", []) if name in standing],
-        classes=None
-        if "classes" not in guess
-        else [TopOut(class_id=item["class"], score=item["score"]) for item in guess["classes"]],
+        classes=None if "classes" not in guess else top_out(guess["classes"], blind),
         rejected_none=bool(guess.get("rejected_none")) and rejected_none(record.rejected_suggestions),
+        score=None if blind else shown_score(guess, normal),
+        threshold=None if blind else threshold,
     )
 
 
@@ -144,9 +232,11 @@ def box_suggestion_out(record: LabelRecord, include_reference: bool = False) -> 
         The response model: ``has_suggestion`` is true when at least one box waits for an answer, ``model``
         and ``run`` are those of the first one; ``rejected_boxes`` counts the ones a person
         refused before and did not forget.
-        An image kept to measure that nobody has seen gives none unless ``include_reference``.
+        An image kept to measure that nobody has seen gives none unless ``include_reference``, and then
+        without their scores.
     """
     held = record.reference_hidden(include_reference)
+    blind = record.reference_hidden()
     guesses = [] if held else [item for item in record.suggestions if item.get("kind") == "box"]
     first = guesses[0] if guesses else {}
     return SuggestionOut(
@@ -164,7 +254,7 @@ def box_suggestion_out(record: LabelRecord, include_reference: bool = False) -> 
                 id=str(item["id"]),
                 class_id=str(item["class"]),
                 bbox=[float(value) for value in item["bbox"]],
-                score=float(item["score"]),
+                score=None if blind else float(item["score"]),
                 level=str(item["level"]),
                 check=bool(item.get("check")),
             )

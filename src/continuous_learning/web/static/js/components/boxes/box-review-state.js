@@ -73,10 +73,11 @@ export function sameBox(a, b) {
  * Tell whether the slider and the toggles of the levels show a suggestion.
  * @param {Object} s - the state of the review (`createReviewState`).
  * @param {Object} item - the suggestion.
- * @returns {boolean} true when its score and its level pass.
+ * @returns {boolean} true when its score and its level pass (a box without a score, on an image kept to measure,
+ *   passes the slider).
  */
 export function shown(s, item) {
-  return Number(item.score ?? 0) >= s.threshold && s.levels.has(item.level);
+  return (item.score == null || Number(item.score) >= s.threshold) && s.levels.has(item.level);
 }
 
 /** The suggestions that wait for an answer, the test of one that is drawn and those the keys can reach. */

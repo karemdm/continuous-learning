@@ -4,7 +4,8 @@ The list item carries no level (see the rule of the suggestion), and neither doe
 count: the held image matches no ``level`` filter, goes after every level in the review order and is in no
 per-level count. So whatever level the model guessed for it, every query answers the same, and a person
 cannot infer the level before "Show suggestion" on that one image. The one-image route of the label
-(``GET .../labels/{image_id}``) gives no suggestion for it either, for classification and for boxes.
+(``GET .../labels/{image_id}``) gives no suggestion for it either, for classification and for boxes, and the
+suggestion route gives no score for it even when the person asks to see its suggestion.
 """
 
 import pytest
@@ -20,6 +21,8 @@ from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.projects import Projects
 from continuous_learning.web.api.labels.labels_api import get_type_label
+from continuous_learning.web.api.labels.outlines_api import image_outlines
+from continuous_learning.web.api.labels.suggestions_api import get_suggestion
 
 LEVELS = ("likely", "uncertain", "dont_know")
 HELD = "a" * 16
@@ -172,3 +175,24 @@ def test_the_label_route_gives_no_box_suggestion_for_an_image_kept_to_measure(tm
         plain = get_type_label(pid, "detection", OTHERS["likely"], labels)
         assert held.suggestions == [] and held.has_reference
         assert [item["kind"] for item in plain.suggestions] == ["box"]
+
+
+def test_the_suggestion_route_never_gives_a_score_of_an_image_kept_to_measure(tmp_path):
+    labels, pid, workspace = build(tmp_path / "ws", "likely")
+    with workspace:
+        held = get_suggestion(pid, "classification", HELD, labels.images, labels, include_reference=True)
+    assert held.has_suggestion and held.level == "likely"
+    assert held.score is None and held.threshold is None and all(item.score is None for item in held.top)
+
+
+def test_the_boxes_of_an_image_kept_to_measure_never_give_their_score(tmp_path):
+    labels, pid, workspace = box_project(tmp_path / "ws")
+    with workspace:
+        held = get_suggestion(pid, "detection", HELD, labels.images, labels, include_reference=True)
+        plain = get_suggestion(pid, "detection", OTHERS["likely"], labels.images, labels)
+        folder = labels.projects.path_of(pid)
+        both = (HELD, OTHERS["likely"])
+        outlines = {image: image_outlines(labels, pid, "detection", folder, image) for image in both}
+    assert [item.score for item in held.boxes] == [None] and [item.score for item in plain.boxes] == [0.9]
+    assert [item.score for item in outlines[HELD][1]] == [None]
+    assert [item.score for item in outlines[OTHERS["likely"]][1]] == [0.9]

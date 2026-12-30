@@ -18,6 +18,7 @@ import { t } from "../shell/i18n.js";
 import { ALL } from "../shell/image-filter.js";
 import { SHAPE_TYPES } from "../shell/types.js";
 import { markCell, paintClass } from "./grid/grid-cells.js";
+import { readTileScore } from "./grid/grid-score.js";
 import { clearSelection, loadedImages, moveTo, onGridClick, onGridDoubleClick, onGridFocus, onGridKey, readSelected, selectEverything, selectMatching, setActive } from "./grid/grid-keys.js";
 import { PAGE_SIZE, cellAt, draw, ensureImage, isNewImage, loadPage, readAgain, readShownAgain, schedule, scrollToIndex } from "./grid/grid-window.js";
 
@@ -140,6 +141,7 @@ function listen(s) {
   signal.addEventListener("abort", () => resize.disconnect(), { once: true });
   s.list.addEventListener("click", (event) => onGridClick(s, event));
   s.list.addEventListener("dblclick", (event) => onGridDoubleClick(s, event));
+  s.list.addEventListener("pointerover", (event) => readTileScore(s, event));  // the score of a suggestion chip
   s.list.addEventListener("focusin", (event) => onGridFocus(s, event));
   s.list.addEventListener("keydown", (event) => onGridKey(s, event));
 }

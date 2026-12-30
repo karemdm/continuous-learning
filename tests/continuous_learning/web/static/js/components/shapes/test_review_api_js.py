@@ -213,7 +213,8 @@ return [api.scores(), api.tally(), api.scored(), view(make([],
   view(make([], { found: { model: 1 } })).model()];
 """,
     )
-    assert found == [[0, 0.3, 0.9], {"shown": 1, "total": 3}, True, False, None, 1]
+    # a suggestion with no score adds no step and is shown
+    assert found == [[0.3, 0.9], {"shown": 2, "total": 3}, True, False, None, 1]
 
 
 @needs_node

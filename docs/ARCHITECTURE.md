@@ -626,7 +626,7 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
 - **Suggested boxes** (`labeling/boxes/review.py`; the checks of an answer, its write, its undo and the storing of
   the suggestions of a version are shared with masks in `labeling/review_store.py`). A detection version writes, for an image nobody labelled in the
   type, one suggestion per box: `{id: "s1", kind: "box", class, bbox, score, level, model, run}`, `bbox` relative,
-  `level` `likely` or `uncertain` (never shown as a number), ordered Uncertain first then by score, so the level
+  `level` `likely` or `uncertain` (a word, with the score beside it), ordered Uncertain first then by score, so the level
   the index keeps for the image is the least sure one (`Labels.suggest_boxes_many`; `rev` and the boxes never
   change, `rejected_suggestions` stay). Each box is one review unit of the same routes: `accept` adds it to the
   label as `confirmed` (`accepted_batch` with `batch`), `correct` with another class of the type as `corrected`,

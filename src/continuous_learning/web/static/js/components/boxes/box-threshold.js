@@ -4,8 +4,8 @@
  *
  * The slider goes from "Few and sure" (only the boxes with the highest scores) to "Many and risky" (every
  * suggestion). Its steps are the cutoffs the server places by rank of the scores of the project (`thresholds` of
- * `GET .../suggestions/summary`), so each step adds a similar number of boxes; the number of the score is never
- * shown. It only hides: nothing stored changes. The place is kept per project in the browser. `[` and `]` move it one
+ * `GET .../suggestions/summary`), so each step adds a similar number of boxes; the slider shows no number (the chip
+ * of the selected box gives its score). It only hides: nothing stored changes. The place is kept per project in the browser. `[` and `]` move it one
  * step. When it hides every box of the image the count says so with "Show more".
  *
  * "Accept all Likely (whole task)…" (job, task or project, as the scope bar says) opens the batch dialog

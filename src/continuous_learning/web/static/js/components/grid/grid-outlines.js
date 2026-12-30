@@ -3,7 +3,7 @@
  * filled from its traced pixels), and the suggestions of a model that wait for an answer (dashed: a guess, never a
  * label; a suggested mask or region fills its pixels and a dashed box frames them, as on the Label screen; the dash
  * says the level, as there: long for Likely, even for Uncertain, dotted for Don't know, and the corner mark of the
- * tile counts them), and
+ * tile counts them, and its tooltip gives their model scores), and
  * the switch of the grid toolbar that shows or hides them (with the object count of the corner mark). The switch is
  * remembered per project and starts on. The outlines of the tiles drawn together are read in one request
  * (`GET .../outlines?ids=`) and kept by image and object count, so scrolling back draws them without a request.
@@ -16,6 +16,7 @@ import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
 import { readSetting, writeSetting } from "../../shell/store.js";
 import { isObjectType } from "../../shell/types.js";
+import { outlineScores, showOutlineScores } from "./grid-score.js";
 
 /** The most images read in one request. */
 const BATCH_MAX = 120;
@@ -171,6 +172,8 @@ function draw(o, cell, image, items, guesses) {
   if (count) {
     count.textContent = cell.dataset.guesses;
   }
+  cell.dataset.scores = outlineScores(items, image);
+  showOutlineScores(cell);
   const { width, height } = image;
   if (items.length === 0 || !width || !height) {
     return;
