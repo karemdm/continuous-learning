@@ -132,6 +132,24 @@ def test_a_refused_path_is_written_under_the_field_and_the_dialog_stays_open():
 
 
 @needs_node
+def test_the_message_about_a_refused_path_goes_away_on_the_first_edit_of_the_field():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        reply = { ok: false, status: 400, data: { code: "folder_not_found", detail: "No such folder" } };
+        open();
+        field().value = "/nowhere";
+        await press();
+        field().value = "/somewhere";
+        field().dispatchEvent(new Event("input"));
+        return { error: document.querySelector("#folder-error").textContent, invalid: field().getAttribute("aria-invalid") };
+        """,
+    )
+    assert shown == {"error": "", "invalid": None}
+
+
+@needs_node
 def test_the_dialog_says_the_folder_is_being_read_while_the_server_answers_and_clears_it_when_refused():
     shown = dom_run(
         MODULE,
