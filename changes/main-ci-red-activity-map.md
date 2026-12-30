@@ -1,0 +1,1 @@
+- Internal: two tests follow the Activity row layout and the Map tab of Data.
