@@ -11,6 +11,7 @@ from continuous_learning.data.importing.video_ingest import (
     DEFAULT_EVERY_SECONDS,
     DEFAULT_MAX_FRAMES,
     MAX_FRAMES_LIMIT,
+    MIN_EVERY_SECONDS,
     FramePlan,
     check_video,
     frame_numbers,
@@ -47,7 +48,7 @@ class VideoFramesIn(Strict):
 
     path: TypedPath
     every_frames: int | None = Field(default=None, ge=1, le=EVERY_FRAMES_MAX)
-    every_seconds: float | None = Field(default=None, gt=0, le=EVERY_SECONDS_MAX)
+    every_seconds: float | None = Field(default=None, ge=MIN_EVERY_SECONDS, le=EVERY_SECONDS_MAX)
     start: float = Field(default=0.0, ge=0)
     end: float | None = Field(default=None, gt=0)
     max_frames: int = Field(default=DEFAULT_MAX_FRAMES, ge=1, le=MAX_FRAMES_LIMIT)

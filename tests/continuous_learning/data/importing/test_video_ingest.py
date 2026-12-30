@@ -40,6 +40,15 @@ def test_the_cap_spreads_the_frames_from_the_first_to_the_last():
     assert spread([4, 5, 6], 1) == [4] and spread([4, 5], 5) == [4, 5]
 
 
+def test_the_work_of_a_plan_grows_with_the_frames_kept_not_with_the_step_or_the_length():
+    assert frame_numbers(TEN_SECONDS, FramePlan(every_seconds=1e-7)) == list(range(250))
+    endless = VideoInfo(fps=30.0, frames=10**12, width=1, height=1)
+    taken = frame_numbers(endless, FramePlan(every_frames=1, max_frames=3))
+    assert taken == [0, 500_000_000_000, 999_999_999_999]
+    summary = plan_summary(endless, FramePlan(every_frames=1), "long.mp4")["plan"]
+    assert summary["count"] == 1000 and summary["capped"] is True
+
+
 @pytest.mark.parametrize("plan", [FramePlan(start=11.0), FramePlan(start=3.0, end=2.0)])
 def test_a_range_with_no_frame_is_refused(plan):
     with pytest.raises(AppError) as raised:

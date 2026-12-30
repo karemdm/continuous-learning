@@ -90,6 +90,7 @@ def test_the_plan_gives_thumbnails_of_the_frames_taken_only_when_asked(client, p
     [
         ({"every_frames": 2, "every_seconds": 1}, 422, "invalid_request"),
         ({"every_frames": 0}, 422, "invalid_request"),
+        ({"every_seconds": 1e-7}, 422, "invalid_request"),
         ({"start": 9}, 422, "video_range_empty"),
         (
             {"path": "C:/missing/clip.mp4" if sys.platform == "win32" else "/missing/clip.mp4"},

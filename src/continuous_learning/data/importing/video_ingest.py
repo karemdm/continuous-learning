@@ -13,6 +13,7 @@ holds what does not decode anything, so the core stays without OpenCV:
 
 import math
 import shutil
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -40,6 +41,7 @@ VIDEO_EXTENSIONS: tuple[str, ...] = (
 VIDEOS_FOLDER = "videos"  # in the project folder: the originals and what was read of them
 GROUP_PREFIX = "video:"  # the group of the frames of a video: this and the id of the video
 DEFAULT_EVERY_SECONDS = 1.0
+MIN_EVERY_SECONDS = 0.001  # the shortest step in seconds a plan accepts (under a frame takes every frame)
 DEFAULT_MAX_FRAMES = 1000  # frames one import takes at most unless asked otherwise
 MAX_FRAMES_LIMIT = 100_000
 FRAME_DIGITS = 7  # frame numbers in the names of the files: f0000042.jpg
@@ -199,47 +201,61 @@ def frame_range(info: VideoInfo, plan: FramePlan) -> tuple[int, int]:
     return first, last
 
 
-def spread(frames: list[int], most: int) -> list[int]:
+def spread(frames: Sequence[int], most: int) -> list[int]:
     """Keep at most ``most`` frames, evenly spread from the first to the last.
 
     Args:
-        frames: the frames, in order.
+        frames: the frames, in order (a ``range`` is not listed: only the frames kept are read).
         most: the most to keep (at least 1).
 
     Returns:
         The frames kept, in order.
     """
     if len(frames) <= most:
-        return frames
+        return list(frames)
     if most == 1:
-        return frames[:1]
+        return [frames[0]]
     step = (len(frames) - 1) / (most - 1)
     return [frames[round(index * step)] for index in range(most)]
 
 
-def planned_numbers(info: VideoInfo, plan: FramePlan) -> list[int]:
-    """Give every frame the steps of the plan reach, before ``max_frames`` is applied.
+def frame_step(info: VideoInfo, plan: FramePlan) -> float:
+    """Give the frames between two frames the plan takes.
 
     Args:
         info: the video.
         plan: the plan.
 
     Returns:
-        The frame numbers, in order, without repeats.
+        ``every_frames``, or ``every_seconds`` in frames; at least 1 (a shorter step takes every frame).
+    """
+    if plan.every_frames is not None:
+        return float(plan.every_frames)
+    return max(plan.every_seconds * info.fps, 1.0)
+
+
+def planned_count(info: VideoInfo, plan: FramePlan) -> int:
+    """Count the frames the steps of the plan reach, before ``max_frames`` is applied.
+
+    Args:
+        info: the video.
+        plan: the plan.
+
+    Returns:
+        The number of steps from the first frame of the range to its last.
 
     Raises:
         VideoRangeEmpty: if no frame lies between the start and the end.
     """
     first, last = frame_range(info, plan)
-    if plan.every_frames is not None:
-        return list(range(first, last + 1, plan.every_frames))
-    step = plan.every_seconds * info.fps
-    count = math.floor((last - first) / step + 1e-9) + 1
-    return sorted({first + round(index * step) for index in range(count)})
+    return math.floor((last - first) / frame_step(info, plan) + 1e-9) + 1
 
 
 def frame_numbers(info: VideoInfo, plan: FramePlan) -> list[int]:
     """Give the frames the plan takes.
+
+    Only the steps kept are computed, so the work grows with ``max_frames``, not with the length of the video
+    or the smallness of the step.
 
     Args:
         info: the video.
@@ -251,7 +267,10 @@ def frame_numbers(info: VideoInfo, plan: FramePlan) -> list[int]:
     Raises:
         VideoRangeEmpty: if no frame lies between the start and the end.
     """
-    return spread(planned_numbers(info, plan), plan.max_frames)
+    first, last = frame_range(info, plan)
+    step = frame_step(info, plan)
+    steps = spread(range(planned_count(info, plan)), plan.max_frames)
+    return sorted({min(last, first + round(index * step)) for index in steps})
 
 
 def plan_summary(info: VideoInfo, plan: FramePlan, name: str) -> JsonObject:
@@ -269,8 +288,8 @@ def plan_summary(info: VideoInfo, plan: FramePlan, name: str) -> JsonObject:
     Raises:
         VideoRangeEmpty: if no frame lies between the start and the end.
     """
-    planned = planned_numbers(info, plan)
-    frames = spread(planned, plan.max_frames)
+    planned = planned_count(info, plan)
+    frames = frame_numbers(info, plan)
     return {
         "video": {"name": name, **info.to_json()},
         "plan": {
@@ -278,7 +297,7 @@ def plan_summary(info: VideoInfo, plan: FramePlan, name: str) -> JsonObject:
             "count": len(frames),
             "first": frames[0],
             "last": frames[-1],
-            "capped": len(planned) > len(frames),
+            "capped": planned > len(frames),
         },
     }
 

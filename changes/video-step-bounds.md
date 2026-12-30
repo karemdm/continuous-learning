@@ -1,0 +1,1 @@
+- A video plan or import with a very small step answers at once, refuses a step under 0.001 s, and Cancel stops the import before the frames are read.
