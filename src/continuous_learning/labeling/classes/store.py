@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, cast
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_data import ImageNotFound
@@ -662,6 +662,115 @@ class LabelStore:
                     save_cache(index, cache)
                 self._indexes[(project_id, annotation_type)] = index
             return index
+
+    def _kept[T](
+        self,
+        project_id: str,
+        annotation_type: str,
+        key: tuple[str, ...],
+        basis: object,
+        build: Callable[[], T],
+    ) -> T:
+        """Give a value of the whole project, kept with the index until a write or a change of its basis.
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+            key: the name of the value (``"summary"``, ``"facts"``...) and what else tells it apart; the
+                annotation type is added.
+            basis: what the value is made from (a new object makes it again); None for a value that only a
+                write changes.
+            build: makes the value, under the lock of the project.
+
+        Returns:
+            The value; the same object while no label is written and the basis is the same object.
+        """
+        key = (*key, annotation_type)
+        with self.projects.lock(project_id):
+            summaries = self._index(project_id, annotation_type).summaries
+            kept = summaries.get(key)
+            if kept is not None and kept[0] is basis:
+                return cast(T, kept[1])
+            value = build()
+            summaries[key] = (basis, value)
+            return value
+
+    def _active(
+        self, project_id: str, annotation_type: str
+    ) -> tuple[Mapping[str, ImageRecord], dict[str, LabelEntry]]:
+        """Give the images the project lists (none in the trash) with their index entries.
+
+        The answer is kept with the index until a label is written or the images of the project change.
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+
+        Returns:
+            The images and, by id, their entries in the index, in the order of the index. Do not change them.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            DamagedFile: if ``images.json`` cannot be read.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        known = self.images.active(project_id)
+        entries = self._kept(
+            project_id,
+            annotation_type,
+            ("active",),
+            known,
+            lambda: {
+                image_id: entry
+                for image_id, entry in self._index(project_id, annotation_type).entries.items()
+                if image_id in known
+            },
+        )
+        return known, entries
+
+    def _active_entries(self, project_id: str, annotation_type: str) -> dict[str, LabelEntry]:
+        """Give the index entries of the images the project lists (see ``_active``).
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+
+        Returns:
+            Image id to its entry in the index. Do not change it.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            DamagedFile: if ``images.json`` cannot be read.
+        """
+        return self._active(project_id, annotation_type)[1]
+
+    def _from_active[T](
+        self,
+        project_id: str,
+        annotation_type: str,
+        key: tuple[str, ...],
+        build: Callable[[Mapping[str, ImageRecord], dict[str, LabelEntry]], T],
+    ) -> T:
+        """Give what ``build`` makes of the active images and entries, kept until they change (``_kept``).
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+            key: the name of the answer and what else tells it apart.
+            build: makes the answer from the images and the entries of ``_active``, under the lock.
+
+        Returns:
+            The answer; the same object while no label is written and the images do not change.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            DamagedFile: if ``images.json`` cannot be read.
+        """
+        known, entries = self._active(project_id, annotation_type)
+        return self._kept(project_id, annotation_type, key, entries, lambda: build(known, entries))
 
     def stamped_records(
         self, project_id: str, annotation_type: str, known: Iterable[str], started: bool = False

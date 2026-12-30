@@ -1,9 +1,9 @@
 """Listing, counting and summarising the labels of a project."""
 
 from collections import Counter
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from itertools import islice
-from typing import NamedTuple, cast
+from typing import NamedTuple
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.storage import JsonObject
@@ -37,6 +37,7 @@ from continuous_learning.labeling.classes.filters import (
 )
 from continuous_learning.labeling.classes.label_index import (
     LabelEntry,
+    LabelIndex,
 )
 from continuous_learning.labeling.classes.review import (
     is_check,
@@ -270,22 +271,20 @@ class LabelQueries(BoxLabels):
         """
         project = self.projects.get(project_id)
         require_type(project, annotation_type)
-        known = self.images.active(project_id)
-        if only is not None:
-            known = {image_id: known[image_id] for image_id in only if image_id in known}
         class_ids = [item.id for item in project.classes_of(annotation_type)]
+        if only is None:
+            return self._from_active(
+                project_id,
+                annotation_type,
+                ("summary", *class_ids),
+                lambda known, _: _summary_of(
+                    self._index(project_id, annotation_type), known, annotation_type, class_ids
+                ),
+            )
+        known = self.images.active(project_id)
+        chosen = {image_id: known[image_id] for image_id in only if image_id in known}
         with self.projects.lock(project_id):
-            index = self._index(project_id, annotation_type)
-            key = (annotation_type, *class_ids)
-            kept = index.summaries.get(key) if only is None else None
-            if kept is not None and kept[0] is known:  # the same images and no write since
-                return cast(LabelSummary, kept[1])
-            found = [entry for image_id, entry in index.entries.items() if image_id in known]
-            damaged = tuple(sorted(image_id for image_id in index.damaged if image_id in known))
-            summary = summarize(annotation_type, known, found, damaged, class_ids)
-            if only is None:
-                index.summaries[key] = (known, summary)
-            return summary
+            return _summary_of(self._index(project_id, annotation_type), chosen, annotation_type, class_ids)
 
     def recent_label_times(
         self, project_id: str, since_ns: int, *, annotation_type: str = CLASSIFICATION
@@ -441,109 +440,13 @@ class LabelQueries(BoxLabels):
             A copy of the entries and the ids picked out of them, so a list does not copy and test every
             entry again. Do not change it.
         """
-        with self.projects.lock(project_id):
-            index = self._index(project_id, annotation_type)
-            key = ("listed", annotation_type)
-            kept = index.summaries.get(key)
-            if kept is None:
-                entries = dict(index.entries)
-                classed: dict[str, set[str]] = {}
-                for image_id, entry in entries.items():
-                    for class_id in (
-                        *entry.class_ids,
-                        *(class_id for class_id, count in entry.boxes if count > 0),
-                    ):
-                        classed.setdefault(class_id, set()).add(image_id)
-                listed = Listed(
-                    entries,
-                    frozenset(image_id for image_id, entry in entries.items() if is_settled(entry)),
-                    {class_id: frozenset(ids) for class_id, ids in classed.items()},
-                )
-                kept = (None, listed)  # nothing to compare: a write empties the summaries
-                index.summaries[key] = kept
-            return cast(Listed, kept[1])
-
-    def _active(
-        self, project_id: str, annotation_type: str
-    ) -> tuple[Mapping[str, ImageRecord], dict[str, LabelEntry]]:
-        """Give the images the project lists (none in the trash) with their index entries.
-
-        The answer is kept with the index until a label is written or the images of the project change.
-
-        Args:
-            project_id: the project id.
-            annotation_type: the annotation type.
-
-        Returns:
-            The images and, by id, their entries in the index, in the order of the index. Do not change them.
-
-        Raises:
-            ProjectNotFound: if there is no such project.
-            TypeNotFound: if the project does not have the annotation type.
-            DamagedFile: if ``images.json`` cannot be read.
-        """
-        require_type(self.projects.get(project_id), annotation_type)
-        known = self.images.active(project_id)
-        key = ("active", annotation_type)
-        with self.projects.lock(project_id):
-            index = self._index(project_id, annotation_type)
-            kept = index.summaries.get(key)
-            if kept is None or kept[0] is not known:
-                entries = {image_id: entry for image_id, entry in index.entries.items() if image_id in known}
-                kept = (known, entries)
-                index.summaries[key] = kept
-            return known, cast(dict[str, LabelEntry], kept[1])
-
-    def _active_entries(self, project_id: str, annotation_type: str) -> dict[str, LabelEntry]:
-        """Give the index entries of the images the project lists (see ``_active``).
-
-        Args:
-            project_id: the project id.
-            annotation_type: the annotation type.
-
-        Returns:
-            Image id to its entry in the index. Do not change it.
-
-        Raises:
-            ProjectNotFound: if there is no such project.
-            TypeNotFound: if the project does not have the annotation type.
-            DamagedFile: if ``images.json`` cannot be read.
-        """
-        return self._active(project_id, annotation_type)[1]
-
-    def _from_active[T](
-        self,
-        project_id: str,
-        annotation_type: str,
-        key: tuple[str, ...],
-        build: Callable[[Mapping[str, ImageRecord], dict[str, LabelEntry]], T],
-    ) -> T:
-        """Give what ``build`` makes of the active images and entries, kept until they change.
-
-        Args:
-            project_id: the project id.
-            annotation_type: the annotation type.
-            key: what the answer is kept under, with the annotation type.
-            build: makes the answer from the images and the entries of ``_active``.
-
-        Returns:
-            The answer; the same object while no label is written and the images do not change.
-
-        Raises:
-            ProjectNotFound: if there is no such project.
-            TypeNotFound: if the project does not have the annotation type.
-            DamagedFile: if ``images.json`` cannot be read.
-        """
-        known, entries = self._active(project_id, annotation_type)
-        key = (*key, annotation_type)
-        with self.projects.lock(project_id):
-            summaries = self._index(project_id, annotation_type).summaries
-            kept = summaries.get(key)
-            if kept is not None and kept[0] is entries:
-                return cast(T, kept[1])
-            answer = build(known, entries)
-            summaries[key] = (entries, answer)
-            return answer
+        return self._kept(  # nothing to compare (None): a write empties the kept values
+            project_id,
+            annotation_type,
+            ("listed",),
+            None,
+            lambda: _listing(self._index(project_id, annotation_type)),
+        )
 
     def support(self, project_id: str, *, annotation_type: str = CLASSIFICATION) -> dict[str, str]:
         """Derive the training support of an annotation type from its labels (see ``derive_support``).
@@ -883,24 +786,12 @@ class LabelQueries(BoxLabels):
             TypeNotFound: if the project does not have the annotation type.
             DamagedFile: if ``images.json`` cannot be read.
         """
-        require_type(self.projects.get(project_id), annotation_type)
-        known = self.images.active(project_id)
-        key = ("facts", annotation_type)
-        with self.projects.lock(project_id):
-            index = self._index(project_id, annotation_type)
-            kept = index.summaries.get(key)
-            if kept is not None and kept[0] is known:
-                return cast(TypeFacts, kept[1])
-            labeled = references = 0
-            used = False
-            for image_id, entry in index.entries.items():
-                used = used or entry.started or entry.reference is not None or entry.suggested is not None
-                if image_id in known:
-                    labeled += entry.labeled and not is_pending(entry)
-                    references += role_of(entry) == ROLE_MEASURE
-            facts = TypeFacts(labeled, references, used)
-            index.summaries[key] = (known, facts)
-            return facts
+        return self._from_active(
+            project_id,
+            annotation_type,
+            ("facts",),
+            lambda known, _: _type_facts(self._index(project_id, annotation_type), known),
+        )
 
     def count_for(self, project_id: str, image_ids: Collection[str]) -> LabelCounts:
         """Count the labels, references and suggestions of some images (what deleting them would delete).
@@ -933,3 +824,63 @@ class LabelQueries(BoxLabels):
                     1 for entry in found if entry.suggested is not None and entry.reference is None
                 )
         return LabelCounts(labels, references, suggestions)
+
+
+def _summary_of(
+    index: LabelIndex, known: Mapping[str, ImageRecord], annotation_type: str, class_ids: Sequence[str]
+) -> LabelSummary:
+    """Count the labels of some images from the index (see ``LabelQueries.summary``).
+
+    Args:
+        index: the index of the annotation type.
+        known: the images to count.
+        annotation_type: the annotation type.
+        class_ids: the classes of the annotation type, in the order of the project.
+
+    Returns:
+        The totals, the count per class, the reference labels and the damaged label files.
+    """
+    found = [entry for image_id, entry in index.entries.items() if image_id in known]
+    damaged = tuple(sorted(image_id for image_id in index.damaged if image_id in known))
+    return summarize(annotation_type, known, found, damaged, class_ids)
+
+
+def _listing(index: LabelIndex) -> Listed:
+    """Copy the entries of an index with the ids a list picks out of them (see ``LabelQueries._listed``).
+
+    Args:
+        index: the index of the annotation type.
+
+    Returns:
+        The entries, the settled ids and the ids of each class (by a class or a box of it).
+    """
+    entries = dict(index.entries)
+    classed: dict[str, set[str]] = {}
+    for image_id, entry in entries.items():
+        for class_id in (*entry.class_ids, *(class_id for class_id, count in entry.boxes if count > 0)):
+            classed.setdefault(class_id, set()).add(image_id)
+    return Listed(
+        entries,
+        frozenset(image_id for image_id, entry in entries.items() if is_settled(entry)),
+        {class_id: frozenset(ids) for class_id, ids in classed.items()},
+    )
+
+
+def _type_facts(index: LabelIndex, known: Mapping[str, ImageRecord]) -> TypeFacts:
+    """Read what the settings of a type need from its index (see ``LabelQueries.type_facts``).
+
+    Args:
+        index: the index of the annotation type.
+        known: the images the project lists.
+
+    Returns:
+        The images labeled, the images kept to measure, and whether any image, in the trash too, is used.
+    """
+    labeled = references = 0
+    used = False
+    for image_id, entry in index.entries.items():
+        used = used or entry.started or entry.reference is not None or entry.suggested is not None
+        if image_id in known:
+            labeled += entry.labeled and not is_pending(entry)
+            references += role_of(entry) == ROLE_MEASURE
+    return TypeFacts(labeled, references, used)

@@ -303,3 +303,17 @@ def test_a_job_that_ended_counts_as_a_write_and_a_job_still_running_does_not():
         """,
     )
     assert shown == {"running": False, "ended": [True, True, True]}
+
+
+@needs_node
+def test_the_load_of_a_screen_is_not_a_write():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const mark = mod.writeMark();
+        mod.beginLoad();
+        return mod.wroteSince(mark);
+        """,
+    )
+    assert shown is False

@@ -167,8 +167,8 @@ class LabelIndex:
         stamps: the stamp of the file of every entry and every damaged file.
         damaged: ids whose file is damaged or has a format this version does not understand.
         unsaved: writes since the cache file was last saved.
-        summaries: the counts of the whole project already made, by what they were made for; every write
-            empties it (the owner of the index puts and reads it under the lock of the project).
+        summaries: the values of the whole project already made (``LabelStore._kept``), by name and type, with
+            what each was made from; every write empties it (read and put under the lock of the project).
     """
 
     entries: dict[str, LabelEntry] = field(default_factory=dict)
