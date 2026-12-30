@@ -1,0 +1,1 @@
+- Models > Train offers Resume learning and Start over for a paused or interrupted training, as Overview and Label do.

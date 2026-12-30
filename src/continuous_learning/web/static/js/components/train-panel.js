@@ -18,7 +18,7 @@ import { formatDuration, formatList, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { requestFilter } from "../shell/image-filter.js";
-import { cancelJob, keepBestEpoch, pollJob } from "../shell/poll.js";
+import { cancelJob, findPausedJob, keepBestEpoch, pollJob, resumeJob } from "../shell/poll.js";
 import { estimateSeconds, pastRate } from "../shell/train-estimate.js";
 import { readQuery } from "../shell/routes.js";
 import { showToast } from "../shell/toast.js";
@@ -38,6 +38,7 @@ import { briefHelp, briefText, createTrainBrief, startsBrief } from "./train-bri
 import { placeChoice, saveLastRun, saveTrainChoice, startParams, startQuery } from "./train-choice.js";
 
 
+const TRAINING = "ml_train";  // the kind of a training job
 const MEMORY_FIELDS = ["head", "no_orientation", "symmetries"];
 
 /** The texts of the side column for each unit of the examples: a title, the empty sentence, the count and the button. */
@@ -123,8 +124,9 @@ export function createTrainPanel(ctx) {
     families: ctx.families,
   });
   buildElements(s);
-  s.feed.subscribe(() => paintRun(s));
+  s.feed.subscribe(() => feedChanged(s));
   paint(s);
+  readPaused(s);
   return {
     element: s.element,
     repaint: () => repaint(s),
@@ -140,7 +142,7 @@ export function createTrainPanel(ctx) {
  */
 function createState(ctx) {
   const { project, base, signal, feed, devices } = ctx;
-  return { ctx, project, base, signal, feed, devices, auto: devices.auto, usable: devices.ml_python.ok, device: "auto", watched: null, stopWatching: null, failure: "", failedShown: null, queued: false, started: false, view: { open: false }, asked: null, learn: null };
+  return { ctx, project, base, signal, feed, devices, auto: devices.auto, usable: devices.ml_python.ok, device: "auto", watched: null, stopWatching: null, failure: "", failedShown: null, queued: false, started: false, view: { open: false }, asked: null, learn: null, paused: null, runsKey: "" };
 }
 
 /**
@@ -169,7 +171,8 @@ function buildElements(s) {
   s.goal.refresh();
   s.likely = createLikelyNote(project.id, project.type);  // the Likely level chosen in Evaluate for the next round
   s.consent = el("p", { class: "muted" });
-  s.start = el("button", { type: "button", class: "btn btn-primary", id: "train-start", onclick: () => train(s, false) }, icon("sparkle"), el("span"));
+  s.start = el("button", { type: "button", class: "btn btn-primary", id: "train-start", onclick: () => (resumes(s) ? resume(s) : train(s, false)) }, icon("sparkle"), el("span"));
+  s.restart = el("button", { type: "button", class: "btn btn-secondary", id: "train-restart", hidden: true, onclick: () => train(s, false) }, el("span"));
   s.error = el("p", { class: "field-error", role: "alert" });
   s.workingText = el("p", { class: "muted", role: "status" });
   s.workingHint = el("p", { class: "muted", hidden: true });
@@ -181,7 +184,7 @@ function buildElements(s) {
   // a type of boxes trains in a job: its "Learn again on its own" row lives here, outside the card of the memory families
   s.boxAuto = isObjectType(project.type) ? createAutoLearnRow({ base: typePath(project.id, project.type), signal: s.signal, onSaved: () => ctx.reload(), onOpenVersions: (number) => ctx.openVersion(number), onLearnOnce: () => train(s, false), images: true }) : null;  // the other types have the row of their own card
   s.pace = el("p", { class: "muted field-help", id: "train-pace", hidden: true });
-  const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), s.problem, s.examplesTitle, s.examples, s.reference, s.leftOut, s.minimum, s.likely.element, s.goal.element, s.pace, s.consent, s.memoryHost, s.boxAuto?.element, el("div", { class: "side-actions" }, s.working, s.start, s.learn.button, s.error));
+  const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), s.problem, s.examplesTitle, s.examples, s.reference, s.leftOut, s.minimum, s.likely.element, s.goal.element, s.pace, s.consent, s.memoryHost, s.boxAuto?.element, el("div", { class: "side-actions" }, s.working, s.start, s.restart, s.learn.button, s.error));
   s.run = el("section", { class: "train-run", "aria-live": "polite" });
   s.layout = el("div", { class: "train-layout" }, s.picker.element, side);
   s.element = el("div", { class: "train" }, s.layout, s.run);
@@ -392,15 +395,94 @@ function paint(s) {
   }
   start.hidden = !fine(s);
   learn.button.hidden = fine(s);
-  start.disabled = blocked || total === 0;  // nothing to learn from: no weights question, the card says why
+  start.disabled = blocked || (total === 0 && !resumes(s));  // nothing to learn from: no weights question, the card says why
   start.title = total === 0 ? noExamples(s, words) : "";
   start.querySelector("span").textContent = startText(s, family, words, trained);
+  paintResume(s, blocked || total === 0);
   drawPace(s, boxes ? state.support : total);
   s.boxAuto?.update(boxes && fine(s) ? state.auto ?? null : null);
   s.boxAuto?.refreshTexts();
   learn.refreshTexts();
   s.error.textContent = s.failure;
   paintRun(s);
+}
+
+/**
+ * Tell whether the Train button resumes a paused training: one of the type can go on and none runs or waits.
+ * @param {Object} s - the state of the panel.
+ * @returns {boolean} true while Resume is the action of the button.
+ */
+function resumes(s) {
+  const going = s.queued || s.feed.runs().some((item) => item.state === "running" || item.state === "queued");
+  return fine(s) && s.paused !== null && !going;
+}
+
+/**
+ * Draw Train as Resume of the paused training, with Start over beside it, like the Learn panel does.
+ * @param {Object} s - the state of the panel.
+ * @param {boolean} blocked - a new training cannot start now (no family, no examples, or one is going).
+ */
+function paintResume(s, blocked) {
+  const { start, restart } = s;
+  restart.hidden = !resumes(s);
+  if (!resumes(s)) {
+    return;
+  }
+  start.querySelector("span").textContent = t("ui.learn.resume");
+  start.title = t("ui.learn.resume_reason");
+  start.disabled = !s.usable;
+  restart.querySelector("span").textContent = t("ui.learn.start_over");
+  restart.title = t("ui.learn.start_over_help");
+  restart.disabled = blocked;
+}
+
+/**
+ * Read the paused training of the type (the same rule as Overview and Label), choose its family and size the first
+ * time, and draw the panel again when the answer changed.
+ * @param {Object} s - the state of the panel.
+ * @returns {Promise<void>} resolves when the panel shows the answer.
+ */
+async function readPaused(s) {
+  const found = await findPausedJob(s.project.id, (job) => job.kind === TRAINING && job.params?.type === s.project.type);
+  if (s.signal.aborted || found?.id === s.paused?.id) {
+    return;
+  }
+  s.paused = found;
+  if (found !== null && !s.started && found.params.family) {
+    s.picker.select(found.params.family, found.params.variant ?? "");
+  }
+  paint(s);
+}
+
+/**
+ * Draw the run again when the runs feed changed, and read the paused training again when a run changed its state.
+ * @param {Object} s - the state of the panel.
+ */
+function feedChanged(s) {
+  paintRun(s);
+  const key = s.feed.runs().map((item) => `${item.job}:${item.state}`).join();
+  if (key !== s.runsKey) {
+    s.runsKey = key;
+    readPaused(s);
+  }
+}
+
+/**
+ * Resume the paused training where it stopped and follow it as one started here; a refusal (it can no longer go on)
+ * shows as a toast and the panel reads the jobs again.
+ * @param {Object} s - the state of the panel.
+ * @returns {Promise<void>} resolves when the training ended or was refused.
+ */
+async function resume(s) {
+  const { paused } = s;
+  Object.assign(s, { queued: true, started: true, paused: null, failure: "" });
+  paint(s);
+  try {
+    await follow(s, await resumeJob(paused.id));
+  } catch (cause) {
+    s.queued = false;  // the request already said why
+    await readPaused(s);
+  }
 }
 
 /**
@@ -667,6 +749,7 @@ async function follow(s, job) {
     return;
   }
   await s.feed.refresh();
+  await readPaused(s);
   await s.ctx.reload();
   if (ended.state === "failed") {
     s.failure = codeText(ended.error_code ?? "unknown", ended.error_params ?? {});

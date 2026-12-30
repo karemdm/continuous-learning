@@ -449,6 +449,24 @@ function choose(s, id, defaults, keepForm = false, notify = true) {
 }
 
 /**
+ * Choose a family and a size from outside (the run that was paused), keeping what already matches.
+ * @param {Object} s - the state of the picker.
+ * @param {string} id - the family.
+ * @param {string} size - the variant, or "" to keep the default of the family.
+ */
+function selectRun(s, id, size) {
+  if (!s.list.some((item) => item.id === id) || (s.family?.id === id && (!size || s.variant === size))) {
+    return;
+  }
+  if (s.family?.id !== id) {
+    choose(s, id, true);
+  }
+  if (size && s.family.variants.some((item) => item.id === size)) {
+    chooseSize(s, size);
+  }
+}
+
+/**
  * Give the choice: the family, the size, the parameters that differ from the defaults, and the defaults.
  * @param {Object} s - the state of the picker.
  * @returns {{family: string|null, variant: string, params: Object, defaults: Object}} the choice.
@@ -510,5 +528,6 @@ export function createModelPicker({ type, families, state, kind, onChange, query
     choice: () => choiceOf(s),
     valid: () => s.form !== null && s.form.valid(),
     setDevice: (next) => setDevice(s, next),
+    select: (id, size) => selectRun(s, id, size),
   };
 }
