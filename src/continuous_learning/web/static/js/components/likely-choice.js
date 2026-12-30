@@ -72,6 +72,10 @@ export function latestChoice(cards) {
   return chosen.length === 0 ? null : { model: chosen[0].number, choice: chosen[0].likely_choice };
 }
 
+/** The sentence of a choice, by the type: with the counts of the images that chose the level, or counted apart. */
+const CHOSEN = { images: "ui.likely.chosen", anomaly: "ui.likely.chosen_anomaly" };
+const CHOSEN_APART = { images: "ui.likely.chosen_apart", anomaly: "ui.likely.chosen_apart_anomaly" };
+
 /**
  * Write the line of a choice, with the counts the preview showed: counted apart (`cross_fitted`, each image answered
  * with the level found on the other images) when the choice kept them, else the counts of the images that chose it.
@@ -88,7 +92,8 @@ export function choiceText(model, choice, type, short = false) {
     return t(apart ? "ui.likely.chosen_short_apart" : "ui.likely.chosen_short", { model, right: rightText(counted.accuracy) });
   }
   const words = { model, cover: coverText(counted, choice.measured), right: rightText(counted.accuracy) };
-  const key = `ui.likely.chosen${apart ? "_apart" : ""}${type === ANOMALY ? "_anomaly" : ""}`;
+  const keys = apart ? CHOSEN_APART : CHOSEN;
+  const key = type === ANOMALY ? keys.anomaly : keys.images;
   const target = choice.target ? ` ${t("ui.likely.chosen_target", { target: targetPercent(choice.target) })}` : "";
   return t(key, words) + target;
 }
