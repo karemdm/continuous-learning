@@ -1,1 +1,0 @@
-- One word for each thing: in pt a score is "pontuação" and "nota" is only a written note; Runs and Versions each say in one line what they are (run 10 makes m10); Activity and the terminal name every learning "Learning" ("Aprendizado") and a measure "Version measure", with the state in the badge.

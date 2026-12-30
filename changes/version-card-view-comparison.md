@@ -1,1 +1,0 @@
-- The "Compare with…" button of a version card is now "View comparison": it promised a choice but only fills and shows the comparison below.

@@ -1,1 +1,0 @@
-- Internal: a CSS test line is split to stay within the line length.

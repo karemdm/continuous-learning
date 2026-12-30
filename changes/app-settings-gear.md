@@ -1,1 +1,0 @@
-- App settings in the sidebar, the bottom bar and the app menu shows the usual settings gear.

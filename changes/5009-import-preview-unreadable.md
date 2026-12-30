@@ -1,1 +1,0 @@
-- The preview of an import with classes now says how many files cannot be read and will be refused, and never shows one of them as the example of a name; the summary also follows a change of language.

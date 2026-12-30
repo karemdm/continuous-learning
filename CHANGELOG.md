@@ -11,6 +11,57 @@ Until a release, each change is a fragment in [`changes/`](changes/README.md), o
 
 ## Unreleased
 
+## 0.5.19 - 2026-12-30
+
+- Accept all Likely is bound to the version its sample was drawn from: when a newer version replaced the suggestions, the accept is refused and asks for a new sample.
+- Fine-tuning breaks a tie on the validation macro-F1 by the lower validation loss, so a small validation part no longer keeps the first epoch; the early stop counts from that epoch.
+- A fine-tuning paused again after it went on from its checkpoint no longer says it started again: Runs says it went on from its last complete epoch.
+- Importing the image files of a project imported from an archive without images now puts them back (counted as restored, not duplicates), and Label and the Data viewer say that an image's file is missing and how to bring it back instead of calling it damaged.
+- Models, Evaluate and Settings open faster: the list of the families no longer checks the downloaded weights of every variant on disk again until a download, removal or install ends or the weights folders change.
+- Import images now shows how many images it has found while it lists a big folder, and Cancel stops the listing within a moment instead of after the whole folder was read.
+- Evaluate measures the anomaly type at once on thousands of images: the AUROC is read from ranks and a measure already made is not resampled again.
+- The CLI refuses a folder with no image the same way whatever other files it holds, and projects, trash and notes list when no action is given, as jobs does.
+- The CLI imports the CSV rows with no class by default, without a label, as the app does, and --unclassified skip|import chooses for a CSV or a folder of classes; a skip says how many and how to import them.
+- A folder import now leaves out the data folder of the app found inside the chosen folder (its copies and thumbnails), and the import report and the CLI say so.
+- "Measure not comparable" after a role change now looks at the images kept to measure in the type of each version: a change in another type, or one that was undone, no longer flags the versions.
+- Accept all Likely: the verdict of the sample now bounds only the suggestions accepted without a check, counting the size of the batch, and says so when the sample holds the whole batch.
+- An import that goes on after the app was stopped without warning now counts the images it had already added as added, not as duplicates of the folder.
+- The CLI training set export now takes the split of the dialog (--train, --val, --test, --seed, --no-stratify, --no-group, --measure or --reference for the images kept to measure) and says how many images kept to measure it left out.
+- A folder import now reports the subfolders it could not read (no permission, or a path too long) with their count and names, in the import report of Data and in the CLI, instead of leaving their images out without a word.
+- An imported archive is refused when its project file names an unknown annotation type, its tasks file cannot be read or holds an out-of-range id, or a file is nested too deep to read, instead of giving a broken project or an unknown error.
+- Plainer wording for a beginner: Settings > Storage says how a paused process goes on, Curation explains similarity and embeddings and where to press Pick, New project says why Create project is off and what Start from copies, a class over its goal shows its images and the goal, and Overview leaves out the suggestion counts before the first learning.
+- One word for each thing: in pt a score is "pontuação" and "nota" is only a written note; Runs and Versions each say in one line what they are (run 10 makes m10); Activity and the terminal name every learning "Learning" ("Aprendizado") and a measure "Version measure", with the state in the badge.
+- Train no longer says "another class" when the project has no class yet, and the setting to learn on its own drops "again" before the first learning.
+- The preview of an import with classes now says how many files cannot be read and will be refused, and never shows one of them as the example of a name; the summary also follows a change of language.
+- Every page now names the same current version, the one that suggests (the pinned one, else the newest), and Versions, Data, Label and Evaluate say when another version measures clearly better on the same images kept to measure.
+- New folder in the folder picker now answers at once that a network share is out of reach, its message for a refused name also covers names that are too long or kept by Windows for devices, and an export refuses such a device name (CON, NUL...) as New folder does.
+- Activity rows show the project under the job's name, and Pause or Resume next to the state, both centred in the row, with the state of every row lined up at the right edge.
+- App settings in the sidebar, the bottom bar and the app menu shows the usual settings gear.
+- Exporting and importing a project archive read and write the per-image files with a few threads at a time, so a project of thousands of images is archived in about a third of the time.
+- Fixed: Settings → Components shows one divider between the installed and available lists, and the search box keeps its gap from the text above.
+- A project whose tasks.json (or another data file) is damaged now says so on Overview and Data: it names the file, says the project cannot be used until it is fixed and offers to export what can be read or move the project to the trash, instead of showing 0 images and a retry that cannot work.
+- Data has a Map tab (`?tab=map`): the map, its side column and the search by text, with the action bar and the grid of the selection right under the map; Curation keeps the checks, and both tabs share one selection.
+- In Evaluate of the anomaly type, the ROC curve now fills the width of its card like the other charts, with its help and table beside it on a wide screen, and the names of the marked thresholds never sit on the curve.
+- The server start looks up the files its JavaScript modules import in one walk of the static folder instead of one disk check per import statement.
+- Label: the Note button, the saved sign and the label state no longer overlap in the head, the whole file name and image size show while there is room (the slider of suggested boxes has a tooltip and one line says what Mark complete does), the reason beside Learn is short and whole, and the "+ Class" and Tags filters are one kind of chip, side by side.
+- Fixed: two files with the same bytes in two class folders count again as a duplicate in the import report.
+- Fixed: the language switch of the top bar lists Português before English like the menu and Settings.
+- The learning curve of Evaluate gives each model family its own colour from a chart palette (no longer two near-identical blues or the status colours) and its own marker, and the legend lines up in readable columns.
+- The notes under the measure tiles of a version card and under the classes table of project Settings keep the usual gap instead of touching them.
+- Fixed: the Overview Labels card keeps each name, count and link together at the left of a wide card instead of spreading them across the page.
+- Fixed: a project with several types keeps its row to about two lines in the Projects list, with the type chips two to a line.
+- Fixed: a bad region name, colour or outline now names the field in the message, and a colour with a trailing line break is refused like a class colour.
+- The "Compare with…" button of a version card is now "View comparison": it promised a choice but only fills and shows the comparison below.
+- In Models > Versions of the anomaly type, a version without enough images to measure shows a short line with the counts and the minimum, and the measure column wraps to a second line instead of hiding the counts at narrower widths.
+- Internal: tests for the cancelled predict jobs, the segmentation refusal, the export route and the auto-learn check that fails.
+- Internal: the WinCLIP worker has tests that run with a stand-in for open_clip, so they run in the ml job.
+- Internal: the test comparing an archive written by many threads with one thread ignores the time stamp of the manifest.
+- Internal: `--help` and the commands that ask a running server no longer load the package metadata, asyncio or the ML catalogue.
+- Internal: the image index, the tasks, the labels, the trash and the health measures are written compact, so a change to one image of a big project rewrites them several times faster; the small files stay readable.
+- Internal: a CSS test line is split to stay within the line length.
+- Internal: two tests follow the current Labels card columns and the image viewer's meta line.
+- Internal: changes of earlier merged fixes that a later commit had undone are back (CLI version actions and process tree, shared region errors, catalog prefixes).
+
 ## 0.5.18 - 2026-12-30
 
 - Accept all Likely draws its sample at random from the whole batch, so the "up to about 1 in k may still be wrong" bound (now the exact one-sided 95% bound) holds when one class dominates, and the dialog says that the items marked right in the sample teach the next model.

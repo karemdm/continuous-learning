@@ -1,1 +1,0 @@
-- New folder in the folder picker now answers at once that a network share is out of reach, its message for a refused name also covers names that are too long or kept by Windows for devices, and an export refuses such a device name (CON, NUL...) as New folder does.

@@ -1,1 +1,0 @@
-- Internal: two tests follow the current Labels card columns and the image viewer's meta line.
