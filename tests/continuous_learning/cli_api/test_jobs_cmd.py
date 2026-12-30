@@ -110,7 +110,7 @@ def test_an_unknown_state_or_kind_is_refused_with_the_valid_ones(capsys, option,
 
 def test_every_kind_the_app_queues_can_be_listed():
     assert {TRAIN, LEARN, IMPORT_IMAGES, EXPORT_PROJECT, MAP_JOB} <= set(KINDS)
-    assert "learn_by_example" not in KINDS and all("." not in kind for kind in KINDS)
+    assert all("." not in kind for kind in KINDS)
 
 
 def test_each_job_is_one_line_and_a_cut_list_says_how_many_more():

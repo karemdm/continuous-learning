@@ -25,9 +25,8 @@ HEADER = ("ID", "Project", "State", "Created", "Activity")
 DEFAULT_LIMIT = 20
 MAX_LIMIT = 500  # the most the API gives in one answer (``LIMIT_MAX`` of ``web/api/system/jobs_api.py``)
 ACTIVITY = "ui.activity.kind."  # the texts that name each kind of job (``<kind>``, ``<kind>.ended``)
-SHOWN_ONLY = {"learn_by_example"}  # a name the activity gives some ``ml_train`` jobs, not a kind
 NAMED = {key.removeprefix(ACTIVITY).partition(".")[0] for key in texts("en") if key.startswith(ACTIVITY)}
-KINDS = tuple(sorted(NAMED - SHOWN_ONLY))
+KINDS = tuple(sorted(NAMED))
 EPOCH_UNITS = {"batches", "epochs"}  # the progress of a training, which keeps only its complete epochs
 PAUSE_HELP = (
     "pause a job (also: cancel): it stops and keeps what it did, and jobs resume goes on from there (a"

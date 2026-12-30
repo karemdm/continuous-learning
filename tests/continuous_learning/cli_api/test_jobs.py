@@ -79,7 +79,7 @@ def test_a_step_of_a_learning_does_not_write_its_own_end(monkeypatch, capsys):
     )
     wait_for_job(api, {"id": "j1"})
     err = capsys.readouterr().err.splitlines()
-    assert err == ["Learning and suggesting: Computing the embeddings, 2 of 2"]
+    assert err == ["Learning: Computing the embeddings, 2 of 2"]
 
 
 def test_a_training_names_its_epoch_and_says_once_when_it_runs_more_epochs_than_asked(monkeypatch, capsys):
@@ -93,9 +93,9 @@ def test_a_training_names_its_epoch_and_says_once_when_it_runs_more_epochs_than_
     api = Script([running[0], run, running[1], later, job("j1", "done", kind="ml_train")])
     wait_for_job(api, {"id": "j1"})
     err = capsys.readouterr().err.splitlines()
-    assert err[0] == "Training the model: epoch 1 of 60, Training, 1 of 1860 batches"
+    assert err[0] == "Learning: epoch 1 of 60, Training, 1 of 1860 batches"
     assert err[1] == "3 epochs asked; a small project runs 60 epochs to train enough"
-    assert err[2] == "Training the model: epoch 2 of 60, Training, 2 of 1860 batches" and len(err) == 3
+    assert err[2] == "Learning: epoch 2 of 60, Training, 2 of 1860 batches" and len(err) == 3
 
 
 def test_the_epoch_is_the_one_being_run_of_the_most_the_training_runs():
@@ -283,12 +283,13 @@ def test_a_component_job_is_named_after_its_component_whatever_its_state():
     removed = {**job("j2", "done", kind="ml_uninstall_extra"), "params": {"extra": "custom"}}
     assert progress_line(removed) == "Removing custom: done"
     reading = {**job("j3", "running", kind="ml_embed"), "params": {"step_of": "learn_and_suggest"}}
-    assert progress_line(reading).startswith("Learning and suggesting")  # a step is named as its action
+    assert progress_line(reading) == "Learning"  # a step is named as its action
 
 
-def test_a_learning_by_examples_is_named_as_the_screens_name_it_and_a_fine_tuning_as_a_training():
-    assert kind_name("ml_train", {"family": "det-matching-ntt"}) == "Learning by examples"
-    assert kind_name("ml_train", {"family": "det-deimv2"}) == "Training the model"
+def test_every_learning_has_one_name_whether_it_learns_by_examples_or_trains():
+    by_examples = kind_name("ml_train", {"family": "det-matching-ntt"})
+    training = kind_name("ml_train", {"family": "det-deimv2"})
+    assert by_examples == training == kind_name("learn_and_suggest") == "Learning"
 
 
 def test_a_job_about_versions_names_them():

@@ -32,6 +32,8 @@ import { editNote, noteLine, readNotes } from "./version-note.js";
 export function createVersionList(ctx) {
   const s = { ctx, opened: null, predicting: null, rounds: new Map(), notes: new Map(), view: { open: false } };
   s.empty = el("section", { class: "empty" }, el("span", { class: "empty-icon", "aria-hidden": "true" }, icon("queue")), el("h2", { text: t("ui.models.versions.empty_title") }), el("p", { text: t("ui.models.versions.empty_text") }), el("button", { type: "button", class: "btn btn-primary", text: t("ui.models.runs.empty_button"), onclick: () => ctx.openTrain() }));
+  // one line says what a version is, apart from the run that made it; the banner says which one suggests
+  s.intro = el("p", { class: "versions-line", hidden: true, text: t("ui.models.versions.intro") });
   s.banner = el("p", { class: "versions-line", hidden: true });
   s.table = el("div", { class: "table-frame versions-table" });
   s.detail = el("div", { class: "runs-detail" });
@@ -47,7 +49,7 @@ export function createVersionList(ctx) {
     remove: (number) => deleteVersionDialog(ctx, number),
     compare: (number) => compareWith(s, number),
   };
-  const element = el("div", { class: "runs" }, s.empty, s.banner, s.table, s.detail, s.compare.element, s.weights.element, ...(s.unknown ? [s.unknown.element] : []));
+  const element = el("div", { class: "runs" }, s.empty, s.intro, s.banner, s.table, s.detail, s.compare.element, s.weights.element, ...(s.unknown ? [s.unknown.element] : []));
   paint(s);
   readRounds(s);
   refreshNotes(s);
@@ -273,6 +275,7 @@ function paint(s) {
   s.table.hidden = cards.length === 0;
   s.detail.hidden = cards.length === 0;
   s.banner.hidden = cards.length === 0;
+  s.intro.hidden = cards.length === 0;
   if (cards.length === 0) {
     return;
   }

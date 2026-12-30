@@ -1,6 +1,5 @@
 """Follow a job of the queue from the terminal: the same progress and errors the interface shows."""
 
-import re
 import sys
 import time
 from typing import Any
@@ -11,7 +10,6 @@ from continuous_learning.core.config import chosen_language
 from continuous_learning.core.errors import message, texts
 
 FINISHED = ("done", "failed", "cancelled")
-BY_EXAMPLE = re.compile(r"-(matching|derived)-")  # the families that learn by examples and train nothing
 STATE_WORDS = {"queued": "waiting", "done": "done", "failed": "failed", "cancelled": "canceled"}
 RESUMABLE_WORDS = {"cancelled": "paused", "failed": "interrupted"}  # the words of a job Resume can go on with
 
@@ -46,9 +44,6 @@ def kind_name(kind: str, params: dict[str, Any] | None = None) -> str:
         words when the app has no name.
     """
     english = texts("en")
-    family = str((params or {}).get("family", ""))
-    if kind == "ml_train" and BY_EXAMPLE.search(family):  # it trains nothing: named as the screens name it
-        kind = "learn_by_example"
     kind = str((params or {}).get("step_of", kind))
     text = english.get(f"ui.activity.kind.{kind}")
     if not text:

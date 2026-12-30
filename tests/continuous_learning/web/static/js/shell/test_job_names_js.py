@@ -25,7 +25,7 @@ SETUP = (
 
 
 @needs_node
-def test_a_learning_by_examples_is_named_as_such_with_the_step_it_reports_and_its_embedding_as_its_action():
+def test_a_learning_is_named_as_one_with_the_step_it_reports_and_its_embedding_as_its_action():
     shown = dom_run(
         MODULE,
         SETUP
@@ -37,9 +37,9 @@ def test_a_learning_by_examples_is_named_as_such_with_the_step_it_reports_and_it
         """,
     )
     assert shown == [
-        "Learning by examples",
+        "Learning",
         "Reading the training examples",
-        "Learning and suggesting",
+        "Learning",
         "Embedding the images",
         "learn_and_suggest",
         "",
@@ -61,7 +61,7 @@ def test_a_running_job_says_its_step_its_count_and_the_time_left_and_a_waiting_o
 
 
 @needs_node
-def test_a_failed_or_cancelled_job_is_named_with_a_noun_and_never_as_running_or_done():
+def test_a_learning_has_one_name_in_every_state_and_a_failed_job_is_named_with_a_noun():
     shown = dom_run(
         MODULE,
         SETUP
@@ -71,4 +71,4 @@ def test_a_failed_or_cancelled_job_is_named_with_a_noun_and_never_as_running_or_
         return [job("running"), job("done"), job("failed"), job("cancelled"), install.startsWith("Installation of")];
         """,
     )
-    assert shown == ["Training the model", "Model trained", "Model training", "Model training", True]
+    assert shown == ["Learning", "Learning", "Learning", "Learning", True]  # the badge says the state
