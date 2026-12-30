@@ -7,8 +7,9 @@ one mask object per connected part) and never examples, and so is the suggested 
 (it teaches only when the project counts batch-accepted labels). One image is one atomic write
 (``Labels.review``); an image that cannot be written (it changed meanwhile, a class is marked "not here") is
 skipped and listed with its reason, and the others go on. The images a person marked wrong in the sample are
-left out and stay pending review. A cancel stops between two images and keeps what was written. The result
-lists the images written with their new revision, so the batch can be undone image by image
+left out and stay pending review; the suggestions a person marked right in it are written ``confirmed``, as a
+single Accept writes them, so they teach. A cancel stops between two images and keeps what was written. The
+result lists the images written with their new revision, so the batch can be undone image by image
 (``undo_accepted``) while nobody changed them since.
 """
 
@@ -92,6 +93,7 @@ def run_accept_likely(
     context: JobContext,
     *,
     leave_out: Collection[str] = frozenset(),
+    checked: Collection[tuple[str, str]] = frozenset(),
 ) -> JsonObject:
     """Accept the Likely suggestions of the images of a scope (the function the scheduler calls).
 
@@ -103,6 +105,8 @@ def run_accept_likely(
         use_as_example: True for the explicit opt-in that the accepted boxes also teach (boxes only).
         context: the job context.
         leave_out: images not to accept (marked wrong in the sample): they stay pending review.
+        checked: ``(image_id, suggestion id)`` of the suggestions marked right in the sample: written
+            ``confirmed`` (they teach), the rest of the batch ``accepted_batch``.
 
     Returns:
         ``{accepted, images, written: [{image_id, rev}], skipped: [{image_id, code}], cancelled}``.
@@ -128,7 +132,10 @@ def run_accept_likely(
                 project_id,
                 image_id,
                 record.rev,
-                [ReviewOp(str(item["id"]), ACCEPT) for item in likely],
+                [
+                    ReviewOp(str(item["id"]), ACCEPT, checked=(image_id, str(item["id"])) in checked)
+                    for item in likely
+                ],
                 batch=True,
                 annotation_type=annotation_type,
                 run=str(likely[0].get("run")) if likely[0].get("run") else None,

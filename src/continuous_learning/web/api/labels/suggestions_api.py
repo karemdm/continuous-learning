@@ -233,7 +233,8 @@ def accept_likely(
         annotation_type: the annotation type (of boxes, of polygons and masks, or of a class of the image).
         body: the scope (task and job), ``use_as_example``, the explicit opt-in that the boxes also teach
             (boxes only: masks, regions and classes of the image never teach this way), and ``leave_out``, the
-            images a person marked wrong in the sample: they stay pending review.
+            images a person marked wrong in the sample: they stay pending review, and ``checked``, the
+            suggestions marked right in it: they are written ``confirmed`` and teach.
         labels: the label store.
         tasks: the task store.
         scheduler: the job queue.
@@ -257,8 +258,16 @@ def accept_likely(
     leave_out = frozenset(body.leave_out)
     if not has_likely(pending_pool(labels, project_id, annotation_type, only), leave_out):
         raise NoLikelySuggestion()
+    checked = frozenset((item.image_id, item.id) for item in body.checked)
     run = partial(
-        run_accept_likely, labels, project_id, annotation_type, only, body.use_as_example, leave_out=leave_out
+        run_accept_likely,
+        labels,
+        project_id,
+        annotation_type,
+        only,
+        body.use_as_example,
+        leave_out=leave_out,
+        checked=checked,
     )
     params: dict[str, Any] = {"type": annotation_type, "use_as_example": body.use_as_example}
     if body.task is not None:
@@ -267,6 +276,8 @@ def accept_likely(
         params["job"] = body.job
     if leave_out:
         params["leave_out"] = len(leave_out)
+    if checked:
+        params["checked"] = len(checked)
     return job_out(scheduler.submit(job_kind(annotation_type), run, project_id, params, lane=LIGHT))
 
 
