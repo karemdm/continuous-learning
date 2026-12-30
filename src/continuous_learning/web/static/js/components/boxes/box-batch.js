@@ -4,8 +4,9 @@
  *
  * The dialog counts the boxes and images, opens a seeded sample (a third of the batch, from 10 up to 30 boxes drawn
  * at random from the batch, cropped from the image) that the person marks right or wrong, with the mouse or the keys
- * (1 right, 2 wrong, arrows to move), and says how rare the wrong ones may still be ("30 of 30 right: up to about
- * 1 in 10 may still be wrong", the `k` comes from the core). Then "Accept as they are" queues a light job (progress,
+ * (1 right, 2 wrong, arrows to move), and says how many of the ones accepted without a check may still be wrong
+ * ("30 of 30 right: up to about 1 in 10 of the 970 not checked may still be wrong", the bound comes from the core and
+ * counts the size of the batch; when the sample holds the whole batch it says that none is accepted unchecked). Then "Accept as they are" queues a light job (progress,
  * Cancel), leaving out the images of what was marked wrong (they stay to review one by one); the boxes become
  * `accepted_batch`, which is not an example, unless the person ticks "Also use as examples" (those marked right in
  * the sample are written `confirmed` and teach). Images the job could not write are listed with the reason, with an
@@ -168,7 +169,24 @@ function createState(options) {
 }
 
 /**
- * Say how rare the wrong boxes may still be, from the boxes marked so far.
+ * Choose the sentence of the bound: none left unchecked, "1 in k" of the unchecked ones, or a count when "1 in k"
+ * would read oddly (a few left, or most of them at risk).
+ * @param {{k: ?number, unchecked: number, most: number}} out - the answer of the bound.
+ * @param {boolean} right - true when every suggestion marked was right.
+ * @returns {string} the key of the sentence.
+ */
+export function boundKey(out, right) {
+  if ((out.unchecked ?? 0) === 0) {
+    return right ? "ui.boxbatch.bound.right_all" : "ui.boxbatch.bound.wrong_all";
+  }
+  if (out.k >= 2 && out.most >= 2) {
+    return right ? "ui.boxbatch.bound.right" : "ui.boxbatch.bound.wrong";
+  }
+  return right ? "ui.boxbatch.bound.right_most" : "ui.boxbatch.bound.wrong_most";
+}
+
+/**
+ * Say how many of the suggestions accepted without a check may still be wrong, from the ones marked so far.
  * @param {Object} s - the state of the dialog.
  * @returns {Promise<void>} resolves when the sentence is on screen.
  */
@@ -180,13 +198,13 @@ async function paintVerdict(s) {
     return;
   }
   try {
-    const out = await api(`${s.base}/suggestions/bound?checked=${checked}&wrong=${wrong}`, { quiet: true });
+    const out = await api(`${s.base}/suggestions/bound?checked=${checked}&wrong=${wrong}&total=${Math.max(s.likely.boxes, checked)}`, { quiet: true });
     if (s.marks.size !== checked) {
       return;  // another mark came in: its answer paints
     }
-    s.verdict.textContent = wrong === 0
-      ? t("ui.boxbatch.bound.right", { n: checked, k: out.k })
-      : `${t("ui.boxbatch.bound.wrong", { w: wrong, n: checked, k: out.k })} ${t("ui.boxbatch.left_out", { count: leftOut(s).length })}`;
+    const words = { w: wrong, n: checked, k: out.k, most: out.most, rest: out.unchecked };
+    const line = t(boundKey(out, wrong === 0), words);
+    s.verdict.textContent = wrong === 0 ? line : `${line} ${t("ui.boxbatch.left_out", { count: leftOut(s).length })}`;
   } catch (error) {
     s.verdict.textContent = errorText(error);
   }

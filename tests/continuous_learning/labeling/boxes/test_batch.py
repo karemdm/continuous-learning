@@ -1,4 +1,11 @@
-from continuous_learning.labeling.boxes.batch import error_bound, level_runs, rank_steps, sample, summarize
+from continuous_learning.labeling.boxes.batch import (
+    error_bound,
+    level_runs,
+    rank_steps,
+    sample,
+    summarize,
+    unchecked_bound,
+)
 
 
 def box(number, class_id, level, score):
@@ -106,3 +113,13 @@ def test_the_sample_names_the_run_of_each_suggestion_and_the_runs_of_the_level()
         ["j3"],
         [],
     )
+
+
+def test_the_bound_of_the_unchecked_rest_counts_the_size_of_the_batch():
+    assert unchecked_bound(8, 8, 0) == (0, 0)  # the sample is the whole batch: nothing accepted unchecked
+    assert unchecked_bound(10, 12, 1) == (0, 0)
+    assert unchecked_bound(40, 14, 0) == (26, 6)  # tighter than 1 in 5 of a batch without end
+    assert unchecked_bound(12, 11, 0) == (1, 1)  # never "none" while one is unchecked
+    unchecked, most = unchecked_bound(100_000, 30, 0)
+    assert unchecked == 99_970 and unchecked // most == error_bound(30, 0)  # a large batch: as without end
+    assert unchecked_bound(40, 14, 2)[1] > unchecked_bound(40, 14, 0)[1]

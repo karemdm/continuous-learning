@@ -662,7 +662,7 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   `GET .../suggestions/sample?level=&n=&seed=` draws a seeded simple random sample of the level, in random order, so a class that makes up most of the batch makes up most of the sample (`labeling/boxes/batch.py`).
   Neither reads a label of an image kept to measure.
   `GET .../suggestions/bound?checked=&wrong=` gives the `k` of "up to about 1 in k may still be wrong" after a person
-  checked a sample (the exact one-sided 95% upper bound, Clopper-Pearson, of the share of wrong boxes: about the rule of three when none is wrong, valid for the batch because the sample is a simple random one; `k` is rounded down, never up, so the claim is not rarer than the bound), and
+  checked a sample (the exact one-sided 95% upper bound, Clopper-Pearson, of the share of wrong boxes: about the rule of three when none is wrong, valid for the batch because the sample is a simple random one; `k` is rounded down, never up, so the claim is not rarer than the bound); with `total`, the size of the batch, it bounds the suggestions accepted without a check instead (`unchecked` and `most`, the exact bound of a draw without replacement, hypergeometric; the checked ones are not at risk, so a sample that holds the whole batch gives `unchecked` 0 and the dialog says none is accepted unchecked), and
   `POST .../suggestions/accept-likely` queues the light job `box_accept_likely` that accepts every Likely box of the
   scope as `accepted_batch` (with `use_as_example` only on the explicit opt-in), leaving out the images of `leave_out`
   (those with a suggestion the person marked wrong in the sample, up to 300; they stay pending review); one image is
