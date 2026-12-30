@@ -408,3 +408,36 @@ def test_the_sentence_of_the_bound_says_none_is_unchecked_or_counts_when_one_in_
         "ui.boxbatch.bound.right_most",
         "ui.boxbatch.bound.wrong_most",
     ]
+
+
+@needs_node
+def test_accept_all_above_a_score_says_how_many_without_a_sample_and_sends_the_score():
+    script = (
+        SETUP
+        + """
+    open({ above: { score: 0.25, boxes: 7, images: 3 } });
+    const form = dialog().querySelector(".batch-form");
+    const shown = { title: dialog().querySelector(".dialog-title").textContent,
+      texts: [...form.querySelectorAll("p")].map((p) => p.textContent).filter(Boolean),
+      sample: form.querySelector(".btn") !== null,
+      example: dialog().querySelector("#batch-example") !== null };
+    respond = (path, init) => (init.method === "POST" ? { id: "j1" }
+      : { id: "j1", state: "done", result: { accepted: 7, images: 3, written: [], skipped: [] } });
+    const accept = [...dialog().querySelectorAll(".dialog-foot .btn")]
+      .find((b) => b.textContent === "ui.boxbatch.accept");
+    accept.click();
+    await tick();
+    await tick();
+    const body = calls.find((c) => c.method === "POST").body;
+    return { shown, primary: accept.classList.contains("btn-primary"), body };
+    """
+    )
+    found = dom_run(MODULE, script)
+    assert found["shown"] == {
+        "title": "ui.boxbatch.above.title",
+        "texts": ["ui.boxbatch.above.intro", "ui.likelybatch.above_note"],
+        "sample": False,
+        "example": False,
+    }
+    assert found["primary"] is True
+    assert found["body"] == {"min_score": 0.25}  # never an example, never a sample

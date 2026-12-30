@@ -5,6 +5,8 @@ from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.accept import (
+    chosen,
+    count_above,
     has_likely,
     job_kind,
     pending_pool,
@@ -208,3 +210,28 @@ def test_the_likely_class_of_whole_images_is_accepted_as_a_batch(tmp_path):
 def test_has_likely_looks_only_at_the_likely_suggestions_of_the_images_not_left_out():
     pool = [("a", ({"level": "uncertain"},)), ("b", ({"level": "likely"}, {"level": "unsure"}))]
     assert has_likely(pool) and not has_likely(pool, {"b"}) and not has_likely([])
+
+
+def test_a_score_cutoff_accepts_the_uncertain_boxes_above_it_and_never_makes_examples(kit):
+    labels, pid, ids = kit
+    result = run_accept_likely(labels, pid, "detection", ids[:1], False, Context(), min_score=0.3)
+    assert (result["accepted"], result["images"]) == (2, 1)
+    boxes = accepted(labels, pid, ids[0])
+    assert [box["source"] for box in boxes] == ["accepted_batch", "accepted_batch"]
+    assert not any(box.get("use_as_example") for box in boxes)
+    again = run_accept_likely(labels, pid, "detection", ids[1:2], False, Context(), min_score=0.5)
+    assert again["accepted"] == 1
+
+
+def test_chosen_picks_the_likely_ones_or_every_scored_one_from_the_cutoff():
+    items = [{"level": "likely", "score": 0.9}, {"level": "uncertain", "score": 0.4}, {"level": "uncertain"}]
+    assert chosen(items) == items[:1]
+    assert chosen(items, 0.4) == items[:2] and chosen(items, 0.95) == [] and chosen(items, 0.0) == items[:2]
+    assert chosen([{"level": "likely", "score": True}], 0.0) == []  # a flag is not a score
+
+
+def test_count_above_counts_the_suggestions_and_their_images_and_has_likely_takes_the_cutoff():
+    pool = [("a", ({"score": 0.2},)), ("b", ({"score": 0.6}, {"score": 0.3})), ("c", ())]
+    assert count_above(pool, 0.3) == (2, 1) and count_above(pool, 0.1) == (3, 2)
+    assert count_above(pool, 0.9) == (0, 0)
+    assert has_likely(pool, min_score=0.5) and not has_likely(pool, {"b"}, 0.5)

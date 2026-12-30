@@ -152,3 +152,33 @@ def test_the_bar_of_the_threshold_keeps_its_place_when_the_last_suggestion_is_an
 def test_the_box_screen_reserves_the_bar_and_the_answered_bar_keeps_its_height():
     assert "s.threshold.reserve(s.answeredFor !== null)" in read_box_screen()
     assert ".box-threshold.is-answered { min-block-size: 66px; }" in read_label_css()
+
+
+@needs_node
+def test_a_typed_score_shows_boxes_from_it_the_keys_go_back_to_steps_and_accept_all_above_takes_it():
+    shown = dom_run(
+        MODULE,
+        """
+        const changes = [];
+        const above = [];
+        const bar = mod.createBoxThreshold({ projectId: "p1", onChange: (value) => changes.push(value), onAcceptAll() {}, onBatch() {}, onAbove: (score) => above.push(score) });
+        document.body.append(bar.element);
+        bar.setSteps([0, 0.3, 0.6]);
+        bar.setCutoffInfo({ count: 6, likelyFrom: 0.6 });
+        bar.setTally({ shown: 2, total: 2, acceptable: 1 });
+        const field = bar.element.querySelector(".threshold-score");
+        field.value = "0,45";
+        field.dispatchEvent(new Event("change"));
+        const typed = [bar.value(), changes.at(-1), field.value];
+        bar.element.querySelector(".threshold-above").click();
+        bar.step(-1);  // "[": one step fewer, from the step below the typed score
+        return { typed, above, stepped: [bar.value(), field.value], actions: [...bar.element.querySelector(".threshold-actions").children].map((b) => b.className) };
+        """,
+    )
+    assert shown["typed"] == [0.45, 0.45, "0.45"]
+    assert shown["above"] == [0.45] and shown["stepped"] == [0.6, "0.60"]
+    # "Accept all Likely" stays first and the main one; "Accept all above" is the link after it
+    assert shown["actions"] == [
+        "btn btn-secondary btn-sm threshold-batch",
+        "btn btn-link btn-sm threshold-above",
+    ]

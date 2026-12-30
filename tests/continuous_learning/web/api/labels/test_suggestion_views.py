@@ -9,12 +9,20 @@ from continuous_learning.web.api.labels.suggestion_views import (
     SCOPE_TYPES,
     anomaly_threshold,
     edited_size,
+    likely_from_of,
     scope_pool,
     shown_score,
     top_out,
 )
 
-CARDS = {1: {"levels": {"threshold": 2.4}}, 2: {"levels": {"threshold": None}}, 3: {}}
+CARDS = {
+    1: {"levels": {"threshold": 2.4}},
+    2: {"levels": {"threshold": None}},
+    3: {},
+    5: {"levels": {"likely_from": 0.62}},
+    6: {"levels": {"likely_from": True}},
+    7: {"levels": {"likely_from": 3.0}},
+}
 
 
 def fake_card(project_dir, number):
@@ -60,6 +68,12 @@ def test_an_anomaly_version_has_a_threshold_on_the_shown_scale_only_with_one(mon
     monkeypatch.setattr(suggestion_views, "read_card", fake_card)
     assert anomaly_threshold(tmp_path, 1) == ANOMALY_THRESHOLD == 0.5
     assert [anomaly_threshold(tmp_path, number) for number in (2, 3, 4, None)] == [None] * 4
+
+
+def test_likely_starts_at_the_score_of_the_card_only_when_it_is_one(monkeypatch, tmp_path):
+    monkeypatch.setattr(suggestion_views, "read_card", fake_card)
+    assert likely_from_of(tmp_path, 5) == 0.62
+    assert [likely_from_of(tmp_path, number) for number in (1, 3, 4, 6, 7, None)] == [None] * 6
 
 
 def test_the_classes_of_an_image_kept_to_measure_lose_their_scores():

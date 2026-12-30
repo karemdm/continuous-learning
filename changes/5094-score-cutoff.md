@@ -1,0 +1,1 @@
+- Boxes and masks: the slider writes the score of its step as a decimal of the language and takes a typed score, a mark shows where Likely starts, and Accept all above 0,25… accepts every suggestion of the scope from that score, Uncertain ones too, as reviewed and never as examples.

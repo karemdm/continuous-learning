@@ -113,7 +113,7 @@ def test_the_segmentation_screen_reviews_masks_with_a_bar_that_needs_real_scores
         const bar = root.querySelector(".box-threshold");
         return { mask: bar.className.includes("mask-threshold"), rows: root.querySelectorAll(".shape-row").length,
           note: bar.textContent.includes("ui.maskreview.no_scores"),
-          slider: !root.querySelector(".threshold-range").parentNode.hidden };
+          slider: !root.querySelector(".threshold-range").closest(".threshold-line").hidden };
         """
         % ("true" if scored else "false"),
     )
@@ -124,7 +124,7 @@ def test_the_segmentation_screen_reviews_masks_with_a_bar_that_needs_real_scores
 def test_the_box_screen_has_the_review_queue_and_the_threshold_of_the_design():
     css = read_label_css()
     assert ".label-stage > .box-threshold { grid-row: 7;" in css
-    assert ".box-threshold .threshold-range { order: 2; flex: 1 1 120px;" in css
+    assert ".box-threshold .threshold-track { order: 2; flex: 1 1 120px;" in css
     assert ".label-current > .threshold-actions" not in css  # accept in bulk stays in the bar
     assert ".shape-row.is-suggestion .class-swatch" in css
     assert ".label-layout[data-empty] .label-rail" in css and ".threshold-count.is-skeleton" in css

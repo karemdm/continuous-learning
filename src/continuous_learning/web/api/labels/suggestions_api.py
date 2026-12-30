@@ -11,6 +11,7 @@ from continuous_learning.core.errors_ml import NoLikelySuggestion, SampleChanged
 from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.core.scheduler import LIGHT
 from continuous_learning.labeling.boxes.accept import (
+    count_above,
     has_likely,
     job_kind,
     pending_pool,
@@ -55,6 +56,7 @@ from continuous_learning.web.api.labels.own_checks import check_own_label
 from continuous_learning.web.api.labels.suggestion_schemas import (
     AcceptIn,
     AcceptLikelyIn,
+    BoxAboveOut,
     BoxBoundOut,
     BoxSampleItem,
     BoxSampleOut,
@@ -73,6 +75,7 @@ from continuous_learning.web.api.labels.suggestion_views import (
     anomaly_of,
     box_suggestion_out,
     edited_size,
+    likely_from_of,
     likely_of,
     mask_suggestion_out,
     require_scope_type,
@@ -85,6 +88,9 @@ from continuous_learning.web.api.system.jobs_api import JobOut, job_out
 
 router = APIRouter(prefix="/api")
 
+# The types whose suggestions carry a score of the model a cutoff can be typed for: boxes, masks and regions
+SCORED_TYPES = BOX_TYPES | SHAPE_TYPES
+
 
 @router.get(TYPE_PATH + "/suggestions/summary")
 def get_box_summary(
@@ -94,6 +100,7 @@ def get_box_summary(
     tasks: TasksDep,
     task: Annotated[int | None, Query(ge=1)] = None,
     job: Annotated[int | None, Query(ge=1)] = None,
+    above: Annotated[float | None, Query(ge=0.0, le=1.0)] = None,
 ) -> BoxSummaryOut:
     """Count the suggestions of a scope per level and place the steps of the slider.
 
@@ -104,15 +111,18 @@ def get_box_summary(
         tasks: the task store.
         task: count only this task (404 ``task_not_found``).
         job: count only this job of the task, from 1; it needs ``task``.
+        above: also count the suggestions with a score of at least it (what "Accept all above" accepts).
 
     Returns:
-        Boxes and images per level, the thresholds and the version the suggestions come from. An image kept
-        to measure is never counted. 422 ``type_not_available`` for an unknown type.
+        Boxes and images per level, the thresholds, the version the suggestions come from and the score from
+        which it calls a suggestion Likely. An image kept to measure is never counted. 422
+        ``type_not_available`` for an unknown type.
     """
     pool = scope_pool(labels, tasks, project_id, annotation_type, task, job)
     found = summarize(pool)
     folder = labels.projects.path_of(project_id)
     model = suggesting_version(folder, annotation_type)
+    counted = None if above is None else count_above(pool, above)
     return BoxSummaryOut(
         model=model,
         boxes=found.boxes,
@@ -120,6 +130,8 @@ def get_box_summary(
         thresholds=list(found.thresholds),
         likely=likely_of(folder, model),
         provides_scores=version_gives_scores(folder, model) if annotation_type in SHAPE_TYPES else None,
+        likely_from=likely_from_of(folder, model) if annotation_type in SCORED_TYPES else None,
+        above=None if counted is None else BoxAboveOut(boxes=counted[0], images=counted[1]),
     )
 
 
@@ -254,7 +266,8 @@ def accept_likely(
             images a person marked wrong in the sample: they stay pending review, and ``checked``, the
             suggestions marked right in it: they are written ``confirmed`` and teach while the stored
             suggestion still comes from the run sent with it. ``runs``, the runs of the sample, binds the
-            accept to the suggestions that were sampled.
+            accept to the suggestions that were sampled. ``min_score`` (boxes, masks and regions) accepts
+            every suggestion with a score of at least it instead, Uncertain ones too, all ``accepted_batch``.
         labels: the label store.
         tasks: the task store.
         scheduler: the job queue.
@@ -266,8 +279,9 @@ def accept_likely(
         ``project_not_found``, ``type_not_found`` or ``task_not_found``, 409 ``no_likely_suggestion`` (no
         image of the scope has one) and 409 ``sample_changed`` (the Likely suggestions now come from other
         runs than the sample: a newer version replaced them) before anything is queued, 422
-        ``invalid_request`` for a ``job`` without a ``task`` or ``use_as_example`` for a type that is not of
-        boxes.
+        ``invalid_request`` for a ``job`` without a ``task``, ``use_as_example`` for a type that is not of
+        boxes, or ``min_score`` for a class of the image or with a sample (``checked``, ``runs``,
+        ``use_as_example``).
     """
     require_scope_type(annotation_type)
     require_type(labels.projects.get(project_id), annotation_type)
@@ -275,10 +289,14 @@ def accept_likely(
         raise InvalidRequest("job")
     if annotation_type not in BOX_TYPES and body.use_as_example:
         raise InvalidRequest("use_as_example")
+    if body.min_score is not None and (
+        annotation_type not in SCORED_TYPES or body.checked or body.runs is not None or body.use_as_example
+    ):
+        raise InvalidRequest("min_score")
     only = None if body.task is None else tasks.image_ids(project_id, body.task, body.job)
     leave_out = frozenset(body.leave_out)
     pool = pending_pool(labels, project_id, annotation_type, only)
-    if not has_likely(pool, leave_out):
+    if not has_likely(pool, leave_out, body.min_score):
         raise NoLikelySuggestion()
     runs = None if body.runs is None else frozenset(body.runs)
     if runs is not None and frozenset(level_runs(pool, LIKELY)) != runs:
@@ -294,8 +312,11 @@ def accept_likely(
         leave_out=leave_out,
         checked=checked,
         runs=runs,
+        min_score=body.min_score,
     )
     params: dict[str, Any] = {"type": annotation_type, "use_as_example": body.use_as_example}
+    if body.min_score is not None:
+        params["min_score"] = str(body.min_score)  # the params of a job are texts and whole numbers
     if body.task is not None:
         params["task"] = body.task
     if body.job is not None:

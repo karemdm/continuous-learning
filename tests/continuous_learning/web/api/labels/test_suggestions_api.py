@@ -410,3 +410,76 @@ def test_a_batch_accept_is_refused_when_a_newer_run_replaced_the_sampled_suggest
     labels_url = f"/api/projects/{project}/{TYPE}/labels"
     sources = {client.get(f"{labels_url}/{image}").json()["source"] for image in ids[:2]}
     assert sources == {"accepted_batch"}  # checked on the run that was replaced: not confirmed
+
+
+def detection_with_boxes(client, project, ids):
+    """Add detection to the project and suggest a Likely box (0.9) and an Uncertain one (0.4) on three images.
+
+    Args:
+        client: the test client.
+        project: the project id.
+        ids: the image ids.
+
+    Returns:
+        The base URL of the suggestions of detection.
+    """
+    assert client.post(f"/api/projects/{project}/types", json={"type": "detection"}).status_code == 201
+    url = f"/api/projects/{project}/types/detection/classes"
+    first, second = (client.post(url, json={"name": name}).json()["id"] for name in ("Scratch", "Void"))
+    suggested = [
+        {"class": first, "bbox": [0.1, 0.1, 0.4, 0.4], "score": 0.9, "level": "likely"},
+        {"class": second, "bbox": [0.5, 0.5, 0.4, 0.4], "score": 0.4, "level": "uncertain"},
+    ]
+    for image_id in ids[:3]:
+        client.app.state.labels.suggest_boxes_many(
+            project, [(image_id, {"boxes": suggested, "model": 1, "run": "j9"})]
+        )
+    return f"/api/projects/{project}/types/detection/suggestions"
+
+
+def test_the_summary_counts_above_a_score_and_says_where_likely_starts(client, project, ids):
+    types = detection_with_boxes(client, project, ids)
+    found = client.get(f"{types}/summary").json()
+    assert found["above"] is None and found["likely_from"] is None  # no version yet
+    assert client.get(f"{types}/summary", params={"above": 0.3}).json()["above"] == {"boxes": 6, "images": 3}
+    assert client.get(f"{types}/summary", params={"above": 0.5}).json()["above"] == {"boxes": 3, "images": 3}
+    assert client.get(f"{types}/summary", params={"above": 1.5}).status_code == 422
+    folder = client.app.state.projects.path_of(project)
+    calibrated = {"likely_from": 0.62, "likely": {"status": "calibrated"}}
+    write_card(folder, 1, {"type": "detection", "levels": calibrated})
+    assert client.get(f"{types}/summary").json()["likely_from"] == 0.62
+
+
+def test_accept_all_above_a_score_takes_the_uncertain_boxes_as_a_batch(client, project, ids):
+    types = detection_with_boxes(client, project, ids)
+    queued = client.post(f"{types}/accept-likely", json={"min_score": 0.3, "task": None})
+    assert queued.status_code == 202 and queued.json()["params"]["min_score"] == "0.3"
+    done = wait_for_job(client, queued.json()["id"])
+    assert (done["result"]["accepted"], done["result"]["images"]) == (6, 3)
+    label = client.get(f"/api/projects/{project}/types/detection/labels/{ids[0]}").json()
+    assert [item["source"] for item in label["objects"]] == ["accepted_batch", "accepted_batch"]
+    assert not any(item.get("use_as_example") for item in label["objects"])
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"min_score": 0.3, "use_as_example": True},
+        {"min_score": 0.3, "runs": ["j9"]},
+        {"min_score": 0.3, "checked": [{"image_id": "a", "id": "s1"}]},
+        {"min_score": 1.2},
+    ],
+)
+def test_a_score_cutoff_goes_without_a_sample_and_within_the_scale(client, project, ids, body):
+    types = detection_with_boxes(client, project, ids)
+    assert client.post(f"{types}/accept-likely", json=body).status_code == 422
+
+
+def test_a_score_cutoff_is_refused_for_a_class_of_the_image_and_needs_a_suggestion_above_it(
+    client, project, ids
+):
+    whole = client.post(f"/api/projects/{project}/{TYPE}/suggestions/accept-likely", json={"min_score": 0.3})
+    assert whole.status_code == 422 and whole.json()["code"] == "invalid_request"
+    types = detection_with_boxes(client, project, ids)
+    none = client.post(f"{types}/accept-likely", json={"min_score": 0.95})
+    assert none.status_code == 409 and none.json()["code"] == "no_likely_suggestion"

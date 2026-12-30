@@ -658,7 +658,9 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   is not calibrated the screen says why instead of "No Likely boxes to accept", with the hint of
   `box_levels.missing_images` ("about N more images marked complete", an estimate that changes with each version)
   when it has a number; when N is more than `images_left` (the images still to label in the project) it says the
-  images left probably are not enough);
+  images left probably are not enough), `likely_from` (the score from which that version calls a suggestion Likely,
+  the mark on the slider; null while it calls none) and, with `above=`, `above` (`{boxes, images}` with a score of at
+  least it, what "Accept all above" accepts);
   `GET .../suggestions/sample?level=&n=&seed=` draws a seeded simple random sample of the level, in random order, so a class that makes up most of the batch makes up most of the sample (`labeling/boxes/batch.py`).
   Neither reads a label of an image kept to measure.
   `GET .../suggestions/bound?checked=&wrong=` gives the `k` of "up to about 1 in k may still be wrong" after a person
@@ -667,6 +669,9 @@ One JSON file per image keeps autosave small and atomic and lets several tabs wo
   scope as `accepted_batch` (with `use_as_example` only on the explicit opt-in), leaving out the images of `leave_out`
   (those with a suggestion the person marked wrong in the sample, up to 300; they stay pending review); one image is
   one write, an image that cannot be written is skipped and listed with its reason (`labeling/boxes/accept.py`).
+  With `min_score` (boxes, masks and regions; "Accept all above 0.25") the job accepts every suggestion with a score
+  of at least it instead, Uncertain ones too, always as `accepted_batch`; it goes without a sample, so `checked`,
+  `runs` and `use_as_example` are refused with it (422 `invalid_request`), as is a type of a class of the image.
   The sample gives the `run` of each suggestion and `runs`, the runs the suggestions of the level come from; the
   accept sends `runs` back (and the run of each suggestion of `checked`), so a newer version that replaced the
   suggestions after the sample was drawn is refused with 409 `sample_changed` before anything is queued, and an

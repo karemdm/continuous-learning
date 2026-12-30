@@ -257,3 +257,22 @@ def test_the_bar_keeps_its_place_and_says_every_suggestion_is_answered_until_the
         "kept": [False, True, "ui.maskreview.threshold.answered", True],  # one line, not two
         "done": "ui.maskreview.threshold.answered_done",
     }
+
+
+@needs_node
+def test_hard_masks_have_no_score_to_type_and_no_accept_all_above():
+    found = run(
+        """
+        bar.setScored(false);
+        bar.setSteps([0, 0.4, 0.8]);
+        bar.setCutoffInfo({ count: 5, likelyFrom: 0.8 });
+        tally(2, 2, 0);
+        const field = bar.element.querySelector(".threshold-score");
+        const off = [field.disabled, bar.element.querySelector(".threshold-above").hidden, bar.value()];
+        bar.setScored(true);
+        field.value = "0,5";
+        field.dispatchEvent(new Event("change"));
+        return { off, on: [field.disabled, bar.value(), log.changes.at(-1)] };
+        """
+    )
+    assert found == {"off": [True, True, 0], "on": [False, 0.5, 0.5]}
