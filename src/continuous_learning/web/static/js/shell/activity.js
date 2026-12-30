@@ -76,6 +76,8 @@ export async function pauseJob(job) {
 export function stateBadge(state, text = t(STATE_TEXT[state] ?? "ui.models.state.done")) {
   return el("span", { class: `badge ${STATE_TONE[state] ?? ""}` }, icon(STATE_ICON[state] ?? "check"), el("span", { text }));
 }
+/** The tabs of Data a job can open (`?tab=`): the embeddings and the map show on Map, the checks on Curation. */
+const DATA_TABS = ["curation", "map"];
 /** The page of the project where each kind of job shows: every row opens it, whatever the state of the job. */
 const PAGES = {
   ml_train: "runs",
@@ -89,8 +91,8 @@ const PAGES = {
   mask_accept_likely: "data",
   class_accept_likely: "data",
   text_search: "data",
-  ml_embed: "curation",
-  curation_map: "curation",
+  ml_embed: "map",
+  curation_map: "map",
   curation_health: "curation",
   curation_label_check: "curation",
   ml_sam_encode: "label",
@@ -135,8 +137,8 @@ export function projectOf(job) {
 
 /**
  * Give the address where a job shows, so every row opens it: its run for a training, the page of the project it
- * changed (running or ended), the project an import of a project made, the components of App settings for a job of
- * the application.
+ * changed (running or ended; the embeddings and the map open the Map tab of Data, the checks its Curation tab), the
+ * project an import of a project made, the components of App settings for a job of the application.
  * @param {{id: string, kind: string, project: string|null, state: string, result?: Object}} job - the job of the API.
  * @returns {string|null} the address, or null for a kind with no page or a project not known.
  */
@@ -155,7 +157,7 @@ export function jobHref(job) {
   if (page === "versions") {
     return modelsHref(project, page, job.params?.model != null ? { version: job.params.model } : {});
   }
-  return page === "curation" ? projectHref(project, "data", null, null, { tab: "curation" }) : projectHref(project, page);
+  return DATA_TABS.includes(page) ? projectHref(project, "data", null, null, { tab: page }) : projectHref(project, page);
 }
 
 /**
