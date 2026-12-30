@@ -25,8 +25,9 @@ const PROJECT_ENDED = 50;  // the ended jobs of a project read: an upload of 10,
 /** The poller of each job followed now, by job id: a page asks the server once per answer, however many listen. */
 const followed = new Map();
 const reporting = new Set();
-/** The read of the job list of each project still waiting for its answer, by project id. */
+/** The read of the job list of each project, by project id: waiting for its answer, or answered a moment ago. */
 const listing = new Map();
+const LISTING_KEPT_MS = 1500;  // how long an answered read is shared: the parts of a page opening together
 
 /**
  * Wait, unless the signal is aborted first.
@@ -222,22 +223,36 @@ export async function cancelFollowedJob(s) {
 }
 
 /**
- * Read the jobs of a project: those queued or running, then the last ones that ended (at most `PROJECT_ENDED`), newest
- * first. The parts of a page that open together (the import, the export and the Learn button of Data) share one read
- * while it is waiting for its answer.
+ * Stop sharing a read of the job list of a project (a newer read stays).
  * @param {string} projectId - the project.
+ * @param {Promise<Object[]>} read - the read to forget.
+ */
+function forgetListing(projectId, read) {
+  if (listing.get(projectId) === read) {
+    listing.delete(projectId);
+  }
+}
+
+/**
+ * Read the jobs of a project: those queued or running, then the last ones that ended (at most `PROJECT_ENDED`), newest
+ * first. The parts of a page that open together (the import, the export, the Learn button and the versions) share one
+ * read, while it waits for its answer and for a moment after it, so a page asks the server once as it opens (the
+ * readings that follow the queue come seconds apart, so they ask again).
+ * @param {string} projectId - the project.
+ * @param {boolean} [fresh] - true to ask again now: a reading made because the queue changed must not get an answer
+ *   from before the change.
  * @returns {Promise<Object[]>} the jobs as the API gives them; do not change the list, other readers share it.
  */
-export function projectJobs(projectId) {
+export function projectJobs(projectId, fresh = false) {
   let read = listing.get(projectId);
-  if (read === undefined) {
+  if (read === undefined || fresh) {
     const project = `/api/jobs?project=${encodeURIComponent(projectId)}`;
     read = Promise.all([
       api(`${project}&state=queued&state=running`, { quiet: true }),
       api(`${project}&state=done&state=failed&state=cancelled&limit=${PROJECT_ENDED}`, { quiet: true }),
     ]).then(([live, ended]) => [...live.jobs, ...ended.jobs]);
     listing.set(projectId, read);
-    read.finally(() => listing.delete(projectId)).catch(() => undefined);
+    read.then(() => window.setTimeout(forgetListing, LISTING_KEPT_MS, projectId, read), () => forgetListing(projectId, read));
   }
   return read;
 }

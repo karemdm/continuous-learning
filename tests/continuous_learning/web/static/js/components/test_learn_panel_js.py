@@ -3,6 +3,7 @@ import json
 
 from tests.continuous_learning.web.dom_stub import dom_run, page_script
 from tests.continuous_learning.web.page_helpers import (
+    JOB_LISTS_LAPSE,
     LABEL_FIXTURE,
     STATIC_DIR,
     needs_node,
@@ -17,7 +18,8 @@ I18N_URL = json.dumps(STATIC_DIR.joinpath("js", "shell", "i18n.js").as_uri())
 
 # the server of the panel: `routes` maps a part of the path to [status, body] or to a function of the request
 PANEL = (
-    """
+    JOB_LISTS_LAPSE
+    + """
 globalThis.location = { hash: "" };
 const toasts = document.createElement("div");
 toasts.setAttribute("id", "toasts");

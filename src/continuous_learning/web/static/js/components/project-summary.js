@@ -445,15 +445,16 @@ function workOf(job, type) {
 /**
  * Read the work of the type that is queued or running, and the learning that waits to be resumed.
  * @param {Object} project - the project with its `type`.
+ * @param {boolean} [fresh] - true when the queue just changed: read the jobs again, do not share an earlier read.
  * @returns {Promise<{learning: boolean, predicting: boolean, key: string, job: Object|null, paused: Object|null}>}
  *   whether a learning runs, whether a new suggestion is being made, a key that changes when this work starts or ends
  *   (the page reads the summary again then), the job of the learning (the running one first), null when none waits or
  *   runs, and the paused learning that can go on (`findPausedJob`), null when there is none.
  */
-export async function readActiveWork(project) {
+export async function readActiveWork(project, fresh = false) {
   let jobs = [];
   try {
-    jobs = await projectJobs(project.id);
+    jobs = await projectJobs(project.id, fresh);
   } catch {
     return { learning: false, predicting: false, key: "", job: null, paused: null };
   }

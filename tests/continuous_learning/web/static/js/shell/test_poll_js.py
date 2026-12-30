@@ -192,9 +192,11 @@ def test_the_paused_job_is_the_newest_ended_one_that_matches_when_it_can_go_on()
         PAGE
         + """
 const learn = (id, state, extra = {}) => ({ id, state, kind: "learn", ...extra });
+let project = 0;
 const ask = async (ended) => {
+  project += 1;
   answers = [{ body: { jobs: [{ id: "r", state: "running", kind: "import" }] } }, { body: { jobs: ended } }];
-  return (await mod.findPausedJob("p1", (item) => item.kind === "learn"))?.id ?? null;
+  return (await mod.findPausedJob(`p${project}`, (item) => item.kind === "learn"))?.id ?? null;
 };
 const other = { id: "i", state: "done", kind: "import" };
 const paused = await ask([other, learn("b", "cancelled", { resumable: true }), learn("a", "done")]);
@@ -202,7 +204,7 @@ const later = await ask([learn("c", "done"), learn("b", "cancelled", { resumable
 const lost = await ask([learn("b", "cancelled", { resumable: false })]);
 const interrupted = await ask([learn("d", "failed", { error_code: "interrupted", resumable: true })]);
 answers = [{ status: 500, body: { code: "boom" } }];
-const unread = await mod.findPausedJob("p1", () => true);
+const unread = await mod.findPausedJob("unread", () => true);
 return { paused, later, lost, interrupted, unread };
 """,
     )
@@ -307,23 +309,67 @@ return { runs: runs.length, results };
 
 
 @needs_node
-def test_reads_of_the_jobs_of_a_project_share_one_request_while_it_waits_for_its_answer():
+def test_reads_of_the_jobs_of_a_project_share_one_request_while_waiting_and_for_a_moment_after():
     seen = dom_run(
         MODULE,
         PAGE
         + """
+const pending = [];
+globalThis.setTimeout = (fn, ms, ...args) => { pending.push({ fn, ms, args }); return pending.length; };
 answers = [
   { body: { jobs: [{ id: "a" }] } }, { body: { jobs: [{ id: "x" }] } },
   { body: { jobs: [] } }, { body: { jobs: [{ id: "y" }] } },
 ];
 const [first, second] = await Promise.all([mod.projectJobs("p1"), mod.projectJobs("p1")]);
+const justAfter = await mod.projectJobs("p1");
+const requestsOnLoad = urls.length;
+for (const timer of pending.splice(0)) { timer.fn(...timer.args); }
 const later = await mod.projectJobs("p1");
-return { first: first.map((job) => job.id), second: second[0].id, later: later[0].id, urls };
+return {
+  first: first.map((job) => job.id), second: second[0].id, justAfter: justAfter[0].id,
+  requestsOnLoad, later: later[0].id, urls,
+};
 """,
     )
     live = "/api/jobs?project=p1&state=queued&state=running"
     ended = "/api/jobs?project=p1&state=done&state=failed&state=cancelled&limit=50"
-    assert seen == {"first": ["a", "x"], "second": "a", "later": "y", "urls": [live, ended] * 2}
+    assert seen["first"] == ["a", "x"] and seen["second"] == seen["justAfter"] == "a"
+    assert seen["requestsOnLoad"] == 2 and seen["later"] == "y" and seen["urls"] == [live, ended] * 2
+
+
+@needs_node
+def test_a_fresh_read_of_the_jobs_asks_again_even_right_after_an_answer():
+    seen = dom_run(
+        MODULE,
+        PAGE
+        + """
+globalThis.setTimeout = () => 0;
+answers = [
+  { body: { jobs: [{ id: "a" }] } }, { body: { jobs: [] } },
+  { body: { jobs: [{ id: "b" }] } }, { body: { jobs: [] } },
+];
+const first = await mod.projectJobs("p1");
+const again = await mod.projectJobs("p1", true);
+const shared = await mod.projectJobs("p1");
+return { first: first[0].id, again: again[0].id, shared: shared[0].id, calls: urls.length };
+""",
+    )
+    assert seen == {"first": "a", "again": "b", "shared": "b", "calls": 4}
+
+
+@needs_node
+def test_a_failed_read_of_the_jobs_is_not_kept_for_the_next_reader():
+    seen = dom_run(
+        MODULE,
+        PAGE
+        + """
+answers = [{ status: 500 }, { status: 500 }, { body: { jobs: [{ id: "a" }] } }, { body: { jobs: [] } }];
+const failed = await mod.projectJobs("p1").then(() => false, () => true);
+const retried = await mod.projectJobs("p1");
+return { failed, retried: retried.map((job) => job.id), calls: urls.length };
+""",
+    )
+    assert seen == {"failed": True, "retried": ["a"], "calls": 4}
 
 
 @needs_node

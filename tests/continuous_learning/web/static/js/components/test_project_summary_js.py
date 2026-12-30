@@ -3,6 +3,7 @@ import json
 
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import (
+    JOB_LISTS_LAPSE,
     STATIC_DIR,
     needs_node,
     node_json,
@@ -27,7 +28,8 @@ WORDS = json.dumps(
 )
 
 SUMMARY = (
-    """
+    JOB_LISTS_LAPSE
+    + """
 window.addEventListener = () => {};
 window.removeEventListener = () => {};
 globalThis.location = { hash: "" };

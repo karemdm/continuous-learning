@@ -2,7 +2,13 @@
 import json
 
 from tests.continuous_learning.web.dom_stub import dom_run
-from tests.continuous_learning.web.page_helpers import needs_node, node_json, read_data_page, read_static
+from tests.continuous_learning.web.page_helpers import (
+    JOB_LISTS_LAPSE,
+    needs_node,
+    node_json,
+    read_data_page,
+    read_static,
+)
 
 from continuous_learning.core.errors import texts
 from continuous_learning.web.pages import STATIC_DIR
@@ -10,7 +16,9 @@ from continuous_learning.web.pages import STATIC_DIR
 MODULE = ("components", "train-panel.js")
 
 # the server answers what `routes` holds (a part of the path to [status, body]); the panel is built by `panelOf`
-SETUP = """
+SETUP = (
+    JOB_LISTS_LAPSE
+    + """
 Object.defineProperty(Element.prototype, "options", { get() { return this.querySelectorAll("option"); } });
 globalThis.location = { hash: "" };
 globalThis.addEventListener = () => {};
@@ -43,6 +51,7 @@ const panelOf = async ({ type = "classification", families = [family("cls-ft", "
 };
 const toastTexts = () => toasts.children.map((toast) => toast.textContent.split(" ").at(-1));  // after the word of its kind
 """
+)
 
 
 @needs_node

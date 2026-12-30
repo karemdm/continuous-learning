@@ -182,7 +182,7 @@ function followWork(s) {
         stop.abort();
         return;
       }
-      const work = await readActiveWork(s.project);
+      const work = await readActiveWork(s.project, true);
       const line = s.root.querySelector("#next-step-progress");
       if (work.key !== s.work) {
         refreshSummary(s);
