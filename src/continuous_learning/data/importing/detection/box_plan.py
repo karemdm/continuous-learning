@@ -160,12 +160,14 @@ class PlannedImage:
         boxes: ``(class id, bbox, flags)`` of each box kept, ``bbox`` relative and not yet clamped.
         complete: True when the image is marked complete (Complete, or No object with no box).
         refused: the reasons the reader refused boxes of the image.
+        role: ``teach`` or ``measure`` when the export it comes from says it, else None.
     """
 
     candidate: Candidate
     boxes: list[tuple[str, tuple[float, float, float, float], frozenset[str]]]
     complete: bool
     refused: list[str]
+    role: str | None = None
 
 
 @dataclass(frozen=True)
@@ -214,12 +216,14 @@ class BoxItem:
         boxes: the boxes kept, clamped.
         complete: the mark to set.
         group: the group the draw spreads over.
+        role: ``teach``, ``measure`` or None (see ``PlannedImage``).
     """
 
     image_id: str
     boxes: list[BoxInput]
     complete: bool
     group: str
+    role: str | None = None
 
 
 @dataclass
@@ -564,7 +568,7 @@ def build_box_plan(
             else:
                 skipped += 1
         complete = all_listed and _lists_all(entry, bool(kept))
-        planned.append(PlannedImage(entry.candidate, kept, complete, entry.refused))
+        planned.append(PlannedImage(entry.candidate, kept, complete, entry.refused, entry.role))
     planned.extend(PlannedImage(candidate, [], False, []) for candidate in unlabeled)
     return BoxPlan(
         planned,

@@ -189,6 +189,24 @@ def test_the_end_of_an_import_or_an_export_is_one_line_with_its_counts(monkeypat
     )
 
 
+def test_the_end_of_an_import_counts_every_object_and_says_how_many_teach_and_how_many_measure():
+    boxes = {
+        "counts": {"added": 94},
+        "labels": {"set": 20, "reference": 72, "boxes": 21, "reference_boxes": 90},
+    }
+    assert job_text(job("j1", "done", boxes, kind="import_images")).endswith(
+        ": 94 added, 20 labels, 72 kept to measure, 111 boxes (21 teach, 90 kept to measure)"
+    )
+    shapes = {"counts": {"added": 1}, "labels": {"objects": 3, "reference_objects": 2}}
+    assert job_text(job("j2", "done", shapes, kind="import_images")).endswith(
+        ": 1 added, 5 shapes (3 teach, 2 kept to measure)"
+    )
+    only = {"counts": {"added": 1}, "labels": {"objects": 0, "reference_objects": 2}}
+    assert job_text(job("j3", "done", only, kind="import_images")).endswith(
+        ": 1 added, 2 shapes (0 teach, 2 kept to measure)"
+    )
+
+
 def test_an_import_that_found_nothing_is_told_from_one_with_duplicates_or_labels():
     nothing = job(
         "j1", "done", {"counts": {"added": 0, "duplicates": 0}, "labels": {"set": 0}}, kind="import_images"

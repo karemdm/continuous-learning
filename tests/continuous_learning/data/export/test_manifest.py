@@ -27,20 +27,26 @@ def detection_plan(fmt):
     return SimpleNamespace(project=project, options=options, tasks=tasks, held_back=2)
 
 
-def written_item(class_numbers, labeled, task=1, complete=True, name="a.jpg"):
+def written_item(class_numbers, labeled, task=1, complete=True, name="a.jpg", measure=False):
     return SimpleNamespace(
         class_id=None,
         class_numbers=class_numbers,
         labeled=labeled,
         task=task,
         complete=complete,
+        measure=measure,
         image=SimpleNamespace(target=PurePosixPath(IMAGES_FOLDER, name)),
     )
 
 
 def test_the_manifest_counts_images_and_boxes_of_each_class():
-    written = [written_item([0, 0, 1], True), written_item([], True), written_item([], False)]
+    written = [
+        written_item([0, 0, 1], True),
+        written_item([], True, measure=True, name="b.jpg"),
+        written_item([], False),
+    ]
     manifest = build_manifest(detection_plan("yolo"), written, 0, {"overlapping": 1})
+    assert manifest["kept_to_measure_images"] == ["images/b.jpg"]
 
     assert [(item["id"], item["images"], item["boxes"]) for item in manifest["classes"]] == [
         ("c1", 1, 2),

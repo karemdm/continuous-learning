@@ -9,7 +9,17 @@ says ``"complete": false``. So the export lists both in its ``manifest.json``::
     in_progress_images   ["images/<file>", ...]   images with objects, not marked complete
 
 and an import of the export folder (or of a file in it) reads them back: an unlabeled image is imported with
-no label, also when the annotation file does not list it, and an image in progress is not marked complete. A
+no label, also when the annotation file does not list it, and an image in progress is not marked complete.
+
+The manifest also says which images teach and which are kept to measure, because no format has a place for
+it::
+
+    kept_to_measure_images   ["images/<file>", ...]   images whose objects are kept to measure
+
+The key is there in every export of objects (empty when none was exported), so an import tells an export that
+knows the roles from a file of another tool. Every image of such an export that is not listed teaches, so the
+split survives the round trip; an import that asks for ``measure_all`` still keeps everything to measure
+(``reference_split.choose_taught_sets``). A
 ``manifest.json`` that cannot be read, or a path that leaves the folder, is ignored: the files are read as
 they are.
 """
@@ -27,6 +37,9 @@ from continuous_learning.projects.image_records import EXTENSIONS, Candidate
 MANIFEST_FILE = "manifest.json"
 UNLABELED_LIST = "unlabeled_images"
 IN_PROGRESS_LIST = "in_progress_images"
+MEASURE_LIST = "kept_to_measure_images"
+TEACH = "teach"
+MEASURE = "measure"
 MANIFEST_MAX = 64 * 1024 * 1024  # a manifest larger than this is not read
 INNER_FOLDERS = ("annotations", "labels")  # a folder of an export that may be chosen instead of the export
 
@@ -38,10 +51,15 @@ class ExportMarks:
     Attributes:
         unlabeled: the image files with no label, resolved.
         in_progress: the image files in progress, resolved.
+        measure: the image files whose objects are kept to measure, resolved.
+        roles: True when the manifest lists the images kept to measure (an empty list too), so it knows which
+            images teach.
     """
 
     unlabeled: frozenset[Path] = frozenset()
     in_progress: frozenset[Path] = frozenset()
+    measure: frozenset[Path] = frozenset()
+    roles: bool = False
 
 
 def read_marks(source: Path) -> ExportMarks:
@@ -59,7 +77,10 @@ def read_marks(source: Path) -> ExportMarks:
         data = _load(root / MANIFEST_FILE)
         if data is not None:
             return ExportMarks(
-                _paths(root, data.get(UNLABELED_LIST)), _paths(root, data.get(IN_PROGRESS_LIST))
+                _paths(root, data.get(UNLABELED_LIST)),
+                _paths(root, data.get(IN_PROGRESS_LIST)),
+                _paths(root, data.get(MEASURE_LIST)),
+                isinstance(data.get(MEASURE_LIST), list),
             )
     return ExportMarks()
 
@@ -75,7 +96,7 @@ def mark_boxes(scan: BoxScan, source: Path) -> BoxScan:
         The scan as ``mark_shapes`` says.
     """
     marks = read_marks(source)
-    if not marks.unlabeled and not marks.in_progress:
+    if not marks.unlabeled and not marks.in_progress and not marks.roles:
         return scan
     unlabeled = _mark(scan.images, marks)
     added = [
@@ -105,7 +126,7 @@ def mark_shapes(scan: ShapeScan, source: Path) -> ShapeScan:
         them all. The scan as it was when there is no manifest of this app.
     """
     marks = read_marks(source)
-    if not marks.unlabeled and not marks.in_progress:
+    if not marks.unlabeled and not marks.in_progress and not marks.roles:
         return scan
     unlabeled = _mark(scan.images, marks)
     added = [
@@ -122,10 +143,11 @@ def mark_shapes(scan: ShapeScan, source: Path) -> ShapeScan:
 
 
 def _mark(entries: Sequence[ImageBoxes | ImageShapes], marks: ExportMarks) -> int:
-    """Mark in progress the images a manifest lists, so none is marked complete.
+    """Mark in progress the images a manifest lists, so none is marked complete, and give each its role.
 
     Args:
-        entries: the images found (changed in place).
+        entries: the images found (changed in place: ``in_progress`` and, when the manifest knows the roles,
+            ``role``).
         marks: what the manifest lists.
 
     Returns:
@@ -136,6 +158,8 @@ def _mark(entries: Sequence[ImageBoxes | ImageShapes], marks: ExportMarks) -> in
         path = entry.candidate.path.resolve()
         unlabeled += path in marks.unlabeled
         entry.in_progress = entry.in_progress or path in marks.unlabeled or path in marks.in_progress
+        if marks.roles:
+            entry.role = MEASURE if path in marks.measure else TEACH
     return unlabeled
 
 

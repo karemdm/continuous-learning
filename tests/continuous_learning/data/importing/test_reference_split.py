@@ -83,6 +83,19 @@ def test_the_draw_of_sets_is_reproducible_and_spread_over_groups():
     assert choose_taught_sets(found, MEASURE_ALL, 5, 11, {}) == set()
 
 
+def test_the_split_an_export_made_is_kept_and_only_the_images_with_no_role_are_drawn():
+    roles = ["teach"] * 7 + ["measure"] * 20 + [None] * 12
+    found = [Tagged(f"{role}-{n}", frozenset({"a"}), "g", role) for n, role in enumerate(roles)]
+    chosen = choose_taught_sets(found, TEACH_SOME, 3, 5, {})
+    assert {f"teach-{n}" for n in range(7)} <= chosen  # the images that teach still teach
+    assert not any(image.startswith("measure") for image in chosen)  # the others never do
+    assert len([image for image in chosen if image.startswith("None")]) == 3  # the rest is drawn
+    assert choose_taught_sets(found, MEASURE_ALL, 3, 5, {}) == set()
+    assert choose_taught_sets(found, TEACH_ALL, 3, 5, {}) == {
+        i.image_id for i in found if i.role != "measure"
+    }
+
+
 @pytest.mark.parametrize(("images", "taught"), [(15, 5), (18, 5), (22, 9), (30, 10)])
 def test_boxes_keep_the_margin_above_the_floor_as_classification_does(images, taught):
     found = [Tagged(f"{name}{n}", frozenset({name}), "f") for name in ("a", "b") for n in range(images)]

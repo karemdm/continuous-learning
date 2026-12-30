@@ -167,6 +167,18 @@ def test_teach_some_keeps_the_rest_as_reference_and_a_second_run_changes_nothing
     assert third.result["labels"]["same"] == 2  # idempotent
 
 
+def test_the_manifest_of_an_export_keeps_the_images_kept_to_measure_whatever_the_draw(stack, pid, pictures):
+    source = write_coco(pictures)
+    manifest = {"format_version": 1, "kept_to_measure_images": ["images/a.jpg"]}
+    (pictures / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    done = run(stack, pid, "coco", source, SEGMENTATION, purpose="teach_some")
+    counts = done.result["labels"]
+    assert (counts["taught"], counts["reference"], counts["reference_objects"]) == (1, 1, 3)
+    ids = ids_by_name(stack, pid)
+    found, _ = stored_masks(stack, pid, ids["a.jpg"], SEGMENTATION, reference=True)
+    assert len(found) == 3  # a.jpg stays kept to measure, b.jpg (No object) teaches
+
+
 def test_teach_some_gives_every_class_its_examples_and_the_count_of_the_preview(
     tmp_path, make_image, stack, pid
 ):
