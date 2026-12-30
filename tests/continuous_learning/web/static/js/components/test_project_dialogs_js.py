@@ -141,6 +141,23 @@ def test_the_forms_disable_the_button_while_a_field_is_wrong():
 
 
 @needs_node
+def test_a_disabled_create_button_says_the_name_is_missing_until_one_is_typed():
+    shown = dom_run(
+        MODULE,
+        PROJECT_DIALOGS_STUB
+        + """
+        const { dialog, name } = await openNew();
+        const hint = () => dialog.querySelector("#np-create-hint").textContent;
+        const out = [hint()];
+        type(name, "Cats");
+        out.push(hint());
+        return out;
+        """,
+    )
+    assert shown == ["ui.project.create_needs_name", ""]
+
+
+@needs_node
 @pytest.mark.parametrize(
     ("code", "field"),
     [("name_invalid", "np-name"), ("name_too_long", "np-name"), ("text_too_long", "np-description")],

@@ -48,6 +48,26 @@ def test_the_overview_labels_card_is_a_three_column_grid_without_its_own_legend(
 
 
 @needs_node
+def test_before_the_first_learning_the_card_has_no_rows_of_suggestions_that_are_all_zero():
+    shown = dom_run(
+        MODULE,
+        CARD
+        + """
+        mod.drawLabels(host, { ...review, to_review: 0, likely: 0, uncertain: 0 }, "p1", [], false);
+        const before = rows().map((row) => row[0]);
+        const levels = host.querySelector(".labels-levels");
+        mod.drawLabels(host, review, "p1", [], true);
+        return [before, levels, rows().map((row) => row[0])];
+        """,
+    )
+    assert shown == [
+        ["ui.project.labels.person", "ui.status.to_label"],
+        None,
+        ["ui.project.labels.person", "ui.project.labels.suggestions", "ui.status.to_label"],
+    ]
+
+
+@needs_node
 def test_the_overview_labels_title_sits_above_its_card_like_classes():
     shown = dom_run(
         MODULE,

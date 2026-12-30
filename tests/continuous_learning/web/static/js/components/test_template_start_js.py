@@ -70,12 +70,14 @@ def test_the_list_starts_with_an_empty_project_then_groups_templates_and_project
           values: select.querySelectorAll("option").map((option) => option.getAttribute("value")),
           groups: select.querySelectorAll("optgroup").map((group) => group.getAttribute("label")),
           body: field.source(),
+          hint: field.row.querySelector(".field-hint").textContent,
         };
         """
     )
     result = dom_run(MODULE, code)
     assert result["values"] == ["", "template:t1", "project:p2"] and len(result["groups"]) == 2
     assert result["body"] == {}
+    assert result["hint"] == "ui.template.start.hint"  # what is copied: never the images
 
 
 @needs_node

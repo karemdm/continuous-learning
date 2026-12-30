@@ -1,0 +1,1 @@
+- Plainer wording for a beginner: Settings > Storage says how a paused process goes on, Curation explains similarity and embeddings and where to press Pick, New project says why Create project is off and what Start from copies, a class over its goal shows its images and the goal, and Overview leaves out the suggestion counts before the first learning.

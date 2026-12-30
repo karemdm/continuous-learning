@@ -53,6 +53,20 @@ def test_the_anomaly_goal_counts_the_normal_images_and_lists_the_defects_without
 
 
 @needs_node
+def test_a_class_over_its_goal_says_its_images_and_the_goal_not_a_count_of_more_than_all():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const host = document.createElement("section");
+        mod.drawGoalCard(host, { project: { id: "p1", type: "classification" }, classes, counts: { a: 7, b: 2 }, goal: 5, pace: null, unlabeled: 3 });
+        return [...host.querySelectorAll(".goal-list .goal-count")].map((cell) => cell.textContent);
+        """,
+    )
+    assert shown == ["ui.goal.over", "ui.goal.of"]
+
+
+@needs_node
 def test_the_progress_card_says_what_it_counts_and_what_the_goal_sets():
     shown = dom_run(
         MODULE,
