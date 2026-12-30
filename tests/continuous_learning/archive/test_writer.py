@@ -241,6 +241,22 @@ def test_an_export_names_each_step_it_reports(kit, tmp_path):
     assert list(dict.fromkeys(phases)) == ["project_files", "labels", "images"]
 
 
+def unstamped(archive, name):
+    """Give a member of an archive, the manifest without the time it was written.
+
+    Args:
+        archive: the open archive.
+        name: the name of the member.
+
+    Returns:
+        The bytes of the member, or the manifest as a dict without its ``created`` stamp.
+    """
+    data = archive.read(name)
+    if name != MANIFEST_NAME:
+        return data
+    return {key: value for key, value in json.loads(data).items() if key != "created"}
+
+
 def test_many_threads_write_the_same_archive_as_one_and_a_cancel_stops_between_images(
     kit, tmp_path, monkeypatch
 ):
@@ -249,7 +265,7 @@ def test_many_threads_write_the_same_archive_as_one_and_a_cancel_stops_between_i
     write_archive(kit.projects, kit.pid, tmp_path / "many.zip")
     with zipfile.ZipFile(tmp_path / "one.zip") as one, zipfile.ZipFile(tmp_path / "many.zip") as many:
         assert one.namelist() == many.namelist()
-        assert all(one.read(name) == many.read(name) for name in one.namelist())
+        assert [n for n in one.namelist() if unstamped(one, n) != unstamped(many, n)] == []
     seen = []
     progress = lambda done, total, phase: seen.append(phase)  # noqa: E731
     found = write_archive(
