@@ -30,9 +30,16 @@ measures them:
 - **Score map** (``map_values``): one fixed scale per version, 0 at the median Normal score ``m`` and 1 at
   ``t + (t - m)``, clipped, so the same colour means the same on every image.
 - **Measure** (``measure_auroc``): image AUROC (Normal against every defect class) on the reference, with the
-  seeded group bootstrap of ``measure.py`` and a floor of ``FLOOR_PER_SIDE`` (10) images on each side.
+  seeded group bootstrap of ``measure.py`` and a floor of ``FLOOR_PER_SIDE`` (10) images on each side. The
+  AUROC is read from the ranks of the scores (one sort per resample), and a measure is kept by its inputs
+  (``MEASURED_KEPT`` of them): the same scores, sides, parts and seed give the same answer, so Evaluate
+  opening the same version again does not resample it again.
 """
 
+import copy
+import hashlib
+import threading
+from collections import OrderedDict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
@@ -76,6 +83,10 @@ OVERLAP_AUROC = 0.7  # the AUROC of the labelled scores under which Normal and d
 TOO_FEW_LABELS = "too_few_labels"  # status of ``separation``
 OVERLAP = "overlap"
 SEPARATED = "separated"
+MEASURED_KEPT = 128  # measures kept by their inputs (``measure_auroc``)
+
+_measured: OrderedDict[bytes, JsonObject] = OrderedDict()
+_measured_lock = threading.Lock()
 
 
 @dataclass(frozen=True)
@@ -514,6 +525,9 @@ def separation(normal: np.ndarray, defect: np.ndarray) -> JsonObject:
 def auroc(normal: np.ndarray, abnormal: np.ndarray) -> float:
     """Give the area under the ROC curve of scores where abnormal should be higher (ties count half).
 
+    The count of the pairs a defect image wins is read from the ranks of the scores (average ranks for ties),
+    one sort instead of every pair compared; a NaN score wins and ties no pair, as compared pair by pair.
+
     Args:
         normal: scores of Normal images.
         abnormal: scores of defect images.
@@ -523,8 +537,35 @@ def auroc(normal: np.ndarray, abnormal: np.ndarray) -> float:
     """
     if not normal.size or not abnormal.size:
         return float("nan")
-    above = (abnormal[:, None] > normal[None, :]).sum() + 0.5 * (abnormal[:, None] == normal[None, :]).sum()
+    kept_abnormal = abnormal[~np.isnan(abnormal)]
+    joined = np.concatenate([kept_abnormal, normal[~np.isnan(normal)]])
+    _, positions, counts = np.unique(joined, return_inverse=True, return_counts=True)
+    average_ranks = np.cumsum(counts) - (counts - 1) / 2.0
+    rank_sum = average_ranks[positions[: kept_abnormal.size]].sum()
+    above = rank_sum - kept_abnormal.size * (kept_abnormal.size + 1) / 2.0
     return float(above / (normal.size * abnormal.size))
+
+
+def measure_key(
+    values: np.ndarray, flags: np.ndarray, groups: Sequence[str], resamples: int, seed: int
+) -> bytes:
+    """Give the key a measure is kept by: a digest of everything it is computed from.
+
+    Args:
+        values: the image scores.
+        flags: whether each image is a defect image.
+        groups: the physical part of each image.
+        resamples: bootstrap resamples.
+        seed: the seed of the resampling.
+
+    Returns:
+        The SHA-256 digest of the inputs.
+    """
+    digest = hashlib.sha256(f"{values.size}:{resamples}:{seed}:".encode())
+    digest.update(values.tobytes())
+    digest.update(flags.tobytes())
+    digest.update("\0".join(str(group) for group in groups).encode())
+    return digest.digest()
 
 
 def measure_auroc(
@@ -546,10 +587,40 @@ def measure_auroc(
     Returns:
         ``{source, status, n, normal, abnormal, floor}``: ``status`` is ``none`` without a reference image,
         ``not_enough_data`` below ``FLOOR_PER_SIDE`` images on a side, else ``measured`` with
-        ``auroc`` (``{value, low, high}``), ``groups``, ``resamples`` and ``seed``.
+        ``auroc`` (``{value, low, high}``), ``groups``, ``resamples`` and ``seed``. A copy of the answer kept
+        for the same inputs when there is one.
     """
     values = np.asarray(scores, dtype=np.float64)
     flags = np.asarray(abnormal, dtype=bool)
+    key = measure_key(values, flags, groups, resamples, seed)
+    with _measured_lock:
+        kept = _measured.get(key)
+        if kept is not None:
+            _measured.move_to_end(key)
+            return copy.deepcopy(kept)
+    result = bootstrap_auroc(values, flags, groups, resamples, seed)
+    with _measured_lock:
+        _measured[key] = copy.deepcopy(result)
+        while len(_measured) > MEASURED_KEPT:
+            _measured.popitem(last=False)
+    return result
+
+
+def bootstrap_auroc(
+    values: np.ndarray, flags: np.ndarray, groups: Sequence[str], resamples: int, seed: int
+) -> JsonObject:
+    """Measure the image AUROC with its group-bootstrap interval, without the kept measures.
+
+    Args:
+        values: the image score of each reference image.
+        flags: whether each one is a defect image.
+        groups: the physical part of each.
+        resamples: bootstrap resamples.
+        seed: the seed of the resampling.
+
+    Returns:
+        The answer of ``measure_auroc``.
+    """
     normal_count, abnormal_count = int((~flags).sum()), int(flags.sum())
     result: JsonObject = {
         "source": "reference",

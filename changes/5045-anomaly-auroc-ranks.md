@@ -1,0 +1,1 @@
+- Evaluate measures the anomaly type at once on thousands of images: the AUROC is read from ranks and a measure already made is not resampled again.
