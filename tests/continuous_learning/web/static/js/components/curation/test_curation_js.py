@@ -23,7 +23,7 @@ globalThis.fetch = async (url) => {
     json: async () => (ok ? answers[key] : {}),
   };
 };
-const make = async (tasks = []) => {
+const make = async (tasks = [], mode = "checks") => {
   const controller = new AbortController();
   const tab = mod.createCuration({
     project: { id: "p", type: "detection" },
@@ -33,7 +33,7 @@ const make = async (tasks = []) => {
     signal: controller.signal,
   });
   document.body.append(tab.element);
-  tab.show(true);
+  tab.show(true, mode);
   await tick(); await tick(); await tick();
   return tab;
 };
@@ -68,7 +68,7 @@ def test_once_the_map_is_there_the_side_panel_and_search_come_back():
         MODULE,
         SETUP
         + """
-        const tab = await make();
+        const tab = await make([], "map");
         tab.element.querySelector(".cur-side").hidden = true;
         answers.map = { ready: false, reason: "too_few" };
         await tab.reload();
@@ -84,25 +84,27 @@ def test_once_the_map_is_there_the_side_panel_and_search_come_back():
 
 
 @needs_node
-def test_the_tab_has_the_checks_the_map_the_summary_the_bar_and_the_grid_in_order():
+def test_curation_shows_the_checks_and_map_shows_the_map_with_the_selection_under_each():
     shown = dom_run(
         MODULE,
         SETUP
         + """
-        const tab = await make();
-        return tab.element.children.map((child) => child.className.split(" ")[0]);
+        answers.map = { ready: false, reason: "too_few" };
+        const tab = await make([{ id: 1, name: "Task 1" }, { id: 2, name: "Task 2" }]);
+        const shownParts = () => [...tab.element.children].filter((child) => !child.hidden).map((child) => child.className.split(" ")[0]);
+        const checks = shownParts();
+        const summaryInChecks = part(tab, ".cur-summary").parentElement.className;
+        tab.show(true, "map");
+        const map = shownParts();
+        const summaryOnMap = part(tab, ".cur-summary").parentElement.className;
+        tab.show(true, "checks");
+        return { checks, map, summaryInChecks, summaryOnMap, search: part(tab, ".cur-head").children[1].hidden, mode: tab.element.dataset.mode };
         """,
     )
-    assert shown == [
-        "cur-head",
-        "cur-tiles",
-        "cur-maprow",
-        "cur-panel",
-        "cur-summary",
-        "cur-bar-host",
-        "cur-grid-line",
-        "cur-grid",
-    ]
+    assert shown["checks"] == ["cur-head", "cur-tiles", "cur-panel", "cur-summary", "cur-bar-host"]
+    assert shown["map"] == ["cur-head", "cur-maprow", "cur-bar-host"]
+    assert shown["summaryInChecks"] == "curation" and shown["summaryOnMap"] == "cur-side"
+    assert shown["search"] is True and shown["mode"] == "checks"  # the search by text belongs to the map
 
 
 @needs_node

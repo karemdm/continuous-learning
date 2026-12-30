@@ -1,8 +1,9 @@
 /**
- * The Curation tab of Data: findings about the images (leaks, duplicates, possible mislabels, health), diverse
- * picks and the excluded images, each a tile that opens its panel, with a scope (all tasks or one), a selection,
- * the actions on it and the grid of the selected images. The map of the similarity and the search by text (its
- * results become the selection) come in their own modules.
+ * The Curation and Map tabs of Data, one part that shows either. Curation: findings about the images (leaks,
+ * duplicates, possible mislabels, health), diverse picks and the excluded images, each a tile that opens its panel.
+ * Map: the map of the similarity with its side column and the search by text (its results become the selection).
+ * Both have a scope (all tasks or one) and share one selection, with the actions on it and the grid of the selected
+ * images under the panel of the check or under the map. The map and the search come in their own modules.
  * Everything is a finding for a person to act on: nothing here changes an image by itself.
  * @module components/curation/curation
  */
@@ -38,6 +39,9 @@ import { saveSelection } from "./regions-actions.js";
 import { createCurationSearch, leaveSearch } from "./curation-search.js";
 
 const LIMIT_DEBOUNCE_MS = 350;
+/** The two ways the part shows: the checks (the Curation tab) and the map (the Map tab). */
+const CHECKS_MODE = "checks";
+const MAP_MODE = "map";
 /** The parts of the selection line, by role, in their order. */
 const SELECTED_PARTS = { taught: "ui.curation.selected_part.taught", measure: "ui.curation.selected_part.measure", in_progress: "ui.curation.selected_part.in_progress", unlabeled: "ui.curation.selected_part.unlabeled" };
 
@@ -51,8 +55,9 @@ const SELECTED_PARTS = { taught: "ui.curation.selected_part.taught", measure: "u
  * @param {Function} [options.onChanged] - called after an action of the tab changed images (a label, a role, a review,
  *   an exclusion), so the page around it reads its counts again.
  * @param {AbortSignal} options.signal - aborting it stops the loading.
- * @returns {{element: HTMLElement, show: Function, reload: Function, repaint: Function}} the tab: its element, `show(on)`
- *   (shown or hidden; the first time it reads the findings), `reload()` and `repaint()` (texts again).
+ * @returns {{element: HTMLElement, show: Function, reload: Function, repaint: Function}} the tab: its element,
+ *   `show(on, mode)` (shown or hidden, as the checks or the map; the first time it reads the findings), `reload()`
+ *   and `repaint()` (texts again).
  */
 export function createCuration(options) {
   const s = createState(options);
@@ -65,7 +70,8 @@ export function createCuration(options) {
   s.barHost.append(s.bar.element);
   s.search = createCurationSearch(s, (ids, source) => select(s, ids, source));
   s.head.append(s.search.element, s.search.status);
-  return { element: s.element, show: (on) => show(s, on), reload: () => reload(s), repaint: () => paint(s) };
+  arrange(s);
+  return { element: s.element, show: (on, mode) => show(s, on, mode), reload: () => reload(s), repaint: () => paint(s) };
 }
 
 /**
@@ -96,6 +102,37 @@ function buildParts(s) {
   s.mapRow = el("div", { class: "cur-maprow" });
   s.head = el("div", { class: "cur-head" }, s.scopeLabel);
   s.element = el("div", { class: "curation", hidden: true }, s.head, s.tilesRow, s.mapRow, s.panel, s.summaryLine, s.barHost, s.gridLine, s.gridHost);
+  s.mode = CHECKS_MODE;
+}
+
+/**
+ * Show the parts of the mode: the checks keep the tiles, the panel of the active check and the selection line under
+ * it; the map keeps the search, the map and its side column, which takes the selection line. The action bar and the
+ * grid of the selection follow on the full width in both.
+ * @param {Object} s - the state of the tab.
+ */
+function arrange(s) {
+  const map = s.mode === MAP_MODE;
+  s.element.dataset.mode = s.mode;
+  s.tilesRow.hidden = map;
+  s.panel.hidden = map;
+  s.mapRow.hidden = !map;
+  if (map) {
+    s.side.append(s.summaryLine);
+  } else {
+    s.panel.after(s.summaryLine);
+  }
+  repaintHead(s);
+}
+
+/**
+ * Show the search only on the map once the images are embedded, and the head only when it holds something.
+ * @param {Object} s - the state of the tab.
+ */
+function repaintHead(s) {
+  const bare = s.map.m.data?.reason === "not_embedded";  // the map shows one empty state; nothing to search or draw yet
+  s.search.element.hidden = bare || s.mode !== MAP_MODE;
+  s.head.hidden = s.scopeLabel.hidden && s.search.element.hidden;
 }
 
 /**
@@ -192,8 +229,8 @@ function repaintMap(s) {
   s.regionsPanel.paint();
   const bare = s.map.m.data?.reason === "not_embedded";  // the map shows one empty state; nothing to search or draw yet
   s.side.hidden = bare;
-  s.search.element.hidden = bare;
   s.summaryLine.hidden = bare && (s.summary?.count ?? 0) === 0;
+  repaintHead(s);
 }
 
 /**
@@ -253,13 +290,18 @@ async function reloadRegions(s) {
 }
 
 /**
- * Show or hide the tab; the first time it is shown the findings are read.
+ * Show or hide the tab, as the checks or as the map; the first time it is shown the findings are read.
  * @param {Object} s - the state of the tab.
  * @param {boolean} on - whether the tab is the one shown.
+ * @param {string} [mode] - "checks" (the Curation tab) or "map" (the Map tab).
  */
-function show(s, on) {
+function show(s, on, mode = CHECKS_MODE) {
   s.visible = on;
   s.element.hidden = !on;
+  if (on && mode !== s.mode) {
+    s.mode = mode;
+    arrange(s);
+  }
   if (on && !s.loaded) {
     s.loaded = true;
     const place = takeCurationPlace(s.project.id);  // coming back from Label: the same check, scope and limits
@@ -361,6 +403,7 @@ function paint(s) {
 function paintScope(s) {
   const tasks = s.getTasks();
   s.scopeLabel.hidden = tasks.length < 2 && s.task === null;
+  repaintHead(s);
   const options = [el("option", { value: "", text: t("ui.curation.scope_all") }), ...tasks.map((task) => el("option", { value: String(task.id), text: task.name }))];
   s.scopeSelect.replaceChildren(...options);
   s.scopeSelect.value = s.task === null ? "" : String(s.task);
@@ -422,7 +465,7 @@ function setCheck(s, check) {
   s.check = check;
   s.checkPicked = true;
   paint(s);
-  s.panel.scrollIntoView?.({ block: "nearest" });  // the panel sits under the map: a tile brings it into view
+  s.panel.scrollIntoView?.({ block: "nearest" });  // the panel sits under the tiles: a tile brings it into view
 }
 
 /**

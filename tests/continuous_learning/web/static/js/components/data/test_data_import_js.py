@@ -21,7 +21,7 @@ const root = document.createElement("div");
 for (const id of ["data-report", "data-busy", "data-search-input", "filters-chips", "filters-toggle",
   "filters-count",
   "data-loading", "data-empty", "data-empty-trash", "data-trash",
-  "data-tabs", "data-library", "data-tasks", "data-curation", "data-actions",
+  "data-tabs", "data-library", "data-tasks", "data-curation", "data-map", "data-actions",
   "data-tab-tasks-count", "data-tab-images-count", "library-nomatch", "library-nomatch-text",
   "library-nomatch-action", "library-count", "select-all", "selection-count", "selection-bar",
     "selection-view", "selection-open",

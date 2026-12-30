@@ -18,10 +18,10 @@ export const SIZE_KEY = "thumb_size";
 export const SIZES = [6, 8, 12];  // small, medium and large thumbnails (rem)
 export const TAB_KEY = "data_tab";
 /** The tabs of Data, in order; the address names the open one with `?tab=` (none for Images). */
-const DATA_TABS = ["images", "curation", "tasks"];
+const DATA_TABS = ["images", "curation", "map", "tasks"];
 
 /**
- * Give the key the tab of Data (Tasks, Images or Curation) is remembered under: one per project, so a project never
+ * Give the key the tab of Data (Tasks, Images, Curation or Map) is remembered under: one per project, so a project never
  * opened in Data starts on Images.
  * @param {string} projectId - the project.
  * @returns {string} the key of the setting.

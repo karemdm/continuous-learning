@@ -70,6 +70,23 @@ function paintFiltersCount(s) {
 }
 
 /**
+ * Put the part of Curation and Map in the panel of the open tab and show it as the checks or as the map: both tabs
+ * share it, so the selection made on one is the selection of the other.
+ * @param {Object} s - the state of the page.
+ */
+function showCuration(s) {
+  if (!s.curation) {
+    return;
+  }
+  const map = s.tab === "map";
+  const host = s.q(map ? "#data-map" : "#data-curation");
+  if (s.curation.element.parentElement !== host) {
+    host.append(s.curation.element);
+  }
+  s.curation.show(!host.hidden, map ? "map" : "checks");
+}
+
+/**
  * Write the texts that depend on the state: the count, the selection bar and which blocks are visible.
  * @param {Object} s - the state of the page.
  */
@@ -98,7 +115,8 @@ export function paint(s) {
   q("#data-library").hidden = !s.settled || bare || s.tab !== "images";
   q("#data-tasks").hidden = !s.settled || bare || s.tab !== "tasks";
   q("#data-curation").hidden = !s.settled || bare || s.tab !== "curation";
-  s.curation?.show(!q("#data-curation").hidden);  // the Curation tab keeps its own parts
+  q("#data-map").hidden = !s.settled || bare || s.tab !== "map";
+  showCuration(s);
   q("#data-actions").hidden = !s.settled || empty;
   placeTab(s);
   for (const button of s.root.querySelectorAll("[data-tab]")) {

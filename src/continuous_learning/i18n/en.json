@@ -669,6 +669,7 @@
   "ui.data.size.l": "L",
   "ui.data.tabs": "Sections of Data",
   "ui.data.tab_images": "Images",
+  "ui.data.tab_map": "Map",
   "ui.data.filters": "Filters",
   "ui.data.sort.added": "Date added",
   "ui.data.sort.name": "File name",

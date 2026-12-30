@@ -226,8 +226,13 @@
     <button type="button" class="tab" role="tab" id="data-tab-curation" aria-controls="data-curation" aria-selected="false" data-tab="curation">
       <span data-i18n="ui.curation.tab">{{ t["ui.curation.tab"] }}</span>
     </button>
+    <button type="button" class="tab" role="tab" id="data-tab-map" aria-controls="data-map" aria-selected="false" data-tab="map">
+      <span data-i18n="ui.data.tab_map">{{ t["ui.data.tab_map"] }}</span>
+    </button>
   </div>
+  {#- Curation and Map share one part (one selection): the page moves it into the panel of the open tab -#}
   <div id="data-curation" role="tabpanel" aria-labelledby="data-tab-curation" hidden></div>
+  <div id="data-map" role="tabpanel" aria-labelledby="data-tab-map" hidden></div>
   <div id="data-tasks" role="tabpanel" aria-labelledby="data-tab-tasks" hidden></div>
 
   <section class="dropzone" id="data-empty" aria-labelledby="data-empty-title" hidden>

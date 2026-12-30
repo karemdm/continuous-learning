@@ -27,7 +27,7 @@ const root = document.createElement("div");
 for (const id of ["data-report", "data-busy", "data-search-input", "filters-chips", "filters-toggle",
   "filters-count",
   "data-loading", "data-empty", "data-empty-trash",
-  "data-tabs", "data-library", "data-tasks", "data-curation", "data-actions",
+  "data-tabs", "data-library", "data-tasks", "data-curation", "data-map", "data-actions",
   "data-tab-tasks-count", "data-tab-images-count", "library-nomatch", "library-nomatch-text",
   "library-nomatch-action", "library-count", "select-all", "selection-count", "selection-bar",
     "selection-view", "selection-open",
@@ -253,6 +253,29 @@ def test_the_tab_the_page_shows_is_the_one_a_reload_opens():
         """,
     )
     assert shown == ["images", "curation", "#/p/p1/data?tab=curation"]
+
+
+@needs_node
+def test_curation_and_map_share_one_part_moved_into_the_panel_of_the_open_tab():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const shows = [];
+        const element = document.createElement("div");
+        s.curation = { element, show: (on, mode) => shows.push([on, mode]) };
+        root.querySelector("#data-curation").append(element);
+        s.tab = "map";
+        mod.paint(s);
+        const onMap = [element.parentElement.id, hidden("data-map"), hidden("data-curation"), location.hash];
+        s.tab = "curation";
+        mod.paint(s);
+        return [onMap, element.parentElement.id, shows];
+        """,
+    )
+    assert shown[0] == ["data-map", False, True, "#/p/p1/data?tab=map"]
+    assert shown[1] == "data-curation"
+    assert shown[2] == [[True, "map"], [True, "checks"]]
 
 
 @needs_node
