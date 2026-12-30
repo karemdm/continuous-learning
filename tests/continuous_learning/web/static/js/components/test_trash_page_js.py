@@ -78,6 +78,15 @@ def test_a_trash_with_one_project_has_no_empty_button_that_repeats_delete_for_go
 
 
 @needs_node
+def test_an_empty_trash_draws_no_empty_button():
+    shown = dom_run(
+        ("components", "trash-page.js"),
+        "const BUSY = false;\nconst COUNT = 0;\n" + SETUP + "return button('empty') !== null;",
+    )
+    assert shown is False
+
+
+@needs_node
 def test_delete_for_good_waits_for_the_queue_and_restore_does_not():
     shown = dom_run(
         ("components", "trash-page.js"),

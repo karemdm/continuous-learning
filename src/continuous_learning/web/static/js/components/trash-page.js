@@ -203,7 +203,7 @@ async function drawTrash(body) {
   paintTrashCount(body.closest(".view-page"), count);
   const summary = count === 0 ? t("ui.trash.none") : t(count === 1 ? "ui.trash.count.one" : "ui.trash.count.other", { count });
   body.append(
-    el("div", { class: "storage-head" }, el("p", { class: count === 0 ? "storage-empty" : "storage-total", text: summary }), ...(count === 1 ? [] : [emptyButton(count, busy, reload)])),
+    el("div", { class: "storage-head" }, el("p", { class: count === 0 ? "storage-empty" : "storage-total", text: summary }), ...(count <= 1 ? [] : [emptyButton(count, busy, reload)])),
     el("ul", { class: "storage-list" }, ...trash.projects.map((item) => trashRow(item, busy, reload))),
   );
 }
