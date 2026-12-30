@@ -15,7 +15,8 @@
  *
  * With `keep` a class that would keep fewer than `keep` images to measure teaches with fewer (`examplesOf`, the rule
  * of the apply, `reference_split.examples_of`; where an image can show several classes, counted in the images that
- * show the class), and a note names the classes that still keep fewer: images nearly the same as an example are left out of the measure, so a version may not be measured.
+ * show the class), and a note names the classes that still keep fewer, with how many each keeps and how many more images
+ * to import.
  * @module components/labeled-purpose
  */
 
@@ -223,12 +224,20 @@ export function purposeNote(purpose, keepsNone, perClass, keptSome = false) {
  * @returns {string} the note, or "" when no class is short.
  */
 export function shortNote(rows, purpose, keep) {
-  const short = keep > 0 && purpose !== "teach_all" ? rows.filter((row) => row.reference < keep).map((row) => row.name) : [];
+  const short = keep > 0 && purpose !== "teach_all" ? rows.filter((row) => row.reference < keep) : [];
   if (short.length === 0) {
     return "";
   }
-  const shown = short.length > SHORT_SHOWN ? [...short.slice(0, SHORT_SHOWN), t("ui.labeled.purpose.short_more", { count: short.length - SHORT_SHOWN })] : short;
-  return t("ui.labeled.purpose.short", { classes: formatList(shown), keep: formatNumber(keep), floor: formatNumber(MEASURE_FLOOR) });
+  const named = short.map((row) => `${row.name} (${formatNumber(row.reference)})`);
+  const shown = named.length > SHORT_SHOWN ? [...named.slice(0, SHORT_SHOWN), t("ui.labeled.purpose.short_more", { count: named.length - SHORT_SHOWN })] : named;
+  const fewest = Math.min(...short.map((row) => row.reference));
+  const below = fewest < MEASURE_FLOOR;
+  return t(below ? "ui.labeled.purpose.short" : "ui.labeled.purpose.short_margin", {
+    classes: formatList(shown),
+    floor: formatNumber(MEASURE_FLOOR),
+    keep: formatNumber(keep),
+    more: formatNumber((below ? MEASURE_FLOOR : keep) - fewest),
+  });
 }
 
 /**

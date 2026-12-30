@@ -120,16 +120,18 @@ def test_the_preview_keeps_the_margin_of_the_apply_and_names_the_classes_still_s
     shown = node_json(("components", "labeled-purpose.js"), "examplesOf", expression)
     assert shown == [examples_of(images, per_class, KEEP_TO_MEASURE) for images, per_class in cases]
     totals = "[{key: 'a', name: 'Rose', images: 20}, {key: 'b', name: 'Tulip', images: 14}]"
-    split, note, none = node_json(
+    split, note, none, margin = node_json(
         ("components", "labeled-purpose.js"),
         "splitCounts, shortNote",
         f"[splitCounts({totals}, 'teach_some', 10, Infinity, null, null, {KEEP_TO_MEASURE}),"
         f" shortNote([{{name: 'Tulip', reference: 4}}], 'teach_some', {KEEP_TO_MEASURE}),"
-        f" shortNote([{{name: 'Tulip', reference: 4}}], 'teach_all', {KEEP_TO_MEASURE})]",
+        f" shortNote([{{name: 'Tulip', reference: 4}}], 'teach_all', {KEEP_TO_MEASURE}),"
+        f" shortNote([{{name: 'Tulip', reference: 11}}], 'teach_some', {KEEP_TO_MEASURE})]",
     )
     rows = [(row["taught"], row["reference"], row["lowered"]) for row in split["rows"]]
     assert rows == [(7, 13, True), (10, 4, False)]
     assert note == "ui.labeled.purpose.short" and none == ""
+    assert margin == "ui.labeled.purpose.short_margin"
     constants = node_json(
         ("components", "labeled-purpose.js"),
         "MEASURE_FLOOR, KEEP_TO_MEASURE",
