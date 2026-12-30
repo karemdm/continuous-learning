@@ -93,15 +93,16 @@ export async function readPace(project) {
  * @param {Object} project - the project (`id` and `type`).
  * @param {{pace: Object|null|undefined}} kept - the pace read before (it reads the recent label files, so it is read once per
  *   line, not at every refresh of the counts); `undefined` reads it now.
+ * @param {Object|null} [known] - the summary of the labels the caller just read (it is not read a second time).
  * @returns {Promise<{goal: number, under: string[], classes: number, normal: number|null, pace: Object|null, left: number, kept: number}|null>}
  *   the numbers (`under`: the names of the classes under the goal, in the order of the project; `normal`: the images
  *   labeled Normal, for the anomaly type only; `left`: the images still to label; `kept`: the images kept to
  *   measure), or null when they cannot be read.
  */
-async function readStatus(project, kept) {
+async function readStatus(project, kept, known = null) {
   try {
     const base = typePath(project.id, project.type);
-    const [goal, summary, pace] = await Promise.all([api(`${base}/goal`, { quiet: true }), api(`${base}/labels/summary`, { quiet: true }), kept.pace === undefined ? readPace(project) : kept.pace]);
+    const [goal, summary, pace] = await Promise.all([api(`${base}/goal`, { quiet: true }), known ?? api(`${base}/labels/summary`, { quiet: true }), kept.pace === undefined ? readPace(project) : kept.pace]);
     kept.pace = pace;
     const names = new Map((project.classes ?? []).map((item) => [item.id, item.name]));
     const teaching = summary.teaching_per_class;  // the images learning uses: a label accepted in a batch is not one
@@ -124,10 +125,11 @@ async function readStatus(project, kept) {
  * @param {HTMLElement} element - the line.
  * @param {boolean} withPace - add the pace after the sentence.
  * @param {{pace: Object|null|undefined}} kept - the pace read before.
+ * @param {Object|null} [known] - the summary of the labels the caller just read.
  * @returns {Promise<void>} resolves when the line shows them (hidden when they cannot be read or there is no class).
  */
-async function drawLine(project, element, withPace, kept) {
-  const status = await readStatus(project, kept);
+async function drawLine(project, element, withPace, kept, known = null) {
+  const status = await readStatus(project, kept, known);
   const none = !status || status.classes === 0;
   const sentence = none ? "" : status.normal === null ? `${underText(status.under, status.goal)}${noneLeftText(status)}` : normalText(status.normal);
   const link = !none && status.normal === null ? [" ", el("a", { href: projectHref(project.id), text: t("ui.goal.field") })] : [];
@@ -142,10 +144,11 @@ async function drawLine(project, element, withPace, kept) {
  * @param {Object} [options] - how it reads.
  * @param {boolean} [options.withPace] - add the pace (an estimate) after the sentence.
  * @param {string} [options.className] - the CSS class of the element.
- * @returns {{element: HTMLElement, refresh: Function}} the element and `refresh()`, which reads the numbers again.
+ * @returns {{element: HTMLElement, refresh: Function}} the element and `refresh(known)`, which reads the numbers again
+ *   (or draws them from the summary of the labels the caller already read).
  */
 export function createGoalLine(project, { withPace = false, className = "goal-line" } = {}) {
   const element = el("p", { class: `muted ${className}`, role: "note", hidden: true });
   const kept = { pace: withPace ? undefined : null };  // the note of Train never reads the pace
-  return { element, refresh: () => drawLine(project, element, withPace, kept) };
+  return { element, refresh: (known = null) => drawLine(project, element, withPace, kept, known) };
 }
