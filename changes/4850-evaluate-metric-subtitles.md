@@ -1,0 +1,1 @@
+- Evaluate, detection: the four metric cards read the same images-and-boxes line; the note about complete references stays in the card chips.

@@ -3542,7 +3542,6 @@
   "ui.evaluate.box.complete.all": "A referência lista todos os objetos",
   "ui.evaluate.box.complete.some": "A referência lista todos os objetos em parte das imagens",
   "ui.evaluate.box.complete.none": "A referência pode não listar todos os objetos",
-  "ui.evaluate.box.complete_n": "{images} {images:imagem|imagens}, as que listam todos os objetos",
   "ui.evaluate.box.precision_off": "Indisponível: a referência pode estar incompleta.",
   "ui.evaluate.box.classes_title": "Por classe",
   "ui.evaluate.box.classes_caption": "Imagens, caixas, AP50 e recall de cada classe",
