@@ -97,8 +97,7 @@ def test_the_box_dataset_reads_the_support_and_refuses_a_type_of_classes(labels,
         ids[0]
     ]  # the bulk-accepted image teaches nothing by default
     assert [item["class"] for item in view[0]["objects"]] == ["c002", "c003"]
-    opted = labels.box_dataset(pid, include_batch_accepted=True)
-    assert [line["complete"] for line in opted] == [True, True]
+    assert view[0]["complete"] is True
     with pytest.raises(TypeNotAvailable):
         labels.box_dataset(pid, annotation_type="classification")
 

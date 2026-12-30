@@ -330,12 +330,6 @@ def test_support_follows_the_provenance(labels, pid, ids):
     labels.set_class(pid, ids[3], "c002", 0, ACCEPTED_BATCH)
     labels.suggest(pid, ids[4], "c001", 0.9, 1, "r1")
     assert labels.support(pid) == {ids[0]: "c001", ids[1]: "c002", ids[2]: "c001"}
-    assert labels.support(pid, include_batch_accepted=True) == {
-        ids[0]: "c001",
-        ids[1]: "c002",
-        ids[2]: "c001",
-        ids[3]: "c002",
-    }
 
 
 def test_accepting_in_bulk_never_replaces_what_a_person_decided(labels, pid, ids):

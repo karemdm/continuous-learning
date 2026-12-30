@@ -15,7 +15,6 @@ from continuous_learning.labeling.boxes.boxes import (
 )
 from continuous_learning.labeling.boxes.status import STATUSES
 from continuous_learning.labeling.classes.constants import (
-    ACCEPTED_BATCH,
     BOX_TYPES,
     CLASS_FILTER_MAX,
     CLASSIFIER_TYPES,
@@ -286,53 +285,46 @@ def useful_rank(
     return (1, after) if position is None else (0, position)
 
 
-def teaches(entry: LabelEntry, include_batch_accepted: bool = False) -> bool:
+def teaches(entry: LabelEntry) -> bool:
     """Tell whether an image is part of the training support, read from the index: what learning uses.
 
-    A class teaches when its provenance is ``human``, ``corrected`` or ``confirmed`` (``accepted_batch`` only
-    when the project opted in). An image with no class teaches only once marked complete (No object, "None of
+    A class teaches when its provenance is ``human``, ``corrected`` or ``confirmed`` (a bulk-accepted one does
+    not). An image with no class teaches only once marked complete (No object, "None of
     these", or every object drawn), as the dataset views of objects read it (``Labels.box_dataset``), unless
     every object is held back (bulk-accepted, not chosen as an example) and no class is marked absent.
 
     Args:
         entry: the entry of the image.
-        include_batch_accepted: True when the project accepted bulk-accepted labels as support.
 
     Returns:
         True when learning learns from the image.
     """
     if entry.class_id is not None:
-        allowed = REVIEWED_SOURCES | ({ACCEPTED_BATCH} if include_batch_accepted else frozenset())
-        return entry.source in allowed
+        return entry.source in REVIEWED_SOURCES
     if not entry.complete:
         return False
     held = sum(count for _, count in entry.held)
     return not held or held < sum(count for _, count in entry.boxes) or bool(entry.absent)
 
 
-def derive_support(entries: Iterable[LabelEntry], include_batch_accepted: bool = False) -> dict[str, str]:
+def derive_support(entries: Iterable[LabelEntry]) -> dict[str, str]:
     """Derive the training support from the labels. It is never stored.
 
-    The support is ``human``, ``corrected`` and ``confirmed`` labels; ``accepted_batch`` only when the
-    project opted in. A model guess is never part of it (it is not a label at all).
+    The support is ``human``, ``corrected`` and ``confirmed`` labels (``teaches``). A model guess is never
+    part of it (it is not a label at all).
 
     Args:
         entries: the labels (an entry without a class is skipped).
-        include_batch_accepted: True when the project accepted bulk-accepted labels as support.
 
     Returns:
         Image id to class id, in the order of ``entries``.
     """
     return {
-        entry.image_id: entry.class_id
-        for entry in entries
-        if entry.class_id is not None and teaches(entry, include_batch_accepted)
+        entry.image_id: entry.class_id for entry in entries if entry.class_id is not None and teaches(entry)
     }
 
 
-def derive_set_support(
-    entries: Iterable[LabelEntry], include_batch_accepted: bool = False
-) -> dict[str, tuple[str, ...]]:
+def derive_set_support(entries: Iterable[LabelEntry]) -> dict[str, tuple[str, ...]]:
     """Derive the training support of a project with several classes per image.
 
     As ``derive_support``, with every class of an image; an image a person completed with no class
@@ -340,12 +332,11 @@ def derive_set_support(
 
     Args:
         entries: the labels.
-        include_batch_accepted: True when the project accepted bulk-accepted labels as support.
 
     Returns:
         Image id to its classes (empty for "none of these"), in the order of ``entries``.
     """
-    return {entry.image_id: entry.class_ids for entry in entries if teaches(entry, include_batch_accepted)}
+    return {entry.image_id: entry.class_ids for entry in entries if teaches(entry)}
 
 
 def object_support(entries: Iterable[LabelEntry]) -> tuple[int, dict[str, int]]:
@@ -363,25 +354,36 @@ def object_support(entries: Iterable[LabelEntry]) -> tuple[int, dict[str, int]]:
         The number of images of the support and its objects per class id.
     """
     images = 0
-    per_class: dict[str, int] = {}
+    per_class: Counter[str] = Counter()
     for entry in entries:
-        if not teaches(entry):
-            continue
-        held = dict(entry.held)
-        kept = {class_id: count - held.get(class_id, 0) for class_id, count in entry.boxes}
-        images += 1
-        for class_id, count in kept.items():
-            if count:
-                per_class[class_id] = per_class.get(class_id, 0) + count
-    return images, per_class
+        if teaches(entry):
+            images += 1
+            per_class.update(examples(entry))
+    return images, dict(per_class)
+
+
+def examples(entry: LabelEntry) -> dict[str, int]:
+    """Count the objects of an image that are examples, per class (the ones not held back).
+
+    Args:
+        entry: the entry of the image.
+
+    Returns:
+        Class id to its objects that are examples (a class with none is absent).
+    """
+    held = dict(entry.held)
+    return {
+        class_id: count - held.get(class_id, 0)
+        for class_id, count in entry.boxes
+        if count > held.get(class_id, 0)
+    }
 
 
 def teaching_per_class(entries: Iterable[LabelEntry]) -> dict[str, int]:
     """Count the images that teach each class: what learning uses, as the goal counts it.
 
-    A type of classes counts an image once for each class of a label a person made, corrected or confirmed (a
-    bulk-accepted label does not teach). A type of objects counts, once per class, an image marked complete
-    that has an object of the class that is an example (``object_support``).
+    An image that ``teaches`` counts once for each of its classes, or for a type of objects once for each
+    class it has an object of that is an example (``examples``), as ``object_support`` counts them.
 
     Args:
         entries: the entries of the images.
@@ -391,12 +393,8 @@ def teaching_per_class(entries: Iterable[LabelEntry]) -> dict[str, int]:
     """
     counts: Counter[str] = Counter()
     for entry in entries:
-        if entry.boxes:
-            held = dict(entry.held)
-            if entry.complete:
-                counts.update(class_id for class_id, count in entry.boxes if count > held.get(class_id, 0))
-        elif entry.class_id is not None and entry.source in REVIEWED_SOURCES:
-            counts.update(entry.class_ids)
+        if teaches(entry):
+            counts.update(entry.class_ids or examples(entry))
     return dict(counts)
 
 

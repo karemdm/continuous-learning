@@ -48,7 +48,6 @@ def test_rejected_suggestions_never_become_examples(setup):
     for image_id in IDS[1:]:
         labels.review(pid, image_id, 0, [ReviewOp("s1", "reject")])
     assert labels.support(pid) == before == {IDS[0]: "c001"}
-    assert labels.support(pid, include_batch_accepted=True) == before
 
 
 def test_a_rejected_anomaly_suggestion_never_becomes_an_example(setup):

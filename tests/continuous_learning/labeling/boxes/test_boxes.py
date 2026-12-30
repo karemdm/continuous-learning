@@ -151,14 +151,14 @@ def test_dataset_item_keeps_support_boxes_and_the_marks():
         },
         {"id": "m1", "kind": "mask", "class": "c009", "png": "x.png", "source": "human"},
     )
-    line = dataset_item("a" * 16, objects, True, ["c002"], frozenset({"human"}))
+    line = dataset_item("a" * 16, objects, True, ["c002"])
     assert line == {
         "image_id": "a" * 16,
         "objects": [{"kind": "box", "class": "c001", "bbox": [0.1, 0.1, 0.2, 0.2]}],
         "absent": ["c002"],
         "complete": True,
     }
-    assert dataset_item("a" * 16, (), False, [], frozenset({"human"})) is None
+    assert dataset_item("a" * 16, (), False, []) is None
 
 
 def test_an_import_keeps_the_good_boxes_and_says_why_the_others_went():
@@ -216,14 +216,12 @@ def test_a_bulk_accepted_box_is_an_example_only_with_its_explicit_flag():
         }
 
     objects = (accepted("o1"), accepted("o2", use_as_example=True), accepted("o3", use_as_example=False))
-    line = dataset_item("a" * 16, objects, True, [], frozenset({"human"}))
+    line = dataset_item("a" * 16, objects, True, [])
     assert line is not None and len(line["objects"]) == 1 and line["complete"] is False
-    assert (
-        dataset_item("a" * 16, objects[:2], True, [], frozenset({"human"}))["complete"] is False
-    )  # o1 left out
-    assert dataset_item("a" * 16, objects[1:2], True, [], frozenset({"human"}))["complete"] is True
+    assert dataset_item("a" * 16, objects[:2], True, [])["complete"] is False  # o1 left out
+    assert dataset_item("a" * 16, objects[1:2], True, [])["complete"] is True
     other = {**objects[0], "source": "human", "use_as_example": False}
-    assert dataset_item("a" * 16, (other,), True, [], frozenset({"human"}))["complete"] is True
+    assert dataset_item("a" * 16, (other,), True, [])["complete"] is True
 
 
 def test_flags_are_stored_only_when_on_and_a_flag_change_keeps_the_provenance():

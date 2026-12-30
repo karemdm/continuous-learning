@@ -54,7 +54,7 @@ def test_guesses_never_count_as_labels_progress_or_support(setup):
     assert summary.labeled == 0 and summary.per_class == {"c001": 0, "c002": 0}
     assert (counts.labeled, counts.to_review, counts.held_back) == (0, 3, 1)
     assert not any(is_labeled(entry) for entry in entries)
-    assert derive_support(entries, include_batch_accepted=True) == {}
+    assert derive_support(entries) == {}
     assert labels.support(pid) == {}
 
 

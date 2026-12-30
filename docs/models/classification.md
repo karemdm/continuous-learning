@@ -57,7 +57,7 @@ in NumPy only (`ml/embeddings/heads.py`; the core never imports torch). The job 
 the light lane.
 
 **Examples (the support).** Labels a person made, corrected or confirmed. Never a reference label, never a guess
-of a model, and `accepted_batch` only when the project opted in. The learning needs at least two classes with two
+of a model, never a bulk-accepted (`accepted_batch`) label. The learning needs at least two classes with two
 examples each; any other class with one example is still used (prototype head).
 
 **Heads** (every one gives a score per class, the largest is the answer):

@@ -545,14 +545,11 @@ class LabelQueries(BoxLabels):
             summaries[key] = (entries, answer)
             return answer
 
-    def support(
-        self, project_id: str, include_batch_accepted: bool = False, *, annotation_type: str = CLASSIFICATION
-    ) -> dict[str, str]:
+    def support(self, project_id: str, *, annotation_type: str = CLASSIFICATION) -> dict[str, str]:
         """Derive the training support of an annotation type from its labels (see ``derive_support``).
 
         Args:
             project_id: the project id.
-            include_batch_accepted: True when the project accepted bulk-accepted labels as support.
             annotation_type: the annotation type.
 
         Returns:
@@ -566,21 +563,20 @@ class LabelQueries(BoxLabels):
         found = self._from_active(
             project_id,
             annotation_type,
-            ("support", str(include_batch_accepted)),
+            ("support",),
             lambda known, entries: derive_support(
-                [entries[image_id] for image_id in known if image_id in entries], include_batch_accepted
+                entries[image_id] for image_id in known if image_id in entries
             ),
         )
         return dict(found)
 
     def support_sets(
-        self, project_id: str, include_batch_accepted: bool = False, *, annotation_type: str = CLASSIFICATION
+        self, project_id: str, *, annotation_type: str = CLASSIFICATION
     ) -> dict[str, tuple[str, ...]]:
         """Derive the training support of a project with several classes per image (``derive_set_support``).
 
         Args:
             project_id: the project id.
-            include_batch_accepted: True when the project accepted bulk-accepted labels as support.
             annotation_type: the annotation type.
 
         Returns:
@@ -594,9 +590,7 @@ class LabelQueries(BoxLabels):
         """
         known = self.images.active(project_id)
         entries = self._active_entries(project_id, annotation_type)
-        return derive_set_support(
-            [entries[image_id] for image_id in known if image_id in entries], include_batch_accepted
-        )
+        return derive_set_support(entries[image_id] for image_id in known if image_id in entries)
 
     def object_support(self, project_id: str, annotation_type: str) -> tuple[int, dict[str, int]]:
         """Count the support of a type of objects from the index (see ``filters.object_support``).
