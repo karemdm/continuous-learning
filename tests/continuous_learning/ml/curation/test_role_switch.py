@@ -5,7 +5,7 @@ from pathlib import Path
 
 from continuous_learning.labeling.classes.summaries import BulkFailure, BulkReport
 from continuous_learning.ml.curation.role_switch import switch_roles
-from continuous_learning.ml.curation.roles import role_changed_at
+from continuous_learning.ml.curation.roles import role_changes
 
 
 @dataclass
@@ -43,7 +43,7 @@ def test_without_confirm_nothing_moves_and_the_answer_says_what_would(tmp_path):
     labels = FakeLabels(tmp_path)
     found = switch_roles(labels, "p", "classification", {"r1", "t1"}, ["r1", "r1", "t1", "x"], "teach", False)
     assert (found.applied, found.changes, found.leaving_measure, found.versions) == (False, 1, 1, [])
-    assert labels.moved == [] and role_changed_at(tmp_path) is None
+    assert labels.moved == [] and role_changes(tmp_path).of("classification") is None
 
 
 def test_keeping_to_measure_moves_the_taught_images_and_stamps_the_change(tmp_path):
@@ -58,4 +58,5 @@ def test_keeping_to_measure_moves_the_taught_images_and_stamps_the_change(tmp_pa
         0,
         [("t2", "image_busy")],
     )
-    assert role_changed_at(tmp_path) is not None
+    change = role_changes(tmp_path).of("classification")
+    assert change is not None and change.measure == {"r1", "r2"}  # what is kept to measure after it
