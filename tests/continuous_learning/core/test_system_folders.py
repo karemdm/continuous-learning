@@ -1,5 +1,6 @@
 import time
 from pathlib import Path, PureWindowsPath
+from types import SimpleNamespace
 
 import pytest
 
@@ -94,6 +95,32 @@ def test_the_data_folder_of_the_app_and_what_is_in_it_are_refused(tmp_path):
     for inside in (root, root / "store" / "new"):
         with pytest.raises(PathInsideWorkspace):
             ensure_outside_workspace(inside, root, str(inside))
+
+
+def test_a_path_is_the_folder_or_below_it_by_identity_whatever_its_spelling(tmp_path):
+    root = tmp_path / "ws"
+    (root / "store").mkdir(parents=True)
+    (tmp_path / "ws2").mkdir()
+    assert system_folders._same_folder_above(root, root)
+    assert system_folders._same_folder_above(
+        root / "store" / "new" / "deeper", root
+    )  # nearest existing folder
+    assert not system_folders._same_folder_above(tmp_path / "ws2" / "new", root)  # same prefix, other folder
+    assert not system_folders._same_folder_above(
+        tmp_path / "ws", tmp_path / "missing"
+    )  # no folder to compare
+
+
+def test_a_folder_without_a_file_number_is_never_matched_by_identity(tmp_path, monkeypatch):
+    root = tmp_path / "ws"
+    root.mkdir()
+    real = system_folders.os.stat
+    monkeypatch.setattr(
+        system_folders.os,
+        "stat",
+        lambda item: SimpleNamespace(st_ino=0) if Path(item) == root else real(item),
+    )
+    assert not system_folders._same_folder_above(root / "new", root)
 
 
 @pytest.mark.parametrize(

@@ -438,6 +438,32 @@ def test_counts_per_class_filters_and_class_use_read_the_boxes(labels, classes, 
     assert labels.support(pid, annotation_type="detection") == {}  # boxes never enter the class support
 
 
+def test_the_object_support_counts_the_complete_images_and_their_objects_from_the_index(
+    labels, boxes_project, monkeypatch
+):
+    pid, ids = boxes_project
+    two = [box("c002", [0.1, 0.1, 0.5, 0.5]), box("c002", [0.5, 0.5, 0.4, 0.4])]
+    labels.set_boxes(pid, ids[0], [*two, box("c003", [0.0, 0.0, 0.5, 0.5])], 0, complete=True)
+    labels.set_boxes(pid, ids[1], [box("c002", [0.2, 0.2, 0.5, 0.5])], 0, complete=True)
+    labels.set_boxes(pid, ids[2], [box("c003", [0.2, 0.2, 0.5, 0.5])], 0, complete=False)  # in progress
+    monkeypatch.setattr(Labels, "_read_path", staticmethod(lambda *args: pytest.fail("a file was read")))
+    assert labels.object_support(pid, "detection") == (2, {"c002": 3, "c003": 1})
+    with pytest.raises(TypeNotFound):
+        labels.object_support(pid, "segmentation")
+    with pytest.raises(ProjectNotFound):
+        labels.object_support("p9999", "detection")
+
+
+def test_the_set_support_gives_every_class_of_each_image_that_teaches(labels, several):
+    first, second, third = (image_id(number) for number in (1, 2, 3))
+    labels.set_classes(several, first, ["c001", "c002"], 0)
+    labels.set_classes(several, second, [], 0)  # "none of these" teaches as the set of no class
+    assert labels.support_sets(several) == {first: ("c001", "c002"), second: ()}
+    assert third not in labels.support_sets(several)  # not labelled: no example
+    with pytest.raises(TypeNotFound):
+        labels.support_sets(several, annotation_type="detection")
+
+
 def test_a_released_workspace_takes_boxes_and_keeps_its_class_labels(released_workspace):
     folder = released_workspace / "projects" / "p0001"
     path = folder / "labels" / f"{image_id(2)}.json"
