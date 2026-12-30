@@ -1,0 +1,1 @@
+- The command palette no longer lists “Learn” twice: the command that only opened Models is gone, since “Go to Models” already exists.

@@ -240,7 +240,7 @@ def test_the_palette_offers_activity_new_project_import_and_learn_and_suggest():
         return (await import(HOTKEYS)).listCommands().map((command) => command.id);
         """
     )
-    assert {"go.activity", "go.trash", "project.new", "project.import", "project.learn"} <= set(commands)
+    assert {"go.activity", "go.trash", "project.new", "project.import"} <= set(commands)
 
 
 def test_the_first_screen_loads_the_shell_and_the_projects_page_only():
