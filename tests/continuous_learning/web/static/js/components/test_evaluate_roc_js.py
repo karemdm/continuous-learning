@@ -17,8 +17,8 @@ def test_the_curve_runs_from_the_bottom_left_to_the_top_right_and_the_table_keep
         " rocRows({flagged: Array.from({length: 101}, (_, i) => i / 100), found: Array.from({length: 101}, (_, i) => i / 100)})]",
     )
     points = [tuple(float(v) for v in pair.split(",")) for pair in drawing["line"].split(" ")]
-    assert points[0] == (40, 208) and points[-1] == (308, 12)  # (0, 0) bottom left, (1, 1) top right
-    assert drawing["marks"] == [{"x": 40, "y": 110}]
+    assert points[0] == (56, 240) and points[-1] == (544, 16)  # (0, 0) bottom left, (1, 1) top right
+    assert drawing["marks"] == [{"x": 56, "y": 128}]
     assert rows == [[0, 0], [0, 0.5], [0.5, 1], [1, 1]]
     assert len(many) == 11 and many[0] == [0, 0] and many[-1] == [1, 1]
 
@@ -36,3 +36,27 @@ def test_the_marked_thresholds_are_drawn_with_their_names_and_one_without_shares
         """,
     )
     assert found == ["details", 1, ["Now"], 4, "ui.threshold.roc"]
+
+
+@needs_node
+def test_the_box_follows_the_width_of_the_card_and_keeps_a_readable_height():
+    narrow, wide, huge = node_json(MODULE, "rocBox", "[rocBox(320), rocBox(560), rocBox(1400)]")
+    assert (narrow["width"], narrow["height"]) == (320, 240)
+    assert (wide["width"], wide["height"]) == (560, 308)
+    assert (huge["width"], huge["height"]) == (1400, 360)
+
+
+@needs_node
+def test_a_name_never_sits_on_the_curve_it_goes_above_left_else_below_right():
+    middle, corner, second = node_json(
+        MODULE,
+        "rocBox, rocLabelPlace",
+        """(() => {
+          const box = rocBox(560);
+          const first = rocLabelPlace({x: 300, y: 150}, "Now", box);
+          return [first, rocLabelPlace({x: 60, y: 30}, "Now", box), rocLabelPlace({x: 300, y: 150}, "Preview", box, [first])];
+        })()""",
+    )
+    assert middle["x"] + middle["width"] <= 300 and middle["y"] < 150  # above and to the left of the point
+    assert corner["x"] > 60 and corner["y"] > 30  # no room above-left: below and to the right
+    assert second["y"] <= middle["y"] - 14  # a second name moves a line away instead of covering the first
