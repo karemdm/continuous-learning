@@ -3,7 +3,7 @@ import os
 import pytest
 
 from continuous_learning.core import folder_browse
-from continuous_learning.core.errors_data import FolderNotFound, FolderNotReadable
+from continuous_learning.core.errors_data import FolderNotFound, FolderNotReadable, PathUnreachable
 from continuous_learning.core.folder_browse import FILE_KINDS, MAX_ENTRIES, browse
 from continuous_learning.projects.image_records import EXTENSIONS
 
@@ -44,6 +44,20 @@ def test_a_relative_path_a_missing_folder_and_a_file_are_not_found(tree):
     for bad in ("relative/dir", str(tree / "missing"), str(tree / "notes.txt")):
         with pytest.raises(FolderNotFound):
             browse(bad, home=tree)
+
+
+def test_a_share_that_does_not_answer_is_told_before_the_folder_is_read(tree, monkeypatch):
+    asked = []
+
+    def silent(path, typed):
+        asked.append(typed)
+        raise PathUnreachable(typed)
+
+    monkeypatch.setattr(folder_browse, "require_reachable", silent)
+    monkeypatch.setattr(folder_browse.os.path, "isdir", lambda path: pytest.fail("the folder was read"))
+    with pytest.raises(PathUnreachable):
+        browse(r"\\10.255.255.8\share", home=tree)
+    assert asked == [r"\\10.255.255.8\share"]
 
 
 def test_dots_in_a_path_are_resolved_not_listed_relative_to_something_else(tree):

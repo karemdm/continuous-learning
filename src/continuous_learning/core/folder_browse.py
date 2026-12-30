@@ -16,7 +16,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from continuous_learning.core.errors_data import FolderNotFound, FolderNotReadable
-from continuous_learning.core.system_folders import system_roots
+from continuous_learning.core.system_folders import require_reachable, system_roots
 
 # The kinds of file the picker can ask for, and their extensions ("all": any file). The images are the ones an
 # import reads (``projects.image_records.EXTENSIONS``, a layer above this one).
@@ -193,6 +193,7 @@ def browse(
     Raises:
         FolderNotFound: if the path is not absolute, does not exist or is not a folder.
         FolderNotReadable: if the folder cannot be read.
+        PathUnreachable: if the path is on a network share that does not answer in time.
     """
     base = str(home if home is not None else Path.home())
     roots = list_drives()
@@ -203,6 +204,7 @@ def browse(
     if not os.path.isabs(wanted):
         raise FolderNotFound(wanted)
     folder = os.path.normpath(wanted)
+    require_reachable(Path(folder), wanted)  # a silent share is refused in seconds
     entries, truncated, empty = _scan(folder, extensions)
     parent = os.path.dirname(folder)
     return Listing(folder, parent if parent != folder else None, base, roots, entries, truncated, empty)
