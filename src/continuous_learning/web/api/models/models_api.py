@@ -540,9 +540,9 @@ def predict(
 
     Returns:
         202 with the queued ``ml_predict`` job; 404 ``model_not_found``; 409 ``model_not_current`` (another
-        version is current), ``no_current_version`` (none is and the version asked is not the newest, or the
-        type has none) or ``model_not_predictable`` (a version that cannot answer by itself: learn again
-        instead).
+        version is current), ``no_current_version`` (none is and the version asked is not the newest),
+        ``no_version_yet`` (the type has none) or ``model_not_predictable`` (a version that cannot answer by
+        itself: learn again instead).
     """
     if annotation_type in SHAPE_TYPES:
         return job_out(

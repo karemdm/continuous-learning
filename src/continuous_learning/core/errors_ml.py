@@ -371,15 +371,23 @@ class ModelNotFound(AppError):
         super().__init__("model_not_found", {"model": model})
 
 
-class ModelNotCurrent(AppError):
-    """Only the current version writes suggestions, and this one is not it.
+class NoVersionYet(AppError):
+    """The annotation type has no version that could answer, so there is nothing to predict with."""
 
-    While no version is current the code is ``no_current_version``, so the text never names a missing one.
+    def __init__(self, annotation_type: str) -> None:
+        super().__init__("no_version_yet", {"type": annotation_type})
+
+
+class ModelNotCurrent(AppError):
+    """The version asked is not the one that answers: the current one, else the newest while none is current.
+
+    While no version is current the code is ``no_current_version`` and names the newest one, the only
+    version that answers then.
     """
 
-    def __init__(self, model: int, current: int | None) -> None:
+    def __init__(self, model: int, current: int | None, newest: int | None = None) -> None:
         if current is None:
-            super().__init__("no_current_version", {"model": model})
+            super().__init__("no_current_version", {"model": model, "newest": newest})
         else:
             super().__init__("model_not_current", {"model": model, "current": current})
 

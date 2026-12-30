@@ -1,15 +1,19 @@
 from continuous_learning.core.errors import message
-from continuous_learning.core.errors_ml import GroupsNotAvailable, ModelNotCurrent
+from continuous_learning.core.errors_ml import GroupsNotAvailable, ModelNotCurrent, NoVersionYet
 
 
 def test_a_version_that_is_not_current_names_the_current_one_only_when_there_is_one():
     other = ModelNotCurrent(2, 3)
     assert (other.code, other.params) == ("model_not_current", {"model": 2, "current": 3})
     assert "m3" in message(other.code, other.params, "en")
-    none = ModelNotCurrent(2, None)
-    assert (none.code, none.params) == ("no_current_version", {"model": 2})
+    none = ModelNotCurrent(2, None, 4)
+    assert (none.code, none.params) == ("no_current_version", {"model": 2, "newest": 4})
     for lang in ("pt", "en"):
-        assert "None" not in message(none.code, none.params, lang)
+        assert "m4" in message(none.code, none.params, lang)
+    empty = NoVersionYet("detection")
+    assert (empty.code, empty.params) == ("no_version_yet", {"type": "detection"})
+    for lang in ("pt", "en"):
+        assert "current first" not in message(empty.code, empty.params, lang)
 
 
 def test_a_measure_that_cannot_be_split_names_the_version_in_both_languages():

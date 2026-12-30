@@ -3,6 +3,7 @@ import shutil
 
 import pytest
 
+from continuous_learning.core.errors_ml import ModelNotCurrent, NoVersionYet
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.ml.versions.models import reserve_number, retire_number, write_card
 from continuous_learning.ml.versions.versions import (
@@ -13,6 +14,7 @@ from continuous_learning.ml.versions.versions import (
     current_path,
     list_runs,
     next_seq,
+    predicting_version,
     read_answers,
     read_current,
     read_order,
@@ -119,6 +121,23 @@ def test_after_the_newest_version_is_deleted_the_live_loop_suggests_from_none(tm
     assert suggesting_version(tmp_path, "classification") == 4
     write_current(tmp_path, "classification", 1)
     assert suggesting_version(tmp_path, "classification") == 1
+
+
+def test_the_version_to_predict_with_is_the_one_that_answers(tmp_path):
+    with pytest.raises(NoVersionYet):
+        predicting_version(tmp_path, "detection", None)
+    write_card(tmp_path, 1, {"type": "detection"})
+    write_card(tmp_path, 2, {"type": "detection"})
+    assert predicting_version(tmp_path, "detection", None) == 2
+    assert predicting_version(tmp_path, "detection", 2) == 2
+    with pytest.raises(ModelNotCurrent) as live:  # none is current: only the newest answers
+        predicting_version(tmp_path, "detection", 1)
+    assert (live.value.code, live.value.params) == ("no_current_version", {"model": 1, "newest": 2})
+    write_current(tmp_path, "detection", 1)
+    assert predicting_version(tmp_path, "detection", None) == 1
+    with pytest.raises(ModelNotCurrent) as pinned:
+        predicting_version(tmp_path, "detection", 2)
+    assert (pinned.value.code, pinned.value.params) == ("model_not_current", {"model": 2, "current": 1})
 
 
 def test_a_run_log_numbers_the_runs_of_a_type_and_never_reuses_a_number(tmp_path):
