@@ -66,6 +66,7 @@ export function choiceHref(choice) {
 export function jobsPath(choice) {
   const query = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String((choice.page - 1) * PAGE_SIZE) });
   query.set("actions", "true");  // one row per action, by the time each ended
+  query.set("hide_internal", "true");  // not the checks the app starts by itself, unless they failed
   for (const state of FILTERS[choice.show] ?? []) {
     query.append("state", state);
   }

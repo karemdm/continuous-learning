@@ -474,8 +474,8 @@ function drawActivity() {
  */
 async function refreshActivity(withEnded = Boolean(popover?.isOpen())) {
   try {
-    const live = (await api("/api/jobs?state=queued&state=running", { quiet: true })).jobs;
-    const last = withEnded ? (await api(`/api/jobs?state=done&state=failed&state=cancelled&limit=${MAX_ENDED}&actions=true`, { quiet: true })).jobs : ended;
+    const live = (await api("/api/jobs?state=queued&state=running&hide_internal=true", { quiet: true })).jobs;
+    const last = withEnded ? (await api(`/api/jobs?state=done&state=failed&state=cancelled&limit=${MAX_ENDED}&actions=true&hide_internal=true`, { quiet: true })).jobs : ended;
     if ([...live, ...last].some((job) => projectOf(job) && !names.has(projectOf(job)))) {
       rememberNames((await api("/api/projects", { quiet: true })).projects);
     }

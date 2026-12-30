@@ -324,6 +324,21 @@ def test_the_list_of_actions_is_asked_with_actions(client, scheduler):
     assert [item["id"] for item in listed["jobs"]] == [first.id] and listed["total"] == 1
 
 
+def test_the_jobs_the_app_starts_by_itself_are_left_out_unless_they_fail(client, scheduler):
+    shown = scheduler.submit("demo", lambda context: {}, "p0001")
+    checked = scheduler.submit("curation_health", lambda context: {}, "p0001", {"by_app": 1})
+    prepared = scheduler.submit("ml_sam_encode", lambda context: {}, "p0001", {"download": False})
+    downloading = scheduler.submit("ml_sam_encode", lambda context: {}, "p0001", {"download": True})
+    broken = scheduler.submit("curation_health", fail, "p0001", {"by_app": 1})
+    for job in (shown, checked, prepared, downloading, broken):
+        scheduler.wait(job.id, WAIT)
+    everything = client.get("/api/jobs").json()
+    assert everything["total"] == 5
+    listed = client.get("/api/jobs", params={"hide_internal": "true"}).json()
+    assert {item["id"] for item in listed["jobs"]} == {shown.id, downloading.id, broken.id}
+    assert listed["total"] == 3
+
+
 def test_the_list_filters_by_state_and_kind_and_pages(client, scheduler):
     made = [scheduler.submit(kind, lambda context: {}, "p0001") for kind in ("a", "b", "a", "a")]
     broken = scheduler.submit("b", fail, "p0001")

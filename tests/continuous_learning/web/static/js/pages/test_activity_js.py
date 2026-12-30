@@ -83,8 +83,8 @@ def test_the_choice_is_read_from_and_written_to_the_address_and_asks_the_jobs_of
     ]
     assert result["href"] == ["#/activity", "#/activity?show=done&project=p0001&page=2"]
     assert result["path"] == [
-        "/api/jobs?limit=25&offset=0&actions=true",
-        "/api/jobs?limit=25&offset=50&actions=true&state=failed&state=cancelled&project=p0001",
+        "/api/jobs?limit=25&offset=0&actions=true&hide_internal=true",
+        "/api/jobs?limit=25&offset=50&actions=true&hide_internal=true&state=failed&state=cancelled&project=p0001",
     ]
 
 
@@ -137,7 +137,7 @@ def test_the_page_lists_the_jobs_a_page_at_a_time_and_the_filters_go_back_to_the
     assert shown["done"] == {
         "href": "#/activity?show=done",
         "pressed": "true",
-        "asked": "/api/jobs?limit=25&offset=0&actions=true&state=done",
+        "asked": "/api/jobs?limit=25&offset=0&actions=true&hide_internal=true&state=done",
     }
 
 

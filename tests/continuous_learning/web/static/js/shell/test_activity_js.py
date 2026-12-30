@@ -443,10 +443,12 @@ def test_the_queue_is_read_every_few_seconds_only_while_the_panel_is_open_and_th
         """,
     )
     assert shown["closedFour"] == 0  # nothing is read for the first ticks
-    assert shown["closed"] == ["/api/jobs?state=queued&state=running"]  # the badge alone, every fifth tick
+    assert shown["closed"] == [
+        "/api/jobs?state=queued&state=running&hide_internal=true"
+    ]  # the badge alone, every fifth tick
     assert shown["open"] == [
-        "/api/jobs?state=queued&state=running",
-        "/api/jobs?state=done&state=failed&state=cancelled&limit=3&actions=true",
+        "/api/jobs?state=queued&state=running&hide_internal=true",
+        "/api/jobs?state=done&state=failed&state=cancelled&limit=3&actions=true&hide_internal=true",
     ]
     assert shown["count"] == "1"
 
