@@ -1,0 +1,1 @@
+- Label, anomaly review: the short name of “Send to To label” names the list instead of reading Reject, and the button has the same weight as the other answers.

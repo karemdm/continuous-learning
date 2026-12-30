@@ -362,7 +362,8 @@ function revealHeld(s, image) {
 /**
  * Build the buttons that answer the suggestion on screen: Accept, another class and Reject; a Don't know offers
  * only "Pick a class" (it has no guess to accept or reject). In an anomaly type with two classes there is only one
- * other class, so Reject offers it first ("It is Defect", key X) and "Send to To label" second.
+ * other class, so Reject offers it first ("It is Defect", key X) and "Send to To label" second (its short name
+ * names the list, never Reject), with the same weight as the other answers.
  * @param {Object} s - the state of the editor.
  * @param {Object|null} guessed - the suggested class, or null for Don't know.
  * @returns {HTMLElement} the group of buttons.
@@ -380,9 +381,9 @@ function answerButtons(s, guessed) {
       el("button", { type: "button", class: "btn btn-secondary answer-other", text: t("ui.review.it_is", { name: other.name }), title: t("ui.review.it_is_key", { name: other.name }), onclick: () => reject(s) }),
       el(
         "button",
-        { type: "button", class: "btn btn-ghost answer-send", title: t("ui.review.send_to_label_title"), onclick: () => sendToLabel(s) },
+        { type: "button", class: "btn btn-secondary answer-send", title: t("ui.review.send_to_label_title"), onclick: () => sendToLabel(s) },
         el("span", { class: "answer-long", text: t("ui.review.send_to_label") }),
-        el("span", { class: "answer-short", text: t("ui.review.reject") }),
+        el("span", { class: "answer-short", text: t("ui.review.send_to_label_short") }),
       ),
     ]
     : [guessed ? el("button", { type: "button", class: "btn btn-secondary", text: t("ui.review.reject"), title: t("ui.review.reject_key"), onclick: () => reject(s) }) : null];
