@@ -35,7 +35,8 @@ NO_NAMES = (
 )
 DELIMITERS = {",": ",", ";": ";", "tab": "\t"}  # what --delimiter says, and what the route reads
 SHAPE_TYPE = "segmentation"  # the route of shapes needs the type: the one segmentation type there is
-APPLY_ONLY = ("purpose", "conflicts")  # options of the apply that the preview does not read
+APPLY_ONLY = ("purpose", "conflicts", "unclassified")  # options of the apply that the preview does not read
+UNCLASSIFIED_DEFAULT = {"labeled": "skip", "csv": "import"}  # as the app starts them: a CSV keeps its rows
 CLASS_KINDS = ("labeled", "csv")  # the kinds that choose a type with --type: boxes and shapes have one each
 
 
@@ -147,6 +148,13 @@ def add_kind_options(sub: argparse.ArgumentParser, kind: str) -> None:
         )
     if kind in CLASS_KINDS:
         sub.add_argument(
+            "--unclassified",
+            choices=("skip", "import"),
+            default=None,
+            help="the files (rows of the CSV) with no class: skip them, or import them without a label"
+            f" (default: {UNCLASSIFIED_DEFAULT[kind]})",
+        )
+        sub.add_argument(
             "--type",
             choices=sorted(IMAGE_CLASS_TYPES),
             default=None,
@@ -190,7 +198,8 @@ def body_of(args: argparse.Namespace) -> dict[str, object]:
         args: the parsed options.
 
     Returns:
-        ``path`` and the options that were given (``--on-conflict`` as ``conflicts``).
+        ``path``, ``unclassified`` for a kind with classes (the default of the app when not given) and the
+        options that were given (``--on-conflict`` as ``conflicts``).
     """
     body: dict[str, object] = {"path": str(args.path.resolve())}
     if args.kind == "shapes":
@@ -206,6 +215,8 @@ def body_of(args: argparse.Namespace) -> dict[str, object]:
             body[flag] = True
     if getattr(args, "on_conflict", None) is not None:
         body["conflicts"] = args.on_conflict
+    if args.kind in CLASS_KINDS:
+        body["unclassified"] = args.unclassified or UNCLASSIFIED_DEFAULT[args.kind]
     if getattr(args, "images_folder", None) is not None:
         body["images_folder"] = str(args.images_folder.resolve())
     return body
@@ -231,6 +242,24 @@ def choices_of(preview: dict[str, Any]) -> list[dict[str, object]]:
     ]
 
 
+def say_unclassified(body: dict[str, object], preview: dict[str, Any], kind: str) -> None:
+    """Say, before the import, that the files with no class are skipped and how to import them.
+
+    Args:
+        body: the body of the apply (``unclassified`` is set for a kind with classes).
+        preview: the answer of the preview route.
+        kind: ``labeled``, ``csv``, ``boxes`` or ``shapes``.
+    """
+    count = preview.get("unclassified") or 0
+    if body.get("unclassified") != "skip" or not count:
+        return
+    what = "rows" if kind == "csv" else "files"
+    print(
+        f"{count} {what} with no class will be skipped (--unclassified import adds them without a label).",
+        file=sys.stderr,
+    )
+
+
 def start_import(transport: Transport, args: argparse.Namespace) -> object:
     """Queue the import (after the preview, for a dataset with classes) and follow the job.
 
@@ -253,6 +282,7 @@ def start_import(transport: Transport, args: argparse.Namespace) -> object:
             "POST", f"{base}{route}/preview", {k: v for k, v in body.items() if k not in APPLY_ONLY}
         )
         body["choices"] = choices_of(preview)
+        say_unclassified(body, preview, args.kind)
         if preview.get("format") in FOLDER_FORMATS and preview.get("names_file") is None:
             print(NO_NAMES, file=sys.stderr)
     job = transport.call("POST", base + route, body)

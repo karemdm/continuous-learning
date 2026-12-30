@@ -113,6 +113,7 @@ class PreviewTransport:
     def __init__(self, names_file=None):
         self.calls = []
         self.names_file = names_file
+        self.unclassified = 0
 
     def call(self, method, path, body=None):
         self.calls.append((method, path, body))
@@ -121,6 +122,7 @@ class PreviewTransport:
             return {
                 "format": "masks",
                 "names_file": self.names_file,
+                "unclassified": self.unclassified,
                 "groups": [{"name": "cell", "suggestion": suggestion}],
             }
         return {"id": "j1", "state": "queued"}
@@ -170,10 +172,45 @@ def test_import_a_csv_with_its_columns(capsys, dataset, tmp_path):
         "class_column": "kind",
         "delimiter": "\t",
         "strip_prefix": True,
+        "unclassified": "import",
     }
     args = ["import", "csv", "--project", project, str(csv), "--file-column", "path"]
     assert main([*args, "--class-column", "kind", "--delimiter", ";", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["state"] == "done"
+
+
+@pytest.mark.parametrize(
+    ("kind", "extra", "expected"),
+    [
+        ("csv", [], "import"),
+        ("csv", ["--unclassified", "skip"], "skip"),
+        ("labeled", [], "skip"),
+        ("labeled", ["--unclassified", "import"], "import"),
+    ],
+)
+def test_the_rows_with_no_class_are_imported_by_default_for_a_csv_only(tmp_path, kind, extra, expected):
+    parsed = build_parser().parse_args(["import", kind, "--project", "p1", *extra, str(tmp_path)])
+    assert body_of(parsed)["unclassified"] == expected
+
+
+def test_the_preview_is_not_sent_the_choice_and_a_skip_says_how_to_import(capsys, tmp_path):
+    parsed = build_parser().parse_args(
+        ["import", "csv", "--project", "p1", "--no-wait", "--unclassified", "skip", str(tmp_path)]
+    )
+    transport = PreviewTransport()
+    transport.unclassified = 6
+    start_import(transport, parsed)
+    assert "unclassified" not in transport.calls[0][2]
+    assert transport.calls[1][2]["unclassified"] == "skip"
+    assert "6 rows with no class will be skipped (--unclassified import" in capsys.readouterr().err
+
+
+def test_boxes_and_shapes_take_no_choice_of_unclassified(tmp_path):
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(["import", "boxes", "--project", "p1", "--unclassified", "skip", "f"])
+    assert "unclassified" not in body_of(
+        build_parser().parse_args(["import", "boxes", "--project", "p1", "f"])
+    )
 
 
 def test_polygons_are_read_as_boxes_only_when_asked(tmp_path):
