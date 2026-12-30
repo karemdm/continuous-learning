@@ -1,11 +1,11 @@
 import pytest
 
+from continuous_learning.core.errors_labels import InvalidColor, InvalidRequest
+from continuous_learning.core.errors_ml import RegionNotFound
 from continuous_learning.core.errors_projects import HiddenCharacter
 from continuous_learning.ml.curation.regions import (
     REGIONS_FILE,
     SELECTION_ID,
-    RegionError,
-    RegionNotFound,
     change_region,
     clean_color,
     clean_name,
@@ -86,9 +86,9 @@ def test_a_delete_gives_the_region_back_and_it_can_be_put_back_with_its_id(tmp_p
         and back["ids"] == ["b"]
         and back["created"] == gone["created"]
     )
-    with pytest.raises(RegionError):
+    with pytest.raises(InvalidRequest):
         put_back(tmp_path, removed)  # the id is in use again
-    with pytest.raises(RegionError):
+    with pytest.raises(InvalidRequest):
         put_back(tmp_path, {"id": "../x", "name": "x"})
 
 
@@ -114,18 +114,22 @@ def test_the_last_delete_removes_the_file_and_a_damaged_file_reads_as_none(tmp_p
     ],
 )
 def test_an_outline_that_is_not_valid_is_refused(shape):
-    with pytest.raises(RegionError):
+    with pytest.raises(InvalidRequest):
         clean_shape(shape)
 
 
 def test_names_and_colours_are_checked():
     assert clean_name(None, "Region 1") == "Region 1" and clean_color(None) == "#2f6fed"
     for bad in ("", "   ", "x" * 61):
-        with pytest.raises(RegionError):
+        with pytest.raises(InvalidRequest):
             clean_name(bad, "")
     assert clean_name("cafe\u0301", "") == "caf\u00e9"
     for hidden in ["a\u202eb", "a\u200bb", "a\u0000b"]:
         with pytest.raises(HiddenCharacter):
             clean_name(hidden, "")
-    with pytest.raises(RegionError):
-        clean_color("red")
+    for bad in ("red", "#AABBCC\n"):
+        with pytest.raises(InvalidColor):
+            clean_color(bad)
+    with pytest.raises(InvalidRequest) as refused:
+        clean_name("", "")
+    assert refused.value.params == {"fields": "name"}
