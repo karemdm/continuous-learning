@@ -12,7 +12,6 @@ from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.boxes import BoxInput, dataset_item
-from continuous_learning.labeling.classes.constants import REVIEWED_SOURCES
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.image_records import ImageRecord
@@ -68,8 +67,6 @@ def test_complete_is_dropped_when_a_box_of_the_image_is_not_an_example():
         {"kind": "box", "class": "c001", "bbox": BOX, "source": "human"},
         {"kind": "box", "class": "c001", "bbox": BOX, "source": "accepted_batch"},
     ]
-    line = dataset_item("a" * 16, objects, True, [], REVIEWED_SOURCES)
+    line = dataset_item("a" * 16, objects, True, [])
     assert line is not None and line["complete"] is False and len(line["objects"]) == 1
-    both = dataset_item("a" * 16, objects, True, [], REVIEWED_SOURCES | {"accepted_batch"})
-    assert both is not None and both["complete"] is True and len(both["objects"]) == 2
-    assert dataset_item("a" * 16, objects[1:], False, [], REVIEWED_SOURCES) is None
+    assert dataset_item("a" * 16, objects[1:], False, []) is None

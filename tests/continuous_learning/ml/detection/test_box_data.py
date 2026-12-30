@@ -96,8 +96,8 @@ def test_the_view_adds_path_size_and_group_and_never_reads_a_reference(store, tm
     assert (first["w"], first["h"]) == (40, 20)
     assert first["complete"] is True and first["objects"][0]["class"] == "c001"
     assert first["path"].endswith(".jpg")
-    opted = view_lines(images, pid, labels.box_dataset(pid, include_batch_accepted=True), {})
-    assert [item["group"] for item in opted] == [ids[0], ids[1]]  # no group: the image is its own
+    opted = view_lines(images, pid, view, {})
+    assert [item["group"] for item in opted] == [ids[0]]  # no group: the image is its own
     target = tmp_path / "run" / VIEW_FILE
     write_view(target, opted)
     read = [json.loads(text) for text in target.read_text(encoding="utf-8").splitlines()]

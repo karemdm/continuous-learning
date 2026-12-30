@@ -310,7 +310,7 @@ every other image is copied byte for byte.
     sam/<id>.npy              SAM encoder embedding, on demand
   projects/<id>/
     project.json              {id, name, description, types, created, updated, classes[{id,name,color,type?,key}], next_class, seed,
-                               support: {include_batch_accepted: false}, extractor}
+                               extractor}
     groups.json               near-duplicate groups (3.5): {format_version, extractor_fp, threshold, at,
                                groups: {image_id: group_id}}
     images.json               {format_version, images: {image_id: {name, aliases[], ext, source, bytes, w, h,
@@ -974,7 +974,7 @@ repository and the model card are Apache-2.0, which is what the catalogue record
 ### 3.4 Support set, snapshots, check set
 
 - The support is **derived**, never stored as truth: `support(project) = {image -> class}` computed from `labels/`
-  with the policy (`human`, `corrected`, `confirmed` always; `accepted_batch` only if opted in) minus the check
+  with the policy (`human`, `corrected`, `confirmed`; never `accepted_batch`) minus the check
   set. `support_fp` = hash of sorted `(image_id, class_id, label_hash)`.
 - **Snapshot** `snapshots/s<N>.json`: `{role, image_ids, label_hashes, classes, groups, created, fp}`, immutable.
   - `check`: the **check set**. Random, stratified by class and by group, about 20% with a per-type floor,

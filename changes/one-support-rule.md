@@ -1,0 +1,1 @@
+- Internal: the unused option to count bulk-accepted labels as examples is gone; the goal count reads the same rule as learning.

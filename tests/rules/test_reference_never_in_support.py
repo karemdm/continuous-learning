@@ -47,7 +47,6 @@ def test_a_reference_is_never_part_of_the_support(setup):
     for image, class_id in zip(IMAGES, ("c001", "c002", "c001"), strict=True):
         labels.import_references(pid, [ClassImport(image, class_id)], "measure_all")
     assert labels.support(pid) == {}
-    assert labels.support(pid, include_batch_accepted=True) == {}
     assert labels.summary(pid).labeled == 0 and labels.labeled_ids(pid, "classification") == set()
     assert all(labels.get(pid, image).state == "unlabeled" for image in IMAGES)
 
@@ -100,7 +99,7 @@ def test_reference_boxes_are_never_part_of_the_dataset_view_or_the_label(boxes):
         answer_of(
             labels.import_box_reference_batch(pid, [ObjectImport(image, tuple(sample), True)], "measure_all")
         )
-    assert labels.box_dataset(pid) == [] and labels.box_dataset(pid, include_batch_accepted=True) == []
+    assert labels.box_dataset(pid) == []
     summary = labels.summary(pid, annotation_type="detection")
     assert summary.labeled == 0 and summary.boxes_per_class == {"c001": 0} and summary.complete == 0
     assert summary.reference.total == len(IMAGES)

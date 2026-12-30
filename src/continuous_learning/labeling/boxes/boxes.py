@@ -421,17 +421,16 @@ def opted_in(box: JsonObject) -> bool:
     return box.get("source") == "accepted_batch" and box.get("use_as_example") is True
 
 
-def is_example(box: JsonObject, allowed: frozenset[str] = REVIEWED_SOURCES) -> bool:
+def is_example(box: JsonObject) -> bool:
     """Tell whether a box of a label is an example that learning learns from.
 
     Args:
         box: a stored box.
-        allowed: the provenances that are part of the support.
 
     Returns:
-        True for a box whose provenance is allowed, or a bulk-accepted box chosen as an example.
+        True for a box a person made, corrected or confirmed, or a bulk-accepted box chosen as an example.
     """
-    return box.get("source") in allowed or opted_in(box)
+    return box.get("source") in REVIEWED_SOURCES or opted_in(box)
 
 
 def dataset_item(
@@ -439,11 +438,10 @@ def dataset_item(
     objects: Sequence[JsonObject],
     complete: bool,
     absent: Sequence[str],
-    allowed: frozenset[str],
 ) -> JsonObject | None:
     """Build the line of the dataset view of one image for a family of boxes (docs/models/README.md 2.3.1).
 
-    Only boxes whose provenance is part of the support go in. ``complete`` says that every object is drawn,
+    Only boxes that are examples (``is_example``) go in. ``complete`` says that every object is drawn,
     so it holds only when no box of the image was left out: an image with a bulk-accepted box that is not used
     as an example loses ``complete`` (its object would become background). ``absent`` is kept as it is (an
     absent class has no box). An image with no box, no ``complete`` and no ``absent`` is unknown: it is not in
@@ -454,14 +452,13 @@ def dataset_item(
         objects: the objects of its label.
         complete: the ``complete`` mark of its label.
         absent: the classes marked "not here".
-        allowed: the provenances that are part of the support.
 
     Returns:
         ``{"image_id", "objects": [{"kind", "class", "bbox"}], "absent", "complete"}``, or None for an
         unknown image.
     """
     boxes = [item for item in objects if item.get("kind") == BOX]
-    kept = [item for item in boxes if is_example(item, allowed)]
+    kept = [item for item in boxes if is_example(item)]
     whole = complete and len(kept) == len(boxes)
     if not kept and not whole and not absent:
         return None

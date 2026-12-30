@@ -19,13 +19,11 @@ from continuous_learning.labeling.boxes.boxes import (
     same_boxes,
 )
 from continuous_learning.labeling.classes.constants import (
-    ACCEPTED_BATCH,
     HUMAN,
     IMPORT,
     KEPT,
     LABELED,
     REPLACED,
-    REVIEWED_SOURCES,
     SAME,
     SET,
 )
@@ -327,9 +325,7 @@ class BoxLabels(LabelStore):
         """
         return self._pending_suggestions(project_id, annotation_type, only, frozenset({"box"}))
 
-    def box_dataset(
-        self, project_id: str, include_batch_accepted: bool = False, *, annotation_type: str = DETECTION
-    ) -> list[JsonObject]:
+    def box_dataset(self, project_id: str, *, annotation_type: str = DETECTION) -> list[JsonObject]:
         """Give the dataset view of an annotation type of boxes: what a family learns from (no paths yet).
 
         Each line is ``dataset_item`` of one image: its support boxes, ``complete`` and ``absent``. Only the
@@ -340,7 +336,6 @@ class BoxLabels(LabelStore):
 
         Args:
             project_id: the project id.
-            include_batch_accepted: True when the project accepted bulk-accepted boxes as examples.
             annotation_type: the annotation type; its label must be a set of boxes.
 
         Returns:
@@ -354,11 +349,10 @@ class BoxLabels(LabelStore):
         """
         require_type(self.projects.get(project_id), annotation_type)
         ensure_box_type(annotation_type)
-        allowed = REVIEWED_SOURCES | ({ACCEPTED_BATCH} if include_batch_accepted else frozenset())
         known = self.images.load(project_id)
         lines: list[JsonObject] = []
         for image_id, record in self.stamped_records(project_id, annotation_type, known):
-            line = dataset_item(image_id, record.objects, record.complete, record.absent, allowed)
+            line = dataset_item(image_id, record.objects, record.complete, record.absent)
             if line is not None:
                 lines.append(line)
         return lines
