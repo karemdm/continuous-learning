@@ -1,0 +1,1 @@
+- The notes under the measure tiles of a version card and under the classes table of project Settings keep the usual gap instead of touching them.
