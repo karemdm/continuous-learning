@@ -1,1 +1,0 @@
-- CLI: without a running app, `jobs wait` on a job that waits in the queue says the job waits for the app and exits with 1 instead of waiting forever.

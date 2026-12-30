@@ -1,1 +1,0 @@
-- The preview of a labeled import now says how many images each short class keeps to measure and how many more to import, instead of mixing 13, 10 and 4.

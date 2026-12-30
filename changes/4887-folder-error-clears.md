@@ -1,1 +1,0 @@
-- Import a folder: the message about a path that does not exist goes away on the first edit of the field, and the field selects its text when focused.

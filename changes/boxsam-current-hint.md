@@ -1,1 +1,0 @@
-- Models: a family that draws masks from detection boxes now says that a new detection version must be made current by hand before it can run.

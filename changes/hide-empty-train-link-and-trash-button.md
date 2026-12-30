@@ -1,1 +1,0 @@
-- Models > Train hides the link to every run while there is no run, and Settings > Trash draws no Empty the trash button while it is empty.

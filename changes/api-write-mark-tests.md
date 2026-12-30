@@ -1,1 +1,0 @@
-- Internal: the tests of the API client now state when a write mark is null, when a write counts as since a mark, and that an ended job counts as a write.

@@ -1,1 +1,0 @@
-- CLI: `jobs list` names a job the app stopped that Resume can go on with `interrupted` (also a `--state` word); `jobs clear` help, API and docs say paused and interrupted jobs stay; the interrupted error text points to Resume.

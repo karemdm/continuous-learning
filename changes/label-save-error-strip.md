@@ -1,1 +1,0 @@
-- Label: a failed save shows its whole reason and its button on a line of its own at every width, the selection hint gives way, and the image is outlined as not saved.

@@ -1,1 +1,0 @@
-- `runs --help` and `--type` help say what really happens; `export` takes the same type rule as the other commands; `jobs clear --project` clears the jobs `jobs list --project` shows; a file a CSV lists twice with two classes is a conflict, not a duplicate; Settings links `openapi.json`.

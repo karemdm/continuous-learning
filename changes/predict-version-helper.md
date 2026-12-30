@@ -1,1 +1,0 @@
-- A type with no version at all now says so when you ask for suggestions, and the message while none is current names the newest version; the version check behind predicting is one shared helper.

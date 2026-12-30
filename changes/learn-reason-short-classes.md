@@ -1,1 +1,0 @@
-- The reason Learn is off now names the classes that still need examples and states the real minimum, in the Learn card and in Models > Train.

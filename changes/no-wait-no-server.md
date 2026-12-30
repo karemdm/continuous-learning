@@ -1,1 +1,0 @@
-- `--no-wait` with no server only queues the job (it runs when `serve` starts) instead of starting it inside the command and counting it as interrupted.

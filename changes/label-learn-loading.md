@@ -1,1 +1,0 @@
-- Label no longer shows "Learn from examples" for a moment on a project of boxes with versions, and the "Learn again on its own" line keeps its room while it is read, so the header does not jump.

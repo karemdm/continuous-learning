@@ -1,1 +1,0 @@
-- Fixed: Evaluate's Likely target preview counts the answers apart, like a version does, and says when the target is out of reach apart.

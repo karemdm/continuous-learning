@@ -1,1 +1,0 @@
-- Internal: the architecture guide names only modules that exist, lists --home among the options of every command, and describes the path check inside the data folder.

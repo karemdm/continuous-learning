@@ -11,6 +11,96 @@ Until a release, each change is a fragment in [`changes/`](changes/README.md), o
 
 ## Unreleased
 
+## 0.5.18 - 2026-12-30
+
+- Accept all Likely draws its sample at random from the whole batch, so the "up to about 1 in k may still be wrong" bound (now the exact one-sided 95% bound) holds when one class dominates, and the dialog says that the items marked right in the sample teach the next model.
+- Overview, Learn and Label offer Resume for a learning interrupted when the app closed, as Activity and Runs do, and show it as paused.
+- CLI: without a running app, `jobs wait` on a job that waits in the queue says the job waits for the app and exits with 1 instead of waiting forever.
+- The command palette no longer lists “Learn” twice: the command that only opened Models is gone, since “Go to Models” already exists.
+- Import a folder: the message about a path that does not exist goes away on the first edit of the field, and the field selects its text when focused.
+- The preview of a labeled import now says how many images each short class keeps to measure and how many more to import, instead of mixing 13, 10 and 4.
+- Command line: `--help`, `--version` and the commands that ask a running app start faster, as the web server is read only by `serve`.
+- Data, Label: the count of images with a geometry issue answers faster on a project with many labelled images.
+- Curation, group cards: an unlabeled image the model has a suggestion for shows the same suggestion chip as Data (class and level) instead of "Unlabeled".
+- Evaluate, detection: the four metric cards read the same images-and-boxes line; the note about complete references stays in the card chips.
+- Overview, Labels card: no row has an icon any more, so every name starts at the same place.
+- App settings, Storage: every cache says its state the same way ("12 files", "420 vectors" or "Empty") and every clear button reads "Clear".
+- Project settings, Annotation types: the Classification row explains why its choice is fixed once, under the check box; the action column says only "Fixed".
+- Accept all Likely saves the sample images you mark Right as checked labels that teach the next model; the rest of the batch stays batch-accepted.
+- The Activity page reads the jobs five times slower while none of its jobs runs or waits, and every few seconds again as soon as one does.
+- Activity: in the header popover each job and its project line now read as one block, separated from the next job by a hairline.
+- Activity: the status of a finished process ends at the right edge of its row instead of leaving the right part empty.
+- Label, anomaly review: the short name of “Send to To label” names the list instead of reading Reject, and the button has the same weight as the other answers.
+- Fixed: listing the jobs of a project no longer fails when a job's result is not a mapping.
+- Models: a family that draws masks from detection boxes now says that a new detection version must be made current by hand before it can run.
+- The folder picker says a network location does not answer in seconds, as imports do, instead of waiting and saying the folder does not exist.
+- `runs --help` and `--type` help say what really happens; `export` takes the same type rule as the other commands; `jobs clear --project` clears the jobs `jobs list --project` shows; a file a CSV lists twice with two classes is a conflict, not a duplicate; Settings links `openapi.json`.
+- Fixed: `continuous-learning --help` and `stop` answer again without loading numpy.
+- A command of the CLI run without a server no longer starts the jobs already in the queue.
+- CLI: families lists the variants and whether they can run; jobs --project includes the import that made the project; archive export prints the full path; the help of --epochs and runs says what really happens.
+- Curation no longer calls batch-accepted images Taught: near-copy groups do not prefer them, Leaks leaves them out and the map shows their class only when they teach.
+- Data: the header names both parts of the images, “20 labeled of 92 images to teach (22%) · 40 kept to measure”, instead of “of the other 92”.
+- Evaluate explains Macro-F1, accuracy and balanced accuracy in one line each and words the Likely level and its counts for a newcomer.
+- Evaluate: the Likely target box starts from the target in force, a kept choice repeats the counts apart the preview showed, the "Now" and target level names no longer overlap, the anomaly learning curve counts the Normal images learned as a whole number, and the coverage curve waits like Measure when a class of the model has no images kept to measure.
+- An export of boxes or shapes leaves the images kept to measure out unless asked for (they no longer go out as images with no object) and says how many; an export of the results counts every image kept to measure.
+- `families` marks as (default) the variant of the recommended device, the one `learn` takes, not the first device listed.
+- The goal on Overview counts images per class, once per image however many boxes or shapes it has, and says so.
+- Jobs: a GPU out-of-memory failure now has its own message, which names the GPU and another process that may be holding its memory.
+- Models > Train hides the link to every run while there is no run, and Settings > Trash draws no Empty the trash button while it is empty.
+- CLI: `jobs list` names a job the app stopped that Resume can go on with `interrupted` (also a `--state` word); `jobs clear` help, API and docs say paused and interrupted jobs stay; the interrupted error text points to Resume.
+- Jobs: a job that failed or was cancelled is named with a noun ("Model training") in Activity, so it no longer reads as running.
+- A paused training still says what its progress counts (epochs, bytes, labels) after the app restarts.
+- Label no longer shows "Learn from examples" for a moment on a project of boxes with versions, and the "Learn again on its own" line keeps its room while it is read, so the header does not jump.
+- Label: the image file name is shown whole when there is room and keeps at least 16 characters; the position and size beside it give way first.
+- Label: a failed save shows its whole reason and its button on a line of its own at every width, the selection hint gives way, and the image is outlined as not saved.
+- Label: Show everything stays on screen with the sidebar open at 1280–1440 px, and it is lit while every image is shown.
+- Label: beside a narrow side panel, the toast of an answer sits in a free row under the bar of the suggestions, so the slider, the count and the line that says to Mark complete stay in view.
+- The reason Learn is off now names the classes that still need examples and states the real minimum, in the Learn card and in Models > Train.
+- Evaluate writes every Likely share with one rounding rule: the share of images answered Likely rounded as usual, the share right and the low end rounded down, the high end rounded up.
+- Fixed: Evaluate's Likely target preview counts the answers apart, like a version does, and says when the target is out of reach apart.
+- Fixed: a Likely target reached only on the images that chose the level is no longer used; the version keeps its own level and Evaluate gives the count of Likely answers counted apart.
+- The Versions table shares the Runs header for the measure, lets the family wrap instead of cutting it, and the metric cards say "36 images" instead of "n 36".
+- `--no-wait` with no server only queues the job (it runs when `serve` starts) instead of starting it inside the command and counting it as interrupted.
+- Security: the check that keeps exports, imports, New folder and archives out of the data folder of the app
+  now sees through `\\?\`, `\\.\` and `\\localhost\C$` spellings, junctions and links; the rows of a labelled
+  CSV are no longer read inside the data folder of the app or on a network share other than the CSV's (they
+  are reported as not found), and a CSV inside the data folder is refused.
+- Pause and the paused state of a training now say honestly that Resume goes on from the last complete epoch, how many epochs were kept and that the epoch under way starts again (Runs, Activity, CLI).
+- A paused learning shows on Overview, Label, Data and Models > Train: the Learn button becomes Resume learning (with Start over beside it), and Overview offers Resume instead of starting a second learning.
+- A type with no version at all now says so when you ask for suggestions, and the message while none is current names the newest version; the version check behind predicting is one shared helper.
+- A project or template id is always above the folders and files that exist, so a lost `workspace.json` no longer makes a new project overwrite an old one.
+- Project pages read the job lists of the project once as they open and share the answer among their parts, instead of two or three times.
+- Label: on a narrow thumbnail of the queue the suggested class name is shown whole; the colour swatch gives way and the level icon stays.
+- Data: the switch that shows the answers of the images kept to measure is named Reveal the reference answers, so it no longer looks like Show labels.
+- Evaluate and Versions name the real cause when images changed role or were excluded since a version was measured, ask classification and anomaly to learn again instead of measuring again, and no longer call the only version measured on the images of now "measured on other images".
+- Export and import keep which images teach and which are kept to measure for boxes, polygons and masks in every format (the manifest lists them), and the import report counts every box or shape with how many teach and how many are kept to measure.
+- serve says in one line that a command of the app holds the data folder, instead of printing a traceback.
+- Suggest on the new images works while no version is current: the newest version, which writes the suggestions, answers the images added after it (without becoming current), and Overview, Label, Train and the "Nothing new to learn" dialog offer it.
+- Models > Train redraws its whole card (classes, measure and goal notes, empty state) when an import ends in another tab or the terminal, not only the headline.
+- Models > Train offers Resume learning and Start over for a paused or interrupted training, as Overview and Label do.
+- The split of a version names its unit ("58 images teach the model, 14 are checking examples"), so it no longer reads as boxes after the box count; the Likely level is explained without defining Likely with itself.
+- A version imported without the files of its model says so (Versions card, the versions command and the API), is refused up front for suggest, measure and ONNX export, and the archive command lists what an import or export left out.
+- Anomaly: `ano-winclip` scores an image from the whole image (and its closest Normal patches with shots), as in the paper, instead of its largest window, which ranked the images close to chance.
+- Internal: the tests of the API client now state when a write mark is null, when a write counts as since a mark, and that an ended job counts as a write.
+- Internal: the architecture guide names only modules that exist, lists --home among the options of every command, and describes the path check inside the data folder.
+- Internal: one blank line between top-level statements in the component catalog.
+- Internal: direct tests for the exclusive submit of the scheduler, the set and object support of the labels, the serve error branch and the identity match of the data folder.
+- Internal: scheduler tests wait for the reported progress and phase before asserting on them.
+- Internal: the curation health scan measures several images at once with a small pool of threads when no training, fit or prediction runs, and one at a time while one does; progress, saves and cancel are unchanged.
+- Internal: the server start-up reads each JavaScript module once and no longer resolves every import path on disk, so the page list is built in about the time of reading the files once.
+- Internal: the counts of a whole project are kept through one helper with named keys; the write mark of the API client counts writes and ended jobs only, not the load of a screen.
+- Internal: wrap a long comment in the Label CSS tests.
+- Internal: the unused option to count bulk-accepted labels as examples is gone; the goal count reads the same rule as learning.
+- Internal: the error for a path inside the data folder is named for what it is (a path, not only an export folder), and its message covers imports, CSV files and new folders.
+- Internal: tests that the Label, Data and Boxes pages tell their review filter when a learning is paused.
+- Internal: remove the unused option of a job that cannot go on from the middle; imports and exports always resume.
+- Internal: scheduler tests no longer race the job's first progress report.
+- Internal: tests for the refused, unlabeled, repeated and unsaved shapes of the polygon and mask import report.
+- Internal: one reader for the required field of a manifest, one clearing helper for the kept Likely level and anomaly goal, one named unit for job progress, a plainer stamped_records, and three docstrings that were cut short.
+- Internal: page test fixtures answer the teaching counts and the Labels card rows like the app.
+- Internal: the Overview test answers the label summary like the API.
+- Internal: tests no longer assert on elapsed wall-clock time; they count reads and waits instead.
+
 ## 0.5.17 - 2026-12-29
 
 - Moving every image of a task to the trash no longer loses the task: restoring brings it back with its name, jobs and job states, and the empty Data page counts the images in the trash.

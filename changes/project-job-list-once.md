@@ -1,1 +1,0 @@
-- Project pages read the job lists of the project once as they open and share the answer among their parts, instead of two or three times.

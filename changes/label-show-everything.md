@@ -1,1 +1,0 @@
-- Label: Show everything stays on screen with the sidebar open at 1280–1440 px, and it is lit while every image is shown.

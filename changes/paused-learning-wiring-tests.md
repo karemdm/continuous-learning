@@ -1,1 +1,0 @@
-- Internal: tests that the Label, Data and Boxes pages tell their review filter when a learning is paused.

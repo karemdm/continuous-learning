@@ -1,1 +1,0 @@
-- Curation, group cards: an unlabeled image the model has a suggestion for shows the same suggestion chip as Data (class and level) instead of "Unlabeled".

@@ -1,1 +1,0 @@
-- The split of a version names its unit ("58 images teach the model, 14 are checking examples"), so it no longer reads as boxes after the box count; the Likely level is explained without defining Likely with itself.
