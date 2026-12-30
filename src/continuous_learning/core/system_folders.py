@@ -25,10 +25,10 @@ import threading
 from pathlib import Path, PurePath, PureWindowsPath
 
 from continuous_learning.core.errors_data import (
-    ExportFolderInsideWorkspace,
     FolderIsDriveRoot,
     FolderIsSystem,
     FolderNotAbsolute,
+    PathInsideWorkspace,
     PathUnreachable,
 )
 
@@ -239,19 +239,19 @@ def folder_warning(path: str) -> str | None:
 
 
 def ensure_outside_workspace(folder: Path, workspace_root: Path, typed: str) -> None:
-    """Refuse the data folder of the app and everything in it, for an import or an export.
+    """Refuse the data folder of the app and everything in it, for an import, an export or a new folder.
 
     Args:
-        folder: the folder; it need not exist (a new export folder), and is resolved here.
+        folder: the folder or file; it need not exist (a new export folder), and is resolved here.
         workspace_root: the folder of the workspace.
-        typed: the folder as typed, for the error.
+        typed: the path as typed, for the error.
 
     Raises:
-        ExportFolderInsideWorkspace: if the folder is the workspace or is inside it, however it is written
+        PathInsideWorkspace: if the path is the workspace or is inside it, however it is written
             (``is_inside``).
     """
     if is_inside(folder, workspace_root):
-        raise ExportFolderInsideWorkspace(typed)
+        raise PathInsideWorkspace(typed)
 
 
 def _probe_share(share: str, answer: list[bool]) -> None:

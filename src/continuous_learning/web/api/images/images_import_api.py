@@ -53,7 +53,7 @@ def import_folder(
 
     Raises:
         ImportInProgress: (409) if the project already has an import queued or running.
-        ExportFolderInsideWorkspace: (422) if the folder is the data folder of the app or is inside it.
+        PathInsideWorkspace: (422) if the folder is the data folder of the app or is inside it.
         FolderIsSystem: (409) for a system folder that was not confirmed.
         FolderIsDriveRoot: (409) for the root of a drive that was not confirmed.
         TaskNameTaken: (409) if another task has the name.

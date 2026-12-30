@@ -425,7 +425,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "column_missing",
         "csv_too_few_columns",
         "export_folder_not_empty",
-        "export_folder_inside_workspace",
+        "path_inside_workspace",
         "export_folder_not_writable",
         "export_path_too_long",
         "export_name_end",

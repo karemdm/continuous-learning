@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from continuous_learning import __version__
-from continuous_learning.core.errors_data import ExportFolderInsideWorkspace, ExportFolderNotEmpty
+from continuous_learning.core.errors_data import ExportFolderNotEmpty, PathInsideWorkspace
 from continuous_learning.core.errors_install import ExportNotInstalled
 from continuous_learning.core.errors_ml import (
     AnomalyNotExportable,
@@ -98,7 +98,7 @@ def test_refusals_before_queueing(train_kit, tmp_path):
         export(train_kit, tmp_path / "new", ProbeWith(train_kit.devices, {}))
     with pytest.raises(MlPythonUnavailable):
         export(train_kit, tmp_path / "new", ProbeWith(train_kit.devices, {}, ok=False))
-    with pytest.raises(ExportFolderInsideWorkspace):
+    with pytest.raises(PathInsideWorkspace):
         export(
             train_kit, train_kit.scheduler.workspace.root / "x", ProbeWith(train_kit.devices, {"onnx": "1"})
         )

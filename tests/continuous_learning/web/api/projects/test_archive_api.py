@@ -43,7 +43,7 @@ def test_a_wrong_folder_is_refused_before_anything_is_queued(client, pid, out, s
     for folder, code in (
         (out / "missing", "archive_folder_not_found"),
         ("relative", "folder_not_absolute"),
-        (settings.workspace, "export_folder_inside_workspace"),
+        (settings.workspace, "path_inside_workspace"),
     ):
         answer = export(client, pid, folder)
         assert answer.status_code == 422 and answer.json()["code"] == code

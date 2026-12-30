@@ -740,7 +740,7 @@ shared (`data/importing/labeled_import.py`).
   re-import pairs them). Both layouts write `labels.csv` (`image_id,file,class_id,class_name,source`, UTF-8 with BOM, plus `reference_class_id,reference_class_name` when an image has a class kept to measure (the import also reads the `reference_class` of an older export), then `tags` when an image has a tag: its tags sorted without regard to case, joined by `;`; COCO, YOLO and CVAT ignore tags) and
   `manifest.json` (`format_version`, project, `type`, classes with colours and counts, scope, layout, app version, export time;
   no path). The folder must be new or empty and outside the workspace (`export_folder_not_empty`,
-  `export_folder_inside_workspace`); files are created with exclusive mode, so nothing is ever overwritten. File names
+  `path_inside_workspace`); files are created with exclusive mode, so nothing is ever overwritten. File names
   are kept (made safe for Windows, real extension, `_2`, `_3` on a clash ignoring case). The images are fixed when the
   export is queued; the project is marked busy while it runs; a cancel, a full disk or a write error removes everything
   the job created. An image whose original is missing from the store is left out whole and listed (`failed`).

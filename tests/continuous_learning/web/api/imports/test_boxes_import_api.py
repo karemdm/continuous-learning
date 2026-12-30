@@ -330,4 +330,4 @@ def test_a_system_folder_of_images_needs_the_confirmation_as_the_source_does(
 def test_the_data_folder_of_the_app_is_not_read_as_a_source_or_as_the_images(client, pid, coco):
     inside = client.app.state.workspace.root
     for response in (preview(client, pid, inside), preview(client, pid, coco, images_folder=str(inside))):
-        assert response.status_code == 422 and response.json()["code"] == "export_folder_inside_workspace"
+        assert response.status_code == 422 and response.json()["code"] == "path_inside_workspace"

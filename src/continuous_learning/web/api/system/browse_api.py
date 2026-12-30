@@ -133,7 +133,7 @@ def new_folder(body: NewFolderIn, projects: ProjectsDep) -> NewFolderOut:
     Raises:
         FolderNameInvalid: (422) if the name is not one plain folder name.
         FolderNotFound: (422) if the folder being browsed is not absolute, does not exist or is not a folder.
-        ExportFolderInsideWorkspace: (422) if the new folder would be in the data folder of the app.
+        PathInsideWorkspace: (422) if the new folder would be in the data folder of the app.
         FolderExists: (409) if something of that name is already there.
         ExportFolderNotWritable: (422) if the system refuses to create it.
     """

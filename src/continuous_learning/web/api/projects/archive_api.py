@@ -51,7 +51,7 @@ def archive_folder(typed: str, workspace_root: Path) -> Path:
         The absolute folder.
 
     Raises:
-        ExportFolderInsideWorkspace: if it is the workspace or inside it.
+        PathInsideWorkspace: if it is the workspace or inside it.
         FolderNotAbsolute: if it is not a full path.
         ArchiveFolderNotFound: if it is not a folder that exists.
     """
@@ -121,7 +121,7 @@ def export_archive(
 
     Returns:
         The queued ``export_project`` job (202); its result has the ``file``, the ``counts`` and the
-        ``skipped``. 422 ``archive_folder_not_found`` or ``export_folder_inside_workspace``; 409
+        ``skipped``. 422 ``archive_folder_not_found`` or ``path_inside_workspace``; 409
         ``folder_is_system``, ``folder_is_drive_root`` or ``archive_exists``; 404 ``project_not_found``.
     """
     project = projects.get(project_id)

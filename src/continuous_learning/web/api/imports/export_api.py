@@ -105,7 +105,7 @@ def export_project(
         The queued ``export_dataset`` job (202); its result has the folder and the counts. 422
         ``nothing_to_export``, ``export_option_type`` (a ``layout`` for boxes, polygons and masks, a
         ``format`` for classes or an ``output`` but for polygons and masks), ``export_output_format``,
-        ``export_folder_inside_workspace``, ``folder_not_found`` or ``type_not_available``; 409
+        ``path_inside_workspace``, ``folder_not_found`` or ``type_not_available``; 409
         ``export_folder_not_empty``; 404
         ``type_not_found`` or ``task_not_found``.
     """
@@ -273,7 +273,7 @@ def export_training_set(
         The queued ``export_dataset`` job (202, ``layout`` ``training_set``); its result has the folder and
         the images of each part. 422 ``split_shares``, ``nothing_to_export``, ``training_set_format``,
         ``export_option_type`` (a ``format`` for class folders, an ``output`` but for polygons and masks),
-        ``export_folder_inside_workspace`` or ``folder_not_found``; 409 ``export_folder_not_empty``; 404
+        ``path_inside_workspace`` or ``folder_not_found``; 409 ``export_folder_not_empty``; 404
         ``project_not_found`` or ``type_not_found``.
     """
     project = projects.get(project_id)
@@ -336,7 +336,7 @@ def export_version_data(
         The queued ``export_dataset`` job (202, ``layout`` ``training_set`` with the ``version``); the
         ``split`` of its manifest has the version, ``teaching``, ``check``, ``check_from`` and ``missing``.
         422 ``version_data_missing``, ``nothing_to_export``, ``training_set_format``, ``type_not_available``,
-        ``export_folder_inside_workspace`` or ``folder_not_found``; 409 ``export_folder_not_empty``; 404
+        ``path_inside_workspace`` or ``folder_not_found``; 409 ``export_folder_not_empty``; 404
         ``project_not_found``, ``type_not_found`` or ``model_not_found``.
     """
     projects.get(project_id)

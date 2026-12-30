@@ -86,7 +86,7 @@ def check_export_folder(path: str, workspace_root: Path) -> Path:
     Raises:
         FolderNotAbsolute: if it is not a full path.
         ExportNameEnd: if a folder of the path ends with a dot or a space (Windows would write elsewhere).
-        ExportFolderInsideWorkspace: if it is the workspace or inside it.
+        PathInsideWorkspace: if it is the workspace or inside it.
         FolderNotFound: if it is a file.
         ExportParentNotFound: if it does not exist and the folder above it does not either.
         ExportFolderNotEmpty: if it exists and has anything in it.

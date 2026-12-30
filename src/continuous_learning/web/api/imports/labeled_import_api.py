@@ -272,7 +272,7 @@ def preview_folder(project_id: str, body: FolderTarget, projects: ProjectsDep) -
         suggested level is then the class folder.
 
     Raises:
-        ExportFolderInsideWorkspace: (422) if the folder is the data folder of the app or is inside it.
+        PathInsideWorkspace: (422) if the folder is the data folder of the app or is inside it.
     """
     project = projects.get(project_id)
     folder = check_folder(body.path)
@@ -331,7 +331,7 @@ def import_folder_labeled(
         The queued ``import_images`` job (202); its result has the usual counts, ``task`` and ``labels``.
 
     Raises:
-        ExportFolderInsideWorkspace: (422) if the folder is the data folder of the app or is inside it.
+        PathInsideWorkspace: (422) if the folder is the data folder of the app or is inside it.
         TaskNameTaken: (409) if another task has the name.
         JobSizeInvalid: (422) if ``job_size`` is not a whole number from 1 to 100000.
     """
@@ -412,7 +412,7 @@ def read_csv(body: CsvTarget, several: bool, workspace_root: Path) -> tuple[CsvS
         The scan and the path of the file as resolved.
 
     Raises:
-        ExportFolderInsideWorkspace: (422) if the CSV is in the data folder of the app.
+        PathInsideWorkspace: (422) if the CSV is in the data folder of the app.
     """
     file = check_csv(body.path)
     ensure_outside_workspace(file, workspace_root, body.path)

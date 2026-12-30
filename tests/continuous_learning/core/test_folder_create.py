@@ -6,11 +6,11 @@ import pytest
 
 from continuous_learning.core import folder_create
 from continuous_learning.core.errors_data import (
-    ExportFolderInsideWorkspace,
     ExportFolderNotWritable,
     FolderExists,
     FolderNameInvalid,
     FolderNotFound,
+    PathInsideWorkspace,
 )
 from continuous_learning.core.folder_create import MAX_NAME, clean_folder_name, create_folder
 
@@ -72,9 +72,9 @@ def test_nothing_is_made_in_the_data_folder_of_the_app(places):
     _, workspace = places
     (workspace / "projects").mkdir()
     for parent in (workspace, workspace / "projects"):
-        with pytest.raises(ExportFolderInsideWorkspace):
+        with pytest.raises(PathInsideWorkspace):
             create_folder(str(parent), "new", workspace)
-    with pytest.raises(ExportFolderInsideWorkspace):
+    with pytest.raises(PathInsideWorkspace):
         create_folder(str(workspace.parent), workspace.name, workspace)
 
 
