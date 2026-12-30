@@ -15,7 +15,10 @@ This document describes the application as it is.
 labeled images the model never learns from, used only to measure it; their hidden labels are *reference labels*
 ("rótulos de referência"), and "reference" is used for nothing else. *Current* ("atual") is the version that suggests, on every
 screen: the one a person pinned with Make current, else the version the learning wrote last, the *latest* ("mais
-recente"); a version is *pinned* ("fixada") only by Make current. The *checking examples* ("exemplos de conferência") are the part of the examples a fine-tuning sets aside while it trains, to pick its best epoch; they are never called validation and are not the images kept to measure, and the run card says so. Jargon (macro-F1,
+recente"); a version is *pinned* ("fixada") only by Make current. A *score* ("pontuação") is a number a model gives or a measure reaches; a *note* ("nota") is
+only a comment a person writes. A *run* ("execução") is one learning, from start to end, paused, cancelled and failed
+ones included; a *version* ("versão", m10) is the model a finished run made (run 10 makes m10), the one that suggests
+and is measured. Runs and Versions each say so in one line. The *checking examples* ("exemplos de conferência") are the part of the examples a fine-tuning sets aside while it trains, to pick its best epoch; they are never called validation and are not the images kept to measure, and the run card says so. Jargon (macro-F1,
 accuracy, recall, n, embeddings, head, LoRA, ONNX) gets a one-line gloss where it first appears. The
 leave-one-out figure of a version that learns from examples is called "on its own examples" and is never shown as
 the measure. In Runs, a line says that n falls when images leave the measure, and Compare says that only the images
@@ -116,7 +119,7 @@ the **menu** (App settings, with a gear, where the project's Settings have the s
 language toggle and the theme button leave the bar and the menu offers theme (System, Light, Dark) and language
 (Português, English) as choices again. The activity button (a pulse line, never a turning arrow, which reads as reload)
 beats and shows a count while the queue has running or waiting work and lists them: one row per job with what it does and, when the job names it, the step it is in
-("Training the model · Predicting the images"), the project in its own column and a badge with the state and the
+("Learning · Predicting the images"), the project in its own column and a badge with the state and the
 percentage of that step ("Running · 16%"; no percentage while the step has no size, as when the server measures or
 writes a version). The label may wrap; a job that
 names no step, or one the app has no word for, shows only what it does. It reads the queue every few seconds while the
@@ -126,8 +129,10 @@ the chip that lists them is named "Running and waiting" like the panel. Under th
 ended, paused ones included: a paused one says what it kept (a training, the epochs it finished out of all of them) and has **Resume**. The panel and the Activity page list the running and waiting jobs first, then the
 ended ones by the time they ended, newest first, one row per action: the embedding a learning or a suggestion reads
 first is in the row of that action, and every ended row (done, cancelled or failed) says how long it ran, its
-earlier attempts and steps included. A running learning has that one name on every screen, with the step it
-reports and the count and time left of that step: the learn panel of Data and Label ("Learning by examples · Reading
+earlier attempts and steps included. A learning, by examples or by training, has one name in every row, "Learning"
+("Aprendizado"; "Learning"/"Aprendendo" while it runs), and the badge says whether it is done, cancelled or failed; a
+measure is "Version measure" ("Medida da versão"). A running learning has that one name on every screen, with the step it
+reports and the count and time left of that step: the learn panel of Data and Label ("Learning · Reading
 the training examples", "9 of 31 · up to about 19 min left"; one line on Label), the next step of Overview and the
 steps of Models, which stay on reading while a learning by examples reads its examples. A cancelled or interrupted job that kept what it had done shows **Resume**, which puts it
 back in the queue to go on from what it kept (a training, from its last complete epoch: the epoch under way when it

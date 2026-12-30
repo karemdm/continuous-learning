@@ -27,7 +27,6 @@ SETUP = (
     + """);
 const words = {
   "ui.activity.kind.ml_train": "Training", "ui.activity.kind.learn_and_suggest": "Learning",
-  "ui.activity.kind.learn_by_example": "By examples",
   "ui.activity.kind.ml_embed": "Reading", "ui.activity.kind.import_images": "Import",
   "ui.activity.kind.import_images.ended": "Imported", "ui.activity.kind.ml_train.ended": "Trained",
   "ui.activity.phase.download": "Downloading the weights", "ui.activity.phase.load": "Loading the model",
@@ -117,7 +116,7 @@ def test_a_step_of_a_learning_is_named_as_the_learning_opens_its_runs_and_shows_
 
 
 @needs_node
-def test_learning_by_examples_is_not_called_training_but_a_fine_tuning_is():
+def test_a_learning_by_examples_and_a_fine_tuning_have_one_name():
     shown = dom_run(
         MODULE,
         SETUP
@@ -129,7 +128,7 @@ def test_learning_by_examples_is_not_called_training_but_a_fine_tuning_is():
         return rows().map((row) => row.text);
         """,
     )
-    assert shown == ["By examples", "Training"]
+    assert shown == ["Training", "Training"]
 
 
 @needs_node

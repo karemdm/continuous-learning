@@ -7,9 +7,6 @@
 import { formatDuration, formatNumber } from "./format.js";
 import { hasText, t } from "./i18n.js";
 
-/** The families that learn by examples and train nothing (they match, or derive from another version). */
-const BY_EXAMPLE = /-(matching|derived)-/;
-
 /**
  * Give the kind of a job as the person started it. A job that is a step of a bigger action (learning first reads the
  * images in a job of its own, a suggestion may too) carries that action in `step_of`: its row is named and opens the
@@ -19,16 +16,6 @@ const BY_EXAMPLE = /-(matching|derived)-/;
  */
 export function kindOf(job) {
   return job.params?.step_of ?? job.kind;
-}
-
-/**
- * Give the kind of a job as its name is worded: a step is named as its action, and learning by examples (a family that
- * trains nothing) is not called training.
- * @param {{kind: string, params?: Object}} job - the job of the API.
- * @returns {string} the kind.
- */
-function nameKindOf(job) {
-  return job.kind === "ml_train" && BY_EXAMPLE.test(String(job.params?.family ?? "")) ? "learn_by_example" : kindOf(job);
 }
 
 /**
@@ -53,7 +40,7 @@ function nameParams(job) {
  *   text.
  */
 export function jobName(job) {
-  const kind = nameKindOf(job);
+  const kind = kindOf(job);
   const suffix = { done: ".ended", failed: ".stopped", cancelled: ".stopped" }[job.state] ?? "";
   const kindKey = `ui.activity.kind.${kind}${hasText(`ui.activity.kind.${kind}${suffix}`) ? suffix : ""}`;
   const kindText = t(kindKey, nameParams(job));

@@ -341,7 +341,7 @@ def test_a_running_learning_is_titled_with_the_name_and_step_activity_gives_it()
         """,
     )
     assert shown == [
-        "Learning by examples · Reading the training examples",
-        "Learning by examples · Matching against the examples",
+        "Learning · Reading the training examples",
+        "Learning · Matching against the examples",
         "Loading the model",
     ]
