@@ -1,0 +1,1 @@
+- An import that goes on after the app was stopped without warning now counts the images it had already added as added, not as duplicates of the folder.

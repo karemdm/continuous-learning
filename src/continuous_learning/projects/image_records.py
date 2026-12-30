@@ -360,9 +360,12 @@ class ImportRun:
         dirty: files changed since the last write of the index (new images and new aliases).
         root: the folder that holds every file of the import (a file is named by its path inside it); empty
             when there is none (files of several drives).
+        saved: called with the report after each write of the index, so a job can keep in step what is safe
+            on disk (an import that resumes after the app was killed knows the images it already added).
     """
 
     known: dict[str, ImageRecord]
     report: ImportReport
     dirty: int = 0
     root: str = ""
+    saved: Finished | None = None

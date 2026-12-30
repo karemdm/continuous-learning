@@ -565,7 +565,7 @@ class ImageStore:
                 listener(freed)
 
     def _commit(self, project_id: str, run: ImportRun) -> None:
-        """Write the index when the run changed it since the last write.
+        """Write the index when the run changed it since the last write, then tell ``run.saved``.
 
         Args:
             project_id: the project id.
@@ -575,6 +575,8 @@ class ImageStore:
             with self.projects.lock(project_id):
                 self._write(project_id, run.known)
             run.dirty = 0
+            if run.saved is not None:
+                run.saved(run.report)
 
     def _write(self, project_id: str, records: Mapping[str, ImageRecord]) -> None:
         """Write ``images.json`` and refresh the cache.

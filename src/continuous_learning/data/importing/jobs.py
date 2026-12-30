@@ -7,6 +7,7 @@ of every image added: the index of the project has those, and ``queue.json`` sta
 
 import shutil
 import threading
+from collections.abc import Sequence
 from dataclasses import replace
 from functools import partial
 from pathlib import Path
@@ -31,7 +32,7 @@ from continuous_learning.data.importing.import_resume import (
 )
 from continuous_learning.data.media.image_collect import collect
 from continuous_learning.data.media.images import Images
-from continuous_learning.projects.image_records import Collected, ImportReport, Spooled
+from continuous_learning.projects.image_records import Candidate, Collected, ImportReport, Spooled
 from continuous_learning.projects.tasks import ImportTarget, Tasks
 
 IMPORT_IMAGES = "import_images"
@@ -278,12 +279,32 @@ def import_going_on(
         found.ignored,
         detect_masks,
         partial(place_until_done, project_id, target, context),
+        partial(keep_in_step, keeping, earlier, candidates),
     )
     whole = merged(earlier, report)
     if report.cancelled and context.keeps_files():
         keep_earlier(keeping, earlier, candidates, whole)
+    else:
+        keeping.unlink(missing_ok=True)  # nothing will go on: what was kept in step is of no use
     whole.ignored_names = found.ignored_names
     return report_result(whole)
+
+
+def keep_in_step(
+    keeping: Path, earlier: Earlier, candidates: Sequence[Candidate], report: ImportReport
+) -> None:
+    """Write what the import finished each time the index is written, so a stop without warning loses nothing.
+
+    When the app is killed, the next attempt reads this file and counts the images already in the index as
+    added by the job, not as duplicates of the folder.
+
+    Args:
+        keeping: the file (``earlier_file``).
+        earlier: what the attempts before this one finished.
+        candidates: the files this attempt was given.
+        report: the report of this attempt so far.
+    """
+    keep_earlier(keeping, earlier, candidates, merged(earlier, report))
 
 
 def progress_after(context: JobContext, kept: int, done: int, total: int) -> None:

@@ -63,6 +63,7 @@ class ImageIngest(ImageStore):
         ignored: int = 0,
         detect_masks: bool = True,
         finished: Finished | None = None,
+        saved: Finished | None = None,
     ) -> ImportReport:
         """Import files into a project.
 
@@ -80,6 +81,7 @@ class ImageIngest(ImageStore):
                 importing it as an image (see ``masks.py`` for the rules).
             finished: called with the report once the images are in the index and the project is still marked
                 busy, so nothing reads the new images as unplaced meanwhile (the registration in a task).
+            saved: called with the report so far after each write of the index (see ``ImportRun.saved``).
 
         Returns:
             The report.
@@ -92,7 +94,7 @@ class ImageIngest(ImageStore):
         self.projects.get(project_id)
         self._begin(project_id)
         try:
-            report = self._run(project_id, candidates, progress, cancelled, ignored, detect_masks)
+            report = self._run(project_id, candidates, progress, cancelled, ignored, detect_masks, saved)
             if finished is not None:
                 finished(report)
             return report
@@ -169,6 +171,7 @@ class ImageIngest(ImageStore):
         cancelled: Cancelled | None,
         ignored: int,
         detect_masks: bool,
+        saved: Finished | None = None,
     ) -> ImportReport:
         """Go through the files, then write the index.
 
@@ -182,12 +185,16 @@ class ImageIngest(ImageStore):
             cancelled: the cancel check, or None.
             ignored: files left out earlier.
             detect_masks: whether to look for segmentation masks.
+            saved: called after each write of the index, or None.
 
         Returns:
             The report.
         """
         run = ImportRun(
-            dict(self.load(project_id)), ImportReport(ignored=ignored), root=common_folder(candidates)
+            dict(self.load(project_id)),
+            ImportReport(ignored=ignored),
+            root=common_folder(candidates),
+            saved=saved,
         )
         places = [(item.folder or item.group, item.name) for item in candidates]
         pairs = find_pairs(places) if detect_masks else Pairs()
