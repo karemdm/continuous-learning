@@ -31,6 +31,7 @@ import os
 import re
 import shutil
 from collections.abc import Collection, Container, Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -43,7 +44,7 @@ from continuous_learning.core.storage import JsonObject, read_json, write_bytes,
 from continuous_learning.data.groups import load_groups
 from continuous_learning.data.media.exclusions import excluded_in, exclusion_fingerprint
 from continuous_learning.labeling.classes.label_index import LabelEntry
-from continuous_learning.ml.curation.roles import role_changed_at
+from continuous_learning.ml.curation.roles import RoleChange, RoleChanges, role_changes
 from continuous_learning.ml.measure.primary import with_primary
 from continuous_learning.ml.versions.data_state import data_block
 
@@ -67,6 +68,8 @@ RESERVED_FILE = (
 FOLDER_PATTERN = re.compile(r"^m(\d+)$")
 # per support file: the images the project listed and how many of the support were not among them
 SUPPORT_MISSING: StampCache[str, tuple[Container[str], int]] = StampCache()
+# per check file: the images a version was made with that were kept to measure (None when it cannot be read)
+CHECKS: StampCache[str, tuple[frozenset[str] | None]] = StampCache()
 # per card file: the card as written (a card is never replaced, so Models does not read every card each call)
 CARDS: StampCache[str, JsonObject] = StampCache()
 
@@ -569,16 +572,32 @@ def stored_card(path: Path, entry: os.DirEntry[str]) -> JsonObject:
     return copy.deepcopy(kept)
 
 
-def measure_basis(project_dir: Path) -> tuple[str, str | None]:
+@dataclass(frozen=True)
+class MeasureBasis:
+    """What tells whether a measure still grades the images kept to measure, read once for many cards.
+
+    Attributes:
+        exclusions: the fingerprint of the excluded images now.
+        excluded: the excluded images now.
+        roles: the last role change of each annotation type.
+    """
+
+    exclusions: str
+    excluded: frozenset[str]
+    roles: RoleChanges
+
+
+def measure_basis(project_dir: Path) -> MeasureBasis:
     """Read what tells whether a measure still grades the images kept to measure, once for many cards.
 
     Args:
         project_dir: the project folder.
 
     Returns:
-        The fingerprint of the excluded images now and when the roles last changed (None for never).
+        The excluded images now (and their fingerprint) and the last role change of each annotation type.
     """
-    return exclusion_fingerprint(excluded_in(project_dir)), role_changed_at(project_dir)
+    excluded = excluded_in(project_dir)
+    return MeasureBasis(exclusion_fingerprint(excluded), excluded, role_changes(project_dir))
 
 
 def read_card(project_dir: Path, number: int) -> JsonObject:
@@ -605,7 +624,7 @@ def card_from(
     project_dir: Path,
     number: int,
     present: Mapping[str, os.DirEntry[str]],
-    basis_now: tuple[str, str | None],
+    basis_now: MeasureBasis,
 ) -> JsonObject:
     """Read the card of a model from the listing of its folder (``read_card``, for a caller that reads many).
 
@@ -630,6 +649,7 @@ def card_from(
         raise DamagedFile(path)
     recorded = str(card.get("exclusions", {}).get("fingerprint", ""))
     basis = str(card.get("created", ""))
+    newest: JsonObject | None = None
     if MEASURE_FILE in present:
         newest = read_json(path.with_name(MEASURE_FILE), FORMAT_VERSION)
         card = {**card, "measure": newest["measure"], "measured_again": newest["measured_at"]}
@@ -637,31 +657,98 @@ def card_from(
     for name, key in ((LIKELY_FILE, "likely_choice"), (THRESHOLD_FILE, "threshold_choice")):
         if name in present:
             card = {**card, key: read_json(path.with_name(name), FORMAT_VERSION)["choice"]}
-    return with_primary({**card, **not_comparable(recorded, basis, basis_now)})
+    change = basis_now.roles.of(str(card.get("type", "")))
+    measured = None
+    if change is not None and change.measure is not None and basis and basis < change.changed:
+        measured = measured_on(path, present, newest)
+    moved = roles_moved(change, basis, measured, basis_now.excluded)
+    return with_primary({**card, **not_comparable(recorded, basis_now.exclusions, moved)})
 
 
-def not_comparable(recorded: str, basis: str, basis_now: tuple[str, str | None]) -> JsonObject:
+def measured_on(
+    path: Path, present: Mapping[str, os.DirEntry[str]], newest: JsonObject | None
+) -> frozenset[str] | None:
+    """Read the images kept to measure that the newest measure of a version graded.
+
+    Args:
+        path: the card file of the version.
+        present: what ``files_in`` gives for its folder.
+        newest: the measure made again (``measure.json``), or None when it has only the one of its card.
+
+    Returns:
+        The ids: of the measure made again, else the ones kept to measure when the version was made; None when
+        they were not kept (an older version).
+    """
+    if newest is not None:
+        ids = newest.get("check")
+        return frozenset(str(item) for item in ids) if isinstance(ids, list) else None
+    if CHECK_FILE not in present:
+        return None
+    check = path.with_name(CHECK_FILE)
+    try:
+        stamp = file_stamp(present[CHECK_FILE].stat())
+    except OSError:
+        return None
+    kept = CHECKS.get(str(check), stamp)
+    if kept is not None:
+        return kept[0]
+    token = CHECKS.token()
+    ids_read = read_ids(check)
+    found = None if ids_read is None else frozenset(ids_read)
+    CHECKS.put_read(str(check), stamp, token, (found,))
+    return found
+
+
+def roles_moved(
+    change: RoleChange | None, basis: str, measured: frozenset[str] | None, excluded: frozenset[str]
+) -> bool:
+    """Tell whether images of the type of a version changed role in a way its measure does not count.
+
+    Args:
+        change: the last role change of the type of the version (``RoleChanges.of``), or None.
+        basis: when the measure was made (ISO 8601 UTC).
+        measured: the images kept to measure that the measure graded, or None when not known.
+        excluded: the excluded images now (their change is the ``exclusions`` flag).
+
+    Returns:
+        True when the roles changed after the measure and the set kept to measure now differs from the one it
+        graded (by the time alone when either set is not known).
+    """
+    if change is None or not basis or basis >= change.changed:
+        return False
+    if change.measure is None or measured is None:
+        return True
+    return bool((measured ^ change.measure) - excluded)
+
+
+def not_comparable(recorded: str, excluded_now: str, roles: bool) -> JsonObject:
     """Say whether the measure of a version still grades the images the project keeps to measure.
 
     Args:
         recorded: the fingerprint of the excluded images when the measure was made.
-        basis: when the measure was made (ISO 8601 UTC).
-        basis_now: what ``measure_basis`` gives now.
+        excluded_now: the fingerprint of the excluded images now.
+        roles: whether images of its type changed role since in a way its measure does not count
+            (``roles_moved``).
 
     Returns:
         ``{"measure_not_comparable": [...]}`` with ``exclusions`` (the excluded images changed since) and
-        ``roles`` (images changed role since); empty when the measure still holds.
+        ``roles``; empty when the measure still holds.
     """
     reasons = []
-    excluded_now, changed = basis_now
     if recorded != excluded_now:
         reasons.append("exclusions")
-    if changed is not None and basis and basis < changed:
+    if roles:
         reasons.append("roles")
     return {"measure_not_comparable": reasons} if reasons else {}
 
 
-def write_measure(project_dir: Path, number: int, measure: JsonObject, measured_at: str) -> None:
+def write_measure(
+    project_dir: Path,
+    number: int,
+    measure: JsonObject,
+    measured_at: str,
+    check: Collection[str] | None = None,
+) -> None:
     """Keep the newest measure of a version; ``read_card`` shows it in place of the one of the card.
 
     Args:
@@ -669,7 +756,10 @@ def write_measure(project_dir: Path, number: int, measure: JsonObject, measured_
         number: the version (its folder exists).
         measure: the measure (its ``summary``).
         measured_at: when it was made (ISO 8601 UTC).
+        check: the ids of the images kept to measure when it was made (``check_ids``), so a later role
+            change that leaves them as they were does not flag it; None keeps none.
     """
+    kept: JsonObject = {} if check is None else {"check": sorted(check)}
     write_json(
         version_dir(project_dir, number) / MEASURE_FILE,
         {
@@ -677,6 +767,7 @@ def write_measure(project_dir: Path, number: int, measure: JsonObject, measured_
             "measure": measure,
             "measured_at": measured_at,
             "exclusions": exclusion_fingerprint(excluded_in(project_dir)),
+            **kept,
         },
     )
 

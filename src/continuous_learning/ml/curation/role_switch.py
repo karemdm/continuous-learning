@@ -2,8 +2,8 @@
 
 Without ``confirm`` nothing changes and the answer says what would. With it the labels move (a taught image
 becomes a reference label, a reference label becomes the image's class) and the roles are stamped as changed
-(``roles.record_role_change``), so the measure of every version made before is flagged
-``measure_not_comparable``.
+(``roles.record_role_change``, with the images kept to measure after it), so the measure of a version of that
+type made before is flagged ``measure_not_comparable`` when it graded another set.
 """
 
 from collections.abc import Collection, Sequence
@@ -75,6 +75,6 @@ def switch_roles(
     else:
         report = labels.promote_reference(project_id, changing, annotation_type=annotation_type)
     if report.updated:
-        record_role_change(folder)
+        record_role_change(folder, annotation_type, labels.reference_ids(project_id, annotation_type))
     failed = [(item.image_id, item.code) for item in report.failed]
     return RoleSwitch(True, len(report.updated), versions, leaving, failed)

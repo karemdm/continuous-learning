@@ -172,19 +172,21 @@ def type_move_objects(project_id: str, annotation_type: str, body: MoveSet, labe
     return MoveOut(**bulk_out(report).model_dump(), objects=report.boxes)
 
 
-def _role_change_out(labels: Labels, project_id: str, report: BulkReport) -> PromoteOut:
+def _role_change_out(labels: Labels, project_id: str, annotation_type: str, report: BulkReport) -> PromoteOut:
     """Flag the measure of older versions when images changed role, and write the answer of the change.
 
     Args:
         labels: the label store.
         project_id: the project id.
+        annotation_type: the annotation type whose images changed role.
         report: what moved between examples and references.
 
     Returns:
         The ids that moved, the ones that failed with the reason and the number of boxes that moved.
     """
     if report.updated:
-        record_role_change(labels.projects.path_of(project_id))
+        folder = labels.projects.path_of(project_id)
+        record_role_change(folder, annotation_type, labels.reference_ids(project_id, annotation_type))
     return PromoteOut(**bulk_out(report).model_dump(), boxes=report.boxes)
 
 
@@ -209,7 +211,7 @@ def type_promote_references(
         The ids that were promoted, the ones that failed with the reason and the number of boxes promoted.
     """
     report = labels.promote_reference(project_id, body.image_ids, annotation_type=annotation_type)
-    return _role_change_out(labels, project_id, report)
+    return _role_change_out(labels, project_id, annotation_type, report)
 
 
 def _near_groups(labels: Labels, project_id: str) -> dict[str, str] | None:
@@ -257,7 +259,7 @@ def type_reserve_labels(
         )
     else:
         report = labels.reserve(project_id, body.image_ids or [], annotation_type=annotation_type)
-    return _role_change_out(labels, project_id, report)
+    return _role_change_out(labels, project_id, annotation_type, report)
 
 
 @router.get(TYPE_PATH + "/labels/reserve/preview")

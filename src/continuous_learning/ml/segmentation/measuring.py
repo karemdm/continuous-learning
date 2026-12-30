@@ -46,6 +46,7 @@ from continuous_learning.ml.segmentation.state import (
     version_inputs,
 )
 from continuous_learning.ml.versions.models import (
+    check_ids,
     read_support,
     require_model_files,
     version_card,
@@ -144,7 +145,7 @@ def run_measure(
             shutil.rmtree(folder, ignore_errors=True)
     write_views(project_dir, number, measured.images, measured.maps)
     write_matches(project_dir, number, measured.matches)
-    write_measure(project_dir, number, measured.summary, utc_now())
+    write_measure(project_dir, number, measured.summary, utc_now(), check_ids(entries))
     return {"cancelled": False, "model": number, "measure": measured.summary}
 
 

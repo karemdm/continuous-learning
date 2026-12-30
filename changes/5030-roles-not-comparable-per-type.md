@@ -1,0 +1,1 @@
+- "Measure not comparable" after a role change now looks at the images kept to measure in the type of each version: a change in another type, or one that was undone, no longer flags the versions.

@@ -250,8 +250,24 @@ def test_a_measure_is_flagged_when_the_excluded_images_or_the_roles_changed_sinc
     exclusions.restore("p1", ["a"])
     assert read_card(tmp_path, 1).get("measure_not_comparable") is None  # back to the set it was made with
     assert read_card(tmp_path, 2)["measure_not_comparable"] == ["exclusions"]
-    record_role_change(tmp_path)
+    record_role_change(tmp_path, "classification", ["x"])
+    assert read_card(tmp_path, 1)["measure_not_comparable"] == ["roles"]  # its set is not known: by the time
+
+
+def test_a_role_change_flags_only_the_versions_of_its_type_whose_set_kept_to_measure_differs(tmp_path):
+    made = "2026-01-01T00:00:00+00:00"
+    write_card(tmp_path, 1, {"type": "classification", "created": made}, [], ["a", "b"])
+    write_card(tmp_path, 2, {"type": "detection", "created": made}, [], ["a"])
+    record_role_change(tmp_path, "detection", ["a", "c"])
+    assert "measure_not_comparable" not in read_card(tmp_path, 1)  # another type changed
+    assert read_card(tmp_path, 2)["measure_not_comparable"] == ["roles"]
+    record_role_change(tmp_path, "classification", ["a", "b", "c"])
     assert read_card(tmp_path, 1)["measure_not_comparable"] == ["roles"]
+    record_role_change(tmp_path, "classification", ["b", "a"])  # the change undone: the same set again
+    assert [card.get("measure_not_comparable") for card in list_cards(tmp_path)] == [None, ["roles"]]
+    write_measure(tmp_path, 2, {"summary": 1}, "2026-02-02T00:00:00+00:00", ["a"])
+    record_role_change(tmp_path, "detection", ["a"])
+    assert "measure_not_comparable" not in read_card(tmp_path, 2)  # measured again on the set kept now
 
 
 def test_measuring_again_takes_the_set_of_that_moment_as_its_basis(tmp_path):

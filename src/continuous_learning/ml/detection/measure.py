@@ -76,6 +76,7 @@ from continuous_learning.ml.measure.boxes import (
 )
 from continuous_learning.ml.measure.measure import SEED
 from continuous_learning.ml.versions.models import (
+    check_ids,
     read_support,
     require_model_files,
     version_card,
@@ -400,7 +401,7 @@ def run_measure(
     )
     write_answers(project_dir, number, {**(read_answers(project_dir, number) or {}), **fresh})
     write_measured_boxes(project_dir, number, measured.boxes)
-    write_measure(project_dir, number, measured.summary, utc_now())
+    write_measure(project_dir, number, measured.summary, utc_now(), check_ids(entries))
     return {"cancelled": False, "model": number, "measure": measured.summary}
 
 
