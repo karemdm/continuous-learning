@@ -285,7 +285,7 @@ function restartedNote(job) {
 }
 
 /**
- * Build the row of one job.
+ * Build the row of one job: the name, then under it the project and the details, then the state.
  * @param {Object} job - the job of the API.
  * @returns {HTMLElement} the list item.
  */
@@ -305,11 +305,11 @@ export function jobRow(job) {
     job.finished ? el("span", { class: "activity-phase muted", text: formatDate(job.finished) }) : null,
     job.state === "failed" && job.error_code ? el("span", { class: "activity-phase activity-error", text: codeText(job.error_code, job.error_params) }) : null,
   ];
+  const project = el("span", { class: "activity-project muted", text: names.get(projectOf(job)) ?? projectOf(job) ?? "" });
   return el(
     "li",
     { class: "activity-row", "data-job-state": job.state },
-    el("span", { class: "activity-kind" }, name, ...details),
-    el("span", { class: "activity-project muted", text: names.get(projectOf(job)) ?? projectOf(job) ?? "" }),
+    el("span", { class: "activity-kind" }, name, project, ...details),
     stateCell(job),
   );
 }

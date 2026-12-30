@@ -1,0 +1,1 @@
+- Activity rows show the project under the job's name, and Pause or Resume next to the state, both centred in the row, with the state of every row lined up at the right edge.

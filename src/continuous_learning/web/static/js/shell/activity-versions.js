@@ -48,9 +48,9 @@ export function eventRow(projectId, event, notes, manyTypes) {
       "span",
       { class: "activity-kind" },
       name,
+      el("span", { class: "activity-project muted", text: manyTypes ? t(`ui.type.${event.type}.chip`) : "" }),
       note ? el("span", { class: "activity-phase muted", text: note }) : null,
       event.at ? el("span", { class: "activity-phase muted", text: formatDate(event.at) }) : null,
     ),
-    el("span", { class: "activity-project muted", text: manyTypes ? t(`ui.type.${event.type}.chip`) : "" }),
   );
 }
