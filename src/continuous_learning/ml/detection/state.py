@@ -99,6 +99,7 @@ def box_learn_state(images: Images, labels: Labels, project_id: str, annotation_
         new_since_last=0 if last is None else max(0, support - learned),
         unit=BOXES_UNIT,
         min_classes=MIN_CLASSES,
+        class_names={item.id: item.name for item in project.classes_of(annotation_type)},
     )
 
 

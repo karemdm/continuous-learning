@@ -4,7 +4,8 @@
  * @module components/learn-texts
  */
 
-import { formatDecimal, formatDuration, formatNumber } from "../shell/format.js";
+import { shortClassNames } from "../shell/families.js";
+import { formatDecimal, formatDuration, formatList, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { jobName, jobStep } from "../shell/job-names.js";
 import { plainScore } from "./evaluate-multi.js";
@@ -302,6 +303,18 @@ export function missingText(state) {
   }
   const key = REASON_KEYS[state.reason];
   return key ? t(key, { n: formatNumber(state.needed), count: state.needed, shown: formatNumber(state.needed), minimum: formatNumber(state.min_classes), suggest }) : "";
+}
+
+/**
+ * Say why a type cannot learn yet for want of examples: how many each class needs and which classes are short.
+ * @param {Object} state - the learn state of the type (`per_class`, `class_names`, `min_per_class`, `min_classes`).
+ * @returns {string} the sentence; without a short class (the project has too few classes) it asks for another class.
+ */
+export function shortText(state) {
+  const per = state.min_per_class ?? 1;
+  const names = shortClassNames(state, per);
+  const params = { minimum: state.min_classes ?? 2, per_class: per, names: formatList(names) };
+  return t(names.length > 0 ? "ui.learn.reason.few" : "ui.learn.reason.few_classes", params);
 }
 
 /**

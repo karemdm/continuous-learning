@@ -100,4 +100,5 @@ def learn_state(
         min_classes=minimum,
         reason=reason,
         needed=needed,
+        class_names={item.id: item.name for item in project.classes_of(annotation_type)},
     )

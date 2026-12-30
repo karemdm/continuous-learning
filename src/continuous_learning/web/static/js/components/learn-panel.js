@@ -19,7 +19,7 @@ import { createInstallBox } from "./install-extra.js";
 import { askConsent } from "./learn-consent.js";
 import { createVersionSwitch, paintFold } from "./learn-fold.js";
 import { registerLearnCommand } from "./learn-command.js";
-import { EMBED, againText, learnLabel, learnedText, missingText, needsFirstNormal, phaseText, resultLine, stepsText, weightsLoaded } from "./learn-texts.js";
+import { EMBED, againText, learnLabel, learnedText, missingText, needsFirstNormal, phaseText, resultLine, shortText, stepsText, weightsLoaded } from "./learn-texts.js";
 import { openTrain, trainKey } from "./learn-train.js";
 import { familyToInstall, modelNote, panelOptions } from "./train-choice.js";
 import { el } from "../shell/dom.js";
@@ -223,7 +223,7 @@ function paintButton(s, state, newest) {
   const choice = s.getBlock();
   button.disabled = later || s.running !== null || !state || (!toTrain && !state.can_learn) || choice !== "";
   const missing = state && !toTrain ? missingText(state) : "";
-  const why = later ? t("ui.learn.reason.later") : state && !toTrain && !state.can_learn ? missing || t("ui.learn.reason.few", { ready: state.classes_ready }) : choice;
+  const why = later ? t("ui.learn.reason.later") : state && !toTrain && !state.can_learn ? missing || shortText(state) : choice;
   // below the Normal images of the suggestions, the button says that it learns without suggesting
   button.title = unknown ? "" : [why || missing || helpText(s, newest), modelNote(s)].filter(Boolean).join(" ");
   if (toTrain && !unknown) {
