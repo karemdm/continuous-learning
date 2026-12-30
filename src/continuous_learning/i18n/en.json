@@ -4620,6 +4620,8 @@
   "ui.likely.target_after": "% right",
   "ui.likely.target_invalid": "Type a number from {min} to {max}.",
   "ui.likely.reached": "At the level that reaches it, {cover} would be answered as Likely, {right}.",
+  "ui.likely.reached_apart": "Counted apart, with each image answered with the level found on the other images, {cover} would be answered as Likely, {right}.",
+  "ui.likely.unreachable_apart": "{target} right is out of reach counted apart: it is reached only on the images that chose the level. With each image answered with the level found on the other images, {cover} would be Likely, too few to promise it.",
   "ui.likely.unreachable": "{target} right is not reachable with the images kept to measure.",
   "ui.likely.unreachable_why": "{target} right cannot be promised yet: the surest level has {right} of {n} right, but with so few images kept to measure the true share could be as low as {low}. Keep more images to measure to narrow it.",
   "ui.likely.use": "Use this level for the next round",

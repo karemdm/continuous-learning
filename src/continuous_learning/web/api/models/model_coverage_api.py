@@ -16,6 +16,7 @@ from continuous_learning.ml.anomaly.parts import measured_parts
 from continuous_learning.ml.core.finetune_data import open_entries
 from continuous_learning.ml.measure.coverage_read import version_coverage
 from continuous_learning.ml.measure.likely_choice import choice_row, clear_choice, make_choice, write_choice
+from continuous_learning.ml.measure.likely_target import crossfit_likely
 from continuous_learning.ml.versions.measured_set import as_measured
 from continuous_learning.ml.versions.models import version_card
 from continuous_learning.projects.project_models import ANOMALY, require_type
@@ -82,7 +83,7 @@ def coverage_of(
         target: the share of right answers wanted, or None.
 
     Returns:
-        ``coverage_read.version_coverage``.
+        ``coverage_read.version_coverage``, the target counted apart too.
     """
     project = images.projects.get(project_id)
     require_type(project, annotation_type)
@@ -99,7 +100,9 @@ def coverage_of(
     if annotation_type == ANOMALY:
         normal = normal_class(project, annotation_type)
         parts = measured_parts(project_dir, annotation_type, [number], entries, images.load(project_id), near)
-    return version_coverage(project_dir, annotation_type, number, entries, near, parts, normal, target)
+    return version_coverage(
+        project_dir, annotation_type, number, entries, near, parts, normal, target, apart=crossfit_likely
+    )
 
 
 @router.get(TYPE_PATH + "/models/{number}/coverage", response_model_exclude_unset=True)
@@ -125,7 +128,9 @@ def model_coverage(
         ``ml/measure/coverage_read.version_coverage``: ``status`` (``measured``, ``not_enough_data`` without a
         curve, or ``none``), the ``curve`` (per candidate level: ``level``, ``n``, ``coverage``, the
         ``accuracy`` with its interval when ``enough``), the ``current`` level and, with ``target``, the
-        lowest level that surely reaches it (``reachable`` false when none does); 404 ``model_not_found``;
+        lowest level that surely reaches it (``reachable`` false when none does, or when its Likely answers
+        counted apart, ``target.apart``, are fewer than a version needs: ``reason`` ``unreachable_apart``);
+        404 ``model_not_found``;
         409 ``coverage_not_available``.
     """
     found = coverage_of(images, labels, project_id, annotation_type, number, target)

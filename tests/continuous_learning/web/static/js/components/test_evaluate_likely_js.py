@@ -18,8 +18,13 @@ def test_the_likely_card_reads_the_target_draws_the_curve_inside_its_box_and_lis
         " accuracy: {value: 0.9, low: 0.8, high: 0.95}}}, 'anomaly'),"
         " targetText({n: 100, target: {target: 0.995, reachable: false, level: null}}),"
         " targetText({n: 100, target: {target: 0.9, reachable: true,"
-        " level: {n: 50, coverage: 0.5, accuracy: {value: 0.96, low: 0.91, high: 0.99}}}})]",
+        " level: {n: 50, coverage: 0.5, accuracy: {value: 0.96, low: 0.91, high: 0.99}}}}),"
+        " targetText({n: 36, target: {target: 0.9, reachable: true, level: {n: 36, coverage: 1, accuracy: {value: 1, low: 0.9, high: 1}},"
+        " apart: {n: 20, coverage: 0.55, accuracy: {value: 0.95, low: 0.8, high: 0.99}}}}),"
+        " targetText({n: 36, target: {target: 0.9, reachable: false, reason: 'unreachable_apart', level: {n: 36, coverage: 1},"
+        " apart: {n: 4, coverage: 0.11, accuracy: null}}})]",
     )
+    assert found[13:] == ["ui.likely.reached_apart", "ui.likely.unreachable_apart"]
     assert found[:6] == [0.95, 0.995, None, None, None, 90]
     assert found[6:8] == ["ui.likely.unavailable.answers", "ui.likely.unavailable.level"]
     assert found[8] == "ui.likely.now_none" and found[9] == "ui.likely.now_short"

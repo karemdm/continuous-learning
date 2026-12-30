@@ -87,6 +87,10 @@ export function surestRow(curve) {
  */
 export function targetText(found) {
   const asked = found.target;
+  if (asked?.reason === "unreachable_apart" && asked.apart) {
+    // a level reaches it only on the images that chose it: a version would keep its own level
+    return t("ui.likely.unreachable_apart", { target: targetPercent(asked.target), cover: coverText(asked.apart, found.n) });
+  }
   if (!asked?.reachable) {
     const target = targetPercent(asked?.target ?? 0);
     const best = surestRow(found.curve ?? []);
@@ -96,6 +100,9 @@ export function targetText(found) {
     // the reason in plain words next to the message: even all right, a few images leave a wide interval
     const values = { target, right: formatNumber(best.right), n: formatNumber(best.n), low: percentDown(best.accuracy.low) };
     return t("ui.likely.unreachable_why", values);
+  }
+  if (asked.apart?.accuracy) {  // what to expect on new images: counted with the level the other images give
+    return t("ui.likely.reached_apart", { cover: coverText(asked.apart, found.n), right: rightText(asked.apart.accuracy) });
   }
   return t("ui.likely.reached", { cover: coverText(asked.level, found.n), right: rightText(asked.level.accuracy) });
 }
