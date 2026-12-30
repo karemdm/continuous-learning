@@ -150,10 +150,24 @@ class VersionedStaticFiles(CachedFiles):
 
 
 @cache
+def static_files(root: Path) -> frozenset[Path]:
+    """List every file under the static folder with one walk of the disk, kept for the run.
+
+    Args:
+        root: the static folder, already resolved.
+
+    Returns:
+        The paths of its files.
+    """
+    return frozenset(Path(folder, name) for folder, _, names in os.walk(root) for name in names)
+
+
+@cache
 def direct_imports(module: Path) -> tuple[Path, ...]:
     """Read a module once and list the files it imports with a static ``import`` (``import()`` is left out).
 
-    The result is kept per module, so the walks of the shell and of every page share one read of each file.
+    The result is kept per module, so the walks of the shell and of every page share one read of each file;
+    whether an imported file exists is looked up in the one walk of the static folder (``static_files``).
 
     Args:
         module: the path of the module, already resolved.
@@ -162,9 +176,10 @@ def direct_imports(module: Path) -> tuple[Path, ...]:
         The paths of the imported files that exist, normalised without touching the disk for each one.
     """
     found = []
+    existing = static_files(STATIC_DIR.resolve())
     for match in STATIC_IMPORT.finditer(module.read_text(encoding="utf-8")):
         target = Path(os.path.normpath(module.parent / (match[1] or match[2])))
-        if target.is_file():
+        if target in existing:
             found.append(target)
     return tuple(found)
 

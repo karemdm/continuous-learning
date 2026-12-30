@@ -476,6 +476,7 @@ def test_the_first_page_finds_its_template_and_both_dictionaries_ready(monkeypat
         pages.first_modules,
         pages.page_modules,
         pages.direct_imports,
+        pages.static_files,
     )
     for function in cached:
         function.cache_clear()
@@ -505,7 +506,7 @@ def test_each_module_is_read_once_for_the_shell_and_every_page(monkeypatch, tmp_
         Path, "read_text", lambda self, *a, **k: reads.append(self.name) or original(self, *a, **k)
     )
     monkeypatch.setattr(pages, "STATIC_DIR", tmp_path)
-    cached = (pages.direct_imports, pages.first_modules)
+    cached = (pages.direct_imports, pages.first_modules, pages.static_files)
     for function in cached:
         function.cache_clear()
     try:
@@ -515,6 +516,28 @@ def test_each_module_is_read_once_for_the_shell_and_every_page(monkeypatch, tmp_
             function.cache_clear()
     assert found == {"js/pages/a.js": ("js/pages/lib.js",), "js/pages/b.js": ("js/pages/lib.js",)}
     assert sorted(reads) == sorted(set(reads))
+
+
+def test_the_imports_of_every_module_are_checked_against_one_walk_not_one_stat_each(monkeypatch, tmp_path):
+    js = tmp_path / "js"
+    js.mkdir()
+    (js / "lib.js").write_text("", encoding="utf-8")
+    for name in ("a", "b", "c"):
+        (js / f"{name}.js").write_text('import "./lib.js";\nimport "./gone.js";\n', encoding="utf-8")
+    monkeypatch.setattr(pages, "STATIC_DIR", tmp_path)
+    stats = []
+    original = Path.is_file
+    monkeypatch.setattr(Path, "is_file", lambda self: stats.append(self.name) or original(self))
+    cached = (pages.direct_imports, pages.static_files)
+    for function in cached:
+        function.cache_clear()
+    try:
+        found = [pages.direct_imports((js / f"{name}.js").resolve()) for name in ("a", "b", "c")]
+    finally:
+        for function in cached:
+            function.cache_clear()
+    assert all(names == ((js / "lib.js").resolve(),) for names in found)
+    assert stats == []
 
 
 def test_every_link_of_the_side_menu_and_the_phone_bar_is_named_by_its_text_and_not_by_a_value(client):
