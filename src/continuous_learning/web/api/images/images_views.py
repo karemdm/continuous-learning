@@ -13,7 +13,7 @@ from continuous_learning.ml.curation.selection import region_ids
 from continuous_learning.ml.embeddings.ranking import LOOKS_NEW, UNSURE, VARIETY
 from continuous_learning.ml.embeddings.unknown_report import folder_name
 from continuous_learning.ml.versions.versions import read_answers, read_order, suggesting_version
-from continuous_learning.projects.image_records import IMAGE_ACTIVE, ImageRecord
+from continuous_learning.projects.image_records import IMAGE_ACTIVE, ImageRecord, VideoFrame
 from continuous_learning.projects.project_models import ANOMALY, default_type
 from continuous_learning.projects.tasks import Tasks
 from continuous_learning.web.api.images.images_schemas import (
@@ -22,6 +22,7 @@ from continuous_learning.web.api.images.images_schemas import (
     ImageOut,
     ImageReferenceOut,
     ImageSuggestionOut,
+    ImageVideoOut,
     ReasonName,
 )
 
@@ -94,7 +95,22 @@ def image_out(
         label=label,
         suggestion=suggestion,
         reason=reason_out(record.id, entry, reasons),
+        video=video_out(record.video),
     )
+
+
+def video_out(origin: VideoFrame | None) -> ImageVideoOut | None:
+    """Give where a frame taken from a video comes from.
+
+    Args:
+        origin: the video and the frame of the image, or None.
+
+    Returns:
+        The response model, or None for an image that did not come from a video.
+    """
+    if origin is None:
+        return None
+    return ImageVideoOut(id=origin.video, frame=origin.frame, time=origin.time)
 
 
 def reason_out(

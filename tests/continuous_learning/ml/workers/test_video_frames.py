@@ -66,6 +66,8 @@ def fake_cv2(capture):
         CAP_PROP_FRAME_HEIGHT=4,
         CAP_PROP_POS_FRAMES=1,
         IMWRITE_JPEG_QUALITY=1,
+        INTER_AREA=3,
+        resize=lambda image, size, interpolation: np.zeros((size[1], size[0], 3), np.uint8) + image[0, 0, 0],
         imencode=lambda ext, image, options: (True, np.frombuffer(bytes([int(image[0, 0, 0])]), np.uint8)),
     )
 
@@ -135,6 +137,17 @@ def test_extract_keeps_the_frames_already_written_and_stops_at_the_real_end(tmp_
     assert result == {"written": [5, 20]}
     assert (folder / "f0000005.jpg").read_bytes() == b"kept"
     assert not list(folder.glob("*.part"))
+
+
+def test_extract_shrinks_each_frame_to_the_longer_side_asked(tmp_path, monkeypatch):
+    worker = load_worker(monkeypatch, fake_cv2(FakeCapture(30)))
+    wide = np.zeros((300, 400, 3), np.uint8)
+    assert worker.shrink(wide, 160).shape == (120, 160, 3)
+    small = np.zeros((20, 30, 3), np.uint8)
+    assert worker.shrink(small, 160) is small
+    found = spec(tmp_path, [3])
+    found["params"]["max_side"] = 1
+    assert worker.Family(found).extract(Session()) == {"written": [3]}
 
 
 def test_extract_stops_when_asked(tmp_path, monkeypatch):

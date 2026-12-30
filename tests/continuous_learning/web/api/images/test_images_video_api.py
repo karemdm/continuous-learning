@@ -67,8 +67,22 @@ def test_the_import_queues_a_job_whose_frames_become_a_task(client, pid, video, 
     job = wait_for_job(client, response.json()["id"])
     assert job["state"] == "done" and job["result"]["counts"]["added"] == 2
     assert job["result"]["task"]["name"] == "Walk" and job["result"]["video"]["taken"] == 2
-    names = [item["name"] for item in client.get(f"/api/projects/{pid}/images").json()["items"]]
-    assert names == ["walk_f0000000.jpg", "walk_f0000050.jpg"]
+    items = client.get(f"/api/projects/{pid}/images").json()["items"]
+    assert [item["name"] for item in items] == ["walk_f0000000.jpg", "walk_f0000050.jpg"]
+    video_id = job["result"]["video"]["id"]
+    assert [item["video"] for item in items] == [
+        {"id": video_id, "frame": 0, "time": 0.0},
+        {"id": video_id, "frame": 50, "time": 2.0},
+    ]
+
+
+def test_the_plan_gives_thumbnails_of_the_frames_taken_only_when_asked(client, pid, video, worker):
+    url = f"/api/projects/{pid}/images/import-video/plan"
+    assert client.post(url, json={"path": str(video)}).json()["thumbs"] == []
+    thumbs = client.post(url, json={"path": str(video), "thumbs": 3}).json()["thumbs"]
+    assert [(item["frame"], item["time"]) for item in thumbs] == [(0, 0.0), (50, 2.0), (75, 3.0)]
+    assert all(item["image"].startswith("data:image/jpeg;base64,") for item in thumbs)
+    assert client.post(url, json={"path": str(video), "thumbs": 13}).status_code == 422
 
 
 @pytest.mark.parametrize(

@@ -151,6 +151,25 @@ def test_a_probe_for_a_request_runs_in_a_folder_it_removes(store, video, make_im
     assert folders[0].parent == store.projects.workspace.root / UPLOAD_FOLDER and not folders[0].exists()
 
 
+def test_thumbnails_are_small_frames_read_in_a_folder_that_is_removed(store, video, make_image, monkeypatch):
+    seen = []
+
+    def extract(python, spec, folder, context):
+        seen.append((folder, spec["op"], spec["params"]))
+        out = Path(spec["inputs"]["folder"])
+        for frame in spec["params"]["frames"][:2]:  # the third is past the real end
+            make_image(out / frame_file(frame), seed=frame)
+        return Outcome({"written": spec["params"]["frames"][:2]}, cancelled=False)
+
+    monkeypatch.setattr(video_job, "run_worker", extract)
+    thumbs = video_job.video_thumbs(store, devices(), video, 10.0, [0, 15, 29])
+    folder, op, params = seen[0]
+    assert op == "extract" and params["max_side"] == video_job.THUMB_SIDE and params["frames"] == [0, 15, 29]
+    assert not folder.exists()
+    assert [(item["frame"], item["time"]) for item in thumbs] == [(0, 0.0), (15, 1.5)]
+    assert thumbs[0]["image"].startswith("data:image/jpeg;base64,")
+
+
 def test_a_probe_that_reads_no_frame_rate_is_refused(store, video, monkeypatch):
     monkeypatch.setattr(
         video_job, "run_worker", lambda *args: Outcome({"fps": 0, "frames": 0}, cancelled=False)
