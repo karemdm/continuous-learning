@@ -137,13 +137,14 @@ function embeddingsBlock(data, busy, reload, paths) {
     type: "button",
     class: "btn btn-secondary",
     "data-storage": "clear-embeddings",
-    text: t("ui.storage.clear_all"),
+    "aria-label": t("ui.storage.embeddings.confirm_all"),
+    text: t("ui.storage.clear"),
     disabled: busy || data.vectors === 0,
     onclick: () =>
       confirmClear({
         title: t("ui.storage.embeddings.confirm_all"),
         what: t("ui.storage.embeddings.what_all", { count: data.vectors }),
-        label: t("ui.storage.clear_all"),
+        label: t("ui.storage.clear"),
         path: "/api/storage/embeddings/clear",
         done: reload,
       }),
