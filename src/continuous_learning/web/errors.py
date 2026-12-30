@@ -180,6 +180,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "no_suggestion": HTTPStatus.CONFLICT,
     "no_likely_suggestion": HTTPStatus.CONFLICT,
     "suggestion_changed": HTTPStatus.CONFLICT,
+    "sample_changed": HTTPStatus.CONFLICT,
     "nothing_to_undo": HTTPStatus.CONFLICT,
     "nothing_new": HTTPStatus.CONFLICT,
     "family_not_trainable": HTTPStatus.UNPROCESSABLE_ENTITY,

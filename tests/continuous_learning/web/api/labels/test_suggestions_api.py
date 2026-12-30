@@ -369,7 +369,9 @@ def test_the_likely_classes_of_a_scope_are_counted_sampled_and_accepted_as_a_bat
     assert (kept["params"]["leave_out"], kept["result"]["accepted"]) == (1, 1)
     undone = client.post(f"{base}/undo-likely", json={"images": kept["result"]["written"]})
     assert undone.json()["undone"] == 1
-    right = [{"image_id": ids[1], "id": item["id"]} for item in drawn if item["image_id"] == ids[1]]
+    right = [
+        {"image_id": ids[1], "id": item["id"], "run": "r1"} for item in drawn if item["image_id"] == ids[1]
+    ]
     queued = client.post(f"{base}/accept-likely", json={"checked": right})  # marked right in the sample
     assert queued.status_code == 202 and queued.json()["kind"] == "class_accept_likely"
     done = wait_for_job(client, queued.json()["id"])
@@ -384,3 +386,27 @@ def test_the_likely_classes_of_a_scope_are_counted_sampled_and_accepted_as_a_bat
     assert back.status_code == 200 and back.json() == {"undone": 2, "skipped": []}
     pending = client.get(f"{base}/summary").json()["images"]
     assert pending == {"likely": 2, "uncertain": 1}  # pending review again
+
+
+def suggest_run(client, project, ids, run):
+    """Suggest the first class, Likely, on the first two images, from run ``r<model>``."""
+    guess = {"class": "c001", "score": 0.9, "level": "likely", "model": int(run[1:]), "run": run}
+    client.app.state.labels.suggest_many(project, [(image, guess) for image in ids[:2]])
+
+
+def test_a_batch_accept_is_refused_when_a_newer_run_replaced_the_sampled_suggestions(client, project, ids):
+    suggest_run(client, project, ids, "r1")
+    base = f"/api/projects/{project}/{TYPE}/suggestions"
+    drawn = client.get(f"{base}/sample", params={"n": 5}).json()
+    assert drawn["runs"] == ["r1"] and {item["run"] for item in drawn["boxes"]} == {"r1"}
+    checked = [{"image_id": item["image_id"], "id": item["id"], "run": "r1"} for item in drawn["boxes"]]
+    suggest_run(client, project, ids, "r2")
+    stale = client.post(f"{base}/accept-likely", json={"checked": checked, "runs": drawn["runs"]})
+    assert (stale.status_code, stale.json()["code"]) == (409, "sample_changed")
+    assert client.get(f"/api/projects/{project}/{TYPE}/labels/{ids[0]}").json().get("source") is None
+    fresh = client.post(f"{base}/accept-likely", json={"checked": checked, "runs": ["r2"]})
+    done = wait_for_job(client, fresh.json()["id"])
+    assert done["result"]["accepted"] == 2
+    labels_url = f"/api/projects/{project}/{TYPE}/labels"
+    sources = {client.get(f"{labels_url}/{image}").json()["source"] for image in ids[:2]}
+    assert sources == {"accepted_batch"}  # checked on the run that was replaced: not confirmed

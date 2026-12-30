@@ -7,7 +7,7 @@ from fastapi import APIRouter, Query
 from fastapi.responses import FileResponse
 
 from continuous_learning.core.errors_labels import InvalidRequest
-from continuous_learning.core.errors_ml import NoLikelySuggestion, SuggestionsNotOrphaned
+from continuous_learning.core.errors_ml import NoLikelySuggestion, SampleChanged, SuggestionsNotOrphaned
 from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.core.scheduler import LIGHT
 from continuous_learning.labeling.boxes.accept import (
@@ -21,6 +21,7 @@ from continuous_learning.labeling.boxes.batch import (
     SAMPLE_DEFAULT,
     SAMPLE_MAX,
     error_bound,
+    level_runs,
     sample,
     summarize,
 )
@@ -30,7 +31,7 @@ from continuous_learning.labeling.classes.constants import (
     SUGGESTION_ID,
 )
 from continuous_learning.labeling.classes.drop import every_model
-from continuous_learning.labeling.classes.review import ACCEPT, CORRECT, ReviewOp
+from continuous_learning.labeling.classes.review import ACCEPT, CORRECT, LIKELY, ReviewOp
 from continuous_learning.ml.versions.models import has_version
 from continuous_learning.ml.versions.versions import suggesting_version
 from continuous_learning.projects.project_models import require_type
@@ -146,18 +147,24 @@ def get_box_sample(
         job: draw only from this job of the task; it needs ``task``.
 
     Returns:
-        The boxes (``boxes``) or the masks and regions (``masks``) drawn at random, in random order; fewer
-        than ``n`` when the scope has fewer.
+        The boxes (``boxes``) or the masks and regions (``masks``) drawn at random, in random order, each
+        with the ``run`` that made it; fewer than ``n`` when the scope has fewer. ``runs`` names the runs of
+        the level in the whole scope, what the batch accept sends back.
     """
     pool = scope_pool(labels, tasks, project_id, annotation_type, task, job)
+    runs = level_runs(pool, level)
     if annotation_type in SHAPE_TYPES:
         return MaskSampleOut(
             level=level,
             seed=seed,
             masks=[MaskSampleItem(**item) for item in sample(pool, level, n, seed)],
+            runs=runs,
         )
     return BoxSampleOut(
-        level=level, seed=seed, boxes=[BoxSampleItem(**item) for item in sample(pool, level, n, seed)]
+        level=level,
+        seed=seed,
+        boxes=[BoxSampleItem(**item) for item in sample(pool, level, n, seed)],
+        runs=runs,
     )
 
 
@@ -234,7 +241,9 @@ def accept_likely(
         body: the scope (task and job), ``use_as_example``, the explicit opt-in that the boxes also teach
             (boxes only: masks, regions and classes of the image never teach this way), and ``leave_out``, the
             images a person marked wrong in the sample: they stay pending review, and ``checked``, the
-            suggestions marked right in it: they are written ``confirmed`` and teach.
+            suggestions marked right in it: they are written ``confirmed`` and teach while the stored
+            suggestion still comes from the run sent with it. ``runs``, the runs of the sample, binds the
+            accept to the suggestions that were sampled.
         labels: the label store.
         tasks: the task store.
         scheduler: the job queue.
@@ -243,8 +252,9 @@ def accept_likely(
         The queued ``box_accept_likely`` (``mask_accept_likely``, ``class_accept_likely``) job; its result has
         ``accepted``, ``images``, ``written`` (each image with the revision the batch left, what
         ``undo-likely`` takes back) and ``skipped`` (images that could not be written, with the reason). 404
-        ``project_not_found``, ``type_not_found`` or ``task_not_found`` and 409 ``no_likely_suggestion`` (no
-        image of the scope has one) before anything is queued, 422
+        ``project_not_found``, ``type_not_found`` or ``task_not_found``, 409 ``no_likely_suggestion`` (no
+        image of the scope has one) and 409 ``sample_changed`` (the Likely suggestions now come from other
+        runs than the sample: a newer version replaced them) before anything is queued, 422
         ``invalid_request`` for a ``job`` without a ``task`` or ``use_as_example`` for a type that is not of
         boxes.
     """
@@ -256,9 +266,13 @@ def accept_likely(
         raise InvalidRequest("use_as_example")
     only = None if body.task is None else tasks.image_ids(project_id, body.task, body.job)
     leave_out = frozenset(body.leave_out)
-    if not has_likely(pending_pool(labels, project_id, annotation_type, only), leave_out):
+    pool = pending_pool(labels, project_id, annotation_type, only)
+    if not has_likely(pool, leave_out):
         raise NoLikelySuggestion()
-    checked = frozenset((item.image_id, item.id) for item in body.checked)
+    runs = None if body.runs is None else frozenset(body.runs)
+    if runs is not None and frozenset(level_runs(pool, LIKELY)) != runs:
+        raise SampleChanged()
+    checked = frozenset((item.image_id, item.id, item.run) for item in body.checked)
     run = partial(
         run_accept_likely,
         labels,
@@ -268,6 +282,7 @@ def accept_likely(
         body.use_as_example,
         leave_out=leave_out,
         checked=checked,
+        runs=runs,
     )
     params: dict[str, Any] = {"type": annotation_type, "use_as_example": body.use_as_example}
     if body.task is not None:

@@ -184,6 +184,7 @@
   "error.no_suggestion": "This image has no suggestion to answer.",
   "error.no_likely_suggestion": "No image here has a Likely suggestion to accept.",
   "error.suggestion_changed": "The suggestion changed to m{model}. Check it and try again.",
+  "error.sample_changed": "These suggestions changed since the sample was drawn: a newer version made them. Draw a new sample and check it again.",
   "error.nothing_to_undo": "There is no review of this image to undo.",
   "error.nothing_new": "Nothing new to learn: no label changed since m{model}, made with this family and these settings. To suggest for images added since, make m{model} current in Models, Versions, then use “Suggest on the new images” (Label or Overview) or “Suggest with this version”; to add a copy anyway, ask to learn again on purpose.",
   "error.family_not_trainable": "The family {family} does not train: choose a fine-tuning family.",

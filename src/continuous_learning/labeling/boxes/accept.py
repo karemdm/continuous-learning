@@ -8,14 +8,17 @@ one mask object per connected part) and never examples, and so is the suggested 
 (``Labels.review``); an image that cannot be written (it changed meanwhile, a class is marked "not here") is
 skipped and listed with its reason, and the others go on. The images a person marked wrong in the sample are
 left out and stay pending review; the suggestions a person marked right in it are written ``confirmed``, as a
-single Accept writes them, so they teach. A cancel stops between two images and keeps what was written. The
-result lists the images written with their new revision, so the batch can be undone image by image
-(``undo_accepted``) while nobody changed them since.
+single Accept writes them, so they teach. The sample is bound to the runs it was drawn from: an image whose
+Likely suggestion now comes from another run (a newer version replaced it) is skipped with
+``sample_changed``, and a suggestion marked right counts as checked only while it is the one drawn. A cancel
+stops between two images and keeps what was written. The result lists the images written with their new
+revision, so the batch can be undone image by image (``undo_accepted``) while nobody changed them since.
 """
 
 from collections.abc import Collection, Sequence
 
 from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors_ml import SampleChanged
 from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.classes.constants import IMAGE_CLASS_TYPES, SHAPE_TYPES
@@ -93,7 +96,8 @@ def run_accept_likely(
     context: JobContext,
     *,
     leave_out: Collection[str] = frozenset(),
-    checked: Collection[tuple[str, str]] = frozenset(),
+    checked: Collection[tuple[str, str, str | None]] = frozenset(),
+    runs: Collection[str] | None = None,
 ) -> JsonObject:
     """Accept the Likely suggestions of the images of a scope (the function the scheduler calls).
 
@@ -105,8 +109,12 @@ def run_accept_likely(
         use_as_example: True for the explicit opt-in that the accepted boxes also teach (boxes only).
         context: the job context.
         leave_out: images not to accept (marked wrong in the sample): they stay pending review.
-        checked: ``(image_id, suggestion id)`` of the suggestions marked right in the sample: written
-            ``confirmed`` (they teach), the rest of the batch ``accepted_batch``.
+        checked: ``(image_id, suggestion id, run)`` of the suggestions marked right in the sample: written
+            ``confirmed`` (they teach) while the stored suggestion still comes from that run, the rest of the
+            batch ``accepted_batch``.
+        runs: the runs the Likely suggestions of the scope came from when the sample was drawn; an image
+            whose Likely suggestion comes from another run is skipped with ``sample_changed``. None skips
+            the check (nothing was sampled).
 
     Returns:
         ``{accepted, images, written: [{image_id, rev}], skipped: [{image_id, code}], cancelled}``.
@@ -126,19 +134,22 @@ def run_accept_likely(
         likely = [item for item in suggestions if item.get("level") == LIKELY]
         if not likely:
             continue
+        run = str(likely[0]["run"]) if likely[0].get("run") else None
         try:
+            if runs is not None and run not in runs:
+                raise SampleChanged()
             record = labels.get(project_id, image_id, annotation_type=annotation_type)
             after = labels.review(
                 project_id,
                 image_id,
                 record.rev,
                 [
-                    ReviewOp(str(item["id"]), ACCEPT, checked=(image_id, str(item["id"])) in checked)
+                    ReviewOp(str(item["id"]), ACCEPT, checked=(image_id, str(item["id"]), run) in checked)
                     for item in likely
                 ],
                 batch=True,
                 annotation_type=annotation_type,
-                run=str(likely[0].get("run")) if likely[0].get("run") else None,
+                run=run,
                 use_as_example=use_as_example,
             )
         except AppError as error:

@@ -184,6 +184,7 @@
   "error.no_suggestion": "Esta imagem não tem sugestão para responder.",
   "error.no_likely_suggestion": "Nenhuma imagem aqui tem sugestão Provável para aceitar.",
   "error.suggestion_changed": "A sugestão mudou para a m{model}. Confira e tente de novo.",
+  "error.sample_changed": "Estas sugestões mudaram depois que a amostra foi sorteada: uma versão mais nova as fez. Sorteie uma nova amostra e confira de novo.",
   "error.nothing_to_undo": "Não há revisão desta imagem para desfazer.",
   "error.nothing_new": "Nada novo para aprender: nenhum rótulo mudou desde a m{model}, feita com esta família e estas configurações. Para sugerir nas imagens adicionadas depois, torne a m{model} atual em Modelos, Versões, e use “Sugerir nas novas imagens” (Rotular ou Visão geral) ou “Sugerir com esta versão”; para adicionar uma cópia mesmo assim, peça para aprender de novo de propósito.",
   "error.family_not_trainable": "A família {family} não treina: escolha uma família de fine-tuning.",
