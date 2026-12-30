@@ -1,0 +1,1 @@
+- Models > Train redraws its whole card (classes, measure and goal notes, empty state) when an import ends in another tab or the terminal, not only the headline.

@@ -51,7 +51,34 @@ async function loadModels(project, families) {
   const base = typePath(project.id, project.type);
   const quiet = { quiet: true };
   const [devices, info, current, summary] = await Promise.all([api("/api/devices", quiet), api(`${base}/models`, quiet), api(`${base}/models/current`, quiet), api(`${base}/labels/summary`, quiet).catch(() => null)]);
-  return { base, families, devices, info, current: current.current, reference: summary?.reference ?? null, images: summary?.total_images ?? null, inProgress: summary?.status?.in_progress ?? 0 };
+  return { base, families, devices, info, current: current.current, ...summaryNumbers(summary) };
+}
+
+/**
+ * Take the numbers of the examples the Train panel shows from the summary of the labels.
+ * @param {Object|null} summary - the answer of `GET .../labels/summary`, or null when it could not be read.
+ * @returns {{reference: Object|null, images: number|null, inProgress: number}} the numbers.
+ */
+function summaryNumbers(summary) {
+  return { reference: summary?.reference ?? null, images: summary?.total_images ?? null, inProgress: summary?.status?.in_progress ?? 0 };
+}
+
+/**
+ * Read the classes and the numbers of the labels again and hand them to the panels together, so Train never draws a
+ * mix of the new and the old ones. What could not be read stays as it was.
+ * @param {Object} m - the state of the page (`base`, `project`, `ctx`).
+ * @returns {Promise<Object|null>} the summary read, or null when it could not be read.
+ */
+async function readNumbers(m) {
+  const { base, project, ctx } = m;
+  try {
+    const [summary, types] = await Promise.all([api(`${base}/labels/summary`, { quiet: true }), loadTypes(project.id)]);
+    Object.assign(ctx, summaryNumbers(summary));
+    project.classes = types.find((item) => item.id === project.type)?.classes ?? project.classes;
+    return summary;
+  } catch (error) {
+    return null;  // what was shown stays
+  }
 }
 
 /**
@@ -123,7 +150,7 @@ function placeTab(projectId, tab, opening) {
 
 /**
  * Read the versions again and repaint the three tabs.
- * @param {Object} m - the state of the page: `{base, feed, info, current, train, runs, versions}`.
+ * @param {Object} m - the state of the page: `{base, project, ctx, feed, info, current, train, runs, versions}`.
  * @returns {Promise<void>} settles when the tabs are painted.
  */
 async function reloadModels(m) {
@@ -132,8 +159,8 @@ async function reloadModels(m) {
   } catch (error) {
     /* what was shown stays */
   }
-  await m.feed.refresh();
-  m.train.repaint();
+  const [, summary] = await Promise.all([m.feed.refresh(), readNumbers(m)]);
+  m.train.repaint(summary);
   m.runs.repaint();
   m.versions.repaint();
 }
@@ -211,7 +238,7 @@ function mountModels(root, project, data, signal, restart) {
   const { base } = data;
   const feed = createRunsFeed({ base, signal });
   const panels = { train: el("div"), runs: el("div"), versions: el("div") };
-  const m = { base, feed, info: data.info, current: data.current, tabs: null, train: null, runs: null, versions: null, mark: undefined };
+  const m = { base, project, ctx: null, feed, info: data.info, current: data.current, tabs: null, train: null, runs: null, versions: null, mark: undefined };
   const ctx = {
     project, base, signal, feed, restart,
     families: data.families,
@@ -228,6 +255,7 @@ function mountModels(root, project, data, signal, restart) {
     openRun: (job) => openRun(m, job),
     openTrain: () => m.tabs.select("train", true),
   };
+  m.ctx = ctx;
   const train = createTrainPanel(ctx);
   const runs = createRunList(ctx);
   const versions = createVersionList(ctx);

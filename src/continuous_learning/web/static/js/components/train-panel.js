@@ -99,7 +99,7 @@ function followChoice(s) {
  * @param {Function} ctx.reload - read the versions and the runs again.
  * @param {Function} ctx.openRuns - go to the Runs tab.
  * @returns {{element: HTMLElement, repaint: Function, adopt: Function}} the panel, a function that reads the examples
- *   again and draws it, and `adopt(job)`: follow a training job that was started before or elsewhere (the page was
+ *   again and draws it (`repaint(summary)` draws the goal note again too), and `adopt(job)`: follow a training job that was started before or elsewhere (the page was
  *   reloaded, the person came back to Models, the terminal queued it) so the card, the button and the versions behave
  *   as if it started here.
  */
@@ -129,7 +129,7 @@ export function createTrainPanel(ctx) {
   readPaused(s);
   return {
     element: s.element,
-    repaint: () => repaint(s),
+    repaint: (summary) => repaint(s, summary),
     adopt: (job) => (s.queued || s.watched === job.id ? Promise.resolve() : follow(s, job)),
   };
 }
@@ -213,9 +213,14 @@ function showBrief(s, brief) {
 /**
  * Read the examples again and draw the panel.
  * @param {Object} s - the state of the panel.
+ * @param {Object|null} [summary] - the summary of the labels read after the numbers of the project changed (an import
+ *   ended): the goal note is drawn again from it.
  */
-function repaint(s) {
+function repaint(s, summary = null) {
   s.learn.refresh();
+  if (summary !== null) {
+    s.goal.refresh(summary);
+  }
   paint(s);
 }
 

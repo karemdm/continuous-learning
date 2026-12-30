@@ -248,6 +248,27 @@ def test_the_train_panel_says_how_many_in_progress_images_are_left_out_and_links
 
 
 @needs_node
+def test_an_import_that_ends_elsewhere_redraws_the_whole_train_card_from_one_fresh_reading():
+    found = run("""
+    reply(BASE + "/runs", { runs: [], total: 0 });
+    const root = make();
+    const stop = mod.showModels(root, () => {});
+    await settle();
+    const note = () => body(root).descendants().find((node) => node.localName === "p"
+      && node.textContent.includes("ui.models.train.in_progress"));
+    const reads = () => calls.filter((path) => path === BASE + "/labels/summary").length;
+    const before = [note().hidden, reads()];
+    reply(BASE + "/labels/summary", { per_class: {}, reference: { total: 0 }, status: { in_progress: 0 } });
+    replyJobs([{ id: "j2", kind: "import", state: "done", params: { type: "classification" } }]);
+    document.dispatchEvent(new CustomEvent("cl:queue"));
+    await settle();
+    stop();
+    return [before, note().hidden, reads()];
+    """)
+    assert found == [[False, 2], True, 3]  # one reading serves the card and the goal note
+
+
+@needs_node
 def test_a_training_started_before_the_page_was_drawn_is_followed_again():
     found = run("""
     const start = (root) => body(root).querySelectorAll("button")
