@@ -42,10 +42,26 @@ def test_a_type_narrows_the_ask_and_a_wrong_one_is_refused(capsys):
     assert "invalid choice" in capsys.readouterr().err
 
 
-def test_each_family_is_one_line_with_its_type_and_approach():
-    text = families_text({"families": FAMILIES[:1]})
-    assert text.splitlines() == [
-        "ID                 Type            Approach",
-        "cls-memory-dinov2  classification  memory",
+def test_each_family_is_one_line_with_its_type_approach_state_and_variants():
+    detector = {
+        **FAMILIES[2],
+        "status": "installed",
+        "defaults": {"cpu": {"variant": "n"}},
+        "variants": [
+            {"id": "atto", "weights": {"cached": True}},
+            {"id": "n", "weights": {"cached": False}},
+            {"id": "x", "weights": None},
+        ],
+    }
+    lines = families_text({"families": [FAMILIES[0], detector]}).splitlines()
+    assert lines[0].split() == ["ID", "Type", "Approach", "State", "Variants"]
+    assert lines[1].split() == ["cls-memory-dinov2", "classification", "memory", "-", "-"]
+    assert lines[2].split(None, 4) == [
+        "det-finetune-dfine",
+        "detection",
+        "finetune",
+        "ready",
+        "atto*, n (default), x",
     ]
+    assert lines[3].startswith("* weights downloaded")
     assert families_text({"families": []}) == "No families."

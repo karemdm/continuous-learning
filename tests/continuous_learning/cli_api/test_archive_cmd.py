@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 
 import pytest
 from PIL import Image
@@ -66,6 +67,8 @@ def test_a_zip_name_is_refused_as_the_folder(tmp_path, capsys):
 def test_the_text_names_the_file_or_the_new_project():
     done = {"id": "j1", "state": "done", "kind": "export_project", "result": {"file": "Demo.zip"}}
     assert archive_text(done).splitlines()[1] == "File: Demo.zip"
+    done["params"] = {"folder": str(Path("out") / "arch")}
+    assert archive_text(done).splitlines()[1] == f"File: {Path('out') / 'arch' / 'Demo.zip'}"  # the full path
     done = {
         "id": "j2",
         "state": "done",
