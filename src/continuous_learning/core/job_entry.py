@@ -120,6 +120,9 @@ class JobHost(Protocol):
     def poll_cancel(self, entry: Entry) -> bool:
         """Tell a running job whether it must stop."""
 
+    def device_busy(self) -> bool:
+        """Tell whether a heavy job runs in a device lane."""
+
 
 class JobContext:
     """What a running job gets: where to report progress and how to learn that it must stop."""
@@ -168,6 +171,14 @@ class JobContext:
             True when a cancel was requested (or the app is shutting down).
         """
         return self._scheduler.poll_cancel(self._entry)
+
+    def device_busy(self) -> bool:
+        """Tell whether a heavy job (training, a fit, a prediction) is running, so a light job spares the CPU.
+
+        Returns:
+            True when some job of a device lane is running now.
+        """
+        return self._scheduler.device_busy()
 
     def resumes_later(self) -> bool:
         """Tell whether a stop now is the app closing and sends the job back to the queue (keep its files).

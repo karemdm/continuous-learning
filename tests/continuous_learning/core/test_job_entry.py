@@ -33,6 +33,7 @@ class Reporter:
     def __init__(self):
         self.reports = []
         self.cancel = False
+        self.heavy = False
 
     def report_progress(self, entry, done, total, unit="items", phase=None, kept=0):
         self.reports.append((entry.job.id, done, total, unit, phase, kept))
@@ -43,6 +44,9 @@ class Reporter:
     def poll_cancel(self, entry):
         return self.cancel
 
+    def device_busy(self):
+        return self.heavy
+
 
 def test_the_context_passes_progress_and_cancel_to_the_scheduler():
     reporter, entry = Reporter(), running()
@@ -52,6 +56,9 @@ def test_the_context_passes_progress_and_cancel_to_the_scheduler():
     assert not context.cancelled()
     reporter.cancel = True
     assert context.cancelled()
+    assert not context.device_busy()
+    reporter.heavy = True
+    assert context.device_busy()
 
 
 def test_the_context_adds_what_the_interface_tells_of_the_job_to_its_params():

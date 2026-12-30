@@ -1,0 +1,1 @@
+- Internal: the curation health scan measures several images at once with a small pool of threads when no training, fit or prediction runs, and one at a time while one does; progress, saves and cancel are unchanged.
