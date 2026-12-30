@@ -17,7 +17,7 @@ import { askLearnAgain } from "./learn-again.js";
 import { readUnseen, suggestButton, suggestOnNew } from "./suggest-new.js";
 import { createInstallBox } from "./install-extra.js";
 import { askConsent } from "./learn-consent.js";
-import { createVersionSwitch, paintFold } from "./learn-fold.js";
+import { createVersionSwitch, paintFold, suggestingOf } from "./learn-fold.js";
 import { registerLearnCommand } from "./learn-command.js";
 import { EMBED, againText, learnLabel, learnedText, missingText, needsFirstNormal, phaseText, resultLine, shortText, stepsText, weightsLoaded } from "./learn-texts.js";
 import { openTrain, trainKey } from "./learn-train.js";
@@ -186,7 +186,7 @@ function refreshTexts(s) {
  */
 function shownModel(s) {
   const models = s.info?.models ?? [];
-  return models.find((card) => card.number === s.info?.current) ?? models[0] ?? null;
+  return models.find((card) => card.number === suggestingOf(s.info)) ?? models[0] ?? null;
 }
 
 /**

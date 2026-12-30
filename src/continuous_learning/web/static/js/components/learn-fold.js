@@ -3,16 +3,17 @@
  * and its **Change version**: a small picker that lists the versions of the type with their measured score, when
  * there is one, and marks the current version. Choosing one runs the same Make current flow and dialog as Models > Versions
  * (`version-actions.js`): its kept answers are written as the suggestions, nothing learns again and no label changes.
- * When the version that writes the suggestions is not the newest, the line says so.
+ * The line names the current version, the one that suggests (the pinned one, else the newest). When it is not the
+ * newest, the line says so; when another version measures clearly better on the same images kept to measure, too.
  * @module components/learn-fold
  */
 
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
-import { formatNumber } from "../shell/format.js";
+import { formatDecimal, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
-import { measureStatus } from "../shell/measure.js";
+import { betterVersion, measureStatus } from "../shell/measure.js";
 import { headName } from "./learn-texts.js";
 import { confirmMakeCurrent, makeCurrent, writesSuggestions } from "./version-actions.js";
 import { referenceCell, versionName } from "./version-card.js";
@@ -54,8 +55,27 @@ function update(s, info, busy) {
  */
 export function earlierText(info) {
   const newest = info?.models?.[0]?.number;
-  const current = info?.current ?? null;
+  const current = suggestingOf(info);
   return current !== null && newest !== undefined && current !== newest ? t("ui.learn.switch.earlier", { newest }) : "";
+}
+
+/**
+ * Give the current version: the one that suggests (the pinned one, else the newest).
+ * @param {Object|null} info - the models read by the panel (`suggesting`, `current`).
+ * @returns {number|null} its number, or null while no version suggests.
+ */
+export function suggestingOf(info) {
+  return info?.suggesting ?? info?.current ?? null;
+}
+
+/**
+ * Say, next to the model line, that another version measures clearly better on the same images kept to measure.
+ * @param {Object|null} info - the models read by the panel.
+ * @returns {string} for example "m9 measures clearly better (1.00 against 0.52).", or "".
+ */
+export function betterLine(info) {
+  const better = betterVersion(info?.models ?? [], suggestingOf(info));
+  return better ? t("ui.learn.switch.better", { better: better.number, value: formatDecimal(better.value, 2), own: formatDecimal(better.own, 2) }) : "";
 }
 
 /**
@@ -75,7 +95,7 @@ function scoreText(card) {
  * @returns {HTMLElement} the item of the list.
  */
 function choiceItem(s, card, close) {
-  const current = card.number === (s.info.current ?? s.info.models[0].number);
+  const current = card.number === (suggestingOf(s.info) ?? s.info.models[0].number);
   const mark = current ? el("span", { class: "badge badge-brand" }, icon("check"), el("span", { text: t("ui.models.versions.current") })) : null;
   const button = el("button", { type: "button", class: "btn btn-secondary version-choice", disabled: current, "aria-current": current ? "true" : null }, el("span", { class: "version-choice-name" }, el("strong", { text: `m${card.number}` }), el("span", { class: "muted", text: `${versionName(card, s.families())} · ${headName(card)}` }), mark), el("span", { class: "version-choice-score muted", text: scoreText(card) }));
   button.addEventListener("click", () => {
@@ -106,7 +126,7 @@ function openPicker(s) {
 async function choose(s, number) {
   const card = s.info.models.find((item) => item.number === number);
   const writes = writesSuggestions(card);
-  const confirmed = await confirmMakeCurrent({ number, current: s.info.current ?? null, answers: writes });
+  const confirmed = await confirmMakeCurrent({ number, current: suggestingOf(s.info), answers: writes });
   if (confirmed) {
     await makeCurrent({ base: s.base, signal: s.signal, reload: s.onChanged }, number, writes);
   }
@@ -135,7 +155,7 @@ function foldLine(s, shown) {
  */
 export function paintFold(s, shown, fresh) {
   s.foldRow.hidden = !shown || (s.line.hidden && s.hint.hidden);
-  s.summary.querySelector(".learn-summary-text").textContent = [foldLine(s, shown), earlierText(s.info)].filter(Boolean).join(" ");
+  s.summary.querySelector(".learn-summary-text").textContent = [foldLine(s, shown), earlierText(s.info), betterLine(s.info)].filter(Boolean).join(" ");
   s.summary.querySelector(".learn-summary-more").textContent = t("ui.learn.fold.details");
   s.switcher.update(s.info, s.running !== null);
   if (fresh !== s.acting) {

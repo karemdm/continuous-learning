@@ -7,9 +7,10 @@
 
 import { api } from "../shell/api.js";
 import { el } from "../shell/dom.js";
-import { formatDate, formatNumber } from "../shell/format.js";
+import { formatDate, formatDecimal, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+import { betterVersion } from "../shell/measure.js";
 import { projectJobs } from "../shell/poll.js";
 import { CLASSIFICATION, SHAPE_TYPES, isObjectType } from "../shell/types.js";
 import { createComparePanel, partnerOf } from "./compare-panel.js";
@@ -75,7 +76,7 @@ function resumeExports(ctx) {
 async function ask(s, number) {
   const card = s.ctx.info().models.find((item) => item.number === number);
   const writes = writesSuggestions(card);
-  const confirmed = await confirmMakeCurrent({ number, current: s.ctx.current(), answers: writes });
+  const confirmed = await confirmMakeCurrent({ number, current: suggestingNow(s.ctx), answers: writes });
   if (confirmed) {
     await makeCurrent(s.ctx, number, writes);
   }
@@ -129,7 +130,7 @@ function predictionText(progress) {
  */
 function compareWith(s, number) {
   const cards = s.ctx.info().models;
-  const other = partnerOf(cards, number, s.ctx.current());
+  const other = partnerOf(cards, number, suggestingNow(s.ctx));
   if (other !== null) {
     s.compare.setPair(other, number);
     s.compare.element.classList.add("is-pinned");  // tall enough for the title to reach the top of the view on a short page
@@ -227,13 +228,47 @@ function versionTable(s, cards, current) {
 }
 
 /**
+ * Give the current version: the one that suggests, the pinned one else the newest (`suggesting` of the list).
+ * @param {Object} ctx - what the page knows (`info`, `current`).
+ * @returns {number|null} its number, or null while no version suggests.
+ */
+function suggestingNow(ctx) {
+  return ctx.info().suggesting ?? ctx.current();
+}
+
+/**
+ * Say which version is the current one, the one that suggests, and why.
+ * @param {number|null} pinned - the version pinned as current, or null.
+ * @param {number|null} current - the version that suggests, or null.
+ * @returns {string} the sentence of the banner.
+ */
+function bannerText(pinned, current) {
+  if (pinned !== null) {
+    return t("ui.models.versions.current_is", { model: pinned });
+  }
+  return current === null ? t("ui.models.versions.none_current") : t("ui.models.versions.newest_is", { model: current });
+}
+
+/**
+ * Say that another version measures clearly better than the current one on the same images kept to measure.
+ * @param {Array<Object>} cards - the versions.
+ * @param {number|null} current - the version that suggests.
+ * @returns {string} the sentence, or "" when none does.
+ */
+function betterText(cards, current) {
+  const better = betterVersion(cards, current);
+  return better ? t("ui.models.better", { better: better.number, model: current, value: formatDecimal(better.value, 2), own: formatDecimal(better.own, 2) }) : "";
+}
+
+/**
  * Draw the table, the card of the version opened and the line about the current version.
  * @param {Object} s - the state of the tab.
  */
 function paint(s) {
   const { ctx } = s;
   const cards = ctx.info().models;
-  const current = ctx.current();
+  const pinned = ctx.current();
+  const current = suggestingNow(ctx);
   s.empty.hidden = cards.length > 0;
   s.table.hidden = cards.length === 0;
   s.detail.hidden = cards.length === 0;
@@ -241,11 +276,11 @@ function paint(s) {
   if (cards.length === 0) {
     return;
   }
-  s.banner.textContent = current === null ? t("ui.models.versions.none_current") : t("ui.models.versions.current_is", { model: current });
+  s.banner.textContent = [bannerText(pinned, current), betterText(cards, current)].filter(Boolean).join(" ");
   s.opened = cards.some((card) => card.number === s.opened) ? s.opened : (current ?? Math.max(...cards.map((card) => card.number)));
   s.table.replaceChildren(versionTable(s, cards, current));
   const card = cards.find((item) => item.number === s.opened);
-  const drawn = drawVersionCard(card, { families: ctx.families, classes: ctx.project.classes, isCurrent: card.number === current, canCompare: cards.length >= 2, view: s.view, actions: s.actions, predicting: card.number === current ? s.predicting : null, review: s.rounds.get(card.number) ?? null, suggesting: ctx.info().suggesting });
+  const drawn = drawVersionCard(card, { families: ctx.families, classes: ctx.project.classes, isCurrent: card.number === current, pinned: pinned !== null, canCompare: cards.length >= 2, view: s.view, actions: s.actions, predicting: card.number === current ? s.predicting : null, review: s.rounds.get(card.number) ?? null, suggesting: ctx.info().suggesting });
   drawn.querySelector(".run-head").after(noteLine(card.number, s.notes.get(card.number), () => askNote(s, card.number)));
   s.detail.replaceChildren(drawn);
 }

@@ -31,12 +31,12 @@ import { versionName } from "../components/version-card.js";
 import { api, errorText } from "../shell/api.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
 import { el } from "../shell/dom.js";
-import { formatList, formatNumber } from "../shell/format.js";
+import { formatDecimal, formatList, formatNumber } from "../shell/format.js";
 import { icon } from "../shell/icons.js";
 import { t } from "../shell/i18n.js";
 import { learnsKind, visibleFamilies } from "../shell/families.js";
 import { startLoading } from "../shell/loading.js";
-import { allLeftOut, changedSinceText, curvePoints, isUnscored, keptSince, measureN, measureStatus, missingText, shortByNearCopies } from "../shell/measure.js";
+import { allLeftOut, betterVersion, changedSinceText, curvePoints, isUnscored, keptSince, measureN, measureStatus, missingText, shortByNearCopies } from "../shell/measure.js";
 import { labelableImages } from "../shell/progress.js";
 import { modelsHref, projectHref } from "../shell/routes.js";
 import { ANOMALY, BOX_TYPES, SHAPE_TYPES, isObjectType, labeledImportKey, typePath, withTypes } from "../shell/types.js";
@@ -45,19 +45,19 @@ import { ANOMALY, BOX_TYPES, SHAPE_TYPES, isObjectType, labeledImportKey, typePa
  * Read what the page shows.
  * @param {Object} project - the project with its types.
  * @param {Array<Object>} families - the family catalogue, already read (it says whether the type can learn).
- * @returns {Promise<Object>} `{base, families, info, current, suggesting, reference, labeled, leaveOut}` (`suggesting`:
- *   the version the suggestions come from, the current one else the newest; `labeled`: the images a person labeled; `unlabeled`: the images nobody labeled yet, not counting the ones kept to measure, or null when unknown;
+ * @returns {Promise<Object>} `{base, families, info, suggesting, reference, labeled, leaveOut}` (`suggesting`: the
+ *   current version, the one the suggestions come from: the pinned one, else the newest; `labeled`: the images a person labeled; `unlabeled`: the images nobody labeled yet, not counting the ones kept to measure, or null when unknown;
  *   `leaveOut`: the saved choice to leave difficult objects out, false for the other types).
  */
 async function loadEvaluate(project, families) {
   const base = typePath(project.id, project.type);
   const quiet = { quiet: true };
-  const [info, current, summary] = await Promise.all([api(`${base}/models`, quiet), api(`${base}/models/current`, quiet), api(`${base}/labels/summary`, quiet)]);
+  const [info, summary] = await Promise.all([api(`${base}/models`, quiet), api(`${base}/labels/summary`, quiet)]);
   const leaveOut = isObjectType(project.type) ? await readLeaveOut(base) : false;
   const suggesting = info.suggesting ?? null;
   // the images kept to measure are not left to label: they are counted apart (`reference`), as on the Overview
   const unlabeled = summary.unlabeled === undefined ? null : Math.max(0, labelableImages(summary.total_images, summary.reference?.total ?? 0) - (summary.labeled ?? 0));
-  return { base, families, info, current: current.current, suggesting, reference: summary.reference, labeled: summary.labeled ?? 0, unlabeled, leaveOut };
+  return { base, families, info, suggesting, reference: summary.reference, labeled: summary.labeled ?? 0, unlabeled, leaveOut };
 }
 
 /**
@@ -185,6 +185,11 @@ function drawNext(project, card, suggesting, cards, kept, unlabeled) {
   }[step];
   const verdict = verdictOf(card, SHAPE_TYPES.has(project.type));
   const said = verdict ? [el("p", { class: "evaluate-verdict", text: verdict.text }), verdict.perfect ? el("p", { class: "notice-inline", role: "note", text: t("ui.evaluate.verdict.perfect") }) : null] : [];
+  // the current version, when another one measures clearly better on the same images kept to measure
+  const better = card.number === suggesting ? betterVersion(cards, suggesting) : null;
+  if (better) {
+    said.push(el("p", { class: "notice-inline", role: "note", text: t("ui.models.better", { better: better.number, model: card.number, value: formatDecimal(better.value, 2), own: formatDecimal(better.own, 2) }) }));
+  }
   return el(
     "section",
     { class: "next-step evaluate-next", "aria-labelledby": "evaluate-next-title" },
@@ -312,7 +317,7 @@ function mountEvaluate(root, project, data, signal) {
     likely: objects ? null : createLikely(project, data.base),  // the Likely level of classification and anomaly
     threshold: project.type === ANOMALY ? createThreshold(data.base) : null,  // the threshold chosen by a goal
   };
-  const select = el("select", { class: "input", id: "evaluate-model", onchange: (event) => pickVersion(s, event.target) }, ...cards.map((card) => el("option", { value: String(card.number), text: `m${card.number} · ${versionName(card, data.families)}${card.number === data.current ? ` · ${t("ui.models.versions.current")}` : ""}` })));
+  const select = el("select", { class: "input", id: "evaluate-model", onchange: (event) => pickVersion(s, event.target) }, ...cards.map((card) => el("option", { value: String(card.number), text: `m${card.number} · ${versionName(card, data.families)}${card.number === data.suggesting ? ` · ${t("ui.models.versions.current")}` : ""}` })));
   if (s.shown !== null) {
     select.value = String(s.shown);
   }
@@ -324,8 +329,8 @@ function mountEvaluate(root, project, data, signal) {
   const referenceBody = objects ? el("p", { text: t("ui.evaluate.reference.total", { count: data.reference.total, shown: formatNumber(data.reference.total) }) }) : drawReferenceSet(data.reference, project.classes);
   const referenceSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-reference-title" }, el("h2", { id: "evaluate-reference-title", text: t(objects ? "ui.evaluate.box.reference_title" : "ui.evaluate.reference.title") }), referenceBody);
   const modelSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-model-title" }, el("div", { class: "eval-head" }, el("div", {}, el("h2", { id: "evaluate-model-title", text: t("ui.evaluate.measure.title") }), subtitle), cards.length > 0 ? el("div", { class: "field eval-pick" }, el("label", { class: "field-label", for: "evaluate-model", text: t("ui.evaluate.model") }), select) : null, boxes ? errorsButton : null), ...(options ? [options.element] : []), flagLine, measure);
-  const shape = shapes ? shapeCurve(cards, data.current) : null;
-  const points = curvePoints(shape ? shape.cards : cards, data.current, data.families);
+  const shape = shapes ? shapeCurve(cards, data.suggesting) : null;
+  const points = curvePoints(shape ? shape.cards : cards, data.suggesting, data.families);
   const texts = shape ? shape.texts : boxes ? BOX_CURVE : project.type === ANOMALY ? ANOMALY_CURVE : project.multi_label ? MULTI_CURVE : undefined;
   const curveSection = el("section", { class: "models-section", "aria-labelledby": "evaluate-curve-title" }, el("h2", { id: "evaluate-curve-title", text: t("ui.evaluate.curve.heading") }), points.length > 0 ? drawLearningCurve(points, texts) : el("p", { class: "muted", text: t("ui.evaluate.curve.none") }));
   // several classes per image: the groups do not apply and the Likely level follows its own rule, each says so
