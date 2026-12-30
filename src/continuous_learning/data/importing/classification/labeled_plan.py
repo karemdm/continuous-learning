@@ -67,6 +67,7 @@ class Scan:
             holds several (joined by ``;``; ``keys`` has the first) or ``NONE_NAME`` (an empty set: "none of
             these"; ``keys`` has None), by position.
         ignored_names: the names of the first files left out (``Collected.ignored_names``).
+        unreadable: the subfolders the reader could not list (``Collected.unreadable``).
     """
 
     candidates: list[Candidate]
@@ -77,6 +78,7 @@ class Scan:
     tags: dict[int, tuple[str, ...]] = field(default_factory=dict)
     sets: dict[int, tuple[str, ...]] = field(default_factory=dict)
     ignored_names: tuple[str, ...] = ()
+    unreadable: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -202,6 +204,7 @@ class LabeledPlan:
             several or none ("none of these": an empty set, ``class_ids`` then has ``NONE_NAME``), by
             position.
         ignored_names: the names of the first non-image files left out.
+        unreadable: the subfolders the reader could not list.
     """
 
     candidates: list[Candidate]
@@ -221,6 +224,7 @@ class LabeledPlan:
     tags: dict[int, tuple[str, ...]] = field(default_factory=dict)
     sets: dict[int, tuple[str, ...]] = field(default_factory=dict)
     ignored_names: tuple[str, ...] = ()
+    unreadable: tuple[str, ...] = ()
 
 
 @dataclass
@@ -521,6 +525,7 @@ def build_plan(
         tags,
         sets,
         scan.ignored_names,
+        scan.unreadable,
     )
 
 

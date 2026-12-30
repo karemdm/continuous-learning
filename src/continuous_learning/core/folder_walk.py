@@ -4,7 +4,9 @@ import os
 from collections.abc import Iterator
 
 
-def walk_folder(root: str | os.PathLike[str]) -> Iterator[tuple[str, list[str], list[str]]]:
+def walk_folder(
+    root: str | os.PathLike[str], unreadable: list[str] | None = None
+) -> Iterator[tuple[str, list[str], list[str]]]:
     """Walk a folder like ``os.walk``, leaving out the subfolders that are a symbolic link or a junction.
 
     A junction (Windows) that points back to a folder above it would otherwise be entered again and again,
@@ -14,10 +16,11 @@ def walk_folder(root: str | os.PathLike[str]) -> Iterator[tuple[str, list[str], 
 
     Args:
         root: the folder.
+        unreadable: filled with the folders that could not be listed (no permission, a path longer than the
+            system takes...), which are left out; None to leave them out without a word, as ``os.walk`` does.
 
     Yields:
-        ``(folder, subfolders, files)`` of each folder, top first, as ``os.walk`` does; a folder that cannot
-        be listed is left out, as ``os.walk`` does.
+        ``(folder, subfolders, files)`` of each folder, top first, as ``os.walk`` does.
     """
     pending = [os.fspath(root)]
     while pending:
@@ -26,6 +29,8 @@ def walk_folder(root: str | os.PathLike[str]) -> Iterator[tuple[str, list[str], 
             with os.scandir(folder) as listing:
                 entries = list(listing)
         except OSError:
+            if unreadable is not None:
+                unreadable.append(folder)
             continue
         subfolders: list[str] = []
         files: list[str] = []

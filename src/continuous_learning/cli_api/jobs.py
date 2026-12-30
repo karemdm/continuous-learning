@@ -224,6 +224,7 @@ NOUNS = {
     "restored": ("restored", "restored"),
     "refused": ("refused", "refused"),
     "ignored": ("ignored", "ignored"),
+    "unreadable": ("folder not read", "folders not read"),
     "masks": ("mask", "masks"),
     "masks_found": ("mask kept with its image", "masks kept with their images"),
     "labels": ("label", "labels"),
@@ -260,17 +261,20 @@ def import_counts(result: dict[str, Any]) -> list[str]:
         result: the result of an ``import_images`` job.
 
     Returns:
-        The images added (always), the duplicates, restored, refused, ignored and masks, then the labels,
-        boxes and shapes set (all of them, with how many teach and how many are kept to measure), the boxes or
-        shapes refused (``refused_lines`` gives the reasons), the classes made, the images that took the
-        imported label instead of theirs, the images that kept a different label, the files listed twice,
+        The images added (always), the duplicates, restored, refused, ignored, folders not read and masks,
+        then the labels, boxes and shapes set (all of them, with how many teach and how many are kept to
+        measure), the boxes or shapes refused (``refused_lines`` gives the reasons), the classes made, the
+        images that took the imported label instead of theirs, the images that kept a different label, the
+        files listed twice,
         skipped or not found, each only when there are some.
     """
     counts = result.get("counts") or {}
     labels = result.get("labels") or {}
     refused = sum((labels.get("refused") or {}).values())
     parts = [f"{counts.get('added', 0)} added"]
-    parts += counted([(counts.get(key, 0), key) for key in ("duplicates", "restored", "refused", "ignored")])
+    parts += counted(
+        [(counts.get(key, 0), key) for key in ("duplicates", "restored", "refused", "ignored", "unreadable")]
+    )
     parts += counted([(counts.get("masks", 0), "masks_found")])
     parts += counted(
         [
@@ -343,6 +347,24 @@ def refused_lines(result: dict[str, Any]) -> list[str]:
         names = ", ".join([*images[:SHOWN_FILES], *(["..."] if len(images) > SHOWN_FILES else [])])
         lines.append(f"  {text} ({names})" if names else f"  {text}")
     return lines
+
+
+def unreadable_line(result: dict[str, Any]) -> list[str]:
+    """Name a few of the folders an import could not read, and why that happens.
+
+    Args:
+        result: the result of an ``import_images`` job.
+
+    Returns:
+        One indented line (``  not read (no permission or path too long): a/b, c, ...``); nothing when every
+        folder was read.
+    """
+    folders = [str(name) for name in result.get("unreadable") or []]
+    if not folders:
+        return []
+    more = len(folders) > SHOWN_FILES or bool(result.get("unreadable_omitted"))
+    names = ", ".join([*folders[:SHOWN_FILES], *(["..."] if more else [])])
+    return [f"  not read (no permission or path too long): {names}"]
 
 
 def imported_nothing(job: dict[str, Any]) -> bool:
@@ -486,7 +508,8 @@ def job_text(job: object) -> str:
     if parts:
         line = f"{line}: {', '.join(parts)}"
     if job["kind"] == "import_images" and job["state"] == "done":
-        line = "\n".join([line, *refused_lines(job.get("result") or {})])
+        result = job.get("result") or {}
+        line = "\n".join([line, *refused_lines(result), *unreadable_line(result)])
     if not job.get("error_code"):
         return line
     return f"{line}\n{message(job['error_code'], job.get('error_params') or {}, chosen_language())}"

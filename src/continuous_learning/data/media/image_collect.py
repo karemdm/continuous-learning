@@ -100,10 +100,11 @@ def collect(
 ) -> Collected:
     """Expand files and folders into the files to import.
 
-    A folder is walked recursively in a stable order; hidden folders and macOS ``._`` files are skipped and a
-    file of another type is only counted. A path given directly is always kept (it is refused with a reason if
-    it is not a supported image). A big folder takes a while to list: the stop request is checked at each
-    folder and the number of images found is told every ``LISTING_EVERY`` seconds.
+    A folder is walked recursively in a stable order; hidden folders and macOS ``._`` files are skipped, a
+    file of another type is only counted and a subfolder that cannot be listed is named in ``unreadable``. A
+    path given directly is always kept (it is refused with a reason if it is not a supported image). A big
+    folder takes a while to list: the stop request is checked at each folder and the number of images found
+    is told every ``LISTING_EVERY`` seconds.
 
     Args:
         paths: files and/or folders.
@@ -111,26 +112,29 @@ def collect(
         listed: told the number of images found so far, or None.
 
     Returns:
-        The candidates, the number of files left out and the names of the first of them; ``cancelled`` when
-        the listing stopped early.
+        The candidates, the number of files left out and the names of the first of them, the subfolders that
+        could not be listed; ``cancelled`` when the listing stopped early.
     """
     candidates: list[Candidate] = []
     ignored_names: list[str] = []
+    unreadable: list[str] = []
     ignored = 0
     told = time.monotonic()
     for path in paths:
         if not path.is_dir():
             candidates.append(Candidate(path, path.name, str(path.parent)))
             continue
-        for folder, subfolders, files in walk_folder(path):
+        refused: list[str] = []
+        for folder, subfolders, files in walk_folder(path, refused):
             if cancelled is not None and cancelled():
-                return Collected(candidates, ignored, tuple(ignored_names), cancelled=True)
+                return Collected(candidates, ignored, tuple(ignored_names), True, tuple(unreadable))
             subfolders[:] = sorted(name for name in subfolders if not name.startswith("."))
             ignored += take_files(folder, files, candidates, ignored_names)
             if listed is not None and time.monotonic() - told >= LISTING_EVERY:
                 listed(len(candidates))
                 told = time.monotonic()
-    return Collected(candidates, ignored, tuple(ignored_names))
+        unreadable.extend(Path(os.path.relpath(folder, path)).as_posix() for folder in refused)
+    return Collected(candidates, ignored, tuple(ignored_names), unreadable=tuple(unreadable))
 
 
 def take_files(

@@ -250,12 +250,15 @@ class Collected:
         ignored_names: the names of the first of them (up to ``IGNORED_KEPT``), to list them in the report.
         cancelled: whether the listing stopped because the job was asked to stop (the files are then only
             the ones found so far).
+        unreadable: the subfolders that could not be listed (no permission, a path too long), by their path
+            inside the folder chosen, with ``/``; their files are not in ``candidates``.
     """
 
     candidates: list[Candidate]
     ignored: int
     ignored_names: tuple[str, ...] = ()
     cancelled: bool = False
+    unreadable: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -329,6 +332,8 @@ class ImportReport:
         refused: files that could not be imported, each with a reason.
         ignored: files of other types found while walking folders.
         ignored_names: the names of the first of them, to list them (the count always covers all).
+        unreadable: the subfolders that could not be listed while walking folders (their path inside the
+            folder chosen); their files are neither imported nor counted.
         cancelled: True when the import stopped early because of the cancel check.
         masks: segmentation masks recognised and kept with their images (already kept ones included).
         masks_unsure: files that looked like a mask by name but not by content (or matched several images)
@@ -348,6 +353,7 @@ class ImportReport:
     refused: list[Refusal] = field(default_factory=list)
     ignored: int = 0
     ignored_names: tuple[str, ...] = ()
+    unreadable: tuple[str, ...] = ()
     cancelled: bool = False
     masks: int = 0
     masks_unsure: int = 0

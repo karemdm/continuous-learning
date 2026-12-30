@@ -32,7 +32,13 @@ from continuous_learning.data.importing.import_resume import (
 )
 from continuous_learning.data.media.image_collect import collect
 from continuous_learning.data.media.images import Images
-from continuous_learning.projects.image_records import Candidate, Collected, ImportReport, Spooled
+from continuous_learning.projects.image_records import (
+    IGNORED_KEPT,
+    Candidate,
+    Collected,
+    ImportReport,
+    Spooled,
+)
 from continuous_learning.projects.tasks import ImportTarget, Tasks
 
 IMPORT_IMAGES = "import_images"
@@ -122,12 +128,15 @@ def report_result(report: ImportReport) -> JsonObject:
         report: what the import did.
 
     Returns:
-        ``counts`` (added, duplicates, restored, refused, ignored, total, masks, masks_unsure), ``refused``
-        (up to ``REFUSED_KEPT`` files with the code and params of the reason), ``refused_omitted``,
+        ``counts`` (added, duplicates, restored, refused, ignored, unreadable, total, masks, masks_unsure),
+        ``refused`` (up to ``REFUSED_KEPT`` files with the code and params of the reason),
+        ``refused_omitted``,
         ``duplicates`` (up to ``REFUSED_KEPT`` files with their name, their path inside the import and whether
         the name was kept as an alias of the image), ``duplicates_omitted``, ``ignored`` (up to
         ``IGNORED_KEPT`` names),
-        ``ignored_omitted``, ``cancelled`` and
+        ``ignored_omitted``, ``unreadable`` (up to ``IGNORED_KEPT`` subfolders that could not be listed, by
+        their path inside the folder; ``counts.unreadable`` counts them all), ``unreadable_omitted``,
+        ``cancelled`` and
         ``task`` (the task that got the added images: ``id``, ``name``, ``images``, ``open``; null when the
         import added none and no task was asked for).
         ``total`` counts images only; ``restored`` are the images the project listed without their file, whose
@@ -149,6 +158,7 @@ def report_result(report: ImportReport) -> JsonObject:
             "restored": len(report.restored),
             "refused": len(report.refused),
             "ignored": report.ignored,
+            "unreadable": len(report.unreadable),
             "total": len(report.added) + len(report.duplicates) + len(report.restored) + len(report.refused),
             "masks": report.masks,
             "masks_unsure": report.masks_unsure,
@@ -159,6 +169,8 @@ def report_result(report: ImportReport) -> JsonObject:
         "duplicates_omitted": len(report.duplicates) - len(duplicates),
         "ignored": list(report.ignored_names),
         "ignored_omitted": report.ignored - len(report.ignored_names),
+        "unreadable": list(report.unreadable[:IGNORED_KEPT]),
+        "unreadable_omitted": max(len(report.unreadable) - IGNORED_KEPT, 0),
         "cancelled": report.cancelled,
         "task": report.task,
     }
@@ -281,7 +293,8 @@ def import_going_on(
     keeping = earlier_file(images.projects.workspace.root, context.job_id)
     earlier = read_earlier(keeping) or Earlier()
     if found.cancelled:  # stopped while the folder was listed: nothing more was imported
-        return report_result(merged(earlier, ImportReport(ignored=found.ignored, cancelled=True)))
+        stopped = ImportReport(ignored=found.ignored, unreadable=found.unreadable, cancelled=True)
+        return report_result(merged(earlier, stopped))
     candidates = [item for item in found.candidates if str(item.path) not in earlier.paths]
     task = earlier.report.task
     if target is not None and task is not None:
@@ -302,6 +315,7 @@ def import_going_on(
     else:
         keeping.unlink(missing_ok=True)  # nothing will go on: what was kept in step is of no use
     whole.ignored_names = found.ignored_names
+    whole.unreadable = found.unreadable
     return report_result(whole)
 
 

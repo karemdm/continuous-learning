@@ -1,5 +1,6 @@
 import io
 import json
+import os
 import threading
 import time
 from functools import partial
@@ -7,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from continuous_learning.core import folder_walk
 from continuous_learning.core.errors_projects import ImportInProgress
 from continuous_learning.data.importing import jobs
 from continuous_learning.data.importing.import_resume import earlier_file, read_earlier, uploads_folder
@@ -68,6 +70,19 @@ class CancelWhileListing:
         return image_collect.collect(paths, cancelled, listed)
 
 
+class RefuseFolder:
+    """A stand-in for ``os.scandir`` that is not allowed to list the folders of one name."""
+
+    def __init__(self, name, real):
+        self.name = name
+        self.real = real
+
+    def __call__(self, path):
+        if os.path.basename(path) == self.name:
+            raise PermissionError(13, "denied", path)
+        return self.real(path)
+
+
 def wait_until_done(queue, job_id, done):
     """Wait until the job has taken ``done`` files (they are taken in order, so a cancel comes after)."""
     deadline = time.monotonic() + WAIT
@@ -83,6 +98,7 @@ def test_report_result_has_the_counts_and_the_refused_files():
         restored=[Added("f", "f.jpg")],
         refused=[Refusal("d.png", "corrupted_image"), Refusal("e.png", "image_too_large", {"pixels": 9})],
         ignored=3,
+        unreadable=("locked", "deep/er"),
     )
     assert jobs.report_result(report) == {
         "counts": {
@@ -91,6 +107,7 @@ def test_report_result_has_the_counts_and_the_refused_files():
             "restored": 1,
             "refused": 2,
             "ignored": 3,
+            "unreadable": 2,
             "total": 6,
             "masks": 0,
             "masks_unsure": 0,
@@ -107,6 +124,8 @@ def test_report_result_has_the_counts_and_the_refused_files():
         "duplicates_omitted": 0,
         "ignored": [],
         "ignored_omitted": 3,
+        "unreadable": ["locked", "deep/er"],
+        "unreadable_omitted": 0,
         "cancelled": False,
         "task": None,
     }
@@ -136,6 +155,7 @@ def test_import_folder_as_a_job(queue, store, pid, folder):
         "restored": 0,
         "refused": 1,
         "ignored": 1,
+        "unreadable": 0,
         "total": 8,
         "masks": 0,
         "masks_unsure": 0,
@@ -392,6 +412,17 @@ def test_a_running_import_keeps_what_the_index_holds_so_a_kill_loses_nothing(
     spy.gate.set()
     assert queue.wait(job.id, WAIT).state == "done"
     assert not keeping.exists()  # a finished import keeps nothing
+
+
+def test_a_folder_import_names_the_subfolders_it_could_not_read(
+    queue, store, pid, folder, make_image, monkeypatch
+):
+    make_image(folder / "locked" / "b.jpg", seed=40)
+    monkeypatch.setattr(folder_walk.os, "scandir", RefuseFolder("locked", folder_walk.os.scandir))
+    job = jobs.submit_import_folder(queue, store, pid, check_folder(str(folder)))
+    ended = queue.wait(job.id, WAIT)
+    assert ended.result["counts"]["added"] == 6 and ended.result["counts"]["unreadable"] == 1
+    assert ended.result["unreadable"] == ["locked"]
 
 
 def test_an_import_cancelled_while_its_folder_is_listed_stops_there(queue, store, pid, folder, monkeypatch):

@@ -37,6 +37,7 @@ def test_importing_again_adds_nothing(client, pid, folder):
         "restored": 0,
         "refused": 0,
         "ignored": 0,
+        "unreadable": 0,
         "total": 4,
         "masks": 0,
         "masks_unsure": 0,

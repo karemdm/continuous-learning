@@ -192,3 +192,23 @@ def test_duplicates_say_each_reason_once_over_the_paths_of_their_files():
         ],
         ["refused-item", "b.jpg"],
     ]
+
+
+@needs_node
+def test_the_folders_that_could_not_be_read_are_counted_and_listed_with_why():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const card = report({ counts: counts({ unreadable: 2 }), unreadable: ["locked", "a/very/deep"], unreadableOmitted: 0 });
+        const lists = [...card.querySelectorAll("details")].map((item) => item.querySelector("summary").textContent);
+        const tile = [...card.querySelectorAll(".figure")].map((item) => item.textContent).find((text) => text.includes("read"));
+        const rows = card.querySelectorAll(".refused-item").map((item) => item.textContent);
+        return { line: card.querySelector("h2").textContent, lists, tile, rows };
+        """,
+    )
+    assert shown["line"] == (
+        "Import finished: 3 added and 2 folders could not be read (no permission or path too long)."
+    )
+    assert shown["lists"] == ["Folders not read (2)"] and shown["tile"] == "2Folders not read"
+    assert shown["rows"][0] == "lockedCould not be listed: no permission, or the path is too long."

@@ -50,13 +50,13 @@ function splitBatches(files, maxBytes = BATCH_MAX_BYTES, maxFiles = BATCH_MAX_FI
 
 /**
  * Add up a few counts.
- * @param {Object[]} list - objects with `added`, `duplicates`, `restored`, `refused`, `ignored`, `total`, `masks`
- *   and `masks_unsure`.
- * @returns {{added: number, duplicates: number, restored: number, refused: number, ignored: number, total: number,
- *   masks: number, masks_unsure: number}} the sums.
+ * @param {Object[]} list - objects with `added`, `duplicates`, `restored`, `refused`, `ignored`, `unreadable`,
+ *   `total`, `masks` and `masks_unsure`.
+ * @returns {{added: number, duplicates: number, restored: number, refused: number, ignored: number,
+ *   unreadable: number, total: number, masks: number, masks_unsure: number}} the sums.
  */
 function sumCounts(list) {
-  const sum = { added: 0, duplicates: 0, restored: 0, refused: 0, ignored: 0, total: 0, masks: 0, masks_unsure: 0 };
+  const sum = { added: 0, duplicates: 0, restored: 0, refused: 0, ignored: 0, unreadable: 0, total: 0, masks: 0, masks_unsure: 0 };
   for (const counts of list) {
     for (const key of Object.keys(sum)) {
       sum[key] += counts[key] ?? 0;
@@ -68,7 +68,7 @@ function sumCounts(list) {
 /**
  * Turn a finished (or any) job into the report the page shows.
  * @param {Object} job - the job as the API gave it.
- * @returns {Object} `{jobId, state, errorCode, errorParams, counts, known, refused, refusedOmitted, duplicates, duplicatesOmitted, ignored, ignoredOmitted, labels, task, source,
+ * @returns {Object} `{jobId, state, errorCode, errorParams, counts, known, refused, refusedOmitted, duplicates, duplicatesOmitted, ignored, ignoredOmitted, unreadable, unreadableOmitted, labels, task, source,
  *   path, started, finished}`; `task` is the task that got the images (`{id, name, images, open}`, null when none was added); `known` is false when the job has no result (it failed before its end), so the counts are not real
  *   zeros; `labels` is the labelling report of an import with classes or boxes, else null; `format` is the
  *   format of an import with boxes (`coco`, `yolo` or `cvat`), else null.
@@ -88,6 +88,8 @@ function reportFromJob(job) {
     duplicatesOmitted: result.duplicates_omitted ?? 0,
     ignored: result.ignored ?? [],
     ignoredOmitted: result.ignored_omitted ?? 0,
+    unreadable: result.unreadable ?? [],
+    unreadableOmitted: result.unreadable_omitted ?? 0,
     labels: result.labels ?? null,
     task: result.task ?? null,
     source: job.params?.source ?? "folder",
@@ -121,6 +123,8 @@ function mergeReports(reports, cancelled) {
     duplicatesOmitted: reports.reduce((total, report) => total + report.duplicatesOmitted, 0),
     ignored: reports.flatMap((report) => report.ignored),
     ignoredOmitted: reports.reduce((total, report) => total + report.ignoredOmitted, 0),
+    unreadable: reports.flatMap((report) => report.unreadable),
+    unreadableOmitted: reports.reduce((total, report) => total + report.unreadableOmitted, 0),
     labels: null,
     task: reports.map((report) => report.task).filter(Boolean).at(-1) ?? null,  // its `images` is the running total
     source: "upload",

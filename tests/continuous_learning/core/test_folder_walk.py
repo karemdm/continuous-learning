@@ -1,10 +1,13 @@
 """Tests of core.folder_walk."""
 
+import os
 import subprocess
 import sys
+from functools import partial
 
 import pytest
 
+from continuous_learning.core import folder_walk
 from continuous_learning.core.folder_walk import walk_folder
 
 
@@ -14,6 +17,23 @@ def test_a_walk_lists_the_folders_and_the_files_like_os_walk(tmp_path):
     walked = {folder: (sorted(subs), files) for folder, subs, files in walk_folder(tmp_path)}
     assert walked[str(tmp_path / "a" / "b")] == ([], ["x.txt"])
     assert walked[str(tmp_path)] == (["a"], [])
+
+
+def test_a_folder_that_cannot_be_listed_is_left_out_and_named_when_asked(tmp_path, monkeypatch):
+    (tmp_path / "ok").mkdir()
+    (tmp_path / "locked").mkdir()
+    real = os.scandir
+    monkeypatch.setattr(folder_walk.os, "scandir", partial(refuse, "locked", real))
+    unreadable: list[str] = []
+    walked = [folder for folder, _, _ in walk_folder(tmp_path, unreadable)]
+    assert str(tmp_path / "locked") not in walked and unreadable == [str(tmp_path / "locked")]
+    assert [folder for folder, _, _ in walk_folder(tmp_path)] == walked  # without a list: left out silently
+
+
+def refuse(name, real, path):
+    if os.path.basename(path) == name:
+        raise PermissionError(13, "denied", path)
+    return real(path)
 
 
 def test_the_caller_can_still_prune_the_subfolders(tmp_path):
