@@ -348,6 +348,30 @@ def node_run(module: tuple[str, ...], script: str, late: bool = False) -> object
     return json.loads(done.stdout)
 
 
+def paused_learning(kind: str) -> str:
+    """JavaScript that answers the requests of a learn panel as a project of a type with a paused learning.
+
+    Args:
+        kind: the annotation type of the project.
+
+    Returns:
+        The script that sets ``fetch``, to put before the page is built.
+    """
+    return (
+        f'const paused = {{ id: "l1", kind: "learn_and_suggest", state: "cancelled", resumable: true,\n'
+        f'  params: {{ type: "{kind}" }} }};\n'
+        "globalThis.fetch = async (url) => {\n"
+        "  const path = String(url);\n"
+        f'  const families = {{ families: [{{ id: "f1", functionality: "{kind}" }}] }};\n'
+        "  const rest = { models: [], current: null, state: { can_learn: true },\n"
+        "    notes: [], tags: [], classes: [] };\n"
+        '  const body = path.includes("/api/families") ? families\n'
+        '    : path.includes("/api/jobs") ? { jobs: [paused] } : rest;\n'
+        "  return { ok: true, status: 200, headers: { get: () => null }, json: async () => body };\n"
+        "};\n"
+    )
+
+
 # polygons and masks, and copying only some of the objects
 SHAPE_COPY_KEYS = (
     "ui.shapes.copy.hint.one",

@@ -1,7 +1,7 @@
 import json
 
 from tests.continuous_learning.web.dom_stub import dom_run
-from tests.continuous_learning.web.page_helpers import needs_node
+from tests.continuous_learning.web.page_helpers import needs_node, paused_learning
 
 from continuous_learning.web.pages import STATIC_DIR
 
@@ -71,6 +71,41 @@ def test_the_screen_opens_on_what_is_left_to_label_then_to_review_then_the_label
         """,
     )
     assert found == ["to_label", "labeled", "review"]
+
+
+@needs_node
+def test_the_learn_panel_of_the_screen_tells_its_review_filter_that_a_learning_is_paused():
+    told = dom_run(
+        MODULE,
+        SETUP
+        + paused_learning("classification")
+        + """
+        const quiet = () => new Proxy(function () {}, {
+          get: (target, key) => (key === Symbol.toPrimitive ? () => 0 : key === "then" ? undefined : quiet()),
+          apply: () => quiet(),
+        });
+        const nodes = new Map();
+        const root = { querySelector: (selector) => {
+          if (!nodes.has(selector)) nodes.set(selector, document.createElement("div"));
+          return nodes.get(selector);
+        } };
+        document.createElement("div").append(root.querySelector("#label-flag-badge"));
+        const told = [];
+        const base = {
+          root, signal: new AbortController().signal, project: { id: "p", type: "classification" },
+          classes: [], summary: { per_class: {} }, canvas: { element: document.createElement("div") },
+          reviewFilter: { setLearning: () => {}, setModel: () => {}, setPaused: (on) => told.push(on) },
+        };
+        const s = new Proxy(base, {
+          get: (t, k) => (k in t ? t[k] : quiet()),
+          set: (t, k, v) => (t[k] = v, true),
+        });
+        mod.buildPanels(s);
+        for (let i = 0; i < 20; i += 1) await new Promise((done) => setTimeout(done, 0));
+        return told;
+        """,
+    )
+    assert told == [False, True]
 
 
 def test_the_hints_of_classification_and_anomaly_speak_of_classes_not_boxes():
