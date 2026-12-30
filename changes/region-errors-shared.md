@@ -1,0 +1,1 @@
+- Fixed: a bad region name, colour or outline now names the field in the message, and a colour with a trailing line break is refused like a class colour.
