@@ -1,6 +1,6 @@
 """Where the labels are kept: the label file of an image, its index and the checks every write makes."""
 
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from functools import partial
@@ -694,9 +694,23 @@ class LabelStore:
                 if (entry := index.entries.get(image_id)) is not None
                 and (entry.started if started else entry.complete)
             ]
-        with ThreadPoolExecutor(READ_THREADS, thread_name_prefix="label-read") as pool:
-            records = pool.map(lambda item: self._stamped_record(project_id, annotation_type, *item), wanted)
-            return list(zip([image_id for image_id, _ in wanted], records, strict=True))
+        keys = [(project_id, annotation_type, image_id) for image_id, _ in wanted]
+        kept = [self._stamped.get(key, stamp) for key, (_, stamp) in zip(keys, wanted, strict=True)]
+        missing = [item for item, record in zip(wanted, kept, strict=True) if record is None]
+        read: Iterator[LabelRecord] = iter(())
+        if missing:
+            with ThreadPoolExecutor(READ_THREADS, thread_name_prefix="label-read") as pool:
+                read = iter(
+                    list(
+                        pool.map(
+                            lambda item: self._stamped_record(project_id, annotation_type, *item), missing
+                        )
+                    )
+                )
+        return [
+            (image_id, next(read) if record is None else record)
+            for (image_id, _), record in zip(wanted, kept, strict=True)
+        ]
 
     def _stamped_record(
         self, project_id: str, annotation_type: str, image_id: str, stamp: Stamp
