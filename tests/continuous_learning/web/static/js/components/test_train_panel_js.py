@@ -613,3 +613,29 @@ def test_a_fine_tuning_of_boxes_names_the_classes_below_its_minimum_it_will_not_
         """,
     )
     assert shown == [True, False]
+
+
+@needs_node
+def test_a_paused_training_is_resumed_from_train_with_start_over_beside_it():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const job = (state, resumable) => ({ id: "j1", kind: "ml_train", state, resumable, params: { type: "classification", family: "cls-ft", variant: "s" } });
+        const listed = (ended) => { routes["state=queued"] = [200, { jobs: [] }]; routes["state=done"] = [200, { jobs: ended }]; };
+        const words = (built) => [built.start.textContent, built.start.hidden, built.side.querySelector("#train-restart").hidden];
+        listed([job("cancelled", true)]);
+        routes["/api/jobs/j1/resume"] = [200, { id: "j1", state: "queued" }];
+        routes["/api/jobs/j1"] = [200, { id: "j1", state: "running" }];
+        const paused = await panelOf();
+        const offered = words(paused);
+        paused.start.click();
+        await settle();
+        listed([job("cancelled", false)]);
+        const stopped = await panelOf();
+        return { offered, resumed: requests.some(([method, path]) => method === "POST" && path.endsWith("/api/jobs/j1/resume")), stopped: words(stopped) };
+        """,
+    )
+    assert shown["offered"] == ["ui.learn.resume", False, False]
+    assert shown["resumed"] is True
+    assert shown["stopped"][2] is True and shown["stopped"][0] != "ui.learn.resume"  # nothing to resume: one button
