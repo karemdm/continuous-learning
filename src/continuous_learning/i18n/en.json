@@ -2256,7 +2256,7 @@
   "ui.models.compare.intro_anomaly": "Both versions scored the same images kept to measure. The result is a paired comparison of the image AUROC.",
   "ui.models.compare.against": "Base version (A)",
   "ui.models.compare.judged": "Version to judge (B)",
-  "ui.models.compare.with": "Compare with…",
+  "ui.models.compare.with": "View comparison",
   "ui.models.compare.needs_two": "Compare needs two versions.",
   "ui.models.compare.working": "Comparing…",
   "ui.models.compare.same": "Pick two different versions.",
