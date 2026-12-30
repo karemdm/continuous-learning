@@ -39,12 +39,13 @@ const STATE_TONE = { queued: "", running: "badge-info", done: "badge-ok", paused
 const STATE_ICON = { queued: "hourglass", running: "sparkle", done: "check", paused: "pause", cancelled: "stop", failed: "warning" };
 
 /**
- * Give the state a job or a run shows: Paused for a cancelled one that kept its work and can go on (`resumable`).
+ * Give the state a job or a run shows: Paused for one that kept its work and can go on (`resumable`: paused, or
+ * interrupted when the app closed), as Resume is offered.
  * @param {{state: string, resumable?: boolean}} job - the job of the API, or a run.
  * @returns {string} `paused`, or the state of the API.
  */
 export function shownState(job) {
-  return job.state === "cancelled" && job.resumable ? "paused" : job.state;
+  return job.resumable === true ? "paused" : job.state;
 }
 
 /**

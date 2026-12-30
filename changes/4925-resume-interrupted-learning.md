@@ -1,0 +1,1 @@
+- Overview, Learn and Label offer Resume for a learning interrupted when the app closed, as Activity and Runs do, and show it as paused.

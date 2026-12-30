@@ -210,7 +210,7 @@ def test_the_next_step_offers_to_resume_a_paused_learning_instead_of_starting_a_
         step.buttons[0].click();
         await new Promise((resolve) => setTimeout(resolve, 0));
         const lost = await mount({ ...call, jobs: [{ ...paused, resumable: false }] });
-        const later = await mount({ ...call, jobs: [{ ...paused, id: "j2", state: "done" }, paused] });
+        const later = await mount({ ...call, jobs: [{ ...paused, id: "j2", state: "done", resumable: false }, paused] });
         return { step: [step.title, step.text, step.button, step.href], asked: step.asked.map(([url]) => url), lost: lost.title, later: later.title };
         """,
     )

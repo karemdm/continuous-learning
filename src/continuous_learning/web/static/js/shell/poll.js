@@ -260,8 +260,9 @@ export async function findActiveJob(projectId, matches, jobs = null) {
 }
 
 /**
- * Find the paused job of a work: the newest ended job that matches, when it was paused and can go on from where it
- * stopped. A work that ended after it (done, failed or started over) leaves nothing to resume.
+ * Find the paused job of a work: the newest ended job that matches, when it can go on from where it stopped (paused,
+ * or interrupted when the app closed: the `resumable` of the queue, the one rule every screen and the CLI follow). A
+ * work that ended after it (done, failed or started over) leaves nothing to resume.
  * @param {string} projectId - the project.
  * @param {Function} matches - called with a job; true for a job of the work.
  * @param {Promise<Object[]>|null} [jobs] - the job list the page already asks for (see `projectJobs`); null reads it.
@@ -271,7 +272,7 @@ export async function findPausedJob(projectId, matches, jobs = null) {
   try {
     const listed = await (jobs ?? projectJobs(projectId));
     const last = listed.find((job) => FINISHED_STATES.includes(job.state) && matches(job)) ?? null;
-    return last !== null && last.state === "cancelled" && last.resumable === true ? last : null;
+    return last?.resumable === true ? last : null;
   } catch (error) {
     return null;
   }
