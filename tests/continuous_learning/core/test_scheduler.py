@@ -754,15 +754,20 @@ def test_a_running_job_that_can_be_made_again_goes_back_to_the_queue_and_keeps_i
 
 def test_a_scheduler_started_for_a_command_starts_only_the_jobs_the_command_queues(workspace):
     holder, calls = {}, []
-    stored = stored_job(9, "queued", resume={"name": "demo", "args": {"value": 3}})
-    scheduler = restarted(workspace, stored, remake=partial(queue_again, holder, calls))
+    resume = {"name": "demo", "args": {"value": 3}}
+    ended = {"resumable": True, "finished": "2026-01-01T00:00:02+00:00", "params": {"other": 1}}
+    paused = stored_job(8, "cancelled", resume=resume, **ended)
+    stored = stored_job(9, "queued", resume=resume)
+    scheduler = restarted(workspace, paused, stored, remake=partial(queue_again, holder, calls))
     holder["scheduler"] = scheduler
     scheduler.start(only_mine=True)
     try:
         own = scheduler.submit("demo", quick)
         assert scheduler.wait(own.id, WAIT).state == "done"
         assert (scheduler.get("j0009").state, calls) == ("queued", [])  # not started, and not remade
-        assert queue_file(workspace)["jobs"][0]["resumed"] == 0
+        scheduler.resume("j0008")  # a job the command resumes is its own
+        assert scheduler.wait("j0008", WAIT).state == "done" and calls == [3]
+        assert queue_file(workspace)["jobs"][1]["resumed"] == 0
     finally:
         scheduler.shutdown()
 

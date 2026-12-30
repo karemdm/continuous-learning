@@ -17,6 +17,8 @@ from continuous_learning.cli_api.jobs_cmd import (
     wait_job,
 )
 from continuous_learning.cli_api.runner import local_time
+from continuous_learning.cli_api.transport import InProcessTransport
+from continuous_learning.core.errors_projects import JobNeedsServer
 from continuous_learning.data.importing.jobs import IMPORT_IMAGES
 from continuous_learning.ml.core.train_run import TRAIN
 from continuous_learning.ml.curation.map_job import MAP_JOB
@@ -32,6 +34,10 @@ class FakeTransport:
     def call(self, method, path, body=None):
         self.calls.append((method, path))
         return self.answers.pop(0)
+
+
+class FakeInProcess(FakeTransport, InProcessTransport):  # a command that runs the app inside itself
+    pass
 
 
 def job(job_id, state, **extra):
@@ -153,9 +159,18 @@ def test_resume_asks_the_api_then_follows_the_job_unless_told_not_to(capsys):
 
 def test_wait_follows_the_job_until_it_ends(capsys):
     args = build_parser().parse_args(["jobs", "wait", "j0007"])
-    transport = FakeTransport([job("j0007", "done")])
+    transport = FakeTransport([job("j0007", "queued"), job("j0007", "done")])
     assert wait_job(transport, args)["state"] == "done"
-    assert transport.calls == [("GET", "/api/jobs/j0007")]
+    assert transport.calls == [("GET", "/api/jobs/j0007")] * 2
+
+
+def test_without_a_server_wait_refuses_a_job_that_waits_for_the_server_instead_of_never_ending():
+    args = build_parser().parse_args(["jobs", "wait", "j0007"])
+    with pytest.raises(JobNeedsServer) as info:
+        wait_job(FakeInProcess([job("j0007", "queued")]), args)
+    assert info.value.params == {"job": "j0007"}
+    transport = FakeInProcess([job("j0007", "done"), job("j0007", "done")])
+    assert wait_job(transport, args)["state"] == "done"  # an ended job is only shown
 
 
 def test_clear_takes_the_finished_jobs_of_a_project_or_of_all():

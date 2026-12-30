@@ -1591,8 +1591,10 @@ or failed learning, and `trash purge` the projects already deleted to the trash.
   `--port` or `CONTINUOUS_LEARNING_PORT`), the command is its client over HTTP on the loopback address. If none
   does, the same app (`create_app`) starts inside the command through ASGI, with no socket, and stops at the end;
   its lifespan opens the workspace, so only one instance holds it, as with `serve` (a command that finds the
-  workspace in use says so and exits with 1). The routes, the errors, the language (`Accept-Language`) and the
-  jobs are the ones of the interface. The web app is read only when a command has to run it (`build_app`, through
+  workspace in use says so and exits with 1). The routes, the errors and the language (`Accept-Language`) are the
+  ones of the interface. Such a command starts only the jobs it queues or resumes: the jobs already waiting in
+  `queue.json` stay there for the server, so `jobs wait` on one of them says it waits for the app and exits with 1
+  instead of waiting forever. The web app is read only when a command has to run it (`build_app`, through
   `importlib`), so `--help`, `--version` and the commands that ask a running server start without it.
 - **Runner** (`cli_api/runner.py`): the options every command takes (`--json`, `--port`), the output and the exit
   code. `--json` prints the answer of the API as it is; without it the command prints short lines.

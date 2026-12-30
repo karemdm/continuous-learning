@@ -13,8 +13,9 @@ from continuous_learning.cli_api.runner import (
     local_time,
     run_command,
 )
-from continuous_learning.cli_api.transport import Transport
+from continuous_learning.cli_api.transport import InProcessTransport, Transport
 from continuous_learning.core.errors import texts
+from continuous_learning.core.errors_projects import JobNeedsServer
 
 STATES = ("waiting", "running", "done", "failed", "canceled", "paused", "interrupted")  # the words printed
 API_STATES = {"waiting": "queued", "canceled": "cancelled", "paused": "cancelled", "interrupted": "failed"}
@@ -208,14 +209,24 @@ def resume_job(transport: Transport, args: argparse.Namespace) -> object:
 def wait_job(transport: Transport, args: argparse.Namespace) -> object:
     """Follow a job until it ends.
 
+    Without a server the command runs the app inside itself, which starts only the jobs it queues: a job
+    that already waits in the queue is left to the server, so waiting for it would never end.
+
     Args:
         transport: the connection to the API.
         args: the parsed options (``job``).
 
     Returns:
         The job as it ended.
+
+    Raises:
+        JobNeedsServer: if no server runs and the job waits in the queue.
     """
-    return wait_for_job(transport, {"id": id_segment(args.job)})
+    job = transport.call("GET", f"/api/jobs/{id_segment(args.job)}")
+    assert isinstance(job, dict)
+    if isinstance(transport, InProcessTransport) and job["state"] == "queued":
+        raise JobNeedsServer(job["id"])
+    return wait_for_job(transport, job)
 
 
 def clear_jobs(transport: Transport, args: argparse.Namespace) -> object:
