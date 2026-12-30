@@ -54,6 +54,7 @@ export function describeClass(s, item, count, place) {
 export function paintSave(s, state, error) {
   const box = q(s, "#label-save");
   box.dataset.state = state;
+  q(s, "#label-canvas").dataset.save = state === "error" ? "error" : "";  // the image is outlined while its write is not saved
   if (state === "error") {
     box.hidden = false;  // a failed write shows even before an image is on screen
     box.replaceChildren(...saveErrorNodes(error, () => s.retryLast?.()));

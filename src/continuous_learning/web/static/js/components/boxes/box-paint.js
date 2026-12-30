@@ -82,6 +82,7 @@ export function paintHelp(s) {
 export function paintSave(s, state, error) {
   const holder = s.q("#label-save");
   holder.dataset.state = state;
+  s.q("#label-canvas").dataset.save = state === "error" ? "error" : "";  // the image is outlined while its write is not saved
   if (state === "error") {
     holder.hidden = false;  // a failed write shows even before an image is on screen
     s.retryLast = () => s.session.flush();

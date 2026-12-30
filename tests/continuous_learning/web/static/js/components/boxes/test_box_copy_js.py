@@ -95,7 +95,7 @@ const part = (tag, id) => {
 };
 // a screen of Label with an earlier image "a" holding three objects, and the image "n" open and empty
 const make = (over = {}) => {
-  const parts = Object.fromEntries(["label-save", "label-note", "label-live", "label-current"].map((id) => [`#${id}`, part("div", id)]));
+  const parts = Object.fromEntries(["label-save", "label-canvas", "label-note", "label-live", "label-current"].map((id) => [`#${id}`, part("div", id)]));
   const states = { n: { boxes: [], absent: [], complete: false, status: "none" } };
   const staged = new Set();
   const source = [

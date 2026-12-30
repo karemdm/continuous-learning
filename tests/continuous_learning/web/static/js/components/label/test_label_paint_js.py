@@ -16,8 +16,8 @@ const add = (id, tag = "div") => {
   root.append(node);
   return node;
 };
-for (const id of ["label-save", "label-zoom", "label-current", "label-note", "label-empty-state",
-  "label-empty-state-text", "label-empty", "label-empty-title", "label-empty-text"]) add(id);
+for (const id of ["label-save", "label-canvas", "label-zoom", "label-current", "label-note",
+  "label-empty-state", "label-empty-state-text", "label-empty", "label-empty-title", "label-empty-text"]) add(id);
 for (const id of ["label-fit", "label-zoom-in", "label-zoom-out", "label-clear", "label-undo", "label-redo",
   "label-empty-link", "label-empty-state-action"]) add(id, "button");
 const classes = [{ id: "c1", name: "Snow", color: "#112233" }, { id: "c2", name: "Rock", color: "#445566" }];
@@ -105,8 +105,11 @@ mod.paintSave(s, "error", { status: 0, code: "offline", message: "down" });
 const box = byId("label-save");
 const button = box.querySelector("button");
 button.click();
-return { state: box.dataset.state, text: box.querySelector("span:last-of-type") ? box.textContent : "",
-  label: button.textContent, calls };
+const marked = byId("label-canvas").dataset.save;
+const failed = { state: box.dataset.state,
+  text: box.querySelector("span:last-of-type") ? box.textContent : "" };
+mod.paintSave(s, "saved");
+return { ...failed, label: button.textContent, calls, marked, cleared: byId("label-canvas").dataset.save };
 """,
     )
 
@@ -114,6 +117,8 @@ return { state: box.dataset.state, text: box.querySelector("span:last-of-type") 
     assert "ui.label.save.offline" in shown["text"]
     assert shown["label"] == "ui.retry"
     assert shown["calls"] == [["retry"]]
+    assert shown["marked"] == "error"
+    assert shown["cleared"] == ""
 
 
 @needs_node
