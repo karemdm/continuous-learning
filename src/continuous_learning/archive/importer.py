@@ -59,8 +59,17 @@ from continuous_learning.projects.image_records import (
     UPLOAD_FOLDER,
     ImageRecord,
 )
-from continuous_learning.projects.project_models import NAME_MAX, PROJECT_FILE, is_hidden, name_key
+from continuous_learning.projects.project_models import (
+    CLASSIFICATION,
+    LEGACY_TYPES_KEY,
+    NAME_MAX,
+    PROJECT_FILE,
+    clean_types,
+    is_hidden,
+    name_key,
+)
 from continuous_learning.projects.projects import Projects
+from continuous_learning.projects.task_models import TASKS_FILE, state_of_json
 
 BUSY_REASON = "import_project"
 NAME_TRIES = 20  # attempts to create the project when other requests keep taking the chosen name
@@ -68,6 +77,10 @@ TEXT_SUFFIXES = (".json", ".jsonl")
 # Largest JSON file of the project read whole into memory: far above the index of a project of a million
 # images, while a small archive whose JSON inflates to many gigabytes is refused before it is read.
 TEXT_MAX = 1024**3
+# Largest integer a project file may hold: a 64-bit count, size or stamp; a longer one was written by hand.
+INT_MAX = 2**63 - 1
+# Largest task id: the largest integer a browser reads exactly, so a page never shows another task.
+TASK_ID_MAX = 2**53 - 1
 
 
 @dataclass
@@ -181,7 +194,7 @@ def create_project(projects: Projects, manifest: ArchiveManifest) -> tuple[str, 
         The id and the name of the new project.
 
     Raises:
-        TypeNotAvailable: if the archive has an annotation type this version does not have.
+        TypeUnknown: if the archive has an annotation type this version does not know.
         NameTaken: if other requests took every name chosen, ``NAME_TRIES`` times in a row.
     """
     summary = manifest.project
@@ -198,6 +211,48 @@ def create_project(projects: Projects, manifest: ArchiveManifest) -> tuple[str, 
     return created.id, created.name
 
 
+def bounded_int(text: str) -> int:
+    """Read an integer of a project file, refusing one no file of the app holds.
+
+    Args:
+        text: the digits, as the JSON parser found them.
+
+    Returns:
+        The integer.
+
+    Raises:
+        ValueError: if it is beyond ``INT_MAX`` either way.
+    """
+    value = int(text)
+    if abs(value) > INT_MAX:
+        raise ValueError(f"integer of {len(text)} digits")
+    return value
+
+
+def json_values(raw: bytes, relative: str, member: str) -> list[object]:
+    """Read the values of a JSON file of the archive (one per line of a ``.jsonl``).
+
+    Args:
+        raw: the bytes in the archive.
+        relative: its path in the project folder.
+        member: its name in the archive, for the error.
+
+    Returns:
+        The values.
+
+    Raises:
+        ArchiveDamaged: if it is not UTF-8 JSON, holds an integer beyond ``INT_MAX`` or is nested too deep to
+            read.
+    """
+    try:
+        text = raw.decode("utf-8")
+        if relative.endswith(".jsonl"):
+            return [json.loads(line, parse_int=bounded_int) for line in text.splitlines() if line.strip()]
+        return [json.loads(text, parse_int=bounded_int)]
+    except (ValueError, RecursionError) as error:
+        raise ArchiveDamaged(member) from error
+
+
 def archive_job_ids(archive: zipfile.ZipFile, manifest: ArchiveManifest) -> set[str]:
     """Find every job id the project files of an archive name.
 
@@ -207,6 +262,9 @@ def archive_job_ids(archive: zipfile.ZipFile, manifest: ArchiveManifest) -> set[
 
     Returns:
         The job ids, from the names of the run logs and the ``job`` and ``run`` values of the JSON files.
+
+    Raises:
+        ArchiveDamaged: if a JSON file cannot be read (see ``json_values``).
     """
     found: set[str] = set()
     for name in manifest.files:
@@ -216,31 +274,54 @@ def archive_job_ids(archive: zipfile.ZipFile, manifest: ArchiveManifest) -> set[
         job = run_file_job(relative)
         if job is not None:
             found.add(job)
-        if relative.endswith(".json"):
-            found |= job_ids(json.loads(archive.read(name).decode("utf-8")))
-        elif relative.endswith(".jsonl"):
-            for line in archive.read(name).decode("utf-8").splitlines():
-                found |= job_ids(json.loads(line)) if line.strip() else set()
+        if relative.endswith(TEXT_SUFFIXES):
+            for value in json_values(archive.read(name), relative, name):
+                found |= job_ids_of(value, name)
     return found
 
 
-def project_bytes(raw: bytes, relative: str, remap: JobRemap) -> bytes:
+def job_ids_of(value: object, member: str) -> set[str]:
+    """Find the job ids a value of a JSON file of the archive names.
+
+    Args:
+        value: the value.
+        member: the file in the archive, for the error.
+
+    Returns:
+        The job ids.
+
+    Raises:
+        ArchiveDamaged: if it is nested too deep to go through.
+    """
+    try:
+        return job_ids(value)
+    except RecursionError as error:
+        raise ArchiveDamaged(member) from error
+
+
+def project_bytes(raw: bytes, relative: str, remap: JobRemap, member: str) -> bytes:
     """Give a JSON file of the archive its new job ids.
 
     Args:
         raw: the bytes in the archive.
         relative: its path in the project folder.
         remap: the new job ids.
+        member: its name in the archive, for the error.
 
     Returns:
         The bytes to write.
+
+    Raises:
+        ArchiveDamaged: if it cannot be read (see ``json_values``) or is nested too deep to write again.
     """
-    if relative.endswith(".jsonl"):
-        lines = [line for line in raw.decode("utf-8").splitlines() if line.strip()]
-        values = [json.dumps(remap.value(json.loads(line)), ensure_ascii=False) for line in lines]
-        return "".join(line + "\n" for line in values).encode("utf-8")
-    data = remap.value(json.loads(raw.decode("utf-8")))
-    return (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    values = json_values(raw, relative, member)
+    try:
+        if relative.endswith(".jsonl"):
+            lines = [json.dumps(remap.value(value), ensure_ascii=False) for value in values]
+            return "".join(line + "\n" for line in lines).encode("utf-8")
+        return (json.dumps(remap.value(values[0]), ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    except RecursionError as error:
+        raise ArchiveDamaged(member) from error
 
 
 def write_staged(item: tuple[Path, bytes | None]) -> None:
@@ -272,13 +353,15 @@ def is_card(relative: str) -> bool:
     )
 
 
-def check_paths(relative: str, data: bytes, member: str) -> None:
-    """Refuse a project file whose records name files outside the folders they belong to.
+def check_file(relative: str, data: bytes, member: str) -> None:
+    """Refuse a project file the app could not read, or whose records name files outside their folders.
 
     The image index and the image trash name the stored files of their images and masks by id and extension;
     a card names the files of its model relative to the version folder. All of them become paths, so an
-    archive made by hand could otherwise make the app read, export or delete any file. The name is compared
-    without its case, as Windows and macOS open ``CARD.JSON`` for ``card.json``.
+    archive made by hand could otherwise make the app read, export or delete any file. The annotation types
+    of ``project.json`` and the tasks of ``tasks.json`` are read as the app reads them, so the import never
+    gives a project that fails to open. The name is compared without its case, as Windows and macOS open
+    ``CARD.JSON`` for ``card.json``.
 
     Args:
         relative: its path in the project folder, with ``/``.
@@ -286,11 +369,20 @@ def check_paths(relative: str, data: bytes, member: str) -> None:
         member: its name in the archive, for the error.
 
     Raises:
-        ArchiveDamaged: if a record or a card does not have the expected shape or names a file elsewhere.
+        ArchiveDamaged: if a file does not have the expected shape, a task id is beyond ``TASK_ID_MAX`` or a
+            record or a card names a file elsewhere.
+        TypeRequired: if ``project.json`` has no annotation type.
+        TypeUnknown: if it has an annotation type this version does not know.
     """
     relative = relative.lower()
     try:
-        if relative in (IMAGES_FILE, TRASH_FILE):
+        if relative == PROJECT_FILE:
+            check_types(json.loads(data.decode("utf-8")))
+        elif relative == TASKS_FILE:
+            state = state_of_json(json.loads(data.decode("utf-8")))
+            if not all(0 < number <= TASK_ID_MAX for number in (state.next_id, *(t.id for t in state.tasks))):
+                raise ValueError(f"task id out of range: {state.next_id}")
+        elif relative in (IMAGES_FILE, TRASH_FILE):
             for key, entry in json.loads(data.decode("utf-8"))["images"].items():
                 ImageRecord.from_json(str(key), entry)
         elif is_card(relative):
@@ -300,6 +392,25 @@ def check_paths(relative: str, data: bytes, member: str) -> None:
                 raise ValueError(f"model file outside its version: {names!r}")
     except (KeyError, TypeError, ValueError, AttributeError) as error:
         raise ArchiveDamaged(member) from error
+
+
+def check_types(project: object) -> None:
+    """Check the annotation types of the content of ``project.json`` as a new project's are checked.
+
+    Args:
+        project: the JSON value.
+
+    Raises:
+        TypeError: if it is not an object, or its types are not a list of texts.
+        TypeRequired: if it has no annotation type.
+        TypeUnknown: if it has an annotation type this version does not know.
+    """
+    if not isinstance(project, dict):
+        raise TypeError("project.json is not an object")
+    found = project["types"] if "types" in project else project.get(LEGACY_TYPES_KEY, [CLASSIFICATION])
+    if not isinstance(found, list) or not all(isinstance(item, str) for item in found):
+        raise TypeError("types is not a list of texts")
+    clean_types(found)
 
 
 class ArchiveImport:
@@ -368,8 +479,8 @@ class ArchiveImport:
                 copy_member(self.archive, member, target)
                 yield target, None
                 continue
-            data = project_bytes(self.archive.read(member), relative, remap)
-            check_paths(relative, data, member)
+            data = project_bytes(self.archive.read(member), relative, remap, member)
+            check_file(relative, data, member)
             self.counter.see(relative, data)
             if relative == PROJECT_FILE:
                 self.project_file = data
@@ -540,9 +651,10 @@ def import_archive(
         FileNotFound: if there is no such file.
         ArchiveInvalid: if it is not a project archive, or a JSON file of it is larger than ``TEXT_MAX``.
         ArchiveNewerFormat: if its format is newer than this version reads.
-        ArchiveDamaged: if a file does not match the manifest.
+        ArchiveDamaged: if a file does not match the manifest, or a project file cannot be read as the app
+            reads it.
         DiskSpaceLow: if the drive of the workspace cannot hold the files of the archive.
-        TypeNotAvailable: if the project has an annotation type this version does not have.
+        TypeUnknown: if the project has an annotation type this version does not know.
         AppError: if the imported project cannot be read back (nothing is kept).
     """
     manifest = verify(path, lambda done, total: progress(done, total, "check"), cancelled)
