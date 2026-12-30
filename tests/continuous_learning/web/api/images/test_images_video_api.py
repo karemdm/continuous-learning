@@ -1,0 +1,104 @@
+"""Tests of images_video_api."""
+
+import sys
+from pathlib import Path
+
+import pytest
+from tests.continuous_learning.web.api.images.conftest import create
+from tests.continuous_learning.web.conftest import wait_for_job
+
+from continuous_learning.data.importing.video_ingest import frame_file
+from continuous_learning.ml.core.runner import Outcome
+from continuous_learning.ml.envs.devices import Probe, core_cpu
+from continuous_learning.ml.video import video_job
+
+PROBED = {"fps": 25.0, "frames": 100, "width": 64, "height": 48}
+
+
+def probe_with(modules):
+    return Probe(python=str(Path(sys.executable)), ok=True, devices=(core_cpu(),), modules=modules)
+
+
+@pytest.fixture
+def pid(client, monkeypatch):
+    monkeypatch.setattr(client.app.state.devices, "get", lambda refresh=False: probe_with({"cv2": "4.10"}))
+    return create(client)
+
+
+@pytest.fixture
+def video(tmp_path):
+    clip = tmp_path / "walk.mp4"
+    clip.write_bytes(b"frames")
+    return clip
+
+
+@pytest.fixture
+def worker(monkeypatch, make_image):
+    def fake(python, spec, folder, context):
+        if spec["op"] == "probe":
+            return Outcome(dict(PROBED), cancelled=False)
+        for frame in spec["params"]["frames"]:
+            make_image(Path(spec["inputs"]["folder"]) / frame_file(frame), seed=frame)
+        return Outcome({"written": spec["params"]["frames"]}, cancelled=False)
+
+    monkeypatch.setattr(video_job, "run_worker", fake)
+
+
+def test_the_plan_says_what_the_video_is_and_which_frames_are_taken(client, pid, video, worker):
+    url = f"/api/projects/{pid}/images/import-video/plan"
+    response = client.post(url, json={"path": f'"{video}"', "every_frames": 30, "start": 1})
+    assert response.status_code == 200, response.text
+    assert response.json()["video"] == {
+        "name": "walk.mp4",
+        "fps": 25.0,
+        "frames": 100,
+        "duration": 4.0,
+        "width": 64,
+        "height": 48,
+    }
+    plan = response.json()["plan"]
+    assert (plan["count"], plan["first"], plan["last"], plan["capped"]) == (3, 25, 85, False)
+
+
+def test_the_import_queues_a_job_whose_frames_become_a_task(client, pid, video, worker):
+    body = {"path": str(video), "every_seconds": 2, "task_name": "Walk"}
+    response = client.post(f"/api/projects/{pid}/images/import-video", json=body)
+    assert response.status_code == 202, response.text
+    job = wait_for_job(client, response.json()["id"])
+    assert job["state"] == "done" and job["result"]["counts"]["added"] == 2
+    assert job["result"]["task"]["name"] == "Walk" and job["result"]["video"]["taken"] == 2
+    names = [item["name"] for item in client.get(f"/api/projects/{pid}/images").json()["items"]]
+    assert names == ["walk_f0000000.jpg", "walk_f0000050.jpg"]
+
+
+@pytest.mark.parametrize(
+    ("body", "status", "code"),
+    [
+        ({"every_frames": 2, "every_seconds": 1}, 422, "invalid_request"),
+        ({"every_frames": 0}, 422, "invalid_request"),
+        ({"start": 9}, 422, "video_range_empty"),
+        (
+            {"path": "C:/missing/clip.mp4" if sys.platform == "win32" else "/missing/clip.mp4"},
+            422,
+            "file_not_found",
+        ),
+    ],
+)
+def test_a_plan_that_cannot_be_made_is_refused(client, pid, video, worker, body, status, code):
+    response = client.post(f"/api/projects/{pid}/images/import-video/plan", json={"path": str(video), **body})
+    assert (response.status_code, response.json()["code"]) == (status, code)
+
+
+def test_a_file_that_is_not_a_video_is_refused(client, pid, tmp_path):
+    notes = tmp_path / "notes.txt"
+    notes.write_text("x", encoding="utf-8")
+    response = client.post(f"/api/projects/{pid}/images/import-video", json={"path": str(notes)})
+    assert (response.status_code, response.json()["code"]) == (422, "video_type_unsupported")
+
+
+def test_without_the_video_extra_the_answer_says_how_to_install_it(client, pid, video, monkeypatch):
+    monkeypatch.setattr(client.app.state.devices, "get", lambda refresh=False: probe_with({"cv2": None}))
+    for route in ("import-video/plan", "import-video"):
+        response = client.post(f"/api/projects/{pid}/images/{route}", json={"path": str(video)})
+        assert (response.status_code, response.json()["code"]) == (409, "video_extra_missing")
+        assert "[video]" in response.json()["detail"]

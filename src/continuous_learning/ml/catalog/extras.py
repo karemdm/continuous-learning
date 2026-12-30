@@ -54,6 +54,7 @@ EXTRA_REQUIREMENTS: dict[str, tuple[str, ...]] = {
     "owl": ("torch>=2.8,<2.17", "transformers>=5.9,<6"),
     "seggpt": ("torch>=2.8,<2.17", "transformers>=5.9,<6", "safetensors>=0.4"),
     "umap": ("umap-learn>=0.5", "scikit-learn>=1.5"),
+    "video": ("opencv-python-headless>=4.10",),
     "openclip": (
         "torch>=2.8,<2.17",
         "torchvision>=0.23,<0.30",
@@ -84,6 +85,7 @@ PACKAGE_LICENCES: dict[str, str] = {
     "umap-learn": "BSD-3-Clause",
     "scikit-learn": "BSD-3-Clause",
     "open-clip-torch": "MIT",
+    "opencv-python-headless": "Apache-2.0",
 }
 # Where the main package of each extra comes from (the one that gives the extra its purpose).
 EXTRA_SOURCES: dict[str, str] = {
@@ -101,6 +103,7 @@ EXTRA_SOURCES: dict[str, str] = {
     "owl": "https://github.com/huggingface/transformers",
     "seggpt": "https://github.com/huggingface/transformers",
     "umap": "https://github.com/lmcinnes/umap",
+    "video": "https://github.com/opencv/opencv-python",
     "openclip": "https://github.com/mlfoundations/open_clip",
 }
 
@@ -110,10 +113,11 @@ class StandaloneExtra:
     """An extra no family names: a feature of its own that the interface installs on request.
 
     ``umap`` is the better layout of the Curation map; ``onnx`` is what the ONNX export of a version needs
-    (the export window offers it when the export is refused for want of it).
+    (the export window offers it when the export is refused for want of it); ``video`` reads the videos an
+    import takes frames from.
 
     Attributes:
-        extra: the extra (``umap``, ``onnx``).
+        extra: the extra (``umap``, ``onnx``, ``video``).
         requires: the import names that tell it is installed in the ML Python.
         licence: the licence block shown before installing (``code``).
     """
@@ -126,6 +130,7 @@ class StandaloneExtra:
 STANDALONE_EXTRAS: dict[str, StandaloneExtra] = {
     "umap": StandaloneExtra("umap", ("umap", "sklearn"), {"code": "BSD-3-Clause"}),
     "onnx": StandaloneExtra("onnx", ("onnx", "onnxruntime"), {"code": "Apache-2.0, MIT"}),
+    "video": StandaloneExtra("video", ("cv2",), {"code": "Apache-2.0"}),
 }
 
 

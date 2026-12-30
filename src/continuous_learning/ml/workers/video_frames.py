@@ -1,0 +1,170 @@
+"""The video worker: reads a video with OpenCV (the ``video`` extra) in the ML Python.
+
+Two operations:
+
+- ``probe``: the frame rate, the number of frames and the size of ``spec["inputs"]["video"]``; when the
+  container does not say how many frames it has, they are counted by reading them;
+- ``extract``: writes the frames ``spec["params"]["frames"]`` (in order) as JPEG files ``f<number>.jpg`` in
+  ``spec["inputs"]["folder"]``. A frame whose file is already there is not written again, so an import that
+  goes on after a stop starts where it was. Frames close to each other are read in turn; a far one is reached
+  by a seek. A frame past the real end of the video is left out.
+
+Without OpenCV the module does not load (an ``ImportError``), the worker ends with an error and the server
+says the extra is missing. Standard library and ``cv2`` only.
+"""
+
+import os
+from pathlib import Path
+from typing import Any
+
+import cv2
+
+PHASE = "frames"
+JPEG_QUALITY = 95
+SEEK_GAP = 48  # frames: a frame further than this from the current one is reached by a seek
+
+
+class Family:
+    """The video worker.
+
+    Args:
+        spec: the content of ``spec.json``.
+    """
+
+    def __init__(self, spec: dict[str, Any]) -> None:
+        params: dict[str, Any] = spec.get("params") or {}
+        inputs: dict[str, Any] = spec.get("inputs") or {}
+        self.video = str(inputs["video"])
+        self.folder = Path(str(inputs.get("folder") or "."))
+        self.frames = [int(frame) for frame in params.get("frames") or []]
+        self.quality = int(params.get("quality") or JPEG_QUALITY)
+
+    def probe(self, session: Any) -> dict[str, Any]:
+        """Read the frame rate, the number of frames and the size of the video.
+
+        Args:
+            session: the protocol session.
+
+        Returns:
+            ``fps``, ``frames``, ``width`` and ``height`` (zeros when the video cannot be opened).
+        """
+        capture = cv2.VideoCapture(self.video)
+        try:
+            if not capture.isOpened():
+                return {"fps": 0.0, "frames": 0, "width": 0, "height": 0}
+            frames = int(capture.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+            if frames <= 0:
+                frames = count_frames(capture, session)
+            return {
+                "fps": float(capture.get(cv2.CAP_PROP_FPS) or 0.0),
+                "frames": frames,
+                "width": int(capture.get(cv2.CAP_PROP_FRAME_WIDTH) or 0),
+                "height": int(capture.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0),
+            }
+        finally:
+            capture.release()
+
+    def extract(self, session: Any) -> dict[str, Any]:
+        """Write the frames asked for as JPEG files.
+
+        Args:
+            session: the protocol session.
+
+        Returns:
+            ``written``: the frames that have a file, in order (those of an earlier attempt included).
+        """
+        self.folder.mkdir(parents=True, exist_ok=True)
+        capture = cv2.VideoCapture(self.video)
+        written: list[int] = []
+        total = len(self.frames)
+        try:
+            position = 0
+            for done, frame in enumerate(self.frames):
+                session.progress(PHASE, done, total)
+                if session.cancelled():
+                    break
+                target = self.folder / frame_file(frame)
+                if target.is_file():
+                    written.append(frame)
+                    continue
+                image, position = read_frame(capture, position, frame)
+                if image is None:
+                    break  # past the real end of the video
+                write_jpeg(target, image, self.quality)
+                written.append(frame)
+            session.progress(PHASE, len(written), total)
+        finally:
+            capture.release()
+        return {"written": written}
+
+
+def frame_file(frame: int) -> str:
+    """Name the file of a frame, as the server reads it.
+
+    Args:
+        frame: the frame number.
+
+    Returns:
+        ``f<number>.jpg`` with seven digits.
+    """
+    return f"f{frame:07d}.jpg"
+
+
+def count_frames(capture: Any, session: Any) -> int:
+    """Count the frames of a video by reading them (the container did not say).
+
+    Args:
+        capture: the open ``cv2.VideoCapture``.
+        session: the protocol session (asked whether to stop).
+
+    Returns:
+        The frames read; the capture is back at the start.
+    """
+    count = 0
+    while not session.cancelled() and capture.grab():
+        count += 1
+    capture.set(cv2.CAP_PROP_POS_FRAMES, 0)
+    return count
+
+
+def read_frame(capture: Any, position: int, frame: int) -> tuple[Any, int]:
+    """Read one frame, reading on from the current one or seeking to it when it is far.
+
+    Args:
+        capture: the open ``cv2.VideoCapture``.
+        position: the number of the next frame the capture would read.
+        frame: the frame to read (not before ``position`` unless a seek is needed).
+
+    Returns:
+        The image (BGR) or None past the end, and the number of the next frame the capture would read.
+    """
+    if frame < position or frame - position > SEEK_GAP:
+        capture.set(cv2.CAP_PROP_POS_FRAMES, frame)
+        position = frame
+    while position < frame:
+        if not capture.grab():
+            return None, position
+        position += 1
+    ok, image = capture.read()
+    if not ok or image is None:
+        return None, position
+    return image, position + 1
+
+
+def write_jpeg(target: Path, image: Any, quality: int) -> None:
+    """Write a frame as a JPEG file, whole or not at all.
+
+    Args:
+        target: the file.
+        image: the image (BGR).
+        quality: the JPEG quality, 1 to 100.
+
+    Raises:
+        OSError: if the image could not be encoded or written.
+    """
+    ok, data = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, quality])
+    if not ok:
+        raise OSError(f"cannot encode frame {target.name}")
+    partial = target.with_name(target.name + ".part")
+    partial.write_bytes(data.tobytes())
+    os.replace(partial, target)
