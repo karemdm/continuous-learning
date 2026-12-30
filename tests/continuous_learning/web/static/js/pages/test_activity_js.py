@@ -263,3 +263,32 @@ def test_clear_finished_jobs_asks_the_api_for_the_chosen_project_and_hides_on_ru
     assert shown["deleted"] == ["DELETE /api/jobs?project=p0002"]
     assert shown["enabled"] is True and shown["emptyDisabled"] is True
     assert shown["toast"] is True
+
+
+@needs_node
+def test_the_poll_reads_slowly_while_no_job_runs_and_every_tick_while_one_does():
+    reads = dom_run(
+        MODULE,
+        SETUP
+        + """
+        let beat = () => {};
+        window.setInterval = (callback) => { beat = callback; return 1; };
+        const fetched = () => calls.filter((url) => url.startsWith("/api/jobs?")).length;
+        const ticks = async (count) => {
+          const before = fetched();
+          for (let n = 0; n < count; n += 1) { beat(); await settle(); }
+          return fetched() - before;
+        };
+        mod.showActivityPage(root);
+        await settle();
+        const idle = await ticks(10);
+        const answer = globalThis.fetch;
+        globalThis.fetch = async (path, init = {}) => String(path).startsWith("/api/jobs?")
+          ? (calls.push(String(path)), { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ jobs: [{ id: "j1", kind: "ml_train", project: "p0002", state: "running", params: {} }], total: 1 }) })
+          : answer(path, init);
+        await ticks(5);  // a slow read finds the running job
+        const busy = await ticks(10);
+        return { idle, busy };
+        """,
+    )
+    assert reads == {"idle": 2, "busy": 10}  # one read in five while idle, every tick while a job runs

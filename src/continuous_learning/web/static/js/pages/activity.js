@@ -7,7 +7,8 @@
  *
  * The jobs come from `GET /api/jobs` with `limit`, `offset`, `state` and `project`, so a long history is read one page
  * at a time, and `actions`: the running and waiting jobs first, then the ended ones by the time they ended, one row
- * per action (the embedding a learning reads first is in the row of the learning); the page is read again every few seconds while it is visible. The chip Versions lists the history of the
+ * per action (the embedding a learning reads first is in the row of the learning); the page is read again every few seconds while it is visible and a job on it runs or waits, and five times slower
+ * while none does. The chip Versions lists the history of the
  * versions of the chosen project (`GET /api/projects/{id}/version-history`), cut into pages here. The chip, the
  * project and the page are kept in the address (`?show=done&project=p0001&page=2`), so Back and a reload keep them.
  * @module pages/activity
@@ -25,6 +26,7 @@ import { showToast } from "../shell/toast.js";
 /** The rows of one page. */
 export const PAGE_SIZE = 25;
 const EVERY_MS = 3000;
+const IDLE_EVERY = 5;  // while nothing on the page runs or waits, read once in this many ticks
 const CLEARABLE = ["all", "done", "failed"];  // the chips whose rows can be finished jobs
 
 /**
@@ -162,6 +164,7 @@ async function drawJobs(s, quiet) {
   if (asked !== choiceHref(s.choice) || !s.list.isConnected) {
     return;
   }
+  s.busy = answer.jobs.some((job) => ACTIVE.includes(job.state));
   s.list.replaceChildren(...answer.jobs.map((job) => (ACTIVE.includes(job.state) ? liveRow(job, () => drawJobs(s, true)) : endedRow(job, () => drawJobs(s, true)))));
   s.clear.disabled = answer.jobs.length === 0;  // nothing to clear in an empty list
   if (answer.jobs.length === 0) showMessage(s, emptyText(s.choice));
@@ -235,6 +238,10 @@ function fillProjects(s) {
  * @param {Object} s - the state of the page.
  */
 function tick(s) {
+  s.ticks += 1;
+  if (!s.busy && s.ticks % IDLE_EVERY !== 0) {
+    return;  // nothing runs or waits: the list is read slowly
+  }
   if (document.visibilityState === "visible" && s.choice.show !== "versions") {
     drawList(s, true);
   }
@@ -255,6 +262,8 @@ export function showActivityPage(root) {
     list: root.querySelector("#activity-page-list"),
     clear: root.querySelector("#activity-page-clear"),
     lastPage: 1,
+    busy: true,  // a job of the page runs or waits (true until the first read says otherwise)
+    ticks: 0,
   };
   s.pager = createPager({
     labelKey: "ui.activity.page.pages",
