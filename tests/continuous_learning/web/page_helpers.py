@@ -207,6 +207,13 @@ def node_json(module: tuple[str, ...], names: str, expression: str):
 
 needs_node = pytest.mark.skipif(NODE is None, reason="Node is not installed")
 
+# a script that makes the shared read of the job list of a project lapse at once, for a test that draws a page
+# again with other jobs right after the first
+JOB_LISTS_LAPSE = """
+const realTimeout = window.setTimeout;
+window.setTimeout = (fn, ms, ...args) => (ms === 1500 ? fn(...args) : realTimeout(fn, ms, ...args));
+"""
+
 NETWORKS = (
     "const net = (id, group, approach = 'memory', extra = {}) => ({id, group, approach, variants: [{id: 's'}],"  # noqa: E501 (JavaScript)
     " ...extra});"

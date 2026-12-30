@@ -1,10 +1,12 @@
 from tests.continuous_learning.web.dom_stub import dom_run
-from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node
+from tests.continuous_learning.web.page_helpers import JOB_LISTS_LAPSE, STATIC_DIR, needs_node
 
 MODULE = ("components", "data", "data-open.js")
 DATA = STATIC_DIR.joinpath("js", "components", "data").as_uri()
 
-PAGE = """
+PAGE = (
+    JOB_LISTS_LAPSE
+    + """
 const { createState } = await import("DATA_URL/data-state.js");
 const calls = [];
 const requests = [];
@@ -61,6 +63,7 @@ const ended = (id) => ({ id, kind: "import_images", state: "done", params: { sou
 s.tasks = [];
 s.tab = "tasks";
 """
+)
 PAGE = PAGE.replace("DATA_URL", DATA)
 
 

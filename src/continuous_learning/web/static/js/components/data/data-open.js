@@ -100,7 +100,7 @@ function importsMark({ running, last }) {
 async function followOtherImports(s) {
   let jobs;
   try {
-    jobs = await projectJobs(s.project.id);
+    jobs = await projectJobs(s.project.id, true);
   } catch (error) {
     return;  // the next reading of the queue tries again
   }

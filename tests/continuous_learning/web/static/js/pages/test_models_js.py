@@ -1,13 +1,14 @@
 import json
 
 from tests.continuous_learning.web.dom_stub import dom_run
-from tests.continuous_learning.web.page_helpers import STATIC_DIR, needs_node
+from tests.continuous_learning.web.page_helpers import JOB_LISTS_LAPSE, STATIC_DIR, needs_node
 
 MODULE = ("pages", "models.js")
 CURRENT = json.dumps(STATIC_DIR.joinpath("js", "shell", "current-project.js").as_uri())
 
 SETUP = (
-    "const CURRENT = "
+    JOB_LISTS_LAPSE
+    + "const CURRENT = "
     + CURRENT
     + """;
 process.on("unhandledRejection", (error) => console.error("REJECTED", String(error?.stack ?? error)));

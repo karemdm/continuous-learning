@@ -182,12 +182,13 @@ export function newestOfType(jobs, type) {
  * card; a job that ended reads the runs and the versions again.
  * @param {Object} m - the state of the page (`mark`: the newest job of the type last seen, undefined before the first read).
  * @param {Object} project - the project (`id`, `type`).
+ * @param {boolean} [fresh] - true when the queue just changed: the reading must not share an earlier answer.
  * @returns {Promise<void>} settles when the page followed the change.
  */
-async function followQueue(m, project) {
+async function followQueue(m, project, fresh = false) {
   let found;
   try {
-    found = newestOfType(await projectJobs(project.id), project.type);
+    found = newestOfType(await projectJobs(project.id, fresh), project.type);
   } catch (error) {
     return;  // the next reading of the queue tries again
   }
@@ -298,7 +299,7 @@ function mountModels(root, project, data, signal, restart) {
     }
   });
   followQueue(m, project);  // the first reading only takes the mark
-  document.addEventListener("cl:queue", () => followQueue(m, project), { signal });
+  document.addEventListener("cl:queue", () => followQueue(m, project, true), { signal });
 }
 
 /**
