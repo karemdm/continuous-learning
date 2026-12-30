@@ -405,7 +405,7 @@ function paint(s) {
   start.querySelector("span").textContent = startText(s, family, words, trained);
   paintResume(s, blocked || total === 0);
   drawPace(s, boxes ? state.support : total);
-  s.boxAuto?.update(boxes && fine(s) ? state.auto ?? null : null);
+  s.boxAuto?.update(boxes && fine(s) && state.auto ? { ...state.auto, first: state.latest == null } : null);
   s.boxAuto?.refreshTexts();
   learn.refreshTexts();
   s.error.textContent = s.failure;

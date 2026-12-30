@@ -153,14 +153,15 @@ function createState(options) {
  * @param {Object} s - the state of the row.
  */
 function paint(s) {
-  s.title.textContent = t("ui.learn.auto.title");
+  const title = t(s.auto?.first ? "ui.learn.auto.title_first" : "ui.learn.auto.title");  // before any learning there is nothing to learn "again"
+  s.title.textContent = title;
   s.help.textContent = t(imageKey("ui.learn.auto.help", s.images), { n: shownEvery(s) });
-  s.help.setAttribute("aria-label", t("ui.learn.auto.title"));
+  s.help.setAttribute("aria-label", title);
   s.tip.setAttribute("aria-label", t("ui.learn.auto.info"));
   s.fieldLabel.textContent = t(imageKey("ui.learn.auto.field", s.images));
   s.less.setAttribute("aria-label", t(imageKey("ui.learn.auto.less", s.images)));
   s.more.setAttribute("aria-label", t(imageKey("ui.learn.auto.more", s.images)));
-  s.element.setAttribute("aria-label", t("ui.learn.auto.title"));
+  s.element.setAttribute("aria-label", title);
   if (!s.auto) {
     return;
   }

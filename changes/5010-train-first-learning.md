@@ -1,0 +1,1 @@
+- Train no longer says "another class" when the project has no class yet, and the setting to learn on its own drops "again" before the first learning.
