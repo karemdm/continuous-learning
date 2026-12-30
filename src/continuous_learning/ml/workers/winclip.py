@@ -12,13 +12,17 @@ fine), ``inputs.bank`` (``predict``: the ``bank.npz`` of a ``fit``), ``device``,
 ``out_dir``. ``spec["test"]["random_weights"]`` (tests only) builds the model with random weights.
 
 Each window is embedded alone: the patch tokens of the window go through the transformer with the class token,
-as in the paper. The map of an image is the mean over the scales (windows of 2 x 2 and 3 x 3 patches) of the
-harmonic mean, per patch, of the abnormal probability of the windows that contain it; with a bank it is the
-mean of that map and of the same measure on the nearest bank window (half of one minus the cosine similarity).
-The image score is the largest value of the map.
+as in the paper; the whole image goes through once more, for its own embedding and the tokens of its patches
+in context (scale 1). The zero-shot map is the mean of the abnormal probability of the whole image (spread
+over the grid) and, for each scale of windows (2 x 2 and 3 x 3 patches), of the harmonic mean per patch of the
+abnormal probability of the windows that contain it. With a bank, the few-shot map is the mean over the scales
+(1, 2 and 3) of the distance to the nearest bank row of the same scale (half of one minus the cosine
+similarity); the map is the mean of the two maps. The image score is the abnormal probability of the whole
+image, averaged with the largest value of the few-shot map when there is a bank, as in the paper (the largest
+window alone ranks the images near chance).
 
-- ``fit``: the bank (``out/bank.npz``: the window embeddings of the ``shots`` Normal images chosen, float32,
-  and the image each row comes from) and the score of every Normal image (``out/normal_scores.npy``,
+- ``fit``: the bank (``out/bank.npz``: the patch and window embeddings of the ``shots`` Normal images chosen,
+  float32, and the image each row comes from) and the score of every Normal image (``out/normal_scores.npy``,
   ``out/normal_ids.json``): a Normal image in the bank is scored against the rows of the other groups, so
   the scores are out of sample (one in a single group is scored zero-shot). With no Normal image the bank is
   empty and nothing is scored.
@@ -48,6 +52,7 @@ GRID = 14  # patches a side for ViT-B/16 at 224
 DEFAULT_SHOTS = 4
 DEFAULT_OBJECT = "object"
 DEFAULT_SCALES = (2, 3)
+PATCHES = 1  # the scale of the bank that holds the patch tokens of the whole image
 CHUNK = 128  # windows embedded at once
 WIDTH = 512  # the width of the image embedding of ViT-B/16
 
@@ -68,7 +73,7 @@ class Family:
         self.std = [float(value) for value in component.get("std", [0.26862954, 0.26130258, 0.27577711])]
         self.object_name = str(params.get("object_name") or DEFAULT_OBJECT)
         self.shots = max(0, int(params.get("shots", DEFAULT_SHOTS)))
-        self.scales = tuple(int(value) for value in params.get("scales") or DEFAULT_SCALES)
+        self.scales = tuple(int(value) for value in params.get("scales") or DEFAULT_SCALES if int(value) > 1)
         self.device = str(spec.get("device") or "cpu")
         self.threads = int(spec.get("threads") or 0)
         self.seed = int(spec.get("seed") or 0)
@@ -110,38 +115,49 @@ class Family:
             ]
         self.text = torch.cat(states, dim=0)
 
-    def embed_windows(self, picture: Any, scale: int) -> Any:
-        """Embed every window of one scale of an image, each alone.
+    def encode(self, patches: Any, cls: Any, indices: Any) -> tuple[Any, Any]:
+        """Run sets of patches through the transformer, each set alone with the class token.
 
         Args:
-            picture: float32 tensor ``(1, 3, 224, 224)`` on the device.
-            scale: the side of a window in patches.
+            patches: the patch embeddings of the image with their positions ``(196, width)``.
+            cls: the class token with its position ``(1, 1, width)``.
+            indices: int64 ``(sets, patches per set)``.
 
         Returns:
-            The L2-normalised embeddings ``(windows, dim)``.
+            ``(pooled, tokens)``: the L2-normalised embedding of each set ``(sets, dim)`` and of each of its
+            patches ``(sets, patches per set, dim)``.
         """
         vision = self.model.visual
-        indices = torch.from_numpy(_winclip.window_indices(GRID, scale)).to(self.device)
-        patches = vision.conv1(picture).flatten(2).transpose(1, 2)[0] + vision.positional_embedding[1:]
-        cls = (vision.class_embedding + vision.positional_embedding[0]).view(1, 1, -1)
-        found = []
-        for start in range(0, int(indices.shape[0]), CHUNK):
-            part = indices[start : start + CHUNK]
-            tokens = torch.cat([cls.expand(int(part.shape[0]), 1, -1), patches[part]], dim=1)
-            pooled, _ = vision._pool(vision.transformer(vision.ln_pre(tokens)))
-            found.append(pooled @ vision.proj)
-        return torch.nn.functional.normalize(torch.cat(found), dim=-1)
+        tokens = torch.cat([cls.expand(int(indices.shape[0]), 1, -1), patches[indices]], dim=1)
+        pooled, outputs = vision._pool(vision.transformer(vision.ln_pre(tokens)))
+        normalize = torch.nn.functional.normalize
+        return normalize(pooled @ vision.proj, dim=-1), normalize(outputs @ vision.proj, dim=-1)
 
-    def embed_image(self, picture: Any) -> Any:
-        """Embed the whole image.
+    def embed(self, picture: Any) -> tuple[Any, dict[int, Any]]:
+        """Embed the whole image, the tokens of its patches and every window of every scale.
 
         Args:
             picture: float32 tensor ``(1, 3, 224, 224)`` on the device.
 
         Returns:
-            The L2-normalised embedding ``(dim,)``.
+            ``(image, by scale)``: the L2-normalised embedding of the image ``(dim,)`` and, by scale, the
+            embeddings ``(rows, dim)``: the patches in the context of the whole image at scale 1, the windows
+            embedded alone at the other scales.
         """
-        return torch.nn.functional.normalize(self.model.encode_image(picture), dim=-1)[0]
+        vision = self.model.visual
+        patches = vision.conv1(picture).flatten(2).transpose(1, 2)[0] + vision.positional_embedding[1:]
+        cls = (vision.class_embedding + vision.positional_embedding[0]).view(1, 1, -1)
+        whole = torch.arange(GRID * GRID, device=self.device).view(1, -1)
+        image, tokens = self.encode(patches, cls, whole)
+        found = {PATCHES: tokens[0]}
+        for scale in self.scales:
+            indices = torch.from_numpy(_winclip.window_indices(GRID, scale)).to(self.device)
+            parts = [
+                self.encode(patches, cls, indices[start : start + CHUNK])[0]
+                for start in range(0, len(indices), CHUNK)
+            ]
+            found[scale] = torch.cat(parts)
+        return image[0], found
 
     def read(self, session: Any, phase: str) -> tuple[list[dict[str, Any]], list[np.ndarray]]:
         """Decode the images of the spec; an unreadable image is skipped.
@@ -168,23 +184,29 @@ class Family:
         return read, arrays
 
     def maps(
-        self, windows: dict[int, Any], bank: dict[int, Any] | None, keep: dict[int, Any] | None = None
-    ) -> np.ndarray:
-        """Turn the window embeddings of one image into its patch map.
+        self,
+        views: tuple[Any, dict[int, Any]],
+        bank: dict[int, Any] | None,
+        keep: dict[int, Any] | None = None,
+    ) -> tuple[np.ndarray, float]:
+        """Turn the embeddings of one image into its patch map and its score.
 
         Args:
-            windows: the embeddings of the windows of the image, by scale.
-            bank: the bank windows by scale (None or empty: zero-shot only).
+            views: the embedding of the image and its embeddings by scale (``embed``).
+            bank: the bank rows by scale (None or empty: zero-shot only).
             keep: boolean tensors of the bank rows that may be neighbours, by scale (None: all).
 
         Returns:
-            float32 ``(14, 14)``.
+            ``(map, score)``: float32 ``(14, 14)`` and the score of the image, both from 0 to 1.
         """
-        zero: list[np.ndarray] = []
+        image, by_scale = views
+        whole = float(_winclip.abnormal_probability((image[None] @ self.text.T).cpu().numpy())[0])
+        zero: list[np.ndarray] = [np.full((GRID, GRID), whole, dtype=np.float32)]
         few: list[np.ndarray] = []
-        for scale, embeddings in windows.items():
-            similarities = (embeddings @ self.text.T).cpu().numpy()
-            zero.append(_winclip.patch_scores(_winclip.abnormal_probability(similarities), GRID, scale))
+        for scale, embeddings in by_scale.items():
+            if scale != PATCHES:
+                similarities = (embeddings @ self.text.T).cpu().numpy()
+                zero.append(_winclip.patch_scores(_winclip.abnormal_probability(similarities), GRID, scale))
             rows = None if bank is None else bank.get(scale)
             if rows is not None and keep is not None:
                 rows = rows[keep[scale]]
@@ -192,22 +214,22 @@ class Family:
                 nearest = (embeddings @ rows.T).max(dim=1).values.cpu().numpy()
                 few.append(_winclip.mean_patch_scores(0.5 * (1.0 - nearest), GRID, scale))
         result: np.ndarray = np.mean(zero, axis=0).astype(np.float32)
-        if few:
-            result = (0.5 * (result + np.mean(few, axis=0))).astype(np.float32)
-        return result
+        if not few:
+            return result, whole
+        visual: np.ndarray = np.mean(few, axis=0)
+        return (0.5 * (result + visual)).astype(np.float32), 0.5 * (whole + float(visual.max()))
 
-    def window_sets(self, array: np.ndarray) -> dict[int, Any]:
-        """Embed the windows of an image at every scale.
+    def views(self, array: np.ndarray) -> tuple[Any, dict[int, Any]]:
+        """Embed an image, its patches and its windows at every scale.
 
         Args:
             array: float32 ``(3, 224, 224)``.
 
         Returns:
-            The embeddings by scale.
+            The views of ``embed``.
         """
         with torch.inference_mode():
-            picture = torch.from_numpy(array[None]).to(self.device)
-            return {scale: self.embed_windows(picture, scale) for scale in self.scales}
+            return self.embed(torch.from_numpy(array[None]).to(self.device))
 
     def fit(self, session: Any) -> dict[str, Any]:
         """Build the few-shot bank from the Normal images and score each of them out of sample.
@@ -224,9 +246,10 @@ class Family:
         groups = [str(item.get("group") or item["id"]) for item in read]
         order = np.random.default_rng(self.seed).permutation(len(read))
         chosen = sorted(int(index) for index in order[: self.shots])
-        windows = [self.window_sets(array) for array in arrays]
+        embedded = [self.views(array) for array in arrays]
+        scales = (PATCHES, *self.scales)
         bank = (
-            {scale: torch.cat([windows[index][scale] for index in chosen]) for scale in self.scales}
+            {scale: torch.cat([embedded[index][1][scale] for index in chosen]) for scale in scales}
             if chosen
             else {}
         )
@@ -234,24 +257,24 @@ class Family:
             scale: np.repeat(
                 np.asarray([groups[index] for index in chosen]), _winclip.window_indices(GRID, scale).shape[0]
             )
-            for scale in self.scales
+            for scale in scales
         }
         scores = np.zeros(len(read), dtype=np.float32)
         with torch.inference_mode():
-            for index, item in enumerate(windows):
+            for index, item in enumerate(embedded):
                 keep = {
                     scale: torch.from_numpy(owners[scale] != groups[index]).to(self.device)
                     for scale in owners
                 }
-                scores[index] = float(self.maps(item, bank, keep).max())
+                scores[index] = self.maps(item, bank, keep)[1]
         vectors = (
-            np.stack([self.image_vector(array) for array in arrays])
-            if arrays
+            np.stack([item[0].cpu().numpy().astype(np.float32) for item in embedded])
+            if embedded
             else np.zeros((0, WIDTH), np.float32)
         )
         self.out_dir.mkdir(parents=True, exist_ok=True)
         arrays_out: dict[str, Any] = {}
-        for scale in self.scales:
+        for scale in scales:
             arrays_out[f"scale{scale}"] = (
                 bank[scale].cpu().numpy() if bank else np.zeros((0, WIDTH), np.float32)
             )
@@ -259,7 +282,7 @@ class Family:
         np.savez(
             self.out_dir / BANK_FILE,
             ids=np.asarray([str(read[index]["id"]) for index in chosen]),
-            scales=np.asarray(self.scales, dtype=np.int32),
+            scales=np.asarray(scales, dtype=np.int32),
             grid=np.asarray([GRID, GRID], dtype=np.int32),
             masked=np.asarray(False),
             **arrays_out,
@@ -279,19 +302,6 @@ class Family:
             "seconds": round(time.perf_counter() - started, 3),
             "device": self.device,
         }
-
-    def image_vector(self, array: np.ndarray) -> np.ndarray:
-        """Give the global embedding of an image.
-
-        Args:
-            array: float32 ``(3, 224, 224)``.
-
-        Returns:
-            float32 ``(dim,)``.
-        """
-        with torch.inference_mode():
-            vector: np.ndarray = self.embed_image(torch.from_numpy(array[None]).to(self.device)).cpu().numpy()
-        return vector.astype(np.float32)
 
     def predict(self, session: Any) -> dict[str, Any]:
         """Score the images of the spec, with the bank of a ``fit`` when it has rows.
@@ -333,9 +343,10 @@ class Family:
             except _embedding.UNREADABLE as error:
                 _common.warn_unreadable(session, image["id"], error)
                 continue
+            views = self.views(array)
             with torch.inference_mode():
-                heat = self.maps(self.window_sets(array), bank)
-            answers.append((str(image["id"]), heat, float(heat.max()), self.image_vector(array)))
+                heat, score = self.maps(views, bank)
+            answers.append((str(image["id"]), heat, score, views[0].cpu().numpy().astype(np.float32)))
         return answers
 
     def self_check(self, session: Any) -> dict[str, Any]:
@@ -350,17 +361,22 @@ class Family:
         self.random_weights = True
         self.load()
         array = np.random.default_rng(0).standard_normal((3, SIZE, SIZE)).astype(np.float32)
-        windows = self.window_sets(array)
+        views = self.views(array)
         session.progress("self_check", 1, 1)
         checks: list[str] = []
         if tuple(self.text.shape) == (2, int(self.model.visual.proj.shape[1])):
             checks.append("text")
         if all(
             int(item.shape[0]) == _winclip.window_indices(GRID, scale).shape[0]
-            for scale, item in windows.items()
+            for scale, item in views[1].items()
         ):
             checks.append("windows")
-        heat = self.maps(windows, None)
-        if heat.shape == (GRID, GRID) and float(heat.min()) >= 0.0 and float(heat.max()) <= 1.0:
+        heat, score = self.maps(views, None)
+        if (
+            heat.shape == (GRID, GRID)
+            and float(heat.min()) >= 0.0
+            and float(heat.max()) <= 1.0
+            and 0 <= score <= 1
+        ):
             checks.append("map")
         return {"ok": len(checks) == 3, "checks": checks}

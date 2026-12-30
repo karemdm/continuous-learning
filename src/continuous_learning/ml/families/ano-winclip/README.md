@@ -2,9 +2,10 @@
 
 WinCLIP for the anomaly type: CLIP compares windows of each image (2 x 2 and 3 x 3 patches) with sentences that
 describe the normal and the defective object, so it works with no Normal image (zero-shot); with Normal images it
-also compares the windows with those of 1, 2 or 4 of them (`shots`). Nothing is trained. A cold start before any
-label, and a family to compare with `ano-anomalydino` when there are a few Normal images. The word that names the
-object (`object_name`) goes into the sentences. Needs the extra `openclip` (OpenCLIP).
+also compares the windows and patches with those of 1, 2 or 4 of them (`shots`). The image score comes from the
+whole image (with the largest few-shot patch when there are shots), the map from the windows. Nothing is trained. A
+cold start before any label, and a family to compare with `ano-anomalydino` when there are a few Normal images. The
+word that names the object (`object_name`) goes into the sentences. Needs the extra `openclip` (OpenCLIP).
 
 | Variant | Input | Weights | Licence | Default on |
 |---|---|---|---|---|

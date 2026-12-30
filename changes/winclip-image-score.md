@@ -1,0 +1,1 @@
+- Anomaly: `ano-winclip` scores an image from the whole image (and its closest Normal patches with shots), as in the paper, instead of its largest window, which ranked the images close to chance.

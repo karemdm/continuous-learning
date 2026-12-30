@@ -1,7 +1,7 @@
 {
   "manifest_version": 1,
   "id": "ano-winclip",
-  "family_version": 1,
+  "family_version": 2,
   "functionality": "anomaly",
   "approach": "normal_only",
   "name": {"pt": "WinCLIP", "en": "WinCLIP"},
