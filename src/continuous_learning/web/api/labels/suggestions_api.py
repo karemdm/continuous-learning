@@ -132,7 +132,7 @@ def get_box_sample(
     task: Annotated[int | None, Query(ge=1)] = None,
     job: Annotated[int | None, Query(ge=1)] = None,
 ) -> BoxSampleOut | MaskSampleOut:
-    """Draw a seeded sample of the suggestions of a level, a few of every class.
+    """Draw a seeded simple random sample of the suggestions of a level.
 
     Args:
         project_id: the project.
@@ -146,8 +146,8 @@ def get_box_sample(
         job: draw only from this job of the task; it needs ``task``.
 
     Returns:
-        The boxes (``boxes``) or the masks and regions (``masks``) drawn, class by class in turn; fewer than
-        ``n`` when the scope has fewer.
+        The boxes (``boxes``) or the masks and regions (``masks``) drawn at random, in random order; fewer
+        than ``n`` when the scope has fewer.
     """
     pool = scope_pool(labels, tasks, project_id, annotation_type, task, job)
     if annotation_type in SHAPE_TYPES:
@@ -179,8 +179,8 @@ def get_box_bound(
         wrong: how many of them were wrong (at most ``checked``).
 
     Returns:
-        ``k`` for "up to about 1 in k may still be wrong": the rule of three for no wrong one, the Wilson 95%
-        bound otherwise. 422 ``type_not_available`` for an unknown type,
+        ``k`` for "up to about 1 in k may still be wrong": the exact one-sided 95% upper bound
+        (Clopper-Pearson) of the share of wrong ones. 422 ``type_not_available`` for an unknown type,
         ``invalid_request`` for ``wrong`` above ``checked``; 404 ``project_not_found`` or ``type_not_found``.
     """
     require_scope_type(annotation_type)

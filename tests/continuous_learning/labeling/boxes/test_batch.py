@@ -40,22 +40,50 @@ def test_the_summary_counts_boxes_and_images_per_level():
     assert summarize([]).boxes == {"likely": 0, "uncertain": 0}
 
 
-def test_a_sample_is_seeded_and_takes_the_classes_in_turn():
+def dominated(frequent, rare, others=1):
+    """A pool of Likely boxes where class c0 has ``frequent`` boxes and each other class ``rare``."""
+    boxes = [box(number, "c0", "likely", 0.9) for number in range(frequent)]
+    for other in range(1, others + 1):
+        boxes += [box(f"{other}-{number}", f"c{other}", "likely", 0.9) for number in range(rare)]
+    return [("i1", boxes)]
+
+
+def test_a_sample_is_seeded_and_drawn_from_one_level():
     first = sample(pool(), "likely", 3, 7)
     assert first == sample(pool(), "likely", 3, 7)
-    assert len(first) == 3 and {item["class_id"] for item in first} == {"c1", "c2"}
-    assert sorted(item["class_id"] for item in first[:2]) == ["c1", "c2"]
+    assert len(first) == 3 and all(item["level"] == "likely" for item in first)
     assert len(sample(pool(), "likely", 50, 1)) == 4
     assert sample(pool(), "uncertain", 5, 1)[0]["level"] == "uncertain"
     assert sample([], "likely", 5, 1) == []
 
 
-def test_the_error_bound_is_the_rule_of_three_or_the_wilson_bound():
-    assert error_bound(30, 0) == 10  # 3 / 30
-    assert error_bound(30, 1) == 5  # Wilson 95% upper bound is about 17%: 1 in 5.8, down to 5
+def test_a_dominant_class_fills_the_sample_in_its_share_of_the_batch():
+    batch = dominated(900, 20, others=5)  # c0 is 90% of the batch
+    drawn = [sample(batch, "likely", 30, seed) for seed in range(200)]
+    shares = [sum(item["class_id"] == "c0" for item in items) / 30 for items in drawn]
+    assert 0.87 < sum(shares) / len(shares) < 0.93  # not 5 of 30, as taking the six classes in turn gave
+
+
+def test_the_bound_holds_for_the_batch_when_one_class_dominates():
+    batch = dominated(1000, 15)
+    wrong_ids = {f"s{number}" for number in range(300)}  # 30% of c0 wrong, c1 all right: 29.6% of the batch
+    true_share = len(wrong_ids) / 1015
+    missed = 0
+    for seed in range(400):
+        drawn = sample(batch, "likely", 30, seed)
+        k = error_bound(30, sum(item["id"] in wrong_ids for item in drawn))
+        missed += 1 / k < true_share
+    assert missed / 400 <= 0.05  # a one-sided 95% bound is below the truth at most 1 time in 20
+
+
+def test_the_error_bound_is_the_exact_one_sided_95_bound():
+    assert error_bound(30, 0) == 10  # 1 - 0.05 ** (1 / 30) = 9.5%, about the rule of three
+    assert error_bound(30, 1) == 6  # Clopper-Pearson upper bound 14.9%: 1 in 6.7, down to 6
+    assert error_bound(30, 2) == 5
     assert error_bound(12, 0) == 4
-    assert error_bound(8, 0) == 2  # 3 / 8 allows 1 in 2.67: down, never up to 3
+    assert error_bound(8, 0) == 3  # 31.2% allows 1 in 3.2: down, never up to 4
     assert error_bound(7, 0) == 2
+    assert error_bound(300, 0) == 100
     assert error_bound(30, 30) == 1
     assert error_bound(1, 0) == 1
     assert error_bound(0, 0) is None

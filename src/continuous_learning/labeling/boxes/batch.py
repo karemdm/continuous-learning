@@ -10,15 +10,16 @@ and nothing is written.
 - ``summarize`` counts boxes and images per level and gives the ``thresholds`` of the slider of the Label
   screen: score cutoffs placed by *rank* of the scores of the scope, so every step of the slider adds a
   similar number of boxes. The first step is 0 (every suggestion).
-- ``sample`` draws a seeded sample of the boxes of one level, class by class in turn, so a person can
-  check a few boxes of every class before accepting the rest as they are.
+- ``sample`` draws a seeded simple random sample of the boxes of one level, in random order, so every box of
+  the batch has the same chance to be checked whatever its class, and the first boxes checked are a random
+  sample too. A class that makes up most of the batch makes up most of the sample.
 - ``error_bound`` turns what the person found in the sample into the ``k`` of "up to about 1 in k may still be
-  wrong" (rule of three, or the Wilson bound when a box was wrong). It is a bound, never "safe".
+  wrong": the exact one-sided 95% upper bound (Clopper-Pearson) of the share of wrong boxes, valid for the
+  whole batch because the sample is a simple random one. It is a bound, never "safe".
 """
 
 import math
 import random
-from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -29,7 +30,7 @@ LEVELS: tuple[str, ...] = (LIKELY, UNCERTAIN)
 STEPS = 20  # the slider has this many positions above "everything"
 SAMPLE_DEFAULT = 30  # a sample of 30 boxes bounds the error at about 1 in 10 when all are right
 SAMPLE_MAX = 300
-WILSON_Z = 1.96  # 95%
+BOUND_RISK = 0.05  # the one-sided 95% upper bound of the share of wrong boxes
 
 WHOLE_IMAGE = (0.0, 0.0, 1.0, 1.0)  # the ``bbox`` of the suggested class of a whole image
 
@@ -96,9 +97,11 @@ def summarize(pool: Pool) -> BoxSummary:
 
 
 def sample(pool: Pool, level: str, count: int, seed: int) -> list[JsonObject]:
-    """Draw a seeded sample of the suggested boxes of one level, taking the classes in turn.
+    """Draw a seeded simple random sample of the suggested boxes of one level, in random order.
 
-    The same pool, level, count and seed give the same sample, so a person can come back to it.
+    Every box of the level has the same chance to be drawn, so the share of wrong boxes in the sample (or in
+    its first boxes) estimates the share in the whole batch, whatever the mix of classes. The same pool,
+    level, count and seed give the same sample, so a person can come back to it.
 
     Args:
         pool: the suggested boxes of each image pending review.
@@ -109,39 +112,50 @@ def sample(pool: Pool, level: str, count: int, seed: int) -> list[JsonObject]:
     Returns:
         ``[{image_id, id, kind, class_id, bbox, level}]``, at most ``count`` (fewer when the scope has fewer).
     """
-    by_class: dict[str, list[JsonObject]] = defaultdict(list)
-    for image_id, suggestions in pool:
-        for item in suggestions:
-            if item.get("level") == level:
-                by_class[str(item["class"])].append(
-                    {
-                        "image_id": image_id,
-                        "id": str(item["id"]),
-                        "kind": str(item.get("kind", "box")),
-                        "class_id": str(item["class"]),
-                        "bbox": [float(value) for value in item.get("bbox", WHOLE_IMAGE)],
-                        "level": level,
-                    }
-                )
-    chance = random.Random(seed)
-    queues = [by_class[name] for name in sorted(by_class)]
-    for queue in queues:
-        chance.shuffle(queue)
-    chosen: list[JsonObject] = []
-    while len(chosen) < count and any(queues):
-        for queue in queues:
-            if queue and len(chosen) < count:
-                chosen.append(queue.pop())
-    return chosen
+    items: list[JsonObject] = [
+        {
+            "image_id": image_id,
+            "id": str(item["id"]),
+            "kind": str(item.get("kind", "box")),
+            "class_id": str(item["class"]),
+            "bbox": [float(value) for value in item.get("bbox", WHOLE_IMAGE)],
+            "level": level,
+        }
+        for image_id, suggestions in pool
+        for item in suggestions
+        if item.get("level") == level
+    ]
+    return random.Random(seed).sample(items, min(max(count, 0), len(items)))
+
+
+def _at_most(wrong: int, checked: int, share: float) -> float:
+    """Give the chance of at most ``wrong`` wrong boxes in ``checked`` when a share ``share`` is wrong.
+
+    Args:
+        wrong: the number of wrong boxes, at least 0.
+        checked: the number of boxes checked, above ``wrong``.
+        share: the share of wrong boxes, strictly between 0 and 1.
+
+    Returns:
+        The binomial probability ``P(X <= wrong)``.
+    """
+    log_right, log_wrong = math.log1p(-share), math.log(share)
+    total = 0.0
+    for found in range(wrong + 1):
+        log_ways = math.lgamma(checked + 1) - math.lgamma(found + 1) - math.lgamma(checked - found + 1)
+        total += math.exp(log_ways + found * log_wrong + (checked - found) * log_right)
+    return total
 
 
 def error_bound(checked: int, wrong: int) -> int | None:
-    """Say how rare the wrong boxes of a batch still are after a person checked a sample of it.
+    """Say how rare the wrong boxes of a batch still are after a person checked a random sample of it.
 
-    With no wrong box in the sample the bound is the rule of three (``3 / checked``); with one or more it is
-    the Wilson 95% upper bound of the share. The answer is the ``k`` of "up to about 1 in k may still be
-    wrong", rounded down to a whole number (a tiny tolerance keeps exact results such as
-    10.0 from falling to 9), so the claim never promises a rarer error than the bound allows.
+    The bound is the exact one-sided 95% upper bound (Clopper-Pearson) of the share of wrong boxes: the
+    largest share under which finding at most ``wrong`` wrong boxes in ``checked`` still has a chance of 5%
+    or more. With no wrong box it is ``1 - 0.05 ** (1 / checked)``, about the rule of three (``3 / checked``).
+    The sample is a simple random one of the batch (``sample``), so the bound holds for the whole batch. The
+    answer is the ``k`` of "up to about 1 in k may still be wrong", rounded down to a whole number, so the
+    claim never promises a rarer error than the bound allows.
 
     Args:
         checked: how many boxes the person checked.
@@ -152,11 +166,14 @@ def error_bound(checked: int, wrong: int) -> int | None:
     """
     if checked <= 0:
         return None
-    share = min(max(wrong, 0), checked) / checked
-    if wrong <= 0:
-        upper = min(1.0, 3 / checked)
-    else:
-        z2 = WILSON_Z**2
-        spread = WILSON_Z * math.sqrt(share * (1 - share) / checked + z2 / (4 * checked**2))
-        upper = min(1.0, (share + z2 / (2 * checked) + spread) / (1 + z2 / checked))
-    return max(1, math.floor(1 / upper + 1e-9))
+    wrong = min(max(wrong, 0), checked)
+    if wrong == checked:
+        return 1
+    low, high = wrong / checked, 1.0
+    for _ in range(100):  # bisection: the chance falls as the share grows
+        middle = (low + high) / 2
+        if middle > 0 and _at_most(wrong, checked, middle) > BOUND_RISK:
+            low = middle
+        else:
+            high = middle
+    return max(1, math.floor(1 / high))

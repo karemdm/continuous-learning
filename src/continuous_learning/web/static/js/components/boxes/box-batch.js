@@ -2,17 +2,19 @@
  * "Accept the likely" of the Label screen of boxes: the dialog that accepts every Likely
  * suggested box of the scope as it is, after a person checked a sample.
  *
- * The dialog counts the boxes and images, opens a seeded sample (a third of the batch, from 10 up to 30 boxes, class by
- * class, cropped from the image) that the person marks right or wrong, with the mouse or the keys (1 right, 2 wrong,
- * arrows to move), and says how rare the wrong ones may still be ("30 of 30 right: up to about 1 in 10 may still be
- * wrong", the `k` comes from the core). Then "Accept as they are" queues a light job (progress, Cancel), leaving out
- * the images of what was marked wrong (they stay to review one by one); the boxes become `accepted_batch`, which is not an example, unless the person ticks "Also use as examples". Images the job
- * could not write are listed with the reason, with an Undo that takes the batch back. Nothing is ever called safe.
+ * The dialog counts the boxes and images, opens a seeded sample (a third of the batch, from 10 up to 30 boxes drawn
+ * at random from the batch, cropped from the image) that the person marks right or wrong, with the mouse or the keys
+ * (1 right, 2 wrong, arrows to move), and says how rare the wrong ones may still be ("30 of 30 right: up to about
+ * 1 in 10 may still be wrong", the `k` comes from the core). Then "Accept as they are" queues a light job (progress,
+ * Cancel), leaving out the images of what was marked wrong (they stay to review one by one); the boxes become
+ * `accepted_batch`, which is not an example, unless the person ticks "Also use as examples" (those marked right in
+ * the sample are written `confirmed` and teach). Images the job could not write are listed with the reason, with an
+ * Undo that takes the batch back. Nothing is ever called safe.
  *
  * The same dialog serves the segmentation type (`shaped`): the sample is of masks and regions, each crop shows the
- * pixels of the suggestion tinted over the image, the words say masks, and there is no "Also use as examples" (masks
- * and regions never teach this way). It also serves the types of a class of the whole image (`whole`): the sample
- * shows the images with their suggested class, and there is no "Also use as examples" either.
+ * pixels of the suggestion tinted over the image, the words say masks, and there is no "Also use as examples"
+ * (the batch of masks and regions never teaches). It also serves the types of a class of the whole image
+ * (`whole`): the sample shows the images with their suggested class, and there is no "Also use as examples" either.
  * @module components/boxes/box-batch
  */
 
@@ -297,7 +299,7 @@ function cardOf(s, item, place) {
 }
 
 /**
- * Open the sample: the seeded draw of 30 Likely boxes, class by class.
+ * Open the sample: the seeded random draw of up to 30 Likely boxes.
  * @param {Object} s - the state of the dialog.
  * @returns {Promise<void>} resolves when the cards are shown.
  */
