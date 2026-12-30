@@ -249,6 +249,7 @@ def test_an_area_colour_is_only_an_accent_on_the_navigation():
 
 CLASSES = [f"class-{n}" for n in range(1, len(PALETTE) + 1)]
 HEAT = [f"heat-{n}" for n in range(1, 8)]
+SERIES = [f"series-{n}" for n in range(1, 9)]
 IMAGE_GREYS = {"mid-grey": "#808080", "near-black": "#202020", "near-white": "#e0e0e0"}
 # CIE76 (Euclidean distance in CIELAB, D65): below this a pair needs another code than colour
 MIN_DELTA_E = 10.0
@@ -395,6 +396,19 @@ def test_the_heatmap_ramp_rises_in_lightness_and_stays_apart_for_everyone():
         assert min(steps) >= 12, (kind, steps)
 
 
+def test_the_chart_series_stand_out_from_the_surface_and_from_the_next_series_for_everyone():
+    # a series has a marker shape, a legend and a table view beside its colour, so 2:1 is the floor in light;
+    # the dark steps reach 3:1
+    for theme, floor in ((0, 2), (1, 3)):
+        surface = COLOURS["surface"][theme]
+        low = [name for name in SERIES if ratio(COLOURS[name][theme], surface) < floor]
+        assert not low, (theme, low)
+        for kind in (None, *CVD):
+            seen = [seen_by(COLOURS[name][theme], kind) for name in SERIES]
+            steps = [math.dist(a, b) for a, b in zip(seen, seen[1:], strict=False)]
+            assert min(steps) >= 12, (theme, kind, steps)
+
+
 def grey(level: int) -> str:
     """A grey ``#rrggbb`` of one level (0 to 255)."""
     return "#" + f"{level:02x}" * 3
@@ -463,7 +477,8 @@ def test_one_brand_colour_paints_every_primary_action():
 
 def test_every_colour_token_is_measured():
     measured = {name for spec in (TEXT_PAIRS, UI_PAIRS) for pair in spec for name in pair}
-    measured |= set(CLASSES) | set(HEAT) | {"on-class-dark", "on-class-light"}  # by the tests above
+    # by the tests above
+    measured |= set(CLASSES) | set(HEAT) | set(SERIES) | {"on-class-dark", "on-class-light"}
     # --border and --border-strong are decoration only (cards, dividers, table frames, kbd)
     unmeasured = sorted(set(COLOURS) - measured - {"border", "border-strong"})
     assert not unmeasured, f"colour tokens without a contrast check: {unmeasured}"
