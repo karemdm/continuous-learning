@@ -1,0 +1,1 @@
+- Fixed: the language switch of the top bar lists Português before English like the menu and Settings.

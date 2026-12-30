@@ -126,7 +126,7 @@
             </div>
           </div>
           <div class="segmented topbar-lang" role="group" aria-label="{{ t['ui.language.label'] }}" data-i18n-aria-label="ui.language.label">
-            {%- for choice in ("en", "pt") %}
+            {%- for choice in ("pt", "en") %}
             <button type="button" data-lang-pick="{{ choice }}" lang="{{ choice }}" aria-pressed="false"
                     title="{{ t['ui.language.' ~ choice] }}">{{ choice | upper }}</button>
             {%- endfor %}
