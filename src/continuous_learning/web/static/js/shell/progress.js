@@ -22,7 +22,8 @@ export function progressFraction(labeled, total) {
  * Say the progress of labelling in words.
  * @param {number} labeled - images with a label.
  * @param {number} total - all the images.
- * @param {string} [key] - the text: of all the images, or `ui.label.progress.rest` of those not kept to measure.
+ * @param {string} [key] - the text: of all the images, or `ui.label.progress.rest` of the images to teach
+ *   (those not kept to measure).
  * @returns {string} for example "59 of 128 labeled (46%)".
  */
 export function progressSentence(labeled, total, key = "ui.label.progress.text") {
