@@ -18,7 +18,7 @@ from continuous_learning.cli_api.transport import ApiError, Transport
 from continuous_learning.core.errors_ml import EpochsNeedFinetune, FamilyNotOfType, FamilyNotTrainable
 from continuous_learning.core.errors_projects import TypeChoiceNeeded
 from continuous_learning.labeling.classes.constants import OBJECT_TYPES
-from continuous_learning.ml.catalog.families import TEST_PREFIX
+from continuous_learning.ml.catalog.prefixes import TEST_PREFIX
 
 FINETUNE = "finetune"  # the approach of a family that trains (``POST .../train``)
 FAMILY_HELP = (

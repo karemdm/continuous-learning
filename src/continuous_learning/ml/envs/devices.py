@@ -26,6 +26,7 @@ from typing import Any
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_ml import DeviceUnavailable, MlPythonUnavailable
 from continuous_learning.core.storage import write_bytes
+from continuous_learning.ml.core.bench_defaults import DEFAULT_DEVICE
 from continuous_learning.ml.core.runner import CREATION_FLAGS, mask_secrets
 from continuous_learning.paths import WORKERS_DIR
 
@@ -34,7 +35,7 @@ PROBE_TIMEOUT = 180.0  # seconds; the first import of torch on a cold disk is sl
 PROBE_RETRY = 30.0  # seconds before a failed probe is asked again (a busy machine can time it out)
 QUICK = "--quick"  # the probe does not import torch
 CPU_BUILD = "+cpu"  # the local version of a torch built without CUDA (the managed environment on a CPU)
-AUTO = "auto"
+AUTO = DEFAULT_DEVICE
 CPU = "cpu"
 MPS = "mps"
 CUDA = "cuda"

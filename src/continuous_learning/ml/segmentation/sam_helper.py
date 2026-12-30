@@ -36,6 +36,7 @@ from PIL import Image
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_ml import SamDecodeFailed, WorkerCrashed, WorkerProtocol, WorkerTimeout
+from continuous_learning.core.process_tree import kill_tree
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.core.protocol import ERROR, HELLO, PROGRESS, REPLY, ProtocolError, parse_line
 from continuous_learning.ml.core.runner import (
@@ -44,7 +45,6 @@ from continuous_learning.ml.core.runner import (
     RUN_SCRIPT,
     Context,
     failure,
-    kill_tree,
     log_tail,
     mask_secrets,
     pump,

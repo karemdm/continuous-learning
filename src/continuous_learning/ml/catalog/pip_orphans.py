@@ -13,8 +13,8 @@ from pathlib import Path
 
 import psutil
 
+from continuous_learning.core.process_tree import kill_tree
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.ml.core.runner import kill_tree
 
 LOGGER = logging.getLogger(__name__)
 
