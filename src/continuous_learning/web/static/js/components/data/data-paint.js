@@ -237,10 +237,10 @@ function paintContext(s, importing, shown) {
     project.textContent = t("ui.data.context", { images, tasks, progress: progressSentence(labeledTotal, labelable) });
     return;
   }
-  // the images kept to measure come first and the progress counts the others, so the numbers add up to the images
+  // the images to teach and the images kept to measure, each named, so the two numbers add up to the images
   const kept = t("ui.data.count.references", { number: formatNumber(references) });
-  const rest = labelable > 0 ? ` · ${progressSentence(labeledTotal, labelable, "ui.label.progress.rest")}` : "";
-  project.textContent = t("ui.data.context", { images, tasks, progress: `${kept}${rest}` });
+  const teach = labelable > 0 ? `${progressSentence(labeledTotal, labelable, "ui.label.progress.rest")} · ` : "";
+  project.textContent = t("ui.data.context", { images, tasks, progress: `${teach}${kept}` });
 }
 
 /**

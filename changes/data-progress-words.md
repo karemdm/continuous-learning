@@ -1,0 +1,1 @@
+- Data: the header names both parts of the images, “20 labeled of 92 images to teach (22%) · 40 kept to measure”, instead of “of the other 92”.

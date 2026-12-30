@@ -166,7 +166,7 @@ def test_the_data_header_says_how_many_images_are_kept_to_measure():
         """,
     )
     kept, plain, plain_title, all_kept = shown
-    assert kept[0] == "240 images · 1 task · 130 kept to measure · 70 of the other 110 labeled (64%)"
+    assert kept[0] == "240 images · 1 task · 70 labeled of 110 images to teach (64%) · 130 kept to measure"
     assert kept[1] == "ui.labeled.report.reference_hint"
     assert plain == "240 images · 1 task · 70 of 240 labeled (29%)" and plain_title == ""
     assert all_kept == "3 images · 1 task · 3 kept to measure"
