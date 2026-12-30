@@ -9,14 +9,16 @@ I18N_URL = json.dumps(STATIC_DIR.joinpath("js", "shell", "i18n.js").as_uri())
 
 
 @needs_node
-def test_with_the_clusters_hidden_the_empty_selection_never_mentions_a_cluster():
-    # hidden clusters still read "Pick a cluster or draw on the map"
-    code = "[[true, true], [true, false], [false, true], [false, false]].map(([c, f]) => emptyKey(c, f))"
+def test_the_empty_selection_points_to_the_check_in_curation_and_to_the_map_in_map():
+    # Curation lost the map: its empty line names the check above;
+    # with the clusters hidden the line of Map never names a cluster
+    code = "[[false, true], [true, true], [true, false]].map(([m, c]) => emptyKey(m, c))"
     keys = node_json(("components", "curation", "curation-findings-view.js"), "emptyKey", code)
     assert keys[:2] == ["ui.curation.nothing_selected", "ui.curation.nothing_selected_plain"]
     for lang in ("pt", "en"):
-        hidden = [texts(lang)[key] for key in keys[2:]]
-        assert all("cluster" not in text.lower() for text in hidden), hidden
+        assert "map" not in texts(lang)[keys[0]].lower()  # "mapa" in pt
+        assert "cluster" not in texts(lang)[keys[2]].lower()
+    assert texts("en")[keys[1]] == "Nothing selected. Pick a cluster or draw on the map."
 
 
 @needs_node

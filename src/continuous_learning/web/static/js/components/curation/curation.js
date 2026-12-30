@@ -301,6 +301,7 @@ function show(s, on, mode = CHECKS_MODE) {
   if (on && mode !== s.mode) {
     s.mode = mode;
     arrange(s);
+    paintSummary(s);  // the empty selection says what to do in the tab shown
   }
   if (on && !s.loaded) {
     s.loaded = true;
@@ -543,7 +544,7 @@ function paintSummary(s) {
   s.gridLine.textContent = gridLineText(s);
   s.gridLine.hidden = s.gridLine.textContent === "";
   if (summary === null || summary.count === 0) {
-    s.summaryLine.replaceChildren(...emptySelection(s, (check) => setCheck(s, check)), left ? el("span", { text: left }) : "");
+    s.summaryLine.replaceChildren(emptySelection(s), left ? el("span", { text: ` ${left}` }) : "");
     return;
   }
   s.summaryLine.textContent = `${selectedText(summary)}${left ? `. ${left}` : ""}`;

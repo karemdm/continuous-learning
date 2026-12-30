@@ -202,12 +202,13 @@ export function onKey(s, g, event) {
 }
 
 /**
- * Give the focus back to the chip or region of the group shown, else to what opened the gallery.
+ * Give the focus back to the chip or region of the group shown when the map is on screen (the Map tab), else to what
+ * opened the gallery (in Curation the cluster buttons and the regions are hidden with the map).
  * @param {Object} s - the state of the tab.
  * @param {Object} g - the state of the gallery.
  */
 function giveFocusBack(s, g) {
-  const selector = !g.group ? null : g.group.kind === "cluster" ? `.cur-clusters [data-cluster="${g.group.id}"]` : `.cur-region[data-region="${g.group.id}"] input[type="checkbox"]`;
+  const selector = !g.group || s.mapRow?.hidden ? null : g.group.kind === "cluster" ? `.cur-clusters [data-cluster="${g.group.id}"]` : `.cur-region[data-region="${g.group.id}"] input[type="checkbox"]`;
   const target = (selector && s.element.querySelector(selector)) || g.opener;
   target?.focus?.();
 }
