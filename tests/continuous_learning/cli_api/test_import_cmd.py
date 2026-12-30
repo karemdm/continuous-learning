@@ -65,6 +65,14 @@ def test_importing_a_folder_with_no_image_is_an_error(capsys, tmp_path, kind):
     assert json.loads(capsys.readouterr().err.splitlines()[-1])["error"]["code"] == "folder_has_no_image"
 
 
+def test_a_folder_with_only_other_files_is_refused_like_an_empty_one(capsys, tmp_path):
+    project = make_project(capsys)
+    (tmp_path / "other").mkdir()
+    (tmp_path / "other" / "readme.txt").write_text("x")
+    assert main(["import", "images", "--project", project, str(tmp_path / "other"), "--json"]) == 1
+    assert json.loads(capsys.readouterr().err.splitlines()[-1])["error"]["code"] == "folder_has_no_image"
+
+
 def test_an_export_never_overwrites_a_folder(capsys, dataset, tmp_path):
     project = make_project(capsys)
     out = tmp_path / "out"

@@ -351,13 +351,13 @@ def imported_nothing(job: dict[str, Any]) -> bool:
         job: a job as ``GET /api/jobs/{id}`` gives it.
 
     Returns:
-        True for an ``import_images`` job that is done and whose counts are all zero.
+        True for an ``import_images`` job that is done and whose counts are all zero, whatever other files
+        (not images) it ignored.
     """
-    return (
-        job.get("kind") == "import_images"
-        and job.get("state") == "done"
-        and import_counts(job.get("result") or {}) == ["0 added"]
-    )
+    if job.get("kind") != "import_images" or job.get("state") != "done":
+        return False
+    counts = import_counts(job.get("result") or {})
+    return [part for part in counts if not part.endswith(" ignored")] == ["0 added"]
 
 
 def export_counts(result: dict[str, Any]) -> list[str]:

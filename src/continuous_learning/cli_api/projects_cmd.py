@@ -22,7 +22,8 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     projects = commands.add_parser(
         "projects", parents=[common_options()], help="list, create or delete projects"
     )
-    actions = projects.add_subparsers(dest="action", metavar="action", required=True)
+    actions = projects.add_subparsers(dest="action", metavar="action")
+    projects.set_defaults(action="list")  # no action lists, as jobs does
     actions.add_parser(
         "list", parents=[common_options(True)], help="list the projects", description="List the projects."
     )
