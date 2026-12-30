@@ -122,6 +122,7 @@
 .run-title h2 { font-size: var(--text-lg); overflow-wrap: anywhere; }
 .run-card .metrics:has(> .metric:only-child) { grid-template-columns: minmax(0, 22rem); }  /* one number (image AUROC) is a tile, not a band across the page */
 .run-card .metrics .metric-value { white-space: normal; }  /* a value in words ("20 images · 37 boxes") wraps in a narrow tile instead of widening the page */
+.run-card .metrics + p { margin-block-start: var(--space-3); }  /* the note under the tiles keeps the gap of a section after a card */
 .curves { display: grid; gap: var(--space-2); justify-items: start; }
 .chart-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--space-4); inline-size: 100%; }
 .chart-figure { margin: 0; padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); min-inline-size: 0; }
