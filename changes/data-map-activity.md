@@ -1,0 +1,1 @@
+- An embedding or map job in Activity opens the Map tab of Data (`?tab=map`); the checks still open Curation.

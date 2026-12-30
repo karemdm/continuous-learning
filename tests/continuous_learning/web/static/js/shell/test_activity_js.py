@@ -476,7 +476,8 @@ def test_every_row_opens_where_its_job_shows_whatever_its_state():
         return [of("ml_train"), of("learn_and_suggest"), of("ml_measure"), of("ml_train", "running"), of("ml_train", "done", null), of("unknown"),
           of("ml_embed"), of("curation_map", "queued"), of("ml_install_extra", "done", null), of("ml_export_model"),
           mod.jobHref({ id: "j9", kind: "import_project", project: null, state: "done", result: { project: "p0007" } }),
-          mod.jobHref({ id: "j9", kind: "ml_export_model", project: "p0001", state: "done", params: { model: 3 } })];
+          mod.jobHref({ id: "j9", kind: "ml_export_model", project: "p0001", state: "done", params: { model: 3 } }),
+          of("curation_health")];
         """,
     )
     assert shown == [
@@ -486,12 +487,13 @@ def test_every_row_opens_where_its_job_shows_whatever_its_state():
         "#/p/p0001/models/runs?run=j9",  # a running training opens its run too
         None,
         None,
-        "#/p/p0001/data?tab=curation",
-        "#/p/p0001/data?tab=curation",
+        "#/p/p0001/data?tab=map",  # the embeddings and the map show on the Map tab
+        "#/p/p0001/data?tab=map",
         "#/settings/components",  # a job of the application
         "#/p/p0001/models/versions",
         "#/p/p0007/overview",  # the project the import made
         "#/p/p0001/models/versions?version=3",  # an export of a model opens the version it exports
+        "#/p/p0001/data?tab=curation",  # a check shows on Curation
     ]
 
 

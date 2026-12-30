@@ -129,7 +129,8 @@ the chip that lists them is named "Running and waiting" like the panel. Under th
 ended, paused ones included: a paused one says what it kept (a training, the epochs it finished out of all of them) and has **Resume**. The panel and the Activity page list the running and waiting jobs first, then the
 ended ones by the time they ended, newest first, one row per action: the embedding a learning or a suggestion reads
 first is in the row of that action, and every ended row (done, cancelled or failed) says how long it ran, its
-earlier attempts and steps included. A learning, by examples or by training, has one name in every row, "Learning"
+earlier attempts and steps included. A row opens where its job shows (a learning its run; the embedding of the images and the
+map the Map tab of Data, a check its Curation tab). A learning, by examples or by training, has one name in every row, "Learning"
 ("Aprendizado"; "Learning"/"Aprendendo" while it runs), and the badge says whether it is done, cancelled or failed; a
 measure is "Version measure" ("Medida da versão"). A running learning has that one name on every screen, with the step it
 reports and the count and time left of that step: the learn panel of Data and Label ("Learning · Reading
