@@ -9,7 +9,6 @@ The server is reached directly, never through a proxy of the environment (``HTTP
 every request and answer of the command, and could not reach the loopback address of this computer anyway.
 """
 
-import asyncio
 import importlib
 import json
 import time
@@ -27,6 +26,8 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import workspace_key
 
 if TYPE_CHECKING:
+    import asyncio
+
     from fastapi import FastAPI
 
     from continuous_learning.core.scheduler import Scheduler
@@ -216,7 +217,7 @@ class HttpTransport:
 class InProcessTransport:
     """Calls the app run inside this process, through ASGI, with no socket."""
 
-    def __init__(self, app: "FastAPI", settings: Settings, loop: asyncio.AbstractEventLoop) -> None:
+    def __init__(self, app: "FastAPI", settings: Settings, loop: "asyncio.AbstractEventLoop") -> None:
         """Keep the app, which the caller started with its lifespan.
 
         Args:
@@ -373,7 +374,7 @@ def connect(settings: Settings) -> Iterator[Transport]:
         return
     with silent_logging():
         app = build_app(settings, routers=COMMAND_ROUTERS)
-        loop = asyncio.new_event_loop()
+        loop = importlib.import_module("asyncio").new_event_loop()  # only the in-process transport needs it
         context = app.router.lifespan_context(app)
         try:
             loop.run_until_complete(context.__aenter__())

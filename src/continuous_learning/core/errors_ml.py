@@ -502,3 +502,10 @@ class CoverageNotAvailable(AppError):
 
     def __init__(self, number: int, reason: str) -> None:
         super().__init__("coverage_not_available", {"model": number, "reason": reason})
+
+
+class RegionNotFound(AppError):
+    """The project has no region with this id."""
+
+    def __init__(self, region_id: str) -> None:
+        super().__init__("region_not_found", {"region": region_id})

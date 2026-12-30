@@ -44,12 +44,13 @@ from continuous_learning.core.errors_install import (
 from continuous_learning.core.errors_ml import MlPythonUnavailable
 from continuous_learning.core.job import Job
 from continuous_learning.core.job_entry import JobContext
+from continuous_learning.core.process_tree import kill_tree
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.catalog.extras import extra_requirements
 from continuous_learning.ml.catalog.families import Family
 from continuous_learning.ml.catalog.pip_orphans import marker_path, track, untrack
-from continuous_learning.ml.core.runner import CREATION_FLAGS, kill_tree, mask_secrets
+from continuous_learning.ml.core.runner import CREATION_FLAGS, mask_secrets
 from continuous_learning.ml.envs.devices import CPU, DeviceProbe
 from continuous_learning.ml.envs.envs import env_dir, install_target, record_extra
 from continuous_learning.ml.envs.orphans import requirement_name
