@@ -4203,8 +4203,6 @@
   "ui.boxes.keys.review_correct": "With a suggested box selected, correct it: arrows move it, Ctrl and arrows resize it, a digit changes its class (Esc cancels)",
   "ui.boxes.keys.review_reject": "Reject the selected suggested box (it never becomes a negative example)",
   "ui.boxreview.threshold.label": "Which suggested boxes to show",
-  "ui.boxreview.threshold.help": "Drag towards Few and sure to see only the boxes the model is most sure of, or towards Many and risky to see every suggested box.",
-  "ui.boxreview.threshold.complete_hint": "Accept, Correct and Reject answer one suggested box. Mark complete says every object of the image is boxed, so the model can learn from it.",
   "ui.boxreview.threshold.few": "Few and sure",
   "ui.boxreview.threshold.many": "Many and risky",
   "ui.boxreview.threshold.count.one": "Showing {shown} of {total} suggested box",

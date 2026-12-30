@@ -1,0 +1,1 @@
+- Fixed: the Overview Labels card keeps each name, count and link together at the left of a wide card instead of spreading them across the page.

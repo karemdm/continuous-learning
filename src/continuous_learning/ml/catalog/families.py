@@ -48,7 +48,6 @@ from continuous_learning.ml.catalog.manifest_checks import (
     validate_params,
     value_fits,
 )
-from continuous_learning.ml.catalog.prefixes import TEST_PREFIX
 from continuous_learning.ml.envs.devices import DEVICE_KINDS, Probe, device_kind
 from continuous_learning.paths import FAMILIES_DIR, ML_DIR
 
@@ -70,6 +69,7 @@ PREFIXES: dict[str, tuple[str, ...]] = {
 }
 # prefix -> the prediction type a family of that prefix must produce: its output
 OUTPUTS: dict[str, str] = {"ins": "instance_masks", "sem": "region_probs"}
+TEST_PREFIX = "fake"
 APPROACHES = frozenset({"memory", "matching", "finetune", "normal_only", "derived", "none"})
 LICENCE_KINDS = frozenset({"permissive", "custom", "research_only"})
 REFUSED_LICENCE_KINDS = frozenset({"copyleft"})

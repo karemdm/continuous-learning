@@ -13,6 +13,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from continuous_learning import __version__
 from continuous_learning.cli_api import (
     archive_cmd,
     export_cmd,
@@ -36,7 +37,6 @@ from continuous_learning.cli_api.runner import (
     port_option,
 )
 from continuous_learning.cli_api.transport import build_app, health_of
-from continuous_learning.cli_api.version_action import VersionAction
 from continuous_learning.core.config import DEFAULT_HOST, ENV_CONTAINER, ENV_HOME, TRUE_TEXTS, load_settings
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_projects import (
@@ -49,12 +49,10 @@ from continuous_learning.core.logs import LEVELS, setup_logging, silent_logging
 from continuous_learning.core.ports import port_in_use
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import Workspace
-from continuous_learning.ml.core.bench_defaults import (
-    DEFAULT_COMPONENT,
-    DEFAULT_DEVICE,
-    DEFAULT_FAMILY_N,
-    DEFAULT_N,
-)
+from continuous_learning.ml.catalog.components import Components
+from continuous_learning.ml.catalog.families import Families
+from continuous_learning.ml.core.bench_defaults import DEFAULT_COMPONENT, DEFAULT_FAMILY_N, DEFAULT_N
+from continuous_learning.ml.envs.devices import AUTO, DeviceProbe
 
 if TYPE_CHECKING:
     import uvicorn
@@ -86,7 +84,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="continuous-learning",
         description="Teach a model with a few labeled images, then review its suggestions",
     )
-    parser.add_argument("--version", action=VersionAction, nargs=0, help="show the version and exit")
+    parser.add_argument("--version", action="version", version=f"continuous-learning {__version__}")
     commands: argparse._SubParsersAction[argparse.ArgumentParser] = parser.add_subparsers(
         dest="command", metavar="command", parser_class=CommandParser
     )
@@ -121,7 +119,7 @@ def build_parser() -> argparse.ArgumentParser:
         description="Measure how fast an image model reads images and keep the result in the data folder. It"
         " downloads no weights unless --download is given.",
     )
-    bench.add_argument("--device", default=DEFAULT_DEVICE, help=DEVICE_HELP)
+    bench.add_argument("--device", default=AUTO, help=DEVICE_HELP)
     bench.add_argument(
         "--n",
         type=count_argument,
@@ -315,14 +313,11 @@ def bench(args: argparse.Namespace) -> int:
     # the benchmarks load numpy and the ML code: only the command that measures reads them
     bench_module = importlib.import_module("continuous_learning.ml.core.bench")
     interactive = importlib.import_module("continuous_learning.ml.core.bench_interactive")
-    components_module = importlib.import_module("continuous_learning.ml.catalog.components")
-    families_module = importlib.import_module("continuous_learning.ml.catalog.families")
-    devices_module = importlib.import_module("continuous_learning.ml.envs.devices")
     try:
         settings = load_settings()
-        components = components_module.Components()
+        components = Components()
         with Workspace.open(settings.workspace) as workspace:
-            devices = devices_module.DeviceProbe(settings.ml_python_path(), components.requires())
+            devices = DeviceProbe(settings.ml_python_path(), components.requires())
             if args.family in interactive.INTERACTIVE_FAMILIES:
                 result = interactive.run_interactive_bench(
                     workspace.root,
@@ -335,8 +330,8 @@ def bench(args: argparse.Namespace) -> int:
                     family=args.family,
                 )
             elif args.family:
-                families = families_module.Families()
-                devices = devices_module.DeviceProbe(
+                families = Families()
+                devices = DeviceProbe(
                     settings.ml_python_path(), [*families.requires(), *components.requires()]
                 )
                 result = bench_module.run_family_bench(

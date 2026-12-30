@@ -42,6 +42,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import IO, Protocol
 
+import psutil
+
 from continuous_learning.core.app_settings import job_max_seconds
 from continuous_learning.core.errors import ERROR_CODES, AppError
 from continuous_learning.core.errors_ml import (
@@ -56,7 +58,6 @@ from continuous_learning.core.errors_ml import (
 )
 from continuous_learning.core.job import UNIT_ITEMS
 from continuous_learning.core.phases import LOAD, announce
-from continuous_learning.core.process_tree import kill_tree
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import WORKSPACE_FILE
 from continuous_learning.ml.core.kept_phase import LastProgress, keep, kept, kept_path, report_kept
@@ -92,6 +93,7 @@ FIXED_VARIABLES = {"PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1", "USE_HU
 WORKER_ERROR = "worker_error"
 LOG_FILE = "worker.log"
 STDERR_LINES = 20  # lines of the log kept in ``worker_crashed``
+KILL_TIMEOUT = 5.0  # seconds to wait for terminated processes before killing them
 SECRET = re.compile(r"hf_[A-Za-z0-9]+")
 OUT_OF_MEMORY = re.compile(r"\b(?:MemoryError|OutOfMemoryError)\b|out of memory", re.IGNORECASE)
 # torch raises ``OutOfMemoryError`` only for a GPU; its message names the backend (CUDA, MPS, HIP, XPU)
@@ -196,6 +198,31 @@ def log_tail(path: Path, lines: int = STDERR_LINES) -> str:
     except OSError:
         return ""
     return mask_secrets("\n".join(text.splitlines()[-lines:]))
+
+
+def kill_tree(pid: int, timeout: float = KILL_TIMEOUT) -> None:
+    """Stop a process and all its descendants: terminate, wait, then kill what is left.
+
+    Args:
+        pid: the root process.
+        timeout: seconds to wait after terminating.
+    """
+    try:
+        root = psutil.Process(pid)
+        processes = [*root.children(recursive=True), root]
+    except psutil.NoSuchProcess:
+        return
+    for process in processes:
+        try:
+            process.terminate()
+        except psutil.NoSuchProcess:
+            continue
+    _, alive = psutil.wait_procs(processes, timeout=timeout)
+    for process in alive:
+        try:
+            process.kill()
+        except psutil.NoSuchProcess:
+            continue
 
 
 def pump(stream: IO[bytes], lines: "queue.Queue[bytes | None]") -> None:

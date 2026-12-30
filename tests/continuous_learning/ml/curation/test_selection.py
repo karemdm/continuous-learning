@@ -3,10 +3,9 @@ from types import SimpleNamespace
 import pytest
 
 from continuous_learning.core.errors_labels import InvalidRequest
-from continuous_learning.core.errors_ml import RegionNotFound
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.curation import selection
-from continuous_learning.ml.curation.regions import new_region
+from continuous_learning.ml.curation.regions import RegionNotFound, new_region
 from continuous_learning.ml.curation.selection import region_ids, selected_ids, summarize
 
 

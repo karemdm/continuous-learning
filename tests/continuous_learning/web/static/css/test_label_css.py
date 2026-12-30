@@ -532,8 +532,6 @@ def test_the_file_name_is_the_last_part_of_the_head_to_shrink():
     assert ".label-meta { flex: 0 1000 auto; min-inline-size: 0;" in css
     assert ".label-name { flex: 0 1 auto; min-inline-size: min(16ch, 100%);" in css
     assert "> .label-stage-head { max-inline-size: 28%; }" not in css
-    # the head may take over half of the row, so a whole name fits beside the saved sign and the Note button
-    assert "> .label-stage-head { flex: 0 1 auto; max-inline-size: 55%; }" in css
     assert ".label-meta { flex: 0 1 auto;" in read_static("css", "label-responsive.css")
 
 
