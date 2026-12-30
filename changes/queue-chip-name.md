@@ -1,0 +1,1 @@
+- Label: on a narrow thumbnail of the queue the suggested class name is shown whole; the colour swatch gives way and the level icon stays.

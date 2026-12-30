@@ -169,6 +169,12 @@
 
 .queue-mark .suggest-chip { border: 0; border-radius: 0; background: transparent; inline-size: 100%; }
 .queue-mark .suggest-word { display: none; }
+/* a thumbnail of the queue under 8 rem gives its room to the class name: the swatch goes (the name says the class, the
+   icon still says the level) and the padding tightens */
+@container (max-width: 8rem) {
+  .queue-mark .suggest-chip { padding-inline: var(--space-1); }
+  .queue-mark .suggest-chip .class-swatch { display: none; }
+}
 .thumb-suggest { position: absolute; inset-inline-start: 4px; inset-block-end: 4px; z-index: 1; display: flex; max-inline-size: calc(100% - 8px); }
 .thumb-suggest .suggest-chip { background: var(--surface); }
 .thumb.has-suggestion .thumb-name { inset-block: 0 auto; transform: translateY(-100%); }
