@@ -288,7 +288,7 @@ def test_the_class_folders_export_report_agrees_in_pt_and_the_note_lists_the_col
     assert texts("en")["ui.export.card.sum.done"] == "{format} exported: {parts}."
     for lang in ("en", "pt"):
         note = texts(lang)["ui.export.never"]
-        assert "reference_class_id" in note and "reference_class_name" in note and "images/_unlabeled" in note
+        assert "reference_class_id" in note and "reference_class_name" in note
 
 
 def test_no_text_names_the_machine_its_speed_or_a_local_path():

@@ -54,6 +54,7 @@ def test_a_share_that_does_not_answer_is_told_before_the_folder_is_read(tree, mo
         raise PathUnreachable(typed)
 
     monkeypatch.setattr(folder_browse, "require_reachable", silent)
+    monkeypatch.setattr(folder_browse.os.path, "isabs", lambda path: True)  # a UNC path on any system
     monkeypatch.setattr(folder_browse.os.path, "isdir", lambda path: pytest.fail("the folder was read"))
     with pytest.raises(PathUnreachable):
         browse(r"\\10.255.255.8\share", home=tree)
