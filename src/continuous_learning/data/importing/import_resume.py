@@ -80,6 +80,7 @@ def read_earlier(path: Path) -> Earlier | None:
                 Duplicate(str(item[0]), str(item[1]), bool(item[2]), str(item[3]))
                 for item in data["duplicates"]
             ],
+            restored=[Added(str(item[0]), str(item[1])) for item in data.get("restored", [])],
             refused=[Refusal(str(item[0]), str(item[1]), dict(item[2])) for item in data["refused"]],
             masks=int(data["masks"]),
             masks_unsure=int(data["masks_unsure"]),
@@ -105,6 +106,7 @@ def merged(earlier: Earlier, report: ImportReport) -> ImportReport:
     return ImportReport(
         added=added,
         duplicates=earlier.report.duplicates + report.duplicates,
+        restored=earlier.report.restored + report.restored,
         refused=earlier.report.refused + report.refused,
         ignored=report.ignored,
         ignored_names=report.ignored_names,
@@ -135,6 +137,7 @@ def keep_earlier(path: Path, earlier: Earlier, candidates: Sequence[Candidate], 
         "images": earlier.images + len(report.taken),
         "added": [[item.id, item.name] for item in report.added],
         "duplicates": [[item.id, item.name, item.alias, item.path] for item in report.duplicates],
+        "restored": [[item.id, item.name] for item in report.restored],
         "refused": [[item.name, item.code, item.params] for item in report.refused],
         "masks": report.masks,
         "masks_unsure": report.masks_unsure,

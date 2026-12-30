@@ -159,6 +159,8 @@ def test_the_end_of_an_import_or_an_export_is_one_line_with_its_counts(monkeypat
     assert job_text(job("j2", "done", written, kind="export_dataset")) == (
         "Exporting the dataset: done (job j2): 126 images, 894 boxes written to /out"
     )
+    restored = {"counts": {"added": 0, "duplicates": 0, "restored": 40}}
+    assert job_text(job("j4", "done", restored, kind="import_images")).endswith(": 0 added, 40 restored")
     shapes = {"counts": {"added": 8}, "labels": {"objects": 1, "boxes": 0}}
     assert job_text(job("j3", "done", shapes, kind="import_images")).endswith(": 8 added, 1 shape")
     polygons = {"counts": {"added": 8}, "labels": {"refused": {"box_shape": 29, "box_invalid": 1}}}

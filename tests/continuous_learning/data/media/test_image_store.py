@@ -10,7 +10,7 @@ import pytest
 from PIL import Image
 from tests.continuous_learning.data.media.conftest import codes, import_files, index_file, names, write_mask
 
-from continuous_learning.core.errors_data import ImageNotFound
+from continuous_learning.core.errors_data import ImageFileMissing, ImageNotFound
 from continuous_learning.core.errors_projects import DamagedFile, ProjectBusy, ProjectNotFound
 from continuous_learning.data.media import image_collect, image_ingest
 from continuous_learning.data.media.image_collect import hash_file
@@ -332,12 +332,12 @@ def test_free_orphans_deletes_the_screen_view_of_an_image_no_project_lists(store
     assert not screen.exists()
 
 
-def test_missing_original_is_a_damaged_file(store, pid, src, make_image):
+def test_a_missing_original_is_said_missing(store, pid, src, make_image):
     make_image(src / "a.png", seed=1)
     import_files(store, pid, src)
     record = next(iter(store.load(pid).values()))
     store.original_path(record.id, record.extension).unlink()
-    with pytest.raises(DamagedFile):
+    with pytest.raises(ImageFileMissing):
         store.thumbnail_of(record.id)
     with pytest.raises(ImageNotFound):
         store.thumbnail_of("0" * 16)

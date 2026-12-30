@@ -80,6 +80,7 @@ def test_report_result_has_the_counts_and_the_refused_files():
     report = ImportReport(
         added=[Added("a", "a.jpg")],
         duplicates=[Duplicate("a", "b.jpg", True), Duplicate("a", "c.jpg", False, "day/c.jpg")],
+        restored=[Added("f", "f.jpg")],
         refused=[Refusal("d.png", "corrupted_image"), Refusal("e.png", "image_too_large", {"pixels": 9})],
         ignored=3,
     )
@@ -87,9 +88,10 @@ def test_report_result_has_the_counts_and_the_refused_files():
         "counts": {
             "added": 1,
             "duplicates": 2,
+            "restored": 1,
             "refused": 2,
             "ignored": 3,
-            "total": 5,
+            "total": 6,
             "masks": 0,
             "masks_unsure": 0,
         },
@@ -131,6 +133,7 @@ def test_import_folder_as_a_job(queue, store, pid, folder):
     assert ended.result["counts"] == {
         "added": 6,
         "duplicates": 1,
+        "restored": 0,
         "refused": 1,
         "ignored": 1,
         "total": 8,

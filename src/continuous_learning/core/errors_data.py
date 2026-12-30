@@ -21,6 +21,13 @@ class ImageNotFound(AppError):
         super().__init__("image_not_found", {"image": image_id})
 
 
+class ImageFileMissing(AppError):
+    """A project lists the image but the store does not hold its file (an archive made without the images)."""
+
+    def __init__(self, image_id: str) -> None:
+        super().__init__("image_file_missing", {"image": image_id})
+
+
 class FolderNotFound(AppError):
     """The folder to import does not exist or is not a folder."""
 

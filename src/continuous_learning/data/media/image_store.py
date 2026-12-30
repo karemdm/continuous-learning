@@ -6,7 +6,7 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from pathlib import Path
 
 from continuous_learning.core.errors import AppError
-from continuous_learning.core.errors_data import ImageNotFound
+from continuous_learning.core.errors_data import ImageFileMissing, ImageNotFound
 from continuous_learning.core.errors_projects import DamagedFile, ProjectBusy
 from continuous_learning.core.stamp_cache import StampCache, file_stamp
 from continuous_learning.core.storage import JsonObject, read_json, write_json
@@ -305,14 +305,14 @@ class ImageStore:
 
         Raises:
             ImageNotFound: if no project has the image.
-            DamagedFile: if the original is missing from the store.
+            ImageFileMissing: if the original is missing from the store.
         """
         record = self.find(image_id)
         if record is None:
             raise ImageNotFound(image_id)
         path = self.original_path(record.id, record.extension)
         if not path.is_file():
-            raise DamagedFile(path)
+            raise ImageFileMissing(record.id)
         return record, path
 
     def thumbnail_of(self, image_id: str) -> Path:
@@ -326,7 +326,7 @@ class ImageStore:
 
         Raises:
             ImageNotFound: if no project has the image.
-            DamagedFile: if the original is missing from the store.
+            ImageFileMissing: if the original is missing from the store.
             ImageRefused: if the stored original can no longer be decoded.
         """
         record, original = self.original_of(image_id)
@@ -346,7 +346,7 @@ class ImageStore:
 
         Raises:
             ImageNotFound: if no project has the image.
-            DamagedFile: if the original is missing from the store.
+            ImageFileMissing: if the original is missing from the store.
             ImageRefused: if the stored original can no longer be decoded.
         """
         record, original = self.original_of(image_id)

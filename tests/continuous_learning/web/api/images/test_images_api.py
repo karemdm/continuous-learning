@@ -34,6 +34,7 @@ def test_importing_again_adds_nothing(client, pid, folder):
     assert body["counts"] == {
         "added": 0,
         "duplicates": 4,
+        "restored": 0,
         "refused": 0,
         "ignored": 0,
         "total": 4,

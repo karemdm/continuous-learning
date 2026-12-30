@@ -246,3 +246,26 @@ def test_a_neighbour_is_preloaded_at_a_low_priority():
         """,
     )
     assert shown == [["b.jpg", "low"]]
+
+
+@needs_node
+def test_a_picture_whose_file_the_app_lacks_says_how_to_bring_it_back():
+    shown = dom_run(
+        MODULE,
+        CANVAS
+        + """
+        globalThis.decoding = Promise.reject(new Error("no picture"));
+        globalThis.decoding.catch(() => {});
+        mockApi({ "a.jpg": { status: 409, json: { code: "image_file_missing", params: {}, detail: "not in the app" } },
+          "b.jpg": { status: 500, json: { code: "unknown", params: {} } } });
+        const failure = () => canvas.element.querySelector(".canvas-failure");
+        canvas.show({ thumb: "t.jpg", src: "a.jpg", alt: "a", width: 20, height: 20 });
+        await wait();
+        const missing = failure().textContent;
+        canvas.show({ thumb: "t.jpg", src: "b.jpg", alt: "b", width: 20, height: 20 });
+        await wait();
+        return { missing, other: failure().textContent };
+        """,
+    )
+    assert shown["missing"] == "not in the app"
+    assert shown["other"] == "ui.label.image_failed"

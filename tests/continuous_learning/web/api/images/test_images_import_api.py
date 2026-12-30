@@ -36,6 +36,7 @@ def test_import_folder_queues_a_job_whose_result_has_the_counts(client, pid, fol
     assert result["counts"] == {
         "added": 4,
         "duplicates": 1,
+        "restored": 0,
         "refused": 1,
         "ignored": 1,
         "total": 6,
@@ -67,6 +68,7 @@ def test_upload_accepts_several_files(client, pid, tmp_path, make_image):
     assert result["counts"] == {
         "added": 2,
         "duplicates": 1,
+        "restored": 0,
         "refused": 1,
         "ignored": 0,
         "total": 4,

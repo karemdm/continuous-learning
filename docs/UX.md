@@ -243,7 +243,9 @@ Both run as jobs: the card under the header shows the phase ("Checking the fileâ
 left). When it ends the card becomes a one-line strip: "Project exported to Flowers.zip" with the folder, or
 "Project imported as Flowers (2)" with **Open project**; **Details** opens what was written or restored and what was
 left out, by reason, and an import from a file without images says how many images the new project misses (or that
-the app already had them). A refused file (not an archive, a newer format, a damaged file) says why in the
+the app already had them). Importing the same image files into that project later puts them back: they are counted
+as **restored**, not as duplicates. Until then Label and the Data viewer say that the image's file is not in the app
+and how to bring it back. A refused file (not an archive, a newer format, a damaged file) says why in the
 dialog or in the card, and that nothing was imported. The list is read again and the new project is highlighted.
 **Hide** removes the strip until the next archive.
 
@@ -410,7 +412,8 @@ masks** checkbox (on by default, remembered, shared with the folder dialog) for 
 reload. While it runs, the import entries are disabled and a visible sentence says why.
 
 **Report** (a compact strip under the header with **Show the new images**, **Details** and **Hide report**): the numbers **added**, **duplicates**
-(same content as an image already there), **refused** and **ignored** (other file types, only counted), each with a tooltip that
+(same content as an image already there), **restored** (an image the project listed without its file, from an
+archive made without the images, whose file is back), **refused** and **ignored** (other file types, only counted), each with a tooltip that
 explains it. "Show the new images" loads the grid down to the first new image, scrolls to it and marks the new
 images with an outline and the word "New" (not marked when the project was empty). When masks were found the card
 adds **masks found** (kept with their images, not shown in the grid; they label no image) and, only when

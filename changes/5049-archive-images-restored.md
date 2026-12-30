@@ -1,0 +1,1 @@
+- Importing the image files of a project imported from an archive without images now puts them back (counted as restored, not duplicates), and Label and the Data viewer say that an image's file is missing and how to bring it back instead of calling it damaged.

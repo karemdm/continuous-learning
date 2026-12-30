@@ -324,6 +324,8 @@ class ImportReport:
     Attributes:
         added: new images.
         duplicates: files already in the project (aliases when the name was new).
+        restored: files of images the project lists but whose original the store lacked (a project imported
+            from an archive made without the images): their original is back in the store.
         refused: files that could not be imported, each with a reason.
         ignored: files of other types found while walking folders.
         ignored_names: the names of the first of them, to list them (the count always covers all).
@@ -342,6 +344,7 @@ class ImportReport:
 
     added: list[Added] = field(default_factory=list)
     duplicates: list[Duplicate] = field(default_factory=list)
+    restored: list[Added] = field(default_factory=list)
     refused: list[Refusal] = field(default_factory=list)
     ignored: int = 0
     ignored_names: tuple[str, ...] = ()
