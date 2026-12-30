@@ -125,3 +125,8 @@ def test_the_labels_rows_keep_name_count_and_link_together_at_the_left_of_a_wide
         ".labels-list { display: grid; grid-template-columns: minmax(0, 24rem) auto auto; justify-content: start;"
         in css
     )
+
+
+def test_the_type_column_of_the_projects_list_is_wide_enough_for_two_chips_a_line():
+    css = read_static("css", "projects.css")
+    assert ".projects-table td.cell-type { min-inline-size: 17rem; }" in css
