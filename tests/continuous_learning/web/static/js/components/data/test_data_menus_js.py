@@ -109,7 +109,12 @@ def test_the_palette_names_an_import_once_and_an_export_after_its_menu():
         """,
     )
     imports = [title for title in shown if "export" not in title]
-    assert imports == ["ui.data.choose_files", "ui.data.import_folder", "ui.data.import_video", "ui.labeled.entry"]
+    assert imports == [
+        "ui.data.choose_files",
+        "ui.data.import_folder",
+        "ui.data.import_video",
+        "ui.labeled.entry",
+    ]
     assert all(title.startswith("ui.export.menu: ") for title in shown if title not in imports)
 
 
