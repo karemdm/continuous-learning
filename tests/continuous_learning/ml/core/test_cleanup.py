@@ -12,7 +12,7 @@ from continuous_learning.core.errors_projects import CacheBusy, ProjectNotFound
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.ml.catalog.families import Families
-from continuous_learning.ml.catalog.weights import weights_path
+from continuous_learning.ml.catalog.weights import model_name, weights_path
 from continuous_learning.ml.core.cleanup import (
     busy_reason,
     clear_embeddings,
@@ -325,3 +325,20 @@ def test_the_size_of_a_folder_adds_up_its_files_and_a_missing_folder_is_empty(tm
     (tmp_path / "a" / "one").write_bytes(b"123")
     (tmp_path / "a" / "b" / "two").write_bytes(b"45")
     assert folder_bytes(tmp_path / "a") == 5 and folder_bytes(tmp_path / "none") == 0
+
+
+def test_a_weights_file_of_the_catalogue_is_named_by_its_model_in_both_languages(tmp_path, component_kit):
+    component, variant = catalogue(tmp_path, component_kit)
+    components = SimpleNamespace(components={component.id: component})
+    root = tmp_path / "ws"
+    path = weights_path(root, component, variant)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(PAYLOAD)
+    (path.parent / "other-net-12345678.bin").write_bytes(b"x")
+    images = SimpleNamespace(projects=SimpleNamespace(list_projects=lambda: [], path_of=lambda pid: root))
+    data = report(queue(), root, SimpleNamespace(**vars(images), load=lambda pid: {}), FAMILIES, components)
+    labels = {item["name"]: item["label"] for item in data["weights"]["files"]}
+    assert labels["other-net-12345678.bin"] is None
+    assert labels[path.name] == {
+        language: model_name(component, variant, language) for language in ("pt", "en")
+    }

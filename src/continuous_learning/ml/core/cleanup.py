@@ -36,7 +36,7 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
-from continuous_learning.ml.catalog.weights import PART, WEIGHTS_FOLDER, weights_path
+from continuous_learning.ml.catalog.weights import PART, WEIGHTS_FOLDER, model_name, weights_path
 from continuous_learning.ml.catalog.weights_check import is_intact
 from continuous_learning.ml.core.bench_interactive import INTERACTIVE_FAMILIES
 from continuous_learning.ml.core.finetune_choice import FINETUNE
@@ -251,6 +251,24 @@ def revisions(workspace_root: Path, components: Components) -> dict[str, str]:
     return found
 
 
+def network_names(components: Components) -> dict[str, dict[str, str]]:
+    """Name every network of the catalogue (``<component>-<variant>``) as the model is known, per language.
+
+    Args:
+        components: the component catalogue.
+
+    Returns:
+        Network to ``{"pt": ..., "en": ...}`` (for example ``DINOv2 with registers ViT-S/14``).
+    """
+    return {
+        f"{component.id}-{variant.id}": {
+            language: model_name(component, variant, language) for language in ("pt", "en")
+        }
+        for component in components.components.values()
+        for variant in component.variants
+    }
+
+
 def weights_files(
     workspace_root: Path,
     images: Images,
@@ -372,15 +390,18 @@ def weights_detail(
         components: the component catalogue, to give each weights file its revision; None gives none.
 
     Returns:
-        ``files`` (``name``, ``network``, ``bytes``, ``used``, ``revision``, ``versions`` and ``tool``),
+        ``files`` (``name``, ``network``, ``label`` (the model name per language, null when the network is not
+        in the catalogue), ``bytes``, ``used``, ``revision``, ``versions`` and ``tool``),
         ``used_bytes`` and ``unused_bytes``.
     """
     files = weights_files(workspace_root, images, families, components=components)
+    names = {} if components is None else network_names(components)
     return {
         "files": [
             {
                 "name": item.name,
                 "network": item.network,
+                "label": names.get(item.network),
                 "bytes": item.bytes,
                 "used": item.used,
                 "revision": item.revision,

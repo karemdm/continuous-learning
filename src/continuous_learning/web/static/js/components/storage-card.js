@@ -13,6 +13,7 @@ import { ApiError, api, errorText, reasonText } from "../shell/api.js";
 import { openDialog } from "../shell/dialog.js";
 import { formatNumber } from "../shell/format.js";
 import { clear, el } from "../shell/dom.js";
+import { localized } from "../shell/families.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { showToast } from "../shell/toast.js";
@@ -251,11 +252,13 @@ function weightsLabels(families) {
  */
 function weightsLine(file, labels) {
   const needed = weightsDetail(file);
+  const named = localized(file.label) || labels.get(file.network) || "";
   return el(
     "li",
     { class: "storage-row weights-row" },
-    el("span", { class: "storage-name" }, el("span", { text: labels.get(file.network) ?? file.network }), el("span", { class: "badge", text: file.used ? t("ui.storage.weights.used") : t("ui.storage.weights.unused") })),
+    el("span", { class: "storage-name" }, el("span", { text: named || file.network }), el("span", { class: "badge", text: file.used ? t("ui.storage.weights.used") : t("ui.storage.weights.unused") })),
     needed ? el("span", { class: "storage-detail", text: needed }) : null,
+    named ? el("span", { class: "storage-detail muted", text: file.network }) : null,
     file.revision ? el("details", {}, el("summary", { text: t("ui.components.details") }), el("p", { class: "muted", text: t("ui.storage.weights.revision", { revision: file.revision.slice(0, REVISION_DIGITS) }) })) : null,
   );
 }

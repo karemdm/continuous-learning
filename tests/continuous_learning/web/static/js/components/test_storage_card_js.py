@@ -172,6 +172,26 @@ def test_the_weights_list_names_the_file_like_the_catalogue_and_keeps_the_revisi
 
 
 @needs_node
+def test_a_weights_file_is_named_by_its_model_with_the_id_beside_it_and_the_id_alone_without_a_name():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        answers["/api/storage"].weights.files = [
+          { network: "dinov2reg-vits14", label: { pt: "DINOv2 com registradores ViT-S/14", en: "DINOv2 with registers ViT-S/14" }, used: false, versions: [] },
+          { network: "mystery-x", label: null, used: false, versions: [] }];
+        document.dispatchEvent(new CustomEvent("cl:language"));
+        await tick();
+        return [...block("weights").querySelectorAll(".storage-row")].map((row) => row.textContent);
+        """,
+    )
+    assert shown == [
+        "DINOv2 with registers ViT-S/14ui.storage.weights.unuseddinov2reg-vits14",
+        "mystery-xui.storage.weights.unused",
+    ]
+
+
+@needs_node
 def test_the_card_is_drawn_again_for_a_language_change_until_its_page_is_left():
     reads = dom_run(
         MODULE,
