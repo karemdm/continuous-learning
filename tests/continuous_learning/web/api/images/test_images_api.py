@@ -113,8 +113,10 @@ def test_list_is_paginated_in_import_order(client, pid, folder):
         "tags",
         "flag",
         "checked_at",
+        "video",
     }
     assert (item["width"], item["height"]) == (120, 80)
+    assert item["video"] is None
 
 
 def test_list_defaults_and_state_filter(client, pid, folder):
