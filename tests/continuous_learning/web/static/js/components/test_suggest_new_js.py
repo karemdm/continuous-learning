@@ -21,20 +21,27 @@ const base = "/api/projects/p0001/types/classification";
 
 
 @needs_node
-def test_the_unseen_images_are_those_waiting_for_a_suggestion_of_a_current_version_that_answers():
+def test_the_unseen_images_wait_for_the_version_that_writes_the_suggestions_when_it_answers():
     shown = dom_run(
         MODULE,
         SETUP
         + """
         const found = await mod.readUnseen(base, { models: [card], current: 1 });
-        const none = await mod.readUnseen(base, { models: [card], current: null });
+        const none = await mod.readUnseen(base, { models: [card], current: null, suggesting: null });
+        const live = await mod.readUnseen(base, { models: [card], current: null, suggesting: 1 });
         const memory = await mod.readUnseen(base, { models: [{ ...card, artefact: { kind: "centroids" } }], current: 1 });
         unseen = 0;
         const nothing = await mod.readUnseen(base, { models: [card], current: 1 });
-        return { found, none, memory, nothing };
+        return { found, none, live, memory, nothing };
         """,
     )
-    assert shown == {"found": {"model": 1, "count": 5}, "none": None, "memory": None, "nothing": None}
+    assert shown == {
+        "found": {"model": 1, "count": 5},
+        "none": None,
+        "live": {"model": 1, "count": 5},
+        "memory": None,
+        "nothing": None,
+    }
 
 
 @needs_node

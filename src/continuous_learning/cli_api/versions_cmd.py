@@ -44,10 +44,10 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     suggest = commands.add_parser(
         "suggest",
         parents=project_options(),
-        help="suggest labels for the images added since the current version was made",
+        help="suggest labels for the images added since the version that suggests was made",
         description=(
             "Run the current version on the images nobody labeled, so the images added after a learn get "
-            "suggestions without a new version. It needs a current version (versions --current N)."
+            "suggestions without a new version. While no version is current, the newest one answers."
         ),
     )
     add_type_option(suggest)
@@ -81,7 +81,7 @@ def make_current(transport: Transport, args: argparse.Namespace) -> object:
 
 
 def start_suggest(transport: Transport, args: argparse.Namespace) -> object:
-    """Queue the prediction of the current version and follow the job.
+    """Queue the prediction of the current version (the newest while none is current) and follow the job.
 
     Args:
         transport: the connection to the API.

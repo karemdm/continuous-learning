@@ -56,11 +56,11 @@ const words = async () => {
     + """)).setLanguage("en", false);
   globalThis.fetch = real;
 };
-const mount = async ({ type = "classification", classes = 2, images = 10, labeled = 0, references = 0, suggestions = null, models = [], current = null, perClass = {}, multi = false, jobs = [], goal = null } = {}) => {
+const mount = async ({ type = "classification", classes = 2, images = 10, labeled = 0, references = 0, suggestions = null, models = [], current = null, suggesting = null, perClass = {}, multi = false, jobs = [], goal = null } = {}) => {
   answers = {
     "/tasks": { tasks: [{ id: 7, name: "Task 7", images, labeled, references }] },
     "/labels/summary": { per_class: perClass, teaching_per_class: perClass, reference: { total: references }, suggestions },
-    "/models": { models, current },
+    "/models": { models, current, suggesting },
     "/api/types": { types: [] },
     "/api/jobs": { jobs },
     "/goal": goal === null ? {} : { per_class: goal },
@@ -199,7 +199,7 @@ def test_the_next_step_says_a_learning_runs_instead_of_offering_to_learn():
 
 
 @needs_node
-def test_the_next_step_offers_to_suggest_on_the_images_the_current_version_has_not_seen():
+def test_the_next_step_offers_to_suggest_on_the_images_the_answering_version_has_not_seen():
     shown = dom_run(
         MODULE,
         SUMMARY
@@ -213,13 +213,15 @@ def test_the_next_step_offers_to_suggest_on_the_images_the_current_version_has_n
         const running = await mount({ ...call, jobs: [{ id: "j2", kind: "ml_predict", state: "running", params: { type: "classification" } }] });
         const memory = await mount({ ...call, models: [{ ...head, artefact: { kind: "memory" } }] });
         const nothing = await mount({ ...call, current: null });
-        return { steps: [offered, running, memory, nothing].map((step) => [step.actions, step.button]), asked: offered.asked.map(([url, body]) => [url, JSON.parse(body).model]) };
+        const live = await mount({ ...call, current: null, suggesting: 1 });
+        return { steps: [offered, running, memory, nothing, live].map((step) => [step.actions, step.button]), asked: offered.asked.map(([url, body]) => [url, JSON.parse(body).model]) };
         """,
     )
     steps = shown["steps"]
     assert steps[0][0] == 2 and "ui.next.suggest.action" in steps[0][1]
     assert steps[1][0] == 2 and "ui.models.predict.working" in steps[1][1]
-    assert steps[2][0] == 1 and steps[3][0] == 1  # a version that cannot answer, or none current: no button
+    assert steps[2][0] == 1 and steps[3][0] == 1  # a version that cannot answer, or none suggests: no button
+    assert steps[4][0] == 2 and "ui.next.suggest.action" in steps[4][1]  # none current: the newest
     assert [(url.endswith("/predict"), model) for url, model in shown["asked"]] == [(True, 1)]
 
 

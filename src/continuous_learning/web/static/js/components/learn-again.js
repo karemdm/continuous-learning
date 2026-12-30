@@ -1,7 +1,7 @@
 /**
  * The question asked when a learning would only copy a version: no label changed since the newest version of
  * the same family and settings (the server answers `nothing_new`). The person can still learn again on purpose; when
- * the current version has not seen some images, asking it to suggest for them comes first.
+ * the version that writes the suggestions has not seen some images, asking it to suggest for them comes first.
  * @module components/learn-again
  */
 

@@ -1,6 +1,7 @@
 /**
- * The way out when the current version has not seen the images added after it: ask it to suggest for them. Overview,
- * Label and Models > Train offer the same action with the same words.
+ * The way out when the version that writes the suggestions has not seen the images added after it: ask it to suggest
+ * for them. It is the current version, or the newest while none is current (each learning then replaces the
+ * suggestions). Overview, Label and Models > Train offer the same action with the same words.
  * @module components/suggest-new
  */
 
@@ -13,14 +14,15 @@ import { showToast } from "../shell/toast.js";
 import { answersImages } from "./version-card.js";
 
 /**
- * Find the current version and how many images wait for a suggestion from it.
+ * Find the version that writes the suggestions and how many images wait for a suggestion from it.
  * @param {string} base - the route of the type, `/api/projects/{id}/types/{type}`.
- * @param {{models: Object[], current: number|null}} info - the version cards and the current number.
- * @returns {Promise<{model: number, count: number}|null>} null when no version is current, it cannot answer images or
- *   no image waits (an image whose suggestion a person rejected does not: the version already answered it).
+ * @param {{models: Object[], current: number|null, suggesting?: number|null}} info - the version cards, the current
+ *   number and the version the suggestions come from (the newest while none is current).
+ * @returns {Promise<{model: number, count: number}|null>} null when no version writes the suggestions, it cannot answer
+ *   images or no image waits (an image whose suggestion a person rejected does not: the version already answered it).
  */
 export async function readUnseen(base, info) {
-  const answering = (info?.models ?? []).find((card) => card.number === info.current);
+  const answering = (info?.models ?? []).find((card) => card.number === answeringVersion(info));
   if (!answering || !answersImages(answering)) {
     return null;
   }
@@ -33,6 +35,15 @@ export async function readUnseen(base, info) {
 }
 
 /**
+ * Give the version that answers the new images: the current one, else the one the suggestions come from.
+ * @param {{current?: number|null, suggesting?: number|null}|null} info - what `GET .../models` answered.
+ * @returns {number|null} its number, null when none writes the suggestions.
+ */
+export function answeringVersion(info) {
+  return info?.current ?? info?.suggesting ?? null;
+}
+
+/**
  * Word the action: how many images it suggests for.
  * @param {number} count - the images that wait for a suggestion.
  * @returns {string} for example "Suggest on the 5 new images".
@@ -42,8 +53,8 @@ export function suggestWords(count) {
 }
 
 /**
- * Build the button that asks the current version to suggest for the images it has not seen.
- * @param {{model: number, count: number, running?: boolean}} suggest - the current version, how many images wait for
+ * Build the button that asks the version that writes the suggestions to suggest for the images it has not seen.
+ * @param {{model: number, count: number, running?: boolean}} suggest - that version, how many images wait for
  *   a suggestion and whether one is being made (the button is off and says so).
  * @param {Function} onSuggest - called with the version number.
  * @returns {HTMLElement} the button.
@@ -54,9 +65,9 @@ export function suggestButton({ model, count, running = false }, onSuggest) {
 }
 
 /**
- * Ask the current version to suggest for the images it has not seen, and say at once that it started.
+ * Ask the version that writes the suggestions to suggest for the images it has not seen, and say at once that it started.
  * @param {string} base - the route of the type.
- * @param {number} model - the current version.
+ * @param {number} model - that version.
  * @returns {Promise<void>} resolves when the server accepted the job (a refusal is shown by the request).
  */
 export async function suggestOnNew(base, model) {
@@ -65,7 +76,7 @@ export async function suggestOnNew(base, model) {
 }
 
 /**
- * Read the options a toast needs to offer the suggestion when the current version has not seen some images.
+ * Read the options a toast needs to offer the suggestion when the answering version has not seen some images.
  * @param {string} base - the route of the type.
  * @returns {Promise<{actionLabel?: string, onAction?: Function}>} the action of the toast, empty when none is needed.
  */

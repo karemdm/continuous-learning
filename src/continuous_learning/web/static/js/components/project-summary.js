@@ -31,7 +31,7 @@ import { markRows } from "./mark-links.js";
 import { measureStatus } from "../shell/measure.js";
 import { primaryOf } from "./run-cells.js";
 import { answersImages } from "./version-card.js";
-import { suggestButton, suggestOnNew } from "./suggest-new.js";
+import { answeringVersion, suggestButton, suggestOnNew } from "./suggest-new.js";
 import { imagesCell, labelJob, progressBar } from "./task-list.js";
 import { changeTypeDialog } from "./change-type-dialog.js";
 import { addType, drawTypes, saveMultiLabel, tableHead } from "./project-types.js";
@@ -149,7 +149,7 @@ const LEARN_STEPS = new Set(["goal", "ready", "done"]);
 
 /**
  * Build the second button of a step: "Keep labeling" next to a learning that can start before every image is labeled,
- * "Suggest on the new images" while labeling goes on and the current version has not seen them.
+ * "Suggest on the new images" while labeling goes on and the version that writes the suggestions has not seen them.
  * @param {string} step - the step (see `pickNextStep`).
  * @param {Object} counts - the numbers (`suggest`, when set, names the current version and the images it has not seen).
  * @param {Function} onSuggest - called when "Suggest on the new images" is pressed.
@@ -222,7 +222,7 @@ function typeKind(project) {
  *   version, the band says how good it is.
  * @param {Function} data.onAddClasses - called when "Add classes" is pressed.
  * @param {Function} data.onSuggest - called when "Suggest on the new images" is pressed (offered while labeling goes
- *   on, when `counts.suggest` names the current version and how many images it has not seen).
+ *   on, when `counts.suggest` names the version that writes the suggestions and the images it has not seen).
  */
 function drawNextStep(host, { counts, kind, projectId, newest, onAddClasses, onSuggest }) {
   const step = pickNextStep(counts);
@@ -401,14 +401,15 @@ function drawClasses(host, { classes, counts }) {
  * Read the versions learned for the type and which one is current. A failure here leaves the next step as it is
  * without versions; it does not hide the rest of the page.
  * @param {Object} project - the project with its `type`.
- * @returns {Promise<{models: Array<Object>, current: number|null}>} the version cards and the current number.
+ * @returns {Promise<{models: Array<Object>, current: number|null, suggesting: number|null}>} the version cards, the
+ *   current number and the version the suggestions come from.
  */
 async function readVersions(project) {
   try {
     const info = await api(`${typePath(project.id, project.type)}/models`, { quiet: true });  // the cards and the current number
-    return { models: info.models ?? [], current: info.current ?? null };
+    return { models: info.models ?? [], current: info.current ?? null, suggesting: info.suggesting ?? null };
   } catch {
-    return { models: [], current: null };
+    return { models: [], current: null, suggesting: null };
   }
 }
 
@@ -519,9 +520,9 @@ export async function mountProjectSummary({ nextStep, metrics, labels, progress,
   const complete = BOX_TYPES.has(project.type) ? (summary.complete ?? 0) : null;
   const waiting = summary.suggestions ?? null;  // what the card "Labels" counts
   const numbers = { classes: project.classes.length, images, labeled: current?.labeled ?? 0, references, tasks: list.length, complete, toReview: waiting?.to_review ?? 0, toLabel: waiting?.to_label ?? 0, versions: versions.models.length, goalReached: goalReached(project, project.classes, teaching, goalInfo.goal), firstVersion: versions.models[0]?.number, hasCurrent: versions.current !== null, measured: versionMeasured(versions), learning: work.learning, learningJob: work.job };
-  const answering = versions.models.find((model) => model.number === versions.current);
+  const answering = versions.models.find((model) => model.number === answeringVersion(versions));
   if (answering && answersImages(answering) && numbers.toLabel > 0) {
-    numbers.suggest = { model: answering.number, count: numbers.toLabel, running: work.predicting };  // the current version has not seen these images
+    numbers.suggest = { model: answering.number, count: numbers.toLabel, running: work.predicting };  // the answering version has not seen these images
   }
   if (LEARN_TYPES.has(project.type)) {
     numbers.learnLabel = examplesLabel(project.type, counts, project.classes.find((item) => item.reserved)?.id ?? null, numbers.labeled);

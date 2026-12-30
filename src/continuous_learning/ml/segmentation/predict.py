@@ -43,6 +43,7 @@ from continuous_learning.ml.versions.models import (
 )
 from continuous_learning.ml.versions.versions import (
     read_current,
+    suggesting_version,
     writes_suggestions,
 )
 from continuous_learning.projects.project_models import SEGMENTATION, require_type
@@ -153,7 +154,7 @@ def submit_predict(
         devices: the device probe.
         project_id: the project.
         annotation_type: the annotation type of polygons and masks.
-        model: the version (it must be the current one); None takes the current one.
+        model: the version (it must be the current one, or the newest while none is current); None takes it.
         device: ``auto`` or a device id.
         limits: the watchdog times.
         components: the component catalogue; None reads the in-tree one.
@@ -165,7 +166,7 @@ def submit_predict(
         ProjectNotFound: if the project does not exist.
         TypeNotFound: if the project does not have the annotation type.
         TypeNotAvailable: if the label of the annotation type is not a set of polygons and masks.
-        ModelNotCurrent: if no version is current or another one is.
+        ModelNotCurrent: if another version is current, or none is and the newest one is not ``model``.
         ModelNotFound: if the version does not exist.
         ModelNotPredictable: if the version was not made by a segmenter that predicts in a worker.
         FamilyNotFound: if its family is no longer in the catalogue.
@@ -174,10 +175,10 @@ def submit_predict(
     require_type(images.projects.get(project_id), annotation_type)
     ensure_shape_type(annotation_type)
     project_dir = images.projects.path_of(project_id)
-    current = read_current(project_dir, annotation_type)
-    number = current if model is None else model
-    if number is None or number != current:
-        raise ModelNotCurrent(0 if number is None else number, current)
+    answering = suggesting_version(project_dir, annotation_type)  # while none is current, the newest one
+    number = answering if model is None else model
+    if number is None or number != answering:
+        raise ModelNotCurrent(0 if number is None else number, read_current(project_dir, annotation_type))
     card = version_card(project_dir, annotation_type, number)
     family = families.get(str(card["family"]))
     if not is_segmenter(family) or not predictable(family, card):
