@@ -36,12 +36,14 @@ def test_the_title_follows_the_stage_and_cancelling_wins():
         PAGE
         + """
         const titles = {};
-        for (const stage of ["sending", "queued", "scanning", "labeling", "importing"]) {
+        for (const stage of ["sending", "queued", "scanning", "labeling", "frames", "importing"]) {
           card.update(state({ stage, bytesSent: 1, bytesTotal: 2 }));
           titles[stage] = q(".import-title").textContent;
         }
         card.update(state({ cancelling: true }));
         titles.cancelling = q(".import-title").textContent;
+        card.update(state({ stage: "scanning", source: "video" }));
+        titles.video = q(".import-title").textContent;
         return titles;
         """,
     )
@@ -50,8 +52,10 @@ def test_the_title_follows_the_stage_and_cancelling_wins():
         "queued": "ui.data.import.title.queued",
         "scanning": "ui.data.import.title.scanning",
         "labeling": "ui.data.import.title.labeling",
+        "frames": "ui.data.import.title.frames",
         "importing": "ui.data.import.title.importing",
         "cancelling": "ui.data.import.title.cancelling",
+        "video": "ui.data.import.title.frames",
     }
 
 
@@ -85,7 +89,7 @@ def test_the_source_line_names_the_last_folder_or_the_count_of_files():
         + """
         const out = [];
         for (const over of [{}, { source: "upload", files: 3 }, { source: "csv", path: "C:\\\\a\\\\labels.csv" },
-          { source: "boxes", format: "voc", path: "/x/Annotations" }]) {
+          { source: "boxes", format: "voc", path: "/x/Annotations" }, { source: "video", path: "/v/walk.mp4" }]) {
           card.update(state(over));
           out.push(q(".import-source").textContent);
         }
@@ -97,6 +101,7 @@ def test_the_source_line_names_the_last_folder_or_the_count_of_files():
         "ui.data.import.from_files",
         "ui.data.import.from_csv",
         "ui.data.import.from_boxes",
+        "ui.data.import.from_video",
     ]
 
 

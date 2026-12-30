@@ -28,9 +28,11 @@ function titleOf(state) {
     case "queued":
       return t("ui.data.import.title.queued");
     case "scanning":
-      return t("ui.data.import.title.scanning");
+      return t(state.source === "video" ? "ui.data.import.title.frames" : "ui.data.import.title.scanning");
     case "labeling":
       return t("ui.data.import.title.labeling");
+    case "frames":
+      return t("ui.data.import.title.frames");
     default:
       return t("ui.data.import.title.importing");
   }
@@ -50,6 +52,9 @@ function sourceOf(state) {
   }
   if (state.source === "csv") {
     return t("ui.data.import.from_csv", { path: folderName(state.path) });
+  }
+  if (state.source === "video") {
+    return t("ui.data.import.from_video", { path: folderName(state.path) });
   }
   return t("ui.data.import.from_folder", { path: folderName(state.path) });
 }

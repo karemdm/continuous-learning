@@ -15,7 +15,7 @@ import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { Debounce } from "../shell/debounce.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
-import { formatClock, formatDecimal, formatNumber, videoFrameText } from "../shell/format.js";
+import { formatClock, formatNumber, videoFrameText } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { pollJob } from "../shell/poll.js";
 import { readSetting, writeSetting } from "../shell/store.js";
@@ -28,6 +28,15 @@ const EXTRA_MISSING = "video_extra_missing";
 const THUMBS = 6;
 /** Milliseconds to wait after the last change of a choice before the plan is read again. */
 const REPLAN_DELAY = 400;
+
+/**
+ * Write a number of seconds or frames per second with at most two decimals and no trailing zeros.
+ * @param {number} value - the number.
+ * @returns {string} for example "25", "29.97" or "2.5", written for the language.
+ */
+function shortNumber(value) {
+  return formatNumber(Math.round(value * 100) / 100);
+}
 
 /**
  * Make a labelled number field of the advanced choices.
@@ -152,7 +161,7 @@ export function countText(plan) {
   if (plan.every_seconds === 1) {
     return t("ui.data.video.per_second", { count });
   }
-  return t("ui.data.video.per_seconds", { seconds: formatDecimal(plan.every_seconds, 2), count });
+  return t("ui.data.video.per_seconds", { seconds: shortNumber(plan.every_seconds), count });
 }
 
 /**
@@ -174,7 +183,7 @@ export function showPlan(parts, answer) {
   const { video, plan, thumbs } = answer;
   parts.facts.textContent = t("ui.data.video.facts", {
     duration: formatClock(video.duration),
-    fps: formatDecimal(video.fps, 2),
+    fps: shortNumber(video.fps),
     width: formatNumber(video.width),
     height: formatNumber(video.height),
   });
@@ -183,7 +192,7 @@ export function showPlan(parts, answer) {
   parts.capped.hidden = !plan.capped;
   parts.strip.replaceChildren(...(thumbs ?? []).map(thumbItem));
   parts.strip.hidden = !thumbs?.length;
-  parts.end.placeholder = `${t("ui.data.video.end_placeholder")} (${formatDecimal(video.duration, 1)})`;
+  parts.end.placeholder = `${t("ui.data.video.end_placeholder")} (${shortNumber(video.duration)})`;
   parts.plan.hidden = false;
 }
 
