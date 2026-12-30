@@ -1,0 +1,1 @@
+- The folder picker says a network location does not answer in seconds, as imports do, instead of waiting and saying the folder does not exist.
