@@ -1,0 +1,1 @@
+- Evaluate: the Likely target box starts from the target in force, a kept choice repeats the counts apart the preview showed, the "Now" and target level names no longer overlap, the anomaly learning curve counts the Normal images learned as a whole number, and the coverage curve waits like Measure when a class of the model has no images kept to measure.

@@ -73,7 +73,8 @@ export function latestChoice(cards) {
 }
 
 /**
- * Write the line of a choice.
+ * Write the line of a choice, with the counts the preview showed: counted apart (`cross_fitted`, each image answered
+ * with the level found on the other images) when the choice kept them, else the counts of the images that chose it.
  * @param {number} model - the version it was chosen on.
  * @param {Object} choice - `likely_choice` of the card.
  * @param {string} type - the annotation type (the anomaly type answers Likely abnormal).
@@ -81,11 +82,13 @@ export function latestChoice(cards) {
  * @returns {string} the sentence.
  */
 export function choiceText(model, choice, type, short = false) {
+  const apart = choice.cross_fitted?.accuracy ? choice.cross_fitted : null;
+  const counted = apart ?? choice;
   if (short) {
-    return t("ui.likely.chosen_short", { model, right: rightText(choice.accuracy) });
+    return t(apart ? "ui.likely.chosen_short_apart" : "ui.likely.chosen_short", { model, right: rightText(counted.accuracy) });
   }
-  const words = { model, cover: coverText(choice, choice.measured), right: rightText(choice.accuracy) };
-  const key = type === ANOMALY ? "ui.likely.chosen_anomaly" : "ui.likely.chosen";
+  const words = { model, cover: coverText(counted, choice.measured), right: rightText(counted.accuracy) };
+  const key = `ui.likely.chosen${apart ? "_apart" : ""}${type === ANOMALY ? "_anomaly" : ""}`;
   const target = choice.target ? ` ${t("ui.likely.chosen_target", { target: targetPercent(choice.target) })}` : "";
   return t(key, words) + target;
 }

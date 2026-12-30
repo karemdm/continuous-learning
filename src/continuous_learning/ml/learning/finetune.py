@@ -253,6 +253,7 @@ def measure_version(run: ClassifyRun) -> None:
         run.entries,
         run.groups,
         list(run.support),
+        run.classes,
     )
     run.measured = measure_answers(run.answers, run.entries, run.groups, list(run.support), run.classes)
 

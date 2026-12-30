@@ -269,7 +269,7 @@ function paintMeasure(s) {
   const kept = { model: card.number, n: card.measure?.n ?? 0 };
   s.subtitle.textContent = measureStatus(card.measure) === "not_enough_data" ? t("ui.evaluate.model_not_enough", kept) : subtitle(card, "ui.evaluate.model_on", kept);
   if (!project.multi_label) {
-    showLikely(likely, card);
+    showLikely(likely, card, cards);
   }
   if (threshold) {
     showThreshold(threshold, card);
