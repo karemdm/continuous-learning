@@ -274,6 +274,7 @@ def segment_learn_state(images: Images, labels: Labels, project_id: str, annotat
         unit=OBJECTS_UNIT,
         min_classes=MIN_CLASSES,
         detection_ready=source_ready(images, project_id),
+        class_names={item.id: item.name for item in project.classes_of(annotation_type)},
     )
 
 

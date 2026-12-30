@@ -82,6 +82,8 @@ def state_out(state: LearnState) -> LearnStateOut:
         reason=state.reason,
         needed=state.needed,
         detection_ready=state.detection_ready,
+        class_names=state.class_names,
+        min_per_class=state.min_per_class,
     )
 
 

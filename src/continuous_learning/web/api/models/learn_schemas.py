@@ -58,6 +58,8 @@ class LearnStateOut(BaseModel):
     reason: str | None = None
     needed: int | None = None
     detection_ready: bool = False
+    class_names: dict[str, str] = {}
+    min_per_class: int = 1
     advice: dict[str, Any] | None = None
     auto: AutoOut | None = None
     derived: dict[str, Any] | None = None

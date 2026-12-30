@@ -205,6 +205,24 @@ def test_a_multi_label_version_is_named_by_its_sigmoid_head_not_by_the_anomaly_b
 
 
 @needs_node
+def test_the_reason_learn_is_off_for_want_of_examples_names_the_classes_that_are_short():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const counts = { per_class: { a: 15, b: 0 }, class_names: { a: "Rose", b: "Daisy" }, min_per_class: 2, min_classes: 2 };
+        return [mod.shortText(counts), mod.shortText({ ...counts, per_class: { a: 15, b: 1, c: 0 }, class_names: { b: "Tulip", c: "Daisy" } }),
+          mod.shortText({ ...counts, per_class: { a: 15 } })];
+        """,
+    )
+    assert shown == [
+        "Needs at least 2 classes with 2 examples each. Still short of examples: Daisy.",
+        "Needs at least 2 classes with 2 examples each. Still short of examples: Tulip and Daisy.",
+        "Needs at least 2 classes with 2 examples each. Add another class.",
+    ]
+
+
+@needs_node
 def test_the_reason_learn_is_off_names_the_normal_images_the_chosen_family_needs_above_the_suggestions_minimum():
     shown = dom_run(
         MODULE,

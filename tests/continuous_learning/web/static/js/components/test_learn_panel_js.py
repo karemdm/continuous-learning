@@ -316,7 +316,7 @@ def test_the_header_learn_button_gives_the_reason_as_title_and_description():
         const { button, reason } = await panelOf();
         const ready = [button.title, reason.hidden];
         const help = [(await panelOf({ projectId: "p3", multiLabel: true })).button.title];
-        routes["/models"] = [200, { models: [], current: null, state: state({ can_learn: false, classes_ready: 1 }) }];
+        routes["/models"] = [200, { models: [], current: null, state: state({ can_learn: false, classes_ready: 1, per_class: { a: 9, b: 0 }, min_per_class: 2 }) }];
         const few = await panelOf({ projectId: "p2" });
         return { ready, help, described: few.button.getAttribute("aria-describedby") === few.reason.id, title: few.button.title, reason: [few.reason.textContent, few.reason.title], disabled: few.button.disabled };
         """,

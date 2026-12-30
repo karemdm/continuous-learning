@@ -5,7 +5,7 @@
  * @module shell/families
  */
 
-import { formatNumber } from "./format.js";
+import { formatList, formatNumber } from "./format.js";
 import { currentLanguage, hasText, t } from "./i18n.js";
 import { ANOMALY, DETECTION } from "./types.js";
 
@@ -252,6 +252,16 @@ export function classesWith(perClass, minimum) {
 }
 
 /**
+ * Name the classes that have fewer examples than a class needs, in the order of the type.
+ * @param {Object} state - the learn state of the type (`per_class`, `class_names`).
+ * @param {number} minimum - examples a class needs.
+ * @returns {string[]} the names of the classes below the minimum (the id of one that has no name).
+ */
+export function shortClassNames(state, minimum) {
+  return Object.entries(state.per_class ?? {}).filter(([, count]) => count < minimum).map(([id]) => state.class_names?.[id] ?? id);
+}
+
+/**
  * Name the component that installs an extra, as Settings > Components names it.
  * @param {string} extra - the extra of a family.
  * @returns {string} the name, or the extra when it has none.
@@ -292,7 +302,8 @@ export function unavailableReason(family, state) {
   if (state.unit === BOXES_UNIT) {
     return { key: "few_boxes", params: { per_class: needed, have: Math.max(0, ...Object.values(state.per_class ?? {})) } };
   }
-  return { key: "few_examples", params: { per_class: needed, ready: classesWith(state.per_class, needed) } };
+  const names = shortClassNames(state, needed);
+  return { key: names.length > 0 ? "few_examples" : "few_classes", params: { per_class: needed, minimum: state.min_classes ?? 2, names: formatList(names) } };
 }
 
 /** The English phrases of the manifests, longest first, with the key of their text (`ui.models.licence.text.<key>`). */

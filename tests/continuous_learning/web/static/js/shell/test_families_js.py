@@ -34,7 +34,8 @@ def test_a_family_says_why_it_cannot_be_used_and_the_test_family_is_never_offere
         f"[unavailableReason({{...{base}, status: 'needs_extra'}}, null),"
         f" unavailableReason({{...{base}, status: 'not_available'}}, null),"
         f" unavailableReason({{...{base}, status: 'licence_gate'}}, null),"
-        f" unavailableReason({{...{base}, status: 'installed'}}, {{per_class: {{a: 20, b: 3}}}}),"
+        f" unavailableReason({{...{base}, status: 'installed'}},"
+        f" {{per_class: {{a: 20, b: 3}}, class_names: {{a: 'Rose', b: 'Daisy'}}}}),"
         f" unavailableReason({{...{base}, status: 'installed'}}, {{per_class: {{a: 20, b: 4}}}}),"
         " offered([{id: 'fake-memory', functionality: 'classification'},"
         " {id: 'cls-a', functionality: 'classification'}, {id: 'det-a', functionality: 'detection'}],"
@@ -45,9 +46,30 @@ def test_a_family_says_why_it_cannot_be_used_and_the_test_family_is_never_offere
     assert result[0]["key"] == "needs_extra" and result[1] is None
     assert [item["key"] for item in result[2:4]] == ["licence", "few_examples"]
     assert result[0]["params"] == {"extra": "ml", "name": "ml", "missing": "torch"}
-    assert result[3]["params"] == {"per_class": 4, "ready": 1}
+    assert result[3]["params"] == {"per_class": 4, "minimum": 2, "names": "Daisy"}
     assert result[4] is None
     assert result[5] == ["cls-a"] and result[6] == 2
+
+
+@needs_node
+def test_with_one_class_only_the_reason_asks_for_another_class_and_names_every_short_class():
+    names = "unavailableReason, shortClassNames"
+    family = "{status: 'installed', needs: {min_per_class: 3}, licence: {code: 'MIT'}}"
+    expression = (
+        f"[unavailableReason({family}, {{per_class: {{a: 9}}}}),"
+        f" unavailableReason({family}, {{per_class: {{a: 9, b: 0, c: 2}},"
+        f" class_names: {{b: 'Tulip'}}, min_classes: 3}}),"
+        " shortClassNames({per_class: {a: 9, b: 1}, class_names: {a: 'Rose'}}, 3)]"
+    )
+    result = node_json(("shell", "families.js"), names, expression)
+    assert (result[0]["key"], result[0]["params"]["names"]) == ("few_classes", "")
+    found = result[1]
+    assert (found["key"], found["params"]["names"], found["params"]["minimum"]) == (
+        "few_examples",
+        "Tulip and c",
+        3,
+    )
+    assert result[2] == ["b"]
 
 
 @needs_node

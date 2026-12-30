@@ -82,6 +82,10 @@ def test_it_is_refused_until_two_classes_have_two_examples(client, project, ids)
     state = client.get(f"/api/projects/{project}/{TYPE}/models").json()["state"]
     assert (state["can_learn"], state["classes_ready"], state["support"]) == (False, 1, 3)
     assert state["per_class"] == {"c001": 2, "c002": 1, "c003": 0}
+    assert (
+        state["class_names"] == {"c001": "Rose", "c002": "Tulip", "c003": "Daisy"}
+        and state["min_per_class"] == 2
+    )
 
 
 def test_learn_embeds_then_suggests_and_lists_the_card(client, project, ids):

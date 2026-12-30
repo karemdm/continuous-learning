@@ -1,7 +1,7 @@
 """What a project type can do now: whether it can learn and how far it is from its last model."""
 
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.filters import ensure_classifier_type
@@ -22,6 +22,8 @@ class LearnState:
     Attributes:
         support: examples (labels a person made, corrected or confirmed).
         per_class: examples per class (every class of the type is listed).
+        class_names: the name of each class of ``per_class``, by id.
+        min_per_class: the examples a class needs to be ready for ``can_learn``.
         classes_ready: classes with at least ``MIN_PER_CLASS`` examples.
         can_learn: True when at least ``MIN_CLASSES`` classes are ready.
         latest: the number of the newest model, or None.
@@ -47,6 +49,8 @@ class LearnState:
     reason: str | None = None
     needed: int | None = None
     detection_ready: bool = False
+    class_names: dict[str, str] = field(default_factory=dict)
+    min_per_class: int = MIN_PER_CLASS
 
 
 def learn_state(images: Images, labels: Labels, project_id: str, annotation_type: str) -> LearnState:
@@ -89,4 +93,5 @@ def learn_state(images: Images, labels: Labels, project_id: str, annotation_type
         can_learn=ready >= MIN_CLASSES,
         latest=None if last is None else int(last["number"]),
         new_since_last=0 if last is None else max(0, support - learned),
+        class_names={item.id: item.name for item in project.classes_of(annotation_type)},
     )
