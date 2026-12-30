@@ -23,14 +23,27 @@ EXPORT_FORMATS = (*box_formats.FORMATS, "masks", "mask_classes")
 # the count of the export result for the images kept to measure left out (``held_back.LEFT_OUT_KEY``),
 # read as text so --help and the other commands never load the labeling code and numpy
 LEFT_OUT_KEY = "kept_to_measure_left_out"
+SHARE_TOTAL = 100
 # the options only one kind of export reads: the name of each in the parsed options, then of the one it needs
-NEEDS_ANOTHER = (("task", "results"), ("tag", "results"))
+NEEDS_ANOTHER = (
+    ("task", "results"),
+    ("tag", "results"),
+    ("train", "training_set"),
+    ("val", "training_set"),
+    ("test", "training_set"),
+    ("seed", "training_set"),
+    ("no_stratify", "training_set"),
+    ("no_group", "training_set"),
+    ("measure", "training_set"),
+)
+# the options of the split of a training set that are sent as given (the server has the defaults)
+SPLIT_NUMBERS = ("train", "val", "test", "seed")
 # the options of the export of the images and their labels, each with the other kinds that also read it;
 # then the other kinds of export
 DATASET_ONLY = (
     ("scope", ()),
     ("layout", ()),
-    ("reference", ()),
+    ("reference", ("training_set",)),
     ("format", ("training_set",)),
     ("output", ("training_set",)),
 )
@@ -73,6 +86,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             "with reference_class_id and reference_class_name"
         ),
     )
+    add_split_options(export)
     what = export.add_mutually_exclusive_group()
     what.add_argument(
         "--model",
@@ -115,6 +129,77 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     add_no_wait_option(export)
 
 
+def add_split_options(export: argparse.ArgumentParser) -> None:
+    """Add the options of the split of ``--training-set``, with the names and defaults of the dialog.
+
+    Args:
+        export: the parser of ``export``.
+    """
+    split = export.add_argument_group("training set split (with --training-set)")
+    for name, default in (("train", 70), ("val", 15), ("test", 15)):
+        split.add_argument(
+            f"--{name}",
+            type=share,
+            default=None,
+            metavar="PERCENT",
+            help=f"share of the images in {name}, the three adding up to 100 (default: {default})",
+        )
+    split.add_argument(
+        "--seed",
+        type=non_negative,
+        default=None,
+        metavar="N",
+        help="seed of the split (default: the seed of the project)",
+    )
+    split.add_argument(
+        "--no-stratify", action="store_true", help="do not spread each class by the shares (default: spread)"
+    )
+    split.add_argument(
+        "--no-group",
+        action="store_true",
+        help="do not keep near-copies and the images of one import batch in one part (default: keep)",
+    )
+    split.add_argument(
+        "--measure",
+        action="store_true",
+        help="include the images kept to measure, in test only (the same as --reference here)",
+    )
+
+
+def share(text: str) -> int:
+    """Read a share of the split.
+
+    Args:
+        text: the text typed.
+
+    Returns:
+        The whole number, 0 to 100.
+
+    Raises:
+        argparse.ArgumentTypeError: if it is not a whole number from 0 to 100.
+    """
+    if text.isdigit() and int(text) <= SHARE_TOTAL:
+        return int(text)
+    raise argparse.ArgumentTypeError(f"{text!r} is not a share from 0 to 100")
+
+
+def non_negative(text: str) -> int:
+    """Read a seed.
+
+    Args:
+        text: the text typed.
+
+    Returns:
+        The whole number.
+
+    Raises:
+        argparse.ArgumentTypeError: if it is not a whole number of 0 or more.
+    """
+    if text.isdigit():
+        return int(text)
+    raise argparse.ArgumentTypeError(f"{text!r} is not a whole number of 0 or more")
+
+
 def export_project(transport: Transport, args: argparse.Namespace) -> object:
     """Queue the export of the project, its training set, a version (``--model``) or answers (``--results``).
 
@@ -136,9 +221,12 @@ def export_project(transport: Transport, args: argparse.Namespace) -> object:
         job = transport.call("POST", route, {"folder": folder})
     elif args.training_set:
         resolve_type(transport, args)
+        left_out = 0 if args.no_wait else measure_left_out(transport, args)
         job = transport.call(
             "POST", f"/api/projects/{id_segment(args.project)}/export/training-set", training_body(args)
         )
+        job = job if args.no_wait else wait_for_job(transport, job)
+        return with_left_out(job, left_out)
     else:
         job = transport.call("POST", f"/api/projects/{id_segment(args.project)}/export", dataset_body(args))
     return job if args.no_wait else wait_for_job(transport, job)
@@ -151,13 +239,86 @@ def training_body(args: argparse.Namespace) -> dict[str, object]:
         args: the parsed options.
 
     Returns:
-        ``folder`` and the ``type``, ``format`` and ``output`` that were given; the split is the default.
+        ``folder``, the ``type``, ``format`` and ``output`` that were given and the split as given (``train``,
+        ``val``, ``test``, ``seed``, ``stratify`` and ``group`` when turned off, ``measure`` when asked
+        with ``--measure`` or ``--reference``); what is not given is the default of the dialog.
     """
     body: dict[str, object] = {"folder": str(args.folder.resolve())}
-    for name in ("type", "format", "output"):
+    for name in ("type", "format", "output", *SPLIT_NUMBERS):
         if getattr(args, name) is not None:
             body[name] = getattr(args, name)
+    body.update(split_switches(args))
     return body
+
+
+def split_switches(args: argparse.Namespace) -> dict[str, bool]:
+    """Give the yes or no choices of the split that differ from the default.
+
+    Args:
+        args: the parsed options.
+
+    Returns:
+        ``stratify`` and ``group`` as False when turned off, ``measure`` as True when asked.
+    """
+    switches: dict[str, bool] = {}
+    if args.no_stratify:
+        switches["stratify"] = False
+    if args.no_group:
+        switches["group"] = False
+    if args.measure or args.reference:
+        switches["measure"] = True
+    return switches
+
+
+def measure_left_out(transport: Transport, args: argparse.Namespace) -> int:
+    """Count the images kept to measure that a training set without them leaves out.
+
+    Args:
+        transport: the connection to the API.
+        args: the parsed options (``type`` is set).
+
+    Returns:
+        How many images more the same split has when it includes them; 0 when it includes them.
+    """
+    if args.measure or args.reference:
+        return 0
+    route = f"/api/projects/{id_segment(args.project)}/export/split-preview"
+    body = {**training_body(args), "measure": False}
+    for name in ("folder", "format", "output"):
+        body.pop(name, None)
+    without = split_images(transport.call("POST", route, body))
+    return split_images(transport.call("POST", route, {**body, "measure": True})) - without
+
+
+def split_images(preview: object) -> int:
+    """Add up the images of the parts of a split preview.
+
+    Args:
+        preview: the answer of the preview.
+
+    Returns:
+        The images in train, val and test.
+    """
+    parts = preview.get("parts", {}) if isinstance(preview, dict) else {}
+    return sum(int(part.get("images", 0)) for part in parts.values() if isinstance(part, dict))
+
+
+def with_left_out(job: object, left_out: int) -> object:
+    """Put the count of images kept to measure left out in the result of the job, as a plain export has it.
+
+    Args:
+        job: the job that ended (or as queued).
+        left_out: the images kept to measure the training set did not include.
+
+    Returns:
+        The same job.
+    """
+    result = job.get("result") if isinstance(job, dict) else None
+    if left_out and isinstance(result, dict):
+        counts = result.setdefault("counts", {})
+        if isinstance(counts, dict):
+            counts[LEFT_OUT_KEY] = left_out
+    return job
 
 
 def dataset_body(args: argparse.Namespace) -> dict[str, object]:
@@ -216,7 +377,7 @@ def option_without_its_export(args: argparse.Namespace) -> str | None:
         What to tell the person (for example ``--task needs --results``), or None when every option is read.
     """
     for name, needs in NEEDS_ANOTHER:
-        if getattr(args, name) is not None and not getattr(args, needs):
+        if given(args, name) and not getattr(args, needs):
             return f"--{flag(name)} needs --{flag(needs)}"
     kind = next((name for name in OTHER_KINDS if given(args, name)), None)
     for name, also_read_by in DATASET_ONLY:

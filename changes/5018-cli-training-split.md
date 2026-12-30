@@ -1,0 +1,1 @@
+- The CLI training set export now takes the split of the dialog (--train, --val, --test, --seed, --no-stratify, --no-group, --measure or --reference for the images kept to measure) and says how many images kept to measure it left out.
