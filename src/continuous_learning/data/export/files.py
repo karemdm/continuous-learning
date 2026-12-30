@@ -18,9 +18,11 @@ from continuous_learning.core.errors_data import (
     ExportParentNotFound,
     ExportPathTooLong,
     ExportWriteFailed,
+    FolderNameInvalid,
     FolderNotFound,
 )
 from continuous_learning.core.errors_projects import DamagedFile, DiskFull
+from continuous_learning.core.folder_create import is_device_name
 from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.core.system_folders import absolute_path, ensure_outside_workspace
@@ -86,6 +88,8 @@ def check_export_folder(path: str, workspace_root: Path) -> Path:
     Raises:
         FolderNotAbsolute: if it is not a full path.
         ExportNameEnd: if a folder of the path ends with a dot or a space (Windows would write elsewhere).
+        FolderNameInvalid: if a folder of the path is a name Windows keeps for a device (``CON``, ``NUL``...),
+            as the New folder button refuses it.
         PathInsideWorkspace: if it is the workspace or inside it.
         FolderNotFound: if it is a file.
         ExportParentNotFound: if it does not exist and the folder above it does not either.
@@ -99,6 +103,8 @@ def check_export_folder(path: str, workspace_root: Path) -> Path:
             raise ExportNameEnd(part)
         if len(part) > NAME_MAX:
             raise ExportPathTooLong(path)
+        if is_device_name(part):
+            raise FolderNameInvalid(part)
     folder = typed.resolve()
     ensure_outside_workspace(folder, workspace_root, path)
     if folder.exists():

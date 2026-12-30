@@ -18,7 +18,7 @@ from continuous_learning.core.errors_data import (
     FolderNameInvalid,
     FolderNotFound,
 )
-from continuous_learning.core.system_folders import ensure_outside_workspace
+from continuous_learning.core.system_folders import ensure_outside_workspace, require_reachable
 
 # The longest name a folder may have on the common file systems
 MAX_NAME = 255
@@ -26,6 +26,18 @@ MAX_NAME = 255
 _FORBIDDEN = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 # Names Windows keeps for devices, with or without an extension
 _RESERVED = re.compile(r"^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$", re.IGNORECASE)
+
+
+def is_device_name(name: str) -> bool:
+    """Tell whether a name is one Windows keeps for a device (``CON``, ``NUL``, ``COM1.json``...).
+
+    Args:
+        name: one name of a path.
+
+    Returns:
+        True when Windows would open the device instead of a folder or a file of that name.
+    """
+    return _RESERVED.match(name) is not None
 
 
 def clean_folder_name(name: str) -> str:
@@ -48,7 +60,7 @@ def clean_folder_name(name: str) -> str:
         or text in (".", "..")
         or _FORBIDDEN.search(text)
         or text.endswith(".")
-        or _RESERVED.match(text)
+        or is_device_name(text)
     ):
         raise FolderNameInvalid(name)
     return text
@@ -68,12 +80,18 @@ def create_folder(parent: str, name: str, workspace_root: Path) -> str:
     Raises:
         FolderNameInvalid: if the name is not one plain folder name.
         FolderNotFound: if the parent is not absolute, does not exist or is not a folder.
+        PathUnreachable: if the parent is on a network share that does not answer in time.
         PathInsideWorkspace: if the new folder would be in the data folder of the app.
         FolderExists: if a folder or a file of that name is already there.
         ExportFolderNotWritable: if the system refuses to create it (permissions, a full disk, a lock).
     """
     clean = clean_folder_name(name)
-    if not os.path.isabs(parent) or not os.path.isdir(parent):
+    if not os.path.isabs(parent):
+        raise FolderNotFound(parent)
+    require_reachable(
+        Path(parent), parent
+    )  # a silent share is refused in seconds, not after the system gives up
+    if not os.path.isdir(parent):
         raise FolderNotFound(parent)
     base = Path(parent).resolve()
     target = base / clean
