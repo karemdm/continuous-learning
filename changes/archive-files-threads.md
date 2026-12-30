@@ -1,0 +1,1 @@
+- Exporting and importing a project archive read and write the per-image files with a few threads at a time, so a project of thousands of images is archived in about a third of the time.
