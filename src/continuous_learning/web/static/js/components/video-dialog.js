@@ -1,0 +1,367 @@
+/**
+ * The "Import a video" dialog: the path of a video on the computer where the app runs, the plan of the frames it
+ * takes, and the task they go to.
+ *
+ * As soon as a video is chosen (typed, pasted or picked with Browse) the server reads it and answers with the plan
+ * (`POST .../images/import-video/plan`): how long it is, its frame rate and size, how many images the import makes
+ * (one frame per second by default) and a strip of a few of the frames taken. "How frames are taken" opens the other
+ * choices: one frame every N seconds or every N frames, a start, an end and the most images; each change reads the
+ * plan again. Without the `video` component the dialog offers to install it, as the other components are installed,
+ * and reads the plan once it is there. Start queues the import job; the page follows it as a folder import.
+ * @module components/video-dialog
+ */
+
+import { ApiError, api, codeText, errorText } from "../shell/api.js";
+import { Debounce } from "../shell/debounce.js";
+import { openDialog } from "../shell/dialog.js";
+import { el } from "../shell/dom.js";
+import { formatClock, formatDecimal, formatNumber, videoFrameText } from "../shell/format.js";
+import { t } from "../shell/i18n.js";
+import { pollJob } from "../shell/poll.js";
+import { readSetting, writeSetting } from "../shell/store.js";
+import { createPathPicker } from "./path-picker.js";
+import { createTaskFields } from "./task-fields.js";
+
+const STORAGE_KEY = "import_video";  // + ":<project id>": each project remembers its own video
+const EXTRA_MISSING = "video_extra_missing";
+/** How many of the frames taken the plan shows. */
+const THUMBS = 6;
+/** Milliseconds to wait after the last change of a choice before the plan is read again. */
+const REPLAN_DELAY = 400;
+
+/**
+ * Make a labelled number field of the advanced choices.
+ * @param {string} id - the id of the field.
+ * @param {string} label - the key of its label.
+ * @param {Object} [attributes={}] - more attributes (`value`, `min`, `step`, `placeholder`).
+ * @returns {{field: HTMLElement, input: HTMLInputElement}} the field (label and input) and the input.
+ */
+function numberField(id, label, attributes = {}) {
+  const input = el("input", { class: "input", id, type: "number", inputmode: "decimal", min: "0", ...attributes });
+  return { input, field: el("div", { class: "field" }, el("label", { class: "field-label", for: id, text: t(label) }), input) };
+}
+
+/**
+ * Make a choice of how the step is counted (seconds or frames).
+ * @param {string} value - "seconds" or "frames".
+ * @param {string} label - the key of its text.
+ * @param {boolean} checked - chosen at first.
+ * @returns {{label: HTMLElement, input: HTMLInputElement}} the row and its radio.
+ */
+function stepChoice(value, label, checked) {
+  const input = el("input", { type: "radio", name: "video-step-kind", id: `video-by-${value}`, value });
+  input.checked = checked;
+  return { input, label: el("label", { class: "check", for: `video-by-${value}` }, input, el("span", { text: t(label) })) };
+}
+
+/**
+ * Build the elements of the dialog.
+ * @param {string} projectId - the project that receives the images.
+ * @returns {Object} the elements: `input`, `error`, `reading`, `plan`, `facts`, `count`, `capped`, `strip`,
+ *   `bySeconds`, `byFrames`, `step`, `start`, `end`, `most`, `advanced`, `extra`, `install`, `installing`.
+ */
+function buildParts(projectId) {
+  const input = el("input", {
+    class: "input",
+    id: "video-path",
+    type: "text",
+    autocomplete: "off",
+    spellcheck: "false",
+    autocapitalize: "off",
+    placeholder: t("ui.data.video.placeholder"),
+    value: readSetting(`${STORAGE_KEY}:${projectId}`, ""),
+    "aria-describedby": "video-help video-error",
+  });
+  const bySeconds = stepChoice("seconds", "ui.data.video.by_seconds", true);
+  const byFrames = stepChoice("frames", "ui.data.video.by_frames", false);
+  const step = numberField("video-step", "ui.data.video.step", { value: "1", min: "0", step: "any" });
+  const start = numberField("video-start", "ui.data.video.start", { value: "0", step: "any" });
+  const end = numberField("video-end", "ui.data.video.end", { step: "any", placeholder: t("ui.data.video.end_placeholder") });
+  const most = numberField("video-most", "ui.data.video.max", { value: "1000", min: "1", step: "1", inputmode: "numeric" });
+  const install = el("button", { type: "button", class: "btn btn-secondary", id: "video-install", text: t("ui.data.video.install") });
+  const parts = {
+    input,
+    bySeconds: bySeconds.input,
+    byFrames: byFrames.input,
+    step: step.input,
+    start: start.input,
+    end: end.input,
+    most: most.input,
+    install,
+    error: el("p", { class: "field-error", id: "video-error", role: "alert" }),
+    reading: el("p", { class: "muted", id: "video-reading", role: "status" }),
+    facts: el("p", { class: "muted", id: "video-facts" }),
+    count: el("p", { class: "video-count", id: "video-count" }),
+    capped: el("p", { class: "muted", id: "video-capped" }),
+    strip: el("ul", { class: "video-strip", id: "video-strip", "aria-label": t("ui.data.video.thumbs") }),
+    installing: el("p", { class: "muted", id: "video-installing", role: "status" }),
+  };
+  parts.advanced = el(
+    "details",
+    { class: "video-advanced" },
+    el("summary", { text: t("ui.data.video.advanced") }),
+    el("div", { class: "video-choices" }, el("div", { class: "video-kinds", role: "radiogroup" }, bySeconds.label, byFrames.label), step.field, start.field, end.field, most.field),
+  );
+  parts.plan = el("section", { class: "video-plan", id: "video-plan", hidden: true }, parts.facts, parts.count, parts.capped, parts.strip);
+  parts.extra = el("div", { class: "video-extra", id: "video-extra", hidden: true }, el("p", { text: t("ui.data.video.extra") }), install, parts.installing);
+  return parts;
+}
+
+/**
+ * Read the choices of the plan from the fields.
+ * @param {Object} parts - the elements of the dialog.
+ * @returns {Object|null} the body of a plan or an import (without the task), or null when a number is not valid
+ *   (the field says so).
+ */
+export function readChoices(parts) {
+  const path = parts.input.value.trim();
+  const values = { step: Number(parts.step.value), start: Number(parts.start.value || 0), most: Number(parts.most.value) };
+  const endText = parts.end.value.trim();
+  const end = endText === "" ? null : Number(endText);
+  const bad = [
+    [parts.step, !(values.step > 0) || (parts.byFrames.checked && !Number.isInteger(values.step))],
+    [parts.start, !(values.start >= 0)],
+    [parts.end, end !== null && !(end > 0)],
+    [parts.most, !(values.most >= 1) || !Number.isInteger(values.most)],
+  ];
+  for (const [input, wrong] of bad) {
+    if (wrong) {
+      input.setAttribute("aria-invalid", "true");
+    } else {
+      input.removeAttribute("aria-invalid");
+    }
+  }
+  if (bad.some(([, wrong]) => wrong)) {
+    parts.error.textContent = t("ui.data.video.invalid");
+    return null;
+  }
+  const body = { path, start: values.start, end, max_frames: values.most };
+  return parts.byFrames.checked ? { ...body, every_frames: values.step } : { ...body, every_seconds: values.step };
+}
+
+/**
+ * Say how many images the plan makes, in the words of its step.
+ * @param {Object} plan - the `plan` of the answer.
+ * @returns {string} for example "1 frame per second: about 12 images".
+ */
+export function countText(plan) {
+  const count = plan.count;
+  if (plan.every_frames !== null && plan.every_frames !== undefined) {
+    return t("ui.data.video.per_frames", { frames: formatNumber(plan.every_frames), count });
+  }
+  if (plan.every_seconds === 1) {
+    return t("ui.data.video.per_second", { count });
+  }
+  return t("ui.data.video.per_seconds", { seconds: formatDecimal(plan.every_seconds, 2), count });
+}
+
+/**
+ * Make one picture of the strip, with the frame and the time under it.
+ * @param {{frame: number, time: number, image: string}} thumb - a thumbnail of the answer.
+ * @returns {HTMLElement} the list item.
+ */
+function thumbItem(thumb) {
+  const caption = videoFrameText(thumb);
+  return el("li", { class: "video-thumb" }, el("img", { src: thumb.image, alt: caption, loading: "lazy" }), el("span", { class: "muted", text: caption }));
+}
+
+/**
+ * Show the plan the server answered.
+ * @param {Object} parts - the elements of the dialog.
+ * @param {{video: Object, plan: Object, thumbs: Object[]}} answer - the answer.
+ */
+export function showPlan(parts, answer) {
+  const { video, plan, thumbs } = answer;
+  parts.facts.textContent = t("ui.data.video.facts", {
+    duration: formatClock(video.duration),
+    fps: formatDecimal(video.fps, 2),
+    width: formatNumber(video.width),
+    height: formatNumber(video.height),
+  });
+  parts.count.textContent = countText(plan);
+  parts.capped.textContent = plan.capped ? t("ui.data.video.capped", { count: plan.count }) : "";
+  parts.capped.hidden = !plan.capped;
+  parts.strip.replaceChildren(...(thumbs ?? []).map(thumbItem));
+  parts.strip.hidden = !thumbs?.length;
+  parts.end.placeholder = `${t("ui.data.video.end_placeholder")} (${formatDecimal(video.duration, 1)})`;
+  parts.plan.hidden = false;
+}
+
+/**
+ * Write a refusal of the server under the path, or offer the `video` component when it is missing.
+ * @param {Object} parts - the elements of the dialog.
+ * @param {ApiError} failure - the refusal.
+ */
+function showRefusal(parts, failure) {
+  parts.plan.hidden = true;
+  if (failure.code === EXTRA_MISSING) {
+    parts.extra.hidden = false;
+    return;
+  }
+  parts.error.textContent = errorText(failure);
+  parts.input.setAttribute("aria-invalid", "true");
+}
+
+/**
+ * Read the plan of the video and the choices, and show it; an answer that a newer reading overtook is dropped.
+ * @param {Object} s - the state of the dialog (`projectId`, `parts`, `token`).
+ * @returns {Promise<void>} resolves when shown.
+ */
+export async function readPlan(s) {
+  const { parts } = s;
+  parts.error.textContent = "";
+  parts.input.removeAttribute("aria-invalid");
+  const body = readChoices(parts);
+  if (body === null || body.path === "") {
+    return;
+  }
+  const mine = ++s.token;
+  parts.reading.textContent = t("ui.data.video.reading");
+  try {
+    const answer = await api(`/api/projects/${s.projectId}/images/import-video/plan`, { method: "POST", body: { ...body, thumbs: THUMBS }, quiet: true });
+    if (mine === s.token) {
+      parts.extra.hidden = true;
+      showPlan(parts, answer);
+    }
+  } catch (failure) {
+    if (!(failure instanceof ApiError)) {
+      throw failure;
+    }
+    if (mine === s.token) {
+      showRefusal(parts, failure);
+    }
+  } finally {
+    if (mine === s.token) {
+      parts.reading.textContent = "";
+    }
+  }
+}
+
+/**
+ * Install the `video` component as a job (the person asked with the button), then read the plan.
+ * @param {Object} s - the state of the dialog.
+ * @returns {Promise<void>} resolves when the job ended.
+ */
+export async function installVideo(s) {
+  const { parts } = s;
+  parts.install.disabled = true;
+  parts.installing.textContent = t("ui.data.video.installing");
+  let ended;
+  try {
+    const job = await api("/api/ml/install-extra", { method: "POST", body: { extra: "video", consent: true }, quiet: true });
+    ended = await pollJob(job.id, () => {}, s.signal);
+  } catch (failure) {
+    if (!(failure instanceof ApiError)) {
+      throw failure;
+    }
+    ended = { state: "refused", failure };
+  }
+  parts.install.disabled = false;
+  if (ended === null) {
+    return;  // the dialog closed
+  }
+  if (ended.state !== "done") {
+    parts.installing.textContent = ended.failure ? errorText(ended.failure) : ended.error_code ? codeText(ended.error_code, ended.error_params ?? {}) : t("ui.data.video.install_failed");
+    return;
+  }
+  parts.installing.textContent = "";
+  parts.extra.hidden = true;
+  await readPlan(s);
+}
+
+/**
+ * Queue the import of the frames of the video into a new task.
+ * @param {Object} s - the state of the dialog (`projectId`, `parts`, `fields`, `onStarted`).
+ * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when something must be fixed first.
+ */
+export async function startImport(s) {
+  const { parts, fields } = s;
+  parts.error.textContent = "";
+  const body = readChoices(parts);
+  if (body === null) {
+    return false;
+  }
+  if (body.path === "") {
+    parts.error.textContent = t("ui.data.video.empty");
+    parts.input.setAttribute("aria-invalid", "true");
+    parts.input.focus();
+    return false;
+  }
+  if (!fields.validate()) {
+    return false;
+  }
+  try {
+    const job = await api(`/api/projects/${s.projectId}/images/import-video`, { method: "POST", body: { ...body, ...fields.values() }, quiet: true });
+    fields.remember();
+    writeSetting(`${STORAGE_KEY}:${s.projectId}`, body.path);
+    window.setTimeout(() => s.onStarted(job), 0);
+    return undefined;
+  } catch (failure) {
+    if (!(failure instanceof ApiError)) {
+      throw failure;
+    }
+    if (!fields.showError(failure, errorText(failure))) {
+      showRefusal(parts, failure);
+    }
+    return false;
+  }
+}
+
+/**
+ * Read the plan again a moment after the last change of a choice.
+ * @param {Object} s - the state of the dialog.
+ */
+function bindChoices(s) {
+  const { parts } = s;
+  const later = new Debounce(() => readPlan(s), REPLAN_DELAY);
+  for (const input of [parts.bySeconds, parts.byFrames, parts.step, parts.start, parts.end, parts.most]) {
+    input.addEventListener("input", () => later.run());
+    input.addEventListener("change", () => later.run());
+  }
+  parts.input.addEventListener("input", () => {  // a path being fixed is no longer the one the message was about
+    parts.error.textContent = "";
+    parts.input.removeAttribute("aria-invalid");
+  });
+  parts.input.addEventListener("change", () => readPlan(s));
+  parts.install.addEventListener("click", () => installVideo(s));
+  s.signal.addEventListener("abort", () => later.cancel(), { once: true });
+}
+
+/**
+ * Open the dialog.
+ * @param {string} projectId - the project that receives the images.
+ * @param {Array<{name: string}>} tasks - the tasks of the project (for the suggested name and the name check).
+ * @param {Function} onStarted - called with the queued job (as the API gave it) after the dialog closed.
+ * @returns {Object} the state of the dialog (`parts`, `dialog`).
+ */
+export function videoDialog(projectId, tasks, onStarted) {
+  const parts = buildParts(projectId);
+  const fields = createTaskFields({ projectId, tasks, idPrefix: "video-task" });
+  const picker = createPathPicker({ input: parts.input, id: "video-picker", mode: "videos" });
+  const closed = new AbortController();
+  const s = { projectId, parts, fields, onStarted, token: 0, signal: closed.signal, dialog: null };
+  const body = el(
+    "div",
+    { class: "form" },
+    el("p", { text: t("ui.data.video.intro") }),
+    el("div", { class: "field" }, el("label", { class: "field-label", for: "video-path", text: t("ui.data.video.label") }), picker.row, parts.error, parts.reading),
+    el("p", { class: "muted", id: "video-help", text: t("ui.data.video.help") }),
+    parts.extra,
+    parts.plan,
+    parts.advanced,
+    fields.element,
+  );
+  bindChoices(s);
+  s.dialog = openDialog({
+    title: t("ui.data.video.title"),
+    body,
+    initialFocus: "#video-path",
+    onClose: () => closed.abort(),
+    actions: [{ label: t("ui.data.video.go"), kind: "primary", onClick: () => startImport(s) }],
+  });
+  s.dialog.element.classList.add("dialog-wide");
+  if (parts.input.value.trim() !== "") {
+    readPlan(s);  // the video of the last import of this project: its plan at once
+  }
+  return s;
+}

@@ -18,10 +18,11 @@ from pathlib import Path
 from continuous_learning.core.errors_data import FolderNotFound, FolderNotReadable
 from continuous_learning.core.system_folders import require_reachable, system_roots
 
-# The kinds of file the picker can ask for, and their extensions ("all": any file). The images are the ones an
-# import reads (``projects.image_records.EXTENSIONS``, a layer above this one).
+# The kinds of file the picker can ask for, and their extensions ("all": any file). The images and the videos
+# are the ones an import reads (``projects.image_records.EXTENSIONS``, ``data.importing.video_ingest``).
 FILE_KINDS: dict[str, tuple[str, ...]] = {
     "images": (".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp"),
+    "videos": (".mp4", ".avi", ".mov", ".mkv", ".webm", ".m4v", ".mpg", ".mpeg", ".wmv"),
     "csv": (".csv",),
     "json": (".json",),
     "xml": (".xml",),

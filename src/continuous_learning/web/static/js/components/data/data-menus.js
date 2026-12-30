@@ -96,12 +96,13 @@ function exportItems(s) {
 /**
  * Give the items of the Import menu.
  * @param {Object} s - the state of the page.
- * @returns {Object[]} the menu items: files, folder, labeled dataset.
+ * @returns {Object[]} the menu items: files, folder, video, labeled dataset.
  */
 function importItems(s) {
   return [
     { label: t("ui.data.choose_files"), icon: "upload", onSelect: () => startImport(s, "files") },
     { label: t("ui.data.import_folder"), icon: "folder", onSelect: () => startImport(s, "folder") },
+    { label: t("ui.data.import_video"), icon: "film", onSelect: () => startImport(s, "video") },
     { label: t(labeledImportKey(s.project.type)), icon: "tag", onSelect: () => startImport(s, "labeled") },
   ];
 }

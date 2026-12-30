@@ -26,7 +26,7 @@ import { folderOf, keepRecent, markPlace, quickPlaces, readRecent, showPlaces } 
 /** The example of an export folder, one path on the system of the browser: two paths do not fit a phone. */
 const EXPORT_EXAMPLES = { windows: "ui.export.folder.placeholder.windows", mac: "ui.export.folder.placeholder.mac", linux: "ui.export.folder.placeholder.linux" };
 /** The file types of the type choice, and their names. */
-const TYPES = { folders: "ui.browse.types.folders", images: "ui.browse.types.images", csv: "ui.browse.types.csv", json: "ui.browse.types.json", xml: "ui.browse.types.xml", zip: "ui.browse.types.zip", all: "ui.browse.types.all" };
+const TYPES = { folders: "ui.browse.types.folders", images: "ui.browse.types.images", videos: "ui.browse.types.videos", csv: "ui.browse.types.csv", json: "ui.browse.types.json", xml: "ui.browse.types.xml", zip: "ui.browse.types.zip", all: "ui.browse.types.all" };
 const FOCUSABLE = 'button:not([disabled]):not([hidden]), input:not([hidden]), select:not([hidden]), [tabindex="0"]';
 
 /**
@@ -56,7 +56,7 @@ export function exportFolderExample(agent = navigator) {
  * @param {Object} options - what to build.
  * @param {HTMLInputElement} options.input - the path field; the picker writes the choice into it.
  * @param {string} options.id - a unique prefix for the ids of the picker.
- * @param {string} [options.mode="folder"] - "folder" to choose a folder, or "csv", "json", "xml" or "zip" to
+ * @param {string} [options.mode="folder"] - "folder" to choose a folder, or "videos", "csv", "json", "xml" or "zip" to
  *   choose a file of that kind.
  * @param {string[]} [options.types=[]] - the file types a folder field shows, dimmed ("images"), first; "All
  *   files" is added. A folder field with none starts with folders only. A file field offers its own kind and All

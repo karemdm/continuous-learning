@@ -5,6 +5,7 @@
  */
 
 import { el } from "../../shell/dom.js";
+import { videoFrameText } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
 import { wordsFor } from "../shapes/shape-words.js";
@@ -172,7 +173,7 @@ export function buildCell(image, index, classes, shaped) {
       tabindex: "-1",
       "data-id": image.id,
       "data-index": String(index),
-      title: image.name,
+      title: [image.name, videoFrameText(image.video)].filter(Boolean).join("\n"),  // a frame of a video says which
     },
     picture,
     el("span", { class: "thumb-broken", "aria-hidden": "true" }, icon("image")),

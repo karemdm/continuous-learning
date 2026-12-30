@@ -5,6 +5,7 @@ import pytest
 from continuous_learning.core import folder_browse
 from continuous_learning.core.errors_data import FolderNotFound, FolderNotReadable, PathUnreachable
 from continuous_learning.core.folder_browse import FILE_KINDS, MAX_ENTRIES, browse
+from continuous_learning.data.importing.video_ingest import VIDEO_EXTENSIONS
 from continuous_learning.projects.image_records import EXTENSIONS
 
 
@@ -127,5 +128,6 @@ def test_images_are_the_ones_an_import_reads_and_all_lists_every_file(tree):
     (tree / "photo.JPG").write_bytes(b"x")
     assert names(browse(str(tree), "images", home=tree))[-1] == ("photo.JPG", "file")
     assert FILE_KINDS["images"] == EXTENSIONS
+    assert FILE_KINDS["videos"] == VIDEO_EXTENSIONS
     listed = [name for name, kind in names(browse(str(tree), "all", home=tree)) if kind == "file"]
     assert listed == ["boxes.json", "labels.CSV", "notes.txt", "photo.JPG"]

@@ -143,3 +143,15 @@ def test_a_date_follows_the_language_when_it_changes_back_and_forth_after_the_fo
     )
     assert shown["first"] == shown["again"] == shown["kept"]
     assert shown["other"] != shown["first"]
+
+
+@needs_node
+def test_a_frame_of_a_video_says_its_number_and_its_time_as_a_clock():
+    shown = dom_run(
+        MODULE,
+        """
+        return [mod.formatClock(7.9), mod.formatClock(750), mod.formatClock(3725), mod.formatClock(-1),
+          mod.videoFrameText({ id: "v", frame: 250, time: 10 }), mod.videoFrameText(null)];
+        """,
+    )
+    assert shown == ["0:07", "12:30", "1:02:05", "0:00", "ui.data.video.frame", ""]

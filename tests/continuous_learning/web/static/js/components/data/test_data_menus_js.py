@@ -89,7 +89,7 @@ def test_the_menus_offer_the_imports_and_the_exports_of_the_type_and_wait_during
         return { first, exportLabels, disabled: trigger.disabled };
         """,
     )
-    assert shown["first"] == [3, 7]
+    assert shown["first"] == [4, 7]
     assert "ui.export.menu.voc" in shown["exportLabels"]
     assert "ui.export.menu.folders" not in shown["exportLabels"]
     assert shown["disabled"] is True
@@ -109,7 +109,7 @@ def test_the_palette_names_an_import_once_and_an_export_after_its_menu():
         """,
     )
     imports = [title for title in shown if "export" not in title]
-    assert imports == ["ui.data.choose_files", "ui.data.import_folder", "ui.labeled.entry"]
+    assert imports == ["ui.data.choose_files", "ui.data.import_folder", "ui.data.import_video", "ui.labeled.entry"]
     assert all(title.startswith("ui.export.menu: ") for title in shown if title not in imports)
 
 
