@@ -47,13 +47,15 @@ def test_label_keeps_the_auto_learn_bar_in_its_header_with_the_popover_out_of_th
 
 
 @needs_node
-def test_the_auto_learn_bar_opens_a_dialog_popover_with_its_content_and_hides_without_a_setting():
+def test_the_auto_learn_bar_keeps_its_room_opens_a_dialog_popover_and_hides_without_a_setting():
     shown = dom_run(
         MODULE,
         BAR
         + """
         const out = { hidden: bar.element.hidden, popup: button.getAttribute("aria-haspopup"), hint: button.title };
+        out.pending = bar.element.classList.contains("is-pending");
         bar.update({ enabled: true, state: "pinned" });
+        out.read = bar.element.classList.contains("is-pending");
         button.click();
         out.open = [panel.hidden, button.getAttribute("aria-expanded"), panel.contains(row)];
         out.state = bar.element.querySelector(".auto-bar-state").className;
@@ -62,7 +64,9 @@ def test_the_auto_learn_bar_opens_a_dialog_popover_with_its_content_and_hides_wi
         return out;
         """,
     )
-    assert shown["hidden"] is True and shown["popup"] == "dialog"
+    # before the state is read the line keeps its room unseen, so the header does not move when it arrives
+    assert shown["hidden"] is False and shown["pending"] is True and shown["read"] is False
+    assert shown["popup"] == "dialog"
     assert shown["hint"] == "ui.learn.auto.bar.hint"  # what the setting does, before it is opened
     assert shown["open"] == [False, "true", True]
     assert "is-attention" in shown["state"]

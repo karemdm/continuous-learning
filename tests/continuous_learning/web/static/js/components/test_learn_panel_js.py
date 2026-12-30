@@ -353,6 +353,26 @@ def test_data_has_its_header_compacted_and_its_filters_behind_a_button():
 
 
 @needs_node
+def test_a_project_of_objects_says_nothing_wrong_while_its_versions_are_read():
+    """It showed the label of a project with no version, then turned into Learn again."""
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        routes["/api/families"] = [200, { families: [{ id: "f1", functionality: "detection" }] }];
+        routes["/models"] = [200, { models: [card(1)], current: null, state: state() }];
+        const panel = mod.createLearnPanel({ projectId: "p1", type: "detection", toTrain: true, signal: new AbortController().signal });
+        const button = panel.button.querySelector(".learn-button");
+        const before = [label(button), button.title, button.disabled];
+        await settle();
+        return { before, after: label(button) };
+        """,
+    )
+    assert shown["before"] == ["ui.loading", "", True]
+    assert shown["after"] == "ui.learn.button_again"
+
+
+@needs_node
 def test_a_project_of_objects_opens_train_instead_of_asking_for_a_learning():
     """Boxes, polygons and masks learn in Models > Train; asking for a learning there failed."""
     shown = dom_run(
