@@ -3,6 +3,7 @@ import logging
 import runpy
 import subprocess
 import sys
+from pathlib import Path
 from urllib.parse import unquote
 
 import pytest
@@ -12,6 +13,7 @@ from continuous_learning import __version__, cli
 from continuous_learning.cli import build_parser, main
 from continuous_learning.cli_api import runner
 from continuous_learning.cli_api.transport import ApiError
+from continuous_learning.core.errors_projects import WorkspaceInUse
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.ml.core import bench, bench_interactive
 
@@ -256,9 +258,25 @@ def test_serve_says_so_when_the_workspace_is_in_use(served, tmp_path, capsys):
     finally:
         root.handlers[:] = held
     err = capsys.readouterr().err
-    assert "already open" in err and "Traceback" not in err
+    assert "in use" in err and "Traceback" not in err
     assert "workspace_in_use" not in err  # only the message, never the raw log line with the path
     assert served == []
+
+
+class RefusedServer(FakeServer):
+    """Stands in for ``uvicorn.Server`` when a command took the data folder while the app was starting."""
+
+    def run(self):
+        self.config["app"].state.refusal = WorkspaceInUse(Path("ws"), 7, "host")
+
+
+def test_serve_says_in_one_line_when_a_command_takes_the_workspace_while_it_starts(
+    served, monkeypatch, capsys
+):
+    monkeypatch.setattr(uvicorn, "Server", RefusedServer)
+    assert main(["serve"]) == 1
+    err = capsys.readouterr().err
+    assert err.count("\n") == 1 and "in use" in err and "Traceback" not in err
 
 
 def test_serve_names_the_address_of_the_app_of_the_data_folder_on_another_port(served, tmp_path, capsys):
@@ -298,7 +316,7 @@ def test_serve_message_follows_the_language_setting(served, tmp_path, monkeypatc
     monkeypatch.setenv("CONTINUOUS_LEARNING_LANGUAGE", "pt")
     with Workspace.open(tmp_path / "ws"):
         assert main(["serve"]) == 1
-    assert "já está aberto" in capsys.readouterr().err
+    assert "pasta de dados está em uso" in capsys.readouterr().err
 
 
 def test_serve_releases_the_workspace_before_starting_the_server(served, tmp_path):

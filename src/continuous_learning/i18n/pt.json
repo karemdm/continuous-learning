@@ -9,7 +9,7 @@
   "error.invalid_language": "O idioma “{value}” não é suportado. Use um destes: {allowed}.",
   "error.invalid_log_level": "O nível de log “{value}” não é conhecido. Use um destes: {allowed}.",
   "error.invalid_workspace": "A pasta de dados “{value}” não é um caminho de pasta válido. Escolha outra pasta.",
-  "error.workspace_in_use": "O app já está aberto em outra janela ou processo. Feche-o e tente de novo.",
+  "error.workspace_in_use": "A pasta de dados está em uso por outra janela ou comando deste app. Feche-o, ou espere terminar, e tente de novo.",
   "error.port_in_use": "A porta {port} já está em uso por outro programa. Escolha outra com --port.",
   "error.app_already_running": "O app já está rodando na porta {port}: abra {url}. Para iniciar outro, escolha outra porta com --port.",
   "error.app_open_on_other_port": "O app já está aberto com esta pasta de dados na porta {port}: abra {url}.",

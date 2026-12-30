@@ -9,7 +9,7 @@
   "error.invalid_language": "The language “{value}” is not supported. Use one of: {allowed}.",
   "error.invalid_log_level": "The log level “{value}” is not known. Use one of: {allowed}.",
   "error.invalid_workspace": "The data folder “{value}” is not a valid folder path. Choose another folder.",
-  "error.workspace_in_use": "The app is already open in another window or process. Close it and try again.",
+  "error.workspace_in_use": "The data folder is in use by another window or command of this app. Close it, or wait for it to end, and try again.",
   "error.port_in_use": "Port {port} is already in use by another program. Choose another one with --port.",
   "error.app_already_running": "The app is already running on port {port}: open {url}. To start another one, choose another port with --port.",
   "error.app_open_on_other_port": "The app is already open with this data folder on port {port}: open {url}.",

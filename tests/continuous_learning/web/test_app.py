@@ -52,6 +52,15 @@ def test_a_second_instance_on_the_same_workspace_does_not_start(client, settings
             pass
 
 
+def test_a_server_that_finds_the_workspace_held_asks_itself_to_exit_without_an_error(client, settings):
+    other = create_app(dataclasses.replace(settings))
+    other.state.server = SimpleNamespace(should_exit=False)
+    with TestClient(other, base_url=BASE_URL):
+        pass
+    assert other.state.server.should_exit is True
+    assert isinstance(other.state.refusal, WorkspaceInUse)
+
+
 def test_the_lock_is_released_even_when_the_server_fails(app, settings):
     with pytest.raises(RuntimeError):
         with TestClient(app, base_url=BASE_URL):
