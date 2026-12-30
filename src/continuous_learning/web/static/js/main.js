@@ -390,7 +390,6 @@ function registerShortcuts() {
     ["go.activity", () => t("ui.hotkeys.goto", { area: t("ui.activity.label") }), () => { window.location.hash = "#/activity"; }],
     ["project.new", () => t("ui.projects.new"), newProject],
     ["project.import", () => t("ui.data.import"), () => goTo("data"), inProject],
-    ["project.learn", () => t("ui.learn.card"), () => goTo("models"), inProject],
     ["go.app_settings", () => t("ui.hotkeys.goto", { area: t("ui.nav.app_settings") }), () => { window.location.hash = "#/settings"; }],
     ["go.trash", () => t("ui.hotkeys.goto", { area: t("ui.trash.title") }), () => { window.location.hash = "#/settings/trash"; }],
     ["help.open", () => t("ui.help.title"), showHelp],
