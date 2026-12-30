@@ -185,15 +185,16 @@ function drawNext(project, card, suggesting, cards, kept, unlabeled) {
   }[step];
   const verdict = verdictOf(card, SHAPE_TYPES.has(project.type));
   const said = verdict ? [el("p", { class: "evaluate-verdict", text: verdict.text }), verdict.perfect ? el("p", { class: "notice-inline", role: "note", text: t("ui.evaluate.verdict.perfect") }) : null] : [];
-  // the current version, when another one measures clearly better on the same images kept to measure
+  // the current version, when another one measures clearly better on the same images kept to measure (it then
+  // replaces the line that says to compare, so the advice comes once)
   const better = card.number === suggesting ? betterVersion(cards, suggesting) : null;
   if (better) {
-    said.push(el("p", { class: "notice-inline", role: "note", text: t("ui.models.better", { better: better.number, model: card.number, value: formatDecimal(better.value, 2), own: formatDecimal(better.own, 2) }) }));
+    said.push(el("p", { class: "notice-inline", role: "note", text: t("ui.evaluate.better", { better: better.number, model: card.number, value: formatDecimal(better.value, 2), own: formatDecimal(better.own, 2) }) }));
   }
   return el(
     "section",
     { class: "next-step evaluate-next", "aria-labelledby": "evaluate-next-title" },
-    el("div", { class: "next-step-text" }, el("h2", { class: "section-title", id: "evaluate-next-title", text: t("ui.evaluate.summary.title") }), ...said, el("p", { text: t(target[0], { model: card.number, n: measureN(card.measure), kept: reference ?? 0, ...params, ...foundOf(card) }) })),
+    el("div", { class: "next-step-text" }, el("h2", { class: "section-title", id: "evaluate-next-title", text: t("ui.evaluate.summary.title") }), ...said, better && step === "compare" ? null : el("p", { text: t(target[0], { model: card.number, n: measureN(card.measure), kept: reference ?? 0, ...params, ...foundOf(card) }) })),
     el("div", { class: "next-step-actions" }, el("a", { class: "btn btn-secondary", href: target[1], text: t(target[2]) })),
   );
 }

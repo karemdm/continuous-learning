@@ -299,3 +299,18 @@ def test_the_images_kept_to_measure_do_not_count_as_left_to_label_in_the_next_st
     """)
     # every image labeled or kept: use the kept ones as examples; two left to label: label them
     assert found == [[True, False], [False, True]]
+
+
+@needs_node
+def test_a_clearly_better_version_is_said_once_in_place_of_the_advice_to_compare():
+    found = run("""
+    const measured = (number, value, low, high) => ({ ...card(number), measure: { status: "measured",
+      primary: "macro_f1", n: 36, macro_f1: { value, low, high } } });
+    serve({ models: [measured(10, 0.52, 0.37, 0.66), measured(9, 1, 0.9, 1)], suggesting: 10, total: 36, labeled: 18 });
+    const root = make();
+    mod.showEvaluate(root, () => {});
+    await settle();
+    const next = root.querySelector(".evaluate-next-host").textContent;
+    return [next.includes("ui.evaluate.better"), next.includes("ui.models.better"), next.includes("ui.evaluate.next.compare"), next.includes("ui.evaluate.next.open_versions")];
+    """)
+    assert found == [True, False, False, True]
