@@ -54,6 +54,12 @@ def test_a_job_without_its_task_is_refused_as_a_wrong_option(capsys):
     assert "--job needs --task" in capsys.readouterr().err
 
 
+def test_no_action_lists_and_asks_for_the_project(capsys):
+    assert build_parser().parse_args(["notes"]).action == "list"
+    assert main(["notes"]) == 2
+    assert "--project" in capsys.readouterr().err
+
+
 def test_each_note_is_one_line():
     result = {
         "notes": [

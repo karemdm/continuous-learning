@@ -29,7 +29,7 @@ class FolderNotFound(AppError):
 
 
 class FolderHasNoImage(AppError):
-    """The folder was imported and nothing came of it: no image, and no file refused or ignored."""
+    """The folder was imported and nothing came of it: no image and no file refused (others are ignored)."""
 
     def __init__(self) -> None:
         super().__init__("folder_has_no_image")

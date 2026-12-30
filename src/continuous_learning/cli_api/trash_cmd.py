@@ -31,7 +31,8 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     trash = commands.add_parser(
         "trash", parents=[common_options()], help="list, restore or delete for good the deleted projects"
     )
-    actions = trash.add_subparsers(dest="action", metavar="action", required=True)
+    actions = trash.add_subparsers(dest="action", metavar="action")
+    trash.set_defaults(action="list")  # no action lists, as jobs does
     actions.add_parser(
         "list",
         parents=[common_options(True)],

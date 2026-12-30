@@ -217,12 +217,12 @@ def test_an_import_that_found_nothing_is_told_from_one_with_duplicates_or_labels
     again = job("j2", "done", {"counts": {"added": 0, "duplicates": 3}}, kind="import_images")
     only_labels = job("j3", "done", {"counts": {"added": 0}, "labels": {"set": 2}}, kind="import_images")
     queued = job("j4", "queued", kind="import_images")
-    assert [imported_nothing(item) for item in (nothing, again, only_labels, queued)] == [
-        True,
-        False,
-        False,
-        False,
-    ]
+    other_files = job("j5", "done", {"counts": {"added": 0, "ignored": 1}}, kind="import_images")
+    ignored_and_duplicates = job(
+        "j6", "done", {"counts": {"duplicates": 2, "ignored": 1}}, kind="import_images"
+    )
+    items = (nothing, again, only_labels, queued, other_files, ignored_and_duplicates)
+    assert [imported_nothing(item) for item in items] == [True, False, False, False, True, False]
 
 
 def test_the_end_of_a_prediction_says_how_many_images_got_a_suggestion():

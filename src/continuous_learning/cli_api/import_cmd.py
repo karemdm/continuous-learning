@@ -272,7 +272,7 @@ def start_import(transport: Transport, args: argparse.Namespace) -> object:
 
     Raises:
         FolderHasNoImage: if the import of a folder (``images``, ``labeled``) ended with nothing to report (no
-            image, no duplicate, no refused or ignored file).
+            image, no duplicate, no refused file; other files may have been ignored).
     """
     base = f"/api/projects/{id_segment(args.project)}"
     body = body_of(args)

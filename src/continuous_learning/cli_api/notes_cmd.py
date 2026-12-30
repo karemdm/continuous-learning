@@ -29,7 +29,8 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     notes = commands.add_parser(
         "notes", parents=[common_options()], help="list the notes annotators left on images"
     )
-    actions = notes.add_subparsers(dest="action", metavar="action", required=True)
+    actions = notes.add_subparsers(dest="action", metavar="action")
+    notes.set_defaults(action="list", project=None, type=None, state="open", task=None, job=None)
     listing = actions.add_parser(
         "list",
         parents=project_options(True),
@@ -102,8 +103,12 @@ def run(args: argparse.Namespace) -> int:
         args: the parsed options.
 
     Returns:
-        The exit code; 2, as for a wrong option, for ``--job`` without ``--task``.
+        The exit code; 2, as for a wrong option, for no ``--project`` or for ``--job`` without ``--task``.
     """
+    if args.project is None:  # no action lists, and the list needs its project
+        message = "continuous-learning notes list: error: the following arguments are required: --project"
+        print(message, file=sys.stderr)
+        return 2
     if args.job is not None and args.task is None:
         print("continuous-learning notes list: error: --job needs --task", file=sys.stderr)
         return 2

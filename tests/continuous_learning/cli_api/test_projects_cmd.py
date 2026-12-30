@@ -20,6 +20,11 @@ def test_an_empty_workspace_lists_nothing(capsys):
     assert capsys.readouterr().out.strip() == "No projects."
 
 
+def test_no_action_lists_the_projects(capsys):
+    assert main(["projects"]) == 0
+    assert capsys.readouterr().out.strip() == "No projects."
+
+
 def test_create_then_list_in_plain_text(capsys):
     assert main(["projects", "create", "Demo", "--type", "detection", "--type", "classification"]) == 0
     created = capsys.readouterr().out
@@ -68,9 +73,6 @@ def test_a_refusal_in_plain_text_goes_to_stderr(capsys):
 def test_a_wrong_option_exits_with_2(capsys):
     with pytest.raises(SystemExit) as info:
         main(["projects", "list", "--port", "80"])
-    assert info.value.code == 2
-    with pytest.raises(SystemExit) as info:
-        main(["projects"])
     assert info.value.code == 2
 
 

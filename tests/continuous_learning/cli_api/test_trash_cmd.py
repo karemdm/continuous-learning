@@ -84,6 +84,7 @@ def test_the_texts():
         (["trash", "list"], list_trash, list_text),
         (["trash", "restore", COPY], restore_copy, restore_text),
         (["trash", "purge", "--all"], purge_copy, purge_text),
+        (["trash"], list_trash, list_text),
     ],
 )
 def test_each_action_runs_its_request_and_its_text(monkeypatch, argv, action, formatter):
