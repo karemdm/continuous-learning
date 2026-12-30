@@ -267,3 +267,21 @@ def test_a_training_that_went_on_says_it_resumed_from_the_epochs_it_kept():
         "ui.models.run.resumed",  # a step that kept what the earlier attempt did
         0,
     ]
+
+
+@needs_node
+def test_a_training_paused_again_after_it_went_on_never_says_it_started_again():
+    shown = dom_run(
+        MODULE,
+        """
+        const note = (extra) => mod.restartedNote({ resumed: 1, epochs: 12, ...extra })[0].textContent;
+        const five = [1, 2, 3, 4, 5].map((epoch) => ({ epoch }));
+        return [note({ state: "cancelled", kept_epochs: 2, history: five }), note({ state: "failed", history: five }),
+          note({ state: "done", kept_epochs: 0, history: five })];
+        """,
+    )
+    assert shown == [
+        "ui.models.run.resumed_epochs_ended",  # it went on from epoch 3, then paused again
+        "ui.models.run.restarted_ended",  # its history alone does not say what it kept
+        "ui.models.run.restarted_ended",
+    ]

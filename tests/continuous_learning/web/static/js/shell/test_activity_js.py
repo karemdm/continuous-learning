@@ -12,6 +12,8 @@ RESUMED = (
     "ui.activity.resumed_epochs",
     "ui.models.run.resumed",
     "ui.models.run.resumed_epochs",
+    "ui.models.run.resumed_ended",
+    "ui.models.run.resumed_epochs_ended",
 )  # the notes of a job that kept work after a restart
 
 
@@ -530,8 +532,13 @@ def test_every_state_and_filter_of_the_activity_has_a_text_in_both_languages():
         words = texts(language)
         assert words["ui.activity.restarted"] and words["ui.models.run.restarted"]
         assert all("{done}" in words[key] and "{total}" in words[key] for key in RESUMED)
-        assert "version" not in words["ui.models.run.restarted_ended"]
-        assert "versão" not in words["ui.models.run.restarted_ended"]
+        for ended in (
+            "restarted_ended",
+            "resumed_ended",
+            "resumed_epochs_ended",
+        ):  # a stopped run promises none
+            assert "version" not in words[f"ui.models.run.{ended}"]
+            assert "versão" not in words[f"ui.models.run.{ended}"]
         for name in ("all", "active", "done", "failed", "versions"):
             assert words[f"ui.activity.filter.{name}"]
         for state in ("done", "failed", "cancelled"):
