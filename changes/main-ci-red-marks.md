@@ -1,0 +1,1 @@
+- Internal: the thumbnail marks test follows the chip's current attributes.
