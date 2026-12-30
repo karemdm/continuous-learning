@@ -16,11 +16,13 @@ from continuous_learning.cli_api.runner import (
     typed_path,
 )
 from continuous_learning.cli_api.transport import Transport
-from continuous_learning.data.export.held_back import LEFT_OUT_KEY
 from continuous_learning.data.formats import boxes as box_formats
 
 # the boxes formats, then the two only masks have (data.formats.shapes loads numpy: not read here)
 EXPORT_FORMATS = (*box_formats.FORMATS, "masks", "mask_classes")
+# the count of the export result for the images kept to measure left out (``held_back.LEFT_OUT_KEY``),
+# read as text so --help and the other commands never load the labeling code and numpy
+LEFT_OUT_KEY = "kept_to_measure_left_out"
 # the options only one kind of export reads: the name of each in the parsed options, then of the one it needs
 NEEDS_ANOTHER = (("task", "results"), ("tag", "results"))
 # the options of the export of the images and their labels, each with the other kinds that also read it;

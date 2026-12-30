@@ -1,8 +1,9 @@
 import pytest
 
 from continuous_learning.cli import build_parser
-from continuous_learning.cli_api.export_cmd import export_project, export_text, run
+from continuous_learning.cli_api.export_cmd import LEFT_OUT_KEY, export_project, export_text, run
 from continuous_learning.core.errors_projects import TypeChoiceNeeded
+from continuous_learning.data.export import held_back
 
 
 def test_help_names_the_options(capsys):
@@ -146,3 +147,7 @@ def test_a_version_of_a_project_with_several_types_asks_to_name_one(tmp_path):
     )
     with pytest.raises(TypeChoiceNeeded):
         export_project(Several(), args)
+
+
+def test_the_left_out_key_is_the_one_the_export_result_gives():
+    assert LEFT_OUT_KEY == held_back.LEFT_OUT_KEY

@@ -1,0 +1,1 @@
+- Fixed: `continuous-learning --help` and `stop` answer again without loading numpy.
