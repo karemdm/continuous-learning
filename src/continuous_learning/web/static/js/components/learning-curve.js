@@ -19,8 +19,11 @@ import { hiddenHead } from "./table-head.js";
 const BOX = { width: 560, height: 240, left: 40, right: 16, top: 16, bottom: 28 };
 /** The distance in pixels between two points that learned from the same number of examples. */
 const SIDE = 12;
-/** The families take the colours `curve-tone-0` to `curve-tone-3` (models.css) and then the marker shapes in turn. */
-const TONES = 4;
+/**
+ * The families take the colours `curve-tone-0` to `curve-tone-7` (the chart series of tokens.css) in order, and each
+ * one its own marker shape too, so a ninth family that takes the first colour again still has another marker.
+ */
+const TONES = 8;
 const SHAPES = ["circle", "square", "diamond", "triangle"];
 /** The texts of the curve of a type of boxes (mAP50 against boxes per class). */
 export const BOX_CURVE = { title: "ui.evaluate.curve.box_title", axis: "ui.evaluate.curve.box_axis", x: "ui.evaluate.curve.box_x", metric: "ui.evaluate.box.map", stale: "ui.evaluate.curve.stale" };
@@ -72,7 +75,7 @@ export function curveSeries(points) {
     }
     groups.get(family).points.push(point);
   }
-  return [...groups.values()].map((series, index) => ({ ...series, index, tone: index % TONES, shape: SHAPES[Math.floor(index / TONES) % SHAPES.length] }));
+  return [...groups.values()].map((series, index) => ({ ...series, index, tone: index % TONES, shape: SHAPES[(index + Math.floor(index / TONES)) % SHAPES.length] }));
 }
 
 /**
@@ -339,8 +342,8 @@ export function drawLearningCurve(points, texts = IMAGE_CURVE) {
     new ResizeObserver((entries) => paintCurve(curve, entries[0].contentRect.width)).observe(chart);
   }
   const legend = el("ul", { class: "curve-legend", "aria-label": t("ui.evaluate.curve.legend") }, ...series.map((item) => {
-    const key = svg("svg", { class: "curve-key", viewBox: "0 0 24 12", "aria-hidden": "true" });
-    key.append(svg("line", { class: "chart-line chart-line-curve", x1: 0, x2: 24, y1: 6, y2: 6 }), marker(item.shape, 12, 6, 4));
+    const key = svg("svg", { class: "curve-key", viewBox: "0 0 28 14", "aria-hidden": "true" });
+    key.append(svg("line", { class: "chart-line chart-line-curve", x1: 0, x2: 28, y1: 7, y2: 7 }), marker(item.shape, 14, 7, 5));
     return el("li", { class: `curve-tone-${item.tone}` }, key, el("span", { text: item.name }));
   }));
   const rows = points.map((point) => el("tr", {}, el("td", {}, `m${point.number}`), el("td", { text: point.familyName || point.family || "" }), el("td", { class: "num", text: texts.whole ? formatNumber(Math.round(point.x)) : formatDecimal(point.x, 1) }), el("td", { class: "num", text: rangeText(point) }), el("td", { class: "num", text: measuredOnText(point) }), el("td", { text: point.current ? t("ui.models.versions.current") : "" })));

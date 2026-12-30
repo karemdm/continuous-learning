@@ -344,15 +344,19 @@
 .table tbody tr:hover > .matrix-right, .table tbody tr:hover > .matrix-wrong { background: color-mix(in srgb, var(--brand) 12%, var(--surface-2)); }
 .curve-figure { inline-size: 100%; }
 /* one colour per family: the tone is set on the group of a family, its line, markers, band and legend inherit it */
-.curve-tone-0 { --tone: var(--brand); }
-.curve-tone-1 { --tone: var(--ok); }
-.curve-tone-2 { --tone: var(--warn); }
-.curve-tone-3 { --tone: var(--info); }
+.curve-tone-0 { --tone: var(--series-1); }
+.curve-tone-1 { --tone: var(--series-2); }
+.curve-tone-2 { --tone: var(--series-3); }
+.curve-tone-3 { --tone: var(--series-4); }
+.curve-tone-4 { --tone: var(--series-5); }
+.curve-tone-5 { --tone: var(--series-6); }
+.curve-tone-6 { --tone: var(--series-7); }
+.curve-tone-7 { --tone: var(--series-8); }
 .curve-chart { inline-size: 100%; min-inline-size: 0; }
 .curve-svg { max-block-size: none; }
-.curve-legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: var(--space-2) 0; padding: 0; list-style: none; font-size: var(--text-sm); }
+.curve-legend { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: var(--space-1) var(--space-4); margin: var(--space-2) 0; padding: 0; list-style: none; font-size: var(--text-sm); }
 .curve-legend li { display: flex; align-items: center; gap: var(--space-2); }
-.curve-key { inline-size: 24px; block-size: 12px; flex: none; overflow: visible; }
+.curve-key { inline-size: 28px; block-size: 14px; flex: none; overflow: visible; }
 .curve-key .chart-dot { stroke: none; }
 
 /* ---------- Models and Evaluate of a type with no models yet: the standard empty state, centred ---------- */
