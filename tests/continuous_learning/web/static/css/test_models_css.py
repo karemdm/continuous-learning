@@ -170,10 +170,19 @@ def test_the_table_of_the_images_kept_to_measure_is_as_wide_as_the_measure_below
 
 
 def test_the_note_under_the_tiles_of_a_version_keeps_a_section_gap():
-    assert ".run-card > div > .metrics + p { margin-block-start: var(--space-4); }" in read_static("css", "models.css")
+    css = read_static("css", "models.css")
+    assert ".run-card > div > .metrics + p { margin-block-start: var(--space-4); }" in css
 
 
 def test_the_roc_curve_is_a_card_with_its_help_beside_it_on_a_wide_screen():
     css = read_static("css", "models.css")
     assert ".roc-figure { display: grid;" in css
-    assert "@media (min-width: 1200px) { .roc-figure { grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr); } }" in css
+    wide = "@media (min-width: 1200px) { .roc-figure { grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr); } }"  # noqa: E501 (CSS)
+    assert wide in css
+
+
+def test_each_family_of_the_learning_curve_takes_a_chart_series_colour_never_a_status_colour():
+    css = read_static("css", "models.css")
+    tones = re.findall(r"\.curve-tone-(\d) \{ --tone: var\(--series-(\d)\); \}", css)
+    assert [(int(tone), int(series)) for tone, series in tones] == [(index, index + 1) for index in range(8)]
+    assert not re.search(r"\.curve-tone-\d \{ --tone: var\(--(ok|warn|info|danger|brand)\)", css)

@@ -75,3 +75,9 @@ def test_the_scales_of_the_tokens_follow_the_design_system():
     app = (STATIC_DIR / "css" / "app.css").read_text(encoding="utf-8")
     assert re.search(r"\.card\s*\{[^}]*border: 1px solid var\(--border\)", app, re.S)
     assert not re.search(r"\.card\s*\{[^}]*box-shadow", app, re.S)
+
+
+def test_the_chart_series_have_eight_colours_with_a_light_and_a_dark_step():
+    tokens = read_static("css", "tokens.css")
+    found = re.findall(r"--series-(\d): light-dark\(#[0-9a-f]{6}, #[0-9a-f]{6}\);", tokens)
+    assert found == [str(index) for index in range(1, 9)]
