@@ -548,3 +548,14 @@ def test_a_label_written_with_the_same_stamp_is_read_and_a_read_it_overtakes_is_
     assert classes_of(labels, pid, ids) == [["c002"]]
     labels.set_class(pid, ids[0], "c001", 2)
     assert classes_of(labels, pid, ids) == [["c001"]]
+
+
+def test_labels_all_kept_in_memory_are_given_without_a_thread_pool(labels, pid, ids, monkeypatch):
+    labels.set_class(pid, ids[0], "c001", 0)
+    first = labels.stamped_records(pid, "classification", ids, started=True)
+
+    def no_pool(*args, **kwargs):
+        raise AssertionError("a pool is not needed when every label is kept")
+
+    monkeypatch.setattr(store_module, "ThreadPoolExecutor", no_pool)
+    assert labels.stamped_records(pid, "classification", ids, started=True) == first
