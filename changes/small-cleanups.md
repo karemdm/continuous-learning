@@ -1,0 +1,1 @@
+- Internal: one reader for the required field of a manifest, one clearing helper for the kept Likely level and anomaly goal, one named unit for job progress, a plainer stamped_records, and three docstrings that were cut short.

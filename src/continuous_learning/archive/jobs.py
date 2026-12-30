@@ -17,7 +17,7 @@ from continuous_learning.archive.reader import read_manifest
 from continuous_learning.archive.writer import ArchiveOptions, write_archive
 from continuous_learning.core.disk_space import require_free_space
 from continuous_learning.core.errors_archive import ArchiveExists, ArchiveFolderNotFound
-from continuous_learning.core.job import Job
+from continuous_learning.core.job import UNIT_ITEMS, Job
 from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import Scheduler
@@ -27,7 +27,6 @@ from continuous_learning.projects.projects import Projects
 
 EXPORT_PROJECT = "export_project"
 IMPORT_PROJECT = "import_project"
-UNIT = "items"
 RESUME_EXPORT = "archive.export"  # how ``resume_export`` is named in the ``Resume`` of its job
 RESUME_IMPORT = "archive.import"  # how ``resume_import`` is named in the ``Resume`` of its job
 
@@ -74,7 +73,7 @@ def export_progress(context: JobContext, done: int, total: int, phase: str) -> N
         total: files of the whole export.
         phase: ``project_files``, ``labels`` or ``images``.
     """
-    context.progress(done, total, UNIT, phase)
+    context.progress(done, total, UNIT_ITEMS, phase)
 
 
 def submit_export(
@@ -155,7 +154,7 @@ def import_progress(context: JobContext, done: int, total: int, phase: str) -> N
         total: files of the phase.
         phase: ``check``, ``project`` or ``images``.
     """
-    context.progress(done, total, UNIT, phase)
+    context.progress(done, total, UNIT_ITEMS, phase)
 
 
 def run_import(projects: Projects, path: Path, context: JobContext) -> JsonObject:

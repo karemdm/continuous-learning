@@ -265,9 +265,9 @@ def import_counts(result: dict[str, Any]) -> list[str]:
     Returns:
         The images added (always), the duplicates, refused, ignored and masks, then the labels, boxes and
         shapes set (all of them, with how many teach and how many are kept to measure), the boxes or shapes
-        refused (``refused_lines`` gives the reasons), the classes made, the
-        images that took the imported label instead of theirs, the images that kept a different label, the
-        files listed twice, skipped or not found, each only when there are some.
+        refused (``refused_lines`` gives the reasons), the classes made, the images that took the imported
+        label instead of theirs, the images that kept a different label, the files listed twice, skipped or
+        not found, each only when there are some.
     """
     counts = result.get("counts") or {}
     labels = result.get("labels") or {}

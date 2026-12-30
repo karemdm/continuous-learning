@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from continuous_learning.core.job import UNIT_ITEMS
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.ml.core.protocol import PROGRESS, Message
 
@@ -140,5 +141,5 @@ def report_kept(context: Any, progress: dict[str, Any]) -> None:
     """
     total = progress.get("total")
     if isinstance(total, int) and total > 0 and isinstance(progress.get("phase"), str):
-        unit = progress.get("unit") or "items"
+        unit = progress.get("unit") or UNIT_ITEMS
         context.progress(total, total, unit, progress["phase"], kept=total)

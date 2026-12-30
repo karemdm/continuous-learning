@@ -19,6 +19,7 @@ import json
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +27,7 @@ from continuous_learning.core.errors import LANGUAGES
 from continuous_learning.core.errors_ml import ComponentNotFound, ComponentNotInstalled, MlPythonUnavailable
 from continuous_learning.ml.catalog.code import CodeError, parse_code
 from continuous_learning.ml.catalog.component_types import Component, ComponentError, Variant, Weights
+from continuous_learning.ml.catalog.manifest_checks import require
 from continuous_learning.ml.envs.devices import DEVICE_KINDS, Probe
 from continuous_learning.paths import COMPONENTS_DIR, ML_DIR
 
@@ -61,25 +63,7 @@ HEX64 = 64
 FP_LENGTH = 16  # hex digits of the extractor fingerprint
 
 
-def _require(data: dict[str, Any], key: str, kind: type | tuple[type, ...], prefix: str = "") -> Any:
-    """Read a required field of a given JSON type.
-
-    Args:
-        data: the JSON object.
-        key: the field.
-        kind: the accepted Python types.
-        prefix: the path of ``data`` in the file, for the error.
-
-    Returns:
-        The value.
-
-    Raises:
-        ComponentError: if the field is missing or of another type.
-    """
-    value = data.get(key)
-    if value is None or not isinstance(value, kind) or (isinstance(value, bool) and kind is int):
-        raise ComponentError(prefix + key, "missing or of the wrong type")
-    return value
+_require = partial(require, error=ComponentError)  # a required field of a component file
 
 
 def _one_of(value: Any, allowed: frozenset[str], name: str) -> str:

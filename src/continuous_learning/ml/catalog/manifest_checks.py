@@ -45,24 +45,31 @@ class ManifestError(FieldError):
     """A manifest breaks the contract."""
 
 
-def require(data: dict[str, Any], key: str, kind: type | tuple[type, ...], prefix: str = "") -> Any:
+def require(
+    data: dict[str, Any],
+    key: str,
+    kind: type | tuple[type, ...],
+    prefix: str = "",
+    error: type[FieldError] = ManifestError,
+) -> Any:
     """Read a required field of a given JSON type.
 
     Args:
         data: the JSON object.
         key: the field.
         kind: the accepted Python types.
-        prefix: the path of ``data`` in the manifest, for the error.
+        prefix: the path of ``data`` in the file, for the error.
+        error: the error raised for a field that is missing or of another type (a manifest's by default).
 
     Returns:
         The value.
 
     Raises:
-        ManifestError: if the field is missing or of another type.
+        FieldError: (``error``) if the field is missing or of another type.
     """
     value = data.get(key)
     if value is None or not isinstance(value, kind) or (isinstance(value, bool) and kind is int):
-        raise ManifestError(prefix + key, "missing or of the wrong type")
+        raise error(prefix + key, "missing or of the wrong type")
     return value
 
 

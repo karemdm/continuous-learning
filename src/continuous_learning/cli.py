@@ -224,8 +224,8 @@ def serve(
 
     Returns:
         The exit code: 0 after a normal stop (also Ctrl+C), 1 if the settings are invalid, the port is taken
-        or the workspace is in use, also when a command takes
-        it as the server starts (nothing is created then).
+        or the workspace is in use, also when a command takes it as the server starts (nothing is created
+        then).
     """
     try:
         settings = load_settings()

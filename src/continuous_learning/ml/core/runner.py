@@ -56,6 +56,7 @@ from continuous_learning.core.errors_ml import (
     WorkerTimeLimit,
     WorkerTimeout,
 )
+from continuous_learning.core.job import UNIT_ITEMS
 from continuous_learning.core.phases import LOAD, announce
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.workspace import WORKSPACE_FILE
@@ -107,7 +108,7 @@ class Context(Protocol):
     """What the runner reports to: the ``JobContext`` of the scheduler fits."""
 
     def progress(
-        self, done: int, total: int, unit: str = "items", phase: str | None = None, kept: int = 0
+        self, done: int, total: int, unit: str = UNIT_ITEMS, phase: str | None = None, kept: int = 0
     ) -> None:
         """Report the work done.
 
@@ -455,7 +456,7 @@ class _Run:
             self.context.progress(
                 int(message.fields["done"]),
                 int(message.fields["total"]),
-                str(message.fields.get("unit") or "items"),
+                str(message.fields.get("unit") or UNIT_ITEMS),
                 str(message.fields["phase"]),
                 **extra,
             )
