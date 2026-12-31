@@ -220,8 +220,8 @@ function backboneText(extractor, family) {
 /**
  * Say how a fine-tune split its examples, for the note of the Examples tile.
  * @param {Object} run - the run.
- * @param {Object|undefined} family - the family of the run (a run by example trains nothing: no checking examples).
- * @returns {string} for example "15 images teach the model, 3 are checking examples", or "" for any other run.
+ * @param {Object|undefined} family - the family of the run (a run by example trains nothing: no validation examples).
+ * @returns {string} for example "15 images teach the model, 3 are validation examples", or "" for any other run.
  */
 function splitText(run, family) {
   const trained = run.split?.train !== undefined && run.kind === "finetune" && family?.approach === "finetune";
