@@ -332,6 +332,17 @@ def test_support_follows_the_provenance(labels, pid, ids):
     assert labels.support(pid) == {ids[0]: "c001", ids[1]: "c002", ids[2]: "c001"}
 
 
+def test_only_a_class_a_person_gave_or_reviewed_is_kept_to_measure(labels, pid, ids):
+    for number, iid in enumerate(ids):
+        source = ACCEPTED_BATCH if number % 2 else HUMAN
+        labels.set_class(pid, iid, "c001" if number < 4 else "c002", 0, source)
+    guessed = ids[1::2]
+    assert labels.reserve_share_preview(pid, 50) == {"c001": 1}  # c002 has a single image a person gave
+    assert not set(labels.reserve_share(pid, 90).updated) & set(guessed)
+    report = labels.reserve(pid, [ids[1]])
+    assert (report.updated, [item.code for item in report.failed]) == ((), ["not_reservable"])
+
+
 def test_accepting_in_bulk_never_replaces_what_a_person_decided(labels, pid, ids):
     labels.set_class(pid, ids[0], "c001", 0, HUMAN)
     with pytest.raises(LabelProtected) as caught:

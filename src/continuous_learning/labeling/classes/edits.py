@@ -11,6 +11,7 @@ from continuous_learning.labeling.boxes.boxes import (
     BOX,
     BoxInput,
     flags_of,
+    is_example,
     reference_objects,
 )
 from continuous_learning.labeling.classes.constants import (
@@ -32,6 +33,7 @@ from continuous_learning.labeling.classes.filters import (
     object_kinds,
     stratum,
 )
+from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.classes.records import (
     ClassLabel,
     LabelRecord,
@@ -51,6 +53,29 @@ from continuous_learning.labeling.shapes.shapes import (
 from continuous_learning.projects.classes import find
 from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.project_models import CLASSIFICATION, Project, require_type
+
+
+def person_given(current: LabelRecord) -> bool:
+    """Tell whether every part of a label was given or reviewed by a person, so it can measure the models.
+
+    A class or an object accepted in a batch (``accepted_batch``) is a model's own guess: kept to measure,
+    it would grade the models on their answers. A box chosen as an example counts as a person's.
+
+    Args:
+        current: the label of an image.
+
+    Returns:
+        True when no class, box, polygon or mask of the label is a bulk-accepted guess.
+    """
+    if any(label.source not in REVIEWED_SOURCES for label in current.image_classes):
+        return False
+    for item in current.objects:
+        kind = item.get("kind")
+        if kind == BOX and not is_example(item):
+            return False
+        if kind in SHAPE_KINDS and item.get("source") not in REVIEWED_SOURCES:
+            return False
+    return True
 
 
 def holds_label(record: LabelRecord, kinds: frozenset[str]) -> bool:
@@ -377,7 +402,8 @@ class ClassEdits(LabelStore):
     ) -> BulkReport:
         """Keep a share of the labelled images to measure, drawn at random and stratified by class.
 
-        Only images that have a label and no reference take part (see ``labeling/classes/reserve.py``).
+        Only images that have a label a person gave or reviewed and no reference take part (see
+        ``labeling/classes/reserve.py``).
         For boxes, or several classes per image, an image counts for the rarest class it has.
 
         Args:
@@ -454,8 +480,9 @@ class ClassEdits(LabelStore):
             entries = [
                 entry
                 for image_id, entry in self._index(project_id, annotation_type).entries.items()
-                if image_id in known and entry.labeled and entry.reference is None
+                if image_id in known and entry.labeled and entry.reference is None and not entry.held
             ]
+            entries = [entry for entry in entries if self._given(project_id, annotation_type, entry)]
         totals: Counter[str] = Counter()
         for entry in entries:
             totals.update(dict(entry.boxes))
@@ -463,6 +490,25 @@ class ClassEdits(LabelStore):
         strata = {entry.image_id: stratum(entry, totals) for entry in entries}
         chosen = choose_reserved(strata.items(), percent, default_seed(project_id), groups)
         return {image_id: strata[image_id] for image_id in chosen}
+
+    def _given(self, project_id: str, annotation_type: str, entry: LabelEntry) -> bool:
+        """Tell whether a person gave or reviewed the label of an image, from the index when it can tell.
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+            entry: the entry of the image (labelled, its boxes all examples).
+
+        Returns:
+            True when the label can be kept to measure (see ``person_given``); a label the index cannot tell
+            about (several classes, polygons, masks) is read from its file.
+        """
+        if entry.class_id is not None and entry.source not in REVIEWED_SOURCES:
+            return False
+        if not entry.other_classes and annotation_type not in SHAPE_TYPES:
+            return True
+        current = self._peek(project_id, entry.image_id, annotation_type)
+        return current is not None and person_given(current)
 
     def _set_class(
         self,
@@ -629,10 +675,11 @@ class ClassEdits(LabelStore):
             The new label and the number of boxes that moved into the reference (0 for a class).
 
         Raises:
-            NotReservable: if the image has no label of a person, or already has a reference.
+            NotReservable: if the image has no label of a person (a part of it was accepted in a batch), or
+                already has a reference.
         """
         image_id = current.image_id
-        if current.reference is not None or current.state != LABELED:
+        if current.reference is not None or current.state != LABELED or not person_given(current):
             raise NotReservable(image_id)
         stamp = utc_now()
         if annotation_type in BOX_TYPES:
