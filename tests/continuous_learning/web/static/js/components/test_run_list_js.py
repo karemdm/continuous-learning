@@ -44,9 +44,9 @@ globalThis.fetch = async (url, init = {}) => {
 };
 const family = { id: "cls-ft", approach: "finetune", name: { en: "Fine" }, variants: [{ id: "s", label: "Small", component_variant: "dinov2:vits14" }], produces: [], params: { properties: {} } };
 const run = (job, extra = {}) => ({ job, seq: 1, state: "done", kind: "finetune", family: "cls-ft", variant: "s", type: "classification", model: null, started: 1700000000, finished: 1700000100, history: [], params: {}, ...extra });
-const tab = async (runs, { cards = [] } = {}) => {
+const tab = async (runs, { cards = [], families = [family] } = {}) => {
   const feed = { runs: () => runs, subscribe: (fn) => fn(), total: () => runs.length, error: () => null, refresh: async () => {} };
-  const ctx = { base: "/api/projects/p1/types/classification", project: { id: "p1", classes: [] }, families: [family], feed,
+  const ctx = { base: "/api/projects/p1/types/classification", project: { id: "p1", classes: [] }, families, feed,
     info: () => ({ models: cards }), openVersion() {}, hasVersion: () => true, openTrain() {}, openRuns() {}, signal: new AbortController().signal };
   const list = mod.createRunList(ctx);
   document.body.append(list.element);
@@ -302,3 +302,19 @@ def test_a_running_run_offers_cancel_beside_pause_and_asks_before_it_deletes_the
     for language in ("en", "pt"):
         words = texts(language)
         assert words["ui.models.run.cancel"] != words["ui.models.run.pause"] != words["ui.models.run.pausing"]
+
+
+@needs_node
+def test_a_running_anomaly_run_says_why_its_auroc_has_no_value_and_what_it_is():
+    shown = dom_run(
+        MODULE,
+        HARNESS
+        + """
+        const anomaly = { ...family, id: "ano", approach: "memory", functionality: "anomaly", produces: ["anomaly_maps"] };
+        const element = await tab([run("j2", { state: "running", kind: "memory", family: "ano", type: "anomaly" })], { families: [anomaly] });
+        const tile = element.querySelector(".run-history-detail .metric");
+        return tile.textContent;
+        """,
+    )
+    assert "ui.models.compare.auroc" in shown and "ui.models.run.measure_pending" in shown
+    assert "ui.models.run.auroc_gloss" in shown

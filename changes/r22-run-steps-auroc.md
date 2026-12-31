@@ -1,0 +1,1 @@
+- The run detail of an anomaly learning now shows the step Scoring the images while it scores them, and the image AUROC tile says that it has no value yet and what AUROC is.
