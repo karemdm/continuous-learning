@@ -191,3 +191,11 @@ def test_each_family_of_the_learning_curve_takes_a_chart_series_colour_never_a_s
 def test_the_measure_of_a_version_wraps_in_the_table_instead_of_ending_in_an_ellipsis():
     css = read_static("css", "models.css")
     assert ".versions-table tbody td:nth-child(5) { white-space: normal; line-height: 1.25; }" in css
+
+
+def test_the_family_groups_are_as_wide_as_their_choices_and_recommended_follows_every_name():
+    """The family tabs stretched over the whole row, Recommended sat far right in the size cards only."""
+    css = read_static("css", "models.css")
+    assert ".group-filter .way-filter { justify-self: start;" in css
+    title = css[css.index(".pick-title {") :].split("}")[0]
+    assert "justify-content: flex-start;" in title

@@ -257,8 +257,6 @@
   .data-review .review-filter > .review-learn-first { flex: 1 1 auto; }
 }
 #select-all { margin-inline-start: auto; }
-.size-control > button[aria-pressed="true"]::before { content: none; }
-.size-control > button[aria-pressed="true"] { box-shadow: inset 0 -2px 0 var(--brand); font-weight: var(--weight-medium); }  /* no width change */
 
 .selection-bar {
   position: sticky;  /* after the grid and held at the bottom of the window, so the tiles never move */
