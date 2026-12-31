@@ -26,9 +26,8 @@
 import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
-import { readSetting, writeSetting } from "../../shell/store.js";
 import { batchText, buildEnds, paintEnds, returnFocus } from "../review/review-levels.js";
-import { buildCutoff, cutoffOf, paintCutoff, setCutoffInfo } from "../review/score-cutoff.js";
+import { buildCutoff, cutoffOf, paintCutoff, restoreCutoff, saveCutoff, setCutoffInfo } from "../review/score-cutoff.js";
 
 /** The levels a suggested box can have. */
 const BOX_LEVELS = ["likely", "uncertain"];
@@ -104,7 +103,7 @@ function move(s, next) {
  * @param {Object} s - the state of the bar.
  */
 function typed(s) {
-  writeSetting(s.key, String(s.place));
+  saveCutoff(s);
   paint(s);
   s.onChange(cutoffOf(s));
 }
@@ -226,16 +225,15 @@ function onAskKey(s, event) {
 }
 
 /**
- * Take the cutoffs of the project (the slider keeps the place the person left it, as far as the new steps reach).
+ * Take the cutoffs of the project (the slider keeps the place and the typed score the person left, as far as the new
+ * steps reach).
  * @param {Object} s - the state of the bar.
  * @param {number[]} thresholds - the cutoffs, ascending from 0.
  */
 function setSteps(s, thresholds) {
   s.steps = thresholds.length > 0 ? [...thresholds] : [0];
-  s.typed = null;
   s.ready = true;
-  const saved = Number(readSetting(s.key, "0"));
-  s.place = Math.max(0, Math.min(s.steps.length - 1, Number.isFinite(saved) ? saved : 0));
+  restoreCutoff(s);
   paint(s);
 }
 

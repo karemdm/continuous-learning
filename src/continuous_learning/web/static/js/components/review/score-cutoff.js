@@ -5,16 +5,24 @@
  * action that accepts every suggestion of the scope from that score, Uncertain ones too, after the batch dialog asks.
  *
  * The bar keeps its steps (`steps`, ascending from 0) and its place (`place`); a typed score sits in `typed` until
- * the slider moves again (`[` and `]` keep moving by steps from the step at or below it).
+ * the slider moves again (`[` and `]` keep moving by steps from the step at or below it). Both are kept per project
+ * in the browser, so a typed score is still there when the person comes back. Every step is a hundredth at or below
+ * the score of a suggestion (`stepBelow`), so the suggestion stays shown at its own step, and the number written is
+ * always the cutoff applied and sent: a step with two decimals, a typed score with up to four. A suggestion is shown
+ * and accepted from a cutoff at or below its score, on the screen and on the server alike.
  * @module components/review/score-cutoff
  */
 
 import { el } from "../../shell/dom.js";
 import { formatDecimal } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
+import { readSetting, writeSetting } from "../../shell/store.js";
 
 /** The example of the help of the field, written with the decimal mark of the language. */
 const EXAMPLE = 0.25;
+
+/** The most decimals a typed score keeps (and the field writes back). */
+const TYPED_DIGITS = 4;
 
 /**
  * Build the field of the score, the Likely mark and the "above" button into the state of a bar.
@@ -33,6 +41,35 @@ export function buildCutoff(s, typed) {
 }
 
 /**
+ * Round a score down to some decimals, never above it.
+ * @param {number} score - the score, from 0 to 1.
+ * @param {number} [digits=2] - the decimals to keep.
+ * @returns {number} the highest number of that many decimals not above the score.
+ */
+export function stepBelow(score, digits = 2) {
+  const scale = 10 ** digits;
+  // 0.29 * 100 is 28.999…: a score that already has the decimals keeps them
+  let units = Math.round(score * scale);
+  if (units / scale > score) {
+    units -= 1;
+  }
+  return Math.max(units, 0) / scale;
+}
+
+/**
+ * Write a cutoff with the decimal mark of the language and every decimal it has: two for a step, up to four typed.
+ * @param {number} value - the cutoff.
+ * @returns {string} for example "0,88" or "0,8858" in pt.
+ */
+export function cutoffText(value) {
+  let digits = 2;
+  while (digits < TYPED_DIGITS && stepBelow(value, digits) !== value) {
+    digits += 1;
+  }
+  return formatDecimal(value, digits);
+}
+
+/**
  * Give the score from which the bar shows suggestions: the one typed, else the one of the step.
  * @param {Object} s - the state of the bar.
  * @returns {number} the score.
@@ -44,12 +81,13 @@ export function cutoffOf(s) {
 /**
  * Read a score typed with either decimal mark.
  * @param {string} text - what the person typed, e.g. "0,25" or ".25".
- * @returns {number|null} the score from 0 to 1, or null when it is not one.
+ * @returns {number|null} the score from 0 to 1 with at most four decimals (more are cut, never rounded up), or null
+ *   when it is not one.
  */
 export function parseCutoff(text) {
   const clean = String(text).trim().replace(",", ".");
   const value = Number(clean);
-  return clean !== "" && Number.isFinite(value) && value >= 0 && value <= 1 ? value : null;
+  return clean !== "" && Number.isFinite(value) && value >= 0 && value <= 1 ? stepBelow(value, TYPED_DIGITS) : null;
 }
 
 /**
@@ -69,6 +107,31 @@ export function placeOf(steps, value) {
 }
 
 /**
+ * Keep the place of the slider and the typed score in the browser, per project (`s.key`).
+ * @param {Object} s - the state of the bar.
+ */
+export function saveCutoff(s) {
+  writeSetting(s.key, String(s.place));
+  writeSetting(`${s.key}_typed`, s.typed === null ? "" : String(s.typed));
+}
+
+/**
+ * Put back the place and the typed score kept in the browser, as far as the steps reach: a typed score that is now
+ * one of the steps becomes that step.
+ * @param {Object} s - the state of the bar, with its new `steps`.
+ */
+export function restoreCutoff(s) {
+  const saved = Number(readSetting(s.key, "0"));
+  s.place = Math.max(0, Math.min(s.steps.length - 1, Number.isFinite(saved) ? saved : 0));
+  const value = parseCutoff(readSetting(`${s.key}_typed`, "") ?? "");
+  s.typed = null;
+  if (value !== null) {
+    s.place = placeOf(s.steps, value);
+    s.typed = s.steps[s.place] === value ? null : value;
+  }
+}
+
+/**
  * Take the score the person typed: the slider goes to the step at or below it and the bar shows from it; a text
  * that is not a score puts the current one back.
  * @param {Object} s - the state of the bar.
@@ -80,7 +143,7 @@ function typeCutoff(s) {
     s.typed = s.steps[s.place] === value ? null : value;
     s.afterType();
   }
-  s.cutoff.value = formatDecimal(cutoffOf(s));
+  s.cutoff.value = cutoffText(cutoffOf(s));
 }
 
 /**
@@ -94,7 +157,7 @@ function onCutoffKey(s, event) {
     event.preventDefault();
     typeCutoff(s);
   } else if (event.key === "Escape") {
-    s.cutoff.value = formatDecimal(cutoffOf(s));
+    s.cutoff.value = cutoffText(cutoffOf(s));
   }
 }
 
@@ -125,14 +188,14 @@ function paintLikely(s, on) {
 export function paintCutoff(s, on) {
   const value = cutoffOf(s);
   if (document.activeElement !== s.cutoff || !on) {
-    s.cutoff.value = formatDecimal(value);
+    s.cutoff.value = cutoffText(value);
   }
   s.cutoff.setAttribute("aria-label", t("ui.threshold.score.label"));
   s.cutoff.disabled = !on;
   const likely = paintLikely(s, on);
   s.cutoff.title = [t("ui.threshold.score.help", { example: formatDecimal(EXAMPLE) }), likely].filter(Boolean).join(" ");
-  s.above.textContent = t("ui.likelybatch.above", { score: formatDecimal(value) });
-  s.above.title = t("ui.likelybatch.above_help", { score: formatDecimal(value) });
+  s.above.textContent = t("ui.likelybatch.above", { score: cutoffText(value) });
+  s.above.title = t("ui.likelybatch.above_help", { score: cutoffText(value) });
   s.above.hidden = !on || value <= 0 || s.scopeCount === 0;
 }
 

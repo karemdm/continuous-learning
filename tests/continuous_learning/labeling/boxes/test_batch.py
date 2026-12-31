@@ -3,6 +3,7 @@ from continuous_learning.labeling.boxes.batch import (
     level_runs,
     rank_steps,
     sample,
+    step_below,
     summarize,
     unchecked_bound,
 )
@@ -27,7 +28,7 @@ def pool():
 
 
 def test_steps_go_by_rank_of_the_scores_and_start_at_zero():
-    scores = [index / 100 for index in range(1, 101)]
+    scores = [(index + 0.5) / 100 for index in range(100)]
     steps = rank_steps(scores)
     assert steps[0] == 0.0 and steps == tuple(sorted(set(steps))) and len(steps) == 21
     gaps = [
@@ -37,6 +38,14 @@ def test_steps_go_by_rank_of_the_scores_and_start_at_zero():
     assert max(gaps) - min(gaps) <= 1  # each step hides about the same number of boxes
     assert rank_steps([]) == (0.0,)
     assert rank_steps([0.5, 0.5, 0.5]) == (0.0, 0.5)
+
+
+def test_a_step_is_the_hundredth_below_its_box_so_the_box_stays_shown_at_it():
+    scores = [0.87626, 0.88585, 0.29, 0.58, 0.5, 0.009, 1.0]
+    assert [step_below(score) for score in scores] == [0.87, 0.88, 0.29, 0.58, 0.5, 0.0, 1.0]
+    assert all(step_below(score) <= score for score in [index / 1000 for index in range(1001)])
+    steps = rank_steps([0.87626, 0.88585, 0.90304, 0.99957])
+    assert steps == (0.0, 0.87, 0.88, 0.9, 0.99)
 
 
 def test_the_summary_counts_boxes_and_images_per_level():

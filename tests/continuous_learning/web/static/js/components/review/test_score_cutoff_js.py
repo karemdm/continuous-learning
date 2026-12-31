@@ -77,3 +77,48 @@ def test_the_mark_of_likely_and_accept_all_above_follow_the_score_and_the_scope(
     assert found["above"] == [0.3]
     assert found["atZero"] is True  # "above 0" would be every suggestion
     assert found["off"] == [True, True, True]
+
+
+@needs_node
+def test_a_step_is_never_above_its_score_and_the_text_is_the_exact_cutoff():
+    found = dom_run(
+        MODULE,
+        """
+        return [[0.87626, 0.88585, 0.29, 0.58, 0.009, 1].map((score) => mod.stepBelow(score)),
+          Array.from({ length: 1001 }, (_, index) => index / 1000).every((score) => mod.stepBelow(score) <= score),
+          [0.88, 0.885, 0.8858, 0].map((value) => mod.cutoffText(value)),
+          ["0,88585", "0.9"].map((text) => mod.parseCutoff(text))];
+        """,
+    )
+    assert found[0] == [0.87, 0.88, 0.29, 0.58, 0, 1]
+    assert found[1] is True
+    assert found[2] == ["0.88", "0.885", "0.8858", "0.00"]  # every decimal the cutoff has, two at least
+    assert found[3] == [0.8858, 0.9]  # a fifth decimal is cut, never rounded up
+
+
+@needs_node
+def test_a_typed_score_is_kept_in_the_browser_and_comes_back_with_the_steps():
+    found = dom_run(
+        MODULE,
+        BAR
+        + """
+        s.key = "cut_p1";
+        s.cutoff.value = "0,45";
+        s.cutoff.dispatchEvent(new Event("change"));
+        mod.saveCutoff(s);
+        const back = { slider: document.createElement("input"), key: "cut_p1", steps: [0, 0.3, 0.6], place: 0, typed: 0.6 };
+        mod.restoreCutoff(back);
+        const kept = [mod.cutoffOf(back), back.place, back.typed];
+        back.steps = [0, 0.2, 0.45];
+        mod.restoreCutoff(back);
+        const onStep = [mod.cutoffOf(back), back.place, back.typed];
+        s.typed = null;
+        s.place = 2;
+        mod.saveCutoff(s);
+        mod.restoreCutoff(back);
+        return { kept, onStep, step: [mod.cutoffOf(back), back.place, back.typed] };
+        """,
+    )
+    assert found["kept"] == [0.45, 1, 0.45]  # back between the steps, not on the step below
+    assert found["onStep"] == [0.45, 2, None]  # now one of the steps: that step
+    assert found["step"] == [0.45, 2, None]  # no typed score: the place of the slider
