@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.core.protocol import Message
+from continuous_learning.ml.core.split import split_support
 from continuous_learning.ml.core.train_run import (
     TrainRun,
     lines_by_image,
@@ -14,6 +15,7 @@ from continuous_learning.ml.core.train_run import (
     start_log,
 )
 from continuous_learning.ml.versions.versions import run_path
+from continuous_learning.projects.image_records import IMAGES_FILE
 
 
 def test_a_run_knows_its_root_and_its_project_folder_and_when_it_started():
@@ -121,6 +123,16 @@ def test_a_training_that_resumes_tells_its_job_the_epochs_it_went_on_from_out_of
 
 def test_the_groups_of_a_project_are_empty_until_it_has_looked_for_near_duplicates(tmp_path):
     assert load_groups_by_image(tmp_path) == {}
+
+
+def test_the_frames_of_a_video_are_one_group_of_the_fine_tuning_split(tmp_path):
+    entry = {"name": "x.jpg", "ext": ".jpg", "bytes": 1, "w": 1, "h": 1, "added": "", "group": "video:v"}
+    images = {"f1": entry, "f2": entry, "f3": entry}
+    (tmp_path / IMAGES_FILE).write_text(json.dumps({"format_version": 1, "images": images}), encoding="utf-8")
+    groups = load_groups_by_image(tmp_path)
+    assert groups == dict.fromkeys(images, "video:v")
+    split = split_support({**dict.fromkeys(images, "A"), "a": "A", "b": "A"}, groups, 0.4, seed=0)
+    assert set(images) <= set(split.train) or set(images) <= set(split.validation)
 
 
 def test_the_support_lines_are_indexed_by_the_text_of_their_image_id():

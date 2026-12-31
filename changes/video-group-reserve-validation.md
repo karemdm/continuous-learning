@@ -1,0 +1,1 @@
+- The frames of one video stay together when images are kept to measure and in the validation of a fine-tuning (and so the Likely calibration).

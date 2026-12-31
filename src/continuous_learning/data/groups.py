@@ -19,6 +19,12 @@ Another backbone or size may need another value (``threshold`` of the embed job)
 A component whose embeddings do not suit this threshold does not group at all (``near_duplicates`` false in
 its file): SigLIP 2 vectors are so close to each other that 0.95 joins almost every image of that dataset.
 
+**Frames of a video.** The frames imported from one video carry the group ``video:<id>``
+(``data/importing/video_ingest.py``); they are much alike without all being near-copies of each other, so the
+near-duplicate groups split them. Whatever decides what teaches and what measures (the images kept to measure,
+the validation of a fine-tuning, the leakage rule, the export split) reads ``measure_groups``: the
+near-duplicate groups joined with the videos, so every frame of a video stays on one side.
+
 Stored per project in ``<project>/groups.json``::
 
     {"format_version": 1, "extractor_fp": "...", "threshold": 0.95, "at": "...",
@@ -38,6 +44,8 @@ from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.storage import read_json, utc_now, write_json
 from continuous_learning.core.union_find import root_of
 from continuous_learning.labeling.classes.label_index import LabelEntry
+from continuous_learning.projects.image_records import FORMAT_VERSION as IMAGES_VERSION
+from continuous_learning.projects.image_records import IMAGES_FILE, is_video_group
 
 FORMAT_VERSION = 1
 GROUPS_FILE = "groups.json"
@@ -336,3 +344,77 @@ def load_groups(project_dir: Path) -> Groups | None:
         return Groups(str(data["extractor_fp"]), float(data["threshold"]), str(data.get("at", "")), by_image)
     except (KeyError, TypeError, ValueError, AttributeError) as error:
         raise DamagedFile(path) from error
+
+
+def with_videos(near: Mapping[str, str], videos: Mapping[str, str]) -> dict[str, str]:
+    """Join the near-duplicate groups with the videos the images were taken from.
+
+    Two images are in one group when they are in one near-duplicate group or come from one video, and so on
+    along any chain (a near-copy of a frame of two videos joins both videos).
+
+    Args:
+        near: the near-duplicate group of each image.
+        videos: the video group (``video:<id>``) of each image taken from a video.
+
+    Returns:
+        The group of each image of either mapping: ``video:<id>`` (the smallest video id of the group) for a
+        group that holds a frame, else the near-duplicate group unchanged.
+    """
+    if not videos:
+        return dict(near)
+    parent = {key: key for key in (*near.values(), *videos.values())}
+    for image_id, video in videos.items():
+        if image_id in near:
+            first, second = root_of(parent, near[image_id]), root_of(parent, video)
+            if first != second:
+                low, high = sorted((first, second), key=lambda key: (not is_video_group(key), key))
+                parent[high] = low
+    joined = {image_id: root_of(parent, group) for image_id, group in near.items()}
+    joined.update({image_id: root_of(parent, video) for image_id, video in videos.items()})
+    return joined
+
+
+def video_groups(project_dir: Path) -> dict[str, str]:
+    """Read the video group of each image of a project taken from a video.
+
+    Args:
+        project_dir: the project folder.
+
+    Returns:
+        The group ``video:<id>`` of each frame; empty when the project has no image index or no video.
+
+    Raises:
+        DamagedFile: if the image index has not the expected shape.
+        UnsupportedFormatVersion: if it is newer than this version understands.
+    """
+    path = project_dir / IMAGES_FILE
+    if not path.exists():
+        return {}
+    data = read_json(path, IMAGES_VERSION, backup=True)
+    try:
+        entries = data["images"].items()
+        return {
+            str(key): str(entry["group"])
+            for key, entry in entries
+            if is_video_group(str(entry.get("group", "")))
+        }
+    except (KeyError, TypeError, AttributeError) as error:
+        raise DamagedFile(path) from error
+
+
+def measure_groups(project_dir: Path) -> dict[str, str]:
+    """Give the groups that keep the images that teach and the ones that measure apart.
+
+    Args:
+        project_dir: the project folder.
+
+    Returns:
+        The near-duplicate groups joined with the videos (``with_videos``); an image in neither is in no
+        group (its own), as before.
+
+    Raises:
+        DamagedFile: if a file cannot be read or has not the expected shape.
+        UnsupportedFormatVersion: if a file is newer than this version understands.
+    """
+    found = load_groups(project_dir)
+    return with_videos({} if found is None else found.by_image, video_groups(project_dir))

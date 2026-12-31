@@ -27,7 +27,7 @@ from continuous_learning.core.errors_data import (
 )
 from continuous_learning.core.storage import JsonObject, write_bytes, write_json
 from continuous_learning.core.system_folders import absolute_path
-from continuous_learning.projects.image_records import Candidate, VideoFrame
+from continuous_learning.projects.image_records import VIDEO_GROUP_PREFIX, Candidate, VideoFrame
 
 VIDEO_EXTENSIONS: tuple[str, ...] = (
     ".mp4",
@@ -41,7 +41,7 @@ VIDEO_EXTENSIONS: tuple[str, ...] = (
     ".wmv",
 )
 VIDEOS_FOLDER = "videos"  # in the project folder: the originals and what was read of them
-GROUP_PREFIX = "video:"  # the group of the frames of a video: this and the id of the video
+GROUP_PREFIX = VIDEO_GROUP_PREFIX  # the group of the frames of a video: this and the id of the video
 DEFAULT_EVERY_SECONDS = 1.0
 MIN_EVERY_SECONDS = 0.001  # the shortest step in seconds a plan accepts (under a frame takes every frame)
 DEFAULT_MAX_FRAMES = 1000  # frames one import takes at most unless asked otherwise

@@ -18,7 +18,7 @@ from typing import Any, Protocol
 
 from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.storage import JsonObject, utc_now
-from continuous_learning.data.groups import load_groups
+from continuous_learning.data.groups import measure_groups
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.catalog.families import Family
@@ -71,16 +71,16 @@ class ChoiceLike(Protocol):
 
 
 def load_groups_by_image(project_dir: Path) -> dict[str, str]:
-    """Read the near-duplicate group of each image of a project.
+    """Read the group of each image of a project: its near-duplicate group, joined with its video.
 
     Args:
         project_dir: the project folder.
 
     Returns:
-        The group of each image; empty when the project has not looked for near-duplicates.
+        The group of each image (``data/groups.measure_groups``); empty when the project has not looked for
+        near-duplicates and has no frame of a video.
     """
-    found = load_groups(project_dir)
-    return {} if found is None else found.by_image
+    return measure_groups(project_dir)
 
 
 def lines_by_image(lines: Iterable[JsonObject]) -> dict[str, JsonObject]:

@@ -10,6 +10,9 @@ already labelled. The draw is:
   keeps whole groups (``fill_whole``), so an image kept to measure seldom shares its group with an example
   (the measure leaves such an image out). Only the last group taken may be split, when no whole group fits
   in what is left of the share.
+- **Whole videos**: the frames of a video are one group (``data/groups.measure_groups``) that is never split,
+  also across classes: a video partly drawn is completed when every class still keeps an example, else left
+  out of the draw (``whole_videos``), so the share may end a little above or below the one asked.
 - **Reproducible and independent of the order**: an image is ranked by a hash of the seed and its id, so the
   same labelled images give the same choice whatever the order they are listed in.
 """
@@ -17,6 +20,8 @@ already labelled. The draw is:
 import hashlib
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
+
+from continuous_learning.projects.image_records import is_video_group
 
 SHARE_MIN = 5  # the same bounds as the share typed in the dialog
 SHARE_MAX = 90
@@ -119,16 +124,61 @@ def choose_reserved(
         items: ``(image_id, class_id)`` of each labelled image (each image once).
         percent: the share of each class to reserve.
         seed: the seed of the draw.
-        groups: the near-duplicate group of each image, or None when the project has none.
+        groups: the group of each image (near-duplicates and videos), or None when the project has none.
 
     Returns:
-        The ids reserved, sorted: ``share_count`` of each class, drawn at random by whole groups.
+        The ids reserved, sorted: ``share_count`` of each class, drawn at random by whole groups, each
+        video whole (``whole_videos``).
     """
-    by_class: dict[str, list[str]] = defaultdict(list)
-    for image_id, class_id in items:
-        by_class[class_id].append(image_id)
+    classes = dict(items)
     chosen: list[str] = []
-    for members in by_class.values():
+    for members in _members(classes).values():
         chunks = _group_chunks(members, groups or {}, seed)
         chosen.extend(fill_whole(chunks, share_count(len(members), percent)))
-    return sorted(chosen)
+    return sorted(whole_videos(chosen, classes, groups or {}))
+
+
+def whole_videos(chosen: Iterable[str], classes: Mapping[str, str], groups: Mapping[str, str]) -> set[str]:
+    """Keep every video on one side of a draw: complete a video partly drawn, or leave it out.
+
+    Args:
+        chosen: the ids drawn.
+        classes: the class of each labelled image.
+        groups: the group of each image (a video is ``video:<id>``).
+
+    Returns:
+        The ids drawn, where each video is drawn whole or not at all: whole when every class still keeps an
+        image to teach, else not at all. Videos are settled in the order of their group id.
+    """
+    taken = set(chosen)
+    by_class = _members(classes).values()
+    videos: dict[str, list[str]] = defaultdict(list)
+    for image_id in classes:
+        group = groups.get(image_id, "")
+        if is_video_group(group):
+            videos[group].append(image_id)
+    for group in sorted(videos):
+        inside = [image_id for image_id in videos[group] if image_id in taken]
+        if not inside or len(inside) == len(videos[group]):
+            continue
+        whole = taken.union(videos[group])
+        if all(any(image_id not in whole for image_id in members) for members in by_class):
+            taken = whole
+        else:
+            taken.difference_update(inside)
+    return taken
+
+
+def _members(classes: Mapping[str, str]) -> dict[str, list[str]]:
+    """Gather the images of each class.
+
+    Args:
+        classes: the class of each image.
+
+    Returns:
+        The image ids of each class.
+    """
+    members: dict[str, list[str]] = defaultdict(list)
+    for image_id, class_id in classes.items():
+        members[class_id].append(image_id)
+    return members
