@@ -55,6 +55,7 @@ LOG_SUFFIXES = frozenset({".log", ".txt"})
 TEXT_SUFFIXES = frozenset({".json", ".jsonl"})
 DATA_SUFFIXES = TEXT_SUFFIXES | frozenset({".png", ".tif", ".tiff", ".webp", ".npz", ".npy"})
 WEIGHTS_FOLDER = "weights"
+SEPARATORS = frozenset(filter(None, (os.sep, os.altsep)))
 
 
 @dataclass(frozen=True)
@@ -155,7 +156,7 @@ def entries_of(folder: Path) -> list[os.DirEntry[str]]:
         Its entries, sorted by path.
     """
     with os.scandir(folder) as found:
-        return sorted(found, key=lambda entry: Path(entry.path))
+        return sorted(found, key=lambda entry: os.path.normcase(entry.name))  # the order of ``Path``
 
 
 def walk(folder: Path) -> Iterator[Path]:
@@ -240,25 +241,74 @@ def image_of(relative: str) -> str | None:
     return None
 
 
-def image_files(project_dir: Path, image_id: str) -> list[Planned]:
-    """List the files of one image as they are now: its label file and its masks.
+class MaskFolders:
+    """The images of a project that have a folder of masks, listed again only when ``masks/`` changed.
+
+    Adding or removing the folder of an image changes the time ``masks/`` was last changed, so one ``stat``
+    tells whether the list still holds; most exports list it once.
+
+    Attributes:
+        folder: ``masks/`` of the project.
+        stamp: the last change of the folder when it was listed, or None before.
+        names: the image ids found then.
+    """
+
+    def __init__(self, project_dir: Path) -> None:
+        self.folder = project_dir / MASKS_FOLDER
+        self.stamp: int | None = None
+        self.names: frozenset[str] = frozenset()
+
+    def now(self) -> frozenset[str]:
+        """Name the images that have a folder of masks now.
+
+        Returns:
+            The image ids.
+        """
+        try:
+            stamp = self.folder.stat().st_mtime_ns
+            if stamp != self.stamp:
+                with os.scandir(self.folder) as found:
+                    self.names = frozenset(entry.name for entry in found if entry.is_dir())
+                self.stamp = stamp
+        except (FileNotFoundError, NotADirectoryError):
+            self.stamp, self.names = None, frozenset()
+        return self.names
+
+
+def read_image_files(
+    project_dir: Path, image_id: str, masks: frozenset[str] | None = None
+) -> list[tuple[Planned, bytes]]:
+    """Read the files of one image as they are now: its label file and its masks, with their bytes.
 
     Read under the lock of the project, so a label and the masks it names are taken at one moment even when
-    the image was labeled again since the plan.
+    the image was labeled again since the plan. A missing label or mask folder is found by reading it, not
+    by asking first, and the masks are looked for only in the folders ``MaskFolders`` found.
 
     Args:
         project_dir: ``projects/<id>``.
         image_id: the image.
+        masks: the images with a folder of masks (``MaskFolders.now``); None looks at the disk.
 
     Returns:
-        The files that go, in the order of ``plan_project`` (none when the image lost its label since).
+        The files that go, in the order of ``plan_project``, each with its bytes (none when the image lost
+        its label since).
     """
-    label = project_dir / LABELS_FOLDER / f"{image_id}{LABEL_SUFFIX}"
-    masks = project_dir / MASKS_FOLDER / image_id
-    paths = [label] if label.is_file() else []
+    found: list[tuple[Planned, bytes]] = []
+    name = f"{image_id}{LABEL_SUFFIX}"
+    label = project_dir / LABELS_FOLDER / name
+    if file_reason(label) is None:  # the rules of ``sort_files`` for a label file
+        try:
+            found.append((Planned(f"{LABELS_FOLDER}/{name}", label, DATA), label.read_bytes()))
+        except FileNotFoundError:
+            pass
+    if image_id not in (MaskFolders(project_dir).now() if masks is None else masks):
+        return found
     plan = Plan()
-    sort_files(project_dir, [*paths, *(walk(masks) if masks.is_dir() else [])], plan)
-    return plan.files
+    try:
+        sort_files(project_dir, list(walk(project_dir / MASKS_FOLDER / image_id)), plan)
+    except (FileNotFoundError, NotADirectoryError):
+        return found
+    return found + [(planned, planned.path.read_bytes()) for planned in plan.files]
 
 
 def plan_weights(project_dir: Path) -> list[Planned]:
@@ -278,6 +328,26 @@ def plan_weights(project_dir: Path) -> list[Planned]:
     return [planned for planned in plan.files if planned.role == WEIGHTS]
 
 
+def relative_parts(project_dir: Path, path: Path) -> tuple[str, ...]:
+    """Give the parts of the path of a file inside the project folder, by its text (``relative_to`` is slow).
+
+    Args:
+        project_dir: ``projects/<id>``.
+        path: a file under it, as ``walk`` gives it.
+
+    Returns:
+        The parts of the path inside the project folder.
+    """
+    base = str(project_dir)
+    text = str(path)
+    if not text.startswith(base) or text[len(base) : len(base) + 1] not in SEPARATORS:
+        return path.relative_to(project_dir).parts
+    inside = text[len(base) + 1 :]
+    if os.altsep:
+        inside = inside.replace(os.altsep, os.sep)
+    return tuple(inside.split(os.sep))
+
+
 def sort_files(project_dir: Path, paths: Iterable[Path], plan: Plan) -> None:
     """Add files of a project folder to a plan: kept with their role, or counted out by reason.
 
@@ -288,7 +358,7 @@ def sort_files(project_dir: Path, paths: Iterable[Path], plan: Plan) -> None:
     """
     weights: dict[str, frozenset[str]] = {}
     for path in paths:
-        relative = path.relative_to(project_dir).parts
+        relative = relative_parts(project_dir, path)
         reason = CACHE if is_map_file(relative) else file_reason(path)
         version = version_of(relative)
         role = DATA

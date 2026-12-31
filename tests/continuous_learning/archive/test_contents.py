@@ -9,12 +9,14 @@ from continuous_learning.archive.contents import (
     UNFINISHED,
     UNKNOWN,
     WEIGHTS,
+    MaskFolders,
     cache_count,
     file_reason,
-    image_files,
     image_of,
     plan_project,
     plan_weights,
+    read_image_files,
+    relative_parts,
     version_of,
     weight_files,
 )
@@ -135,8 +137,25 @@ def test_the_files_of_an_image_are_listed_as_they_are_now(tmp_path):
     write(tmp_path / "labels" / "00ab.json")
     write(tmp_path / "labels" / "00ab.json.bak")
     write(tmp_path / "masks" / "00ab" / "o2-new.png")
-    assert [item.relative for item in image_files(tmp_path, "00ab")] == [
-        "labels/00ab.json",
-        "masks/00ab/o2-new.png",
+    assert [(item.relative, data) for item, data in read_image_files(tmp_path, "00ab")] == [
+        ("labels/00ab.json", (tmp_path / "labels" / "00ab.json").read_bytes()),
+        ("masks/00ab/o2-new.png", (tmp_path / "masks" / "00ab" / "o2-new.png").read_bytes()),
     ]
-    assert image_files(tmp_path, "ffff") == []
+    assert read_image_files(tmp_path, "ffff") == []
+    write(tmp_path / "masks" / "0cde" / "o1-x.png")
+    assert [item.relative for item, _ in read_image_files(tmp_path, "0cde")] == ["masks/0cde/o1-x.png"]
+
+
+def test_a_relative_path_is_read_from_the_text_as_relative_to_would(tmp_path):
+    inside = tmp_path / "masks" / "00ab" / "o1-x.png"
+    assert relative_parts(tmp_path, inside) == inside.relative_to(tmp_path).parts
+    assert relative_parts(tmp_path, inside) == ("masks", "00ab", "o1-x.png")
+
+
+def test_the_mask_folders_are_listed_again_once_one_is_added(tmp_path):
+    folders = MaskFolders(tmp_path)
+    assert folders.now() == frozenset()
+    write(tmp_path / "masks" / "00ab" / "o1-x.png")
+    assert folders.now() == {"00ab"}
+    write(tmp_path / "masks" / "0cde" / "o1-x.png")
+    assert folders.now() == {"00ab", "0cde"}

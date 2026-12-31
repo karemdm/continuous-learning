@@ -255,20 +255,22 @@ def json_values(raw: bytes, relative: str, member: str) -> list[object]:
         raise ArchiveDamaged(member) from error
 
 
-def archive_job_ids(archive: zipfile.ZipFile, manifest: ArchiveManifest) -> set[str]:
-    """Find every job id the project files of an archive name.
+def archive_job_ids(archive: zipfile.ZipFile, manifest: ArchiveManifest) -> tuple[set[str], set[str]]:
+    """Find every job id the project files of an archive name, and the JSON files that name one.
 
     Args:
         archive: the open archive.
         manifest: its manifest.
 
     Returns:
-        The job ids, from the names of the run logs and the ``job`` and ``run`` values of the JSON files.
+        The job ids, from the names of the run logs and the ``job`` and ``run`` values of the JSON files; and
+        the members whose JSON names a job id (the others are written as they are).
 
     Raises:
         ArchiveDamaged: if a JSON file cannot be read (see ``json_values``).
     """
     found: set[str] = set()
+    naming: set[str] = set()
     for name in manifest.files:
         if not name.startswith(PROJECT_PREFIX):
             continue
@@ -278,8 +280,11 @@ def archive_job_ids(archive: zipfile.ZipFile, manifest: ArchiveManifest) -> set[
             found.add(job)
         if relative.endswith(TEXT_SUFFIXES):
             for value in json_values(archive.read(name), relative, name):
-                found |= job_ids_of(value, name)
-    return found
+                named = job_ids_of(value, name)
+                if named:
+                    found |= named
+                    naming.add(name)
+    return found, naming
 
 
 def job_ids_of(value: object, member: str) -> set[str]:
@@ -327,14 +332,23 @@ def project_bytes(raw: bytes, relative: str, remap: JobRemap, member: str) -> by
 
 
 def write_staged(item: tuple[Path, bytes | None]) -> None:
-    """Write one prepared file of ``project/`` into the staging folder (run on a thread of the pool).
+    """Write one prepared file of ``project/`` into the staging folder, flushed (on a thread of the pool).
+
+    The staging folder is the import's own and is removed when the import stops, so a file is written in
+    place: no temporary file and no rename per file. The project sees the files only through the moves of
+    ``move_in``, once every file is on disk. Creating and flushing a file is a wait of the disk, so a few
+    threads overlap it.
 
     Args:
-        item: the file to write and its bytes; nothing is written when there are none.
+        item: the file to write (its folder exists) and its bytes; nothing is written when there are none.
     """
     target, data = item
-    if data is not None:
-        write_bytes(target, data)
+    if data is None:
+        return
+    with target.open("wb") as handle:
+        handle.write(data)
+        handle.flush()
+        os.fsync(handle.fileno())
 
 
 def is_card(relative: str) -> bool:
@@ -449,12 +463,10 @@ class ArchiveImport:
         Returns:
             False when the import was cancelled.
         """
-        remap = JobRemap(
-            archive_job_ids(self.archive, self.manifest),
-            lambda: self.projects.workspace.next_id(JOB_COUNTER),
-        )
+        old_ids, naming = archive_job_ids(self.archive, self.manifest)
+        remap = JobRemap(old_ids, lambda: self.projects.workspace.next_id(JOB_COUNTER))
         names = sorted(name for name in self.manifest.files if name.startswith(PROJECT_PREFIX))
-        staged = self.staged_files(names, staging, remap)
+        staged = self.staged_files(names, staging, remap, naming)
         for done, _ in enumerate(in_order(write_staged, staged), start=1):
             if cancelled():
                 return False
@@ -462,31 +474,39 @@ class ArchiveImport:
         return True
 
     def staged_files(
-        self, names: list[str], staging: Path, remap: JobRemap
+        self, names: list[str], staging: Path, remap: JobRemap, naming: set[str]
     ) -> Generator[tuple[Path, bytes | None]]:
         """Prepare the files of ``project/`` one by one; the caller writes them.
 
         The archive is read, the new job ids are given and the counts are taken on the thread that calls this;
-        a file that is not JSON is copied out at once (it can be large), and ``project.json`` is kept.
+        a file that is not JSON is copied out at once (it can be large), and ``project.json`` is kept; the
+        folder of each file is made here. A JSON
+        file that names no job id is written as the archive holds it (``archive_job_ids`` read it already).
 
         Args:
             names: the members of ``project/``, in order.
             staging: the staging folder.
             remap: the new job ids.
+            naming: the members whose JSON names a job id.
 
         Yields:
             The file to write and its bytes; None for a file already copied or kept.
         """
         project_member = PROJECT_PREFIX + PROJECT_FILE
+        folders: set[Path] = set()
         class_ids = class_ids_of(self.archive.read(project_member)) if project_member in names else None
         for member in names:
             relative = member[len(PROJECT_PREFIX) :]
             target = staging / remap.relative(relative)
+            if target.parent not in folders:  # each folder is made once, here, before a thread writes in it
+                target.parent.mkdir(parents=True, exist_ok=True)
+                folders.add(target.parent)
             if not relative.lower().endswith(TEXT_SUFFIXES):
                 copy_member(self.archive, member, target)
                 yield target, None
                 continue
-            data = project_bytes(self.archive.read(member), relative, remap, member)
+            raw = self.archive.read(member)
+            data = project_bytes(raw, relative, remap, member) if member in naming else raw
             check_file(relative, data, member, class_ids)
             self.counter.see(relative, data)
             if relative == PROJECT_FILE:

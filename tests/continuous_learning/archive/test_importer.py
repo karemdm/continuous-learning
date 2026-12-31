@@ -80,6 +80,19 @@ def test_round_trip_gives_the_same_labels_classes_check_set_and_measure(kit, tmp
     assert kit.projects.busy_reason(report.project) is None
 
 
+def test_a_file_naming_no_job_is_written_as_the_archive_holds_it_and_nothing_else_stays(kit, tmp_path):
+    write_archive(kit.projects, kit.pid, tmp_path / "a.zip")
+    with zipfile.ZipFile(tmp_path / "a.zip") as archive:
+        names = [name for name in archive.namelist() if name.startswith("project/labels/")]
+        held = {name.removeprefix("project/"): archive.read(name) for name in names}
+    report = import_archive(kit.projects, tmp_path / "a.zip", no_progress, never)
+    new = kit.projects.path_of(report.project)
+    unchanged = {relative: data for relative, data in held.items() if b'"j0' not in data}
+    assert unchanged and all((new / relative).read_bytes() == data for relative, data in unchanged.items())
+    staged = sorted(path.name for path in (new / "labels").iterdir())
+    assert staged == sorted(name.split("/")[1] for name in held)
+
+
 def test_round_trip_keeps_several_classes_per_image_and_none_of_these(auto_kit, colour_image, tmp_path):
     kit = auto_kit
     pid = kit.projects.create("Scenes", multi_label=True).id
