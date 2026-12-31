@@ -306,11 +306,14 @@ def test_a_clearly_better_version_is_said_once_in_place_of_the_advice_to_compare
     found = run("""
     const measured = (number, value, low, high) => ({ ...card(number), measure: { status: "measured",
       primary: "macro_f1", n: 36, macro_f1: { value, low, high } } });
-    serve({ models: [measured(10, 0.52, 0.37, 0.66), measured(9, 1, 0.9, 1)], suggesting: 10, total: 36, labeled: 18 });
+    serve({ models: [measured(10, 0.52, 0.37, 0.66), measured(9, 1, 0.9, 1)], suggesting: 10, total: 36,
+      labeled: 18 });
     const root = make();
     mod.showEvaluate(root, () => {});
     await settle();
     const next = root.querySelector(".evaluate-next-host").textContent;
-    return [next.includes("ui.evaluate.better"), next.includes("ui.models.better"), next.includes("ui.evaluate.next.compare"), next.includes("ui.evaluate.next.open_versions")];
+    const keys = ["ui.evaluate.better", "ui.models.better", "ui.evaluate.next.compare",
+      "ui.evaluate.next.open_versions"];
+    return keys.map((key) => next.includes(key));
     """)
     assert found == [True, False, False, True]

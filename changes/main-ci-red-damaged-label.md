@@ -1,0 +1,1 @@
+- Internal: the damaged label test expects the named label file, and two long test lines are wrapped.
