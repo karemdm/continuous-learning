@@ -5,7 +5,7 @@ import pytest
 from tests.continuous_learning.archive.test_importer import never, no_progress, rewrite
 
 from continuous_learning.archive.importer import import_archive
-from continuous_learning.archive.label_check import check_label, class_ids_of
+from continuous_learning.archive.label_files import check_label_file, class_ids_of
 from continuous_learning.archive.writer import write_archive
 from continuous_learning.core.errors_archive import ArchiveDamaged
 from continuous_learning.core.workspace import Workspace
@@ -22,7 +22,7 @@ def label(**changes):
 
 
 def test_a_label_of_the_project_is_accepted():
-    check_label("labels/ab.json", label(image_classes=[STAMP]), CLASSES)
+    check_label_file("labels/ab.json", label(image_classes=[STAMP]), CLASSES)
 
 
 @pytest.mark.parametrize(
@@ -38,13 +38,13 @@ def test_a_label_of_the_project_is_accepted():
 )
 def test_a_label_the_app_could_not_read_or_with_an_unknown_class_or_level_is_refused(changes):
     with pytest.raises((KeyError, TypeError, ValueError, AttributeError)):
-        check_label("labels/ab.json", label(**changes), CLASSES)
+        check_label_file("labels/ab.json", label(**changes), CLASSES)
 
 
 def test_without_the_classes_of_the_project_only_the_shape_is_checked():
-    check_label("labels/ab.json", label(suggestions=[{**GUESS, "class": "c999"}]), None)
+    check_label_file("labels/ab.json", label(suggestions=[{**GUESS, "class": "c999"}]), None)
     with pytest.raises(AttributeError):
-        check_label("labels/ab.json", label(image_classes=["c001"]), None)
+        check_label_file("labels/ab.json", label(image_classes=["c001"]), None)
 
 
 def test_the_classes_are_read_by_annotation_type():

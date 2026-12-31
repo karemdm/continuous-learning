@@ -2,7 +2,7 @@
 
 The label store reads a label file into a ``LabelFile`` and trusts its class ids and levels, so a file made
 by hand with a class the project does not have, or a level no review knows, would import and then be served
-as it is. ``check_label`` refuses such a file before the import writes anything.
+as it is. ``check_label_file`` refuses such a file before the import writes anything.
 """
 
 import json
@@ -36,7 +36,7 @@ def class_ids_of(project_file: bytes) -> ProjectClassIds | None:
     return {key: frozenset(value) for key, value in found.items()}
 
 
-def check_label(relative: str, data: bytes, class_ids: ProjectClassIds | None) -> None:
+def check_label_file(relative: str, data: bytes, class_ids: ProjectClassIds | None) -> None:
     """Refuse a label file the store could not read, or that names a class or a level the project lacks.
 
     Args:
