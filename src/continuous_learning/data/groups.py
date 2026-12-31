@@ -25,7 +25,8 @@ near-duplicate groups split them. Whatever decides what teaches and what measure
 the validation of a fine-tuning, the leakage rule, the export split) reads ``measure_groups``: the
 near-duplicate groups joined with the videos, so every frame of a video stays on one side. With too few videos
 to keep each one whole, a video is cut into segments with a gap of frames between two of them that neither
-teaches nor measures (``data/video_segments.py``): an image in a gap is always left out of a measure.
+teaches nor measures (``data/video_segments.py``): a frame next to an example across a gap is left out of a
+measure.
 
 Stored per project in ``<project>/groups.json``::
 
@@ -45,9 +46,9 @@ import numpy as np
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.storage import read_json, utc_now, write_json
 from continuous_learning.core.union_find import root_of
-from continuous_learning.data.video_segments import segment_videos, video_frames
+from continuous_learning.data.video_segments import is_cut, segment_videos, video_frames
 from continuous_learning.labeling.classes.label_index import LabelEntry
-from continuous_learning.projects.image_records import GAP_MARK, gap_sides, is_gap_group, is_video_group
+from continuous_learning.projects.image_records import gap_sides, is_gap_group, is_video_group
 
 FORMAT_VERSION = 1
 GROUPS_FILE = "groups.json"
@@ -259,8 +260,9 @@ def near_examples(ids: Iterable[str], examples: Iterable[str], by_image: Mapping
     An image kept to measure in the group of an image a version learned from is nearly a copy of its example:
     measuring on it grades the version on what it was shown. An image without a group (not embedded, or no
     groups yet) is its own group, so it shares it with nobody. An example itself is always near: an image kept
-    to measure after the version learned from it is the very picture it was shown. An image in the gap between
-    two segments of a video (``data/video_segments.py``) is always near: it is next to both of them.
+    to measure after the version learned from it is the very picture it was shown. In a video cut into
+    segments (``data/video_segments.py``), an image in a gap is near when a segment beside it holds an
+    example, and an image in a segment is near when a gap beside it holds one.
 
     Args:
         ids: the images to check (the ones kept to measure).
@@ -268,16 +270,33 @@ def near_examples(ids: Iterable[str], examples: Iterable[str], by_image: Mapping
         by_image: the near-duplicate group of each image.
 
     Returns:
-        The ids of ``ids`` that are an example, whose group holds one or that are in a gap of a video.
+        The ids of ``ids`` that are an example, whose group holds one or is beside a gap or a segment that
+        holds one.
     """
     learned = set(examples)
     taken = {by_image[image_id] for image_id in learned if image_id in by_image}
+    beside = {side for group in taken if is_gap_group(group) for side in gap_sides(group)}
     return {
         image_id
         for image_id in ids
-        if image_id in learned
-        or (image_id in by_image and (by_image[image_id] in taken or is_gap_group(by_image[image_id])))
+        if image_id in learned or (image_id in by_image and _beside(by_image[image_id], taken, beside))
     }
+
+
+def _beside(group: str, taken: set[str], beside: set[str]) -> bool:
+    """Tell whether a group holds an example or, in a cut video, is next to one across a gap.
+
+    Args:
+        group: the group of an image kept to measure.
+        taken: the groups that hold an example.
+        beside: the segments beside a gap that holds an example.
+
+    Returns:
+        True for a group in ``taken`` or in ``beside``, or a gap with a segment beside it in ``taken``.
+    """
+    if group in taken or group in beside:
+        return True
+    return is_gap_group(group) and any(side in taken for side in gap_sides(group))
 
 
 def kept_apart(
@@ -353,9 +372,10 @@ def load_groups(project_dir: Path) -> Groups | None:
 def with_videos(near: Mapping[str, str], videos: Mapping[str, str]) -> dict[str, str]:
     """Join the near-duplicate groups with the videos the images were taken from.
 
-    Two images are in one group when they are in one near-duplicate group or come from one video (or one
-    segment of a video), and so on along any chain (a near-copy of a frame of two videos joins both videos).
-    A gap between two segments joined into one group joins that group too.
+    Two images are in one group when they are in one near-duplicate group or come from one video, and so on
+    along any chain (a near-copy of a frame of two videos joins both videos). The frames of a video cut into
+    segments keep their segment or their gap: consecutive frames are near-copies of each other, so joining
+    them would make the video one group again; the gaps keep its segments apart.
 
     Args:
         near: the near-duplicate group of each image.
@@ -363,51 +383,24 @@ def with_videos(near: Mapping[str, str], videos: Mapping[str, str]) -> dict[str,
             (``data/video_segments.segment_videos``).
 
     Returns:
-        The group of each image of either mapping: a video group (a video or a segment before a gap, then the
-        smallest id) for a group that holds a frame, else the near-duplicate group unchanged; a gap left
-        alone is named after the groups its two segments ended in.
+        The group of each image of either mapping: ``video:<id>`` (the smallest video id of the group) for a
+        group that holds a frame of a whole video, the segment or the gap of a frame of a cut video, else the
+        near-duplicate group unchanged.
     """
     if not videos:
         return dict(near)
-    parent = {key: key for key in (*near.values(), *videos.values())}
-    for image_id, video in videos.items():
+    whole = {image_id: video for image_id, video in videos.items() if not is_cut(video)}
+    parent = {key: key for key in (*near.values(), *whole.values())}
+    for image_id, video in whole.items():
         if image_id in near:
             first, second = root_of(parent, near[image_id]), root_of(parent, video)
             if first != second:
-                low, high = sorted((first, second), key=_root_rank)
+                low, high = sorted((first, second), key=lambda key: (not is_video_group(key), key))
                 parent[high] = low
     joined = {image_id: root_of(parent, group) for image_id, group in near.items()}
-    joined.update({image_id: root_of(parent, video) for image_id, video in videos.items()})
-    return {image_id: _gap_named(group, parent) for image_id, group in joined.items()}
-
-
-def _root_rank(key: str) -> tuple[bool, bool, str]:
-    """Rank a group to name the groups it is joined with: a video or a segment first, then a gap, by id.
-
-    Args:
-        key: a group id.
-
-    Returns:
-        The key to sort by (the smallest names the joined group).
-    """
-    return not is_video_group(key), is_gap_group(key), key
-
-
-def _gap_named(group: str, parent: dict[str, str]) -> str:
-    """Name a gap after the groups its two segments ended in.
-
-    Args:
-        group: the group an image ended in.
-        parent: the union-find forest of the groups.
-
-    Returns:
-        The group unchanged when it is no gap; else the group of both segments when they were joined, or
-        ``<group of one>|<group of the other>``.
-    """
-    if not is_gap_group(group):
-        return group
-    before, after = (root_of(parent, side) if side in parent else side for side in gap_sides(group))
-    return before if before == after else f"{before}{GAP_MARK}{after}"
+    joined.update({image_id: root_of(parent, video) for image_id, video in whole.items()})
+    joined.update({image_id: video for image_id, video in videos.items() if is_cut(video)})
+    return joined
 
 
 def video_groups(project_dir: Path) -> dict[str, str]:

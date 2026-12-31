@@ -167,23 +167,18 @@ def test_measure_groups_read_the_videos_of_the_image_index(tmp_path):
         video_groups(tmp_path)
 
 
-def test_an_image_in_a_gap_of_a_video_is_always_left_out_of_a_measure():
-    by_image = {"a": "video:v#0", "g": "video:v#0|video:v#1", "b": "video:v#1"}
-    assert near_examples(["g", "b"], [], by_image) == {"g"}
-    assert near_examples(["g", "b"], ["a"], by_image) == {"g"}
+def test_the_frames_on_either_side_of_a_gap_next_to_an_example_are_left_out_of_a_measure():
+    by_image = {"a": "video:v#0", "g": "video:v#0|video:v#1", "b": "video:v#1", "h": "video:v#1|video:v#2"}
+    by_image["c"] = "video:v#2"
+    assert near_examples(["g", "b", "h", "c"], [], by_image) == set()
+    assert near_examples(["g", "b", "h", "c"], ["a"], by_image) == {"g"}
+    assert near_examples(["a", "g", "b"], ["h", "c"], by_image) == {"b"}
 
 
-def test_a_gap_is_named_after_the_groups_its_segments_ended_in():
-    videos = {"a": "video:v#0", "g": "video:v#0|video:v#1", "b": "video:v#1", "h": "video:v#1|video:v#2"}
-    videos["c"] = "video:v#2"
-    near = {"b": "b", "x": "b", "c": "c", "y": "c", "a": "a", "z": "a"}
-    joined = with_videos(near, videos)
-    assert joined["x"] == "video:v#1" and joined["g"] == "video:v#0|video:v#1"
-    near["c"] = "b"  # the segments on both sides of h become one group, so h joins it
-    joined = with_videos(near, videos)
-    assert joined["c"] == joined["h"] == "video:v#1" and joined["g"] == "video:v#0|video:v#1"
-    near["g"] = "a"  # a gap that is a near-copy of a segment joins it
-    assert with_videos(near, videos)["g"] == "video:v#0"
+def test_the_frames_of_a_cut_video_keep_their_segment_or_gap_whatever_their_near_copies():
+    videos = {"a": "video:v#0", "g": "video:v#0|video:v#1", "b": "video:v#1", "w": "video:w"}
+    near = {"a": "n", "g": "n", "b": "n", "x": "n", "w": "m", "y": "m"}
+    assert with_videos(near, videos) == {**videos, "x": "n", "y": "video:w"}
 
 
 def test_measure_groups_cut_a_single_video_into_segments(tmp_path):
