@@ -1,0 +1,1 @@
+- Internal: the test of the run card words now expects the validation examples, as the wording changed.
