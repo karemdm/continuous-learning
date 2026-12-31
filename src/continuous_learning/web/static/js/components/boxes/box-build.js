@@ -89,6 +89,7 @@ export function buildHeader(s) {
     onClear: (count) => clearOrphans(s.base, count, () => showNewer(s, null)),
     onEverything: () => showEverything(s),
     listsEverything: () => !isIssues(s),
+    endInLevels: true,
   });
   s.reviewFilter.set({ segment: reviewSegment(s.filter), level: s.filter.level ?? null, status: s.filter.status?.[0] ?? null, includeReference: s.includeHeld, order: s.order });
   s.reviewFilter.setCounts(s.counts, s.loadedModel);

@@ -196,6 +196,7 @@ export function buildFilters(s) {
     onBatch: () => openBatch(s),
     scope: () => s.scope,
     onEverything: () => showEverything(s),
+    endInLevels: true,
   });
   s.reviewFilter.set({ segment: reviewSegment(s.filter), level: s.filter.level ?? null, includeReference: s.includeHeld, order: s.order });
   s.reviewFilter.setCounts(s.review, s.loadedModel);

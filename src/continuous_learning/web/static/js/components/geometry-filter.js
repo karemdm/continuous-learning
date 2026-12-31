@@ -33,14 +33,14 @@ export function isIssues(s) {
 }
 
 /**
- * Build the chip beside "Check labels" (the end of the upper row of the review filter).
+ * Build the chip beside "Check labels" (the end of the review filter).
  * @param {Object} s - the state of the screen (`reviewFilter`, `queue`, `filters` and `check` are built).
  */
 export function buildIssuesFilter(s) {
   const f = { count: undefined, timer: null, text: el("span") };  // undefined until read, null when it could not be
   f.button = el("button", { type: "button", class: "btn btn-secondary btn-sm label-issues-open", "aria-pressed": "false", onclick: () => toggleIssues(s) }, icon("warning"), f.text);
   s.issuesFilter = f;
-  s.reviewFilter.element.querySelector(".review-row-upper")?.append(f.button);
+  s.reviewFilter.element.querySelector(".review-end")?.append(f.button);
   paintIssuesFilter(s);
   readIssueCount(s);
 }

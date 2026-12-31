@@ -33,10 +33,13 @@ def test_the_toolbar_has_two_rows_with_the_order_and_the_held_toggle_in_the_firs
         return [
           ["segments", "review-order", "review-include", "review-everything"].map((cls) => within("upper", `.${cls === "segments" ? "review-segments" : cls}`)),
           ["review-levels", "review-statuses"].map((cls) => within("lower", `.${cls}`)),
+          // Label: the end (Show everything and the buttons the screen adds) closes the row of the levels
+          ((label) => ["upper", "lower"].map((row) => label.element.querySelector(`.review-row-${row} .review-end .review-everything`) !== null))(
+            make({ ordering: true, onEverything() {}, endInLevels: true }).filter),
         ];
         """,
     )
-    assert shown == [[True, True, True, True], [True, True]]
+    assert shown == [[True, True, True, True], [True, True], [False, True]]
 
 
 @needs_node

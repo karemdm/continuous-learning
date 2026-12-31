@@ -81,12 +81,15 @@ const SEGMENT_COUNTS = { to_label: "to_label", review: "to_review", labeled: "la
  *   levels of "Suggestions to review"; not there while no suggestion is Likely); the button is not drawn without it.
  * @param {Function} [options.scope] - gives the task and job of the scope bar (null: the whole project), which the
  *   button names.
+ * @param {boolean} [options.endInLevels=false] - the end of the filter (Show everything and the buttons a screen adds
+ *   to `.review-end`) closes the row of the levels instead of the row of the segments, so it wraps with them as one
+ *   block and never alone (Label).
  * @returns {Object} the filter: `element`, `set(state)`, `state()`, `setCounts(counts, model)`, `setModel(hasModel)`,
  *   `setNewer(model)`, `setLearning(on)`, `setPaused(on)`, `setOrderReady(ready)`, `openCount()` (the number on the
  *   open segment), `show()` (as the Show button) and `refresh()` (texts again).
  */
-export function createReviewFilter({ onChange, onEverything = null, listsEverything = () => true, boxes = false, onShow = null, ordering = false, different = false, onLearn = null, onClear = null, onBatch = null, scope = () => null, words = t }) {
-  const s = createState({ onChange, onEverything, listsEverything, boxes, onShow, ordering, onLearn, onClear, onBatch, scope, words });
+export function createReviewFilter({ onChange, onEverything = null, listsEverything = () => true, boxes = false, onShow = null, ordering = false, different = false, onLearn = null, onClear = null, onBatch = null, scope = () => null, words = t, endInLevels = false }) {
+  const s = createState({ onChange, onEverything, listsEverything, boxes, onShow, ordering, onLearn, onClear, onBatch, scope, words, endInLevels });
   s.different = different;
   buildElements(s);
   s.include.addEventListener("change", () => change(s, { includeReference: s.include.checked }));
@@ -167,9 +170,11 @@ function buildElements(s) {
   s.orderPopover = createPopover({ wrapper: s.orderBox, button: s.orderInfo, panel: s.orderHelp });
   // one row from 1280 px (the two rows are dissolved by the CSS), two on narrow screens: the segments with the order,
   // and (when there is something to say) the levels or the states and the toggle of the images kept to measure; the
-  // model line is the tooltip of the segment unless a newer one is offered
-  const upper = el("div", { class: "review-row review-row-upper" }, s.segments, s.orderBox, s.includeRow, s.everything);
-  const lower = el("div", { class: "review-row review-row-lower" }, s.levels, s.statuses, s.batch);
+  // model line is the tooltip of the segment unless a newer one is offered. The end (Show everything, then what the
+  // screen adds) closes one of the two rows, always at its right
+  s.end = el("div", { class: "review-end" }, s.everything);
+  const upper = el("div", { class: "review-row review-row-upper" }, s.segments, s.orderBox, s.includeRow, s.endInLevels ? null : s.end);
+  const lower = el("div", { class: "review-row review-row-lower" }, s.levels, s.statuses, s.batch, s.endInLevels ? s.end : null);
   s.element = el("div", { class: "review-filter" }, upper, s.learnNote, lower, s.likelyNote, s.source, s.live);
 }
 
