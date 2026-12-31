@@ -85,6 +85,15 @@ def test_each_version_is_one_line_with_its_measure_and_the_current_one_marked():
     assert versions_text({"models": [], "current": None}) == "No versions."
 
 
+def test_the_newest_version_is_marked_current_while_none_is_pinned():
+    models = [{"number": 2, "family": "det"}, {"number": 1, "family": "det"}]
+    free = versions_text({"models": models, "current": None, "suggesting": 2}).splitlines()
+    assert free[1].endswith("not measured  current (newest, not pinned)")
+    assert free[2].endswith("not measured")
+    pinned = versions_text({"models": models, "current": 1, "suggesting": 1}).splitlines()
+    assert pinned[1].endswith("not measured") and pinned[2].endswith("not measured  current")
+
+
 def test_an_anomaly_version_shows_its_auroc_and_the_images_it_was_measured_on():
     estimate = {"value": 0.97, "low": 0.9, "high": 1.0}
     measure = {"status": "measured", "auroc": estimate, "normal": 12, "abnormal": 8}

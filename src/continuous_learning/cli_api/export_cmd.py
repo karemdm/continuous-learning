@@ -26,7 +26,6 @@ LEFT_OUT_KEY = "kept_to_measure_left_out"
 SHARE_TOTAL = 100
 # the options only one kind of export reads: the name of each in the parsed options, then of the one it needs
 NEEDS_ANOTHER = (
-    ("task", "results"),
     ("tag", "results"),
     ("train", "training_set"),
     ("val", "training_set"),
@@ -43,6 +42,7 @@ SPLIT_NUMBERS = ("train", "val", "test", "seed")
 DATASET_ONLY = (
     ("scope", ()),
     ("layout", ()),
+    ("task", ("results",)),
     ("reference", ("training_set",)),
     ("format", ("training_set",)),
     ("output", ("training_set",)),
@@ -109,7 +109,11 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         help="export the model's answers of --type instead: results.csv and results.json, COCO for objects",
     )
     export.add_argument(
-        "--task", type=int, default=None, metavar="N", help="only the images of task N (needs --results)"
+        "--task",
+        type=positive_number,
+        default=None,
+        metavar="N",
+        help="only the images of task N (an export of the labels, or with --results)",
     )
     export.add_argument("--tag", default=None, help="only the images with this tag (needs --results)")
     export.add_argument(
@@ -329,14 +333,15 @@ def dataset_body(args: argparse.Namespace) -> dict[str, object]:
 
     Returns:
         ``folder``, ``scope`` (``all`` when not given), ``reference`` and the ``layout``, ``format``,
-        ``type`` and ``output`` that were given (the server refuses an option the type does not read).
+        ``type``, ``output`` and ``task`` that were given (the server refuses an option the type does not
+        read, and a task the project does not have).
     """
     body: dict[str, object] = {
         "folder": str(args.folder.resolve()),
         "scope": args.scope or "all",
         "reference": args.reference,
     }
-    for name in ("layout", "format", "type", "output"):
+    for name in ("layout", "format", "type", "output", "task"):
         if getattr(args, name) is not None:
             body[name] = getattr(args, name)
     return body
