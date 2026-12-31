@@ -90,6 +90,13 @@ def test_the_name_of_a_task_in_the_overview_wraps_even_with_no_space():
     )
 
 
+def test_the_progress_of_a_task_spans_its_column_with_the_numbers_under_it_in_both_tasks_tables():
+    css = read_static("css", "projects.css")
+    assert ".tasks-table .cell-progress { min-inline-size: 9rem; white-space: normal; }" in css  # it wraps
+    assert ".tasks-table .cell-progress .mini-bar { display: block; inline-size: 100%; }" in css
+    assert "mini-bar" not in read_static("css", "data.css")  # no second bar width on the Data page
+
+
 def test_the_description_in_settings_keeps_the_line_breaks_that_were_typed():
     assert "#project-facts dd { white-space: pre-line; }" in read_static("css", "projects.css")
 

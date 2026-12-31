@@ -94,7 +94,7 @@ def test_the_images_kept_to_measure_are_said_apart_and_a_task_made_of_them_is_no
         return { task: cell(list.element.querySelector(".task-row")), job: cell(rows()[0]), bar: rows()[0].querySelector("[role=progressbar]").getAttribute("aria-valuemax") };
         """,
     )
-    assert shown["task"].startswith("ui.tasks.job.count") and "ui.data.count.references" in shown["task"]
+    assert shown["task"].startswith("ui.label.progress.text") and "ui.data.count.references" in shown["task"]
     assert shown["job"] == "ui.data.count.references"  # nothing to label: not "0 of 0 labeled"
     assert shown["bar"] == "0"
 
@@ -111,7 +111,7 @@ def test_a_task_with_nothing_to_label_keeps_a_hidden_label_so_its_menu_lines_up(
           buttons: actions.querySelectorAll("button").filter((b) => b.textContent.includes("ui.project.tasks.label")).length };
         """,
     )
-    assert shown["kinds"] == ["btn btn-ghost btn-sm", "btn btn-secondary btn-sm is-placeholder", "menu"]
+    assert shown["kinds"] == ["btn btn-link btn-sm", "btn btn-secondary btn-sm is-placeholder", "menu"]
     assert shown["hidden"] == "true" and shown["buttons"] == 0  # nothing to click, nothing read aloud
     css = read_static("css", "data.css")
     assert ".tasks-table .col-actions .is-placeholder { visibility: hidden; }" in css

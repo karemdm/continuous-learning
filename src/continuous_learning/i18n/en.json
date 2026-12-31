@@ -2681,7 +2681,6 @@
   "ui.tasks.jobs_more.other": "Show {count} more jobs",
   "ui.tasks.job.name": "Job {n}",
   "ui.tasks.job.range": "Images {first}–{last}",
-  "ui.tasks.job.count": "{labeled} of {total} labeled",
   "ui.tasks.job.label_named": "Label this job: {task}, job {job}",
   "ui.tasks.job.show": "Show images",
   "ui.tasks.job.show_named": "Show the images of {task}, job {job}",

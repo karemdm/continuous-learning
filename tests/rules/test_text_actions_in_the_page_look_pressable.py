@@ -2,7 +2,7 @@
 
 Ghost buttons are for toolbars, table rows and icon buttons; next to bordered buttons a text-only ghost reads
 as a label. These actions are small secondary buttons, and "Manage classes", which opens another page,
-is a link.
+is a link, as is "Show images" in the Tasks tables.
 """
 
 from pathlib import Path
@@ -36,3 +36,12 @@ def test_select_all_is_a_secondary_button():
 def test_manage_classes_is_a_link():
     line = line_of(JS / "project-summary.js", "ui.project.manage_classes")
     assert "btn-link" in line and "btn-ghost" not in line
+
+
+def test_show_images_in_the_tasks_tables_is_a_link():
+    for name in ["task-list.js", "project-summary.js"]:
+        line = line_of(JS / name, "ui.tasks.show_named")
+        assert "btn-link" in line and "btn-ghost" not in line, f"{name}: {line.strip()}"
+    job = (JS / "task-list.js").read_text(encoding="utf-8")
+    start = job.index('"aria-label": t("ui.tasks.job.show_named"')
+    assert '"btn btn-link btn-sm"' in job[start - 80 : start]
