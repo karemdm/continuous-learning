@@ -1,8 +1,11 @@
+import errno
 import json
+import shutil
 
 import pytest
 
 from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors_projects import DiskFull
 from continuous_learning.data.importing.video_ingest import (
     VIDEOS_FOLDER,
     FramePlan,
@@ -19,6 +22,11 @@ from continuous_learning.data.importing.video_ingest import (
 from continuous_learning.projects.image_records import VideoFrame
 
 TEN_SECONDS = VideoInfo(fps=25.0, frames=250, width=320, height=240)
+
+
+def fill_the_disk(source, target, *args):
+    target.write(b"0123456789")
+    raise OSError(errno.ENOSPC, "No space left on device")
 
 
 def test_by_default_one_frame_per_second_is_taken():
@@ -113,6 +121,19 @@ def test_the_frames_become_candidates_of_the_group_of_the_video(tmp_path):
     assert {item.group for item in found} == {"video:" + "ab" * 8}
     assert found[1].video == VideoFrame("ab" * 8, 37, 1.48)
     assert found[1].source == str(video / "walk_f0000037.jpg")
+
+
+def test_a_full_disk_during_the_copy_raises_disk_full_and_leaves_no_partial_file(tmp_path, monkeypatch):
+    video = tmp_path / "walk.mp4"
+    video.write_bytes(b"video bytes")
+    project = tmp_path / "project"
+    (project / VIDEOS_FOLDER).mkdir(parents=True)
+    (project / VIDEOS_FOLDER / "other.mp4").write_bytes(b"earlier video")
+
+    monkeypatch.setattr(shutil, "copyfileobj", fill_the_disk)
+    with pytest.raises(DiskFull):
+        keep_original(project, video, "cd" * 8, TEN_SECONDS, 10)
+    assert [path.name for path in (project / VIDEOS_FOLDER).iterdir()] == ["other.mp4"]
 
 
 def test_the_original_is_copied_once_with_what_was_read_of_it(tmp_path):
