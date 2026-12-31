@@ -100,7 +100,7 @@ function familyText(ctx, run) {
  */
 function createState(ctx) {
   const s = { ctx, feed: ctx.feed, selected: null, older: [], failure: null, readAt: null, loaded: false, states: new Map(), view: { open: false } };
-  s.empty = el("section", { class: "empty" }, el("span", { class: "empty-icon", "aria-hidden": "true" }, icon("sparkle")), el("h2", { text: t("ui.models.runs.empty_title") }), el("p", { text: t("ui.models.runs.empty_text") }), el("button", { type: "button", class: "btn btn-primary", text: t("ui.models.runs.empty_button"), onclick: () => ctx.openTrain() }));
+  s.empty = el("section", { class: "empty", hidden: true }, el("span", { class: "empty-icon", "aria-hidden": "true" }, icon("sparkle")), el("h2", { text: t("ui.models.runs.empty_title") }), el("p", { text: t("ui.models.runs.empty_text") }), el("button", { type: "button", class: "btn btn-primary", text: t("ui.models.runs.empty_button"), onclick: () => ctx.openTrain() }));
   s.banner = el("div", { class: "notice notice-warn run-history-error", hidden: true });
   s.table = el("div", { class: "table-frame run-history-table" });
   s.cards = el("ul", { class: "run-history-cards", "aria-label": t("ui.models.runs.caption") });
