@@ -22,7 +22,14 @@ from functools import partial
 from pathlib import Path
 
 from continuous_learning.archive.ahead import in_order
-from continuous_learning.archive.contents import WEIGHTS, Planned, image_files, image_of, plan_project
+from continuous_learning.archive.contents import (
+    WEIGHTS,
+    MaskFolders,
+    Planned,
+    image_of,
+    plan_project,
+    read_image_files,
+)
 from continuous_learning.archive.manifest import (
     CHUNK,
     MANIFEST_NAME,
@@ -174,19 +181,6 @@ def file_bytes(scrubber: Scrubber, planned: Planned, raw: bytes | None = None) -
         return None
 
 
-def read_image(project_dir: Path, image_id: str) -> list[tuple[Planned, bytes]]:
-    """Read the label file and the masks of one image as they are now (run on a thread of the pool).
-
-    Args:
-        project_dir: the project folder.
-        image_id: the image.
-
-    Returns:
-        Each file of the image, in the order of the plan, with its bytes.
-    """
-    return [(planned, planned.path.read_bytes()) for planned in image_files(project_dir, image_id)]
-
-
 class ArchiveWriter:
     """Fills one archive: the files of the project, the images, then the manifest.
 
@@ -298,6 +292,7 @@ class ArchiveWriter:
             False when the export was cancelled.
         """
         project_dir = projects.path_of(project_id)
+        masks = MaskFolders(project_dir)
         pending = list(images.counts.items())
         window = (
             worker_count() * AHEAD_PER_WORKER
@@ -309,14 +304,19 @@ class ArchiveWriter:
                 while position < len(pending):  # one window at least per hold
                     batch = pending[position : position + window]
                     position += len(batch)
-                    if not self.write_batch(project_dir, batch, images, cancelled):
+                    if not self.write_batch(project_dir, batch, images, cancelled, masks.now()):
                         return False
                     if time.monotonic() >= ends:
                         break
         return True
 
     def write_batch(
-        self, project_dir: Path, batch: list[tuple[str, int]], images: ImagePlan, cancelled: Cancelled
+        self,
+        project_dir: Path,
+        batch: list[tuple[str, int]],
+        images: ImagePlan,
+        cancelled: Cancelled,
+        masks: frozenset[str] | None = None,
     ) -> bool:
         """Write the files of some images: read by a few threads, cleaned and written here in order.
 
@@ -325,11 +325,12 @@ class ArchiveWriter:
             batch: the (image id, files found by the plan) of each image.
             images: the images with files, and the progress.
             cancelled: checked before each image.
+            masks: the images with a folder of masks now (``MaskFolders.now``); None looks at the disk.
 
         Returns:
             False when the export was cancelled.
         """
-        read = partial(read_image, project_dir)
+        read = partial(read_image_files, project_dir, masks=masks)
         for (_, count), files in zip(batch, in_order(read, [image_id for image_id, _ in batch]), strict=True):
             if cancelled():
                 return False
