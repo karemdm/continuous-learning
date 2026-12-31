@@ -31,7 +31,7 @@ from pathlib import Path
 
 from continuous_learning.archive.ahead import in_order
 from continuous_learning.archive.contents import weight_files
-from continuous_learning.archive.label_check import ProjectClassIds, check_label, class_ids_of
+from continuous_learning.archive.label_files import ProjectClassIds, check_label_file, class_ids_of
 from continuous_learning.archive.manifest import CHUNK, PROJECT_PREFIX, Counter
 from continuous_learning.archive.media import (
     IMAGE_DAMAGED,
@@ -389,7 +389,7 @@ def check_file(relative: str, data: bytes, member: str, class_ids: ProjectClassI
             for key, entry in json.loads(data.decode("utf-8"))["images"].items():
                 ImageRecord.from_json(str(key), entry)
         elif relative.startswith(f"{LABELS_FOLDER}/"):
-            check_label(relative, data, class_ids)
+            check_label_file(relative, data, class_ids)
         elif is_card(relative):
             artefact = json.loads(data.decode("utf-8")).get("artefact") or {}
             names = list(artefact.get("files") or []) + ([artefact["file"]] if "file" in artefact else [])
