@@ -194,5 +194,5 @@ def test_the_boxes_of_an_image_kept_to_measure_never_give_their_score(tmp_path):
         both = (HELD, OTHERS["likely"])
         outlines = {image: image_outlines(labels, pid, "detection", folder, image) for image in both}
     assert [item.score for item in held.boxes] == [None] and [item.score for item in plain.boxes] == [0.9]
-    assert [item.score for item in outlines[HELD][1]] == [None]
+    assert outlines[HELD][1:] == ([], 0)  # no outline, level or count of a guess on a thumbnail either
     assert [item.score for item in outlines[OTHERS["likely"]][1]] == [0.9]

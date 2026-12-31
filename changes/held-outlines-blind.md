@@ -1,0 +1,1 @@
+- The thumbnails of an image kept to measure that nobody has seen no longer draw the model's guesses (their outline, level and count), so the measure on it stays blind.
