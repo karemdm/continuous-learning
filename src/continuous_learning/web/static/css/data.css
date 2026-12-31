@@ -554,16 +554,9 @@
 .notes-chip { gap: 2px; font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .notes-chip .icon { flex: none; inline-size: var(--icon-xs); block-size: var(--icon-xs); }
 .job-note { padding-inline-start: var(--space-8) !important; }
-.tasks-table .cell-progress { white-space: normal; }  /* it wraps when the frame is narrow, so no sideways scroll hides the actions */
-.tasks-table .cell-progress .mini-bar { inline-size: 7rem; }
-.tasks-table .progress-text { min-inline-size: 7rem; margin-inline-start: var(--space-2); text-align: start; }
 .progress-kept { display: block; font-size: var(--text-sm); color: var(--muted); }
 .progress-kept:only-child { font-size: inherit; color: inherit; }  /* a task kept only to measure says just that, as a count */
 .tasks-table .col-actions .is-placeholder { visibility: hidden; }  /* the hidden Label of a task with nothing to label */
-@media (max-width: 1099px) and (min-width: 768px) {  /* the table fits its frame: no sideways scroll hides the actions */
-  .tasks-table .cell-progress .mini-bar { inline-size: 4rem; }
-  .tasks-table .progress-text { min-inline-size: 5rem; }
-}
 /* the state of a job, set by the person: a small menu in the column of the date, which a job does not have */
 .tasks-table .job-state { inline-size: auto; min-block-size: var(--control-row); font-size: var(--text-base); }
 
@@ -604,8 +597,6 @@
   .tasks-table .task-cell { display: block; flex: 1 1 auto; }
   .tasks-table .job-cell { padding-inline-start: var(--space-4) !important; flex: 1 1 auto; }
   .tasks-table .cell-progress { flex: 1 1 100%; white-space: normal; }
-  .tasks-table .cell-progress .mini-bar { inline-size: 6rem; }
-  .tasks-table .progress-text { min-inline-size: 0; }
   .tasks-table .col-actions { flex: 1 1 100%; inline-size: auto; text-align: start; white-space: normal; }
   .tasks-table .images-figure { display: none; }  /* the head is hidden: the count says "images" */
   .tasks-table .images-words { display: inline; color: var(--text-2); }

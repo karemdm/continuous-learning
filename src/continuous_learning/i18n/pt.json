@@ -2681,7 +2681,6 @@
   "ui.tasks.jobs_more.other": "Mostrar mais {count} jobs",
   "ui.tasks.job.name": "Job {n}",
   "ui.tasks.job.range": "Imagens {first}–{last}",
-  "ui.tasks.job.count": "{labeled} de {total} rotuladas",
   "ui.tasks.job.label_named": "Rotular este job: {task}, job {job}",
   "ui.tasks.job.show": "Ver imagens",
   "ui.tasks.job.show_named": "Ver as imagens de {task}, job {job}",

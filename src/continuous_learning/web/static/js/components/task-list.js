@@ -158,7 +158,7 @@ export function notesChip(count) {
 function progressCell(done, images, references, name) {
   const total = labelableImages(images, references);
   const counted = total > 0 || references === 0;
-  const text = counted ? t("ui.tasks.job.count", { labeled: formatNumber(done), total: formatNumber(total) }) : null;
+  const text = counted ? progressSentence(done, total) : null;
   const kept = references > 0 ? el("span", { class: "progress-kept", text: t("ui.data.count.references", { number: formatNumber(references) }) }) : null;
   return el("td", { class: "cell-progress" }, progressBar(done, total, name), el("span", { class: "progress-text" }, text, kept));
 }
@@ -227,7 +227,7 @@ function jobRow(s, task, job) {
       { class: "col-actions" },
       el("button", {
         type: "button",
-        class: "btn btn-ghost btn-sm",
+        class: "btn btn-link btn-sm",
         "aria-label": t("ui.tasks.job.show_named", { task: task.name, job: job.n }),
         text: t("ui.tasks.job.show"),
         onclick: () => s.onShow(task, job.n),
@@ -366,7 +366,7 @@ function taskRow(s, task) {
     el(
       "td",
       { class: "col-actions" },
-      el("button", { type: "button", class: "btn btn-ghost btn-sm", "aria-label": t("ui.tasks.show_named", { name: task.name }), text: t("ui.tasks.show"), onclick: () => s.onShow(task, null) }),
+      el("button", { type: "button", class: "btn btn-link btn-sm", "aria-label": t("ui.tasks.show_named", { name: task.name }), text: t("ui.tasks.show"), onclick: () => s.onShow(task, null) }),
       taskLabelButton(task),
       menu,
     ),

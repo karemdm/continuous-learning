@@ -401,6 +401,11 @@ th[aria-sort="ascending"] .th-sort, th[aria-sort="descending"] .th-sort { color:
 .cell-progress { white-space: nowrap; }
 .cell-progress .mini-bar { display: inline-block; inline-size: 6rem; vertical-align: middle; }
 .progress-text { display: inline-block; min-inline-size: 3.2rem; margin-inline-start: var(--space-2); text-align: end; font-variant-numeric: tabular-nums; color: var(--text-2); }
+/* the Tasks tables (Overview and Data): the bar spans its column, as the goal bars do, with the numbers under it; the
+   text wraps when the frame is narrow, so no sideways scroll hides the actions */
+.tasks-table .cell-progress { min-inline-size: 9rem; white-space: normal; }
+.tasks-table .cell-progress .mini-bar { display: block; inline-size: 100%; }
+.tasks-table .progress-text { display: block; min-inline-size: 0; margin: var(--space-1) 0 0; text-align: start; }
 .table .col-actions { inline-size: 1%; white-space: nowrap; text-align: end; }
 .table .col-actions .btn + .btn, .table .col-actions .btn + .menu { margin-inline-start: var(--space-1); }
 .table .col-actions .menu { display: inline-block; vertical-align: middle; }

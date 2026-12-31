@@ -1,0 +1,1 @@
+- The Tasks tables of Overview and Data say the progress the same way, with the bar across its column, and Show images reads as a link.
