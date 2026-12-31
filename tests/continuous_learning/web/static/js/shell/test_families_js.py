@@ -316,5 +316,10 @@ def test_the_best_epoch_breaks_a_tie_by_the_lower_validation_loss():
         " {epoch: 3, val_macro_f1: 1, val_loss: 0.4}, {epoch: 4, val_macro_f1: 0.5, val_loss: 0.1}]"
     )
     plain = "[{epoch: 1, val_miou: 0.5}, {epoch: 2, val_miou: 0.5}]"  # no loss: the earlier epoch stays
-    expression = f"[bestEpoch({rows}), bestEpoch({plain}, 'val_miou')]"
-    assert node_json(("shell", "families.js"), "bestEpoch", expression) == [2, 1]
+    overlap = "[{epoch: 1, val_map50: 1, val_iou: 0.2}, {epoch: 2, val_map50: 1, val_iou: 0.6}]"
+    certain = "[{epoch: 1, val_miou: 0, val_certainty: 0.7}, {epoch: 2, val_miou: 0, val_certainty: 0.4}]"
+    expression = (
+        f"[bestEpoch({rows}), bestEpoch({plain}, 'val_miou'), bestEpoch({overlap}, 'val_map50'),"
+        f" bestEpoch({certain}, 'val_miou')]"
+    )
+    assert node_json(("shell", "families.js"), "bestEpoch", expression) == [2, 1, 2, 1]

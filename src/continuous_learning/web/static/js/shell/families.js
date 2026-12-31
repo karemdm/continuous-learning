@@ -391,8 +391,18 @@ export function secondsLeft(run, now) {
 }
 
 /**
- * Find the epoch with the best value of a validation measure; on a tie, the one with the lower validation loss
- * (`val_loss`, when the epochs have it), as the fine-tuning keeps it.
+ * Give what breaks a tie between two epochs, higher being better: the validation loss turned around, else the
+ * overlap or certainty the fine-tuning records.
+ * @param {Object} row - an epoch.
+ * @returns {number} the tie-breaker, -Infinity when the epoch records none.
+ */
+function tieBreaker(row) {
+  return row.val_loss !== undefined ? -row.val_loss : (row.val_iou ?? row.val_certainty ?? -Infinity);
+}
+
+/**
+ * Find the epoch with the best value of a validation measure; on a tie, the one the fine-tuning keeps: the lower
+ * validation loss (`val_loss`), else the higher tie-breaker the epochs record (`val_iou` or `val_certainty`).
  * @param {Array<Object>} history - the epochs (`epoch` and the measure, `val_macro_f1` by default).
  * @param {string} [key] - the field of the measure (`val_miou`, `val_ap50`...; see `metricOf` in run-chart).
  * @returns {number|null} the epoch number, or null for an empty history.
@@ -400,7 +410,7 @@ export function secondsLeft(run, now) {
 export function bestEpoch(history, key = "val_macro_f1") {
   let best = null;
   for (const row of history ?? []) {
-    if (best === null || row[key] > best[key] || (row[key] === best[key] && (row.val_loss ?? Infinity) < (best.val_loss ?? Infinity))) {
+    if (best === null || row[key] > best[key] || (row[key] === best[key] && tieBreaker(row) > tieBreaker(best))) {
       best = row;
     }
   }

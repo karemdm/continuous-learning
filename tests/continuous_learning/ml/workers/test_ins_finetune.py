@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from PIL import Image
-from tests.continuous_learning.ml.workers.conftest import load_worker
+from tests.continuous_learning.ml.workers.conftest import load_worker, rising
 
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
@@ -108,6 +108,13 @@ def test_fit_reports_every_epoch_and_writes_a_mask_for_each_object(tmp_path):
 
 def test_without_validation_objects_the_last_epoch_is_kept(finetune_checks):
     finetune_checks(worker, spec_of, session).without_validation_keeps_the_last_epoch()
+
+
+def test_a_tied_ap50_keeps_the_epoch_whose_masks_overlap_the_truth_best(finetune_checks, monkeypatch):
+    patches = [(worker, "ap50", lambda *args: 1.0), (worker, "mean_mask_iou", rising())]
+    finetune_checks(worker, spec_of, session).a_tie_goes_to_the_epoch_the_tie_breaker_prefers(
+        monkeypatch, patches
+    )
 
 
 def test_patience_stops_when_the_validation_does_not_improve(finetune_checks):

@@ -413,14 +413,20 @@ class Family:
                 break
             found, _ = self.find(check_items, PHASE_VALIDATE, session)
             value = _det_metrics.map50(truth, found, len(self.classes)) if truth else 0.0
+            tie = _det_metrics.mean_iou(truth, found, len(self.classes)) if truth else 0.0
             metrics = {
                 "loss": round(float(np.mean(losses)) if losses else 0.0, 5),
                 "val_map50": round(value, 5),
+                "val_iou": round(tie, 5),
                 "seconds": round(time.monotonic() - epoch_start, 2),
             }
             history.append({"epoch": epoch, **metrics})
             session.epoch(epoch, epochs, metrics)
-            if best is None or value > best[0] or not truth:
+            if (
+                best is None
+                or not truth
+                or _common.improves(value, round(tie, 5), _common.best_of(best, history, "val_iou"))
+            ):
                 best = (value, epoch, self.engine.state())
             stop = bool(patience and truth and epoch >= floor and epoch - best[1] >= patience)
             resumable.save(epoch, history, best, stop or epoch == epochs)  # the next start goes on from here

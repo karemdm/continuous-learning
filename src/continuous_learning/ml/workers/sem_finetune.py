@@ -350,18 +350,20 @@ class Family:
             written += 1
         return written
 
-    def validation_score(self, lines: list[dict[str, Any]], session: Any) -> tuple[float, float]:
-        """Predict the validation images and give their mIoU and Dice, over all their pixels.
+    def validation_score(self, lines: list[dict[str, Any]], session: Any) -> tuple[float, float, float]:
+        """Predict the validation images and give their mIoU, Dice and certainty, over all their pixels.
 
         Args:
             lines: the validation view.
             session: the protocol session.
 
         Returns:
-            ``(mIoU, Dice)``; ``(0, 0)`` without images.
+            ``(mIoU, Dice, certainty)``, the certainty being the mean probability given to the right class
+            (it moves while the mIoU stays the same); zeros without images.
         """
         count = len(self.classes) + 1
         inter, truth, found = (np.zeros(count, np.int64) for _ in range(3))
+        right, pixels = 0.0, 0
         items = [{"id": str(line["image_id"]), "path": str(line["path"])} for line in lines]
         probs, _ = self.find(items, PHASE_VALIDATE, session)
         for line in lines:
@@ -375,7 +377,10 @@ class Family:
             truth_map = np.asarray(labels.resize((width, height), Image.Resampling.NEAREST), dtype=np.int64)
             counted = overlap_scores(truth_map, plane.argmax(axis=0), count)
             inter, truth, found = inter + counted[0], truth + counted[1], found + counted[2]
-        return miou_dice(inter, truth, found)
+            right += float(np.take_along_axis(plane, truth_map[None], axis=0).sum())
+            pixels += truth_map.size
+        miou, dice = miou_dice(inter, truth, found)
+        return miou, dice, right / pixels if pixels else 0.0
 
     def validation_lines(self) -> list[dict[str, Any]]:
         """Read the validation view the core gave (none: the last epoch is kept).
@@ -430,16 +435,23 @@ class Family:
             losses = self.train_epoch(lines, epoch, epochs, session)
             if session.cancelled():
                 break
-            miou, dice = self.validation_score(check, session) if check else (0.0, 0.0)
+            miou, dice, certainty = self.validation_score(check, session) if check else (0.0, 0.0, 0.0)
             metrics = {
                 "loss": round(float(np.mean(losses)) if losses else 0.0, 5),
                 "val_miou": round(miou, 5),
                 "val_dice": round(dice, 5),
+                "val_certainty": round(certainty, 5),
                 "seconds": round(time.monotonic() - epoch_start, 2),
             }
             history.append({"epoch": epoch, **metrics})
             session.epoch(epoch, epochs, metrics)
-            if best is None or miou > best[0] or not check:
+            if (
+                best is None
+                or not check
+                or _common.improves(
+                    miou, round(certainty, 5), _common.best_of(best, history, "val_certainty")
+                )
+            ):
                 best = (miou, epoch, self.engine.state())
             stop = bool(patience and check and epoch >= floor and epoch - best[1] >= patience)
             resumable.save(epoch, history, best, stop or epoch == epochs)  # the next start goes on from here

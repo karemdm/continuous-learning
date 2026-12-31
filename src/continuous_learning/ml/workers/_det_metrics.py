@@ -98,3 +98,41 @@ def map50(truth: dict[str, Target], found: dict[str, Found], classes: int) -> fl
         if positives:
             values.append(average_precision(hits, positives))
     return float(np.mean(values)) if values else 0.0
+
+
+def mean_best_overlap(overlaps: list[np.ndarray]) -> float:
+    """Give the mean over the true objects of their best overlap with a prediction, whatever the threshold.
+
+    Unlike the AP it moves while no prediction reaches the match threshold, so it tells two epochs apart
+    when the AP is the same.
+
+    Args:
+        overlaps: one ``(predictions, true objects)`` overlap matrix per image and class.
+
+    Returns:
+        The mean best overlap, 0 for a true object nothing overlaps; 0 without true objects.
+    """
+    best = [grid.max(axis=0) if len(grid) else np.zeros(grid.shape[1]) for grid in overlaps if grid.shape[1]]
+    return float(np.mean(np.concatenate(best))) if best else 0.0
+
+
+def mean_iou(truth: dict[str, Target], found: dict[str, Found], classes: int) -> float:
+    """Give the mean best IoU of the true boxes with a predicted box of the same class.
+
+    Args:
+        truth: image id to its relative ``x, y, w, h`` boxes and class numbers.
+        found: image id to its predicted boxes, classes and scores.
+        classes: the number of classes.
+
+    Returns:
+        The mean over the true boxes of their best IoU (0 when none is found); 0 without true boxes.
+    """
+    empty = (np.zeros((0, 4)), np.zeros(0), np.zeros(0))
+    grids = []
+    for number in range(classes):
+        for image_id, (boxes, labels) in truth.items():
+            true = boxes[labels == number]
+            predicted, predicted_labels, _ = found.get(image_id, empty)
+            mine = predicted[predicted_labels == number]
+            grids.append(np.array([iou(box, mine) for box in true]).reshape(len(true), len(mine)).T)
+    return mean_best_overlap(grids)
