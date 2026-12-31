@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 from continuous_learning.projects.evaluate_options import read_leave_out_difficult, write_leave_out_difficult
 from continuous_learning.web.api.deps import CheckedTypeDep, ImagesDep
-from continuous_learning.web.api.projects.projects_api import TYPE_PATH, Strict
+from continuous_learning.web.api.schemas import TYPE_PATH, Strict
 
 router = APIRouter(prefix="/api")
 

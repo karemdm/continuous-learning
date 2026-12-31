@@ -33,8 +33,8 @@ from continuous_learning.ml.envs.envs import (
 )
 from continuous_learning.ml.envs.rebuild import DELETE, REBUILD, submit_change
 from continuous_learning.web.api.deps import ACCEPTED, DevicesDep, FamiliesDep, ProjectsDep, SchedulerDep
-from continuous_learning.web.api.projects.projects_api import Strict
-from continuous_learning.web.api.system.jobs_api import JobOut, job_out
+from continuous_learning.web.api.job_schemas import JobOut, job_out
+from continuous_learning.web.api.schemas import Strict
 
 router = APIRouter(prefix="/api")
 

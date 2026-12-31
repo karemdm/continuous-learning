@@ -14,7 +14,8 @@ from continuous_learning.core.job import Job
 from continuous_learning.core.restart import Resume
 from continuous_learning.ml.core.protocol import STOP_FILE
 from continuous_learning.ml.core.run_folder import run_dir
-from continuous_learning.web.api.system.jobs_api import JobOut, ProgressOut, as_actions, job_out
+from continuous_learning.web.api.job_schemas import JobOut, ProgressOut, job_out
+from continuous_learning.web.api.system.jobs_api import as_actions
 from continuous_learning.web.app import create_app
 
 WAIT = 30

@@ -40,8 +40,8 @@ from continuous_learning.web.api.deps import (
     TasksDep,
 )
 from continuous_learning.web.api.images.images_import_api import queue_upload
-from continuous_learning.web.api.projects.projects_api import Strict
-from continuous_learning.web.api.system.jobs_api import JobOut
+from continuous_learning.web.api.job_schemas import JobOut
+from continuous_learning.web.api.schemas import Strict
 
 router = APIRouter(prefix="/api")
 

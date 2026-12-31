@@ -15,7 +15,7 @@ from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.data.media.image_notes import Note
 from continuous_learning.web.api.deps import CheckedTypeDep, ImagesDep, NotesDep, TasksDep
-from continuous_learning.web.api.projects.projects_api import TYPE_PATH, Strict
+from continuous_learning.web.api.schemas import TYPE_PATH, Strict
 
 router = APIRouter(prefix="/api")
 

@@ -46,8 +46,9 @@ from continuous_learning.web.api.deps import (
     TasksDep,
     workspace_root,
 )
-from continuous_learning.web.api.projects.projects_api import ProjectOut, Strict, project_out
-from continuous_learning.web.api.system.jobs_api import JobOut, job_out
+from continuous_learning.web.api.job_schemas import JobOut, job_out
+from continuous_learning.web.api.projects.projects_api import ProjectOut, project_out
+from continuous_learning.web.api.schemas import Strict
 
 router = APIRouter(prefix="/api")
 

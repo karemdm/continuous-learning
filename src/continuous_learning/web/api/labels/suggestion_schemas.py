@@ -10,7 +10,7 @@ from continuous_learning.web.api.labels.mask_suggestions import (
     MaskSuggestionOut,
 )
 from continuous_learning.web.api.models.learn_schemas import NearOut, TopOut
-from continuous_learning.web.api.projects.projects_api import Strict
+from continuous_learning.web.api.schemas import Strict
 
 REVIEW_OPS_MAX = 5000  # the most suggestions (boxes, masks or regions) one write of an image answers
 UNDO_LIKELY_MAX = 100_000  # the most images one undo of a batch accept takes back

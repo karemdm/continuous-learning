@@ -34,8 +34,8 @@ from continuous_learning.web.api.deps import (
     TasksDep,
     VersionNumber,
 )
-from continuous_learning.web.api.projects.projects_api import TYPE_PATH, Strict
-from continuous_learning.web.api.system.jobs_api import JobOut, job_out
+from continuous_learning.web.api.job_schemas import JobOut, job_out
+from continuous_learning.web.api.schemas import TYPE_PATH, Strict
 from continuous_learning.web.api.typed_path import TypedPath
 
 router = APIRouter(prefix="/api")

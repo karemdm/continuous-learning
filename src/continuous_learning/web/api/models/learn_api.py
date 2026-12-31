@@ -53,10 +53,10 @@ from continuous_learning.web.api.deps import (
     LabelsDep,
     SchedulerDep,
 )
+from continuous_learning.web.api.job_schemas import JobOut, job_out
 from continuous_learning.web.api.models.auto_learn_state import auto_out
 from continuous_learning.web.api.models.learn_schemas import LearnIn, LearnStateOut, ModelsOut
-from continuous_learning.web.api.projects.projects_api import TYPE_PATH
-from continuous_learning.web.api.system.jobs_api import JobOut, job_out
+from continuous_learning.web.api.schemas import TYPE_PATH
 
 router = APIRouter(prefix="/api")
 

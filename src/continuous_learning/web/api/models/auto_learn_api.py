@@ -23,7 +23,7 @@ from continuous_learning.ml.versions.history import AUTO_LEARN_OFF, AUTO_LEARN_O
 from continuous_learning.projects.project_models import require_type
 from continuous_learning.web.api.deps import CheckedTypeDep, ImagesDep
 from continuous_learning.web.api.models.auto_learn_state import auto_learn_of
-from continuous_learning.web.api.projects.projects_api import TYPE_PATH, Strict
+from continuous_learning.web.api.schemas import TYPE_PATH, Strict
 
 router = APIRouter(prefix="/api")
 

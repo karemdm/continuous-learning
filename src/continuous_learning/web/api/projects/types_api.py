@@ -13,7 +13,8 @@ from pydantic import BaseModel
 from continuous_learning.projects.annotation_types import TypeInfo, catalogue
 from continuous_learning.projects.type_specs import LabelKind, TrainKind, type_spec
 from continuous_learning.web.api.deps import TypesDep
-from continuous_learning.web.api.projects.projects_api import ClassOut, Strict, class_out, defect_name_for
+from continuous_learning.web.api.projects.projects_api import ClassOut, class_out, defect_name_for
+from continuous_learning.web.api.schemas import Strict
 
 router = APIRouter(prefix="/api")
 

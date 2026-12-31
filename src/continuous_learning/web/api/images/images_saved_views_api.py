@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from continuous_learning.data.media.saved_views import View, add_view, list_views, remove_view, rename_view
 from continuous_learning.web.api.deps import ProjectsDep
-from continuous_learning.web.api.projects.projects_api import Strict
+from continuous_learning.web.api.schemas import Strict
 
 router = APIRouter(prefix="/api")
 

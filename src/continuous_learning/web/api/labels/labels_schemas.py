@@ -9,7 +9,7 @@ from continuous_learning.labeling.classes.reserve import SHARE_MAX, SHARE_MIN
 from continuous_learning.labeling.shapes.geometry import POINTS_MAX
 from continuous_learning.labeling.shapes.mask_pixels import MASK_BYTES_MAX
 from continuous_learning.labeling.shapes.shapes import HOLES_MAX
-from continuous_learning.web.api.projects.projects_api import Strict
+from continuous_learning.web.api.schemas import Strict
 
 BULK_MAX = 10_000
 

@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from continuous_learning.projects.image_records import IMAGE_ACTIVE
-from continuous_learning.web.api.projects.projects_api import Strict
+from continuous_learning.web.api.schemas import Strict
 from continuous_learning.web.api.typed_path import TypedPath
 
 LevelName = Literal["likely", "uncertain", "dont_know"]

@@ -17,8 +17,8 @@ from continuous_learning.data.importing.segmentation.mask_import import submit_l
 from continuous_learning.labeling.classes.filters import ensure_shape_type
 from continuous_learning.web.api.deps import CheckedTypeDep, ImagesDep, LabelsDep, SchedulerDep
 from continuous_learning.web.api.imports.labeled_import_api import Purpose
-from continuous_learning.web.api.projects.projects_api import TYPE_PATH, Strict
-from continuous_learning.web.api.system.jobs_api import JobOut, job_out
+from continuous_learning.web.api.job_schemas import JobOut, job_out
+from continuous_learning.web.api.schemas import TYPE_PATH, Strict
 
 router = APIRouter(prefix="/api")
 

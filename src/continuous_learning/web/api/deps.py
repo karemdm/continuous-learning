@@ -1,7 +1,8 @@
 """The stores the routes read from the application state, as FastAPI dependencies.
 
 Each ``get_*`` function gives the object the application made at start (``web/app.py``); each ``*Dep`` is the
-annotated type a route puts on a parameter. Routers import them from here, never from one another.
+annotated type a route puts on a parameter. Routers import them from here and from ``schemas`` and
+``job_schemas``, never from one another.
 ``CheckedTypeDep`` is the annotation type of the path once the project is known to have it. ``ACCEPTED`` is
 the status code of every route that starts a job.
 """

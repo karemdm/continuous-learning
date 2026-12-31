@@ -20,7 +20,7 @@ from pydantic.fields import FieldInfo
 
 import continuous_learning.web.api as api_package
 from continuous_learning.web.api.models.sam_api import SamDecodeIn
-from continuous_learning.web.api.projects.projects_api import Strict
+from continuous_learning.web.api.schemas import Strict
 from continuous_learning.web.api.system.cleanup_api import StorageSettingsIn
 
 

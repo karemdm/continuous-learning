@@ -23,7 +23,7 @@ from continuous_learning.projects.project_models import default_type
 from continuous_learning.web.api.deps import OFFSET_MAX, ImagesDep, LabelsDep, TasksDep
 from continuous_learning.web.api.images.images_schemas import PAGE_MAX, REMOVE_MAX, ImageListOut
 from continuous_learning.web.api.images.images_views import listed_items
-from continuous_learning.web.api.projects.projects_api import Strict
+from continuous_learning.web.api.schemas import Strict
 
 router = APIRouter(prefix="/api")
 

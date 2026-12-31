@@ -22,7 +22,7 @@ from continuous_learning.web.api.deps import (
     OffsetQuery,
     TasksDep,
 )
-from continuous_learning.web.api.projects.projects_api import TYPE_PATH, Strict
+from continuous_learning.web.api.schemas import TYPE_PATH, Strict
 
 router = APIRouter(prefix="/api")
 

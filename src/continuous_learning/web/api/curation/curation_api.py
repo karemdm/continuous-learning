@@ -49,8 +49,8 @@ from continuous_learning.web.api.deps import (
 )
 from continuous_learning.web.api.images.images_schemas import IDS_QUERY_MAX
 from continuous_learning.web.api.images.images_views import parse_ids
-from continuous_learning.web.api.projects.projects_api import Strict
-from continuous_learning.web.api.system.jobs_api import JobOut, job_out
+from continuous_learning.web.api.job_schemas import JobOut, job_out
+from continuous_learning.web.api.schemas import Strict
 
 router = APIRouter(prefix="/api")
 

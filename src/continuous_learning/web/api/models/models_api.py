@@ -62,6 +62,7 @@ from continuous_learning.web.api.deps import (
     SchedulerDep,
     VersionNumber,
 )
+from continuous_learning.web.api.job_schemas import JobOut, job_out
 from continuous_learning.web.api.models.learn_api import default_family_of
 from continuous_learning.web.api.models.model_schemas import (
     CardOut,
@@ -79,8 +80,7 @@ from continuous_learning.web.api.models.model_schemas import (
     RunsOut,
     TrainIn,
 )
-from continuous_learning.web.api.projects.projects_api import TYPE_PATH
-from continuous_learning.web.api.system.jobs_api import JobOut, job_out
+from continuous_learning.web.api.schemas import TYPE_PATH
 
 router = APIRouter(prefix="/api")
 

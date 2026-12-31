@@ -12,7 +12,7 @@ from pydantic import BaseModel
 
 from continuous_learning.ml.core import cleanup, project_trash
 from continuous_learning.web.api.deps import ImagesDep, SchedulerDep, workspace_root
-from continuous_learning.web.api.projects.projects_api import Strict
+from continuous_learning.web.api.schemas import Strict
 
 router = APIRouter(prefix="/api/trash")
 
