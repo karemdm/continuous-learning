@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from PIL import Image
-from tests.continuous_learning.ml.workers.conftest import load_worker
+from tests.continuous_learning.ml.workers.conftest import load_worker, rising
 
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
@@ -127,6 +127,13 @@ def test_fit_reports_every_epoch_keeps_the_best_and_writes_the_instances_of_each
 
 def test_without_validation_masks_the_last_epoch_is_kept(finetune_checks):
     finetune_checks(worker, spec_of, session).without_validation_keeps_the_last_epoch()
+
+
+def test_a_tied_map50_keeps_the_epoch_whose_masks_overlap_the_truth_best(finetune_checks, monkeypatch):
+    patches = [(worker, "mask_map50", lambda *args: 1.0), (worker, "mean_mask_iou", rising())]
+    finetune_checks(worker, spec_of, session).a_tie_goes_to_the_epoch_the_tie_breaker_prefers(
+        monkeypatch, patches
+    )
 
 
 def test_an_unreadable_training_image_is_warned_and_skipped(finetune_checks):

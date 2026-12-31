@@ -246,6 +246,42 @@ def tell_extended(session: Any, asked: int, epochs: int, min_steps: int) -> None
     session.warning(EPOCHS_EXTENDED, message, {"asked": asked, "epochs": epochs, "steps": min_steps})
 
 
+def improves(value: float, tie: float, best: tuple[float, float] | None) -> bool:
+    """Tell whether an epoch beats the best so far: a higher measure, or the same with a higher tie-breaker.
+
+    Args:
+        value: the validation measure of the epoch (mAP50, mIoU...).
+        tie: the continuous measure that decides a tie (higher is better).
+        best: the measure and the tie-breaker of the best epoch so far, or None before the first.
+
+    Returns:
+        True when the epoch becomes the best one (the early stop counts from it).
+    """
+    if best is None:
+        return True
+    return value > best[0] or (value == best[0] and tie > best[1])
+
+
+def best_of(
+    best: tuple[float, int, Any] | None, history: list[dict[str, Any]], key: str
+) -> tuple[float, float] | None:
+    """Give what ``improves`` compares of the best epoch so far.
+
+    Args:
+        best: the measure, the epoch and the weights of the best epoch, or None before the first.
+        history: the epochs so far, each with its tie-breaker under ``key`` (an epoch of an older run without
+            one counts as the lowest).
+        key: the field of the history that holds the tie-breaker.
+
+    Returns:
+        The measure and the tie-breaker of the best epoch, or None before the first.
+    """
+    if best is None:
+        return None
+    row = next((row for row in history if row.get("epoch") == best[1]), {})
+    return best[0], float(row.get(key, float("-inf")))
+
+
 MODEL_JSON = "weights/model.json"  # a fine-tuned version: its classes, its input size and its weights file
 
 

@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from PIL import Image
-from tests.continuous_learning.ml.workers.conftest import load_worker
+from tests.continuous_learning.ml.workers.conftest import load_worker, rising
 
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
@@ -117,7 +117,20 @@ def test_without_validation_boxes_the_last_epoch_is_kept(finetune_checks):
     finetune_checks(worker, spec_of, session).without_validation_keeps_the_last_epoch()
 
 
-def test_patience_stops_when_the_validation_does_not_improve(finetune_checks):
+def test_a_tied_map50_keeps_the_epoch_whose_boxes_overlap_the_truth_best(finetune_checks, monkeypatch):
+    patches = [
+        (worker._det_metrics, "map50", lambda *args: 1.0),
+        (worker._det_metrics, "mean_iou", rising()),
+    ]
+    finetune_checks(worker, spec_of, session).a_tie_goes_to_the_epoch_the_tie_breaker_prefers(
+        monkeypatch, patches
+    )
+
+
+def test_patience_stops_when_the_validation_does_not_improve(finetune_checks, monkeypatch):
+    monkeypatch.setattr(
+        worker._det_metrics, "mean_iou", lambda *args: 0.5
+    )  # the tie-breaker does not improve either
     finetune_checks(worker, spec_of, session).patience_stops_without_improvement()
 
 

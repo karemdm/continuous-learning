@@ -7,8 +7,10 @@ from continuous_learning.ml.workers import _common
 from continuous_learning.ml.workers._common import (
     PART,
     STAMP,
+    best_of,
     counts_in_levels,
     folder_stamp,
+    improves,
     inputs_stamp,
     kept_lines,
     kept_outputs,
@@ -187,3 +189,19 @@ def test_an_unreadable_image_is_warned_about_with_its_reason_when_there_is_one()
     _common.warn_unreadable(said, "b")
     assert said.warnings == [("bad_image", {"image": "a"}), ("bad_image", {"image": "b"})]
     assert said.messages == ["cannot read a: broken", "cannot read b"]
+
+
+def test_an_epoch_wins_on_a_higher_measure_or_on_the_same_with_a_higher_tie_breaker():
+    assert improves(0.5, 0.1, None)
+    assert improves(0.6, 0.0, (0.5, 0.9)) and not improves(0.4, 0.9, (0.5, 0.0))
+    assert improves(0.5, 0.3, (0.5, 0.2)) and not improves(
+        0.5, 0.2, (0.5, 0.2)
+    )  # the same: the earlier stays
+    assert not improves(0.5, 0.1, (0.5, 0.2))
+
+
+def test_the_best_epoch_is_compared_by_the_tie_breaker_its_history_row_holds():
+    history = [{"epoch": 1, "val_iou": 0.2}, {"epoch": 2}]
+    assert best_of(None, history, "val_iou") is None
+    assert best_of((0.5, 1, None), history, "val_iou") == (0.5, 0.2)
+    assert best_of((0.5, 2, None), history, "val_iou") == (0.5, float("-inf"))  # an epoch of an older run

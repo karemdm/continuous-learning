@@ -47,7 +47,7 @@ import _maskrcnn
 import _maskrcnn_fake
 import _memory
 import numpy as np
-from _det_metrics import average_precision
+from _det_metrics import average_precision, mean_best_overlap
 from _instances import mask_iou
 from PIL import Image
 from sem_finetune import planned_epochs
@@ -100,6 +100,31 @@ def ap50(truth: dict[str, Target], found: dict[str, Found], classes: int) -> flo
         if positives:
             values.append(average_precision(hits, positives))
     return float(np.mean(values)) if values else 0.0
+
+
+def mean_mask_iou(truth: dict[str, Target], found: dict[str, Found], classes: int) -> float:
+    """Give the mean best mask IoU of the true objects with a predicted mask of the same class.
+
+    Args:
+        truth: image id to its boxes, labels (from 1) and masks.
+        found: image id to the labels (from 1), scores and masks predicted.
+        classes: how many classes the job has.
+
+    Returns:
+        The mean over the true objects of their best IoU (0 when none is found); 0 for none.
+    """
+    grids = []
+    for label in range(1, classes + 1):
+        for image_id, (_, true_labels, true_masks) in truth.items():
+            wanted = true_masks[true_labels == label]
+            labels, _, masks = found.get(
+                image_id, (np.zeros(0), np.zeros(0), np.zeros((0, *true_masks.shape[1:])))
+            )
+            masks = masks[labels == label]
+            grids.append(
+                mask_iou(masks, wanted) if len(masks) and len(wanted) else np.zeros((len(masks), len(wanted)))
+            )
+    return float(mean_best_overlap(grids))
 
 
 class Engine(Protocol):
@@ -364,14 +389,20 @@ class Family:
                 break
             found, _ = self.find(check, PHASE_VALIDATE, session)
             value = ap50(truth, found, len(self.classes)) if truth else 0.0
+            tie = mean_mask_iou(truth, found, len(self.classes)) if truth else 0.0
             metrics = {
                 "loss": round(float(np.mean(losses)) if losses else 0.0, 5),
                 "val_ap50": round(value, 5),
+                "val_iou": round(tie, 5),
                 "seconds": round(time.monotonic() - epoch_start, 2),
             }
             history.append({"epoch": epoch, **metrics})
             session.epoch(epoch, epochs, metrics)
-            if best is None or value > best[0] or not truth:
+            if (
+                best is None
+                or not truth
+                or _common.improves(value, round(tie, 5), _common.best_of(best, history, "val_iou"))
+            ):
                 best = (value, epoch, self.engine.state())
             stop = bool(patience and truth and epoch >= floor and epoch - best[1] >= patience)
             resumable.save(epoch, history, best, stop or epoch == epochs)  # the next start goes on from here

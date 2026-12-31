@@ -1,0 +1,1 @@
+- Fine-tuning a detection, mask or region type now breaks a tie of the validation measure by how well the boxes or masks overlap the truth (for regions, how sure the net is of the right class), so the least-trained epoch is no longer kept, and the early stop counts from the better epoch.

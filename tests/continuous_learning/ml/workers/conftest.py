@@ -314,6 +314,18 @@ class FinetuneChecks:
         result = self.worker.Family(self.spec_of(self.folder, epochs=10, patience=1)).fit(self.session()[0])
         assert result["epochs_run"] < 10
 
+    def a_tie_goes_to_the_epoch_the_tie_breaker_prefers(self, monkeypatch, patches) -> None:
+        """The measure stays the same and the tie-breaker rises: the last epoch is kept, no early stop.
+
+        Args:
+            monkeypatch: the fixture.
+            patches: ``(owner, name, replacement)`` that fix the measure and make the tie-breaker rise.
+        """
+        for owner, name, replacement in patches:
+            monkeypatch.setattr(owner, name, replacement)
+        result = self.worker.Family(self.spec_of(self.folder, epochs=6, patience=2)).fit(self.session()[0])
+        assert result["epochs_run"] == 6 and result["best_epoch"] == 6
+
     def unreadable_image_is_warned_and_skipped(self, delete_files: bool = False) -> None:
         """One training image is unreadable: a deleted file (and a prediction one), or a wrong path."""
         spec = self.spec_of(self.folder)
@@ -356,6 +368,12 @@ class FinetuneChecks:
         live, out = self.session()
         self.worker.Family(second).fit(live)
         assert "unreadable" in out.getvalue()
+
+
+def rising():
+    """Give a function that answers 0.1, 0.2... on each call, whatever the arguments."""
+    calls = iter(range(1, 1000))
+    return lambda *args, **kwargs: next(calls) / 10
 
 
 @pytest.fixture

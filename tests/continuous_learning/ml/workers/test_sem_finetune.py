@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from PIL import Image
-from tests.continuous_learning.ml.workers.conftest import OutOfMemoryError, cancel, load_worker
+from tests.continuous_learning.ml.workers.conftest import OutOfMemoryError, cancel, load_worker, rising
 
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.catalog.families import Families
@@ -134,6 +134,16 @@ def test_the_tile_mode_keeps_the_scale_of_the_image(tmp_path):
 
 def test_without_validation_masks_the_last_epoch_is_kept(finetune_checks):
     finetune_checks(worker, spec_of, session).without_validation_keeps_the_last_epoch()
+
+
+def test_a_tied_miou_keeps_the_epoch_that_is_the_most_certain_of_the_right_class(
+    finetune_checks, monkeypatch
+):
+    certainty = rising()
+    patches = [(worker.Family, "validation_score", lambda *args: (0.5, 0.5, certainty()))]
+    finetune_checks(worker, spec_of, session).a_tie_goes_to_the_epoch_the_tie_breaker_prefers(
+        monkeypatch, patches
+    )
 
 
 def test_patience_stops_when_the_validation_does_not_improve(finetune_checks):

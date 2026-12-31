@@ -118,6 +118,33 @@ def mask_map50(truth: dict[str, Truth], found: dict[str, Found], classes: int) -
     return float(np.mean(values)) if values else 0.0
 
 
+def mean_mask_iou(truth: dict[str, Truth], found: dict[str, Found], classes: int) -> float:
+    """Give the mean best mask IoU of the true objects with a predicted mask of the same class.
+
+    Args:
+        truth: image id to its true masks and class numbers.
+        found: image id to its predicted classes, scores and mask logits (on the same grid).
+        classes: the number of classes.
+
+    Returns:
+        The mean over the true objects of their best IoU (0 when none is found); 0 without true objects.
+    """
+    grids = []
+    for number in range(classes):
+        for image_id, (masks, labels) in truth.items():
+            true = masks[labels == number]
+            predicted_labels, _, logits = found.get(
+                image_id, (np.zeros(0), np.zeros(0), np.zeros((0, *masks.shape[1:])))
+            )
+            mine = logits[predicted_labels == number] > 0
+            grids.append(
+                _instances.mask_iou(mine, true)
+                if len(mine) and len(true)
+                else np.zeros((len(mine), len(true)))
+            )
+    return float(_det_metrics.mean_best_overlap(grids))
+
+
 class Family(det_finetune.Family):  # type: ignore[misc]  # a neighbour module, not on the path of mypy
     """The worker of ``ins-finetune-rfdetr``.
 
@@ -409,14 +436,20 @@ class Family(det_finetune.Family):  # type: ignore[misc]  # a neighbour module, 
                 break
             found, _, _ = self.find_objects(check_items, det_finetune.PHASE_VALIDATE, session)
             value = mask_map50(truth, found, len(self.classes)) if truth else 0.0
+            tie = mean_mask_iou(truth, found, len(self.classes)) if truth else 0.0
             metrics = {
                 "loss": round(float(np.mean(losses)) if losses else 0.0, 5),
                 "val_map50": round(value, 5),
+                "val_iou": round(tie, 5),
                 "seconds": round(time.monotonic() - epoch_start, 2),
             }
             history.append({"epoch": epoch, **metrics})
             session.epoch(epoch, epochs, metrics)
-            if best is None or value > best[0] or not truth:
+            if (
+                best is None
+                or not truth
+                or _common.improves(value, round(tie, 5), _common.best_of(best, history, "val_iou"))
+            ):
                 best = (value, epoch, self.engine.state())
             stop = bool(patience and truth and epoch >= floor and epoch - best[1] >= patience)
             resumable.save(epoch, history, best, stop or epoch == epochs)  # the next start goes on from here
