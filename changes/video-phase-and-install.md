@@ -1,0 +1,1 @@
+- A video import says Reading the video while it reads the video, not Loading the model, and the message about the missing video component points to the Install button of Import a video.

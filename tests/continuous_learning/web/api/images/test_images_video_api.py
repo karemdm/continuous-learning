@@ -35,7 +35,7 @@ def video(tmp_path):
 
 @pytest.fixture
 def worker(monkeypatch, make_image):
-    def fake(python, spec, folder, context):
+    def fake(python, spec, folder, context, phase="load"):
         if spec["op"] == "probe":
             return Outcome(dict(PROBED), cancelled=False)
         for frame in spec["params"]["frames"]:
@@ -134,9 +134,10 @@ def test_a_file_that_is_not_a_video_is_refused(client, pid, tmp_path):
     assert (response.status_code, response.json()["code"]) == (422, "video_type_unsupported")
 
 
-def test_without_the_video_extra_the_answer_says_how_to_install_it(client, pid, video, monkeypatch):
+def test_without_the_video_extra_the_answer_points_to_the_install_in_the_app(client, pid, video, monkeypatch):
     monkeypatch.setattr(client.app.state.devices, "get", lambda refresh=False: probe_with({"cv2": None}))
     for route in ("import-video/plan", "import-video"):
         response = client.post(f"/api/projects/{pid}/images/{route}", json={"path": str(video)})
         assert (response.status_code, response.json()["code"]) == (409, "video_extra_missing")
-        assert "[video]" in response.json()["detail"]
+        detail = response.json()["detail"]
+        assert "Import a video" in detail and "pip" not in detail

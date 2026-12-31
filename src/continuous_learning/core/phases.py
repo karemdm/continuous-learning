@@ -19,6 +19,7 @@ __all__ = [
     "MEASURE",
     "PROJECT_FILES",
     "SUGGEST",
+    "VIDEO",
     "WRITE",
     "Reporter",
     "announce",
@@ -35,6 +36,7 @@ SUGGEST = "suggest"  # the suggestions written in the labels
 IMAGES = "images"  # an import or an export: the image files are read and added
 LABELS = "labels"  # an import or an export: the labels of the images are written
 PROJECT_FILES = "project_files"  # an export: the files of the project itself are written
+VIDEO = "video"  # a video import reads the video (its frame rate, frames and size) before it takes frames
 
 
 class Reporter(Protocol):
@@ -56,7 +58,7 @@ def announce(context: Reporter, phase: str) -> None:
 
     Args:
         context: where the job reports.
-        phase: the name of the step (``load``, ``measure``, ``write`` or ``suggest``).
+        phase: the name of the step (``load``, ``measure``, ``write``, ``suggest`` or ``video``).
     """
     context.progress(0, 0, UNIT_ITEMS, phase)
 

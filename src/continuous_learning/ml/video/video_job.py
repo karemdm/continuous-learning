@@ -19,6 +19,7 @@ from continuous_learning.core.errors import AppError, Params
 from continuous_learning.core.errors_data import VideoExtraMissing, VideoMissing, VideoNotReadable
 from continuous_learning.core.job import Job
 from continuous_learning.core.job_entry import JobContext, run_dir
+from continuous_learning.core.phases import VIDEO, announce
 from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
@@ -169,7 +170,7 @@ def probe_in(
         AppError: any other failure of the worker.
     """
     try:
-        outcome = run_worker(python, video_spec(job_id, "probe", video), folder, context)
+        outcome = run_worker(python, video_spec(job_id, "probe", video), folder, context, phase=VIDEO)
     except AppError as error:
         raise worker_failure(error) from error
     found = outcome.result
@@ -298,13 +299,14 @@ def run_import_video(
     frames = frame_numbers(info, plan)
     if context.cancelled():
         return report_result(ImportReport(cancelled=True))
+    announce(context, VIDEO)
     video_id = hash_file(video)
     if context.cancelled():
         return report_result(ImportReport(cancelled=True))
     frames_folder = folder / FRAMES_FOLDER
     spec = video_spec(context.job_id, "extract", video, frames_folder, frames)
     try:
-        outcome = run_worker(devices.python, spec, folder, context)
+        outcome = run_worker(devices.python, spec, folder, context, phase=VIDEO)
     except AppError as error:
         raise worker_failure(error) from error
     if outcome.cancelled:
