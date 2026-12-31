@@ -96,11 +96,15 @@ from continuous_learning.data.export.plan import (
     pick_export,
     plan_picked,
 )
+from continuous_learning.data.formats.boxes import YOLO
+from continuous_learning.data.formats.yolo import numbered_by_source
 from continuous_learning.data.media.images import Images
 from continuous_learning.data.media.tags import Tags
 from continuous_learning.labeling.classes.constants import SHAPE_TYPES
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.projects.tasks import Tasks
+
+RENUMBERED_KEY = "renumbered"  # in the counts of a YOLO export: the classes were numbered by position
 
 RESUME_DATASET = "data.export"  # how ``remakes.resume_dataset`` is named in the ``Resume`` of its job
 
@@ -239,9 +243,11 @@ def _result(
         losses: what the format of polygons and masks could not keep (see ``write_shapes``).
 
     Returns:
-        The JSON result (see ``run_export``).
+        The JSON result (see ``run_export``); the counts of a YOLO export say how many classes were numbered
+        by position (``renumbered``) when their names are not the YOLO numbers a round trip would keep.
     """
     boxes = bool(plan.options.format)
+    classes = plan.project.classes_of(plan.options.annotation_type)
     labeled = [item for item in copied if (item.labeled if boxes else item.class_id is not None)]
     counts: JsonObject = {
         "images": len(copied),
@@ -257,6 +263,8 @@ def _result(
         counts[objects_key(plan.options.annotation_type)] = sum(len(item.class_numbers) for item in copied)
     if plan.held_back:
         counts[LEFT_OUT_KEY] = plan.held_back
+    if plan.options.format == YOLO and not numbered_by_source(classes):
+        counts[RENUMBERED_KEY] = len(classes)
     counts.update(losses or {})
     return {
         "folder": str(folder),

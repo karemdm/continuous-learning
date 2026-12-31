@@ -1432,6 +1432,7 @@
   "ui.export.card.layout": "Formato: {layout}",
   "ui.export.card.overlapping.one": "{count} objeto está sob um posterior no PNG, que guarda só o posterior onde os dois se sobrepõem: COCO, CVAT XML ou PNG de máscara por classe mantêm os pixels sobrepostos.",
   "ui.export.card.overlapping.other": "{count} objetos estão sob um posterior no PNG, que guarda só o posterior onde se sobrepõem: COCO, CVAT XML ou PNG de máscara por classe mantêm os pixels sobrepostos.",
+  "ui.export.card.renumbered": "As {count} classes foram numeradas a partir de 0 na ordem do projeto, como as classes de um arquivo YOLO precisam ser.",
   "ui.export.card.multipart.one": "{count} máscara tem várias partes: o YOLO-seg escreve uma linha por parte, então ela volta como um objeto por parte.",
   "ui.export.card.multipart.other": "{count} máscaras têm várias partes: o YOLO-seg escreve uma linha por parte, então cada uma volta como um objeto por parte.",
   "ui.export.card.failed_images.one": "{count} imagem não pôde ser copiada (o arquivo sumiu do armazenamento do app) e ficou de fora.",
