@@ -313,11 +313,11 @@ function jobRows(s, task) {
 
 /**
  * Build the Label button of a task row; a task with nothing to label (only images kept to measure) gets a hidden copy
- * of it instead, so its menu stays in the column of the menus of the other rows.
+ * of it instead, so its other actions stay in the columns of the other rows (here and on Overview).
  * @param {Object} task - the task as the API gave it.
  * @returns {HTMLElement} the button, or its hidden copy.
  */
-function taskLabelButton(task) {
+export function taskLabelButton(task) {
   if (!hasLabelWork(task.images, task.references ?? 0)) {
     return el("span", { class: "btn btn-secondary btn-sm is-placeholder", "aria-hidden": "true" }, icon("tag"), t("ui.project.tasks.label"));
   }

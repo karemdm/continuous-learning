@@ -32,13 +32,13 @@ import { measureStatus } from "../shell/measure.js";
 import { primaryOf } from "./run-cells.js";
 import { answersImages } from "./version-card.js";
 import { answeringVersion, suggestButton, suggestOnNew } from "./suggest-new.js";
-import { imagesCell, labelJob, progressBar } from "./task-list.js";
+import { imagesCell, progressBar, taskLabelButton } from "./task-list.js";
 import { changeTypeDialog } from "./change-type-dialog.js";
 import { damagedFile, drawDamagedProject } from "./damaged-project.js";
 import { addType, drawTypes, saveMultiLabel, tableHead } from "./project-types.js";
 import { sectionHref } from "../shell/current-project.js";
 import { modelsHref } from "../shell/routes.js";
-import { hasLabelWork, labelableImages, labeledSummary, progressFraction, progressSentence } from "../shell/progress.js";
+import { labelableImages, labeledSummary, progressFraction, progressSentence } from "../shell/progress.js";
 
 /** The steps whose sentence has a version of its own for each kind of type (`ui.next.<step>.text_<kind>`). */
 const KIND_STEP_TEXTS = {
@@ -338,7 +338,7 @@ function taskRow(task, projectId) {
         "div",
         { class: "task-actions" },
         el("button", { type: "button", class: "btn btn-link btn-sm", "aria-label": t("ui.tasks.show_named", { name: task.name }), text: t("ui.tasks.show"), onclick: () => showTask(projectId, task.id) }),
-        hasLabelWork(task.images, task.references ?? 0) ? el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-label": t("ui.project.tasks.label_named", { name: task.name }), onclick: () => labelJob(task.id, null) }, icon("tag"), t("ui.project.tasks.label")) : null,
+        taskLabelButton(task),
       ),
     ),
   );
