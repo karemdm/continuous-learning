@@ -1,0 +1,1 @@
+- Internal: the video, ONNX export and Curation map installs use the shared install box of the components (environment first, consent facts, progress, Cancel, failure texts).

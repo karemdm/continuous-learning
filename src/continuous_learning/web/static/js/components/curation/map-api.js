@@ -1,6 +1,6 @@
 /**
- * The calls of the map and its regions to the server: the points, the map job, the clustering method, the install of
- * the better layout and the saved regions.
+ * The calls of the map and its regions to the server: the points, the map job, the clustering method and the saved
+ * regions (the better layout is installed by the shared install box, `components/install-extra.js`).
  * @module components/curation/map-api
  */
 
@@ -35,14 +35,6 @@ export function startMap(projectId) {
  */
 export function setClustering(projectId, choice) {
   return api(`/api/projects/${projectId}/curation/clustering`, { method: "PUT", body: choice, quiet: true });
-}
-
-/**
- * Queue the install of the better map layout (the `umap` extra); the person agreed in the dialog.
- * @returns {Promise<Object>} the job.
- */
-export function installUmap() {
-  return api("/api/ml/install-extra", { method: "POST", body: { extra: "umap", consent: true }, quiet: true });
 }
 
 /**

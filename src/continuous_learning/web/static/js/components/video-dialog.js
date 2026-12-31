@@ -6,19 +6,19 @@
  * (`POST .../images/import-video/plan`): how long it is, its frame rate and size, how many images the import makes
  * (one frame per second by default) and a strip of a few of the frames taken. "How frames are taken" opens the other
  * choices: one frame every N seconds or every N frames, a start, an end and the most images; each change reads the
- * plan again. Without the `video` component the dialog offers to install it, as the other components are installed,
- * and reads the plan once it is there. Start queues the import job; the page follows it as a folder import.
+ * plan again. Without the `video` component the dialog offers to install it with the shared install box of the
+ * components (`createExtraInstall`), and reads the plan once it is there. Start queues the import job; the page follows it as a folder import.
  * @module components/video-dialog
  */
 
-import { ApiError, api, codeText, errorText } from "../shell/api.js";
+import { ApiError, api, errorText } from "../shell/api.js";
 import { Debounce } from "../shell/debounce.js";
 import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { formatClock, formatNumber, videoFrameText } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
-import { pollJob } from "../shell/poll.js";
 import { readSetting, writeSetting } from "../shell/store.js";
+import { createExtraInstall } from "./install-extra.js";
 import { createPathPicker } from "./path-picker.js";
 import { createTaskFields } from "./task-fields.js";
 
@@ -67,7 +67,7 @@ function stepChoice(value, label, checked) {
  * Build the elements of the dialog.
  * @param {string} projectId - the project that receives the images.
  * @returns {Object} the elements: `input`, `error`, `reading`, `plan`, `facts`, `count`, `capped`, `strip`,
- *   `bySeconds`, `byFrames`, `step`, `start`, `end`, `most`, `advanced`, `extra`, `install`, `installing`.
+ *   `bySeconds`, `byFrames`, `step`, `start`, `end`, `most`, `advanced`, `extra`.
  */
 function buildParts(projectId) {
   const input = el("input", {
@@ -87,7 +87,6 @@ function buildParts(projectId) {
   const start = numberField("video-start", "ui.data.video.start", { value: "0", step: "any" });
   const end = numberField("video-end", "ui.data.video.end", { step: "any", placeholder: t("ui.data.video.end_placeholder") });
   const most = numberField("video-most", "ui.data.video.max", { value: "1000", min: "1", step: "1", inputmode: "numeric" });
-  const install = el("button", { type: "button", class: "btn btn-secondary", id: "video-install", text: t("ui.data.video.install") });
   const parts = {
     input,
     bySeconds: bySeconds.input,
@@ -96,14 +95,12 @@ function buildParts(projectId) {
     start: start.input,
     end: end.input,
     most: most.input,
-    install,
     error: el("p", { class: "field-error", id: "video-error", role: "alert" }),
     reading: el("p", { class: "muted", id: "video-reading", role: "status" }),
     facts: el("p", { class: "muted", id: "video-facts" }),
     count: el("p", { class: "video-count", id: "video-count" }),
     capped: el("p", { class: "muted", id: "video-capped" }),
     strip: el("ul", { class: "video-strip", id: "video-strip", "aria-label": t("ui.data.video.thumbs") }),
-    installing: el("p", { class: "muted", id: "video-installing", role: "status" }),
   };
   parts.advanced = el(
     "details",
@@ -112,7 +109,7 @@ function buildParts(projectId) {
     el("div", { class: "video-choices" }, el("div", { class: "video-kinds", role: "radiogroup" }, bySeconds.label, byFrames.label), step.field, start.field, end.field, most.field),
   );
   parts.plan = el("section", { class: "video-plan", id: "video-plan", hidden: true }, parts.facts, parts.count, parts.capped, parts.strip);
-  parts.extra = el("div", { class: "video-extra", id: "video-extra", hidden: true }, el("p", { text: t("ui.data.video.extra") }), install, parts.installing);
+  parts.extra = el("div", { class: "video-extra", id: "video-extra", hidden: true }, el("p", { text: t("ui.data.video.extra") }));
   return parts;
 }
 
@@ -197,13 +194,19 @@ export function showPlan(parts, answer) {
 }
 
 /**
- * Write a refusal of the server under the path, or offer the `video` component when it is missing.
- * @param {Object} parts - the elements of the dialog.
+ * Write a refusal of the server under the path, or offer the `video` component when it is missing (its install box
+ * is made the first time).
+ * @param {Object} s - the state of the dialog (`parts`, `signal`, `installBox`).
  * @param {ApiError} failure - the refusal.
  */
-function showRefusal(parts, failure) {
+function showRefusal(s, failure) {
+  const { parts } = s;
   parts.plan.hidden = true;
   if (failure.code === EXTRA_MISSING) {
+    if (!s.installBox) {
+      s.installBox = createExtraInstall({ extra: "video", signal: s.signal, onInstalled: () => videoInstalled(s) });
+      parts.extra.append(s.installBox);
+    }
     parts.extra.hidden = false;
     return;
   }
@@ -237,7 +240,7 @@ export async function readPlan(s) {
       throw failure;
     }
     if (mine === s.token) {
-      showRefusal(parts, failure);
+      showRefusal(s, failure);
     }
   } finally {
     if (mine === s.token) {
@@ -247,35 +250,13 @@ export async function readPlan(s) {
 }
 
 /**
- * Install the `video` component as a job (the person asked with the button), then read the plan.
+ * Hide the offer once the `video` component is installed, then read the plan.
  * @param {Object} s - the state of the dialog.
- * @returns {Promise<void>} resolves when the job ended.
+ * @returns {Promise<void>} resolves when the plan was read.
  */
-export async function installVideo(s) {
-  const { parts } = s;
-  parts.install.disabled = true;
-  parts.installing.textContent = t("ui.data.video.installing");
-  let ended;
-  try {
-    const job = await api("/api/ml/install-extra", { method: "POST", body: { extra: "video", consent: true }, quiet: true });
-    ended = await pollJob(job.id, () => {}, s.signal);
-  } catch (failure) {
-    if (!(failure instanceof ApiError)) {
-      throw failure;
-    }
-    ended = { state: "refused", failure };
-  }
-  parts.install.disabled = false;
-  if (ended === null) {
-    return;  // the dialog closed
-  }
-  if (ended.state !== "done") {
-    parts.installing.textContent = ended.failure ? errorText(ended.failure) : ended.error_code ? codeText(ended.error_code, ended.error_params ?? {}) : t("ui.data.video.install_failed");
-    return;
-  }
-  parts.installing.textContent = "";
-  parts.extra.hidden = true;
-  await readPlan(s);
+function videoInstalled(s) {
+  s.parts.extra.hidden = true;
+  return readPlan(s);
 }
 
 /**
@@ -310,7 +291,7 @@ export async function startImport(s) {
       throw failure;
     }
     if (!fields.showError(failure, errorText(failure))) {
-      showRefusal(parts, failure);
+      showRefusal(s, failure);
     }
     return false;
   }
@@ -332,7 +313,6 @@ function bindChoices(s) {
     parts.input.removeAttribute("aria-invalid");
   });
   parts.input.addEventListener("change", () => readPlan(s));
-  parts.install.addEventListener("click", () => installVideo(s));
   s.signal.addEventListener("abort", () => later.cancel(), { once: true });
 }
 
@@ -348,7 +328,7 @@ export function videoDialog(projectId, tasks, onStarted) {
   const fields = createTaskFields({ projectId, tasks, idPrefix: "video-task" });
   const picker = createPathPicker({ input: parts.input, id: "video-picker", mode: "videos" });
   const closed = new AbortController();
-  const s = { projectId, parts, fields, onStarted, token: 0, signal: closed.signal, dialog: null };
+  const s = { projectId, parts, fields, onStarted, token: 0, signal: closed.signal, dialog: null, installBox: null };
   const body = el(
     "div",
     { class: "form" },

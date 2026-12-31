@@ -119,28 +119,38 @@ def test_the_count_says_the_step_in_its_own_words():
 
 
 @needs_node
-def test_without_the_video_component_the_dialog_offers_to_install_it_and_then_reads_the_plan():
+def test_without_the_video_component_the_dialog_offers_the_shared_install_box_and_then_reads_the_plan():
     shown = dom_run(
         MODULE,
         PAGE
         + """
-        reply = { ok: false, status: 409, data: { code: "video_extra_missing", detail: "Missing" } };
-        const { s } = open();
-        await choose("/v/walk.mp4");
-        const offered = !document.querySelector("#video-extra").hidden;
-        const error = document.querySelector("#video-error").textContent;
+        let installed = false;
         globalThis.fetch = async (url, init = {}) => {
-          requests.push({ url: String(url), body: init.body ? JSON.parse(init.body) : null });
-          const data = String(url).startsWith("/api/ml/install-extra") ? { id: "j9", state: "queued" }
-            : String(url).startsWith("/api/jobs/") ? { id: "j9", state: "done" } : PLAN;
-          return { ok: true, status: 200, json: async () => data, headers: new Headers() };
+          const path = String(url);
+          requests.push({ url: path, body: init.body ? JSON.parse(init.body) : null });
+          const answer = (status, data) => ({ ok: status < 400, status, json: async () => data, headers: new Headers() });
+          if (path === "/api/envs") return answer(200, { ml: { kind: "venv", can_install: true, extras: ["ml"], components: [{ id: "video", licences: ["Apache-2.0"] }] } });
+          if (path.startsWith("/api/jobs?")) return answer(200, { jobs: [] });
+          if (path === "/api/ml/install-extra") { installed = true; return answer(202, { id: "j9", state: "queued" }); }
+          if (path === "/api/jobs/j9") return answer(200, { id: "j9", state: "done" });
+          return installed ? answer(200, PLAN) : answer(409, { code: "video_extra_missing", detail: "Missing" });
         };
-        await mod.installVideo(s);
-        return { offered, error, install: requests.find((r) => r.url === "/api/ml/install-extra").body,
-          hidden: document.querySelector("#video-extra").hidden, plan: document.querySelector("#video-plan").hidden };
+        open();
+        await choose("/v/walk.mp4");
+        const offer = document.querySelector("#video-extra");
+        const shared = { box: Boolean(offer.querySelector(".install-extra .install-box")), facts: [...offer.querySelectorAll("li")].map((li) => li.textContent) };
+        const error = document.querySelector("#video-error").textContent;
+        offer.querySelector(".install-box button").click();
+        for (let i = 0; i < 12; i += 1) await tick();
+        return { offered: !offer.hidden || shared.box, shared, error, install: requests.find((r) => r.url === "/api/ml/install-extra").body,
+          hidden: offer.hidden, plan: document.querySelector("#video-plan").hidden };
         """.replace("PLAN", PLAN),
     )
     assert shown["offered"] is True and shown["error"] == ""
+    assert shown["shared"] == {
+        "box": True,
+        "facts": ["ui.components.install.extra_licence", "ui.models.install.job"],
+    }
     assert shown["install"] == {"extra": "video", "consent": True}
     assert shown["hidden"] is True and shown["plan"] is False
 
