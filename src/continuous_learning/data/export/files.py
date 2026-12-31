@@ -547,8 +547,9 @@ def write_box_labels(plan: ExportPlan, copied: Sequence[ExportItem], written: Wr
         text = coco.coco_boxes_text(pictures, classes, plan.project.name)
         write_text(written, root / box_formats.COCO_FILE, text)
         return
+    numbers = yolo.yolo_numbers(classes)
     for picture in pictures:
-        label = yolo.yolo_boxes_label(picture)
+        label = yolo.yolo_boxes_label(picture, numbers)
         if label is not None:
             write_text(written, root / box_formats.label_path(picture), label)
 
@@ -595,8 +596,9 @@ def write_shapes(plan: ExportPlan, copied: Sequence[ExportItem], written: Writte
             overlapping = sum(shape_formats.overlap_count(picture) for picture in pictures)
             return {"overlapping": overlapping} if overlapping else {}
         return {}
+    numbers = yolo.yolo_numbers(classes)
     for picture in pictures:
-        label = yolo.yolo_shapes_label(picture)
+        label = yolo.yolo_shapes_label(picture, numbers)
         if label is not None:
             write_text(written, root / box_formats.label_path(picture), label)
     write_text(written, root / box_formats.YOLO_CLASSES, yolo.yolo_classes(classes))

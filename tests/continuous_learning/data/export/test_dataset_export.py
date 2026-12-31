@@ -35,6 +35,8 @@ from continuous_learning.data.importing.classification.labeled_names import NEW,
 from continuous_learning.data.importing.classification.labeled_plan import ClassChoice, build_preview
 from continuous_learning.data.importing.detection.box_import import submit_import_boxes
 from continuous_learning.data.importing.detection.box_plan import scan_boxes
+from continuous_learning.data.importing.segmentation.shape_import import submit_import_shapes
+from continuous_learning.data.importing.segmentation.shape_plan import scan_shapes
 from continuous_learning.data.media.image_collect import check_folder, hash_file
 from continuous_learning.data.media.tags import Tags
 from continuous_learning.labeling.boxes.boxes import BoxInput, flags_of
@@ -848,3 +850,68 @@ def test_an_image_with_several_classes_lists_them_all_in_the_csv(stack, tmp_path
     assert [rows[second][key] for key in ("class_name", *reference)] == ["", "c002;c003", "Tree;Car"]
     assert [rows[third][key] for key in ("class_id", "class_name", *reference)] == ["_none", "_none", "", ""]
     assert [rows[fourth][key] for key in ("class_name", *reference)] == ["", "_none", "_none"]
+
+
+def numbered_folder(root, make_image, lines):
+    """A YOLO folder with no names file whose two images carry ``lines`` (class numbers with gaps)."""
+    (root / "labels").mkdir(parents=True)
+    for number in range(2):
+        make_image(root / "images" / f"img{number}.jpg", seed=number + 1, size=BOX_SIZE)
+        (root / "labels" / f"img{number}.txt").write_text(
+            "".join(f"{line}\n" for line in lines), encoding="utf-8"
+        )
+
+
+def test_a_yolo_round_trip_keeps_the_class_numbers_and_fills_the_gaps(stack, tmp_path, make_image):
+    root = tmp_path / "src"
+    lines = ["45 0.500000 0.500000 0.400000 0.400000", "3 0.250000 0.250000 0.200000 0.200000"]
+    numbered_folder(root, make_image, lines)
+    pid = new_project(stack, "Numbers")
+    import_boxes(stack, pid, root, "yolo")
+    done = export(stack, pid, tmp_path / "out", annotation_type="detection", format="yolo")
+    written = (tmp_path / "out" / "labels" / "img0.txt").read_text(encoding="utf-8").splitlines()
+    assert sorted(line.split()[0] for line in written) == ["3", "45"]
+    names = (tmp_path / "out" / "classes.txt").read_text(encoding="utf-8").splitlines()
+    assert len(names) == 46 and names[45] == "45" and names[3] == "3" and names[4] == "4"
+    assert '  45: "45"\n' in (tmp_path / "out" / "data.yaml").read_text(encoding="utf-8")
+    assert "renumbered" not in done.result["counts"]
+
+
+def test_named_classes_are_numbered_by_position_and_the_summary_says_so(stack, tmp_path, make_image):
+    root = tmp_path / "src"
+    build_yolo(root, make_image, 3)
+    pid = new_project(stack, "Names")
+    import_boxes(stack, pid, root, "yolo")
+    done = export(stack, pid, tmp_path / "out", annotation_type="detection", format="yolo")
+    assert done.result["counts"]["renumbered"] > 0
+
+
+def test_a_yolo_seg_round_trip_keeps_the_class_numbers(stack, tmp_path, make_image):
+    projects, images, labels, classes, scheduler = stack
+    root = tmp_path / "seg"
+    (root / "labels").mkdir(parents=True)
+    make_image(root / "images" / "a.jpg", seed=1, size=BOX_SIZE)
+    ring = "0.1 0.1 0.5 0.1 0.5 0.5 0.1 0.5"
+    (root / "labels" / "a.txt").write_text(
+        f"45 {ring}\n7 0.6 0.6 0.9 0.6 0.9 0.9 0.6 0.9\n", encoding="utf-8"
+    )
+    pid = projects.create("Seg numbers", types=["segmentation"]).id
+    choices = [ClassChoice(name, NEW) for name in ("45", "7")]
+    job = submit_import_shapes(
+        scheduler,
+        images,
+        labels,
+        classes,
+        pid,
+        scan_shapes(root, "yolo"),
+        choices,
+        False,
+        {},
+        "segmentation",
+        purpose="teach_all",
+    )
+    assert scheduler.wait(job.id, WAIT).state == "done"
+    export(stack, pid, tmp_path / "out", annotation_type="segmentation", format="yolo")
+    written = (tmp_path / "out" / "labels" / "a.txt").read_text(encoding="utf-8").splitlines()
+    assert sorted(line.split()[0] for line in written) == ["45", "7"]
+    assert len((tmp_path / "out" / "classes.txt").read_text(encoding="utf-8").splitlines()) == 46

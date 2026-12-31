@@ -186,6 +186,9 @@ function endedNotes(more, result, layout) {
   if ((counts.multipart ?? 0) > 0) {
     more.append(el("p", { class: "report-note", text: t("ui.export.card.multipart", { count: counts.multipart }) }));
   }
+  if ((counts.renumbered ?? 0) > 0) {
+    more.append(el("p", { class: "report-note muted", text: t("ui.export.card.renumbered", { count: counts.renumbered }) }));
+  }
   if ((counts.without_answer ?? 0) > 0) {
     more.append(el("p", { class: "report-note muted", text: t("ui.export.card.without_answer", { count: counts.without_answer }) }));
   }

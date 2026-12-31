@@ -25,7 +25,10 @@ large) is named in ``ShapeScan.unreadable`` and its image is imported with no sh
 (``shape_invalid``). The lines keep their order, the order of the objects of each image.
 
 **Writing** (``yolo_boxes_label``, ``yolo_shapes_label``, ``yolo_classes`` and the ``data.yaml``): the
-layout and the rules of an export are told in ``boxes.py`` and ``shapes.py``.
+layout and the rules of an export are told in ``boxes.py`` and ``shapes.py``. The number of a class is the
+number its name has when every class is named by a whole number (a dataset read without a names file), so a
+round trip keeps the numbers and the gaps are named by their own number; otherwise it is the position among
+the classes (``yolo_numbers``, ``numbered_by_source``).
 """
 
 import math
@@ -74,6 +77,8 @@ BOX_VALUES = 5  # class cx cy w h
 WITH_CONFIDENCE = 6
 
 MIN_POLYGON_VALUES = 6  # three points, x and y of each
+
+SOURCE_NUMBER = re.compile(r"0|[1-9]\d{0,5}")  # a class named by its YOLO number
 
 KEY_LINE = re.compile(r"^names\s*:\s*(.*)$")
 
@@ -574,18 +579,77 @@ def yolo_line(class_number: int, bbox: tuple[float, float, float, float]) -> str
     return " ".join([str(class_number), *(number(value, RELATIVE_DIGITS) for value in values)])
 
 
-def yolo_boxes_label(image: BoxImage) -> str | None:
+def renumber(position: int, numbers: Sequence[int] | None) -> int:
+    """Give the YOLO number of the class at a position.
+
+    Args:
+        position: the position among the classes of the annotation type.
+        numbers: the YOLO number of each class by position, or None for the position itself.
+
+    Returns:
+        The number.
+    """
+    return position if numbers is None else numbers[position]
+
+
+def numbered_by_source(classes: Sequence[ProjectClass]) -> bool:
+    """Tell whether every class is named by a distinct whole number, as a dataset read without names is.
+
+    Args:
+        classes: the classes of the annotation type.
+
+    Returns:
+        True when there is a class and each name is a plain whole number (no sign, no leading zero) used once.
+    """
+    names = [item.name for item in classes]
+    return (
+        bool(names) and len(set(names)) == len(names) and all(SOURCE_NUMBER.fullmatch(name) for name in names)
+    )
+
+
+def yolo_numbers(classes: Sequence[ProjectClass]) -> list[int]:
+    """Give the YOLO number of each class.
+
+    Args:
+        classes: the classes of the annotation type.
+
+    Returns:
+        By position, the number its name gives when every class is named by a whole number
+        (``numbered_by_source``), else its position from 0.
+    """
+    if numbered_by_source(classes):
+        return [int(item.name) for item in classes]
+    return list(range(len(classes)))
+
+
+def numbered_names(classes: Sequence[ProjectClass]) -> list[str]:
+    """Give the class names by YOLO number, from 0 to the highest.
+
+    Args:
+        classes: the classes of the annotation type.
+
+    Returns:
+        The name at each number; a number no class has is named by itself.
+    """
+    by_number = {number: item.name for number, item in zip(yolo_numbers(classes), classes, strict=True)}
+    return [by_number.get(position, str(position)) for position in range(max(by_number, default=-1) + 1)]
+
+
+def yolo_boxes_label(image: BoxImage, numbers: Sequence[int] | None = None) -> str | None:
     """Build the label file of an image.
 
     Args:
         image: the image.
+        numbers: the YOLO number of each class by position (``yolo_numbers``); the position itself when None.
 
     Returns:
         The text (one line per box, empty for an image marked complete with no box), or None when the image
         has no label file: nobody labelled it, or its label says nothing a YOLO file can say.
     """
     if image.boxes:
-        return "".join(f"{yolo_line(class_number, bbox)}\n" for class_number, bbox in image.boxes)
+        return "".join(
+            f"{yolo_line(renumber(class_number, numbers), bbox)}\n" for class_number, bbox in image.boxes
+        )
     return "" if image.complete else None
 
 
@@ -596,9 +660,9 @@ def yolo_classes(classes: Sequence[ProjectClass]) -> str:
         classes: the classes of the annotation type.
 
     Returns:
-        One name per line.
+        One name per line, by YOLO number (``numbered_names``).
     """
-    return "".join(f"{item.name}\n" for item in classes)
+    return "".join(f"{name}\n" for name in numbered_names(classes))
 
 
 def yaml_text(value: str) -> str:
@@ -623,7 +687,9 @@ def yolo_yaml(classes: Sequence[ProjectClass]) -> str:
         The YAML: the folder (``.``), ``train`` and ``val`` (both ``images``, the export is not split) and
         ``names`` as a map of number to name.
     """
-    names = "".join(f"  {position}: {yaml_text(item.name)}\n" for position, item in enumerate(classes))
+    names = "".join(
+        f"  {position}: {yaml_text(name)}\n" for position, name in enumerate(numbered_names(classes))
+    )
     return f"path: .\ntrain: images\nval: images\nnames:\n{names}"
 
 
@@ -638,18 +704,21 @@ def yolo_split_yaml(classes: Sequence[ProjectClass], parts: Sequence[str]) -> st
         The YAML: the folder (``.``), ``<part>: <part>/images`` for each part and ``names`` as a map of number
         to name (the trainer finds the labels by replacing ``images`` with ``labels`` in each path).
     """
-    names = "".join(f"  {position}: {yaml_text(item.name)}\n" for position, item in enumerate(classes))
+    names = "".join(
+        f"  {position}: {yaml_text(name)}\n" for position, name in enumerate(numbered_names(classes))
+    )
     folders = "".join(f"{part}: {part}/images\n" for part in parts)
     return f"path: .\n{folders}names:\n{names}"
 
 
-def yolo_lines(item: ShapeItem, width: int, height: int) -> list[str]:
+def yolo_lines(item: ShapeItem, width: int, height: int, numbers: Sequence[int] | None = None) -> list[str]:
     """Write the lines of a YOLO-seg label for one shape.
 
     Args:
         item: the polygon or mask.
         width: the width of the image in pixels.
         height: the height of the image in pixels.
+        numbers: the YOLO number of each class by position (``yolo_numbers``); the position itself when None.
 
     Returns:
         One line ``class x1 y1 ...`` per polygon: one for a polygon, one per part for a mask (traced with
@@ -661,15 +730,16 @@ def yolo_lines(item: ShapeItem, width: int, height: int) -> list[str]:
     lines = []
     for ring in outlines(item, width, height):
         values = (number(value, RELATIVE_DIGITS) for point in ring for value in point)
-        lines.append(" ".join([str(item.class_number), *values]))
+        lines.append(" ".join([str(renumber(item.class_number, numbers)), *values]))
     return lines
 
 
-def yolo_shapes_label(image: ShapeImage) -> str | None:
+def yolo_shapes_label(image: ShapeImage, numbers: Sequence[int] | None = None) -> str | None:
     """Build the label file of an image.
 
     Args:
         image: the image.
+        numbers: the YOLO number of each class by position (``yolo_numbers``); the position itself when None.
 
     Returns:
         The text (one line per polygon, empty for an image marked complete with no shape), or None when the
@@ -680,6 +750,8 @@ def yolo_shapes_label(image: ShapeImage) -> str | None:
     """
     if image.shapes:
         return "".join(
-            f"{line}\n" for item in image.shapes for line in yolo_lines(item, image.width, image.height)
+            f"{line}\n"
+            for item in image.shapes
+            for line in yolo_lines(item, image.width, image.height, numbers)
         )
     return "" if image.complete else None
