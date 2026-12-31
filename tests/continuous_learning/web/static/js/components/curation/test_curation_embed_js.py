@@ -1,6 +1,6 @@
 # ruff: noqa: E501 (lines of JavaScript)
 from tests.continuous_learning.web.dom_stub import dom_run
-from tests.continuous_learning.web.page_helpers import needs_node
+from tests.continuous_learning.web.page_helpers import needs_node, read_static
 
 MODULE = ("components", "curation", "curation-embed.js")
 
@@ -316,3 +316,8 @@ def test_the_line_over_a_partial_map_says_how_many_images_are_missing_and_embeds
         """,
     )
     assert shown == {"text": "ui.curation.map.partial", "runs": 1, "buttons": 1}
+
+
+def test_the_empty_map_draws_points_not_the_layers_of_the_similar_check():
+    script = read_static("js", "components", "curation", "curation-embed.js")
+    assert 'icon("scatter")' in script and 'icon("layers")' not in script

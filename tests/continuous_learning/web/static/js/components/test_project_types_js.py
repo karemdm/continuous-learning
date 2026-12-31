@@ -67,10 +67,17 @@ def test_settings_offers_change_type_only_for_a_type_that_holds_no_work():
         const host = document.createElement("section");
         const typeList = [{ id: "classification", classes: [{}], labeled: 3, changeable: false }, { id: "detection", classes: [], labeled: 0, changeable: true }];
         mod.drawTypes(host, { project: { type: "classification", typeList }, images: 6, catalogue: [], onAdd: () => {}, onChange: () => {} });
-        return host.querySelectorAll("tbody tr").map((row) => [Boolean(row.querySelector(".type-change")), row.querySelector(".type-locked")?.textContent ?? null]);
+        return host.querySelectorAll("tbody tr").map((row) => {
+          const locked = row.querySelector(".type-locked");
+          return [Boolean(row.querySelector(".type-change")), locked ? [locked.disabled, locked.className, row.querySelector(`#${locked.getAttribute("aria-describedby")}`).textContent === locked.title] : null];
+        });
         """,
     )
-    assert shown == [[False, "ui.project.change_type.locked"], [True, None]]  # a locked type says why
+    # a locked type shows the same button as the others, off, and says why
+    assert shown == [
+        [False, [True, "btn btn-secondary btn-sm type-locked", True]],
+        [True, None],
+    ]
 
 
 @needs_node
@@ -103,7 +110,8 @@ def test_settings_keeps_the_types_of_the_project_apart_from_the_types_it_can_add
         return [draw([{ id: "detection", available: true }]), draw([{ id: "classification", available: true }])];
         """,
     )
-    assert shown == [[["ui.project.types.own", "ui.project.types.can_add"], 1], [["ui.project.types.own"], 0]]
+    # the table sits under the title of the section; only the types to add have a heading of their own
+    assert shown == [[["ui.project.types.can_add"], 1], [[], 0]]
     for language in ("en", "pt"):
         words = texts(language)
         assert words["ui.project.types.own"] != words["ui.project.types.can_add"]
