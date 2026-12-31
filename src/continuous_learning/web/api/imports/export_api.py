@@ -200,6 +200,8 @@ class SplitPreviewOut(BaseModel):
 
     seed: int
     shares: dict[str, int]
+    actual: dict[str, int]
+    differs: bool
     units: int
     parts: dict[str, PartOut]
     classes: list[SplitClassOut]

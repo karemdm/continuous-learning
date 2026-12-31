@@ -5034,6 +5034,7 @@
   "ui.trainset.preview.empty": "Este tipo ainda não tem imagem rotulada para exportar.",
   "ui.trainset.preview.total.one": "{shown} imagem no conjunto de treinamento.",
   "ui.trainset.preview.total.other": "{shown} imagens no conjunto de treinamento.",
+  "ui.trainset.preview.differs": "A divisão não é a que você pediu ({asked}): algumas imagens mudaram de parte para que cada classe tenha uma imagem em cada parte. Agora é {actual}.",
   "ui.trainset.preview.class": "Classe",
   "ui.trainset.preview.no_object": "Sem objeto",
   "ui.trainset.preview.images": "Imagens",

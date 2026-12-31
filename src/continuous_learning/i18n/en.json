@@ -5034,6 +5034,7 @@
   "ui.trainset.preview.empty": "This type has no labeled image to export yet.",
   "ui.trainset.preview.total.one": "{shown} image in the training set.",
   "ui.trainset.preview.total.other": "{shown} images in the training set.",
+  "ui.trainset.preview.differs": "The split is not the one you asked for ({asked}): some images moved so that every class has an image in each part. It is now {actual}.",
   "ui.trainset.preview.class": "Class",
   "ui.trainset.preview.no_object": "No object",
   "ui.trainset.preview.images": "Images",
