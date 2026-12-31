@@ -144,12 +144,12 @@ def test_a_model_export_without_the_onnx_package_shows_the_server_message_under_
         + """
         routes["/export"] = [422, { code: "export_not_installed", params: { missing: "onnx" } }];
         const { dialog, error, status } = await exportTo("C:/out");
-        const offer = dialog.querySelector("#model-export-install button")?.textContent ?? null;
+        const offer = dialog.querySelector("#model-export-install .install-extra .install-box button")?.textContent ?? null;
         return [error, status, dialog.open, toasts.children.length, sent(), offer];
         """,
     )
     error, status, still_open, toasts, sent, offer = shown
-    assert offer == ENGLISH["ui.models.export.install_go"]
+    assert offer == ENGLISH["ui.models.export.install_go"]  # the shared install box of the components
     assert error == ENGLISH["error.export_not_installed"].replace("{missing}", "onnx") and status == ""
     assert still_open is True and toasts == 0  # quiet: the message is under the field, not in a toast
     assert sent == [

@@ -6,6 +6,11 @@
  * (`ml_env_create`), so what the app installs it can also remove. When the job ends
  * the caller draws the page again, so the family can be chosen without restarting.
  *
+ * A standalone extra (`video`, `onnx`, `umap`: a feature of its own, not a family) has the same flow in a box that
+ * lives inside another dialog or page (`createExtraInstall`): its consent facts are written in the box, so pressing its
+ * button is the consent, and it also makes the environment first, shows the progress and Cancel, the shared failure
+ * texts and the manual note when the application cannot install.
+ *
  * An installed family whose extra the application installed has a Remove button: the confirmation says
  * which families stop working and which versions of which projects use them (labels, versions and images are kept),
  * and asks for an extra check box when the current version of a type uses the extra.
@@ -42,7 +47,7 @@ const CURATION_EXTRAS = ["ml", "openclip"];
  * @returns {boolean} true when the application should make its own ML environment first.
  */
 export function needsEnv(envs) {
-  return Boolean(envs) && envs.ml.kind === "server" && (!envs.ml.can_install || (envs.ml.extras ?? []).length === 0);
+  return Boolean(envs?.ml) && envs.ml.kind === "server" && (!envs.ml.can_install || (envs.ml.extras ?? []).length === 0);
 }
 
 /**
@@ -164,7 +169,7 @@ async function followInstall(s, id, then = null) {
     return;
   }
   if (job.state === "done") {
-    status.textContent = t("ui.models.install.done");
+    status.textContent = t(s.family ? "ui.models.install.done" : "ui.components.install.done");
     s.onInstalled();
     return;
   }
@@ -186,12 +191,33 @@ function refusedInstall(s, error) {
 }
 
 /**
+ * Give the extra a box installs: the one of its family, or the standalone extra.
+ * @param {Object} s - the state of the box.
+ * @returns {string} the extra.
+ */
+function extraOf(s) {
+  return s.family ? s.family.extra : s.extra;
+}
+
+/**
+ * Ask the server to install the extra: by its family, or by its name for a standalone extra.
+ * @param {Object} s - the state of the box.
+ * @returns {Promise<Object>} the queued job.
+ */
+function installRequest(s) {
+  if (s.family) {
+    return api("/api/ml/install", { method: "POST", body: { family: s.family.id, consent: true }, quiet: true });
+  }
+  return api("/api/ml/install-extra", { method: "POST", body: { extra: s.extra, consent: true }, quiet: true });
+}
+
+/**
  * Queue the installation of the extra and follow it.
  * @param {Object} s - the state of the box.
  */
 async function install(s) {
   try {
-    const job = await api("/api/ml/install", { method: "POST", body: { family: s.family.id, consent: true }, quiet: true });
+    const job = await installRequest(s);
     await followInstall(s, job.id);
   } catch (error) {
     refusedInstall(s, error);
@@ -208,7 +234,17 @@ async function onInstallClick(s) {
   if (!(await askInstall(s.family, makeEnv, s.component))) {
     return;
   }
+  await startInstall(s, makeEnv);
+}
+
+/**
+ * Install after the consent: make the environment first when it is needed.
+ * @param {Object} s - the state of the box.
+ * @param {boolean} makeEnv - the application makes its own ML environment first.
+ */
+async function startInstall(s, makeEnv) {
   s.button.disabled = true;
+  s.status.textContent = "";
   if (!makeEnv) {
     await install(s);
     return;
@@ -242,12 +278,66 @@ export function createInstallBox({ family, onInstalled, signal = new AbortContro
   s.box = box;
   button.addEventListener("click", () => onInstallClick(s));
   if (family.can_install) {
-    api(`/api/jobs?kind=${INSTALL_JOB}&${ACTIVE_QUERY}`, { quiet: true })
-      .then((answer) => answer.jobs.find((job) => job.params.extra === family.extra))
-      .then((job) => (job && !signal.aborted ? followInstall(s, job.id) : undefined))
-      .catch(() => undefined);
+    resumeInstall(s);
   }
   return box;
+}
+
+/**
+ * Follow an installation of the extra that was already queued or running when the box was made.
+ * @param {Object} s - the state of the box.
+ */
+function resumeInstall(s) {
+  api(`/api/jobs?kind=${INSTALL_JOB}&${ACTIVE_QUERY}`, { quiet: true })
+    .then((answer) => answer.jobs.find((job) => job.params.extra === extraOf(s)))
+    .then((job) => (job && !s.signal.aborted ? followInstall(s, job.id) : undefined))
+    .catch(() => undefined);
+}
+
+/**
+ * Write the consent facts of a standalone extra (the environment made first when needed, the licences of what it
+ * installs, the job) and turn its button on once they are known.
+ * @param {Object} s - the state of the box (`extra`, `button`, `jobId`, `makeEnv`).
+ * @param {HTMLElement} facts - the list of the facts.
+ */
+async function readExtraFacts(s, facts) {
+  const envs = await api("/api/envs", { quiet: true }).catch(() => null);
+  s.makeEnv = needsEnv(envs);
+  const licences = envs?.ml?.components?.find((item) => item.id === s.extra)?.licences ?? [];
+  const items = [
+    s.makeEnv ? el("li", { text: t("ui.models.install.env") }) : null,
+    licences.length > 0 ? el("li", { text: t("ui.components.install.extra_licence", { licences: formatList(licences) }) }) : null,
+    el("li", { text: t("ui.models.install.job") }),
+  ];
+  facts.replaceChildren(...items.filter(Boolean));
+  if (s.jobId === null) {
+    s.button.disabled = false;
+  }
+}
+
+/**
+ * Make the install box of a standalone extra, for a dialog or a page that needs it: the facts the person agrees to,
+ * the button (pressing it is the consent), the progress, Cancel and the failure text, as for a family.
+ * @param {Object} options - how it works.
+ * @param {string} options.extra - the standalone extra (`video`, `onnx`, `umap`).
+ * @param {Function} options.onInstalled - called with no argument when the installation ended.
+ * @param {AbortSignal} [options.signal] - stops following the job when the dialog or the page is left.
+ * @param {string|null} [options.label=null] - the text of the button ("Install and export"); by default
+ *   "Install <component>".
+ * @returns {HTMLElement} the box.
+ */
+export function createExtraInstall({ extra, onInstalled, signal = new AbortController().signal, label = null }) {
+  const status = el("span", { class: "install-status", role: "status" });
+  const text = label ?? t("ui.components.install_aria", { name: extraName(extra) });
+  const button = el("button", { type: "button", class: "btn btn-secondary btn-sm", text, disabled: true });
+  const facts = el("ul", { class: "learn-consent-facts" });
+  const s = { family: null, extra, onInstalled, signal, button, status, jobId: null, component: null, makeEnv: false };
+  s.cancel = cancelButton(s);
+  s.box = el("span", { class: "install-box" }, button, status, s.cancel);
+  button.addEventListener("click", () => startInstall(s, s.makeEnv));
+  readExtraFacts(s, facts);
+  resumeInstall(s);
+  return el("div", { class: "install-extra form" }, facts, s.box);
 }
 
 /**

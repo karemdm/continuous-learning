@@ -8,14 +8,15 @@
  */
 
 import { ApiError, errorText } from "../../shell/api.js";
-import { openDialog } from "../../shell/dialog.js";
+import { closeOpenDialog, openDialog } from "../../shell/dialog.js";
 import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { currentLanguage, t } from "../../shell/i18n.js";
 import { pollJob } from "../../shell/poll.js";
 import { showToast } from "../../shell/toast.js";
 import { embedBlock, partialBlock } from "./curation-embed.js";
-import { installUmap, readMap, setClustering, startMap } from "./map-api.js";
+import { createExtraInstall } from "../install-extra.js";
+import { readMap, setClustering, startMap } from "./map-api.js";
 import { fittedView, homeView } from "./map-geometry.js";
 import { renderMap } from "./map-render.js";
 import { buildToolbar, buildZoomControls, clustersShown, mapKeyDown, mapKeyUp, refreshOptions, syncToolbar } from "./map-toolbar.js";
@@ -300,53 +301,27 @@ function messageFor(data) {
 }
 
 /**
- * Ask for the consent to install the better layout, naming the licence and the purpose.
+ * Offer to install the better layout, naming the purpose, with the shared install box of the components (its facts
+ * name the licences, and pressing its button is the consent).
  * @param {Object} m - the map state.
  */
 function askInstall(m) {
-  const failure = el("p", { class: "field-error", role: "alert" });
+  const box = createExtraInstall({ extra: "umap", signal: m.signal, label: t("ui.curation.map.install_go"), onInstalled: () => umapInstalled(m) });
   openDialog({
     title: t("ui.curation.map.install_title"),
-    body: el(
-      "div",
-      { class: "form" },
-      el("p", { text: t("ui.curation.map.install_body") }),
-      el("p", { text: t("ui.curation.map.install_unlocks") }),
-      el("p", { class: "muted", text: t("ui.curation.map.install_licence") }),
-      failure,
-    ),
-    actions: [{ label: t("ui.curation.map.install_go"), kind: "primary", onClick: () => runInstall(m, failure) }],
+    body: el("div", { class: "form" }, el("p", { text: t("ui.curation.map.install_body") }), el("p", { text: t("ui.curation.map.install_unlocks") }), box),
   });
 }
 
 /**
- * Install the better layout, wait for it and offer the update.
+ * Close the offer once the better layout is installed, say so and read the map again.
  * @param {Object} m - the map state.
- * @param {HTMLElement} failure - where a refusal is written.
- * @returns {Promise<boolean|undefined>} false keeps the dialog open after a refusal.
+ * @returns {Promise<void>} resolves when the map was read.
  */
-async function runInstall(m, failure) {
-  try {
-    const job = await installUmap();
-    showToast(t("ui.curation.map.installing"));
-    const done = await pollJob(job.id, () => {}, m.signal);
-    if (m.signal.aborted) {
-      return false;
-    }
-    if (done === null || done.state !== "done") {
-      failure.textContent = t("ui.curation.map.install_failed");
-      return false;
-    }
-  } catch (error) {
-    if (!(error instanceof ApiError)) {
-      throw error;
-    }
-    failure.textContent = errorText(error);
-    return false;
-  }
+function umapInstalled(m) {
+  closeOpenDialog();
   showToast(t("ui.curation.map.installed"), { kind: "ok" });
-  await load(m);
-  return undefined;
+  return load(m);
 }
 
 /**

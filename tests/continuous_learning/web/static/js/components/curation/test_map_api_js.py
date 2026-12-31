@@ -63,23 +63,6 @@ def test_starting_the_map_and_choosing_a_clustering_send_the_job_requests():
 
 
 @needs_node
-def test_installing_the_better_layout_sends_the_consent_the_dialog_collected():
-    shown = dom_run(
-        MODULE,
-        PAGE
-        + """
-        await mod.installUmap();
-        return last();
-        """,
-    )
-    assert shown == {
-        "url": "/api/ml/install-extra",
-        "method": "POST",
-        "body": {"extra": "umap", "consent": True},
-    }
-
-
-@needs_node
 def test_region_calls_use_the_region_address_with_the_right_verbs():
     shown = dom_run(
         MODULE,

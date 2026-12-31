@@ -401,3 +401,68 @@ def test_an_install_from_a_component_row_speaks_of_the_component_its_families_an
         ],
         "plain": "ui.components.install_aria",
     }
+
+
+@needs_node
+def test_a_standalone_extra_writes_its_consent_in_the_box_makes_the_environment_first_then_installs():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        route = (method, path) => {
+          if (path === "/api/envs") return { status: 200, data: { ml: { kind: "server", can_install: false, components: [{ id: "video", licences: ["Apache-2.0"] }] } } };
+          if (path === "/api/envs/ml/create") return { status: 200, data: { id: "env1" } };
+          if (path === "/api/ml/install-extra") return { status: 200, data: { id: "j1" } };
+          if (path.startsWith("/api/jobs?")) return { status: 200, data: { jobs: [] } };
+          return { status: 200, data: { state: "done" } };
+        };
+        let installed = 0;
+        const box = mod.createExtraInstall({ extra: "video", label: "Go", onInstalled: () => { installed += 1; } });
+        const before = box.querySelector("button").disabled;
+        await settle();
+        const facts = [...box.querySelectorAll("li")].map((li) => li.textContent);
+        box.querySelector("button").click();
+        await settle();
+        return { before, facts, label: box.querySelector("button").textContent, dialogs: document.querySelectorAll("dialog").length,
+          posts: posts(), body: requests.find((r) => r.path === "/api/ml/install-extra").body, installed,
+          status: box.querySelector(".install-status").textContent };
+        """,
+    )
+    assert shown["before"] is True  # on only once the facts the person agrees to are shown
+    assert shown["facts"] == [
+        "ui.models.install.env",
+        "ui.components.install.extra_licence",
+        "ui.models.install.job",
+    ]
+    assert shown["label"] == "Go" and shown["dialogs"] == 0  # pressing the button is the consent
+    assert shown["posts"] == ["/api/envs/ml/create", "/api/ml/install-extra"]
+    assert shown["body"] == {"extra": "video", "consent": True}
+    assert shown["installed"] == 1 and shown["status"] == "ui.components.install.done"
+
+
+@needs_node
+def test_a_standalone_extra_gives_the_shared_failure_text_and_the_manual_note_when_refused():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        let refuse = false;
+        route = (method, path) => {
+          if (path === "/api/envs") return { status: 200, data: { ml: { kind: "venv", can_install: true } } };
+          if (path.startsWith("/api/jobs?")) return { status: 200, data: { jobs: [] } };
+          if (path === "/api/ml/install-extra") return refuse ? { status: 409, data: { code: "extra_install_unavailable" } } : { status: 200, data: { id: "j1" } };
+          return { status: 200, data: { id: "j1", state: "cancelled" } };
+        };
+        const box = mod.createExtraInstall({ extra: "umap", onInstalled: () => {} });
+        await settle();
+        box.querySelector("button").click();
+        await settle();
+        const canceled = { status: box.querySelector(".install-status").textContent, disabled: box.querySelector("button").disabled, cancel: box.querySelector("[data-cancel-job]") !== null };
+        refuse = true;
+        box.querySelector("button").click();
+        await settle();
+        return { canceled, button: box.querySelector("button:not([data-cancel-job])"), manual: box.querySelector(".install-manual") !== null };
+        """,
+    )
+    assert shown["canceled"] == {"status": "ui.models.install.cancelled", "disabled": False, "cancel": True}
+    assert shown["button"] is None and shown["manual"] is True
