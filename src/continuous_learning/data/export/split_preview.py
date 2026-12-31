@@ -68,7 +68,7 @@ def collect_images(labels: Labels, project_id: str, annotation_type: str) -> lis
     require_type(project, annotation_type)
     total = max(1, len(labels.images.load(project_id)))
     _, page = labels.list_images(project_id, "all", 0, total, annotation_type=annotation_type)
-    near = measure_groups(labels.projects.path_of(project_id))  # near-copies and the frames of each video
+    near = measure_groups(labels.projects.path_of(project_id), cut=False)  # near-copies, each video whole
     found: list[SplitImage] = []
     for record, entry in page:
         if entry is None:

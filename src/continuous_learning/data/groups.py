@@ -419,11 +419,13 @@ def video_groups(project_dir: Path) -> dict[str, str]:
     return {image_id: place.group for image_id, place in video_frames(project_dir).items()}
 
 
-def measure_groups(project_dir: Path) -> dict[str, str]:
+def measure_groups(project_dir: Path, cut: bool = True) -> dict[str, str]:
     """Give the groups that keep the images that teach and the ones that measure apart.
 
     Args:
         project_dir: the project folder.
+        cut: cut the videos into segments when they are too few (the app's own measure); False keeps every
+            video whole (the export split: a dataset leaves the app, where a gap cannot be kept out).
 
     Returns:
         The near-duplicate groups joined with the videos (``with_videos``), the videos cut into segments
@@ -435,4 +437,6 @@ def measure_groups(project_dir: Path) -> dict[str, str]:
         UnsupportedFormatVersion: if a file is newer than this version understands.
     """
     found = load_groups(project_dir)
-    return with_videos({} if found is None else found.by_image, segment_videos(video_frames(project_dir)))
+    frames = video_frames(project_dir)
+    videos = segment_videos(frames) if cut else {image_id: place.group for image_id, place in frames.items()}
+    return with_videos({} if found is None else found.by_image, videos)
