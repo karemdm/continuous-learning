@@ -1,0 +1,1 @@
+- A YOLO or YOLO-seg import with a names file (`data.yaml`, `classes.txt`) records the number of each class, so a YOLO export writes the same numbers and names the unused ones from that file.

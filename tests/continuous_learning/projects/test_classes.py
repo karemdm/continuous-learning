@@ -404,3 +404,14 @@ def test_deleting_a_class_drops_its_references_only_after_the_delete_is_allowed(
     assert dropped == []
     store.delete(project.id, b.id)
     assert dropped == [("c002", "classification")]
+
+
+def test_the_yolo_numbers_are_kept_once_and_never_given_twice(classes, projects):
+    pid = projects.create("Boxes", types=["detection"]).id
+    bowl = classes.add(pid, "bowl", annotation_type="detection").id
+    cup = classes.add(pid, "cup", annotation_type="detection").id
+    classes.keep_source(pid, ["a", "b", "c"], {bowl: 2}, "detection")
+    classes.keep_source(pid, ["x", "y", "z"], {bowl: 0, cup: 2}, "detection")
+    project = projects.get(pid)
+    assert [item.source_number for item in project.classes_of("detection")] == [2, None]
+    assert project.source_names_of("detection") == ("a", "b", "c")

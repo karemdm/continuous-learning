@@ -309,7 +309,7 @@ every other image is copied byte for byte.
     patches/<extractor_fp>/<id>.npy      fp16, opt-in (anomaly, dense)
     sam/<id>.npy              SAM encoder embedding, on demand
   projects/<id>/
-    project.json              {id, name, description, types, created, updated, classes[{id,name,color,type?,key}], next_class, seed,
+    project.json              {id, name, description, types, created, updated, classes[{id,name,color,type?,key,source_number?}], next_class, source_names?, seed,
                                extractor}
     groups.json               near-duplicate groups (3.5): {format_version, extractor_fp, threshold, at,
                                groups: {image_id: group_id}}
@@ -761,7 +761,9 @@ class *name* found for each): `data/importing/classification/labeled_folder.py` 
   the files. `images/<file>` flat, and: **COCO** `annotations.json` (`images` with the real size, `annotations` with
   `bbox` in pixels, `area`, `iscrowd: 0`, `attributes` (`{"occluded": true, ...}`, only for a box with flags), `categories` with ids from 1 in the order of the classes; every image of the
   export is listed); **YOLO** `labels/<stem>.txt` (`class cx cy w h`, relative, classes from 0), `classes.txt` and
-  `data.yaml` (the stems of the images are unique so a label never belongs to two images; an image nobody labelled has no
+  `data.yaml` (a class imported from a YOLO folder with a names file keeps its number there, the numbers no class has
+  keep the names of that file and a class added later comes after them; classes named only by whole numbers keep
+  those numbers; any other class is numbered by position and the export result counts them in `renumbered`; the stems of the images are unique so a label never belongs to two images; an image nobody labelled has no
   label file; an image marked `complete` with no box has an empty one); **CVAT** `annotations.xml` (CVAT for images 1.1:
   the labels with the colours of the classes, one `<image>` per image and one `<box>` per box with the corners in
   pixels, `occluded` and an `<attribute>` for `truncated` and `difficult`); **VOC** `annotations/<stem>.xml` (Pascal VOC, one file per labelled image with its `<filename>`, `<size>` and an

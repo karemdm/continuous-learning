@@ -62,6 +62,7 @@ from continuous_learning.data.groups import load_groups
 from continuous_learning.data.importing.classification.labeled_names import normalize_name
 from continuous_learning.data.importing.classification.labeled_plan import (
     ClassChoice,
+    keep_source_numbers,
     resolve_choices,
 )
 from continuous_learning.data.importing.detection.box_plan import (
@@ -385,6 +386,7 @@ def submit_import_boxes(
     ensure_no_import(scheduler, images, project_id)
     found = {normalize_name(box.name) for entry in scan.images for box in entry.boxes}
     resolved = resolve_choices(classes, project_id, choices, found, annotation_type, boxes=True)
+    keep_source_numbers(classes, project_id, (scan.format, scan.names_file, scan.names), resolved)
     drawn = default_seed(project_id) if seed is None else seed
     plan = build_box_plan(
         scan,

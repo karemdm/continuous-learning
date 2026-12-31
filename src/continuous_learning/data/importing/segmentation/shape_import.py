@@ -45,6 +45,7 @@ from continuous_learning.data.importing.classification.labeled_names import (
 )
 from continuous_learning.data.importing.classification.labeled_plan import (
     ClassChoice,
+    keep_source_numbers,
     resolve_choices,
 )
 from continuous_learning.data.importing.jobs import (
@@ -371,6 +372,7 @@ def submit_import_shapes(
     ensure_no_import(scheduler, images, project_id)
     found = {normalize_name(shape.name) for entry in scan.images for shape in entry.shapes}
     resolved = resolve_choices(classes, project_id, choices, found, annotation_type, shapes=True)
+    keep_source_numbers(classes, project_id, (scan.format, scan.names_file, scan.names), resolved)
     drawn = default_seed(project_id) if seed is None else seed
     plan = build_shape_plan(
         scan,

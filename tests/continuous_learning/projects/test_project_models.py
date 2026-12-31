@@ -30,9 +30,12 @@ from continuous_learning.projects.project_models import (
     classes_of,
     clean_name,
     clean_text,
+    from_json,
     name_key,
     next_object_id,
     require_type,
+    to_json,
+    with_type,
 )
 
 
@@ -190,6 +193,33 @@ def test_a_changed_type_keeps_its_place_and_its_classes():
         changed_type("segmentation", "detection", project)
     with pytest.raises(TypeNotFound):
         changed_type("anomaly", "classification", project)
+
+
+def test_the_yolo_source_of_a_type_is_written_read_and_follows_the_type():
+    bowl = ProjectClass("c001", "bowl", "#ff0000", "detection", source_number=45)
+    plain = ProjectClass("c002", "cup", "#00ff00", "detection")
+    project = replace(typed(["detection"], bowl, plain), source_names=(("detection", ("a", "b")),))
+    data = to_json(project)
+    assert data["classes"][0]["source_number"] == 45 and "source_number" not in data["classes"][1]
+    assert data["source_names"] == {"detection": ["a", "b"]}
+    assert from_json(data) == project
+    moved = changed_type("detection", "segmentation", project)
+    assert moved.source_names_of("segmentation") == ("a", "b") and moved.source_names_of("detection") == ()
+    assert moved.classes_of("segmentation")[0].source_number == 45
+
+
+def test_an_old_or_damaged_yolo_source_reads_as_none():
+    data = to_json(typed(["detection"], ProjectClass("c001", "bowl", "#ff0000", "detection")))
+    assert "source_names" not in data and from_json(data).classes[0].source_number is None
+    data["classes"][0]["source_number"] = True
+    data["source_names"] = {"detection": "a", "segmentation": [1]}
+    project = from_json(data)
+    assert project.classes[0].source_number is None and project.source_names == ()
+
+
+def test_a_type_added_again_forgets_its_old_yolo_names():
+    project = replace(typed(["classification"]), source_names=(("detection", ("a",)),))
+    assert with_type("detection", project).source_names_of("detection") == ()
 
 
 def test_the_anomaly_type_gets_its_normal_first_and_leaves_it_behind():
