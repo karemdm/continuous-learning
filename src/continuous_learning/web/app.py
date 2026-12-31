@@ -54,7 +54,7 @@ from continuous_learning.ml.search import text_job
 from continuous_learning.ml.segmentation import measuring, sam, segment
 from continuous_learning.ml.segmentation import predict as segment_predict
 from continuous_learning.ml.segmentation.sam_helper import SamHelpers
-from continuous_learning.ml.versions import model_export
+from continuous_learning.ml.versions import model_export, promote
 from continuous_learning.ml.versions.models import list_cards
 from continuous_learning.ml.video import video_job
 from continuous_learning.projects.annotation_types import AnnotationTypes
@@ -198,6 +198,7 @@ def add_remakes(
         label_check_job.RESUME_LABEL_CHECK: partial(
             label_check_job.submit_label_check, scheduler, images, labels
         ),
+        promote.RESUME_APPLY: partial(promote.submit_apply, scheduler, images, labels),
         text_job.RESUME_TEXT: partial(text_job.resume_text_search, scheduler, images, components, devices),
         embed.RESUME_EMBED: partial(embed.submit_embed, scheduler, images, components, devices),
         sam.RESUME_ENCODE: partial(sam.submit_encode, scheduler, images, components, devices),
