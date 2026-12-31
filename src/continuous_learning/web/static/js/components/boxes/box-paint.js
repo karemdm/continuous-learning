@@ -45,8 +45,9 @@ export function paintButtons(s) {
   const complete = Boolean(state?.complete);
   s.completeButton.disabled = state === null;
   s.completeButton.setAttribute("aria-pressed", String(complete));
-  s.completeButton.classList.toggle("btn-primary", !complete);
-  s.completeButton.classList.toggle("btn-secondary", complete);
+  const answering = s.q(".answer-buttons") !== null;  // Accept is the main action of the strip, so only one button is primary
+  s.completeButton.classList.toggle("btn-primary", !complete && !answering);
+  s.completeButton.classList.toggle("btn-secondary", complete || answering);
   // the action while the image is in progress, the state once it is complete, at every width
   s.completeButton.querySelector(".label-long").textContent = complete ? s.say("ui.boxes.complete.short") : t("ui.boxes.complete.mark");
   s.completeButton.querySelector(".label-short").textContent = complete ? s.say("ui.boxes.complete.short") : t("ui.boxes.complete.mark_short");
@@ -165,6 +166,7 @@ export function paintCurrent(s) {
   paintStrip(s);
   paintGeometry(s);  // the outline follows the object while it is moved
   paintCheck(s);  // Confirm of "Check labels" waits while the image has no label
+  paintButtons(s);  // Mark complete is the main action only while the strip offers no Accept
 }
 
 /**

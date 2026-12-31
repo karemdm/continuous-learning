@@ -1,0 +1,1 @@
+- Detection Label: the "kept to measure" include count says it counts only images with a suggestion, Fill says in plain words what it does, and Mark complete is no longer a second primary button beside Accept.
