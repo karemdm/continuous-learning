@@ -75,3 +75,44 @@ def test_a_stopped_run_is_deleted_from_its_card_or_with_all_the_others_after_say
     assert shown["done"] == 2
     for language in ("en", "pt"):
         assert "{count}" in texts(language)["ui.models.runs.delete_stopped_goes.other"]
+
+
+@needs_node
+def test_cancel_stops_the_learning_then_deletes_its_run_and_says_when_it_ended_another_way():
+    shown = dom_run(
+        MODULE,
+        """
+        const requests = [];
+        let ended = "cancelled";
+        globalThis.fetch = async (url, init = {}) => {
+          requests.push([init.method ?? "GET", String(url)]);
+          return { ok: true, status: 200, headers: new Headers(), json: async () => ({ state: ended, removed: 1 }) };
+        };
+        const base = "/api/projects/p1/types/anomaly";
+        let done = 0;
+        const confirm = async () => {
+          document.querySelector("dialog .dialog-foot .btn-danger").click();
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        };
+        mod.askCancelLearning(base, "j1", () => { done += 1; });
+        const said = document.querySelector("dialog").textContent;
+        await confirm();
+        const first = [...requests];
+        requests.length = 0;
+        ended = "done";
+        mod.askCancelLearning(base, "j2", () => { done += 1; });
+        await confirm();
+        return { said, first, late: requests, done, error: document.querySelector("dialog .field-error").textContent };
+        """,
+    )
+    assert "ui.models.run.cancel_goes" in shown["said"] and "ui.models.runs.delete_stays" in shown["said"]
+    assert shown["first"] == [
+        ["POST", "/api/jobs/j1/cancel"],
+        ["GET", "/api/jobs/j1"],
+        ["DELETE", "/api/projects/p1/types/anomaly/runs/j1"],
+    ]
+    assert shown["late"] == [
+        ["POST", "/api/jobs/j2/cancel"],
+        ["GET", "/api/jobs/j2"],
+    ]  # a run that finished is kept
+    assert shown["done"] == 1 and shown["error"] == "ui.models.run.cancel_late"

@@ -12,6 +12,10 @@ import { openDialog } from "../shell/dialog.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+import { cancelJob } from "../shell/poll.js";
+
+const STOP_READS = 30;  // reads of a canceled job, one a second, before the dialog says it is still stopping
+const STOP_WAIT = 1000;  // ms between two reads
 
 /**
  * Tell whether the version a run made was deleted since.
@@ -61,6 +65,57 @@ function ask(title, lines, label, path, done) {
   const error = el("p", { class: "field-error", role: "alert" });
   const body = el("div", {}, ...lines.map((text) => el("p", { text })), error);
   openDialog({ title, body, actions: [{ label, kind: "danger", onClick: () => remove(path, error, done) }] });
+}
+
+/**
+ * Wait until a job that was asked to stop has ended.
+ * @param {string} job - the job id.
+ * @returns {Promise<string|null>} the state it ended in, or null when it still runs after the reads.
+ */
+async function endedState(job) {
+  for (let read = 0; read < STOP_READS; read += 1) {
+    const { state } = await api(`/api/jobs/${encodeURIComponent(job)}`, { quiet: true });
+    if (!["queued", "running"].includes(state)) {
+      return state;
+    }
+    await new Promise((resolve) => window.setTimeout(resolve, STOP_WAIT));
+  }
+  return null;
+}
+
+/**
+ * Cancel a learning: stop its job, wait until it ended, then delete its run.
+ * @param {string} base - the path of the type.
+ * @param {string} job - the job id.
+ * @param {HTMLElement} error - where a refusal is written.
+ * @param {Function} done - called after the run was deleted.
+ * @returns {Promise<false|undefined>} false keeps the dialog open when the learning did not end as canceled.
+ */
+async function cancelAndRemove(base, job, error, done) {
+  try {
+    await cancelJob(job);
+    const state = await endedState(job);
+    if (state !== "cancelled") {
+      error.textContent = t(state === null ? "ui.models.run.cancel_slow" : "ui.models.run.cancel_late");
+      return false;
+    }
+  } catch (cause) {
+    error.textContent = errorText(cause);
+    return false;
+  }
+  return remove(`${base}/runs/${encodeURIComponent(job)}`, error, done);
+}
+
+/**
+ * Open the confirmation of Cancel for a running learning: it stops now and its run is deleted, unlike Pause.
+ * @param {string} base - the path of the type (`/api/projects/<id>/types/<type>`).
+ * @param {string} job - the job id of the learning.
+ * @param {Function} done - called after the run was deleted.
+ */
+export function askCancelLearning(base, job, done) {
+  const error = el("p", { class: "field-error", role: "alert" });
+  const body = el("div", {}, el("p", { text: t("ui.models.run.cancel_goes") }), el("p", { text: t("ui.models.runs.delete_stays") }), error);
+  openDialog({ title: t("ui.models.run.cancel_title"), body, actions: [{ label: t("ui.models.run.cancel_confirm"), kind: "danger", onClick: () => cancelAndRemove(base, job, error, done) }] });
 }
 
 /**

@@ -590,7 +590,7 @@ function paintWorking(s, found) {
   const history = found.history ?? [];
   const stopping = found.cancel_requested === true;
   s.workingCancel.disabled = stopping;
-  s.workingCancel.replaceChildren(icon("pause"), el("span", { text: t(stopping ? "ui.models.run.stopping" : "ui.models.run.pause") }));
+  s.workingCancel.replaceChildren(icon("pause"), el("span", { text: t(stopping ? "ui.models.run.pausing" : "ui.models.run.pause") }));
   // once an epoch was checked, a fine-tuning of classes can end there and keep its best epoch
   const family = s.ctx.families.find((item) => item.id === found.family);
   const keeping = s.keptJob === found.job;
