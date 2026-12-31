@@ -19,8 +19,8 @@ from continuous_learning.ml.measure.compare_multi import compare_multi, is_multi
 from continuous_learning.ml.measure.compare_segment import compare_segment
 from continuous_learning.projects.project_models import ANOMALY, require_type
 from continuous_learning.web.api.deps import ImagesDep, LabelsDep, SchedulerDep
-from continuous_learning.web.api.projects.projects_api import TYPE_PATH
-from continuous_learning.web.api.system.jobs_api import JobOut, job_out
+from continuous_learning.web.api.job_schemas import JobOut, job_out
+from continuous_learning.web.api.schemas import TYPE_PATH
 
 router = APIRouter(prefix="/api")
 

@@ -9,7 +9,7 @@ from continuous_learning.ml.versions.history import read_notes, version_history,
 from continuous_learning.ml.versions.models import version_card
 from continuous_learning.projects.project_models import require_type
 from continuous_learning.web.api.deps import ProjectsDep, VersionNumber
-from continuous_learning.web.api.projects.projects_api import TYPE_PATH, Strict
+from continuous_learning.web.api.schemas import TYPE_PATH, Strict
 
 router = APIRouter(prefix="/api")
 

@@ -18,8 +18,8 @@ from continuous_learning.archive.writer import ArchiveOptions
 from continuous_learning.core.errors_archive import ArchiveFolderNotFound
 from continuous_learning.core.system_folders import absolute_path, ensure_confirmed, ensure_outside_workspace
 from continuous_learning.web.api.deps import FamiliesDep, ProjectsDep, SchedulerDep
-from continuous_learning.web.api.projects.projects_api import Strict
-from continuous_learning.web.api.system.jobs_api import JobOut, job_out
+from continuous_learning.web.api.job_schemas import JobOut, job_out
+from continuous_learning.web.api.schemas import Strict
 from continuous_learning.web.api.typed_path import TypedPath
 
 router = APIRouter(prefix="/api")

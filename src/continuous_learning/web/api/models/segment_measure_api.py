@@ -21,7 +21,7 @@ from continuous_learning.ml.segmentation.measure import overlay_png, read_views
 from continuous_learning.ml.versions.models import version_card
 from continuous_learning.projects.project_models import require_type
 from continuous_learning.web.api.deps import ImagesDep, LabelsDep, OffsetQuery, VersionNumber
-from continuous_learning.web.api.projects.projects_api import TYPE_PATH
+from continuous_learning.web.api.schemas import TYPE_PATH
 
 router = APIRouter(prefix="/api", tags=["segmentation measure"])
 

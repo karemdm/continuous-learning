@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 from continuous_learning.projects.image_records import IMAGE_TRASHED
 from continuous_learning.web.api.deps import ImageTrashDep, OffsetQuery
 from continuous_learning.web.api.images.images_schemas import REMOVE_MAX, ImageIds
-from continuous_learning.web.api.projects.projects_api import Strict
+from continuous_learning.web.api.schemas import IdsOut, Strict
 
 router = APIRouter(prefix="/api")
 
@@ -32,12 +32,6 @@ class TrashListOut(BaseModel):
 
     total: int
     items: list[TrashedOut]
-
-
-class IdsOut(BaseModel):
-    """The ids a trash route changed."""
-
-    ids: list[str]
 
 
 class TrashIds(Strict):

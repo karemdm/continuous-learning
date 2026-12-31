@@ -29,8 +29,8 @@ from continuous_learning.ml.search.text_report import (
 )
 from continuous_learning.ml.search.towers import default_towers
 from continuous_learning.web.api.deps import ComponentsDep, DevicesDep, ImagesDep, SchedulerDep
-from continuous_learning.web.api.projects.projects_api import Strict
-from continuous_learning.web.api.system.jobs_api import JobOut, job_out
+from continuous_learning.web.api.job_schemas import JobOut, job_out
+from continuous_learning.web.api.schemas import Strict
 
 router = APIRouter(prefix="/api")
 QUERY_MAX = 200

@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from continuous_learning.labeling.classes.pace import pace_of, read_time, window_start
 from continuous_learning.projects.goals import MAX_PER_CLASS, MIN_PER_CLASS, read_goal, write_goal
 from continuous_learning.web.api.deps import CheckedTypeDep, ImagesDep, LabelsDep
-from continuous_learning.web.api.projects.projects_api import TYPE_PATH, Strict
+from continuous_learning.web.api.schemas import TYPE_PATH, Strict
 
 router = APIRouter(prefix="/api")
 

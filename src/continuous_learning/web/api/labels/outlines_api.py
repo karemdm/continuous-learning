@@ -37,7 +37,7 @@ from continuous_learning.labeling.shapes.mask_review import KINDS
 from continuous_learning.web.api.deps import LabelsDep
 from continuous_learning.web.api.images.images_views import parse_ids
 from continuous_learning.web.api.labels.mask_suggestions import version_gives_scores
-from continuous_learning.web.api.projects.projects_api import TYPE_PATH
+from continuous_learning.web.api.schemas import TYPE_PATH
 
 router = APIRouter(prefix="/api")
 

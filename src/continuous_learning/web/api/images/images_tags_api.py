@@ -9,8 +9,7 @@ from pydantic import BaseModel, Field
 
 from continuous_learning.web.api.deps import ImagesDep, TagsDep
 from continuous_learning.web.api.images.images_schemas import REMOVE_MAX
-from continuous_learning.web.api.images.images_trash_api import IdsOut
-from continuous_learning.web.api.projects.projects_api import Strict
+from continuous_learning.web.api.schemas import IdsOut, Strict
 
 router = APIRouter(prefix="/api")
 

@@ -27,7 +27,7 @@ from continuous_learning.web.api.deps import (
     SchedulerDep,
     workspace_root,
 )
-from continuous_learning.web.api.projects.projects_api import Strict
+from continuous_learning.web.api.schemas import Strict
 
 router = APIRouter(prefix="/api/storage")
 

@@ -10,7 +10,7 @@ from continuous_learning.ml.versions.errors import image_errors as errors_of_ima
 from continuous_learning.ml.versions.errors import model_errors as errors_of_version
 from continuous_learning.projects.project_models import require_type
 from continuous_learning.web.api.deps import ImagesDep, LabelsDep, OffsetQuery, VersionNumber
-from continuous_learning.web.api.projects.projects_api import TYPE_PATH
+from continuous_learning.web.api.schemas import TYPE_PATH
 
 router = APIRouter(prefix="/api")
 

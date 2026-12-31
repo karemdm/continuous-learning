@@ -32,7 +32,7 @@ from continuous_learning.ml.detection.box_predictions import (
 )
 from continuous_learning.ml.versions.models import list_cards, version_dir, write_card
 from continuous_learning.ml.versions.versions import list_runs, read_answers, read_order, write_current
-from continuous_learning.web.api.system.jobs_api import job_out
+from continuous_learning.web.api.job_schemas import job_out
 
 WAIT = 60
 

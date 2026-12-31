@@ -1,0 +1,1 @@
+- Internal: `Strict`, `TYPE_PATH`, `IdsOut` and the job shapes move out of the routers into `web/api/schemas.py` and `job_schemas.py`, and a rule keeps routers from importing from one another.

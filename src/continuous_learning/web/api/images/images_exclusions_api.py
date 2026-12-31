@@ -14,8 +14,7 @@ from pydantic import Field
 from continuous_learning.core.errors_projects import ProjectBusy
 from continuous_learning.web.api.deps import ImagesDep, LabelsDep, SchedulerDep, TasksDep
 from continuous_learning.web.api.images.images_schemas import REMOVE_MAX, ImageIds
-from continuous_learning.web.api.images.images_trash_api import IdsOut
-from continuous_learning.web.api.projects.projects_api import Strict
+from continuous_learning.web.api.schemas import IdsOut, Strict
 
 router = APIRouter(prefix="/api")
 

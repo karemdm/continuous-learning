@@ -9,7 +9,7 @@ from continuous_learning.core.folder_browse import browse
 from continuous_learning.core.folder_create import create_folder
 from continuous_learning.core.quick_places import quick_places
 from continuous_learning.web.api.deps import ProjectsDep
-from continuous_learning.web.api.projects.projects_api import Strict
+from continuous_learning.web.api.schemas import Strict
 from continuous_learning.web.api.typed_path import OptionalTypedPath, TypedPath
 
 router = APIRouter(prefix="/api")

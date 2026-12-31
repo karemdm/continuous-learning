@@ -23,7 +23,7 @@ from continuous_learning.ml.measure.likely_choice import write_choice
 from continuous_learning.ml.versions.models import list_cards, version_card, write_card
 from continuous_learning.ml.versions.promote import make_current
 from continuous_learning.ml.versions.versions import list_runs, read_current, run_summary, write_current
-from continuous_learning.web.api.system.jobs_api import job_out
+from continuous_learning.web.api.job_schemas import job_out
 
 WAIT = 60
 

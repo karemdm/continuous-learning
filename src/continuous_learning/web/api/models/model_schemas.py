@@ -5,8 +5,8 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from continuous_learning.ml.envs.devices import AUTO
-from continuous_learning.web.api.projects.projects_api import Strict
-from continuous_learning.web.api.system.jobs_api import JobOut
+from continuous_learning.web.api.job_schemas import JobOut
+from continuous_learning.web.api.schemas import Strict
 from continuous_learning.web.api.typed_path import TypedPath
 
 

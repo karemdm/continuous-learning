@@ -57,7 +57,7 @@ from continuous_learning.web.api.labels.labels_schemas import (
 from continuous_learning.web.api.labels.labels_views import bulk_out, label_out, summary_out
 from continuous_learning.web.api.labels.own_checks import check_own_label
 from continuous_learning.web.api.models.auto_learn_state import AfterLabelWrite
-from continuous_learning.web.api.projects.projects_api import TYPE_PATH
+from continuous_learning.web.api.schemas import TYPE_PATH
 
 router = APIRouter(prefix="/api")
 

@@ -43,7 +43,7 @@ from continuous_learning.web.api.imports.labeled_import_api import (
     SuggestionOut,
     sets_out,
 )
-from continuous_learning.web.api.system.jobs_api import JobOut
+from continuous_learning.web.api.job_schemas import JobOut
 
 router = APIRouter(prefix="/api")
 

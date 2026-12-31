@@ -52,8 +52,8 @@ from continuous_learning.web.api.imports.labeled_import_api import (
     choices_of,
     sets_out,
 )
-from continuous_learning.web.api.projects.projects_api import Strict
-from continuous_learning.web.api.system.jobs_api import JobOut, job_out
+from continuous_learning.web.api.job_schemas import JobOut, job_out
+from continuous_learning.web.api.schemas import Strict
 from continuous_learning.web.api.typed_path import OptionalTypedPath, TypedPath
 
 router = APIRouter(prefix="/api")

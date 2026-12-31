@@ -30,7 +30,7 @@ from continuous_learning.ml.versions.versions import (
     read_order,
     write_current,
 )
-from continuous_learning.web.api.system.jobs_api import job_out
+from continuous_learning.web.api.job_schemas import job_out
 
 
 def test_two_trainings_asked_at_once_queue_one_job_and_other_settings_queue_another(kit, at_once):

@@ -11,7 +11,7 @@ from continuous_learning.ml.measure.by_group_read import group_metrics
 from continuous_learning.projects.project_models import require_type
 from continuous_learning.web.api.deps import ImagesDep, LabelsDep, TagsDep, VersionNumber
 from continuous_learning.web.api.models.model_group_schemas import CompareGroupsOut, GroupsOut
-from continuous_learning.web.api.projects.projects_api import TYPE_PATH
+from continuous_learning.web.api.schemas import TYPE_PATH
 
 router = APIRouter(prefix="/api")
 

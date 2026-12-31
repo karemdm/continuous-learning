@@ -31,7 +31,7 @@ from continuous_learning.ml.curation.regions import (
 from continuous_learning.ml.curation.selection import selected_ids
 from continuous_learning.projects.project_models import default_type
 from continuous_learning.web.api.deps import ImagesDep, TasksDep
-from continuous_learning.web.api.projects.projects_api import Strict
+from continuous_learning.web.api.schemas import Strict
 
 router = APIRouter(prefix="/api")
 

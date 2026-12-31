@@ -13,8 +13,7 @@ from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.labeling.classes.filters import class_filter
 from continuous_learning.web.api.deps import ImagesDep, LabelsDep, MarksDep, NotesDep, TasksDep
 from continuous_learning.web.api.images.images_schemas import REMOVE_MAX
-from continuous_learning.web.api.images.images_trash_api import IdsOut
-from continuous_learning.web.api.projects.projects_api import TYPE_PATH, Strict
+from continuous_learning.web.api.schemas import TYPE_PATH, IdsOut, Strict
 
 router = APIRouter(prefix="/api")
 

@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from continuous_learning.ml.envs.devices import AUTO
 from continuous_learning.ml.learning.learn import FAMILY_ID
 from continuous_learning.web.api.models.auto_learn_state import AutoOut
-from continuous_learning.web.api.projects.projects_api import Strict
+from continuous_learning.web.api.schemas import Strict
 
 HeadName = Literal["auto", "prototype", "ridge", "knn"]
 

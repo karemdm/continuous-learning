@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from continuous_learning.labeling.checks.issues import Limits
 from continuous_learning.web.api.deps import CheckSettingsDep, ProjectsDep
 from continuous_learning.web.api.labels.geometry_issues_api import ISLAND_COUNT_MAX, PIXELS_MAX, LimitsOut
-from continuous_learning.web.api.projects.projects_api import Strict
+from continuous_learning.web.api.schemas import Strict
 
 router = APIRouter(prefix="/api")
 

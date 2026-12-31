@@ -14,7 +14,7 @@ from continuous_learning.labeling.classes.filters import ensure_classifier_type
 from continuous_learning.ml.embeddings.unknown_report import ignore, unignore, unknown_report
 from continuous_learning.projects.project_models import require_type
 from continuous_learning.web.api.deps import CheckedTypeDep, ImagesDep, LabelsDep
-from continuous_learning.web.api.projects.projects_api import TYPE_PATH, Strict
+from continuous_learning.web.api.schemas import TYPE_PATH, Strict
 
 router = APIRouter(prefix="/api")
 IGNORE_MAX = 3000  # the most images one request leaves out (a cluster is at most this)
