@@ -15,7 +15,7 @@
 
 /* tiles: a toggle per check, with its count and its share of the images */
 .cur-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: var(--space-3); }
-.cur-tile { display: grid; grid-template-columns: auto 1fr; gap: var(--space-2) var(--space-3); align-items: center; padding: var(--space-3); text-align: start; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); cursor: pointer; }
+.cur-tile { display: grid; grid-template-columns: auto 1fr; gap: var(--space-2) var(--space-3); align-items: start; padding: var(--space-3); text-align: start; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); cursor: pointer; }
 .cur-tile:hover { border-color: var(--border-strong); }
 .cur-tile[aria-pressed="true"] { border-color: var(--selected); background: var(--selected-soft); box-shadow: 0 0 0 1px var(--selected); }
 .cur-tile.is-empty { color: var(--text-2); }
@@ -28,7 +28,9 @@
 .cur-tile.is-pending .cur-tile-label { color: var(--text-2); }
 .cur-tile.is-partial:not([aria-pressed="true"]) { border-style: dashed; border-color: var(--border-strong); }  /* a count on some images only */
 .cur-tile-text { display: grid; line-height: 1.2; }
-.cur-tile-count { font-family: var(--mono); font-size: var(--text-lg); font-weight: 600; }
+/* the count reads as the figures of the stat cards (Overview, Evaluate): the system stack, strong, tabular; the tiles
+   of a row start at the top, so their counts share one line whatever the text under them */
+.cur-tile-count { font: var(--weight-strong) var(--text-xl) / 1.75rem var(--font); font-variant-numeric: tabular-nums; }
 .cur-tile-count.is-pending { color: var(--text-2); }  /* the dash of a check with no count yet */
 .cur-tile-count.is-running { font-family: inherit; font-size: var(--text-sm); font-weight: 400; }  /* "Running" reads as a word, not a figure */
 .cur-tile-count.is-running { animation: beat 1.4s ease-in-out infinite; }  /* it beats: a result does not */
@@ -43,7 +45,7 @@
 /* the panel of the active check */
 .cur-panel { display: grid; gap: var(--space-3); padding: var(--space-4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
 .cur-panel-title { margin: 0; font-size: var(--text-md); }
-.cur-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); gap: var(--space-3); }
+.cur-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: var(--space-3); }  /* fit: one group spans the card, its pictures in as many columns as fit */
 .cur-group { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); }
 .cur-group-head { margin: 0; font-weight: 600; }
 /* 8rem: the longest role chip (pt "Reservada para medir") stays whole on its one line */
@@ -209,13 +211,13 @@
    so the page never scrolls sideways) */
 @media (min-width: 1440px), (max-width: 767px) {
   .cur-tiles { display: flex; flex-wrap: wrap; gap: var(--space-1_5); }
-  .cur-tile { position: relative; display: inline-flex; gap: var(--space-2); padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1); overflow: hidden; border-radius: var(--radius-pill); }
+  .cur-tile { position: relative; display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1); overflow: hidden; border-radius: var(--radius-pill); }
   .cur-tile-icon { inline-size: 1.5rem; block-size: 1.5rem; border-radius: 50%; }
   .cur-tile-icon .icon { inline-size: var(--icon-sm); block-size: var(--icon-sm); }
   .cur-tile-text { display: flex; align-items: baseline; gap: var(--space-1_5); white-space: nowrap; }
   .cur-tile-find { display: none; }
   .cur-tile.is-partial .cur-tile-find { display: inline; }  /* a count on some images only says so, even as a chip */
-  .cur-tile-count { font-size: var(--text-md); }
+  .cur-tile-count { font-size: var(--text-md); line-height: 1.25rem; }
   .cur-tile-bar { display: none; }  /* a 2 px share line on a pill read as a stray line under it: the count says it */
 }
 

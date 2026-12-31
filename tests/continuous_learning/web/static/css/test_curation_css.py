@@ -82,3 +82,10 @@ def test_each_of_curation_and_map_shows_only_its_own_parts():
     css = read_static("css", "curation.css")
     assert ".curation > [hidden], .cur-head[hidden] { display: none; }" in css
     assert "tiles" not in css.split('.curation[data-mode="map"] {')[1].split("}")[0]
+
+
+def test_a_group_spans_the_card_and_the_counts_of_the_checks_share_one_line_in_the_stat_style():
+    css = read_static("css", "curation.css")
+    assert ".cur-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));" in css
+    assert "align-items: start; padding: var(--space-3); text-align: start;" in css  # tops line up in a row
+    assert ".cur-tile-count { font: var(--weight-strong) var(--text-xl) / 1.75rem var(--font);" in css
