@@ -117,7 +117,7 @@ const APART_REASON = "unreachable_apart";
  * @param {Object|null|undefined} used - `likely_level` of its card.
  * @param {string} type - the annotation type (the anomaly type answers Likely abnormal).
  * @param {{status?: string, min_support?: number, examples?: number, checking?: boolean}|null} [own] - how the version
- *   calibrated its own level (`head.likely`, with the examples it set it on; `checking` for the checking examples of
+ *   calibrated its own level (`head.likely`, with the examples it set it on; `checking` for the validation examples of
  *   a fine-tune): a version with no level says why.
  * @returns {string} the sentence, or "" for a version made before the level was kept and for one with no level and
  *   no reason given here.

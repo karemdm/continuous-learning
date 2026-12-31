@@ -85,7 +85,7 @@ export function warningTexts(warned) {
 }
 
 /**
- * Say what the checking examples of a fine-tuning are, and that they are not the images kept to measure.
+ * Say what the validation examples of a fine-tuning are, and that they are not the images kept to measure.
  * @param {{train?: number}|null|undefined} split - the split of the examples of the run or of its version.
  * @returns {Array<HTMLElement>} the line (none without a split).
  */

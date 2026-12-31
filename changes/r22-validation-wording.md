@@ -1,0 +1,1 @@
+- The validation examples a fine-tune sets aside no longer share a word with Check labels: they are named validation examples in both languages (the run card, the charts, the Likely note and the share option), and the notes say the share is set under More options when you learn.
