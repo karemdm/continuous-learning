@@ -38,9 +38,12 @@ def test_reference_option_reaches_the_request(tmp_path, extra, expected):
         (["--layout", "csv"], "layout", "csv"),
         ([], "output", None),
         (["--output", "semantic"], "output", "semantic"),
+        ([], "task", None),
+        (["--task", "3", "--format", "yolo"], "task", 3),
+        (["--task", "3", "--layout", "csv"], "task", 3),
     ],
 )
-def test_the_layout_and_the_output_reach_the_request_only_when_given(tmp_path, extra, name, expected):
+def test_the_layout_output_and_task_reach_the_request_only_when_given(tmp_path, extra, name, expected):
     args = build_parser().parse_args(["export", "--project", "p1", "--no-wait", *extra, str(tmp_path)])
     transport = FakeTransport()
     export_project(transport, args)
@@ -172,7 +175,8 @@ def test_the_end_of_an_export_says_how_many_images_kept_to_measure_it_left_out()
 @pytest.mark.parametrize(
     ("options", "needs"),
     [
-        (["--task", "2"], "--task needs --results"),
+        (["--training-set", "--task", "2"], "--task cannot go with --training-set"),
+        (["--model", "1", "--task", "2"], "--task cannot go with --model"),
         (["--tag", "cat"], "--tag needs --results"),
         (["--model", "1", "--output", "instance"], "--output cannot go with --model"),
         (["--training-set", "--layout", "csv"], "--layout cannot go with --training-set"),

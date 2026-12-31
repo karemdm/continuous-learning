@@ -150,21 +150,29 @@ def measure_text(measure: dict[str, Any] | None) -> str:
     return "not measured"
 
 
-def version_cells(card: dict[str, Any], current: int | None) -> tuple[str, ...]:
+def version_cells(
+    card: dict[str, Any], current: int | None, suggesting: int | None = None
+) -> tuple[str, ...]:
     """Split a version into the cells of its line.
 
     Args:
         card: the card of the version, as the API gives it.
         current: the number of the current version, or None when none was chosen.
+        suggesting: the number of the version that writes the suggestions (the newest while none was
+            chosen), or None when there is none.
 
     Returns:
         ``m<number>`` (as the app names it), the family, the local date and minute it was made and its
-        measure, with ``current`` after the measure for the current version and ``without model files``
-        for a version imported without the files of its model (it cannot suggest nor be exported).
+        measure, with ``current`` after the measure for the chosen version, ``current (newest, not
+        pinned)`` for the version that suggests while none was chosen, as the screens call it, and
+        ``without model files`` for a version imported without the files of its model (it cannot suggest
+        nor be exported).
     """
     measure = measure_text(card.get("measure"))
     if card.get("number") == current:
         measure += "  current"
+    elif current is None and suggesting is not None and card.get("number") == suggesting:
+        measure += "  current (newest, not pinned)"
     if card.get("model_files_missing"):
         measure += "  without model files"
     created = card.get("created")
@@ -198,10 +206,12 @@ def versions_text(result: object) -> str:
         result: the answer of the models route.
 
     Returns:
-        A header and one line per version in columns, newest first; ``No versions.`` when there is none.
+        A header and one line per version in columns, newest first, the version that writes the
+        suggestions marked; ``No versions.`` when there is none.
     """
     assert isinstance(result, dict)
-    rows = [version_cells(card, result.get("current")) for card in result["models"]]
+    current, suggesting = result.get("current"), result.get("suggesting")
+    rows = [version_cells(card, current, suggesting) for card in result["models"]]
     return columns_text([HEADER, *rows]) if rows else "No versions."
 
 
