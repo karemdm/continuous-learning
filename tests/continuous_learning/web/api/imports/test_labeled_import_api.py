@@ -491,6 +491,7 @@ def test_the_default_teaches_ten_per_class_and_keeps_the_rest_as_reference(clien
         "paired": 0,
         "agree": 0,
         "floor": 10,
+        "same_video": 0,
     }
 
 

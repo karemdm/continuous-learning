@@ -154,8 +154,9 @@ function nearParams(project, measure, short) {
  * @param {Object} card - the version shown.
  * @param {number|null} suggesting - the version the suggestions come from.
  * @param {Array<Object>} cards - every version.
- * @param {{total: number, per_class?: Object<string, number>}|null} kept - the images kept to measure now
- *   (`labels/summary`), or null when unknown.
+ * @param {{total: number, per_class?: Object<string, number>, same_video?: number}|null} kept - the images kept to
+ *   measure now (`labels/summary`; `same_video`: the ones in a segment of a video cut into segments), or null when
+ *   unknown.
  * @param {number|null} unlabeled - the images nobody labeled yet, or null when unknown (none: the step to label more
  *   images leads to the images kept to measure instead, the only ones left to add as examples).
  * @returns {HTMLElement} the band.
@@ -185,6 +186,10 @@ function drawNext(project, card, suggesting, cards, kept, unlabeled) {
   }[step];
   const verdict = verdictOf(card, SHAPE_TYPES.has(project.type));
   const said = verdict ? [el("p", { class: "evaluate-verdict", text: verdict.text }), verdict.perfect ? el("p", { class: "notice-inline", role: "note", text: t("ui.evaluate.verdict.perfect") }) : null] : [];
+  // frames kept to measure from a video cut into segments: the examples may come from the same video
+  if (verdict && (kept?.same_video ?? 0) > 0) {
+    said.push(el("p", { class: "notice-inline", role: "note", text: t("ui.evaluate.verdict.same_video") }));
+  }
   // the current version, when another one measures clearly better on the same images kept to measure (it then
   // replaces the line that says to compare, so the advice comes once)
   const better = card.number === suggesting ? betterVersion(cards, suggesting) : null;

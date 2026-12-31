@@ -163,6 +163,7 @@ def test_summary_and_the_images_list_filter_with_real_counts(client, pid, ids):
             "paired": 0,
             "agree": 0,
             "floor": 10,
+            "same_video": 0,
         },
         "damaged": [],
         "boxes_per_class": {"c001": 0, "c002": 0},
@@ -1023,3 +1024,14 @@ def test_every_label_write_lets_the_type_learn_again_on_its_own():
         if method in {"POST", "PUT", "DELETE"}
     }
     assert writes and all(after_label_write in hooks for hooks in writes.values())
+
+
+def test_the_summary_counts_the_images_kept_to_measure_in_a_segment_of_a_video(client, pid, ids, monkeypatch):
+    for image_id in ids:
+        put(client, pid, image_id, "c001", 0)
+    client.post(reserve_url(pid), json={"image_ids": ids[:2]})
+    summary_url = f"/api/projects/{pid}/types/classification/labels/summary"
+    assert client.get(summary_url).json()["reference"]["same_video"] == 0
+    groups = {ids[0]: "video:v#1", ids[1]: "video:v#0|video:v#1", ids[2]: "video:v#0"}
+    monkeypatch.setattr(labels_api, "measure_groups", lambda folder: groups)
+    assert client.get(summary_url).json()["reference"]["same_video"] == 1
