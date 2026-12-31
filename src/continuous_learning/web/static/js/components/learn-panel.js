@@ -90,6 +90,8 @@ function modelsQuery(type, options) {
  * @param {Function} [options.known] - gives the `GET .../models` the screen read last (Models reads it for its tabs):
  *   the first drawing and `refresh()` use it instead of reading it again; what the panel does itself (a learning that
  *   ended, Learn again on its own, Change version) still reads it. Not for a family chosen in the request (anomaly).
+ * @param {Function} [options.knownUnlabeled] - gives the images nobody labeled, from the summary of the labels the screen
+ *   read last (Models reads it): the panel does not read the summary again; null or undefined reads it.
  * @param {Array<Object>|null} [options.families] - the family catalogue the screen already read (`GET /api/families`):
  *   the panel uses it instead of reading the families of its kind again (Models); null reads them.
  * @param {boolean} [options.multiLabel] - the project gives each image one, several or no class: the tooltip of the
@@ -100,8 +102,8 @@ function modelsQuery(type, options) {
  *   button (put it in a header), the card (progress, result and hint; put it under the header), `refresh()` (read
  *   the state again; call it after labels change), `busy()` and `latest()` (the card the result line describes, the current version or else the newest, or null).
  */
-export function createLearnPanel({ projectId, type, signal, onLearned, onStarted = () => undefined, onState = () => undefined, onBusy = () => undefined, onPaused = () => undefined, getOptions = null, getBlock = () => "", isReady = () => true, primary = false, compact = false, fold = false, onOpenVersion = null, autoLearn = false, toTrain = false, openFold = true, goalLine = false, known = null, jobs = null, families = null, multiLabel = false }) {
-  const s = createState({ projectId, type, signal, onLearned, onStarted, onState, onBusy, onPaused, getOptions, getBlock, isReady, compact, fold, onOpenVersion, toTrain, openFold, goalLine, known, jobs, families, multiLabel });
+export function createLearnPanel({ projectId, type, signal, onLearned, onStarted = () => undefined, onState = () => undefined, onBusy = () => undefined, onPaused = () => undefined, getOptions = null, getBlock = () => "", isReady = () => true, primary = false, compact = false, fold = false, onOpenVersion = null, autoLearn = false, toTrain = false, openFold = true, goalLine = false, known = null, knownUnlabeled = null, jobs = null, families = null, multiLabel = false }) {
+  const s = createState({ projectId, type, signal, onLearned, onStarted, onState, onBusy, onPaused, getOptions, getBlock, isReady, compact, fold, onOpenVersion, toTrain, openFold, goalLine, known, knownUnlabeled, jobs, families, multiLabel });
   buildElements(s, primary, autoLearn);
   registerLearnCommand(s.button, s.reason, () => act(s), signal);
   paint(s);
@@ -468,7 +470,7 @@ async function refresh(s, fresh = true) {
     const known = fresh || query !== "" ? null : s.known?.();
     s.info = s.learnable ? known ?? await api(`${base}/models${query}`, { quiet: true }) : { models: [], state: null };
     s.unseen = s.learnable ? await readUnseen(base, s.info) : null;
-    s.unlabeled = s.learnable && !s.toTrain ? await readUnlabeled(base) : 0;
+    s.unlabeled = s.learnable && !s.toTrain ? (s.knownUnlabeled?.() ?? await readUnlabeled(base)) : 0;
     s.paused = s.learnable ? await findPausedJob(s.projectId, (item) => ownJob(s, item)) : null;
     if (type === ANOMALY && s.learnable) {
       s.normalId = (await api(`${base}/classes`, { quiet: true })).classes.find((item) => item.reserved === true)?.id ?? null;

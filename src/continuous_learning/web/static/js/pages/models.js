@@ -57,10 +57,10 @@ async function loadModels(project, families) {
 /**
  * Take the numbers of the examples the Train panel shows from the summary of the labels.
  * @param {Object|null} summary - the answer of `GET .../labels/summary`, or null when it could not be read.
- * @returns {{reference: Object|null, images: number|null, inProgress: number}} the numbers.
+ * @returns {{reference: Object|null, images: number|null, inProgress: number, unlabeled: number|null}} the numbers.
  */
 function summaryNumbers(summary) {
-  return { reference: summary?.reference ?? null, images: summary?.total_images ?? null, inProgress: summary?.status?.in_progress ?? 0 };
+  return { reference: summary?.reference ?? null, images: summary?.total_images ?? null, inProgress: summary?.status?.in_progress ?? 0, unlabeled: summary === null ? null : summary.unlabeled ?? 0 };
 }
 
 /**
@@ -247,6 +247,7 @@ function mountModels(root, project, data, signal, restart) {
     reference: data.reference,
     images: data.images,
     inProgress: data.inProgress,
+    unlabeled: data.unlabeled,
     info: () => m.info,
     current: () => m.current,
     reload: () => reloadModels(m),
