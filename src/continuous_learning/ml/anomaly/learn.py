@@ -52,7 +52,7 @@ from continuous_learning.core.phases import MEASURE, SUGGEST, WRITE, announce, d
 from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject, utc_now
-from continuous_learning.data.groups import kept_apart, load_groups
+from continuous_learning.data.groups import kept_apart, measure_groups
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.review import shown_level_counts, side_rejections
 from continuous_learning.labeling.labels import Labels
@@ -263,8 +263,7 @@ def read_examples(run: AnomalyRun) -> None:
     if len(run.normal_ids) < minimum_normal(run.choice.family):
         raise NotEnoughNormal(len(run.normal_ids), minimum_normal(run.choice.family), MIN_NORMAL)
     run.records = images.active(project_id)
-    found = load_groups(run.project_dir)
-    run.near = {} if found is None else found.by_image
+    run.near = measure_groups(run.project_dir)
     folders = {i: run.records[i].group for i in run.normal_ids if i in run.records}
     run.groups, run.left_out = leave_out_groups(run.normal_ids, folders, run.near)
     run.entries = open_entries(run.labels, project_id, run.annotation_type)

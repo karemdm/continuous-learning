@@ -41,7 +41,7 @@ from continuous_learning.core.errors_ml import ModelFilesMissing, ModelNotFound
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.stamp_cache import StampCache, file_stamp
 from continuous_learning.core.storage import JsonObject, read_json, write_bytes, write_json
-from continuous_learning.data.groups import load_groups
+from continuous_learning.data.groups import measure_groups
 from continuous_learning.data.media.exclusions import excluded_in, exclusion_fingerprint
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.curation.roles import RoleChange, RoleChanges, role_changes
@@ -429,15 +429,14 @@ def write_card(
 
 
 def write_near(path: Path, project_dir: Path, ids: Sequence[str]) -> None:
-    """Keep the near-duplicate groups a version was measured with, so a later embedding does not change them.
+    """Keep the groups a version was measured with (near-copies and videos), so a later embedding keeps them.
 
     Args:
         path: the file (``near.json`` next to the card).
         project_dir: the project folder (its groups now are the ones the learning just used).
         ids: the images kept to measure and the examples of the version.
     """
-    found = load_groups(project_dir)
-    by_image = {} if found is None else found.by_image
+    by_image = measure_groups(project_dir)
     kept = {image_id: by_image[image_id] for image_id in sorted(set(ids)) if image_id in by_image}
     write_json(path, {"format_version": FORMAT_VERSION, "groups": kept})
 

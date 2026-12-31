@@ -51,7 +51,7 @@ from continuous_learning.core.phases import MEASURE, WRITE, announce
 from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import LIGHT, Scheduler
 from continuous_learning.core.storage import JsonObject, utc_now
-from continuous_learning.data.groups import load_groups
+from continuous_learning.data.groups import measure_groups
 from continuous_learning.data.media.exclusions import excluded_in
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.review import shown_level_counts
@@ -238,8 +238,7 @@ def predict_unlabelled(run: LearnRun) -> None:
         run: the state; it gets the head, the entries and the predictions.
     """
     run.log.write(step=LEARNING, support={"images": len(run.support_ids)})
-    stored = load_groups(run.project_dir)
-    near = {} if stored is None else stored.by_image
+    near = measure_groups(run.project_dir)
     groups = [near.get(image_id, image_id) for image_id in run.support_ids]
     run.model = fit(run.vectors, run.support_classes, run.head, groups)
     _, page = run.labels.list_images(
@@ -267,8 +266,7 @@ def measure_head(run: LearnRun) -> bool:
     """
     run.log.write(step=MEASURING)
     announce(run.context, MEASURE)
-    stored = load_groups(run.project_dir)
-    run.by_image = {} if stored is None else stored.by_image
+    run.by_image = measure_groups(run.project_dir)
     reference_total = sum(1 for entry in run.entries.values() if entry is not None and entry.in_evaluation)
     found = (run.model, run.predictions, run.ids)
     run.model, run.predictions, run.likely_level = classification_level(

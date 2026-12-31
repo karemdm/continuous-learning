@@ -9,7 +9,7 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
 
 from continuous_learning.core.errors_ml import CoverageNotAvailable
-from continuous_learning.data.groups import load_groups
+from continuous_learning.data.groups import measure_groups
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.anomaly.anomaly import FLOOR_PER_SIDE
@@ -146,12 +146,10 @@ def threshold_of(
     card = version_card(project_dir, annotation_type, number)
     if annotation_type != ANOMALY:
         raise CoverageNotAvailable(number, "type")
-    found = load_groups(project_dir)
+    groups = measure_groups(project_dir)
     entries = open_entries(labels, project_id, annotation_type)
     normal = normal_class(project, annotation_type)
-    sides, left_out = version_sides(
-        project_dir, number, entries, {} if found is None else found.by_image, normal
-    )
+    sides, left_out = version_sides(project_dir, number, entries, groups, normal)
     abnormal = int(sides[1].sum())
     answer: dict[str, Any] = {
         "model": number,

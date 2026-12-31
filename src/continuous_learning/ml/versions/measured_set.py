@@ -5,6 +5,8 @@ of those images and of its examples (``near.json``). The blocks of Evaluate that
 group, the Likely curve) start from them, so a later embedding with other groups, or images reserved after
 the version learned, do not change the set they measure: every block of one version reads the same images as
 its card. A version made before these files were kept is read with the project's current groups and images.
+The frames of a video never change their video, so the kept groups are always joined with the videos
+(``data/groups.with_videos``).
 """
 
 from collections.abc import Mapping
@@ -12,6 +14,7 @@ from pathlib import Path
 
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.storage import read_json
+from continuous_learning.data.groups import video_groups, with_videos
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.ml.versions.models import FORMAT_VERSION, NEAR_FILE, read_check, version_dir
 
@@ -44,7 +47,7 @@ def as_measured(
         project_dir: the project folder.
         number: the version.
         entries: image id to label index entry now.
-        groups: the near-duplicate groups of the project now.
+        groups: the groups of the project now (``data/groups.measure_groups``).
 
     Returns:
         The entries without the images kept to measure that were not when the version was made, and the
@@ -58,4 +61,4 @@ def as_measured(
         if kept is None or entry is None or not entry.in_evaluation or image_id in kept
     }
     near = read_near(project_dir, number)
-    return chosen, dict(groups) if near is None else near
+    return chosen, dict(groups) if near is None else with_videos(near, video_groups(project_dir))

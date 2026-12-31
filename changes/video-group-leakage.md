@@ -1,0 +1,1 @@
+- The leakage rule of every measure leaves out the frames of a video that holds an example of the version.

@@ -14,7 +14,7 @@ from fastapi import APIRouter, Request
 
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.groups import load_groups
+from continuous_learning.data.groups import measure_groups
 from continuous_learning.data.media.exclusions import excluded_in
 from continuous_learning.labeling.classes.constants import (
     BOX_TYPES,
@@ -239,8 +239,7 @@ def models(
     entries = open_entries(labels, project_id, annotation_type)
     advice = None
     if annotation_type in CLASSIFIER_TYPES:
-        found = load_groups(project_dir)
-        groups = {} if found is None else found.by_image
+        groups = measure_groups(project_dir)
         advice = finetune_advice(project_dir, annotation_type, state.per_class, stored, entries, groups)
     source = (
         derived.availability(images.projects.get(project_id), project_dir, families, annotation_type)

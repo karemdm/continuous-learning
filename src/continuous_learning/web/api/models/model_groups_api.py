@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Query
 
 from continuous_learning.core.errors_labels import InvalidRequest
-from continuous_learning.data.groups import load_groups
+from continuous_learning.data.groups import measure_groups
 from continuous_learning.ml.measure.by_group_compare import compare_groups
 from continuous_learning.ml.measure.by_group_read import group_metrics
 from continuous_learning.projects.project_models import require_type
@@ -49,7 +49,7 @@ def model_compare_groups(
     if a == b:
         raise InvalidRequest("b")
     require_type(images.projects.get(project_id), annotation_type)
-    found = load_groups(images.projects.path_of(project_id))
+    groups = measure_groups(images.projects.path_of(project_id))
     return CompareGroupsOut.model_validate(
         compare_groups(
             labels,
@@ -59,7 +59,7 @@ def model_compare_groups(
             annotation_type,
             (a, b),
             by,
-            {} if found is None else found.by_image,
+            groups,
         )
     )
 
@@ -93,7 +93,7 @@ def model_groups(
         ``answers_not_kept``, ``output`` for regions, ``size`` for a type without objects).
     """
     require_type(images.projects.get(project_id), annotation_type)
-    found = load_groups(images.projects.path_of(project_id))
+    groups = measure_groups(images.projects.path_of(project_id))
     return GroupsOut.model_validate(
         group_metrics(
             labels,
@@ -103,6 +103,6 @@ def model_groups(
             annotation_type,
             number,
             by,
-            {} if found is None else found.by_image,
+            groups,
         )
     )

@@ -13,7 +13,7 @@ from continuous_learning.core.phases import announce
 from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject, utc_now
-from continuous_learning.data.groups import load_groups
+from continuous_learning.data.groups import measure_groups
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.filters import ensure_shape_type
 from continuous_learning.labeling.labels import Labels
@@ -110,8 +110,7 @@ def run_measure(
         {**dict.fromkeys(reading.classes, reading.region_threshold), **reading.thresholds},
         reading.nms_iou,
     )
-    found_groups = load_groups(project_dir)
-    groups = {} if found_groups is None else found_groups.by_image
+    groups = measure_groups(project_dir)
     examples = read_support(project_dir, number) or []
     subset = choose_reference(measure_reading, entries, examples, groups)
     inputs: JsonObject = {

@@ -27,7 +27,7 @@ from continuous_learning.core.phases import announce
 from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject, utc_now
-from continuous_learning.data.groups import kept_apart, load_groups
+from continuous_learning.data.groups import kept_apart, measure_groups
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.filters import ensure_box_type
 from continuous_learning.labeling.classes.label_index import LabelEntry
@@ -359,8 +359,7 @@ def run_measure(
     classes = [str(name) for name in card["classes"]]
     weights = version_dir(project_dir, number) / str(card["artefact"]["files"][0])
     entries = open_entries(labels, project_id, annotation_type)
-    found_groups = load_groups(project_dir)
-    groups = {} if found_groups is None else found_groups.by_image
+    groups = measure_groups(project_dir)
     examples = read_support(project_dir, number) or []
     subset = choose_reference(labels, project_id, annotation_type, entries, examples, groups)
     targets = subset.ids
