@@ -12,6 +12,8 @@ extras that stay, of the core and of the application itself, which are never rem
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from continuous_learning.core.errors_ml import MlPythonUnavailable
+from continuous_learning.ml.envs.devices import DeviceProbe
 from continuous_learning.ml.envs.orphans import requirement_name
 
 APP_PACKAGE = "continuous-learning"
@@ -120,16 +122,19 @@ class StandaloneExtra:
         extra: the extra (``umap``, ``onnx``, ``video``).
         requires: the import names that tell it is installed in the ML Python.
         licence: the licence block shown before installing (``code``).
+        optional: import names the probe also looks for, which the feature uses when they are there
+            (``onnxruntime`` checks an exported file; the export works without it).
     """
 
     extra: str
     requires: tuple[str, ...]
     licence: dict[str, str]
+    optional: tuple[str, ...] = ()
 
 
 STANDALONE_EXTRAS: dict[str, StandaloneExtra] = {
     "umap": StandaloneExtra("umap", ("umap", "sklearn"), {"code": "BSD-3-Clause"}),
-    "onnx": StandaloneExtra("onnx", ("onnx", "onnxruntime"), {"code": "Apache-2.0, MIT"}),
+    "onnx": StandaloneExtra("onnx", ("onnx",), {"code": "Apache-2.0, MIT"}, ("onnxruntime",)),
     "video": StandaloneExtra("video", ("cv2",), {"code": "Apache-2.0"}),
 }
 
@@ -140,7 +145,26 @@ def standalone_modules() -> list[str]:
     Returns:
         The names.
     """
-    return [name for item in STANDALONE_EXTRAS.values() for name in item.requires]
+    return [name for item in STANDALONE_EXTRAS.values() for name in (*item.requires, *item.optional)]
+
+
+def missing_extra(devices: DeviceProbe, extra: str) -> list[str]:
+    """Tell which modules of a standalone extra the ML Python lacks, once it answers.
+
+    Args:
+        devices: the device probe.
+        extra: the standalone extra (``onnx``, ``video``, ``umap``).
+
+    Returns:
+        The import names of the extra not installed there (empty when it is installed).
+
+    Raises:
+        MlPythonUnavailable: if the ML Python does not answer, so nothing can be told about the extra.
+    """
+    probe = devices.get()
+    if not probe.ok:
+        raise MlPythonUnavailable(probe.python, str(probe.error_params.get("reason", "")))
+    return probe.missing(STANDALONE_EXTRAS[extra].requires)
 
 
 def extra_requirements(extra: str) -> list[str]:

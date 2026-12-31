@@ -55,7 +55,6 @@ from continuous_learning.ml.segmentation import measuring, sam, segment
 from continuous_learning.ml.segmentation import predict as segment_predict
 from continuous_learning.ml.segmentation.sam_helper import SamHelpers
 from continuous_learning.ml.versions import model_export
-from continuous_learning.ml.versions.model_export import MODULES as EXPORT_MODULES
 from continuous_learning.ml.versions.models import list_cards
 from continuous_learning.ml.video import video_job
 from continuous_learning.projects.annotation_types import AnnotationTypes
@@ -327,7 +326,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         components = Components()
         app.state.components = components
         app.state.examples = Examples()
-        modules = [*families.requires(), *components.requires(), *EXPORT_MODULES, *standalone_modules()]
+        modules = [*families.requires(), *components.requires(), *standalone_modules()]
         python = resolve_ml_python(settings.ml_python, workspace.root, default_ml_python())
         probe = DeviceProbe(python, modules, cache=workspace.root / "cache" / "device-probe.json")
         app.state.devices = probe
