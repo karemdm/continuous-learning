@@ -17,6 +17,7 @@ from continuous_learning.core.errors_projects import ClassNotFound, TypeNotAvail
 from continuous_learning.labeling.classes import store as store_module
 from continuous_learning.labeling.classes.constants import (
     ACCEPTED_BATCH,
+    HUMAN,
 )
 from continuous_learning.labeling.classes.summaries import ObjectImport
 
@@ -333,6 +334,16 @@ def test_reserving_a_box_image_keeps_its_boxes_and_the_complete_mark_as_the_refe
     assert labels.box_dataset(pid) == []  # a reserved image never teaches
     assert labels.promote_reference(pid, [ids[0]], annotation_type="detection").boxes == 2
     assert labels.get(pid, ids[0], annotation_type="detection").complete
+
+
+def test_boxes_accepted_in_a_batch_are_never_kept_to_measure(labels, boxes_project):
+    pid, ids = boxes_project
+    for number, iid in enumerate(ids):
+        made = box("c002", [0.1, 0.1, 0.5, 0.5], source=ACCEPTED_BATCH if number < 2 else HUMAN)
+        labels.set_boxes(pid, iid, [box("c003", [0.5, 0.5, 0.4, 0.4]), made], 0, complete=True)
+    assert set(labels.reserve_share(pid, 90, annotation_type="detection").updated) <= {ids[2], ids[3]}
+    report = labels.reserve(pid, [ids[0]], annotation_type="detection")
+    assert (report.updated, [item.code for item in report.failed]) == ((), ["not_reservable"])
 
 
 def test_reserving_a_share_of_boxes_draws_for_the_rarest_class(labels, boxes_project):
