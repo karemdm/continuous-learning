@@ -8,6 +8,7 @@ from continuous_learning.core.errors_data import SplitShares
 from continuous_learning.data.export import split as split_module
 from continuous_learning.data.export.split import (
     DEFAULT_SHARES,
+    DRIFT_POINTS,
     NO_OBJECT,
     TEST,
     TRAIN,
@@ -15,6 +16,7 @@ from continuous_learning.data.export.split import (
     Links,
     SplitImage,
     SplitOptions,
+    actual_shares,
     batch_groups,
     check_shares,
     class_counts,
@@ -229,5 +231,35 @@ def test_covering_counts_the_classes_of_each_part_once_whatever_the_number_of_cl
     }
     calls = []
     monkeypatch.setattr(split_module, "class_counts", lambda items: calls.append(1) or class_counts(items))
-    cover_classes(placed, {name: 30 for name in names}, [TRAIN, VAL, TEST], 0)
+    cover_classes(placed, {name: 30 for name in names}, [TRAIN, VAL, TEST], (0, DEFAULT_SHARES))
     assert len(calls) == 3
+
+
+def skewed_images():
+    """Many images of two common classes and 30 rare classes of three images each."""
+    found = images({"common": 60, "usual": 40})
+    for number in range(30):
+        found += images({f"rare{number:02d}": 3})
+    return found
+
+
+def test_covering_rare_classes_keeps_the_shares_within_the_drift():
+    found = skewed_images()
+    split = split_images(found, SplitOptions())
+    total = len(found)
+    for part, share in zip((TRAIN, VAL, TEST), DEFAULT_SHARES, strict=True):
+        assert abs(len(split.parts[part]) - total * share / 100) <= total * DRIFT_POINTS / 100 + 1
+
+
+def test_covering_moves_nothing_when_the_classes_are_already_spread():
+    found = images({"a": 40, "b": 40})
+    covered = split_images(found, SplitOptions())
+    plain = split_images(found, SplitOptions(stratify=False))
+    assert [len(covered.parts[part]) for part in (TRAIN, VAL, TEST)] == [56, 12, 12]
+    assert len(plain.parts[TRAIN]) == 56
+
+
+def test_the_actual_shares_are_the_images_of_each_part_in_percent():
+    split = split_images(images({"a": 100, "b": 100}), SplitOptions(stratify=False, group=False))
+    assert actual_shares(split) == {TRAIN: 70, VAL: 15, TEST: 15}
+    assert actual_shares(split_images([], SplitOptions())) == {TRAIN: 0, VAL: 0, TEST: 0}

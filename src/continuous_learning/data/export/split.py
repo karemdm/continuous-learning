@@ -22,8 +22,10 @@ classes in the same proportion. The split is:
   them), so the test part holds the check images the app measured on.
 - **Every part holds every class** when stratifying: a class with ``FEW_IMAGES`` images or more gets at least
   one image in each part with a share, also when images kept to measure (test only) are included. A unit moves
-  from a part that keeps the class (``cover_classes``); when the images of the class stay together in one unit
-  or are all kept to measure, the part stays without it and the preview says so (``empty_parts``).
+  from a part that keeps the class (``cover_classes``), but only while no part drifts more than
+  ``DRIFT_POINTS`` points from its share; when the images of the class stay together in one unit, are all kept
+  to measure or the move would drift too far, the part stays without it and the preview says so
+  (``empty_parts``). The preview also gives the shares the split really has (``actual_shares``).
 - **Reproducible**: the order of the units comes from a hash of the seed and their smallest image id, so the
   same seed and the same labels always give the same split, whatever the order of the images.
 """
@@ -44,6 +46,9 @@ SHARE_TOTAL = 100
 DEFAULT_SEED = 0
 NO_OBJECT = ""  # the stratum of an image without a class or an object (never a class id)
 FEW_IMAGES = 3  # a class with fewer images than this in a part gets a warning in the preview
+DRIFT_POINTS = 5  # how far (in points of the images) covering the classes may move a part from its share
+DIFFERS_POINTS = 2  # the preview says so when a part is this many points or more from its share
+DRIFT_FLOOR = 2  # but a part may always drift by this many images, so a tiny set can still cover its classes
 
 
 @dataclass(frozen=True)
@@ -332,7 +337,7 @@ def split_images(items: Iterable[SplitImage], options: SplitOptions) -> Split:
         wants.take(part, unit)
         placed[part].append(unit)
     if options.stratify:
-        cover_classes(placed, counts, open_parts, options.seed)
+        cover_classes(placed, counts, open_parts, (options.seed, shares))
     ids = {part: sorted(item.image_id for unit in group for item in unit) for part, group in placed.items()}
     return Split({part: tuple(keys) for part, keys in ids.items()}, len(units))
 
@@ -353,21 +358,27 @@ def required_classes(counts: Mapping[str, int]) -> list[str]:
 
 
 def cover_classes(
-    placed: dict[str, list[list[SplitImage]]], counts: Mapping[str, int], open_parts: Sequence[str], seed: int
+    placed: dict[str, list[list[SplitImage]]],
+    counts: Mapping[str, int],
+    open_parts: Sequence[str],
+    plan: tuple[int, Sequence[int]],
 ) -> None:
     """Move units so that every part with a share holds an image of each class that has enough images.
 
     The shares decide the placing, but a tiny set can leave a part without a class. A unit then moves from a
     part that keeps an image of every required class of the unit after the move. Units with an image kept to
-    measure stay in test. When no unit can move, the part stays without the class (the preview says so).
-    The choice depends only on the seed and the image ids, so the same seed gives the same split.
+    measure stay in test. A unit moves only while the source keeps at least its share less ``DRIFT_POINTS`` of
+    the images and the target stays within its share plus as much (``drift_room``), so the split stays
+    close to the shares asked for. When no unit can move, the part stays without the class (the preview says
+    so). The choice depends only on the seed and the image ids, so the same seed gives the same split.
 
     Args:
         placed: the units of each part (changed in place).
         counts: the images of each class in the whole split.
         open_parts: the parts with a share.
-        seed: the seed of the order of the units.
+        plan: the seed of the order of the units, and the shares of train, validation and test.
     """
+    seed, shares = plan
     required = required_classes(counts)
     held = {part: class_counts(item for unit in units for item in unit) for part, units in placed.items()}
     free = {  # the units a part can give: none with an image kept to measure
@@ -378,7 +389,8 @@ def cover_classes(
         for part in open_parts:
             if held[part][name] > 0:
                 continue
-            found = donor_unit(free, held, (name, part), set(required), seed)
+            room = drift_room(placed, shares, part)
+            found = donor_unit(free, held, (name, part), set(required), (seed, room))
             if found is not None:
                 source, unit = found
                 for units in (placed, free):
@@ -389,12 +401,35 @@ def cover_classes(
                 held[part].update(moved)
 
 
+def drift_room(
+    placed: Mapping[str, Sequence[Sequence[SplitImage]]], shares: Sequence[int], target: str
+) -> dict[str, int]:
+    """Give how many images each part may give to a part without drifting too far from the shares.
+
+    Args:
+        placed: the units of each part.
+        shares: the shares of train, validation and test.
+        target: the part that receives.
+
+    Returns:
+        By source part, the most images a unit may have to move from it to ``target``: its images above its
+        share less the drift, and no more than ``target`` can take up to its share plus the drift. The
+        drift is ``DRIFT_POINTS`` of the images, at least ``DRIFT_FLOOR`` images.
+    """
+    sizes = {part: sum(len(unit) for unit in units) for part, units in placed.items()}
+    total = sum(sizes.values())
+    drift = max(DRIFT_FLOOR, round(total * DRIFT_POINTS / SHARE_TOTAL))
+    wanted = {part: total * share / SHARE_TOTAL for part, share in zip(PARTS, shares, strict=True)}
+    take = int(wanted[target] + drift - sizes[target])
+    return {part: min(int(sizes[part] - wanted[part] + drift), take) for part in sizes}
+
+
 def donor_unit(
     free: Mapping[str, Sequence[list[SplitImage]]],
     held: Mapping[str, Counter[str]],
     lacking: tuple[str, str],
     required: set[str],
-    seed: int,
+    limits: tuple[int, Mapping[str, int]],
 ) -> tuple[str, list[SplitImage]] | None:
     """Find the unit to move to a part that lacks a class.
 
@@ -403,19 +438,22 @@ def donor_unit(
         held: the images of each class in each part.
         lacking: the class the target part lacks, and that part.
         required: the classes every part must hold.
-        seed: the seed of the order of the units.
+        limits: the seed of the order of the units, and the most images each source part may
+            give (``drift_room``).
 
     Returns:
-        The part and the unit: the smallest unit with the class that is free to move and whose part keeps an
-        image of each required class of the unit (a hash of the seed and its smallest id on a tie), or None.
+        The part and the unit: the smallest unit with the class that is free to move, that fits in the room
+        and whose part keeps an image of each required class of the unit (a hash of the seed and its smallest
+        id on a tie), or None.
     """
+    seed, room = limits
     name, target = lacking
     found: list[tuple[tuple[int, str], str, list[SplitImage]]] = []
     for source, units in free.items():
         if source == target:
             continue
         for unit in units:
-            if not any(name in item.strata for item in unit):
+            if len(unit) > room[source] or not any(name in item.strata for item in unit):
                 continue
             inside = class_counts(unit)
             if all(held[source][other] - inside[other] >= 1 for other in inside if other in required):
@@ -528,3 +566,16 @@ def empty_parts(
         for part in checked
         if counts[part][class_id] == 0
     ]
+
+
+def actual_shares(split: Split) -> dict[str, int]:
+    """Give the share of the images each part really has.
+
+    Args:
+        split: the split.
+
+    Returns:
+        By part, its images in percent of all, rounded (0 for every part when there is no image).
+    """
+    total = sum(len(ids) for ids in split.parts.values())
+    return {part: round(len(ids) * SHARE_TOTAL / total) if total else 0 for part, ids in split.parts.items()}

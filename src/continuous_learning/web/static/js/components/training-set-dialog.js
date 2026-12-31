@@ -94,7 +94,7 @@ function splitBody(s) {
  */
 export function previewTable(preview, type = "") {
   const few = new Set(preview.few.map((item) => `${item.class}/${item.part}`));
-  const head = el("tr", {}, el("th", { scope: "col", text: t("ui.trainset.preview.class") }), ...PARTS.map((part) => el("th", { scope: "col", class: "num", text: `${t(PART_TEXT[part])} · ${preview.shares[part]}%` })));
+  const head = el("tr", {}, el("th", { scope: "col", text: t("ui.trainset.preview.class") }), ...PARTS.map((part) => el("th", { scope: "col", class: "num", text: `${t(PART_TEXT[part])} · ${preview.actual[part]}%` })));
   const rows = preview.classes.map((item) => el("tr", {}, el("th", { scope: "row", text: item.name }), ...PARTS.map((part) => {
     const count = preview.parts[part].classes[item.id] ?? 0;
     const low = few.has(`${item.id}/${part}`);
@@ -105,6 +105,19 @@ export function previewTable(preview, type = "") {
   }
   const total = el("tr", { class: "trainset-total" }, el("th", { scope: "row", text: t("ui.trainset.preview.images") }), ...PARTS.map((part) => el("td", { class: "num", text: formatNumber(preview.parts[part].images) })));
   return el("div", { class: "table-frame trainset-table" }, el("table", { class: "table" }, el("caption", { class: "sr-only", text: t("ui.trainset.preview.title") }), el("thead", {}, head), el("tbody", {}, ...rows, total)));
+}
+
+/**
+ * Write the note that the split is not the one asked for, with both sets of shares; null when it is close.
+ * @param {Object} preview - the answer of the preview.
+ * @returns {HTMLElement|null} the note, or null when the shares are the ones asked for.
+ */
+export function differsNote(preview) {
+  if (!preview.differs) {
+    return null;
+  }
+  const join = (shares) => PARTS.map((part) => `${shares[part]}%`).join(" / ");
+  return el("p", { class: "muted", role: "note", text: t("ui.trainset.preview.differs", { asked: join(preview.shares), actual: join(preview.actual) }) });
 }
 
 /**
@@ -143,7 +156,7 @@ function showPreview(s, preview) {
     s.preview.replaceChildren(el("p", { class: "muted", text: t("ui.trainset.preview.empty") }));
     return;
   }
-  s.preview.replaceChildren(el("p", { class: "muted", text: t("ui.trainset.preview.total", { count: images, shown: formatNumber(images) }) }), previewTable(preview, s.project.type), fewWarning(preview));
+  s.preview.replaceChildren(el("p", { class: "muted", text: t("ui.trainset.preview.total", { count: images, shown: formatNumber(images) }) }), previewTable(preview, s.project.type), differsNote(preview), fewWarning(preview));
 }
 
 /**

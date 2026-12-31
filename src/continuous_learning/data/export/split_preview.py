@@ -9,12 +9,14 @@ from collections import Counter
 
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.export.split import (
+    DIFFERS_POINTS,
     FEW_IMAGES,
     NO_OBJECT,
     PARTS,
     Split,
     SplitImage,
     SplitOptions,
+    actual_shares,
     empty_parts,
     few_images,
     part_counts,
@@ -89,7 +91,9 @@ def preview_split(labels: Labels, project_id: str, annotation_type: str, options
         options: the shares, seed, stratification, grouping and whether the images kept to measure go in.
 
     Returns:
-        ``seed``, ``shares`` (by part), ``units`` (groups of images placed together), ``parts`` (by part:
+        ``seed``, ``shares`` (by part, as asked), ``actual`` (by part, the share the split really has, in
+        percent), ``differs`` (True when a part is ``split.DIFFERS_POINTS`` points or more from its share),
+        ``units`` (groups of images placed together), ``parts`` (by part:
         ``images`` and ``classes``, the images of each class id that has some, and ``no_object``, the images
         without one), ``classes`` (``id`` and ``name`` of the classes of the type with images, in the order of
         the type) and ``few``: ``class``, ``part`` and ``images`` for each class with fewer than
@@ -111,9 +115,13 @@ def preview_split(labels: Labels, project_id: str, annotation_type: str, options
     known = [item for item in project.classes_of(annotation_type) if item.id in present]
     few = few_images(counts, [item.id for item in known], options.shares)
     empty = empty_parts(counts, [item.id for item in known], options.shares)
+    asked = dict(zip(PARTS, options.shares, strict=True))
+    actual = actual_shares(split)
     return {
         "seed": options.seed,
-        "shares": dict(zip(PARTS, options.shares, strict=True)),
+        "shares": asked,
+        "actual": actual,
+        "differs": any(abs(actual[part] - asked[part]) >= DIFFERS_POINTS for part in PARTS) and bool(items),
         "units": split.units,
         "parts": {part: part_json(split, counts[part], part) for part in PARTS},
         "classes": [{"id": item.id, "name": item.name} for item in known],
