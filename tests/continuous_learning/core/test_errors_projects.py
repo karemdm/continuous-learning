@@ -31,3 +31,9 @@ def test_an_error_with_a_path_logs_it_and_shows_none(caplog):
     assert raised.params["path"].endswith("i0001.json")  # kept for the code that handles the error
     for lang in ("en", "pt"):
         assert "secret-folder" not in raised.translate(lang)
+
+
+def test_a_damaged_label_of_a_project_names_its_file_and_not_the_folders():
+    raised = DamagedFile(Path("C:/secret-folder/projects/p0001/labels/ab12.json"))
+    assert raised.public_params == {"file": "labels/ab12.json"}
+    assert DamagedFile(Path("C:/secret-folder/other/p0001/labels/ab12.json")).public_params == {}

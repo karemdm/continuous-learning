@@ -43,7 +43,7 @@ def test_a_label_the_app_could_not_read_or_with_an_unknown_class_or_level_is_ref
 
 def test_without_the_classes_of_the_project_only_the_shape_is_checked():
     check_label("labels/ab.json", label(suggestions=[{**GUESS, "class": "c999"}]), None)
-    with pytest.raises(TypeError):
+    with pytest.raises(AttributeError):
         check_label("labels/ab.json", label(image_classes=["c001"]), None)
 
 
