@@ -454,6 +454,40 @@ def test_the_queue_is_read_every_few_seconds_only_while_the_panel_is_open_and_th
 
 
 @needs_node
+def test_the_pages_hear_of_the_queue_only_when_a_job_starts_moves_on_or_ends():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        let timer = null;
+        window.setInterval = (callback) => { timer = callback; return 1; };
+        let heard = 0;
+        document.addEventListener("cl:queue", () => { heard += 1; });
+        panel.hidden = true;
+        await start([job({ id: "a", state: "running", progress: { done: 1, total: 4 } })]);
+        button.click();  // the panel is open: the queue is read at every tick
+        await settle();
+        const read = async () => { timer(); await settle(); return heard; };
+        const out = [heard, await read(), await read()];
+        jobs = [job({ id: "a", state: "running", progress: { done: 2, total: 4 } })];
+        out.push(await read(), await read());
+        jobs = [job({ id: "a", state: "done" }), job({ id: "b", state: "queued" })];
+        out.push(await read(), await read());
+        return out;
+        """,
+    )
+    assert shown == [
+        0,
+        0,
+        0,
+        1,
+        1,
+        2,
+        2,
+    ]  # nothing while idle; once per step and once per job that ends or waits
+
+
+@needs_node
 def test_a_running_job_with_an_estimate_says_the_time_left_and_one_without_it_or_waiting_does_not():
     shown = dom_run(
         MODULE,

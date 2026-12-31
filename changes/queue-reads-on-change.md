@@ -1,0 +1,1 @@
+- Overview, Data and Models no longer read the project's jobs again at every Activity read while nothing in the queue changes.
