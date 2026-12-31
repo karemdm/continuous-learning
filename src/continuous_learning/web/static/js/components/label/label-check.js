@@ -153,7 +153,7 @@ export function buildCheck(s, screen) {
   s.check = c;
   s.onFlagged = (change) => afterFlag(s, change);
   s.flagChecks = (image) => isChecking(s) && c.screen.labeled(s, image);  // a flag here checks the image
-  s.reviewFilter.element.querySelector(".review-row-upper")?.append(c.button);
+  s.reviewFilter.element.querySelector(".review-end")?.append(c.button);
   s.root.querySelector("#label-layout").before(c.element);
   paintWhich(s);
   paintCheck(s);

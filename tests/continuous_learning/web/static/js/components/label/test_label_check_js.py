@@ -57,7 +57,7 @@ const layout = document.createElement("div");
 layout.setAttribute("id", "label-layout");
 root.append(layout);
 const upper = document.createElement("div");
-upper.className = "review-row-upper";
+upper.className = "review-end";
 const review = document.createElement("div");
 review.append(upper);
 const s = { root, queue, classes: [], project: { id: "p1", type: "detection" }, base: "/api/projects/p1/types/detection", signal: new AbortController().signal,

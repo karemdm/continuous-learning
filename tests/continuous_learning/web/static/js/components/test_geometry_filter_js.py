@@ -14,7 +14,7 @@ globalThis.fetch = async (url) => {
 const calls = [];
 const makeState = (over = {}) => {
   const upper = document.createElement("div");
-  upper.className = "review-row-upper";
+  upper.className = "review-end";
   const element = document.createElement("div");
   element.append(upper);
   return {
@@ -47,7 +47,7 @@ def test_isIssues_is_true_only_for_the_issues_filter():
 
 
 @needs_node
-def test_the_chip_is_added_to_the_upper_row_and_shows_the_count_once_read():
+def test_the_chip_is_added_to_the_end_of_the_filter_and_shows_the_count_once_read():
     shown = dom_run(
         MODULE,
         PAGE

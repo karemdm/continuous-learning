@@ -107,8 +107,9 @@
   .review-filter > .review-learn-first[hidden] { display: none; }
   .review-row-lower .review-include { flex: 1 1 auto; }
   .review-row-lower { order: 1; }  /* the levels follow the order menu; Show everything ends the row */
-  .review-everything { order: 2; }
-  #data-filters .review-everything { order: 0; }  /* in Data it ends the first row in every view, never moves */
+  .review-end { order: 2; }
+  .review-row-lower:has(> .review-end) { flex: 1 1 auto; }  /* the levels and the end wrap as one row, the end at its right */
+  #data-filters .review-end { order: 0; }  /* in Data it ends the first row in every view, never moves */
   #data-filters .review-row-lower { flex-basis: 100%; }  /* so the levels or the states start the next row */
   /* the line of a newer version shares the row: one line that ends in an ellipsis, its words on hover */
   .review-source { flex: 1 1 14rem; min-inline-size: 0; }

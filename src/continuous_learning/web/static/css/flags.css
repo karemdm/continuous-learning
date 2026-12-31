@@ -53,8 +53,9 @@
    keeps only the pressed button: the segments, Show everything and the hints do not apply to the walk */
 .label-check-open { flex: none; min-block-size: var(--control-row); }
 .label-check-open[aria-pressed="true"] { background: var(--brand-soft); box-shadow: inset 0 0 0 1px var(--brand); }
-.review-filter:has(.label-check-open[aria-pressed="true"]) > :not(.review-row-upper),
-.review-filter:has(.label-check-open[aria-pressed="true"]) .review-row-upper > :not(.label-check-open) { display: none; }
+.review-filter:has(.label-check-open[aria-pressed="true"]) > :not(.review-row-upper, .review-row-lower),
+.review-filter:has(.label-check-open[aria-pressed="true"]) :is(.review-row-upper, .review-row-lower) > :not(.review-end),
+.review-filter:has(.label-check-open[aria-pressed="true"]) .review-end > :not(.label-check-open) { display: none; }
 .label-check { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-1) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
 .label-check[hidden] { display: none; }
 .label-check-title { flex: none; margin: 0; font-size: var(--text-md); font-weight: var(--weight-strong); }

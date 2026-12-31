@@ -228,9 +228,11 @@ def test_the_queue_toolbar_is_one_row_from_1280_px_and_the_order_explanation_wai
     css = read_label_css()
     wide = css[css.index("@media (min-width: 1280px)") :].split("\n}\n")[0]
     assert ".review-row-upper" in wide and "display: contents" in wide
-    assert ".review-everything { order: 2; }" in wide
+    assert ".review-end { order: 2; }" in wide
+    # in Label the end closes the row of the levels: they wrap as one row, the end at its right
+    assert ".review-row-lower:has(> .review-end) { flex: 1 1 auto; }" in wide
     # in Data, Show everything ends the first row in every view: the levels start the next one
-    assert "#data-filters .review-everything { order: 0; }" in wide
+    assert "#data-filters .review-end { order: 0; }" in wide
     assert "#data-filters .review-row-lower { flex-basis: 100%; }" in wide
     # Show everything is on screen at every width from 768 px, in Label as in Data
     # (never hidden by a narrow row)
@@ -240,7 +242,7 @@ def test_the_queue_toolbar_is_one_row_from_1280_px_and_the_order_explanation_wai
     assert "border-style: dashed" not in css[css.index(".chip-level {") :].split("\n")[0]
     # the levels and Accept the Likely stay one block, so the button never wraps alone
     assert ".review-row-upper { display: contents; }" in wide and ".review-row-lower { order: 1; }" in wide
-    assert ".review-row-lower:has" not in wide
+    assert "display: contents" not in wide[wide.index(".review-row-lower") :].split("\n")[0]
     # a row below 1800 px drops the icons of the levels and the word Order: pt keeps Check labels on the row
     lean = css[css.index("@container review (max-width: 1799px)") :].split("\n}\n")[0]
     assert ".chip-level .suggest-icon" in lean and ".review-order-label" in lean
