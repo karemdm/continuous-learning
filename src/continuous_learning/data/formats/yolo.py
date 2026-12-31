@@ -26,9 +26,11 @@ large) is named in ``ShapeScan.unreadable`` and its image is imported with no sh
 
 **Writing** (``yolo_boxes_label``, ``yolo_shapes_label``, ``yolo_classes`` and the ``data.yaml``): the
 layout and the rules of an export are told in ``boxes.py`` and ``shapes.py``. The number of a class is the
-number its name has when every class is named by a whole number (a dataset read without a names file), so a
-round trip keeps the numbers and the gaps are named by their own number; otherwise it is the position among
-the classes (``yolo_numbers``, ``numbered_by_source``).
+number it had in the YOLO dataset it was imported from with a names file (``ProjectClass.source_number``), so
+a round trip keeps the numbers and the gaps take the names of that file; a class added later comes after
+them. Without such numbers, it is the number its name has when every class is named by a whole number (a
+dataset read without a names file), the gaps named by their own number; otherwise it is the position among
+the classes (``yolo_numbers``, ``keeps_numbers``).
 """
 
 import math
@@ -607,32 +609,95 @@ def numbered_by_source(classes: Sequence[ProjectClass]) -> bool:
     )
 
 
-def yolo_numbers(classes: Sequence[ProjectClass]) -> list[int]:
-    """Give the YOLO number of each class.
+def has_source_numbers(classes: Sequence[ProjectClass]) -> bool:
+    """Tell whether a class came from a YOLO dataset with a names file and keeps its number there.
 
     Args:
         classes: the classes of the annotation type.
 
     Returns:
-        By position, the number its name gives when every class is named by a whole number
-        (``numbered_by_source``), else its position from 0.
+        True when a class has a ``source_number``.
     """
+    return any(item.source_number is not None for item in classes)
+
+
+def keeps_numbers(classes: Sequence[ProjectClass]) -> bool:
+    """Tell whether a YOLO export writes the numbers of the source dataset instead of the positions.
+
+    Args:
+        classes: the classes of the annotation type.
+
+    Returns:
+        True when a class has a source number or every class is named by a whole number.
+    """
+    return has_source_numbers(classes) or numbered_by_source(classes)
+
+
+def source_numbers(classes: Sequence[ProjectClass], names: Sequence[str]) -> list[int]:
+    """Give the YOLO number of each class of an annotation type imported from a YOLO dataset.
+
+    Args:
+        classes: the classes of the annotation type.
+        names: the class names of that dataset, by number.
+
+    Returns:
+        By position, the source number of the class; a class without one (or with a number an earlier class
+        has) gets the next number after the names and the source numbers, in order.
+    """
+    taken: set[int] = set()
+    kept: list[int | None] = []
+    for item in classes:
+        number = item.source_number
+        kept.append(None if number is None or number in taken else number)
+        if number is not None:
+            taken.add(number)
+    free = max(len(names), max(taken, default=-1) + 1)
+    numbers = []
+    for number in kept:
+        if number is None:
+            number, free = free, free + 1
+        numbers.append(number)
+    return numbers
+
+
+def yolo_numbers(classes: Sequence[ProjectClass], names: Sequence[str] = ()) -> list[int]:
+    """Give the YOLO number of each class.
+
+    Args:
+        classes: the classes of the annotation type.
+        names: the class names of the YOLO dataset they were imported from, by number
+            (``Project.source_names_of``).
+
+    Returns:
+        By position, the source number (``source_numbers``) when a class has one; else the number its name
+        gives when every class is named by a whole number (``numbered_by_source``); else its position from 0.
+    """
+    if has_source_numbers(classes):
+        return source_numbers(classes, names)
     if numbered_by_source(classes):
         return [int(item.name) for item in classes]
     return list(range(len(classes)))
 
 
-def numbered_names(classes: Sequence[ProjectClass]) -> list[str]:
+def numbered_names(classes: Sequence[ProjectClass], names: Sequence[str] = ()) -> list[str]:
     """Give the class names by YOLO number, from 0 to the highest.
 
     Args:
         classes: the classes of the annotation type.
+        names: the class names of the YOLO dataset they were imported from, by number.
 
     Returns:
-        The name at each number; a number no class has is named by itself.
+        The name at each number, up to the last name of the dataset when the classes keep its numbers; a
+        number no class has then takes the name of the dataset, else it is named by itself.
     """
-    by_number = {number: item.name for number, item in zip(yolo_numbers(classes), classes, strict=True)}
-    return [by_number.get(position, str(position)) for position in range(max(by_number, default=-1) + 1)]
+    gaps = names if has_source_numbers(classes) else ()
+    numbers = yolo_numbers(classes, names)
+    by_number = {number: item.name for number, item in zip(numbers, classes, strict=True)}
+    last = max(max(by_number, default=-1) + 1, len(gaps))
+    return [
+        by_number.get(position, gaps[position] if position < len(gaps) else str(position))
+        for position in range(last)
+    ]
 
 
 def yolo_boxes_label(image: BoxImage, numbers: Sequence[int] | None = None) -> str | None:
@@ -653,16 +718,17 @@ def yolo_boxes_label(image: BoxImage, numbers: Sequence[int] | None = None) -> s
     return "" if image.complete else None
 
 
-def yolo_classes(classes: Sequence[ProjectClass]) -> str:
+def yolo_classes(classes: Sequence[ProjectClass], names: Sequence[str] = ()) -> str:
     """Build ``classes.txt``.
 
     Args:
         classes: the classes of the annotation type.
+        names: the class names of the YOLO dataset they were imported from, by number.
 
     Returns:
         One name per line, by YOLO number (``numbered_names``).
     """
-    return "".join(f"{name}\n" for name in numbered_names(classes))
+    return "".join(f"{name}\n" for name in numbered_names(classes, names))
 
 
 def yaml_text(value: str) -> str:
@@ -677,35 +743,37 @@ def yaml_text(value: str) -> str:
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def yolo_yaml(classes: Sequence[ProjectClass]) -> str:
+def yolo_yaml(classes: Sequence[ProjectClass], source: Sequence[str] = ()) -> str:
     """Build ``data.yaml`` (the dataset file Ultralytics-style tools read).
 
     Args:
         classes: the classes of the annotation type.
+        source: the class names of the YOLO dataset they were imported from, by number.
 
     Returns:
         The YAML: the folder (``.``), ``train`` and ``val`` (both ``images``, the export is not split) and
         ``names`` as a map of number to name.
     """
     names = "".join(
-        f"  {position}: {yaml_text(name)}\n" for position, name in enumerate(numbered_names(classes))
+        f"  {position}: {yaml_text(name)}\n" for position, name in enumerate(numbered_names(classes, source))
     )
     return f"path: .\ntrain: images\nval: images\nnames:\n{names}"
 
 
-def yolo_split_yaml(classes: Sequence[ProjectClass], parts: Sequence[str]) -> str:
+def yolo_split_yaml(classes: Sequence[ProjectClass], parts: Sequence[str], source: Sequence[str] = ()) -> str:
     """Build the ``data.yaml`` of a training set split into parts (``<part>/images`` and ``<part>/labels``).
 
     Args:
         classes: the classes of the annotation type.
         parts: the parts that have images (``train``, ``val``, ``test``), in that order.
+        source: the class names of the YOLO dataset they were imported from, by number.
 
     Returns:
         The YAML: the folder (``.``), ``<part>: <part>/images`` for each part and ``names`` as a map of number
         to name (the trainer finds the labels by replacing ``images`` with ``labels`` in each path).
     """
     names = "".join(
-        f"  {position}: {yaml_text(name)}\n" for position, name in enumerate(numbered_names(classes))
+        f"  {position}: {yaml_text(name)}\n" for position, name in enumerate(numbered_names(classes, source))
     )
     folders = "".join(f"{part}: {part}/images\n" for part in parts)
     return f"path: .\n{folders}names:\n{names}"

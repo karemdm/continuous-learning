@@ -192,6 +192,40 @@ def swap(project: Project, new: ProjectClass) -> Project:
     return replace(project, classes=tuple(new if c.id == new.id else c for c in project.classes))
 
 
+def sourced(
+    annotation_type: str, names: Sequence[str], numbers: Mapping[str, int], project: Project
+) -> Project:
+    """Give classes the number they had in the YOLO dataset they were imported from.
+
+    A class that already has a number keeps it, and a number another class of the annotation type has is not
+    given twice. The names are kept for the annotation type when none of its classes had a number before.
+
+    Args:
+        annotation_type: the annotation type of the classes.
+        names: the class names of the dataset, by number.
+        numbers: the number of each class id.
+        project: the current project.
+
+    Returns:
+        The project with the numbers (and the names) recorded.
+
+    Raises:
+        TypeNotFound: if the project does not have the annotation type.
+    """
+    require_type(project, annotation_type)
+    taken = {c.source_number for c in project.classes_of(annotation_type) if c.source_number is not None}
+    fresh = not taken
+    for item in project.classes_of(annotation_type):
+        number = numbers.get(item.id)
+        if item.source_number is None and number is not None and number not in taken:
+            taken.add(number)
+            project = swap(project, replace(item, source_number=number))
+    if fresh and taken:
+        others = tuple(pair for pair in project.source_names if pair[0] != annotation_type)
+        project = replace(project, source_names=(*others, (annotation_type, tuple(names))))
+    return project
+
+
 class Classes:
     """The classes of the annotation types of the projects of a workspace.
 
@@ -360,6 +394,24 @@ class Classes:
         """
         project = self.projects.update(project_id, partial(self._reordered, annotation_type, tuple(order)))
         return project.classes_of(annotation_type)
+
+    def keep_source(
+        self, project_id: str, names: Sequence[str], numbers: Mapping[str, int], annotation_type: str
+    ) -> None:
+        """Record the number each class had in the YOLO dataset it was imported from (see ``sourced``).
+
+        Args:
+            project_id: the project id.
+            names: the class names of the dataset, by number (its names file).
+            numbers: the number of each class id.
+            annotation_type: the annotation type of the classes.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+        """
+        if numbers:
+            self.projects.update(project_id, partial(sourced, annotation_type, tuple(names), dict(numbers)))
 
     def delete(self, project_id: str, class_id: str, *, annotation_type: str = CLASSIFICATION) -> None:
         """Delete a class; the images kept to measure lose that label and its pending suggestions go.

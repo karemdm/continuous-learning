@@ -90,6 +90,8 @@ class ProjectClass:
         color: ``#rrggbb``.
         annotation_type: the annotation type the class belongs to.
         description: how to label it (optional), shown where the class is picked.
+        source_number: its number in the YOLO dataset it was imported from (its place in the names file), so
+            a YOLO export writes the same number; None for a class that did not come from one.
     """
 
     id: str
@@ -97,6 +99,7 @@ class ProjectClass:
     color: str
     annotation_type: str = CLASSIFICATION
     description: str = ""
+    source_number: int | None = None
 
     @property
     def reserved(self) -> bool:
@@ -125,6 +128,8 @@ class Project:
         instructions: the labeling instructions (optional), shown from Label.
         multi_label: True when an image of the classification type can have several classes (or none of them);
             False keeps one class per image.
+        source_names: pairs of an annotation type and the class names of the YOLO dataset its classes were
+            imported from, by number (a YOLO export names the numbers no class has with them).
     """
 
     id: str
@@ -137,6 +142,7 @@ class Project:
     next_class: int = 1
     instructions: str = ""
     multi_label: bool = False
+    source_names: tuple[tuple[str, tuple[str, ...]], ...] = ()
 
     def classes_of(self, annotation_type: str) -> tuple[ProjectClass, ...]:
         """Give the classes of one annotation type.
@@ -149,6 +155,17 @@ class Project:
             not have).
         """
         return classes_of(self.classes, annotation_type)
+
+    def source_names_of(self, annotation_type: str) -> tuple[str, ...]:
+        """Give the class names of the YOLO dataset the classes of an annotation type were imported from.
+
+        Args:
+            annotation_type: the annotation type id.
+
+        Returns:
+            The names by number, empty when its classes did not come from a YOLO dataset with a names file.
+        """
+        return next((names for key, names in self.source_names if key == annotation_type), ())
 
 
 @dataclass(frozen=True)
@@ -405,7 +422,9 @@ def with_type(annotation_type: str, project: Project, defect_name: str = DEFECT_
     """
     if annotation_type in project.types:
         raise TypeExists(annotation_type)
-    return seeded(replace(project, types=(*project.types, annotation_type)), annotation_type, defect_name)
+    names = tuple(pair for pair in project.source_names if pair[0] != annotation_type)
+    added = replace(project, types=(*project.types, annotation_type), source_names=names)
+    return seeded(added, annotation_type, defect_name)
 
 
 def seeded(project: Project, annotation_type: str, defect_name: str = DEFECT_NAME) -> Project:
@@ -476,6 +495,8 @@ def changed_type(old: str, new: str, project: Project, defect_name: str = DEFECT
     moved = moved_classes(project.classes_of(old), new)
     others = tuple(item for item in project.classes if item.annotation_type != old)
     types = tuple(new if item == old else item for item in project.types)
+    names = tuple((new if key == old else key, value) for key, value in project.source_names)
+    project = replace(project, source_names=names)
     if new == ANOMALY and not moved:
         return seeded(replace(project, types=types, classes=others), ANOMALY, defect_name)
     first = project.next_class
@@ -492,14 +513,16 @@ def class_json(item: ProjectClass) -> JsonObject:
         item: the class.
 
     Returns:
-        ``{id, name, color}``, plus ``type`` when it is not ``classification`` (the shape of format 1) and
-        ``description`` when it has one.
+        ``{id, name, color}``, plus ``type`` when it is not ``classification`` (the shape of format 1),
+        ``description`` when it has one and ``source_number`` when it came from a YOLO dataset.
     """
     data: JsonObject = {"id": item.id, "name": item.name, "color": item.color}
     if item.annotation_type != CLASSIFICATION:
         data["type"] = item.annotation_type
     if item.description:
         data["description"] = item.description
+    if item.source_number is not None:
+        data["source_number"] = item.source_number
     return data
 
 
@@ -529,7 +552,8 @@ def to_json(project: Project) -> JsonObject:
 
     Returns:
         The JSON object, with ``format_version`` (see ``written_version``); ``instructions`` only when the
-        project has some, ``multi_label`` only when it is on.
+        project has some, ``multi_label`` only when it is on, ``source_names`` only for the annotation types
+        of the project that have them.
     """
     data: JsonObject = {
         "format_version": written_version(project),
@@ -546,7 +570,40 @@ def to_json(project: Project) -> JsonObject:
         data["instructions"] = project.instructions
     if project.multi_label:
         data["multi_label"] = True
+    names = {key: list(value) for key, value in project.source_names if key in project.types and value}
+    if names:
+        data["source_names"] = names
     return data
+
+
+def read_source_number(value: object) -> int | None:
+    """Read the ``source_number`` of a class from its JSON.
+
+    Args:
+        value: what the file has (None when the key is missing).
+
+    Returns:
+        The number when it is a whole number from 0, else None (a damaged value is dropped, not refused).
+    """
+    return value if isinstance(value, int) and not isinstance(value, bool) and value >= 0 else None
+
+
+def read_source_names(value: object) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """Read the ``source_names`` of a project from its JSON.
+
+    Args:
+        value: what the file has (None when the key is missing).
+
+    Returns:
+        Pairs of an annotation type and its names; a type whose value is not a list of texts is left out.
+    """
+    if not isinstance(value, dict):
+        return ()
+    return tuple(
+        (str(key), tuple(names))
+        for key, names in value.items()
+        if isinstance(names, list) and all(isinstance(name, str) for name in names)
+    )
 
 
 def from_json(data: JsonObject) -> Project:
@@ -567,7 +624,12 @@ def from_json(data: JsonObject) -> Project:
     """
     classes = tuple(
         ProjectClass(
-            c["id"], c["name"], c["color"], str(c.get("type", CLASSIFICATION)), str(c.get("description", ""))
+            c["id"],
+            c["name"],
+            c["color"],
+            str(c.get("type", CLASSIFICATION)),
+            str(c.get("description", "")),
+            read_source_number(c.get("source_number")),
         )
         for c in data.get("classes", [])
     )
@@ -590,4 +652,5 @@ def from_json(data: JsonObject) -> Project:
         next_class=int(data.get("next_class", len(classes) + 1)),
         instructions=str(data.get("instructions", "")),
         multi_label=data.get("multi_label") is True,
+        source_names=read_source_names(data.get("source_names")),
     )

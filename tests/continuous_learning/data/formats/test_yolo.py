@@ -11,8 +11,11 @@ from continuous_learning.data.formats.yolo import (
     parse_yaml_names,
     scan_yolo,
     scan_yolo_shapes,
+    yolo_classes,
     yolo_label_candidates,
+    yolo_numbers,
 )
+from continuous_learning.projects.project_models import ProjectClass
 
 SIZE = (100, 50)
 
@@ -271,3 +274,17 @@ def test_a_labels_folder_without_a_mirrored_images_folder_reads_only_itself(tmp_
     make_image(labels / "a.jpg", seed=1, size=SIZE)
     (labels / "a.txt").write_text("0 0.5 0.5 0.2 0.2\n", encoding="utf-8")
     assert [item.candidate.name for item in scan_yolo(labels).images] == ["a.jpg"]
+
+
+def test_the_source_numbers_are_kept_and_a_later_class_comes_after_the_names():
+    classes = [
+        ProjectClass("c001", "bowl", "#ff0000", "detection", source_number=3),
+        ProjectClass("c002", "new", "#00ff00", "detection"),
+        ProjectClass("c003", "twin", "#0000ff", "detection", source_number=3),
+        ProjectClass("c004", "cup", "#00ffff", "detection", source_number=0),
+    ]
+    names = ["cup", "b", "c", "bowl"]
+    assert yolo_numbers(classes, names) == [3, 4, 5, 0]
+    assert yolo_classes(classes, names) == "cup\nb\nc\nbowl\nnew\ntwin\n"
+    numbered = [ProjectClass("c001", "7", "#ff0000", "detection")]
+    assert yolo_numbers(numbered, names) == [7] and yolo_classes(numbered, names).splitlines()[0] == "0"

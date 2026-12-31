@@ -91,5 +91,6 @@ def write_box_parts(plan: ExportPlan, copied: Sequence[ExportItem], written: Wri
     if plan.options.format == box_formats.YOLO:
         classes = plan.project.classes_of(plan.options.annotation_type)
         root = written.root
-        write_text(written, root / box_formats.YOLO_CLASSES, yolo.yolo_classes(classes))
-        write_text(written, root / box_formats.YOLO_YAML, yolo.yolo_split_yaml(classes, filled))
+        source = plan.project.source_names_of(plan.options.annotation_type)
+        write_text(written, root / box_formats.YOLO_CLASSES, yolo.yolo_classes(classes, source))
+        write_text(written, root / box_formats.YOLO_YAML, yolo.yolo_split_yaml(classes, filled, source))

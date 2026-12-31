@@ -499,8 +499,9 @@ def write_boxes(plan: ExportPlan, copied: Sequence[ExportItem], written: Written
         return
     write_box_labels(plan, copied, written, root)
     if plan.options.format == box_formats.YOLO:
-        write_text(written, root / box_formats.YOLO_CLASSES, yolo.yolo_classes(classes))
-        write_text(written, root / box_formats.YOLO_YAML, yolo.yolo_yaml(classes))
+        source = plan.project.source_names_of(plan.options.annotation_type)
+        write_text(written, root / box_formats.YOLO_CLASSES, yolo.yolo_classes(classes, source))
+        write_text(written, root / box_formats.YOLO_YAML, yolo.yolo_yaml(classes, source))
 
 
 def box_images(copied: Sequence[ExportItem]) -> list[box_formats.BoxImage]:
@@ -547,7 +548,7 @@ def write_box_labels(plan: ExportPlan, copied: Sequence[ExportItem], written: Wr
         text = coco.coco_boxes_text(pictures, classes, plan.project.name)
         write_text(written, root / box_formats.COCO_FILE, text)
         return
-    numbers = yolo.yolo_numbers(classes)
+    numbers = yolo.yolo_numbers(classes, plan.project.source_names_of(plan.options.annotation_type))
     for picture in pictures:
         label = yolo.yolo_boxes_label(picture, numbers)
         if label is not None:
@@ -596,13 +597,14 @@ def write_shapes(plan: ExportPlan, copied: Sequence[ExportItem], written: Writte
             overlapping = sum(shape_formats.overlap_count(picture) for picture in pictures)
             return {"overlapping": overlapping} if overlapping else {}
         return {}
-    numbers = yolo.yolo_numbers(classes)
+    numbers = yolo.yolo_numbers(classes, plan.project.source_names_of(plan.options.annotation_type))
     for picture in pictures:
         label = yolo.yolo_shapes_label(picture, numbers)
         if label is not None:
             write_text(written, root / box_formats.label_path(picture), label)
-    write_text(written, root / box_formats.YOLO_CLASSES, yolo.yolo_classes(classes))
-    write_text(written, root / box_formats.YOLO_YAML, yolo.yolo_yaml(classes))
+    source = plan.project.source_names_of(plan.options.annotation_type)
+    write_text(written, root / box_formats.YOLO_CLASSES, yolo.yolo_classes(classes, source))
+    write_text(written, root / box_formats.YOLO_YAML, yolo.yolo_yaml(classes, source))
     multipart = sum(shape_formats.multipart_count(picture) for picture in pictures)
     return {"multipart": multipart} if multipart else {}
 

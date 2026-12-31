@@ -708,7 +708,7 @@ def test_the_files_of_each_format_are_where_the_import_looks_for_them(stack, tmp
         "manifest.json",
     ]
     assert (tmp_path / "out_yolo" / "labels" / "img1.txt").read_text(encoding="utf-8") == ""  # complete
-    names = "".join(f"{item.name}\n" for item in stack[0].get(pid).classes_of("detection"))
+    names = "".join(f"{name}\n" for name in NAMES)  # the order of the names file of the source
     assert (tmp_path / "out_yolo" / "classes.txt").read_text(encoding="utf-8") == names
 
 
@@ -877,13 +877,40 @@ def test_a_yolo_round_trip_keeps_the_class_numbers_and_fills_the_gaps(stack, tmp
     assert "renumbered" not in done.result["counts"]
 
 
-def test_named_classes_are_numbered_by_position_and_the_summary_says_so(stack, tmp_path, make_image):
+def test_a_yolo_import_with_names_keeps_its_numbers_and_names_the_gaps(stack, tmp_path, make_image):
     root = tmp_path / "src"
-    build_yolo(root, make_image, 3)
+    (root / "labels").mkdir(parents=True)
+    make_image(root / "images" / "a.jpg", seed=1, size=BOX_SIZE)
+    (root / "labels" / "a.txt").write_text("3 0.5 0.5 0.4 0.4\n1 0.2 0.2 0.1 0.1\n", encoding="utf-8")
+    source = ["Crack", "Free", "Blow", "Dent", "Scratch"]
+    (root / "data.yaml").write_text(
+        "names:\n" + "".join(f"  {n}: {name}\n" for n, name in enumerate(source)), encoding="utf-8"
+    )
     pid = new_project(stack, "Names")
     import_boxes(stack, pid, root, "yolo")
     done = export(stack, pid, tmp_path / "out", annotation_type="detection", format="yolo")
-    assert done.result["counts"]["renumbered"] > 0
+    written = (tmp_path / "out" / "labels" / "a.txt").read_text(encoding="utf-8").splitlines()
+    assert [line.split()[0] for line in written] == ["3", "1"]
+    assert (tmp_path / "out" / "classes.txt").read_text(encoding="utf-8").splitlines() == source
+    assert '  4: "Scratch"\n' in (tmp_path / "out" / "data.yaml").read_text(encoding="utf-8")
+    assert "renumbered" not in done.result["counts"]
+
+
+def test_classes_with_no_yolo_source_are_numbered_by_position_and_the_summary_says_so(
+    stack, tmp_path, make_image
+):
+    root = tmp_path / "src"
+    make_image(root / "a.jpg", seed=1, size=BOX_SIZE)
+    coco = {
+        "images": [{"id": 1, "file_name": "a.jpg", "width": BOX_SIZE[0], "height": BOX_SIZE[1]}],
+        "annotations": [{"id": 1, "image_id": 1, "category_id": 7, "bbox": [2, 2, 10, 10]}],
+        "categories": [{"id": 7, "name": "Crack"}],
+    }
+    (root / "annotations.json").write_text(json.dumps(coco), encoding="utf-8")
+    pid = new_project(stack, "Names")
+    import_boxes(stack, pid, root, "coco")
+    done = export(stack, pid, tmp_path / "out", annotation_type="detection", format="yolo")
+    assert done.result["counts"]["renumbered"] == 1
 
 
 def test_a_yolo_seg_round_trip_keeps_the_class_numbers(stack, tmp_path, make_image):

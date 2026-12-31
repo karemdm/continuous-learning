@@ -4,6 +4,7 @@ from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 
 from continuous_learning.core.errors_data import ImageRefused
+from continuous_learning.data.formats.boxes import YOLO
 from continuous_learning.data.importing.classification.labeled_names import (
     EXISTING,
     NEW,
@@ -453,6 +454,35 @@ def resolve_choices(
         else:
             by_name[normalize_name(choice.name)] = None
     return Resolved(by_name, tuple(created), annotation_type, tuple(created_ids))
+
+
+def keep_source_numbers(
+    classes: Classes, project_id: str, source: tuple[str, str | None, Sequence[str]], resolved: Resolved
+) -> None:
+    """Record the number each class has in the YOLO dataset of an import, so a YOLO export keeps it.
+
+    Only a YOLO folder with a names file (``classes.txt``, ``data.yaml``...) has numbers to keep; a class gets
+    the first number whose name the import gave to it.
+
+    Args:
+        classes: the classes of the workspace.
+        project_id: the project of the import.
+        source: the format of the scan, the file its names came from (or None) and the names by number.
+        resolved: the class of each name found.
+
+    Raises:
+        ProjectNotFound: if there is no such project.
+        TypeNotFound: if the project does not have the annotation type.
+    """
+    found_format, names_file, names = source
+    if found_format != YOLO or names_file is None:
+        return
+    numbers: dict[str, int] = {}
+    for number, name in enumerate(names):
+        class_id = resolved.by_name.get(normalize_name(name))
+        if class_id is not None and class_id != NO_CLASS:
+            numbers.setdefault(class_id, number)
+    classes.keep_source(project_id, names, numbers, resolved.annotation_type)
 
 
 def build_plan(
