@@ -26,7 +26,7 @@ measures them:
   the same holds for the share of Normal images. Without such a score every answer on that side is Uncertain
   and ``missing_defect_images`` or ``missing_normal_images`` says about how many more labelled images would be
   enough (a hint, as ``box_levels.missing_images``); with no defect image labelled nothing is Likely abnormal.
-  Never a number on screen.
+  The level is shown with the score on the scale of the map beside it, never a percentage.
 - **Score map** (``map_values``): one fixed scale per version, 0 at the median Normal score ``m`` and 1 at
   ``t + (t - m)``, clipped, so the same colour means the same on every image.
 - **Measure** (``measure_auroc``): image AUROC (Normal against every defect class) on the reference, with the

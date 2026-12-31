@@ -6,6 +6,7 @@ from continuous_learning.labeling.shapes.mask_pixels import encode_png, rle_enco
 from continuous_learning.web.api.labels.outlines_api import (
     OBJECTS_MAX,
     POINTS_MAX,
+    image_outlines,
     mask_rings,
     outline_of,
     outlines_of,
@@ -13,6 +14,28 @@ from continuous_learning.web.api.labels.outlines_api import (
 )
 
 WAIT = 10
+
+
+class HeldRecord:
+    """A label with one box and one suggestion, on an image kept to measure or not."""
+
+    def __init__(self, hidden):
+        self.hidden = hidden
+        self.objects = [{"kind": "box", "class": "c001", "bbox": [0.1, 0.1, 0.2, 0.2]}]
+        self.suggestions = [{"kind": "box", "class": "c001", "bbox": [0.5, 0.5, 0.2, 0.2], "level": "likely"}]
+
+    def reference_hidden(self):
+        return self.hidden
+
+
+class OneLabel:
+    """A label store that gives the same record for every image."""
+
+    def __init__(self, record):
+        self.record = record
+
+    def get(self, project_id, image_id, annotation_type):
+        return self.record
 
 
 def segmentation_images(client, tmp_path, make_image):
@@ -77,7 +100,7 @@ def test_outlines_of_add_the_pending_suggestions_after_the_objects_up_to_the_lim
         ("c1", False, None, None),
         ("c2", True, "uncertain", 0.4),
     ]
-    assert outlines_of([], [guess], no_score=True)[0].score is None  # kept to measure, or hard masks
+    assert outlines_of([], [guess], no_score=True)[0].score is None  # hard masks
     assert len(outlines_of([box] * OBJECTS_MAX, [guess])) == OBJECTS_MAX
 
 
@@ -98,3 +121,11 @@ def test_mask_rings_trace_a_large_mask_on_a_small_grid_and_skip_what_cannot_be_r
     assert mask_rings(tmp_path, "i1", {**guess, "kind": "box"}) is None
     outline = outlines_of([], [guess], tmp_path, "i1")[0]
     assert outline.suggested and outline.rings == [outer, hole] and outline.bbox == guess["bbox"]
+
+
+def test_an_image_kept_to_measure_that_nobody_saw_gives_no_guess_its_level_or_count(tmp_path):
+    for hidden, shown in ((True, [(False, None)]), (False, [(False, None), (True, "likely")])):
+        store = OneLabel(HeldRecord(hidden))
+        _, drawn, guesses = image_outlines(store, "p0001", "detection", tmp_path, "i1")
+        assert [(item.suggested, item.level) for item in drawn] == shown
+        assert guesses == len(shown) - 1

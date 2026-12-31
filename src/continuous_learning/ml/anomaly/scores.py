@@ -169,8 +169,8 @@ def guess_of(
         run: the job.
 
     Returns:
-        ``class``, ``level``, ``score`` (on the scale of the map, 0 to 1, never shown), ``top`` (the class and
-        the other side), ``near`` (empty), ``model`` and ``run``.
+        ``class``, ``level``, ``score`` (on the scale of the map, 0 to 1, shown beside the level), ``top``
+        (the class and the other side), ``near`` (empty), ``model`` and ``run``.
     """
     side, level = level_of(score, levels)
     scaled = round(float(map_values(np.asarray(score), levels.threshold)), 4)

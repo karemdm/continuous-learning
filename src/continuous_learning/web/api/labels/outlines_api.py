@@ -3,7 +3,9 @@
 ``GET /api/projects/{id}/types/{type}/outlines?ids=a,b`` gives, for each image of the list, its objects in
 paint order: the class id and the kind, with the ``bbox`` of a box or a mask and the outer ring of a polygon,
 then the guesses of a model nobody answered yet, marked ``suggested`` with their ``level`` and ``score`` (null
-on an image kept to measure and for the hard masks of a version without scores). A mask or a
+for the hard masks of a version without scores). An image kept to measure that no person has seen gives no
+guess at all (neither its outline, its level nor their number), so a thumbnail never tells what the model said
+there before the measure. A mask or a
 region (a label or a suggestion) also gives ``rings``: its pixels traced on a grid of at most ``MASK_GRID``
 cells a side, the outer ring and the holes of each part, so a thumbnail fills the pixels and not only the box
 around them. Values are relative to the image (0 to 1) and rounded; a long ring keeps every n-th vertex, and
@@ -134,7 +136,7 @@ def outline_of(
         suggested: True for a guess of a model, which a thumbnail draws apart from the labels (dashed by its
             ``level``, with its ``score`` in the tooltip).
         rings: the traced pixels of a mask or a region (``mask_rings``).
-        no_score: True to leave the score of a suggestion out (an image kept to measure, hard masks).
+        no_score: True to leave the score of a suggestion out (hard masks).
 
     Returns:
         The outline, or None for an object with nothing to draw.
@@ -210,20 +212,19 @@ def image_outlines(
         image_id: the image.
 
     Returns:
-        The image id, its outlines and the number of its pending suggestions; None for an image the project
-        does not list.
+        The image id, its outlines and the number of its pending suggestions (none on an image kept to measure
+        that no person has seen); None for an image the project does not list.
     """
     try:
         record = labels.get(project_id, image_id, annotation_type=annotation_type)
     except ImageNotFound:
         return None
-    model = record.suggestions[0].get("model") if record.suggestions else None
+    guesses = [] if record.reference_hidden() else record.suggestions  # the measure on it stays blind
+    model = guesses[0].get("model") if guesses else None
     shaped = annotation_type in SHAPE_TYPES and isinstance(model, int)
     hard = shaped and version_gives_scores(folder, model) is False  # hard masks have no score
-    drawn = outlines_of(
-        record.objects, record.suggestions, folder, image_id, record.reference_hidden() or hard
-    )
-    return image_id, drawn, len(record.suggestions)
+    drawn = outlines_of(record.objects, guesses, folder, image_id, hard)
+    return image_id, drawn, len(guesses)
 
 
 @router.get(TYPE_PATH + "/outlines")

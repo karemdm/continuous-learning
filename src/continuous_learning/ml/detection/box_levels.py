@@ -1,6 +1,7 @@
 """The levels of the boxes a detector suggests: *Likely* from a calibrated score, every other box *Uncertain*.
 
-A detector gives each box a score; a person sees a level, never a number. The threshold from which a box is
+A detector gives each box a score; a person sees its level with the score beside it, never a percentage. The
+threshold from which a box is
 Likely is calibrated on the validation images of the training and, for a family by example (no training,
 ``det-matching-ntt``), on the support images it scored leaving each image out (its own exemplars and
 negatives removed, so out of sample like the leave-one-out answers of classification); never on the
