@@ -117,3 +117,21 @@ def test_the_component_lists_draw_one_divider_between_them_and_the_search_box_ke
     app = read_static("css", "app.css")
     assert ".component-row:last-child { border-block-end: 0; }" in app
     assert "[data-component-search] { margin-block-start: var(--space-3); }" in app
+
+
+def test_a_chosen_segment_chip_or_toggle_has_one_look_and_keeps_its_weight():
+    """Segments, chips, toggles and sizes each showed "chosen" in another way, often on the same screen."""
+    css = read_static("css", "app.css")
+    segment = css[
+        css.index('.segmented > button:is([aria-pressed="true"], [aria-checked="true"]) {') :
+    ].split("}")[0]
+    chip = css[css.index('button.chip[aria-pressed="true"] {') :].split("}")[0]
+    toggle = css[css.index('.btn[aria-pressed="true"] {') :].split("}")[0]
+    for rule in (segment, chip, toggle):
+        assert "var(--brand-soft)" in rule and "color: var(--brand);" in rule and "font-weight" not in rule
+    assert "box-shadow: inset 0 0 0 1px var(--brand);" in segment and "border-color: var(--brand);" in toggle
+    assert (
+        'button:is([aria-pressed="true"], [aria-checked="true"])::before { content: "\\2713\\00a0"; }' in css
+    )
+    assert '.size-control > button[aria-pressed="true"]' not in read_static("css", "data.css")
+    assert '.segmented > button[aria-checked="true"]' not in read_static("css", "models.css")
