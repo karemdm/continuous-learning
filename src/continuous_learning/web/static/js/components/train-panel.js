@@ -92,6 +92,7 @@ function followChoice(s) {
  * @param {Array<Object>} ctx.families - the family catalogue.
  * @param {Object} ctx.devices - the answer of `GET /api/devices`.
  * @param {Function} ctx.info - gives the last `{models, state}` of the type.
+ * @param {number|null} ctx.unlabeled - the images nobody labeled (`labels/summary`), or null when unknown.
  * @param {Object|null} ctx.reference - the reference summary of the labels (`total`, `per_class`).
  * @param {number} ctx.inProgress - the images In progress (boxes, not complete): detection training leaves them out.
  * @param {AbortSignal} ctx.signal - aborted when the page is left.
@@ -121,6 +122,7 @@ export function createTrainPanel(ctx) {
     getOptions: () => learnOptions(s),
     isReady: () => s.picker.valid(),
     known: ctx.info,
+    knownUnlabeled: () => ctx.unlabeled,
     families: ctx.families,
   });
   buildElements(s);
