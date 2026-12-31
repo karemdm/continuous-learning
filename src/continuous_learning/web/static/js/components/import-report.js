@@ -4,8 +4,8 @@
  * from, the refused files with their reasons and the other details open with one button. Colour carries meaning:
  * green for a clean finish, blue for information (duplicates, boxes kept), amber when a file was refused or a
  * name was not found, red for a failed import. Only a failed import starts open. A clean report (green or blue)
- * leaves the page after a while for a toast at the bottom corner, so the images start higher; its Details bring it
- * back.
+ * stays in its place while that place is on screen; once the page is scrolled past it, it follows as a toast at the
+ * bottom corner, goes back into its place when that place comes back, and its Details bring it back too.
  *
  * Done, cancelled and failed imports have their own icon and words (never colour alone). Anything the job kept
  * before it stopped is said plainly: cancelling and an interrupted import both keep the images done so far.
@@ -46,27 +46,63 @@ function watchPointer() {
 const TOAST_WIDTH = "(min-width: 768px)";
 
 /**
- * Close the report that became a toast, once nobody is using it: the numbers are already on the page, so it does
- * not stay in the corner for good. While the pointer or the focus is on it, it waits; opening its Details takes it
- * back into the page and it stays there.
+ * Say whether the place of the report is on screen: its holder keeps the height of the report while it is a toast.
  * @param {HTMLElement} section - the report.
+ * @returns {boolean} true while some of that place is inside the window.
+ */
+function placeInView(section) {
+  const { top, bottom } = (section.parentElement ?? section).getBoundingClientRect();
+  return bottom > 0 && top < window.innerHeight;
+}
+
+/**
+ * Take the report out of the page into the toast, keeping its place so the page under it does not move.
+ * @param {HTMLElement} section - the report.
+ */
+function dock(section) {
+  section.parentElement?.style.setProperty("min-block-size", `${section.offsetHeight}px`);
+  section.classList.add("report-docked");
+}
+
+/**
+ * Put the toast back into its place in the page.
+ * @param {HTMLElement} section - the report.
+ */
+function undock(section) {
+  section.classList.remove("report-docked");
+  section.parentElement?.style.removeProperty("min-block-size");
+}
+
+/**
+ * Close the report that became a toast, once nobody is using it: the numbers are already on the page, so it does
+ * not stay in the corner for good. While the pointer or the focus is on it, it waits; when its place in the page is
+ * back on screen, it goes back there and waits to be scrolled past again; opening its Details takes it back into the
+ * page and it stays there.
+ * @param {HTMLElement} section - the report.
+ * @param {HTMLElement} more - its details.
  * @param {Function} [onDismiss] - hides the report.
  */
-function closeWhenIdle(section, onDismiss) {
+function closeWhenIdle(section, more, onDismiss) {
   if (!section.isConnected || !section.classList.contains("report-docked")) {
     return;
   }
+  if (placeInView(section)) {
+    undock(section);
+    setTimeout(() => dockWhenIdle(section, more, onDismiss), POINTER_REST_MS);
+    return;
+  }
   if (section.matches(":hover, :focus-within")) {
-    setTimeout(() => closeWhenIdle(section, onDismiss), TOAST_STAY_MS);
+    setTimeout(() => closeWhenIdle(section, more, onDismiss), TOAST_STAY_MS);
     return;
   }
   onDismiss?.();
 }
 
 /**
- * Move a clean report out of the page into a toast, once nobody is using it: while the pointer or the focus is on
- * it, or its details are open, or the pointer moved a moment ago, it waits another while. A report taken off the page stops waiting. Where the
- * report is a toast (not on a phone) it then goes away after a while.
+ * Move a clean report out of the page into a toast once its place is scrolled out of sight and nobody is using it:
+ * while its place is on screen, the pointer or the focus is on it, its details are open, or the pointer moved a
+ * moment ago, it waits another while. A report taken off the page stops waiting. Where the report is a toast (not
+ * on a phone) it then goes away after a while.
  * @param {HTMLElement} section - the report.
  * @param {HTMLElement} more - its details.
  * @param {Function} [onDismiss] - hides the report.
@@ -83,9 +119,13 @@ function dockWhenIdle(section, more, onDismiss) {
     setTimeout(() => dockWhenIdle(section, more, onDismiss), POINTER_REST_MS);  // the page moves under a pointer in use
     return;
   }
-  section.classList.add("report-docked");
+  if (placeInView(section)) {
+    setTimeout(() => dockWhenIdle(section, more, onDismiss), POINTER_REST_MS);  // in sight it stays in its place
+    return;
+  }
+  dock(section);
   if (window.matchMedia(TOAST_WIDTH).matches) {
-    setTimeout(() => closeWhenIdle(section, onDismiss), TOAST_STAY_MS);
+    setTimeout(() => closeWhenIdle(section, more, onDismiss), TOAST_STAY_MS);
   }
 }
 
@@ -369,7 +409,10 @@ export function createImportReport(report, { skipped = 0, onShowNew, onDismiss, 
   );
   const toggle = el("button", { type: "button", class: "btn btn-secondary btn-sm", "aria-expanded": String(expanded), "aria-controls": "report-more" }, el("span", { text: t("ui.data.report.details") }));
   toggle.addEventListener("click", () => {
-    toggle.closest(".report")?.classList.remove("report-docked");  // a toast goes back into the page to open
+    const card = toggle.closest(".report");
+    if (card?.classList.contains("report-docked")) {
+      undock(card);  // a toast goes back into the page to open
+    }
     more.hidden = !more.hidden;
     toggle.setAttribute("aria-expanded", String(!more.hidden));
   });
