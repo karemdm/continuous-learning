@@ -77,6 +77,35 @@ def test_the_runs_table_has_the_start_as_a_day_and_hides_the_measure_until_a_run
 
 
 @needs_node
+def test_the_empty_state_waits_for_the_first_reading_of_the_runs():
+    shown = dom_run(
+        MODULE,
+        HARNESS
+        + """
+        let answer = null;
+        let runs = [];
+        const feed = { runs: () => runs, subscribe: (fn) => { answer = fn; }, total: () => runs.length, error: () => null, refresh: async () => {} };
+        const ctx = { base: "/api/projects/p1/types/classification", project: { id: "p1", classes: [] }, families: [family], feed,
+          info: () => ({ models: [] }), openVersion() {}, hasVersion: () => true, openTrain() {}, openRuns() {}, signal: new AbortController().signal };
+        const list = mod.createRunList(ctx);
+        document.body.append(list.element);
+        const empty = () => list.element.querySelector(".empty");
+        await tick();
+        const loading = [empty().hidden, list.element.querySelector(".run-history-skeleton") !== null];
+        runs = [run("j1")];
+        answer(runs);
+        await tick();
+        const withRuns = empty().hidden;
+        runs = [];
+        answer(runs);
+        await tick();
+        return [loading, withRuns, empty().hidden];
+        """,
+    )
+    assert shown == [[True, True], True, False]
+
+
+@needs_node
 def test_the_phone_card_names_the_family_and_size_and_a_queued_run_can_be_removed():
     shown = dom_run(
         MODULE,
