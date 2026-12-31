@@ -308,7 +308,8 @@ export function drawVersionCard(card, { families, classes, isCurrent, pinned = t
   const buttons = [];
   if (!isCurrent || !pinned) {
     const label = isCurrent ? "ui.models.versions.pin_current" : "ui.models.versions.make_current";
-    buttons.push(el("button", { type: "button", class: `btn ${isCurrent ? "btn-secondary" : "btn-primary"}`, onclick: () => actions.makeCurrent(card.number) }, icon("check"), el("span", { text: t(label) })));
+    const help = isCurrent ? t("ui.models.versions.pin_current_help", { model: card.number }) : null;  // pinning a current one changes nothing in sight
+    buttons.push(el("button", { type: "button", class: `btn ${isCurrent ? "btn-secondary" : "btn-primary"}`, title: help, onclick: () => actions.makeCurrent(card.number) }, icon("check"), el("span", { text: t(label) })));
   }
   const shapes = isShapeCard(card);
   const filesMissing = card.model_files_missing === true;  // imported without the files of its model: nothing that loads it
@@ -324,10 +325,8 @@ export function drawVersionCard(card, { families, classes, isCurrent, pinned = t
     buttons.push(el("button", { type: "button", class: "btn btn-secondary", disabled: true, title: why, "aria-describedby": exportReason }, icon("download"), el("span", { text: t("ui.models.export.button") })));
     buttons.push(el("span", { id: exportReason, class: "sr-only", text: why }));
   }
-  const reasonId = `compare-reason-${card.number}`;
-  buttons.push(el("button", { type: "button", class: "btn btn-secondary", disabled: !canCompare, title: canCompare ? null : t("ui.models.compare.needs_two"), "aria-describedby": canCompare ? null : reasonId, onclick: () => actions.compare(card.number) }, icon("compare"), el("span", { text: t("ui.models.compare.with") })));
-  if (!canCompare) {
-    buttons.push(el("span", { id: reasonId, class: "sr-only", text: t("ui.models.compare.needs_two") }));
+  if (canCompare) {  // a single version has nothing to compare with: no button that can never be used
+    buttons.push(el("button", { type: "button", class: "btn btn-secondary", onclick: () => actions.compare(card.number) }, icon("compare"), el("span", { text: t("ui.models.compare.with") })));
   }
   // the only place a version is deleted: a visible button, not a menu of one item
   buttons.push(el("button", { type: "button", class: "btn btn-secondary btn-danger-outline", "aria-label": t("ui.models.versions.delete_named", { model: card.number }), onclick: () => actions.remove(card.number) }, icon("trash"), el("span", { text: t("ui.models.delete.button") })));

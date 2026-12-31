@@ -131,23 +131,20 @@ def test_a_version_without_the_list_of_its_training_images_says_so_on_its_card()
 
 
 @needs_node
-def test_compare_with_is_disabled_with_its_reason_until_there_are_two_versions():
+def test_compare_is_offered_from_two_versions_and_pinning_the_current_one_says_what_it_keeps():
     shown = dom_run(
         MODULE,
         SETUP
         + """
-        const compare = (canCompare) => {
-          const card = draw({}, { canCompare });
-          const button = [...card.querySelectorAll(".card-actions button")].find((item) => item.textContent.includes(english["ui.models.compare.with"]));
-          const reason = button.getAttribute("aria-describedby");
-          return [button.disabled, button.getAttribute("title"), reason, reason && card.querySelector(`#${reason}`).textContent];
-        };
-        return [compare(false), compare(true)];
+        const compare = (canCompare) => [...draw({}, { canCompare }).querySelectorAll(".card-actions button")]
+          .some((item) => item.textContent.includes(english["ui.models.compare.with"]));
+        const pin = [...draw({}, { canCompare: false, isCurrent: true, pinned: false }).querySelectorAll(".card-actions button")]
+          .find((item) => item.textContent.includes(english["ui.models.versions.pin_current"]));
+        return [compare(false), compare(true), pin.getAttribute("title")];
         """,
     )
-    reason = ENGLISH["ui.models.compare.needs_two"]
-    assert shown[0] == [True, reason, "compare-reason-2", reason]
-    assert shown[1] == [False, None, None, None]
+    assert shown[:2] == [False, True]  # one version: no button that can never be used
+    assert shown[2] == ENGLISH["ui.models.versions.pin_current_help"].replace("{model}", "2")
 
 
 @needs_node

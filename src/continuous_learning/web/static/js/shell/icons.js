@@ -67,6 +67,7 @@ const PATHS = {
   person: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21a8 8 0 0 1 16 0",
   models: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5",  // the cube of the sidebar and the bottom bar
   layers: "M12 3l9 5-9 5-9-5zM3 13l9 5 9-5",
+  scatter: "M3 3v18h18M7 15a1 1 0 1 0 2 0a1 1 0 1 0-2 0M10 9a1 1 0 1 0 2 0a1 1 0 1 0-2 0M14 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M17 6a1 1 0 1 0 2 0a1 1 0 1 0-2 0",  // the map: images as points
   evaluate: "M4 20V10M10 20V4M16 20v-7M22 20H2",  // the bar chart of the Evaluate section, as the sidebar
   bookmark: "M6 3h12v18l-6-4.5L6 21z",  // the views of the Data page (filters saved with a name)
   flag: "M5 21V4M5 4h12l-2.5 4.5L17 13H5",  // an image flagged to look at again

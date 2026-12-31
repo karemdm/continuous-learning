@@ -90,13 +90,29 @@ function typeRow(item, images, { onChange, onMultiLabel }) {
     el("td", { class: "num", "data-label": t("ui.projects.col.classes"), text: formatNumber(item.classes.length) }),
     el("td", { class: "num", "data-label": t("ui.projects.col.labeled"), title: labeledSummary(images, item.labeled, kept), text: labeledShort(images, item.labeled, kept) }),
     el("td", { "data-label": t("ui.project.col.progress") }, progressBar(item.labeled, labelableImages(images, kept), name)),
-    el(
+    item.changeable === false ? lockedCell(item.id, name) : el(
       "td",
       { class: "col-actions" },
-      item.changeable === false
-        ? el("span", { class: "muted type-locked", title: codeText("type_not_empty", { type: name }), text: t("ui.project.change_type.locked") })
-        : el("button", { type: "button", class: "btn btn-ghost btn-sm type-change", "aria-label": t("ui.project.change_type.named", { type: name }), onclick: () => onChange(item.id) }, icon("sliders"), t("ui.project.menu.change_type")),
+      el("button", { type: "button", class: "btn btn-secondary btn-sm type-change", "aria-label": t("ui.project.change_type.named", { type: name }), onclick: () => onChange(item.id) }, icon("sliders"), t("ui.project.menu.change_type")),
     ),
+  );
+}
+
+/**
+ * Build the action cell of a type that cannot change: the same Change type button as the other rows, off, with the
+ * reason as its tooltip and read with it.
+ * @param {string} id - the type id.
+ * @param {string} name - the name of the type.
+ * @returns {HTMLElement} the `<td>`.
+ */
+function lockedCell(id, name) {
+  const why = codeText("type_not_empty", { type: name });
+  const reasonId = `type-locked-${id}`;
+  return el(
+    "td",
+    { class: "col-actions" },
+    el("button", { type: "button", class: "btn btn-secondary btn-sm type-locked", disabled: true, title: why, "aria-describedby": reasonId }, icon("sliders"), t("ui.project.menu.change_type")),
+    el("span", { id: reasonId, class: "sr-only", text: why }),
   );
 }
 
@@ -138,7 +154,6 @@ export function drawTypes(host, { project, images, catalogue, onAdd, onChange, o
   host.hidden = false;
   host.replaceChildren(
     el("div", { class: "section-head" }, el("h2", { class: "section-title", text: t("ui.project.types.title") })),
-    el("h3", { class: "types-subtitle", text: t("ui.project.types.own") }),
     el(
       "div",
       { class: "table-frame table-scroll" },

@@ -134,7 +134,7 @@ export function embedBlock(run, projectId, lead = "ui.curation.map.empty_lead") 
   return el(
     "div",
     { class: "empty cur-embed-block" },
-    el("span", { class: "empty-icon", "aria-hidden": "true" }, icon("layers")),
+    el("span", { class: "empty-icon", "aria-hidden": "true" }, icon("scatter")),
     el("p", { text: t(lead) }),
     parts.failure,
     parts.needs,

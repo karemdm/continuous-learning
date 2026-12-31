@@ -1,0 +1,1 @@
+- Small design fixes: the anomaly answer that sends an image back reads as a verb, a single version no longer shows a Compare it can never use and Pin as current says what it keeps, every annotation type row has the same Change type button (off with its reason when locked), and the empty map has one frame and its own icon.

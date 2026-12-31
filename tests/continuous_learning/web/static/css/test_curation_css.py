@@ -89,3 +89,8 @@ def test_a_group_spans_the_card_and_the_counts_of_the_checks_share_one_line_in_t
     assert ".cur-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr));" in css
     assert "align-items: start; padding: var(--space-3); text-align: start;" in css  # tops line up in a row
     assert ".cur-tile-count { font: var(--weight-strong) var(--text-xl) / 1.75rem var(--font);" in css
+
+
+def test_the_empty_map_has_one_frame_the_card_of_the_map():
+    css = read_static("css", "curation.css")
+    assert any("background: none; border: none;" in body for body in css_rules(css, ".cur-embed-block"))
