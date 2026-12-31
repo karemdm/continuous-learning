@@ -1,0 +1,1 @@
+- On Data, the import report stays in its place under the header after a tab switch and becomes a toast only when the page is scrolled past it; the toast keeps its line on one line.

@@ -97,7 +97,7 @@ def test_images_whose_file_came_back_are_said_restored_not_duplicates():
 
 
 @needs_node
-def test_a_clean_import_report_becomes_a_toast_after_a_while():
+def test_a_clean_import_report_becomes_a_toast_once_scrolled_past():
     """The import report kept a row above the images until it was hidden."""
     shown = dom_run(
         MODULE,
@@ -107,12 +107,16 @@ def test_a_clean_import_report_becomes_a_toast_after_a_while():
         const clean = report({});
         document.body.append(clean);
         const delay = timers[0][1];
+        run();
+        const inSight = docked(clean);  // at the top of the page it keeps its place
+        document.body.rect = { top: -300, bottom: -200, left: 0, right: 100, width: 100, height: 100 };
         hovered = clean;
         run();
         const hover = docked(clean);  // a report under the pointer waits
         hovered = null;
         run();
         const after = docked(clean);
+        const kept = document.body.style.minBlockSize;  // its place keeps its height: the page does not move
         clean.querySelector("[aria-expanded]").click();  // Details brings it back into the page
         const back = docked(clean);
         run();
@@ -120,19 +124,26 @@ def test_a_clean_import_report_becomes_a_toast_after_a_while():
         timers.splice(0);
         const warned = report({ counts: counts({ refused: 2 }), refused: [{ name: "a.txt", code: "not_an_image", params: {} }] });
         document.body.append(warned);
-        return { delay, hover, after, back, open, warned: timers.length };
+        return { delay, inSight, hover, after, kept, back, open, warned: timers.length };
         """,
     )
-    assert shown == {"delay": 10000, "hover": False, "after": True, "back": False, "open": False, "warned": 0}
+    assert shown == {
+        "delay": 10000,
+        "inSight": False,
+        "hover": False,
+        "after": True,
+        "kept": "100px",
+        "back": False,
+        "open": False,
+        "warned": 0,
+    }
 
 
-def test_a_docked_report_is_a_toast_from_768_px():
+def test_a_docked_report_is_a_toast_from_768_px_that_keeps_its_line_on_one_line():
     css = read_static("css", "data.css")
     docked = css[css.index("@media (min-width: 768px) {\n  .report-docked {") :].split("\n}\n")[0]
-    assert (
-        "position: fixed;" in docked
-        and "#data-report:has(> .report-docked) { margin-block-end: 0; }" in docked
-    )
+    assert "position: fixed;" in docked and "inline-size: max-content;" in docked
+    assert ":has(> .report-docked)" not in css
 
 
 @needs_node
@@ -147,6 +158,7 @@ def test_a_report_that_became_a_toast_goes_away_by_itself_unless_it_is_in_use():
           counts: counts({}), refused: [], duplicates: [], ignored: [] }, { onShowNew() {}, onDismiss() { closed += 1; } });
         const made = build();
         document.body.append(made);
+        document.body.rect = { top: -300, bottom: -200, left: 0, right: 100, width: 100, height: 100 };
         run();  // docks
         const docked = made.classList.contains("report-docked");
         hovered = made;
@@ -160,10 +172,16 @@ def test_a_report_that_became_a_toast_goes_away_by_itself_unless_it_is_in_use():
         run();
         taken.querySelector("[aria-expanded]").click();  // Details brings it back into the page: it stays
         run();
-        return { docked, waiting, after, kept: closed };
+        const again = build();
+        document.body.append(again);
+        run();  // docks
+        document.body.rect = { top: 0, bottom: 100, left: 0, right: 100, width: 100, height: 100 };
+        run();  // its place is back on screen: it goes back there instead of closing
+        const home = !again.classList.contains("report-docked") && !document.body.style.minBlockSize;
+        return { docked, waiting, after, kept: closed, home };
         """,
     )
-    assert shown == {"docked": True, "waiting": 0, "after": 1, "kept": 1}
+    assert shown == {"docked": True, "waiting": 0, "after": 1, "kept": 1, "home": True}
 
 
 @needs_node
