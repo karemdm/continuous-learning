@@ -21,9 +21,8 @@
 import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
-import { readSetting, writeSetting } from "../../shell/store.js";
 import { batchText, buildEnds, paintEnds, returnFocus } from "../review/review-levels.js";
-import { buildCutoff, cutoffOf, paintCutoff, setCutoffInfo } from "../review/score-cutoff.js";
+import { buildCutoff, cutoffOf, paintCutoff, restoreCutoff, saveCutoff, setCutoffInfo, stepBelow } from "../review/score-cutoff.js";
 
 /** The levels a suggested mask can have. */
 const LEVELS = ["likely", "uncertain"];
@@ -69,7 +68,7 @@ function move(s, next) {
  */
 function typed(s) {
   if (s.scopeSteps) {
-    writeSetting(s.key, String(s.place));
+    saveCutoff(s);
   }
   paint(s);
   s.onChange(cutoffOf(s));
@@ -201,16 +200,15 @@ function onAskKey(s, event) {
 }
 
 /**
- * Take the cutoffs of the scope (the slider keeps the place the person left it, as far as the new steps reach).
+ * Take the cutoffs of the scope (the slider keeps the place and the typed score the person left, as far as the new
+ * steps reach).
  * @param {Object} s - the state of the bar.
  * @param {number[]} thresholds - the cutoffs, ascending from 0, placed by rank of the scores of the scope.
  */
 function setSteps(s, thresholds) {
   s.steps = thresholds.length > 0 ? [...thresholds] : [0];
-  s.typed = null;
   s.scopeSteps = true;
-  const saved = Number(readSetting(s.key, "0"));
-  s.place = Math.max(0, Math.min(s.steps.length - 1, Number.isFinite(saved) ? saved : 0));
+  restoreCutoff(s);
   paint(s);
 }
 
@@ -252,8 +250,8 @@ function setSource(s, model) {
 }
 
 /**
- * Take the scores of the suggestions of the image on screen: they are the steps of the slider (the lowest step
- * shows every suggestion) until the scope gives its cutoffs (`setSteps`). The place is kept while the scores stay
+ * Take the scores of the suggestions of the image on screen: rounded down to a hundredth (`stepBelow`), they are the
+ * steps of the slider (the lowest step shows every suggestion) until the scope gives its cutoffs (`setSteps`). The place is kept while the scores stay
  * the same.
  * @param {Object} s - the state of the bar.
  * @param {number[]} scores - the scores, ascending.
@@ -264,7 +262,7 @@ function setScores(s, scores) {
     return;
   }
   s.seen = joined;
-  s.steps = [0, ...new Set(scores)];
+  s.steps = [0, ...new Set(scores.map((score) => stepBelow(score)))];
   s.place = 0;
   s.typed = null;
   paint(s);

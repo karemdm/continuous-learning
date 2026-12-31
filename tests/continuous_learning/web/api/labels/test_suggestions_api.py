@@ -450,6 +450,23 @@ def test_the_summary_counts_above_a_score_and_says_where_likely_starts(client, p
     assert client.get(f"{types}/summary").json()["likely_from"] == 0.62
 
 
+def test_each_step_of_the_summary_keeps_the_box_it_stands_on_and_accepts_it(client, project, ids):
+    types = detection_with_boxes(client, project, ids)
+    dent = client.post(f"/api/projects/{project}/types/detection/classes", json={"name": "Dent"}).json()["id"]
+    exact = {"class": dent, "bbox": [0.2, 0.2, 0.3, 0.3], "score": 0.88585, "level": "uncertain"}
+    suggested = {"boxes": [exact], "model": 1, "run": "j9"}
+    client.app.state.labels.suggest_boxes_many(project, [(ids[3], suggested)])
+    steps = client.get(f"{types}/summary").json()["thresholds"]
+    assert all(step == round(step, 2) for step in steps) and 0.88 in steps  # rounded down, never up
+    for step in steps:
+        counted = client.get(f"{types}/summary", params={"above": step}).json()["above"]["boxes"]
+        assert counted >= 1
+    assert client.get(f"{types}/summary", params={"above": 0.88}).json()["above"] == {"boxes": 4, "images": 4}
+    queued = client.post(f"{types}/accept-likely", json={"min_score": 0.88, "task": None})
+    done = wait_for_job(client, queued.json()["id"])
+    assert done["result"]["accepted"] == 4  # the same cutoff and the same "at least" as the count
+
+
 def test_accept_all_above_a_score_takes_the_uncertain_boxes_as_a_batch(client, project, ids):
     types = detection_with_boxes(client, project, ids)
     queued = client.post(f"{types}/accept-likely", json={"min_score": 0.3, "task": None})

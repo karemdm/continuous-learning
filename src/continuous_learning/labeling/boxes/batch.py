@@ -9,7 +9,9 @@ and nothing is written.
 
 - ``summarize`` counts boxes and images per level and gives the ``thresholds`` of the slider of the Label
   screen: score cutoffs placed by *rank* of the scores of the scope, so every step of the slider adds a
-  similar number of boxes. The first step is 0 (every suggestion).
+  similar number of boxes, each rounded *down* to the hundredth the screen writes, so the box a step stands on
+  is shown at that step (a box is shown from a cutoff at or below its score). The first step is 0 (every
+  suggestion).
 - ``sample`` draws a seeded simple random sample of the boxes of one level, in random order, so every box of
   the batch has the same chance to be checked whatever its class, and the first boxes checked are a random
   sample too. A class that makes up most of the batch makes up most of the sample.
@@ -67,14 +69,33 @@ def rank_steps(scores: Sequence[float], steps: int = STEPS) -> tuple[float, ...]
         steps: the number of cutoffs above 0.
 
     Returns:
-        ``(0.0, ...)`` ascending and without repeats; just ``(0.0,)`` when there are no scores.
+        ``(0.0, ...)`` ascending and without repeats, each a hundredth at or below the score of a box
+        (``step_below``); just ``(0.0,)`` when there are no scores.
     """
     ordered = sorted(scores)
     cuts = {0.0}
     for number in range(1, steps + 1):
         if ordered:
-            cuts.add(round(float(ordered[min(len(ordered) - 1, number * len(ordered) // (steps + 1))]), 4))
+            cuts.add(step_below(float(ordered[min(len(ordered) - 1, number * len(ordered) // (steps + 1))])))
     return tuple(sorted(cuts))
+
+
+def step_below(score: float) -> float:
+    """Give the step of the slider of a box: its score rounded down to the hundredth the screen writes.
+
+    A box is shown from the cutoffs at or below its score, so the box a step is placed on stays in view at
+    that step, and the number written beside the slider (two decimals) is the very cutoff applied and sent.
+
+    Args:
+        score: the score of the box, from 0 to 1.
+
+    Returns:
+        The highest hundredth not above the score.
+    """
+    hundredths = round(score * 100)  # 0.29 * 100 is 28.999…: a score that is a hundredth keeps it
+    if hundredths / 100 > score:
+        hundredths -= 1
+    return max(hundredths, 0) / 100
 
 
 def summarize(pool: Pool) -> BoxSummary:

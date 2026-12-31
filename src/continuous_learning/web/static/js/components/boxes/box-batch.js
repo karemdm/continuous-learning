@@ -27,9 +27,10 @@
 import { api, codeText, errorText } from "../../shell/api.js";
 import { openDialog } from "../../shell/dialog.js";
 import { el } from "../../shell/dom.js";
-import { formatDecimal, formatNumber } from "../../shell/format.js";
+import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { FINISHED_STATES, cancelJob, pollJob } from "../../shell/poll.js";
+import { cutoffText } from "../review/score-cutoff.js";
 import { scopeQuery } from "../scope-bar.js";
 
 const SAMPLE = 30;  // the most a sample shows
@@ -180,7 +181,7 @@ function createState(options) {
  */
 function aboveForm(s) {
   const { score, boxes, images } = s.above;
-  const words = { score: formatDecimal(score), boxes: formatNumber(boxes), images: formatNumber(images) };
+  const words = { score: cutoffText(score), boxes: formatNumber(boxes), images: formatNumber(images) };
   return el("div", { class: "form batch-form" }, el("p", { text: t(`${s.own}above.intro`, words) }), el("p", { class: "muted", text: t("ui.likelybatch.above_note") }), s.verdict);
 }
 
@@ -601,7 +602,7 @@ function onClose(s) {
 export function openBoxBatch({ base, scope, likely, className, onDone, shaped = false, whole = false, closeWhenDone = false, above = null }) {
   const s = createState({ base, scope, likely, className, onDone, shaped, whole, closeWhenDone, above });
   s.dialog = openDialog({
-    title: above ? t(`${s.own}above.title`, { score: formatDecimal(above.score) }) : t(`${s.own}title`),
+    title: above ? t(`${s.own}above.title`, { score: cutoffText(above.score) }) : t(`${s.own}title`),
     body: s.body,
     actions: [{ label: t("ui.boxbatch.accept"), kind: "primary", onClick: () => accept(s) }],
     onClose: () => onClose(s),
