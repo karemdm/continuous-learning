@@ -75,7 +75,6 @@ from continuous_learning.core.errors_ml import (
     ExportCheckFailed,
     FamilyNotExportable,
     FamilyNotFound,
-    MlPythonUnavailable,
     ModelFilesMissing,
     ModelNotExportable,
     MultiLabelNotExportable,
@@ -89,6 +88,7 @@ from continuous_learning.data.export.files import check_export_folder
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import SHAPE_TYPES
 from continuous_learning.ml.catalog.components import Components, variant_parts
+from continuous_learning.ml.catalog.extras import missing_extra
 from continuous_learning.ml.catalog.families import Families, Family
 from continuous_learning.ml.catalog.weights import require_consent, weights_path
 from continuous_learning.ml.core.finetune_choice import (
@@ -131,9 +131,6 @@ from continuous_learning.projects.project_models import ANOMALY, require_type
 EXPORT = "ml_export_model"
 RESUME_EXPORT = "versions.export_model"  # how ``submit_model_export`` is named in the ``Resume`` of its job
 EXTRA = "onnx"
-REQUIRED: tuple[str, ...] = ("onnx",)
-OPTIONAL: tuple[str, ...] = ("onnxruntime",)  # only for the check
-MODULES: tuple[str, ...] = REQUIRED + OPTIONAL  # what the device probe looks for
 MEMORY = "memory"  # the approach of a family that fits a head on a frozen network
 REGION_OUTPUT = "region_probs"  # a version of regions: the probability of each class on a grid
 HEAD_ARTEFACT = "head"  # what a version of a dense head keeps: ``weights/head.npz``
@@ -496,19 +493,16 @@ def submit_region_export(
 
 
 def require_onnx(devices: DeviceProbe) -> None:
-    """Check that the ML Python answers and has the ``onnx`` package.
+    """Check that the ML Python answers and has the ``onnx`` extra.
 
     Args:
         devices: the device probe.
 
     Raises:
         MlPythonUnavailable: if the ML Python does not answer.
-        ExportNotInstalled: if the ML Python lacks ``onnx``.
+        ExportNotInstalled: if the ML Python lacks a module of the extra.
     """
-    probe = devices.get()
-    if not probe.ok:
-        raise MlPythonUnavailable(probe.python, str(probe.error_params.get("reason", "")))
-    missing = probe.missing(REQUIRED)
+    missing = missing_extra(devices, EXTRA)
     if missing:
         raise ExportNotInstalled(EXTRA, missing)
 

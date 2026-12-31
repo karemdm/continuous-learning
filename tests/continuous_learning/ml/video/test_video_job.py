@@ -40,8 +40,13 @@ def video(tmp_path):
     return clip
 
 
-def devices(missing=()):
-    probe = SimpleNamespace(missing=lambda modules: [name for name in modules if name in missing])
+def devices(missing=(), ok=True):
+    probe = SimpleNamespace(
+        ok=ok,
+        python="ml-python",
+        error_params={"reason": "it did not answer"},
+        missing=lambda modules: [name for name in modules if name in missing],
+    )
     return SimpleNamespace(python=Path(sys.executable), get=lambda refresh=False: probe)
 
 
@@ -165,6 +170,12 @@ def test_without_the_video_extra_nothing_is_queued(queue, store, pid, video):
     with pytest.raises(AppError) as raised:
         video_job.submit_import_video(queue, store, devices(missing=("cv2",)), pid, video, FramePlan())
     assert raised.value.code == "video_extra_missing"
+
+
+def test_an_ml_python_that_does_not_answer_is_not_told_as_a_missing_extra(queue, store, pid, video):
+    with pytest.raises(AppError) as raised:
+        video_job.submit_import_video(queue, store, devices(ok=False), pid, video, FramePlan())
+    assert raised.value.code == "ml_python_unavailable"
 
 
 def test_a_worker_that_cannot_load_opencv_says_the_extra_is_missing():

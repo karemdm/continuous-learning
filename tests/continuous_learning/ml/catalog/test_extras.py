@@ -1,6 +1,10 @@
 import tomllib
 from pathlib import Path
+from types import SimpleNamespace
 
+import pytest
+
+from continuous_learning.core.errors_ml import MlPythonUnavailable
 from continuous_learning.ml.catalog import extras
 from continuous_learning.ml.catalog.extras import (
     CORE_REQUIREMENTS,
@@ -10,11 +14,13 @@ from continuous_learning.ml.catalog.extras import (
     STANDALONE_EXTRAS,
     extra_licences,
     extra_requirements,
+    missing_extra,
     protected_packages,
     removable_packages,
     sharing_extras,
     standalone_modules,
 )
+from continuous_learning.ml.envs.devices import Probe
 from continuous_learning.ml.envs.orphans import requirement_name
 
 PYPROJECT = Path(__file__).parents[4] / "pyproject.toml"
@@ -100,3 +106,19 @@ def test_every_package_of_an_extra_has_a_licence_and_every_extra_a_source():
         assert EXTRA_SOURCES[extra].startswith("https://"), extra
     assert extra_licences("ml") == ["Apache-2.0", "BSD-3-Clause"]
     assert extra_licences("nope") == []
+
+
+def probe_of(probe):
+    return SimpleNamespace(get=lambda refresh=False: probe)
+
+
+def test_the_missing_modules_of_an_extra_come_from_its_entry():
+    probe = Probe(python="py", ok=True, modules={"onnx": "1.17", "onnxruntime": None})
+    assert missing_extra(probe_of(probe), "onnx") == []  # onnxruntime is optional: only the check uses it
+    assert missing_extra(probe_of(probe), "video") == list(STANDALONE_EXTRAS["video"].requires)
+
+
+def test_an_ml_python_that_does_not_answer_is_not_told_as_a_missing_extra():
+    probe = Probe(python="py", ok=False, error_code="ml_python_unavailable", error_params={"reason": "gone"})
+    with pytest.raises(MlPythonUnavailable):
+        missing_extra(probe_of(probe), "video")

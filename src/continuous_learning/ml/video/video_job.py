@@ -44,6 +44,7 @@ from continuous_learning.data.importing.video_ingest import (
 )
 from continuous_learning.data.media.image_collect import hash_file
 from continuous_learning.data.media.images import Images
+from continuous_learning.ml.catalog.extras import missing_extra
 from continuous_learning.ml.core.protocol import PROTOCOL_VERSION
 from continuous_learning.ml.core.runner import run_worker
 from continuous_learning.ml.envs.devices import DeviceProbe
@@ -53,7 +54,7 @@ from continuous_learning.projects.tasks import ImportTarget, Tasks
 
 WORKER = WORKERS_DIR / "video_frames.py"
 FAMILY = "video-frames"
-MODULES = ("cv2",)  # what the ML Python needs to read a video (the ``video`` extra)
+EXTRA = "video"  # the extra that reads videos in the ML Python
 RESUME_VIDEO = "images.import_video"  # how ``resume_import_video`` is named in the ``Resume`` of its job
 FRAMES_FOLDER = "frames"  # in the run folder of the job: the JPEG files the worker writes
 PROBE_PREFIX = "video-probe-"  # a folder under the ``tmp`` of the workspace while a plan is probed
@@ -88,15 +89,16 @@ class QuietContext:
 
 
 def ensure_video_extra(devices: DeviceProbe) -> None:
-    """Refuse to read a video when the ML Python does not have OpenCV.
+    """Refuse to read a video when the ML Python does not answer or lacks the ``video`` extra.
 
     Args:
         devices: the device probe.
 
     Raises:
-        VideoExtraMissing: if ``cv2`` is missing there.
+        MlPythonUnavailable: if the ML Python does not answer.
+        VideoExtraMissing: if a module of the extra is missing there.
     """
-    if devices.get().missing(MODULES):
+    if missing_extra(devices, EXTRA):
         raise VideoExtraMissing()
 
 
