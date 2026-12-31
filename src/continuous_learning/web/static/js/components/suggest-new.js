@@ -35,6 +35,19 @@ export async function readUnseen(base, info) {
 }
 
 /**
+ * Count the images nobody labeled in the type: a learning reads and scores each of them.
+ * @param {string} base - the route of the type, `/api/projects/{id}/types/{type}`.
+ * @returns {Promise<number>} how many, or 0 when the count could not be read.
+ */
+export async function readUnlabeled(base) {
+  try {
+    return (await api(`${base}/labels/summary`, { quiet: true })).unlabeled ?? 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
  * Give the version that answers the new images: the current one, else the one the suggestions come from.
  * @param {{current?: number|null, suggesting?: number|null}|null} info - what `GET .../models` answered.
  * @returns {number|null} its number, null when none writes the suggestions.

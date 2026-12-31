@@ -24,7 +24,7 @@ import { examplesCell, isMeasured, measureCell, measureNote, measureNoteKey, mea
 import { drawCurves, metricOf } from "./run-chart.js";
 import { boxProgress, boxSteps, isBoxRun, paramRows, ranFor, restartedNote, splitNote, tile, warningNotes } from "./run-detail.js";
 import { examplesList } from "./example-chips.js";
-import { clearDeletedButton, deleteRunButton, deleteStoppedButton, isStopped, versionGone } from "./run-clear.js";
+import { askCancelLearning, clearDeletedButton, deleteRunButton, deleteStoppedButton, isStopped, versionGone } from "./run-clear.js";
 
 /** How many runs a page reads. */
 const PAGE = 50;
@@ -252,7 +252,8 @@ function factRows(run, card, family) {
 
 /**
  * Draw the head of the card of a run: its name, state and chip, Open version, Pause (Remove from queue for a
- * learning that has not started), Resume for a paused one, and Delete for a paused, canceled or failed run.
+ * learning that has not started), Cancel for a running one (it stops and its run is deleted), Resume for a
+ * paused one, and Delete for a paused, canceled or failed run.
  * @param {Object} s - the state of the tab.
  * @param {Object} run - the run.
  * @returns {HTMLElement} the head.
@@ -262,12 +263,13 @@ function cardHead(s, run) {
   const heading = el("h2", { tabindex: "-1", class: "run-card-title", text: runName(run) });
   const open = run.model && run.model_exists !== false && ctx.hasVersion(run.model) ? el("button", { type: "button", class: "btn btn-primary btn-sm", onclick: () => ctx.openVersion(run.model) }, el("span", { text: t("ui.models.run.open_version", { model: run.model }) })) : null;
   const stopping = run.cancel_requested === true;
-  const words = run.state === "queued" ? "ui.models.run.remove_queue" : stopping ? "ui.models.run.stopping" : "ui.models.run.pause";
+  const words = run.state === "queued" ? "ui.models.run.remove_queue" : stopping ? "ui.models.run.pausing" : "ui.models.run.pause";
   const help = run.state === "running" && Number(run.epochs ?? 0) > 0 ? t("ui.activity.pause_epochs") : undefined;  // the epoch under way is not kept
   const pauseButton = ["running", "queued"].includes(run.state) ? el("button", { type: "button", class: "btn btn-secondary btn-sm", disabled: stopping, title: help, onclick: () => pause(s, run) }, icon(run.state === "queued" ? "stop" : "pause"), el("span", { text: t(words) })) : null;
+  const cancelButton = run.state === "running" ? el("button", { type: "button", class: "btn btn-secondary btn-sm", disabled: stopping, title: t("ui.models.run.cancel_help"), onclick: () => askCancelLearning(ctx.base, run.job, () => removed(s, (item) => item.job === run.job)) }, icon("close"), el("span", { text: t("ui.models.run.cancel") })) : null;
   const resumeButton = run.resumable ? el("button", { type: "button", class: "btn btn-primary btn-sm", onclick: () => resume(s, run.job) }, el("span", { text: t("ui.activity.resume") })) : null;
   const remove = deleteRunButton(ctx.base, run, runName(run), () => removed(s, (item) => item.job === run.job));
-  return el("div", { class: "run-head" }, el("div", { class: "run-title" }, heading, stateBadge(shownState(run)), run.origin === "rebuilt" ? el("span", { class: "badge", text: t("ui.models.runs.rebuilt_chip") }) : null), el("div", { class: "card-actions" }, open, pauseButton, resumeButton, remove));
+  return el("div", { class: "run-head" }, el("div", { class: "run-title" }, heading, stateBadge(shownState(run)), run.origin === "rebuilt" ? el("span", { class: "badge", text: t("ui.models.runs.rebuilt_chip") }) : null), el("div", { class: "card-actions" }, open, pauseButton, cancelButton, resumeButton, remove));
 }
 
 /**

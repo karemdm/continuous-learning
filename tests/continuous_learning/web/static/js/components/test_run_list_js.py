@@ -97,7 +97,7 @@ def test_the_phone_card_names_the_family_and_size_and_a_queued_run_can_be_remove
 
 
 @needs_node
-def test_a_running_run_whose_cancel_was_asked_says_stopping_from_the_list():
+def test_a_running_run_whose_cancel_was_asked_says_pausing_from_the_list():
     shown = dom_run(
         MODULE,
         HARNESS
@@ -107,7 +107,7 @@ def test_a_running_run_whose_cancel_was_asked_says_stopping_from_the_list():
         return { text: button.textContent, disabled: button.disabled };
         """,
     )
-    assert shown == {"text": "ui.models.run.stopping", "disabled": True}
+    assert shown == {"text": "ui.models.run.pausing", "disabled": True}
 
 
 @needs_node
@@ -281,3 +281,24 @@ def test_a_running_run_pauses_and_a_paused_one_shows_paused_and_resumes_from_its
     assert shown["pause"] == "ui.models.run.pause" and shown["badge"] == "ui.models.state.paused"
     assert shown["resume"] == "ui.activity.resume" and shown["plain"] == ["ui.models.state.cancelled", None]
     assert shown["requests"] == [["POST", "/api/jobs/j2/cancel"], ["POST", "/api/jobs/j2/resume"]]
+
+
+@needs_node
+def test_a_running_run_offers_cancel_beside_pause_and_asks_before_it_deletes_the_run():
+    shown = dom_run(
+        MODULE,
+        HARNESS
+        + """
+        const element = await tab([run("j2", { state: "running" })]);
+        const buttons = element.querySelectorAll(".run-history-detail .run-card .card-actions button");
+        const labels = buttons.map((button) => button.textContent);
+        buttons[1].click();
+        await tick();
+        return { labels, asked: document.querySelector("dialog").textContent, sent: requests.filter(([method]) => method !== "GET") };
+        """,
+    )
+    assert shown["labels"] == ["ui.models.run.pause", "ui.models.run.cancel"]
+    assert "ui.models.run.cancel_title" in shown["asked"] and shown["sent"] == []
+    for language in ("en", "pt"):
+        words = texts(language)
+        assert words["ui.models.run.cancel"] != words["ui.models.run.pause"] != words["ui.models.run.pausing"]

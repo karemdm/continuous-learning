@@ -14,7 +14,8 @@ import { ApiError, api, codeText, errorText } from "../shell/api.js";
 import { createAutoLearnBar } from "./auto-learn-bar.js";
 import { createAutoLearnRow } from "./auto-learn-row.js";
 import { askLearnAgain } from "./learn-again.js";
-import { readUnseen, suggestButton, suggestOnNew } from "./suggest-new.js";
+import { askCancelLearning } from "./run-clear.js";
+import { readUnlabeled, readUnseen, suggestButton, suggestOnNew } from "./suggest-new.js";
 import { createInstallBox } from "./install-extra.js";
 import { askConsent } from "./learn-consent.js";
 import { createVersionSwitch, paintFold, suggestingOf } from "./learn-fold.js";
@@ -34,6 +35,7 @@ import { ANOMALY, typePath } from "../shell/types.js";
 
 const LEARN = "learn_and_suggest";
 const TRAIN = "ml_train";  // a type of objects learns in a job of Models > Train
+const MANY_IMAGES = 200;  // images nobody labeled from which the learning says it can take a while
 const AUTO_POLL = 3000;  // ms between two reads of the state while a learning that started on its own runs
 
 /**
@@ -131,7 +133,7 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onStarted
 function createState(options) {
   const { families } = options;
   const s = { ...options, base: typePath(options.projectId, options.type), info: null, families: families ?? [], learnable: families ? learnsKind(families, options.type) : null };
-  return Object.assign(s, { running: null, phase: null, autoTimer: null, failure: null, failureCode: "", normalId: null, acting: false, paused: null });
+  return Object.assign(s, { running: null, phase: null, autoTimer: null, failure: null, failureCode: "", normalId: null, acting: false, paused: null, unlabeled: 0 });
 }
 
 /**
@@ -149,13 +151,14 @@ function buildElements(s, primary, autoLearn) {
   s.bar = el("progress", { class: "import-bar learn-bar", max: "100", hidden: true, "aria-labelledby": s.title.id });
   s.numbers = el("span", { class: "learn-numbers" });
   s.cancel = el("button", { type: "button", class: "btn btn-secondary", onclick: () => stop(s) }, icon("pause"), el("span"));
+  s.discard = el("button", { type: "button", class: "btn btn-secondary", onclick: () => discard(s) }, icon("close"), el("span"));
   s.line = el("p", { class: "learn-line" });
   s.hint = el("p", { class: "learn-hint", hidden: true }, el("span", { class: "learn-hint-text" }));
   s.unseen = null;  // the answering version and the images it has not suggested for (see `readUnseen`)
   s.live = el("p", { class: "sr-only", role: "status" });
   s.autoRow = autoLearn ? createAutoLearnRow({ base: s.base, signal: s.signal, normal: s.type === ANOMALY, onSaved: () => refresh(s), onOpenVersions: (number) => openVersion(s, number), onLearnOnce: () => act(s) }) : null;
   s.failed = el("div", { class: "notice notice-danger learn-failure", role: "alert", hidden: true });
-  s.working = el("div", { class: "learn-working", hidden: true }, el("div", { class: "learn-head" }, s.title, s.cancel), s.bar, s.numbers);
+  s.working = el("div", { class: "learn-working", hidden: true }, el("div", { class: "learn-head" }, s.title, el("div", { class: "learn-stops" }, s.cancel, s.discard)), s.bar, s.numbers);
   s.summary = el("summary", { class: "learn-summary" }, el("span", { class: "learn-summary-text" }), el("span", { class: "learn-summary-more" }));
   s.folded = el("details", { class: "learn-fold" }, s.summary, s.line, s.hint);
   s.switcher = createVersionSwitch({ base: s.base, signal: s.signal, families: () => s.families, onChanged: () => changed(s) });
@@ -235,8 +238,9 @@ function paintButton(s, state, newest) {
   // the goal line of Label also names the classes short of examples: beside the button only what is needed, whole
   const told = s.goalLine && blocked && !missing ? shortText(state, false) : why;
   const said = s.goalLine && counted ? "" : told || missing;
-  reason.textContent = said;
-  reason.title = said && (why || missing);  // the whole sentence: Data may end the line in an ellipsis
+  const many = !later && !blocked && !toTrain && s.unlabeled >= MANY_IMAGES ? t("ui.learn.many_images", { count: formatNumber(s.unlabeled) }) : "";
+  reason.textContent = said || many;
+  reason.title = said ? why || missing : many;  // the whole sentence: Data may end the line in an ellipsis
   reason.hidden = !reason.textContent;
 }
 
@@ -302,6 +306,9 @@ function paint(s) {
   s.working.hidden = running === null;
   s.cancel.lastElementChild.textContent = t("ui.learn.pause");
   s.cancel.disabled = stopping(s);
+  s.discard.lastElementChild.textContent = t("ui.models.run.cancel");
+  s.discard.title = t("ui.models.run.cancel_help");
+  s.discard.disabled = stopping(s);
   const shown = shownModel(s);
   line.textContent = shown && !s.compact && !s.toTrain ? resultLine(shown, s.fold) : "";
   line.hidden = running !== null || !line.textContent || s.failure !== null;
@@ -392,7 +399,7 @@ function paintPhase(s) {
   const total = job.progress?.total ?? 0;
   const running = job.state === "running" && total > 0;
   const loading = weightsLoaded(job.progress);  // the weights are in: nothing to count, the title says "Loading the model"
-  const text = stopping(s) ? t("ui.learn.phase.stopping") : phaseText(job);
+  const text = stopping(s) ? t("ui.learn.phase.pausing") : phaseText(job);
   s.title.textContent = text;
   s.title.title = text;  // the one-line strip of Label may cut it
   s.bar.hidden = !running || loading;
@@ -461,6 +468,7 @@ async function refresh(s, fresh = true) {
     const known = fresh || query !== "" ? null : s.known?.();
     s.info = s.learnable ? known ?? await api(`${base}/models${query}`, { quiet: true }) : { models: [], state: null };
     s.unseen = s.learnable ? await readUnseen(base, s.info) : null;
+    s.unlabeled = s.learnable && !s.toTrain ? await readUnlabeled(base) : 0;
     s.paused = s.learnable ? await findPausedJob(s.projectId, (item) => ownJob(s, item)) : null;
     if (type === ANOMALY && s.learnable) {
       s.normalId = (await api(`${base}/classes`, { quiet: true })).classes.find((item) => item.reserved === true)?.id ?? null;
@@ -495,6 +503,16 @@ function watchAuto(s) {
  */
 function stopping(s) {
   return s.running !== null && s.phase?.job.cancel_requested === true;
+}
+
+/**
+ * Cancel the running learning after a confirmation: it stops now and its run is deleted (Pause keeps it).
+ * @param {Object} s - the state of the panel.
+ */
+function discard(s) {
+  if (s.running !== null && s.phase !== null && !stopping(s)) {
+    askCancelLearning(s.base, s.phase.job.id, () => refresh(s));
+  }
 }
 
 /**

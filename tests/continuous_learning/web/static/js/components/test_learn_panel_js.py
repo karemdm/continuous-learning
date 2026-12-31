@@ -12,6 +12,8 @@ from tests.continuous_learning.web.page_helpers import (
     read_static,
 )
 
+from continuous_learning.core.errors import texts
+
 MODULE = ("components", "learn-panel.js")
 EN_TEXTS = json.dumps(str(STATIC_DIR.parents[1] / "i18n" / "en.json"))
 I18N_URL = json.dumps(STATIC_DIR.joinpath("js", "shell", "i18n.js").as_uri())
@@ -633,3 +635,25 @@ def test_learn_button_says_loading_until_the_versions_are_read():
     )
     assert shown[0] == ["Loading…", True, ""]  # no help that could be wrong while the versions are read
     assert shown[1:] == ["Learn again", True]
+
+
+@needs_node
+def test_many_unlabeled_images_are_said_before_the_learning_starts_and_a_running_one_can_be_canceled():
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        await english();
+        routes["/labels/summary"] = [200, { unlabeled: 947 }];
+        const many = await panelOf();
+        routes["/labels/summary"] = [200, { unlabeled: 12 }];
+        const few = await panelOf({ projectId: "p2" });
+        const stops = many.panel.card.querySelectorAll(".learn-stops button").map((button) => button.textContent);
+        return { many: many.reason.textContent, hidden: few.reason.hidden, stops };
+        """,
+    )
+    assert "947" in shown["many"] and "one by one" in shown["many"] and "take a while" in shown["many"]
+    assert shown["hidden"] is True
+    assert shown["stops"] == ["Pause", "Cancel"]
+    for language in ("en", "pt"):
+        assert "{count}" in texts(language)["ui.learn.many_images"]
