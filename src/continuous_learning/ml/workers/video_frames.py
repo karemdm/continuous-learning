@@ -4,11 +4,12 @@ Two operations:
 
 - ``probe``: the frame rate, the number of frames and the size of ``spec["inputs"]["video"]``; when the
   container does not say how many frames it has, they are counted by reading them;
-- ``extract``: writes the frames ``spec["params"]["frames"]`` (in order) as JPEG files ``f<number>.jpg`` in
-  ``spec["inputs"]["folder"]``. A frame whose file is already there is not written again, so an import that
-  goes on after a stop starts where it was. Frames close to each other are read in turn; a far one is reached
-  by a seek. A frame past the real end of the video is left out. With ``spec["params"]["max_side"]`` each
-  frame is shrunk so that its longer side has at most that many pixels (the thumbnails of the plan).
+- ``extract``: writes the frames ``spec["params"]["frames"]`` (in order) as JPEG files in
+  ``spec["inputs"]["folder"]``, each named by the pattern ``spec["params"]["name"]`` the server sends (its
+  ``{frame}`` is the frame number). A frame whose file is already there is not written again, so an import
+  that goes on after a stop starts where it was. Frames close to each other are read in turn; a far one is
+  reached by a seek. A frame past the real end of the video is left out. With ``spec["params"]["max_side"]``
+  each frame is shrunk so that its longer side has at most that many pixels (the thumbnails of the plan).
 
 Without OpenCV the module does not load (an ``ImportError``), the worker ends with an error and the server
 says the extra is missing. Standard library and ``cv2`` only.
@@ -40,6 +41,7 @@ class Family:
         self.frames = [int(frame) for frame in params.get("frames") or []]
         self.quality = int(params.get("quality") or JPEG_QUALITY)
         self.max_side = int(params.get("max_side") or 0)
+        self.name = str(params.get("name") or "")
 
     def probe(self, session: Any) -> dict[str, Any]:
         """Read the frame rate, the number of frames and the size of the video.
@@ -86,7 +88,7 @@ class Family:
                 session.progress(PHASE, done, total, kept=kept)
                 if session.cancelled():
                     break
-                target = self.folder / frame_file(frame)
+                target = self.folder / self.frame_file(frame)
                 if target.is_file():
                     written.append(frame)
                     kept += 1
@@ -103,17 +105,16 @@ class Family:
             capture.release()
         return {"written": written}
 
+    def frame_file(self, frame: int) -> str:
+        """Name the file of a frame with the pattern of the spec, as the server reads it.
 
-def frame_file(frame: int) -> str:
-    """Name the file of a frame, as the server reads it.
+        Args:
+            frame: the frame number.
 
-    Args:
-        frame: the frame number.
-
-    Returns:
-        ``f<number>.jpg`` with seven digits.
-    """
-    return f"f{frame:07d}.jpg"
+        Returns:
+            The pattern ``params["name"]`` filled with the frame number.
+        """
+        return self.name.format(frame=frame)
 
 
 def count_frames(capture: Any, session: Any) -> int:

@@ -44,8 +44,7 @@ DEFAULT_EVERY_SECONDS = 1.0
 MIN_EVERY_SECONDS = 0.001  # the shortest step in seconds a plan accepts (under a frame takes every frame)
 DEFAULT_MAX_FRAMES = 1000  # frames one import takes at most unless asked otherwise
 MAX_FRAMES_LIMIT = 100_000
-FRAME_DIGITS = 7  # frame numbers in the names of the files: f0000042.jpg
-FRAME_EXTENSION = ".jpg"
+FRAME_NAME = "f{frame:07d}.jpg"  # the file of a frame (f0000042.jpg); the video worker gets it in its spec
 TIME_DIGITS = 3  # the time of a frame is kept to the millisecond
 VIDEO_FORMAT = 1
 
@@ -312,9 +311,9 @@ def frame_file(frame: int) -> str:
         frame: the frame number.
 
     Returns:
-        ``f<number>.jpg``, the number with ``FRAME_DIGITS`` digits.
+        ``FRAME_NAME`` filled with the frame number: ``f<number>.jpg`` with seven digits.
     """
-    return f"f{frame:0{FRAME_DIGITS}d}{FRAME_EXTENSION}"
+    return FRAME_NAME.format(frame=frame)
 
 
 def frame_candidates(

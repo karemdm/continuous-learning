@@ -32,6 +32,7 @@ from continuous_learning.data.importing.jobs import (
     target_params,
 )
 from continuous_learning.data.importing.video_ingest import (
+    FRAME_NAME,
     TIME_DIGITS,
     FramePlan,
     VideoInfo,
@@ -118,7 +119,8 @@ def video_spec(
         options: more parameters of ``extract`` (``max_side``, ``quality``).
 
     Returns:
-        The spec.
+        The spec; its ``name`` is the pattern of the frame files, so the worker writes the names the
+        server reads.
     """
     return {
         "protocol": PROTOCOL_VERSION,
@@ -130,7 +132,7 @@ def video_spec(
         "device": "cpu",
         "threads": 0,
         "seed": 0,
-        "params": {"frames": frames or [], **(options or {})},
+        "params": {"frames": frames or [], "name": FRAME_NAME, **(options or {})},
         "inputs": {"video": str(video), "folder": str(folder or "")},
     }
 
