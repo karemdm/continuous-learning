@@ -36,6 +36,7 @@ from continuous_learning.ml.measure.compare_boxes import METHOD, BoxSide, compar
 from continuous_learning.ml.measure.measure import RESAMPLES, SEED
 from continuous_learning.ml.versions.models import CARD_FILE, models_dir, version_card, version_dir
 from continuous_learning.projects.evaluate_options import read_leave_out_difficult
+from continuous_learning.projects.image_records import IMAGES_FILE
 
 COMPARE_JOB = "ml_compare"
 COMPARE_FOLDER = "compare"
@@ -97,7 +98,7 @@ def compare_key(
         objects included).
     """
     parts: list[object] = [METHOD, annotation_type, a, b, resamples, seed, sorted(stamps.items())]
-    parts.append(stamp_of(project_dir / GROUPS_FILE))
+    parts.extend(stamp_of(project_dir / name) for name in (GROUPS_FILE, IMAGES_FILE))  # near-copies, videos
     parts.append(read_leave_out_difficult(project_dir, annotation_type))
     for number in (a, b):
         parts.extend(stamp_of(version_dir(project_dir, number) / name) for name in (CARD_FILE, MEASURED_FILE))

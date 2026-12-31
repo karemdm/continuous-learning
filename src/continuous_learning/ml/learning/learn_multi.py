@@ -31,7 +31,7 @@ import numpy as np
 from continuous_learning.core.errors_ml import NotEnoughExamples
 from continuous_learning.core.phases import MEASURE, WRITE, announce
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.groups import kept_apart, load_groups
+from continuous_learning.data.groups import kept_apart, measure_groups
 from continuous_learning.data.media.exclusions import excluded_in
 from continuous_learning.labeling.classes.label_index import BOX_REFERENCE, LIST_SEPARATOR, LabelEntry
 from continuous_learning.labeling.classes.review import LIKELY, UNCERTAIN, rejected_none, shown_level_counts
@@ -174,8 +174,7 @@ def fit_multi(run: LearnRun, sets: dict[str, tuple[str, ...]]) -> tuple[MultiMod
     run.support_classes = [LIST_SEPARATOR.join(found[image_id]) for image_id in run.support_ids]
     run.counts = dict(Counter(class_id for image_id in run.support_ids for class_id in found[image_id]))
     run.log.write(step=LEARNING, support={"images": len(run.support_ids)})
-    stored = load_groups(run.project_dir)
-    run.by_image = {} if stored is None else stored.by_image
+    run.by_image = measure_groups(run.project_dir)
     x = unit_rows(run.vectors.astype(np.float64))
     truth = targets_of([found[image_id] for image_id in run.support_ids], classes)
     weights, bias = fit_logistic(x, truth)

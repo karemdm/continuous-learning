@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict
 
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.job import Job
-from continuous_learning.data.groups import load_groups
+from continuous_learning.data.groups import GROUPS_FILE, measure_groups
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES
 from continuous_learning.ml.anomaly.compare_anomaly import compare_anomaly
 from continuous_learning.ml.anomaly.learn_state import normal_class
@@ -90,8 +90,7 @@ def compare(
         raise InvalidRequest("b")
     require_type(images.projects.get(project_id), annotation_type)
     project_dir = images.projects.path_of(project_id)
-    found = load_groups(project_dir)
-    groups = {} if found is None else found.by_image
+    groups = measure_groups(project_dir)
     if annotation_type in BOX_TYPES:
         answer = compare_boxes_answer(labels, scheduler, project_id, annotation_type, a, b, groups)
         if isinstance(answer, Job):
@@ -102,7 +101,15 @@ def compare(
     if annotation_type in SHAPE_TYPES:
         known = images.load(project_id)
         answer = compare_segment(
-            labels, known, project_id, annotation_type, a, b, entries, groups, found is not None
+            labels,
+            known,
+            project_id,
+            annotation_type,
+            a,
+            b,
+            entries,
+            groups,
+            (project_dir / GROUPS_FILE).exists(),
         )
         return CompareOut.model_validate(answer)
     if annotation_type == ANOMALY:

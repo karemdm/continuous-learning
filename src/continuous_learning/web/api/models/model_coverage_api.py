@@ -8,7 +8,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
 
-from continuous_learning.data.groups import load_groups
+from continuous_learning.data.groups import measure_groups
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.anomaly.learn_state import normal_class
@@ -81,12 +81,12 @@ def coverage_of(
     project = images.projects.get(project_id)
     require_type(project, annotation_type)
     project_dir = images.projects.path_of(project_id)
-    found = load_groups(project_dir)
+    groups = measure_groups(project_dir)
     entries, near = as_measured(
         project_dir,
         number,
         open_entries(labels, project_id, annotation_type),
-        {} if found is None else found.by_image,
+        groups,
     )
     parts: dict[str, str] = {}
     normal = ""

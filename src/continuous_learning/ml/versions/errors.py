@@ -11,7 +11,7 @@ from typing import Any
 
 from continuous_learning.core.errors_ml import ErrorsNotAvailable
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.groups import load_groups
+from continuous_learning.data.groups import measure_groups
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.detection import measure as detect_measure
 from continuous_learning.ml.detection.box_errors import errors_page
@@ -43,11 +43,9 @@ def read_view(
     answers = read_answers(project_dir, number)
     if answers is None:
         raise ErrorsNotAvailable(number)
-    found = load_groups(project_dir)
+    groups = measure_groups(project_dir)
     examples = read_support(project_dir, number) or []
-    return detect_measure.reference_boxes(
-        labels, project_id, annotation_type, answers, {} if found is None else found.by_image, examples
-    )
+    return detect_measure.reference_boxes(labels, project_id, annotation_type, answers, groups, examples)
 
 
 def model_errors(
