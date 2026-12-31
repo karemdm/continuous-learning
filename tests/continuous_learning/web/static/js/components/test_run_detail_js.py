@@ -119,8 +119,8 @@ def test_a_run_names_its_size_once_and_a_run_by_example_says_how_far_it_is():
 
 
 @needs_node
-def test_a_fine_tuning_calls_its_split_the_checking_examples_and_says_they_are_not_the_measure():
-    """One word for the examples set aside while it trains, never "validation"."""
+def test_a_fine_tuning_calls_its_split_the_validation_examples_and_says_they_are_not_the_measure():
+    """One word for the examples set aside while it trains, never the word of Check labels."""
     shown = dom_run(
         MODULE,
         DRAW
@@ -135,7 +135,7 @@ def test_a_fine_tuning_calls_its_split_the_checking_examples_and_says_they_are_n
         for key, text in texts.items():
             if key.startswith(("ui.models.run.", "ui.models.chart.", "ui.models.card.")):
                 words = re.sub(r"\{[^}]*\}", "", text).lower()  # the name of a parameter is not a word
-                assert "validation" not in words and "validaç" not in words, key
+                assert not re.search(r"\bcheck(ing)?\b|conferên", words), key
         assert "measure" in texts["ui.models.run.split_why"] or "medir" in texts["ui.models.run.split_why"]
 
 
