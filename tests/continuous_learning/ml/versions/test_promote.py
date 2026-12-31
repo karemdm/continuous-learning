@@ -4,10 +4,12 @@ from functools import partial
 import pytest
 
 from continuous_learning.core.errors_ml import ModelNotFound
+from continuous_learning.core.queue_file import QUEUE_FILE, read_queue
+from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import LIGHT
 from continuous_learning.ml.versions.history import read_events
 from continuous_learning.ml.versions.models import reserve_number, write_card
-from continuous_learning.ml.versions.promote import APPLY, make_current, run_apply
+from continuous_learning.ml.versions.promote import APPLY, RESUME_APPLY, make_current, run_apply, submit_apply
 from continuous_learning.ml.versions.versions import read_current, write_answers, write_current
 
 WAIT = 60
@@ -133,3 +135,38 @@ def test_a_new_current_version_leaves_no_suggestion_of_the_version_before_it(tra
         item["model"] for image in ids for item in train_kit.labels.get(train_kit.pid, image).suggestions
     }
     assert models == {second}
+
+
+def test_a_cancelled_apply_leaves_the_suggestions_of_the_current_version_only(train_kit):
+    ids, truth = train_kit.populate(per_class=4, teach=0, references=0)
+    first = version(train_kit, answers_for(ids, truth))
+    train_kit.scheduler.wait(current(train_kit, first).id, WAIT)
+    second = version(
+        train_kit,
+        {image: {**answer, "model": first + 1} for image, answer in answers_for(ids, truth).items()},
+    )
+    write_current(train_kit.images.projects.path_of(train_kit.pid), "classification", second)
+    stopped = run_apply(
+        train_kit.images, train_kit.labels, train_kit.pid, "classification", second, Context(3)
+    )
+    assert stopped["cancelled"] is True and 0 < stopped["suggested"] < len(ids)
+    models = {
+        item["model"] for image in ids for item in train_kit.labels.get(train_kit.pid, image).suggestions
+    }
+    assert models == {second}
+
+
+def test_the_apply_job_is_made_again_after_a_restart(train_kit):
+    ids, truth = train_kit.populate(per_class=2, teach=0, references=0)
+    number = version(train_kit, answers_for(ids, truth))
+    gate = threading.Event()
+    blocker = train_kit.scheduler.submit("hold", lambda ctx: gate.wait(WAIT), train_kit.pid, {}, lane=LIGHT)
+    job = current(train_kit, number)
+    resume = read_queue(train_kit.scheduler.workspace.root / QUEUE_FILE)[0][job.id].resume
+    assert resume == Resume(
+        RESUME_APPLY, {"project_id": train_kit.pid, "annotation_type": "classification", "number": number}
+    )
+    again = submit_apply(train_kit.scheduler, train_kit.images, train_kit.labels, **resume.args)
+    gate.set()
+    train_kit.scheduler.wait(blocker.id, WAIT)
+    assert again.id == job.id

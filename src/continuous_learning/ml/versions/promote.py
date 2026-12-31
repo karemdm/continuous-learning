@@ -5,6 +5,7 @@ queues the light job ``ml_apply_model`` that writes them as the suggestions of t
 image labelled since keeps its label: ``Labels.suggest_many`` never touches one; for boxes
 ``Labels.suggest_boxes_many`` writes suggestions of kind ``box``). Images added after the version was made
 get no answer from it: the pending suggestions of other versions are removed once its answers are written,
+or when the job is cancelled (it goes on after a restart, or when resumed),
 so every suggestion left comes from the current version (Label never names a version that did not make what it
 shows), and the prediction job answers for those images (``ml/learning/finetune.py`` for a fine-tuned version,
 ``ml/learning/memory_predict.py`` for a version of examples).
@@ -22,6 +23,7 @@ from continuous_learning.core.errors import AppError
 from continuous_learning.core.job import Job
 from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.phases import SUGGEST
+from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import LIGHT, Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
@@ -42,6 +44,7 @@ from continuous_learning.ml.versions.versions import (
 from continuous_learning.projects.project_models import require_type
 
 APPLY = "ml_apply_model"
+RESUME_APPLY = "versions.apply"  # how ``submit_apply`` is named in the ``Resume`` of its job
 
 
 def answers_of(answers: dict[str, JsonObject], context: JobContext) -> Iterator[tuple[str, JsonObject]]:
@@ -91,7 +94,9 @@ def run_apply(
 
     Returns:
         ``{model, suggested, cleared, cancelled}`` (``cleared``: the images that lost a suggestion of another
-        version); nothing is written when another version became current meanwhile.
+        version); nothing is written when another version became current meanwhile. A cancel still removes
+        the suggestions of the other versions, so the ones left all come from the current version (the
+        images not reached yet have none until the job is resumed).
     """
     project_dir = images.projects.path_of(project_id)
     answers = read_answers(project_dir, number) or {}
@@ -99,10 +104,11 @@ def run_apply(
         return {"model": number, "suggested": 0, "cleared": 0, "cancelled": False}
     write = labels.suggest_boxes_many if annotation_type in BOX_TYPES else labels.suggest_many
     written = write(project_id, answers_of(answers, context), annotation_type=annotation_type)
-    if context.cancelled() or not writes_suggestions(project_dir, annotation_type, number):
-        return {"model": number, "suggested": written, "cleared": 0, "cancelled": context.cancelled()}
+    cancelled = context.cancelled()
+    if not writes_suggestions(project_dir, annotation_type, number):
+        return {"model": number, "suggested": written, "cleared": 0, "cancelled": cancelled}
     cleared = labels.drop_suggestions(project_id, annotation_type, partial(from_another, number))
-    return {"model": number, "suggested": written, "cleared": cleared, "cancelled": False}
+    return {"model": number, "suggested": written, "cleared": cleared, "cancelled": cancelled}
 
 
 def predict_masks(
@@ -188,6 +194,31 @@ def make_current(
         )
     if read_answers(project_dir, number) is None:
         return None
+    return submit_apply(scheduler, images, labels, project_id, annotation_type, number)
+
+
+def submit_apply(
+    scheduler: Scheduler, images: Images, labels: Labels, project_id: str, annotation_type: str, number: int
+) -> Job:
+    """Queue the light job that writes the answers of a version as suggestions.
+
+    A job of the same version still waiting or running is given back instead of a new one. After a restart
+    or a cancel the job is made again (``RESUME_APPLY``) and writes the answers again; it writes nothing when
+    another version became current meanwhile.
+
+    Args:
+        scheduler: the job queue.
+        images: the image store.
+        labels: the label store.
+        project_id: the project.
+        annotation_type: the annotation type.
+        number: the version (already current).
+
+    Returns:
+        The ``ml_apply_model`` job.
+    """
     params = {"type": annotation_type, "model": number}
     run = partial(run_apply, images, labels, project_id, annotation_type, number)
-    return scheduler.submit_once(APPLY, run, project_id, params, lane=LIGHT)
+    args = {"project_id": project_id, "annotation_type": annotation_type, "number": number}
+    resume = Resume(RESUME_APPLY, args)
+    return scheduler.submit_once(APPLY, run, project_id, params, lane=LIGHT, resume=resume)
