@@ -28,6 +28,7 @@ from fastapi import APIRouter, Query
 
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.data.groups import measure_groups
+from continuous_learning.data.video_segments import same_video_count
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import CONFIRMED, CORRECTED, OBJECT_TYPES
 from continuous_learning.labeling.classes.reserve import SHARE_MAX, SHARE_MIN
@@ -95,7 +96,9 @@ def type_labels_summary(
         In progress, Complete and No object; ``damaged`` lists the images whose label file cannot be read;
         ``suggestions`` has the three buckets of the scope (to label, to review, labelled), the suggestions
         per level and ``model``, the version the suggestions on the images come from (the current one, else
-        the newest), and ``orphaned``, True when images wait for review but that version no longer exists.
+        the newest), and ``orphaned``, True when images wait for review but that version no longer exists;
+        ``reference.same_video`` counts the images kept to measure in a segment of a video cut into segments
+        (``data/video_segments.py``).
 
     Raises:
         InvalidRequest: if ``job`` is given without ``task``.
@@ -125,9 +128,14 @@ def type_labels_summary(
     model = suggesting_version(folder, annotation_type)
     orphaned = review.to_review > 0 and not has_version(folder, annotation_type, model)
     scope = None if only is None else labels.summary(project_id, annotation_type=annotation_type, only=only)
-    return summary_out(
+    out = summary_out(
         labels.summary(project_id, annotation_type=annotation_type), review, states, model, orphaned, scope
     )
+    if out.reference.total:
+        kept = labels.reference_ids(project_id, annotation_type)
+        same = same_video_count(kept, measure_groups(folder))
+        out.reference = out.reference.model_copy(update={"same_video": same})
+    return out
 
 
 @router.post(TYPE_PATH + "/labels/bulk", dependencies=[AfterLabelWrite])

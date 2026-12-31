@@ -277,6 +277,8 @@ class ReferenceOut(BaseModel):
     """The reference labels of a project: the evaluation set, what left it and how a person agrees with it.
 
     ``floor`` is the least reference images a class needs before the measure shows a number for it.
+    ``same_video`` counts the reference images in a segment of a video cut into segments (too few videos to
+    keep each one whole): the examples may come from the same video, so a measure on them can be optimistic.
     """
 
     total: int
@@ -285,6 +287,7 @@ class ReferenceOut(BaseModel):
     paired: int
     agree: int
     floor: int
+    same_video: int = 0
 
 
 class ReviewOut(BaseModel):

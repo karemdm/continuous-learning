@@ -317,3 +317,22 @@ def test_a_clearly_better_version_is_said_once_in_place_of_the_advice_to_compare
     return keys.map((key) => next.includes(key));
     """)
     assert found == [True, False, False, True]
+
+
+@needs_node
+def test_a_measure_on_frames_of_a_video_cut_into_segments_says_it_can_be_optimistic():
+    found = run("""
+    const measured = { ...card(1), measure: { status: "measured", n: 8, accuracy: 0.9 } };
+    const said = [];
+    for (const same of [0, 8]) {
+      serve({ models: [measured], suggesting: 1, total: 8, labeled: 2 });
+      answers[BASE + "/labels/summary"].body.reference.same_video = same;
+      const root = make();
+      mod.showEvaluate(root, () => {});
+      await settle();
+      said.push(root.querySelector(".evaluate-next-host").textContent.includes("ui.evaluate.verdict.same_video"));
+      root.remove();
+    }
+    return said;
+    """)
+    assert found == [False, True]

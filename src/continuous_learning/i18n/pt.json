@@ -2583,6 +2583,7 @@
   "ui.evaluate.verdict.score": "A m{model} tem {metric} de {value} (de 0 a 1) em {n} {n:imagem reservada|imagens reservadas} para medir, que ela não viu ao aprender.",
   "ui.evaluate.verdict.perfect": "Um resultado perfeito é raro: confira em Dados, Curadoria, Vazamentos, que nenhuma imagem reservada para medir é quase cópia de um exemplo, e se elas são variadas o bastante; com poucas imagens, o intervalo abaixo mostra quanto o número pode cair.",
   "ui.evaluate.verdict.left_out": "Mais {shown} {count:imagem reservada para medir ficou|imagens reservadas para medir ficaram} de fora por serem quase cópias de exemplos.",
+  "ui.evaluate.verdict.same_video": "Esta medida pode ser otimista: os frames reservados para medir vêm do mesmo vídeo que os exemplos, com um intervalo de frames entre eles.",
   "ui.evaluate.next.missed": "A m{model} deixa passar a maioria dos defeitos. Acrescente imagens Normal aos exemplos, experimente um tamanho de modelo maior ou escolha o limite pelos defeitos a pegar, em Limite, abaixo.",
   "ui.evaluate.anomaly.gloss": "No limite que a versão usa: uma imagem com pontuação acima dele é sinalizada como defeito.",
   "ui.evaluate.anomaly.cross_fitted": "Este limite vem de uma meta, então cada imagem é contada com o limite que a meta dá nas outras imagens reservadas para medir (validação cruzada): as proporções dizem o que esperar em imagens novas.",
