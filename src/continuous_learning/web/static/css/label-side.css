@@ -239,7 +239,7 @@
 @media (max-width: 767px) {
   .review-levels { display: flex; flex-wrap: nowrap; gap: var(--space-1); }  /* one row: the chosen level shows its word, the others their icon and count */
   .review-levels .chip-level { flex: 1 1 0; min-inline-size: 0; min-block-size: 44px; justify-content: center; padding-inline: var(--space-1); }
-  .review-levels .chip-level[aria-pressed="true"] { flex: 2 1 0; }
+  .review-levels .chip-level[aria-pressed="true"] { flex: none; padding-inline: var(--space-2); }  /* its word whole, the same padding on both sides */
   .review-levels .chip-level:not([aria-pressed="true"]):not(.is-all) .chip-level-word { display: none; }
   .review-statuses .chip-status, .review-include { min-block-size: 44px; }
   .label-tabs .tab { min-block-size: 44px; }

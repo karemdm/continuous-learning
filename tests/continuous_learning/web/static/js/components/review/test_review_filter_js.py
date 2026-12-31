@@ -297,3 +297,18 @@ def test_the_open_count_is_the_number_of_the_open_tab_and_none_while_a_chip_narr
         """,
     )
     assert shown == [None, 39, 1, None]
+
+
+@needs_node
+def test_every_level_chip_of_boxes_has_its_own_icon_never_colour_alone():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const { filter } = make({ boxes: true });
+        filter.setCounts({ to_review: 3, likely: 1, uncertain: 1, dont_know: 1, check: 1 }, 2);
+        filter.set({ segment: "review" });
+        return [...filter.element.querySelectorAll(".chip-level .suggest-icon svg path")].map((path) => path.getAttribute("d"));
+        """,
+    )
+    assert len(shown) == 4 and len(set(shown)) == 4  # Likely, Uncertain, Don't know, No object?

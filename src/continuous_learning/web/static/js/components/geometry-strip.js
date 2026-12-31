@@ -110,7 +110,7 @@ function objectsOf(issue) {
 export function buildGeometryStrip(s) {
   const g = { imageId: null, issues: [], ignored: [], index: 0, hidden: new Set(), serial: 0, busy: false };
   g.past = false;  // true while the strip walks the ignored issues of the image
-  g.icon = icon("warning");
+  g.icon = icon("geometry");
   g.text = el("p", { class: "geo-text" });
   g.count = el("span", { class: "geo-count num", "aria-live": "off" });
   g.next = el("button", { type: "button", class: "btn btn-ghost btn-icon geo-next", onclick: () => step(s) }, icon("open"));

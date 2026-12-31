@@ -31,6 +31,25 @@ def test_a_chip_that_ends_past_the_right_edge_is_flipped_and_the_others_are_not(
 
 
 @needs_node
+def test_a_chip_wider_than_the_room_on_both_sides_starts_at_the_left_edge_and_loses_the_shift_when_it_fits():
+    script = (
+        SETUP
+        + """
+    const wide = chip(230);
+    wide.rect = { left: 40, top: 0, right: 230, bottom: 10, width: 190, height: 10 };
+    const flipped = { left: -40, top: 0, right: 150, bottom: 10, width: 190, height: 10 };
+    wide.getBoundingClientRect = () => (wide.classList.contains("is-flip") ? flipped : wide.rect);
+    mod.keepChipsInside(surface, ".box-chip");
+    const shifted = [wide.classList.contains("is-flip"), wide.style.getPropertyValue("--chip-shift")];
+    wide.rect = { left: 10, top: 0, right: 40, bottom: 10, width: 30, height: 10 };
+    mod.keepChipsInside(surface, ".box-chip");
+    return [shifted, wide.style.getPropertyValue("--chip-shift")];
+    """
+    )
+    assert dom_run(MODULE, script) == [[False, "-40px"], ""]
+
+
+@needs_node
 def test_half_a_pixel_of_overhang_is_tolerated():
     script = (
         SETUP

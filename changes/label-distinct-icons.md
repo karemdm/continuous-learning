@@ -1,0 +1,1 @@
+- Label of boxes: No object?, Geometry issues and Compare each have their own icon instead of the triangle of Uncertain, the chosen level chip on a phone keeps even padding, and a suggestion tag wider than its room starts at the image edge instead of being cut.
