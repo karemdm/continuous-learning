@@ -31,6 +31,7 @@ def test_the_unseen_images_wait_for_the_version_that_writes_the_suggestions_when
         const live = await mod.readUnseen(base, { models: [card], current: null, suggesting: 1 });
         const memory = await mod.readUnseen(base, { models: [{ ...card, artefact: { kind: "centroids" } }], current: 1 });
         unseen = 0;
+        document.dispatchEvent(new CustomEvent("cl:queue"));  // the summary read a moment ago is read again
         const nothing = await mod.readUnseen(base, { models: [card], current: 1 });
         return { found, none, live, memory, nothing };
         """,

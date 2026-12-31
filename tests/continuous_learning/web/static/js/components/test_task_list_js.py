@@ -232,3 +232,17 @@ def test_the_job_states_have_their_words_and_the_phone_shows_the_state_cell():
     assert texts("en")["ui.jobs.state.done"] == "Completed"
     css = read_static("css", "data.css")
     assert ".tasks-table .job-row > :nth-child(5) { display: block; }" in css and ".notes-chip {" in css
+
+
+@needs_node
+def test_the_tasks_the_page_just_read_are_drawn_without_reading_them_again():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const before = asked.filter(([, path]) => path.includes("/tasks?")).length;
+        const tasks = await list.reload({ tasks: [{ id: 9, name: "Given", images: 3, jobs: 1, labeled: 0, created: "2026-01-01" }] });
+        return [before, asked.filter(([, path]) => path.includes("/tasks?")).length, tasks.map((task) => task.name)];
+        """,
+    )
+    assert shown == [1, 1, ["Given"]]

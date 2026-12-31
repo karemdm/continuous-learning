@@ -155,7 +155,8 @@ export async function openPage(s) {
   paint(s);
   const firstPage = s.scope.task === null ? s.grid.reload(s.filter) : Promise.resolve();
   const writes = writeMark();
-  s.taskPanel.reload();
+  s.taskPanel.reload(s.openingTasks);  // the tasks the page read to open, not read again
+  s.openingTasks = null;
   if (!(await findJobs(s))) {
     return;
   }

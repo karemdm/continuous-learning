@@ -1,0 +1,1 @@
+- Data and Label read the label summary once per refresh, and Data reads its tasks once as it opens.

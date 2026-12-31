@@ -4,7 +4,7 @@
  * @module pages/data
  */
 
-import { drawDamagedProject, readDamagedFile } from "../components/damaged-project.js";
+import { drawDamagedProject, readTasksOrDamage } from "../components/damaged-project.js";
 import { mountLibrary } from "../components/data-library.js";
 import { api, errorText } from "../shell/api.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
@@ -25,12 +25,12 @@ function leaveProject() {
  * @returns {Promise<void>} resolves when the page is shown.
  */
 async function mountOrExplain(root, project, signal) {
-  const file = await readDamagedFile(project);
+  const { tasks, file } = await readTasksOrDamage(project);
   if (signal.aborted) {
     return;
   }
   if (file === null) {
-    await mountLibrary(root, project, signal);
+    await mountLibrary(root, project, signal, tasks);
     return;
   }
   root.querySelector("#data-loading").hidden = true;

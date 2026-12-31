@@ -25,8 +25,10 @@ const toastTexts = () => toasts.children.map((toast) => toast.textContent);
 const settle = async () => { for (let i = 0; i < 6; i += 1) { await tick(); } };
 const dialogOf = () => document.body.querySelector("dialog");
 const press = (selector) => dialogOf().querySelector(selector).click();
-const summary = (reference,
-  labeled = 0) => { routes["GET /api/projects/p1/types/detection/labels/summary"] = { reference, labeled }; };
+const summary = (reference, labeled = 0) => {
+  document.dispatchEvent(new CustomEvent("cl:queue"));  // the API forgets the summary it kept
+  routes["GET /api/projects/p1/types/detection/labels/summary"] = { reference, labeled };
+};
 const make = (extra = {}) => {
   const log = { toggles: [], reserves: 0, counts: [] };
   const bar = mod.createReferenceBar({

@@ -38,10 +38,12 @@ import { buildViews, restoreView } from "./data/data-views.js";
  * @param {{id: string, name: string, type: string, typeList: Object[], classes: Object[]}} project - the project, with the
  *   annotation type worked on and its classes (see `withTypes`).
  * @param {AbortSignal} signal - aborted when the person leaves the page.
+ * @param {Object|null} [tasks] - the answer of `GET .../tasks` the page read just before (the Tasks panel opens with
+ *   it), or null to read it.
  * @returns {Promise<void>} resolves when the first page of images (or the running import) is shown.
  */
-export async function mountLibrary(root, project, signal) {
-  const s = createState({ root, project, signal });
+export async function mountLibrary(root, project, signal, tasks = null) {
+  const s = Object.assign(createState({ root, project, signal }), { openingTasks: tasks });
   rememberReport(s);
   buildTop(s);
   wireImportButtons(s);

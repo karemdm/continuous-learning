@@ -29,17 +29,17 @@ export function damagedFile(error) {
 }
 
 /**
- * Find out whether the tasks of a project can be read, which every page about its images needs.
+ * Read the tasks of a project, which every page about its images needs, and find out whether they can be read.
  * @param {{id: string, type: string}} project - the project, with the annotation type worked on.
- * @returns {Promise<string|null>} the name of the damaged file, or null when the project can be read (or the read
- *   failed for another reason, which the page shows in its own way).
+ * @returns {Promise<{tasks: Object|null, file: string|null}>} the answer of `GET .../tasks` (null when it failed) and
+ *   the name of the damaged file (null when the project can be read, or the read failed for another reason, which the
+ *   page shows in its own way).
  */
-export async function readDamagedFile(project) {
+export async function readTasksOrDamage(project) {
   try {
-    await api(`/api/projects/${project.id}/tasks?type=${encodeURIComponent(project.type)}`, { quiet: true });
-    return null;
+    return { tasks: await api(`/api/projects/${project.id}/tasks?type=${encodeURIComponent(project.type)}`, { quiet: true }), file: null };
   } catch (error) {
-    return damagedFile(error);
+    return { tasks: null, file: damagedFile(error) };
   }
 }
 

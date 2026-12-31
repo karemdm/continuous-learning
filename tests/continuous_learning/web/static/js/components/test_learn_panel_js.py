@@ -657,3 +657,26 @@ def test_many_unlabeled_images_are_said_before_the_learning_starts_and_a_running
     assert shown["stops"] == ["Pause", "Cancel"]
     for language in ("en", "pt"):
         assert "{count}" in texts(language)["ui.learn.many_images"]
+
+
+@needs_node
+def test_each_refresh_reads_the_label_summary_once_for_the_new_images_and_the_unlabeled_ones():
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        routes["/models"] = [200, { models: [card(1, { type: "classification", artefact: { kind: "head" } })], current: 1, state: state() }];
+        routes["/labels/summary"] = [200, { unlabeled: 5, suggestions: { unseen: 3 } }];
+        routes["/api/projects/p1/classes"] = [200, {}];
+        const reads = () => requests.filter((r) => r.path.endsWith("/labels/summary")).length;
+        const { panel } = await panelOf();
+        const opened = reads();
+        await (await import("""
+        + json.dumps(STATIC_DIR.joinpath("js", "shell", "api.js").as_uri())
+        + """)).api("/api/projects/p1/classes", { method: "POST", body: {} });
+        await panel.refresh();
+        await settle();
+        return [opened, reads()];
+        """,
+    )
+    assert shown == [1, 2]  # one reading gives both counts on opening, and one more after a change

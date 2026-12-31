@@ -240,6 +240,7 @@ export function createState({ root, project, signal }) {
     projectImages: 0,  // images of the project (kept while no filter or scope narrows the list)
     showReference: readSetting(SHOW_REFERENCE_KEY, "off") === "on",
     tasks: [],
+    openingTasks: null,  // the answer of GET .../tasks the page read to open, for the first drawing of the Tasks panel
     tasksStale: false,  // images were removed and the tasks are being read again (their labeled counts are old)
     tasksKnown: false,  // the tasks have been fetched (before that the header would say "0 tasks")
     openingJobs: new Map(),  // task id -> the read of its jobs, shared while the page opens (see readJobsOnce)
