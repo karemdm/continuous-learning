@@ -114,6 +114,8 @@ let ended = [];
 /** @type {{isOpen: Function}|null} the panel */
 let popover = null;
 let ticks = 0;
+/** @type {string|null} the jobs running or waiting at the last read, with their state and progress (`queueStamp`) */
+let stamp = null;
 /** @type {Map<string, string>} the name of each project seen, so a row says the name and not the id */
 const names = new Map();
 
@@ -468,6 +470,15 @@ function drawActivity() {
 }
 
 /**
+ * Sum up the jobs running or waiting: it changes when one starts, moves on or ends.
+ * @param {Array<Object>} live - the jobs running or waiting, as the API gave them.
+ * @returns {string} their ids, states and progress, in the order of their ids.
+ */
+export function queueStamp(live) {
+  return live.map((job) => `${job.id}:${job.state}:${JSON.stringify(job.progress ?? null)}`).sort().join("|");
+}
+
+/**
  * Read the queue and draw it: the jobs running or waiting and, with the panel open, the last ones that ended.
  * @param {boolean} [withEnded] - read the ended ones too (default: when the panel is open).
  * @returns {Promise<void>} resolves when drawn (a failed read leaves what was drawn).
@@ -485,7 +496,11 @@ async function refreshActivity(withEnded = Boolean(popover?.isOpen())) {
     return;
   }
   drawActivity();
-  document.dispatchEvent(new CustomEvent("cl:queue"));  // a screen that shows what jobs make reads it again (Models)
+  const seen = stamp;
+  stamp = queueStamp(active);
+  if (seen !== null && seen !== stamp) {  // a screen that shows what jobs make reads it again (Models)
+    document.dispatchEvent(new CustomEvent("cl:queue"));
+  }
 }
 
 /**
