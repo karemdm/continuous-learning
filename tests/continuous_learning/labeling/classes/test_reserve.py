@@ -8,6 +8,7 @@ from continuous_learning.labeling.classes.reserve import (
     default_seed,
     fill_whole,
     share_count,
+    whole_videos,
 )
 
 
@@ -57,3 +58,19 @@ def test_only_the_smallest_group_that_does_not_fit_is_split():
     assert fill_whole(chunks, 5) == ["a", "b", "c", "d", "e"]
     assert fill_whole([["a", "b", "c"], ["d", "e", "f", "g"], ["h", "i"]], 4) == ["a", "b", "c", "h"]
     assert fill_whole([["a"], ["b"]], 0) == []
+
+
+def test_the_frames_of_a_video_are_never_split_between_measure_and_examples():
+    items = [(f"v{video}f{frame:02}", "A") for video in range(3) for frame in range(10)]
+    groups = {image_id: f"video:{image_id[:2]}" for image_id, _ in items}
+    chosen = choose_reserved(items, 20, seed=1, groups=groups)
+    drawn = {groups[image_id] for image_id in chosen}
+    assert chosen and all(sum(1 for item in chosen if groups[item] == video) == 10 for video in drawn)
+
+
+def test_a_video_partly_drawn_is_completed_unless_a_class_would_lose_every_example():
+    classes = {"a1": "A", "a2": "A", "b1": "B", "b2": "B", "c1": "C"}
+    groups = {"a1": "video:x", "b1": "video:x", "a2": "video:y", "b2": "video:y", "c1": "video:y"}
+    assert whole_videos(["a1"], classes, groups) == {"a1", "b1"}
+    assert whole_videos(["a2"], classes, groups) == set()  # c1 is the only image of C
+    assert whole_videos(["a1", "a2"], {**classes, "x": "A"}, {**groups, "a2": "near"}) == {"a1", "a2", "b1"}

@@ -27,7 +27,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Query
 
 from continuous_learning.core.errors_labels import InvalidRequest
-from continuous_learning.data.groups import load_groups
+from continuous_learning.data.groups import measure_groups
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import CONFIRMED, CORRECTED, OBJECT_TYPES
 from continuous_learning.labeling.classes.reserve import SHARE_MAX, SHARE_MIN
@@ -215,17 +215,16 @@ def type_promote_references(
 
 
 def _near_groups(labels: Labels, project_id: str) -> dict[str, str] | None:
-    """Read the near-duplicate groups a share kept to measure is drawn by (whole groups).
+    """Read the groups a share kept to measure is drawn by (whole groups): near-duplicates and videos.
 
     Args:
         labels: the label store.
         project_id: the project id.
 
     Returns:
-        The group of each image, or None when the project has not looked for near-duplicates.
+        The group of each image (``data/groups.measure_groups``), or None when the project has neither.
     """
-    found = load_groups(labels.projects.path_of(project_id))
-    return None if found is None else found.by_image
+    return measure_groups(labels.projects.path_of(project_id)) or None
 
 
 @router.post(TYPE_PATH + "/labels/reserve", dependencies=[AfterLabelWrite])

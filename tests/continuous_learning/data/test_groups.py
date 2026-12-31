@@ -2,17 +2,22 @@ import numpy as np
 import pytest
 
 from continuous_learning.core.errors_projects import DamagedFile
+from continuous_learning.core.storage import write_json
 from continuous_learning.data.groups import (
     GROUPS_FILE,
     Groups,
     connected_groups,
     kept_apart,
     load_groups,
+    measure_groups,
     near_duplicate_groups,
     near_examples,
     save_groups,
+    video_groups,
+    with_videos,
 )
 from continuous_learning.labeling.classes.label_index import LabelEntry
+from continuous_learning.projects.image_records import IMAGES_FILE
 
 
 def rows(*angles):
@@ -128,3 +133,35 @@ def test_without_leaves_the_excluded_images_out_of_every_group_count():
     assert groups.without([]) is groups
     left = groups.without({"b"})
     assert left.by_image == {"a": "a", "c": "c"} and left.summary()["in_groups"] == 0
+
+
+def test_with_videos_joins_the_frames_of_a_video_and_the_near_copies_of_a_frame():
+    near = {"a": "a", "b": "a", "c": "c", "f2": "f2", "f3": "f2"}
+    videos = {"b": "video:v", "f1": "video:v", "f2": "video:v", "g": "video:w"}
+    assert with_videos(near, videos) == {
+        "a": "video:v",
+        "b": "video:v",
+        "c": "c",
+        "f1": "video:v",
+        "f2": "video:v",
+        "f3": "video:v",
+        "g": "video:w",
+    }
+    assert with_videos(near, {}) == near
+
+
+def test_measure_groups_read_the_videos_of_the_image_index(tmp_path):
+    entry = {"name": "x.jpg", "ext": ".jpg", "bytes": 1, "w": 1, "h": 1, "added": ""}
+    images = {
+        "f1": {**entry, "group": "video:v"},
+        "f2": {**entry, "group": "video:v"},
+        "u": {**entry, "group": "up"},
+    }
+    assert measure_groups(tmp_path) == {}
+    write_json(tmp_path / IMAGES_FILE, {"format_version": 1, "images": images})
+    assert video_groups(tmp_path) == {"f1": "video:v", "f2": "video:v"}
+    save_groups(tmp_path, "fp", 0.95, {"f2": "f2", "u": "f2"})
+    assert measure_groups(tmp_path) == {"f1": "video:v", "f2": "video:v", "u": "video:v"}
+    write_json(tmp_path / IMAGES_FILE, {"format_version": 1, "images": []})
+    with pytest.raises(DamagedFile):
+        video_groups(tmp_path)

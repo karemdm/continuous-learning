@@ -83,11 +83,27 @@ IMAGE_ACTIVE = "active"
 IMAGE_EXCLUDED = "excluded"
 IMAGE_TRASHED = "trashed"
 
+# The group of the frames of a video: this and the id of the video. Frames of one video stay on one side of
+# whatever decides what teaches and what measures (``data/groups.measure_groups``).
+VIDEO_GROUP_PREFIX = "video:"
+
 # (project id, removed image ids) after images left a project
 RemovalListener = Callable[[str, list[str]], None]
 
 # (freed image ids) after the files of images no project uses were deleted from the store
 FreeListener = Callable[[list[str]], object]
+
+
+def is_video_group(group: str) -> bool:
+    """Tell whether a group holds the frames of a video.
+
+    Args:
+        group: a group of an image, or a group id of ``data/groups.measure_groups``.
+
+    Returns:
+        True for ``video:<id>``.
+    """
+    return group.startswith(VIDEO_GROUP_PREFIX)
 
 
 @dataclass(frozen=True)
