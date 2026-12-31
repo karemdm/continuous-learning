@@ -80,6 +80,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "video_type_unsupported": HTTPStatus.UNPROCESSABLE_ENTITY,
     "video_not_readable": HTTPStatus.UNPROCESSABLE_ENTITY,
     "video_range_empty": HTTPStatus.UNPROCESSABLE_ENTITY,
+    "video_missing": HTTPStatus.UNPROCESSABLE_ENTITY,
     "table_not_readable": HTTPStatus.UNPROCESSABLE_ENTITY,
     "csv_not_text": HTTPStatus.UNPROCESSABLE_ENTITY,
     "box_file_not_readable": HTTPStatus.UNPROCESSABLE_ENTITY,

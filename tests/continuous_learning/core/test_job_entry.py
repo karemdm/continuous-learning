@@ -175,6 +175,20 @@ def test_the_end_of_a_job_says_failed_cancelled_or_done():
     assert done.job.state == "done" and done.job.phase is None and done.job.finished
 
 
+def test_a_job_that_fails_with_an_error_that_allows_it_stays_resumable():
+    waiting = running()
+    waiting.resume = Resume("demo", {})
+    record_end(waiting, None, "video_missing", {"name": "walk.mp4"}, resumable=True)
+    assert (waiting.job.state, waiting.job.resumable) == ("failed", True)
+    plain = running()
+    plain.resume = Resume("demo", {})
+    record_end(plain, None, "disk_full", {})
+    assert plain.job.resumable is False
+    once = running()  # nothing can make it again
+    record_end(once, None, "video_missing", {}, resumable=True)
+    assert once.job.resumable is False
+
+
 def test_a_failing_cleanup_is_logged_and_goes_no_further(caplog):
     with caplog.at_level(logging.ERROR, logger=job_entry.LOGGER.name):
         clean_up(broken)

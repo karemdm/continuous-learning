@@ -79,15 +79,17 @@ class Family:
         capture = cv2.VideoCapture(self.video)
         written: list[int] = []
         total = len(self.frames)
+        kept = 0  # frames an earlier attempt of the job wrote
         try:
             position = 0
             for done, frame in enumerate(self.frames):
-                session.progress(PHASE, done, total)
+                session.progress(PHASE, done, total, kept=kept)
                 if session.cancelled():
                     break
                 target = self.folder / frame_file(frame)
                 if target.is_file():
                     written.append(frame)
+                    kept += 1
                     continue
                 image, position = read_frame(capture, position, frame)
                 if image is None:
@@ -96,7 +98,7 @@ class Family:
                     image = shrink(image, self.max_side)
                 write_jpeg(target, image, self.quality)
                 written.append(frame)
-            session.progress(PHASE, len(written), total)
+            session.progress(PHASE, len(written), total, kept=kept)
         finally:
             capture.release()
         return {"written": written}

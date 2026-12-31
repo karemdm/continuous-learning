@@ -765,6 +765,7 @@ class Scheduler:
         result: JsonObject | None = None
         code: str | None = None
         params: Params = {}
+        resumable = False  # the job failed with an error that lets it resume once the cause is fixed
         CURRENT_JOB.set(entry.job.id)  # the log lines of this thread name the job until the next one
         if entry.run is None:  # read from queue.json: the function that queued it makes its run again
             error = self.remakes.call(entry.resume, entry.job.id)
@@ -774,7 +775,7 @@ class Scheduler:
             if entry.run is not None:
                 result = entry.run(JobContext(self, entry))
         except AppError as error:
-            code, params = error.code, error.public_params
+            code, params, resumable = error.code, error.public_params, error.resumable
         except Exception:
             LOGGER.exception("job %s (%s) failed", entry.job.id, entry.job.kind)
             code, params = UNKNOWN_CODE, {"code": "job"}
@@ -796,7 +797,7 @@ class Scheduler:
                 job.kept = 0
                 self._save()
                 return
-            record_end(entry, result, code, params)
+            record_end(entry, result, code, params, resumable)
             prune(self._entries)
             self._save()
             self._cond.notify_all()

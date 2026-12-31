@@ -233,7 +233,11 @@ class AppError(Exception):
     Attributes:
         code: the stable error code.
         params: the values the text of the code needs.
+        resumable: a job that ends with this error keeps its run folder and may be resumed once the person
+            fixed the cause (a file put back in its place); False for most errors.
     """
+
+    resumable: bool = False
 
     def __init__(self, code: str, params: Params | None = None) -> None:
         self.code = code
@@ -425,6 +429,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "video_type_unsupported",
         "video_not_readable",
         "video_range_empty",
+        "video_missing",
         "table_not_readable",
         "csv_not_text",
         "column_missing",

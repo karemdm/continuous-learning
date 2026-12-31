@@ -11,10 +11,12 @@ MODULE = "continuous_learning.ml.workers.video_frames"
 class Session:
     def __init__(self, cancel_after=None):
         self.seen = []
+        self.kept = []
         self.cancel_after = cancel_after
 
-    def progress(self, phase, done, total):
+    def progress(self, phase, done, total, kept=0):
         self.seen.append((phase, done, total))
+        self.kept.append(kept)
 
     def cancelled(self):
         return self.cancel_after is not None and len(self.seen) > self.cancel_after
@@ -133,8 +135,9 @@ def test_extract_keeps_the_frames_already_written_and_stops_at_the_real_end(tmp_
     folder = tmp_path / "out"
     folder.mkdir()
     (folder / "f0000005.jpg").write_bytes(b"kept")
-    result = worker.Family(spec(tmp_path, [5, 20, 40])).extract(Session())
-    assert result == {"written": [5, 20]}
+    session = Session()
+    result = worker.Family(spec(tmp_path, [5, 20, 40])).extract(session)
+    assert result == {"written": [5, 20]} and session.kept[-1] == 1  # the frame of the earlier attempt
     assert (folder / "f0000005.jpg").read_bytes() == b"kept"
     assert not list(folder.glob("*.part"))
 

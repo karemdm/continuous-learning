@@ -6,6 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from continuous_learning.core.errors import AppError
+from continuous_learning.core.job_entry import run_dir
 from continuous_learning.data.importing.video_ingest import VIDEOS_FOLDER, FramePlan, frame_file
 from continuous_learning.data.media.images import Images
 from continuous_learning.ml.core.runner import Outcome
@@ -128,6 +129,26 @@ def test_a_video_cancelled_while_it_is_probed_reads_no_frame(
     )
     assert ended.state == "cancelled" and worker.ops == ["probe"]
     assert store.load(pid) == {}
+
+
+def test_a_video_moved_away_fails_naming_it_and_keeps_its_frames_for_resume(
+    queue, store, pid, video, make_image, monkeypatch
+):
+    worker = FakeWorker(make_image)
+    monkeypatch.setattr(video_job, "run_worker", worker)
+    with queue.hold():
+        job = video_job.submit_import_video(queue, store, devices(), pid, video, FramePlan())
+        frames = run_dir(store.projects.workspace.root, job.id) / video_job.FRAMES_FOLDER
+        make_image(frames / frame_file(0), seed=0)  # read by an earlier attempt
+        video.unlink()
+    ended = queue.wait(job.id, WAIT)
+    assert (ended.state, ended.error_code, ended.error_params) == (
+        "failed",
+        "video_missing",
+        {"name": "walk.mp4"},
+    )
+    assert ended.resumable is True and worker.ops == []
+    assert (frames / frame_file(0)).is_file()
 
 
 def test_a_video_with_no_frame_read_fails_as_not_readable(queue, store, pid, video, make_image, monkeypatch):
