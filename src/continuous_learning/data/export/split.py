@@ -16,8 +16,8 @@ classes in the same proportion. The split is:
   (``ImageRecord.group``, the group the labelled import draws over, ``reference_split.group_of``).
   A folder is not kept together when it is no batch: when it holds every image of one of its classes (the
   folders of a dataset are often its classes), or when it is larger than the smallest of validation and test
-  could take (a dataset imported from one flat folder), see ``batch_groups``. Near-copies always stay
-  together.
+  could take (a dataset imported from one flat folder), see ``batch_groups``. Near-copies and the frames of
+  a video (``data/groups.measure_groups``) always stay together.
 - **The images kept to measure** are left out, or, when asked, go to test only (with every image grouped with
   them), so the test part holds the check images the app measured on.
 - **Every part holds every class** when stratifying: a class with ``FEW_IMAGES`` images or more gets at least
@@ -54,7 +54,7 @@ class SplitImage:
         image_id: the image id.
         classes: the classes it shows, each once (empty for an image with no object).
         batch: the import batch (the folder it was imported from).
-        near: its near-duplicate group, or None when the project has no groups for it.
+        near: its group of near-copies and video frames, or None when it has none.
         measure: True when it is kept to measure (its classes are those of the reference).
     """
 

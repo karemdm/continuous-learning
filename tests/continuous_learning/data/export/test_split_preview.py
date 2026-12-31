@@ -1,5 +1,7 @@
 """Tests of export.split_preview."""
 
+import json
+
 import pytest
 
 from continuous_learning.core.errors_data import SplitShares
@@ -14,6 +16,7 @@ from continuous_learning.data.importing.reference_split import TEACH_SOME
 from continuous_learning.data.media.image_collect import check_folder
 from continuous_learning.labeling.classes.constants import ACCEPTED_BATCH
 from continuous_learning.labeling.classes.label_index import BOX_REFERENCE, LabelEntry
+from continuous_learning.projects.image_records import IMAGES_FILE
 
 WAIT = 20
 CLASSIFICATION = "classification"
@@ -79,6 +82,21 @@ def test_near_copies_from_the_groups_file_are_read(stack, tmp_path, dataset):
     save_groups(projects.path_of(pid), "fp", 0.95, {image_id: ids[0] for image_id in ids})
     assert {item.near for item in collect_images(labels, pid, CLASSIFICATION)} == {ids[0]}
     assert preview_split(labels, pid, CLASSIFICATION, SplitOptions())["units"] == 1
+
+
+def test_the_frames_of_a_video_stay_in_one_part(stack, tmp_path, dataset):
+    pid = import_folders(stack, dataset.build(tmp_path / "src", {"Crack": 12, "Free": 12}), per_class=12)
+    projects, _, labels, _, _ = stack
+    path = projects.path_of(pid) / IMAGES_FILE
+    data = json.loads(path.read_text(encoding="utf-8"))
+    for position, image_id in enumerate(sorted(data["images"], key=lambda key: data["images"][key]["group"])):
+        data["images"][image_id]["group"] = f"video:{position // 6}"  # 4 videos of 6 frames, 2 per class
+    path.write_text(json.dumps(data), encoding="utf-8")
+    items = collect_images(labels, pid, CLASSIFICATION)
+    parts = split_images(items, SplitOptions(seed=1)).parts
+    video = {image_id: data["images"][image_id]["group"] for image_id in data["images"]}
+    for frames in ({key for key, group in video.items() if group == name} for name in set(video.values())):
+        assert sum(1 for ids in parts.values() if frames & set(ids)) == 1
 
 
 def test_an_empty_type_gives_zeros_and_no_warning(stack):
