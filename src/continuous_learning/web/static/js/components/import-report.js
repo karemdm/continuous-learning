@@ -74,6 +74,16 @@ function undock(section) {
 }
 
 /**
+ * Hide the report, giving its place back to the page first.
+ * @param {HTMLElement} section - the report.
+ * @param {Function} [onDismiss] - hides the report.
+ */
+function leave(section, onDismiss) {
+  undock(section);
+  onDismiss?.();
+}
+
+/**
  * Close the report that became a toast, once nobody is using it: the numbers are already on the page, so it does
  * not stay in the corner for good. While the pointer or the focus is on it, it waits; when its place in the page is
  * back on screen, it goes back there and waits to be scrolled past again; opening its Details takes it back into the
@@ -95,7 +105,7 @@ function closeWhenIdle(section, more, onDismiss) {
     setTimeout(() => closeWhenIdle(section, more, onDismiss), TOAST_STAY_MS);
     return;
   }
-  onDismiss?.();
+  leave(section, onDismiss);
 }
 
 /**
@@ -418,7 +428,7 @@ export function createImportReport(report, { skipped = 0, onShowNew, onDismiss, 
   });
   const dismiss = el(
     "button",
-    { type: "button", class: "btn btn-secondary btn-sm", "aria-label": t("ui.data.report.dismiss"), title: t("ui.data.report.dismiss"), onclick: onDismiss },
+    { type: "button", class: "btn btn-secondary btn-sm", "aria-label": t("ui.data.report.dismiss"), title: t("ui.data.report.dismiss"), onclick: () => leave(section, onDismiss) },
     icon("close"),
     el("span", { class: "report-dismiss-text", text: t("ui.data.report.dismiss") }),
   );

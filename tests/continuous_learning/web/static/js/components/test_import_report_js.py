@@ -167,6 +167,7 @@ def test_a_report_that_became_a_toast_goes_away_by_itself_unless_it_is_in_use():
         hovered = null;
         run();
         const after = closed;
+        const freed = !document.body.style.minBlockSize;  // a closed toast gives its place back
         const taken = build();
         document.body.append(taken);
         run();
@@ -178,10 +179,10 @@ def test_a_report_that_became_a_toast_goes_away_by_itself_unless_it_is_in_use():
         document.body.rect = { top: 0, bottom: 100, left: 0, right: 100, width: 100, height: 100 };
         run();  // its place is back on screen: it goes back there instead of closing
         const home = !again.classList.contains("report-docked") && !document.body.style.minBlockSize;
-        return { docked, waiting, after, kept: closed, home };
+        return { docked, waiting, after, freed, kept: closed, home };
         """,
     )
-    assert shown == {"docked": True, "waiting": 0, "after": 1, "kept": 1, "home": True}
+    assert shown == {"docked": True, "waiting": 0, "after": 1, "freed": True, "kept": 1, "home": True}
 
 
 @needs_node
