@@ -190,3 +190,4 @@ def test_measure_groups_cut_a_single_video_into_segments(tmp_path):
     groups = measure_groups(tmp_path)
     assert groups["f00"] == "video:v#0" and groups["f19"] != "video:v#0"
     assert any("|" in group for group in groups.values())
+    assert set(measure_groups(tmp_path, cut=False).values()) == {"video:v"}  # the export split keeps it whole
