@@ -1,0 +1,1 @@
+- Canceling a learning no longer shows a failure banner while its deleted run is read once more.
