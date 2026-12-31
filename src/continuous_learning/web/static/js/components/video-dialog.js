@@ -83,10 +83,10 @@ function buildParts(projectId) {
   });
   const bySeconds = stepChoice("seconds", "ui.data.video.by_seconds", true);
   const byFrames = stepChoice("frames", "ui.data.video.by_frames", false);
-  const step = numberField("video-step", "ui.data.video.step", { value: "1", min: "0", step: "any" });
+  const step = numberField("video-step", "ui.data.video.step", { min: "0", step: "any" });
   const start = numberField("video-start", "ui.data.video.start", { value: "0", step: "any" });
   const end = numberField("video-end", "ui.data.video.end", { step: "any", placeholder: t("ui.data.video.end_placeholder") });
-  const most = numberField("video-most", "ui.data.video.max", { value: "1000", min: "1", step: "1", inputmode: "numeric" });
+  const most = numberField("video-most", "ui.data.video.max", { min: "1", step: "1", inputmode: "numeric" });
   const parts = {
     input,
     bySeconds: bySeconds.input,
@@ -114,21 +114,24 @@ function buildParts(projectId) {
 }
 
 /**
- * Read the choices of the plan from the fields.
+ * Read the choices of the plan from the fields. A step or a most left empty is not sent, so the server's default
+ * applies; the answer of the first plan fills them (`showPlan`).
  * @param {Object} parts - the elements of the dialog.
  * @returns {Object|null} the body of a plan or an import (without the task), or null when a number is not valid
  *   (the field says so).
  */
 export function readChoices(parts) {
   const path = parts.input.value.trim();
-  const values = { step: Number(parts.step.value), start: Number(parts.start.value || 0), most: Number(parts.most.value) };
+  const stepText = parts.step.value.trim();
+  const mostText = parts.most.value.trim();
+  const values = { step: Number(stepText), start: Number(parts.start.value || 0), most: Number(mostText) };
   const endText = parts.end.value.trim();
   const end = endText === "" ? null : Number(endText);
   const bad = [
-    [parts.step, !(values.step > 0) || (parts.byFrames.checked && !Number.isInteger(values.step))],
+    [parts.step, stepWrong(stepText, values.step, parts.byFrames.checked)],
     [parts.start, !(values.start >= 0)],
     [parts.end, end !== null && !(end > 0)],
-    [parts.most, !(values.most >= 1) || !Number.isInteger(values.most)],
+    [parts.most, mostText !== "" && (!(values.most >= 1) || !Number.isInteger(values.most))],
   ];
   for (const [input, wrong] of bad) {
     if (wrong) {
@@ -141,8 +144,26 @@ export function readChoices(parts) {
     parts.error.textContent = t("ui.data.video.invalid");
     return null;
   }
-  const body = { path, start: values.start, end, max_frames: values.most };
-  return parts.byFrames.checked ? { ...body, every_frames: values.step } : { ...body, every_seconds: values.step };
+  const body = { path, start: values.start, end, ...(mostText === "" ? {} : { max_frames: values.most }) };
+  if (parts.byFrames.checked) {
+    return { ...body, every_frames: values.step };
+  }
+  return stepText === "" ? body : { ...body, every_seconds: values.step };
+}
+
+/**
+ * Tell whether the step field holds a wrong number: a step by seconds may be empty (the server's default
+ * applies), a step by frames may not.
+ * @param {string} text - the text of the field.
+ * @param {number} value - the number it reads as.
+ * @param {boolean} byFrames - the step counts frames.
+ * @returns {boolean} true when the step is wrong.
+ */
+function stepWrong(text, value, byFrames) {
+  if (text === "") {
+    return byFrames;
+  }
+  return !(value > 0) || (byFrames && !Number.isInteger(value));
 }
 
 /**
@@ -189,6 +210,12 @@ export function showPlan(parts, answer) {
   parts.capped.hidden = !plan.capped;
   parts.strip.replaceChildren(...(thumbs ?? []).map(thumbItem));
   parts.strip.hidden = !thumbs?.length;
+  if (parts.most.value === "") {
+    parts.most.value = String(plan.max_frames);
+  }
+  if (parts.step.value === "" && !parts.byFrames.checked) {
+    parts.step.value = String(plan.every_seconds);
+  }
   parts.end.placeholder = `${t("ui.data.video.end_placeholder")} (${shortNumber(video.duration)})`;
   parts.plan.hidden = false;
 }

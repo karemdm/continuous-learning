@@ -50,6 +50,7 @@ def test_browse_lists_the_videos_of_a_folder():
 
 @needs_node
 def test_a_chosen_video_shows_its_plan_one_frame_per_second_and_a_strip_of_frames():
+    """The first request sends no step and no most; the plan answered by the server fills both fields."""
     shown = dom_run(
         MODULE,
         PAGE
@@ -58,18 +59,13 @@ def test_a_chosen_video_shows_its_plan_one_frame_per_second_and_a_strip_of_frame
         await choose(" /v/walk.mp4 ");
         return { body: requests[0].body, url: requests[0].url, hidden: document.querySelector("#video-plan").hidden,
           count: document.querySelector("#video-count").textContent, thumbs: document.querySelectorAll(".video-thumb").length,
-          capped: document.querySelector("#video-capped").hidden };
+          capped: document.querySelector("#video-capped").hidden,
+          step: document.querySelector("#video-step").value, most: document.querySelector("#video-most").value };
         """,
     )
     assert shown["url"] == "/api/projects/p1/images/import-video/plan"
-    assert shown["body"] == {
-        "path": "/v/walk.mp4",
-        "start": 0,
-        "end": None,
-        "max_frames": 1000,
-        "every_seconds": 1,
-        "thumbs": 6,
-    }
+    assert shown["body"] == {"path": "/v/walk.mp4", "start": 0, "end": None, "thumbs": 6}
+    assert shown["step"] == "1" and shown["most"] == "1000"
     assert shown["hidden"] is False and shown["count"] == "ui.data.video.per_second"
     assert shown["thumbs"] == 2 and shown["capped"] is True
 
@@ -173,7 +169,7 @@ def test_start_queues_the_import_with_the_plan_and_the_task_and_remembers_the_vi
     )
     assert shown["sent"]["url"] == "/api/projects/p1/images/import-video"
     body = shown["sent"]["body"]
-    assert body["path"] == "/v/walk.mp4" and body["every_seconds"] == 1 and body["task_name"] == "Walk"
+    assert body["path"] == "/v/walk.mp4" and "every_seconds" not in body and body["task_name"] == "Walk"
     assert "thumbs" not in body
     assert (
         shown["started"] == [{"id": "job1"}] and shown["saved"] == "/v/walk.mp4" and shown["closed"] is True
