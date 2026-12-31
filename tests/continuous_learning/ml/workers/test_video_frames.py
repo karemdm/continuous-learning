@@ -5,6 +5,9 @@ import types
 import numpy as np
 import pytest
 
+from continuous_learning.data.importing.video_ingest import frame_file
+from continuous_learning.ml.video.video_job import video_spec
+
 MODULE = "continuous_learning.ml.workers.video_frames"
 
 
@@ -81,7 +84,7 @@ def load_worker(monkeypatch, cv2):
 
 
 def spec(tmp_path, frames=()):
-    return {"params": {"frames": list(frames)}, "inputs": {"video": "v.mp4", "folder": str(tmp_path / "out")}}
+    return video_spec("job", "extract", "v.mp4", tmp_path / "out", list(frames))
 
 
 def test_the_probe_reads_the_rate_the_frames_and_the_size(tmp_path, monkeypatch):
@@ -130,6 +133,14 @@ def test_extract_writes_each_frame_reading_near_ones_and_seeking_far_ones(tmp_pa
     assert session.seen[0] == ("frames", 0, 4) and session.seen[-1] == ("frames", 4, 4)
 
 
+def test_extract_writes_the_files_the_server_reads(tmp_path, monkeypatch):
+    worker = load_worker(monkeypatch, fake_cv2(FakeCapture(200)))
+    frames = [0, 7, 123]
+    assert worker.Family(spec(tmp_path, frames)).extract(Session()) == {"written": frames}
+    written = sorted(path.name for path in (tmp_path / "out").iterdir())
+    assert written == [frame_file(frame) for frame in frames]
+
+
 def test_extract_keeps_the_frames_already_written_and_stops_at_the_real_end(tmp_path, monkeypatch):
     worker = load_worker(monkeypatch, fake_cv2(FakeCapture(30)))
     folder = tmp_path / "out"
@@ -175,10 +186,7 @@ def test_a_real_video_is_probed_and_its_frames_written(tmp_path, monkeypatch):
     writer.release()
     monkeypatch.delitem(sys.modules, MODULE, raising=False)
     worker = importlib.import_module(MODULE)
-    found = {
-        "params": {"frames": [0, 10, 19]},
-        "inputs": {"video": str(video), "folder": str(tmp_path / "out")},
-    }
+    found = video_spec("job", "extract", video, tmp_path / "out", [0, 10, 19])
     probe = worker.Family(found).probe(Session())
     assert probe == {"fps": 10.0, "frames": 20, "width": 64, "height": 48}
     assert worker.Family(found).extract(Session()) == {"written": [0, 10, 19]}
