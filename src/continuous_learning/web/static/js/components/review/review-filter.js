@@ -355,7 +355,7 @@ function checkChip(s) {
       "data-level": CHECK,
       onclick: () => change(s, { level: CHECK }),
     },
-    el("span", { class: "suggest-icon", "aria-hidden": "true" }, icon("warning")),
+    el("span", { class: "suggest-icon", "aria-hidden": "true" }, icon("no_object")),
     el("span", { class: "chip-level-word", text: word, "aria-hidden": "true" }),
     el("span", { class: "review-count", text: value === null ? "" : formatNumber(value), "aria-hidden": "true" }),
   );

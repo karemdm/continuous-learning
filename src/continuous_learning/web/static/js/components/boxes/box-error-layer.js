@@ -126,7 +126,7 @@ export function createErrorLayer({ host, base, imageId, onChange, words = t, com
   const surface = el("div", { class: "er-surface" });
   host.append(surface);
   const label = el("span");
-  const button = el("button", { type: "button", class: "btn btn-ghost label-errors", id: "label-errors", hidden: true, "aria-pressed": "false", "aria-keyshortcuts": "W" }, icon("warning"), label);
+  const button = el("button", { type: "button", class: "btn btn-ghost label-errors", id: "label-errors", hidden: true, "aria-pressed": "false", "aria-keyshortcuts": "W" }, icon("compare"), label);
   const summary = el("p", { class: "muted er-summary", role: "status", hidden: true });
   const s = { model: null, number: null, on: false, serial: 0, surface, summary, button, label, base, imageId, onChange, words, comparable };
 

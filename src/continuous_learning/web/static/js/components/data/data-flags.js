@@ -75,7 +75,7 @@ export function buildFlags(s) {
     button.addEventListener("click", () => toggleChip(s, chip));
     return { chip, button };
   });
-  s.issuesChip = isObjectType(s.project.type) ? el("button", { type: "button", class: "chip flag-chip issues-chip", "data-marks": "issues", "aria-pressed": "false", title: t("ui.checks.chip_help") }, icon("warning"), el("span", { class: "flag-chip-text" })) : null;
+  s.issuesChip = isObjectType(s.project.type) ? el("button", { type: "button", class: "chip flag-chip issues-chip", "data-marks": "issues", "aria-pressed": "false", title: t("ui.checks.chip_help") }, icon("geometry"), el("span", { class: "flag-chip-text" })) : null;
   s.issuesChip?.addEventListener("click", () => setMarks(s, { ...s.marks, issues: !s.marks.issues }));
   const group = el("div", { class: "flag-filter", role: "group", "aria-label": t("ui.flags.filter") }, ...s.markChips.map((item) => item.button), s.issuesChip);
   q("#data-class-filters .data-filter-row").insertBefore(group, s.legend.element);

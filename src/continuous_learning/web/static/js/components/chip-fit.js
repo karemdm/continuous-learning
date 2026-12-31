@@ -1,7 +1,8 @@
 /**
  * Keep the chips of the boxes (the class chip of a box, the tag of a suggestion) inside the image: a chip sits at the
  * left edge of its box, so one near the right edge of the image would run out of it and be cut by the canvas. Such a
- * chip is anchored to the right edge of its box instead (the class `is-flip`). On a crowded image the chips that would
+ * chip is anchored to the right edge of its box instead (the class `is-flip`); one wider than the room on both sides
+ * of its box starts at the left edge of the image (`--chip-shift`). On a crowded image the chips that would
  * cover another chip fold into a tick (the class `is-tick`).
  * @module components/chip-fit
  */
@@ -21,10 +22,19 @@ export function keepChipsInside(surface, selector, within = surface) {
   const chips = [...within.querySelectorAll(selector)];
   for (const chip of chips) {
     chip.classList.remove("is-flip");
+    chip.style.removeProperty("--chip-shift");
   }
-  const past = chips.filter((chip) => chip.getBoundingClientRect().right > bound.right + 0.5);
-  for (const chip of past) {
+  const past = chips.map((chip) => [chip, chip.getBoundingClientRect()]).filter(([, rect]) => rect.right > bound.right + 0.5);
+  for (const [chip] of past) {
     chip.classList.add("is-flip");
+  }
+  // a chip that ran past the right edge and, flipped, would start before the left one: it starts at the left edge
+  // (the shift is in the units of the surface, which the zoom scales)
+  const scale = surface.offsetWidth > 0 ? bound.width / surface.offsetWidth : 1;
+  const wide = past.filter(([chip]) => chip.getBoundingClientRect().left < bound.left - 0.5);
+  for (const [chip, rect] of wide) {
+    chip.classList.remove("is-flip");
+    chip.style.setProperty("--chip-shift", `${(bound.left - rect.left) / scale}px`);
   }
 }
 

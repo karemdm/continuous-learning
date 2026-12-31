@@ -38,7 +38,7 @@ export function isIssues(s) {
  */
 export function buildIssuesFilter(s) {
   const f = { count: undefined, timer: null, text: el("span") };  // undefined until read, null when it could not be
-  f.button = el("button", { type: "button", class: "btn btn-secondary btn-sm label-issues-open", "aria-pressed": "false", onclick: () => toggleIssues(s) }, icon("warning"), f.text);
+  f.button = el("button", { type: "button", class: "btn btn-secondary btn-sm label-issues-open", "aria-pressed": "false", onclick: () => toggleIssues(s) }, icon("geometry"), f.text);
   s.issuesFilter = f;
   s.reviewFilter.element.querySelector(".review-end")?.append(f.button);
   paintIssuesFilter(s);

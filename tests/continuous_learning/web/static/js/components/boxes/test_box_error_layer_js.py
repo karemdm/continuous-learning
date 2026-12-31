@@ -13,7 +13,7 @@ WORDS = json.dumps(
 
 
 @needs_node
-def test_the_errors_toggle_has_a_warning_icon_and_a_name():
+def test_the_errors_toggle_has_the_compare_icon_and_a_name():
     # an unlabeled eye icon
     shown = dom_run(
         ("components", "boxes", "box-error-layer.js"),
@@ -29,7 +29,7 @@ def test_the_errors_toggle_has_a_warning_icon_and_a_name():
     )
     assert shown["hidden"] is True and shown["shown"] is True
     assert shown["title"] == shown["label"] == "ui.labelerrors.hint:3"
-    assert shown["path"].startswith("M12 4l9 16H3z")  # the warning sign
+    assert shown["path"].startswith("M9 4H5v16h4")  # Compare: never the triangle of Uncertain
     assert shown["key"] == "W"  # the key of `box.errors`; E corrects a suggestion
 
 

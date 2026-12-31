@@ -121,6 +121,7 @@
   left: calc(var(--k) * var(--edge) * -1);
   bottom: 100%;
   margin-block-end: calc(var(--k) * var(--edge));
+  translate: var(--chip-shift, 0) 0;  /* a chip wider than the room on either side of its box starts at the image edge */
   transform: scale(calc(1 / var(--zoom, 1)));
   transform-origin: 0 100%;
   pointer-events: none;
