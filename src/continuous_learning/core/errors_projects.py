@@ -10,13 +10,15 @@ class DamagedFile(AppError):
     """A file is unreadable or is not valid JSON of the expected shape.
 
     A file kept directly in a project folder (``project.json``, ``tasks.json``...) is named in
-    the public ``file``; other files (a label, named after an image) stay in the log only.
+    the public ``file``, and so is a label (``labels/<image id>.json``); other files stay in the log only.
     """
 
     def __init__(self, path: Path) -> None:
         params: Params = {"path": str(path)}
         if path.parent.parent.name == "projects":
             params["file"] = path.name
+        elif path.parent.name == "labels" and path.parent.parent.parent.name == "projects":
+            params["file"] = f"labels/{path.name}"
         super().__init__("damaged_file", params)
 
 
