@@ -16,7 +16,9 @@ already labelled. The draw is:
 - **Segments of a video**: with too few videos to keep each one whole, a video is cut into segments with a gap
   of frames between two of them (``data/video_segments.py``). A segment is drawn like a whole video; a gap is
   never drawn, but the gaps next to a segment drawn are kept aside with it (``with_gaps``): the leakage rule
-  leaves them out of the measures, so they neither teach nor measure.
+  leaves them out of the measures, so they neither teach nor measure. The segments of a video are drawn side
+  by side (``draw_order``), so few gaps are needed; a segment partly drawn is completed only when at least
+  half of it was drawn, else left out.
 - **Reproducible and independent of the order**: an image is ranked by a hash of the seed and its id, so the
   same labelled images give the same choice whatever the order they are listed in.
 """
@@ -25,7 +27,12 @@ import hashlib
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 
-from continuous_learning.projects.image_records import gap_sides, is_gap_group, is_video_group
+from continuous_learning.projects.image_records import (
+    SEGMENT_MARK,
+    gap_sides,
+    is_gap_group,
+    is_video_group,
+)
 
 SHARE_MIN = 5  # the same bounds as the share typed in the dialog
 SHARE_MAX = 90
@@ -110,13 +117,43 @@ def _group_chunks(members: Iterable[str], groups: Mapping[str, str], seed: int) 
 
     Returns:
         The groups, each one's images ranked, ranked by their best image (so with no groups the order is
-        the rank of the images).
+        the rank of the images); the segments of a cut video follow each other (``draw_order``).
     """
     together: dict[str, list[str]] = defaultdict(list)
     for image_id in members:
         together[groups.get(image_id, image_id)].append(image_id)
-    chunks = [sorted(ids, key=lambda image_id: rank(seed, image_id)) for ids in together.values()]
-    return sorted(chunks, key=lambda chunk: rank(seed, chunk[0]))
+    chunks = {group: sorted(ids, key=lambda key: rank(seed, key)) for group, ids in together.items()}
+    order = draw_order({group: ids[0] for group, ids in chunks.items()}, seed)
+    return [chunks[group] for group in sorted(chunks, key=lambda group: order[group])]
+
+
+def draw_order(firsts: Mapping[str, str], seed: int) -> dict[str, tuple[str, int]]:
+    """Give the place of each group in a draw: at random, the segments of a cut video side by side.
+
+    The segments of a video are taken from one drawn at random, forward to the last, then backward from the
+    one before it, so the ones drawn form one stretch of the video with a gap only at its two ends.
+
+    Args:
+        firsts: each group and its best ranked image.
+        seed: the seed.
+
+    Returns:
+        The key to sort each group by.
+    """
+    keys: dict[str, tuple[str, int]] = {}
+    runs: dict[str, list[tuple[int, str]]] = defaultdict(list)
+    for group, first in firsts.items():
+        video, mark, number = group.rpartition(SEGMENT_MARK)
+        if mark and number.isdigit() and is_video_group(group) and not is_gap_group(group):
+            runs[video].append((int(number), group))
+        else:
+            keys[group] = (rank(seed, first), 0)
+    for video, segments in runs.items():
+        segments.sort()
+        start = int(rank(seed, video), 16) % len(segments)
+        walk = segments[start:] + segments[:start][::-1]
+        keys.update({group: (rank(seed, video), place) for place, (_, group) in enumerate(walk)})
+    return keys
 
 
 def choose_reserved(
@@ -155,7 +192,8 @@ def whole_videos(chosen: Iterable[str], classes: Mapping[str, str], groups: Mapp
 
     Returns:
         The ids drawn, where each video is drawn whole or not at all: whole when every class still keeps an
-        image to teach, else not at all. Videos are settled in the order of their group id.
+        image to teach, else not at all; a segment of a cut video is completed only when at least half of it
+        was drawn, so the share stays near the one asked. Videos are settled in the order of their group id.
     """
     taken = set(chosen)
     by_class = _members(classes).values()
@@ -169,7 +207,8 @@ def whole_videos(chosen: Iterable[str], classes: Mapping[str, str], groups: Mapp
         if not inside or len(inside) == len(videos[group]):
             continue
         whole = taken.union(videos[group])
-        if all(any(image_id not in whole for image_id in members) for members in by_class):
+        most = SEGMENT_MARK not in group or 2 * len(inside) >= len(videos[group])
+        if most and all(any(image_id not in whole for image_id in members) for members in by_class):
             taken = whole
         else:
             taken.difference_update(inside)

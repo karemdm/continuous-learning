@@ -7,6 +7,7 @@ from continuous_learning.labeling.classes.reserve import (
     SHARE_MIN,
     choose_reserved,
     default_seed,
+    draw_order,
     fill_whole,
     share_count,
     whole_videos,
@@ -111,3 +112,30 @@ def test_a_gap_next_to_a_segment_drawn_is_kept_aside_unless_a_class_would_lose_e
     assert with_gaps(["b"], classes, groups) == {"b", "g"}
     assert with_gaps(["a"], {**classes, "c": "A"}, groups) == set()  # g is the only image of B
     assert with_gaps(["c"], classes, groups) == {"c"}
+
+
+def test_the_share_kept_from_one_video_stays_near_the_one_asked():
+    items, groups = one_video(80, 2)
+    chosen = choose_reserved(items, 20, seed=1, groups=groups)
+    measured = [image_id for image_id in chosen if "|" not in groups[image_id]]
+    assert 12 <= len(measured) <= 20 and len(chosen) <= 28
+
+
+def test_a_segment_partly_drawn_is_completed_only_when_most_of_it_was_drawn():
+    classes = dict.fromkeys("abcdef", "A")
+    groups = dict.fromkeys("abcd", "video:v#0") | {"e": "video:v#1", "f": "video:v#1"}
+    assert whole_videos(["a"], classes, groups) == set()
+    assert whole_videos(["a", "b"], classes, groups) == {"a", "b", "c", "d"}
+
+
+def test_the_segments_of_a_video_are_drawn_side_by_side():
+    firsts = {f"video:v#{n}": f"f{n}" for n in range(6)} | {"near:a": "a"}
+    order = draw_order(firsts, seed=3)
+    walk = [int(group[-1]) for group in sorted(order, key=order.get) if group != "near:a"]
+    start = walk[0]
+    assert walk == [*range(start, 6), *range(start - 1, -1, -1)]
+    items, groups = one_video(300, 2)
+    chosen = set(choose_reserved(items, 40, seed=2, groups=groups))
+    kept = [image_id in chosen for image_id, _ in items]
+    starts = sum(1 for n, inside in enumerate(kept) if inside and (n == 0 or not kept[n - 1]))
+    assert 1 <= starts <= 2  # one stretch of the video per class at most, with a gap at each end
