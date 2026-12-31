@@ -125,11 +125,23 @@ const SETTLED_PATHS = [
   /^\/api\/families(\?|$)/,
 ];
 
+/**
+ * How long after it arrives the label summary is kept: a refresh asks for it from several parts (the counts, the goal
+ * line, the Learn panel) that start at different times.
+ */
+const RECENT_MS = 2000;
+
+/** The addresses kept for `RECENT_MS` after they arrive, also after the load of the screen: the label summary. */
+const RECENT_PATHS = [/^\/api\/projects\/[^/]+\/types\/[^/]+\/labels\/summary(\?|$)/];
+
 /** The address of one job, and the states in which it is over. */
 const JOB_PATH = /^\/api\/jobs\/[^/?]+$/;
 const ENDED = ["done", "failed", "cancelled"];
 
-/** The answers kept by language and address while a screen loads; a write or an ended job empties it. */
+/**
+ * The answers kept by language and address while a screen loads, and those of `RECENT_PATHS` for a moment after
+ * they arrive, `{status, ok, consent, data, until}`: a write, an ended job or a change of the queue empties it.
+ */
 const settled = new Map();
 /** The time the load of the screen ends: reads later than that are never kept nor answered from `settled`. */
 let loadEnds = 0;
@@ -139,6 +151,8 @@ let emptied = 0;
 let changes = 0;
 /** The writes (not GET) on their way. */
 let writing = 0;
+/** True once `cl:queue` (a job started, moved on or ended) empties the answers kept. */
+let listening = false;
 
 /**
  * Tell whether the answer of an address is kept while a screen loads.
@@ -147,6 +161,17 @@ let writing = 0;
  */
 function settles(path) {
   return SETTLED_PATHS.some((pattern) => pattern.test(path));
+}
+
+/**
+ * Tell how long the answer of an address read now may be given again without asking the server.
+ * @param {string} path - the address.
+ * @returns {number} the time it stops being given (0: it is not kept).
+ */
+function keptUntil(path) {
+  const recent = RECENT_PATHS.some((pattern) => pattern.test(path)) ? Date.now() + RECENT_MS : 0;
+  const loading = Date.now() < loadEnds && settles(path) ? loadEnds : 0;
+  return Math.max(recent, loading);
 }
 
 /** Forget the answers kept: something they describe may have changed. */
@@ -232,9 +257,14 @@ export function wroteSince(mark) {
  */
 async function sharedRead(path, headers) {
   const key = `${headers["Accept-Language"]} ${path.replace(/\?$/, "")}`;  // "x?" and "x" are one address
+  if (!listening) {
+    listening = true;
+    document.addEventListener("cl:queue", () => forgetSettled());  // what the kept answers describe may have changed
+  }
   const kept = settled.get(key);
-  if (kept && Date.now() < loadEnds) {
-    return { ...kept, data: structuredClone(kept.data) };
+  if (kept && Date.now() < kept.until) {
+    const { until, ...answer } = kept;
+    return { ...answer, data: structuredClone(answer.data) };
   }
   const begun = emptied;
   let call = reading.get(key);
@@ -246,8 +276,8 @@ async function sharedRead(path, headers) {
   const answer = await call.promise;
   if (JOB_PATH.test(path) && ENDED.includes(answer.data?.state)) {
     changed(); // a job that ended changed what it worked on
-  } else if (begun === emptied && Date.now() < loadEnds && answer.ok && !answer.consent && settles(path)) {
-    settled.set(key, { ...answer, data: structuredClone(answer.data) });
+  } else if (begun === emptied && answer.ok && !answer.consent && keptUntil(path) > Date.now()) {
+    settled.set(key, { ...answer, data: structuredClone(answer.data), until: keptUntil(path) });
   }
   return call.users > 1 ? { ...answer, data: structuredClone(answer.data) } : answer;
 }

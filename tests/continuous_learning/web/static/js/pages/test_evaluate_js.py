@@ -28,7 +28,10 @@ globalThis.fetch = async (path) => {
 };
 window.location = { hash: "#/p/p1/evaluate" };
 const BASE = "/api/projects/p1/types/classification";
-const reply = (path, body, status = 200) => { answers[path] = { status, body }; };
+const reply = (path, body, status = 200) => {
+  document.dispatchEvent(new CustomEvent("cl:queue"));  // the API forgets the summary it kept
+  answers[path] = { status, body };
+};
 const FAMILY = { id: "memory", functionality: "classification", approach: "memory", label: "Memory",
   variants: [{ id: "s", label: "Small" }], operations: {} };
 const card = (number, status = "none") => ({ number, family: "memory", variant: "s", measure: { status } });

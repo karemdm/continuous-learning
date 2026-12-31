@@ -76,6 +76,7 @@ def test_reading_the_review_shows_the_counts_of_the_scope_and_keeps_them_when_it
         const first = { review: s.review, url: urls[0],
           counts: calls.find((c) => c[0] === "reviewFilter.setCounts") };
         summary = null;
+        document.dispatchEvent(new CustomEvent("cl:queue"));  // the API forgets the summary it kept
         await mod.readReview(s);
         return { first, kept: s.review,
           counts: calls.filter((c) => c[0] === "reviewFilter.setCounts").length };

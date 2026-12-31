@@ -59,6 +59,7 @@ const words = async () => {
   globalThis.fetch = real;
 };
 const mount = async ({ type = "classification", classes = 2, images = 10, labeled = 0, references = 0, suggestions = null, models = [], current = null, suggesting = null, perClass = {}, multi = false, jobs = [], goal = null } = {}) => {
+  document.dispatchEvent(new CustomEvent("cl:queue"));  // the API forgets the summary it kept
   answers = {
     "/tasks": { tasks: [{ id: 7, name: "Task 7", images, labeled, references }] },
     "/labels/summary": { per_class: perClass, teaching_per_class: perClass, reference: { total: references }, suggestions },

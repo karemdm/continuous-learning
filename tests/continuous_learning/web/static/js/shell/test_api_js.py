@@ -215,6 +215,37 @@ def test_a_project_read_is_never_kept_when_no_screen_is_loading():
 
 
 @needs_node
+def test_the_label_summary_is_kept_a_moment_after_it_arrives_until_something_changes():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        const summary = "/api/projects/p0001/types/classification/labels/summary";
+        const tasks = "/api/projects/p0001/tasks?type=classification";
+        const counts = [];
+        await mod.api(summary);
+        await mod.api(summary);
+        await mod.api(tasks);
+        await mod.api(tasks);
+        counts.push(calls.length);  // the tasks are kept only while a screen loads
+        await mod.api("/api/projects/p0001/classes", { method: "POST", body: {} });
+        await mod.api(summary);
+        counts.push(calls.length);
+        document.dispatchEvent(new CustomEvent("cl:queue"));
+        await mod.api(summary);
+        counts.push(calls.length);
+        const now = Date.now;
+        Date.now = () => now() + 2500;
+        await mod.api(summary);
+        Date.now = now;
+        counts.push(calls.length);
+        return counts;
+        """,
+    )
+    assert shown == [3, 5, 6, 7]  # one summary read; then a write, a queue change and the time read again
+
+
+@needs_node
 def test_attempt_shows_a_refusal_of_the_api_in_a_toast_and_lets_other_errors_through():
     seen = dom_run(
         MODULE,

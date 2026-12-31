@@ -234,6 +234,7 @@ def test_the_train_panel_says_how_many_in_progress_images_are_left_out_and_links
     found = run("""
     const out = [];
     for (const left of [4, 0]) {
+      document.dispatchEvent(new CustomEvent("cl:queue"));  // the API forgets the summary it kept
       reply(BASE + "/labels/summary", { per_class: {}, reference: { total: 0 },
         status: { in_progress: left } });
       const root = make();
@@ -266,7 +267,7 @@ def test_an_import_that_ends_elsewhere_redraws_the_whole_train_card_from_one_fre
     stop();
     return [before, note().hidden, reads()];
     """)
-    assert found == [[False, 2], True, 3]  # one reading serves the card and the goal note
+    assert found == [[False, 1], True, 2]  # one reading serves the card, the goal note and the Learn panel
 
 
 @needs_node

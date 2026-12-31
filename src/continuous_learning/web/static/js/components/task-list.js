@@ -443,11 +443,12 @@ async function keepTasks(s, tasks) {
 /**
  * Read the tasks (and the jobs of the open ones) again and draw them.
  * @param {Object} s - the state of the panel.
+ * @param {Object|null} [known] - the answer of `GET .../tasks` the page has just read, or null to read it.
  * @returns {Promise<Object[]>} the tasks.
  */
-async function reload(s) {
+async function reload(s, known = null) {
   try {
-    const answer = await api(`/api/projects/${s.project.id}/tasks?type=${encodeURIComponent(s.project.type)}`, { quiet: true });
+    const answer = known ?? await api(`/api/projects/${s.project.id}/tasks?type=${encodeURIComponent(s.project.type)}`, { quiet: true });
     if (s.signal.aborted) {
       return s.tasks;
     }
@@ -496,7 +497,8 @@ function setViewing(s, scope) {
  * @param {Function} options.onTasks - called with the list of tasks every time it is read.
  * @param {Function} [options.readJobs] - reads the jobs of a task (default `readTaskJobs`), for a page that shares
  *   the reads with its scope bar.
- * @returns {Object} the panel: `element`, `reload()`, `tasks()`, `setViewing(scope)` and `refresh()`.
+ * @returns {Object} the panel: `element`, `reload(known)` (`known`: the answer of `GET .../tasks` just read, or
+ *   null to read it), `tasks()`, `setViewing(scope)` and `refresh()`.
  */
 export function createTaskList({ project, signal, onShow, onExport, onChanged, onTasks, readJobs = null }) {
   const s = createState({ project, signal, onShow, onExport, onChanged, onTasks });
@@ -504,7 +506,7 @@ export function createTaskList({ project, signal, onShow, onExport, onChanged, o
   paint(s);
   return {
     element: s.element,
-    reload: () => reload(s),
+    reload: (known = null) => reload(s, known),
     tasks: () => s.tasks,
     setViewing: (scope) => setViewing(s, scope),
     refresh: () => paint(s),

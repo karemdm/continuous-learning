@@ -43,24 +43,25 @@ def test_only_a_damaged_file_the_api_names_is_a_damaged_project():
 
 
 @needs_node
-def test_the_tasks_of_the_type_are_read_and_a_damaged_file_is_named():
+def test_the_tasks_of_the_type_are_read_and_given_or_a_damaged_file_is_named():
     script = (
         SETUP
         + """
     const project = { id: "p1", type: "detection" };
-    const good = await mod.readDamagedFile(project);
+    respond = () => ({ status: 200, body: { tasks: [{ id: 1 }] } });
+    const good = await mod.readTasksOrDamage(project);
     respond = () => damaged;
-    const bad = await mod.readDamagedFile(project);
+    const bad = await mod.readTasksOrDamage(project);
     respond = () => ({ status: 500, body: { code: "unexpected" } });
-    const other = await mod.readDamagedFile(project);
+    const other = await mod.readTasksOrDamage(project);
     return { good, bad, other, call: calls[0] };
     """
     )
     found = dom_run(MODULE, script)
     assert found == {
-        "good": None,
-        "bad": "tasks.json",
-        "other": None,
+        "good": {"tasks": {"tasks": [{"id": 1}]}, "file": None},
+        "bad": {"tasks": None, "file": "tasks.json"},
+        "other": {"tasks": None, "file": None},
         "call": "/api/projects/p1/tasks?type=detection",
     }
 
