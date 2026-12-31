@@ -20,7 +20,7 @@ from continuous_learning.data.export.split import (
     part_counts,
     split_images,
 )
-from continuous_learning.data.groups import load_groups
+from continuous_learning.data.groups import measure_groups
 from continuous_learning.labeling.classes.filters import teaches
 from continuous_learning.labeling.classes.label_index import BOX_REFERENCE, LabelEntry
 from continuous_learning.labeling.labels import Labels
@@ -68,8 +68,7 @@ def collect_images(labels: Labels, project_id: str, annotation_type: str) -> lis
     require_type(project, annotation_type)
     total = max(1, len(labels.images.load(project_id)))
     _, page = labels.list_images(project_id, "all", 0, total, annotation_type=annotation_type)
-    groups = load_groups(labels.projects.path_of(project_id))
-    near = {} if groups is None else groups.by_image
+    near = measure_groups(labels.projects.path_of(project_id))  # near-copies and the frames of each video
     found: list[SplitImage] = []
     for record, entry in page:
         if entry is None:
