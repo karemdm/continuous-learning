@@ -1,5 +1,6 @@
 """Tests of the draw of the labelled images kept to measure."""
 
+from continuous_learning.data.video_segments import FramePlace, segment_videos
 from continuous_learning.labeling.classes.reserve import (
     NO_CLASS,
     SHARE_MAX,
@@ -9,6 +10,7 @@ from continuous_learning.labeling.classes.reserve import (
     fill_whole,
     share_count,
     whole_videos,
+    with_gaps,
 )
 
 
@@ -74,3 +76,38 @@ def test_a_video_partly_drawn_is_completed_unless_a_class_would_lose_every_examp
     assert whole_videos(["a1"], classes, groups) == {"a1", "b1"}
     assert whole_videos(["a2"], classes, groups) == set()  # c1 is the only image of C
     assert whole_videos(["a1", "a2"], {**classes, "x": "A"}, {**groups, "a2": "near"}) == {"a1", "a2", "b1"}
+
+
+def one_video(frames, classes):
+    """``frames`` labelled frames of one video, the class changing every ``frames // classes`` frames."""
+    items = [(f"f{frame:03}", "ABCD"[frame * classes // frames]) for frame in range(frames)]
+    groups = segment_videos(
+        {image_id: FramePlace("video:v", int(image_id[1:]), 0.0) for image_id, _ in items}
+    )
+    return items, groups
+
+
+def test_a_project_with_one_video_keeps_segments_to_measure_and_the_gaps_next_to_them():
+    items, groups = one_video(100, 2)
+    chosen = choose_reserved(items, 20, seed=1, groups=groups)
+    kept = {groups[image_id] for image_id in chosen}
+    segments = {group for group in kept if "|" not in group}
+    assert segments and {class_id for image_id, class_id in items if image_id in chosen} == {"A", "B"}
+    assert all(
+        sum(1 for group in groups.values() if group == segment)
+        == len([image_id for image_id in chosen if groups[image_id] == segment])
+        for segment in segments
+    )
+    # no frame kept to measure is next to a frame that teaches: a gap is kept aside between them
+    order = [image_id in chosen for image_id, _ in items]
+    for number in range(1, len(order)):
+        if order[number] != order[number - 1]:
+            assert "|" in groups[items[number if order[number] else number - 1][0]]
+
+
+def test_a_gap_next_to_a_segment_drawn_is_kept_aside_unless_a_class_would_lose_every_example():
+    classes = {"a": "A", "g": "B", "b": "A", "c": "B"}
+    groups = {"a": "video:v#0", "g": "video:v#0|video:v#1", "b": "video:v#1", "c": "video:w"}
+    assert with_gaps(["b"], classes, groups) == {"b", "g"}
+    assert with_gaps(["a"], {**classes, "c": "A"}, groups) == set()  # g is the only image of B
+    assert with_gaps(["c"], classes, groups) == {"c"}
