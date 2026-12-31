@@ -112,6 +112,15 @@ class VideoNotReadable(AppError):
         super().__init__("video_not_readable", {"path": path})
 
 
+class VideoMissing(AppError):
+    """The video of an import that goes on is no longer where it was: the job can resume once it is back."""
+
+    resumable = True
+
+    def __init__(self, path: str, name: str) -> None:
+        super().__init__("video_missing", {"path": path, "name": name})
+
+
 class VideoRangeEmpty(AppError):
     """The start and the end chosen leave no frame of the video to take."""
 

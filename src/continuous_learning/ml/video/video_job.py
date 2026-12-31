@@ -16,7 +16,7 @@ from functools import partial
 from pathlib import Path
 
 from continuous_learning.core.errors import AppError, Params
-from continuous_learning.core.errors_data import VideoExtraMissing, VideoNotReadable
+from continuous_learning.core.errors_data import VideoExtraMissing, VideoMissing, VideoNotReadable
 from continuous_learning.core.job import Job
 from continuous_learning.core.job_entry import JobContext, run_dir
 from continuous_learning.core.restart import Resume
@@ -285,10 +285,13 @@ def run_import_video(
         read and ``taken`` (the frames written).
 
     Raises:
+        VideoMissing: if the video is no longer at its path (the job may resume once it is back).
         VideoExtraMissing: if the ML Python has no OpenCV.
         VideoNotReadable: if the video cannot be read.
         VideoRangeEmpty: if the plan takes no frame.
     """
+    if not video.is_file():  # moved since the import started: the frames read so far stay for Resume
+        raise VideoMissing(str(video), video.name)
     folder = run_dir(images.projects.workspace.root, context.job_id)
     folder.mkdir(parents=True, exist_ok=True)
     info = probe_in(devices.python, video, folder, context, context.job_id)

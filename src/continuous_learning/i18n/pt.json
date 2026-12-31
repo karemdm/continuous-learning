@@ -102,6 +102,7 @@
   "error.video_extra_missing": "Importar um vídeo precisa do extra video (OpenCV), que não está instalado. Instale-o como o guia de instalação explica (README, seção Install), com pip install .[video] na pasta do app, e depois reinicie o app.",
   "error.video_type_unsupported": "O arquivo não é um vídeo que a importação lê. Escolha um arquivo MP4, AVI, MOV, MKV, WebM, M4V, MPEG ou WMV.",
   "error.video_not_readable": "O vídeo não pôde ser lido: ele pode estar danificado ou usar um codec sem suporte.",
+  "error.video_missing": "O vídeo {name} não está mais onde foi importado. Coloque-o de volta no lugar e escolha Retomar: os frames já lidos são mantidos.",
   "error.video_range_empty": "Nenhum frame fica entre o início e o fim escolhidos. Escolha um início antes do fim do vídeo.",
   "error.table_not_readable": "O arquivo está vazio ou não tem linha de cabeçalho.",
   "error.csv_not_text": "O arquivo não é texto (tem caracteres binários). Salve-o de novo como CSV; UTF-8 ou Windows-1252 funcionam.",

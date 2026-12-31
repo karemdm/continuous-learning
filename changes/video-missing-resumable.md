@@ -1,0 +1,1 @@
+- A video import resumed after its video was moved says which video is missing and stays resumable with the frames already read; the progress counts the frames an earlier attempt read.

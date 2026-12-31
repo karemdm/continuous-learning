@@ -260,18 +260,22 @@ def lane_queue(entries: Iterable[Entry], lane: str) -> list[Entry]:
     return sorted(queued, key=lambda entry: not entry.first)
 
 
-def record_end(entry: Entry, result: JsonObject | None, code: str | None, params: Params) -> None:
+def record_end(
+    entry: Entry, result: JsonObject | None, code: str | None, params: Params, resumable: bool = False
+) -> None:
     """Record how a job ended: ``failed`` with an error code, ``cancelled`` if it saw a cancel, else ``done``.
 
     A job that stopped because the app was closing (and cannot go back to the queue) ends ``failed`` with the
     code ``interrupted``, as after a crash: it was not canceled by a person and it did not finish. A cancelled
-    or interrupted job that can be made again stays ``resumable``.
+    or interrupted job that can be made again stays ``resumable``, and so does one that failed with an error
+    that allows it (``AppError.resumable``).
 
     Args:
         entry: the job (its record is changed in place).
         result: what the job returned, or None.
         code: the error code, or None when it raised no error.
         params: the public params of the error.
+        resumable: the error lets the job resume once its cause is fixed.
     """
     job = entry.job
     job.finished = utc_now()
@@ -282,7 +286,8 @@ def record_end(entry: Entry, result: JsonObject | None, code: str | None, params
         job.state, job.error_code, job.error_params = FAILED, INTERRUPTED, {}
     else:
         job.state = CANCELLED if entry.cancel_seen else DONE
-    job.resumable = goes_on(entry.resume) and (job.state == CANCELLED or job.error_code == INTERRUPTED)
+    stopped = job.state == CANCELLED or job.error_code == INTERRUPTED
+    job.resumable = goes_on(entry.resume) and (stopped or (code is not None and resumable))
     if job.state == DONE:  # a job that ended well is in no step; a failed one keeps its step
         job.phase = None
         finish_progress(entry)
