@@ -121,6 +121,20 @@ export function measureCell(run) {
 }
 
 /**
+ * Say why the measure tile of a running run has no value yet, and for the image AUROC what it is.
+ * @param {Object} run - a run (`state`).
+ * @param {{key: string}} primary - the primary number of its measure (`primaryOf`).
+ * @returns {string} the sentence, or "" once the run is not running.
+ */
+export function pendingNote(run, primary) {
+  if (run.state !== "running") {
+    return "";
+  }
+  const gloss = primary.key === PRIMARY_KEYS.auroc ? ` ${t("ui.models.run.auroc_gloss")}` : "";
+  return `${t("ui.models.run.measure_pending")}${gloss}`;
+}
+
+/**
  * Write what goes under the reference measure of a run in its card, where the value is the tile: the 95% interval
  * and n, or why there is no value.
  * @param {Object} run - a run (`measure`, `state`, `model`).

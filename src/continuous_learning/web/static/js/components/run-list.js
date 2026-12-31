@@ -20,7 +20,7 @@ import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { suggestionsLine } from "../shell/measure.js";
 import { pauseJob, shownState, stateBadge } from "../shell/activity.js";
-import { examplesCell, isMeasured, measureCell, measureNote, measureNoteKey, measureTd, primaryOf, runName, runReason } from "./run-cells.js";
+import { examplesCell, isMeasured, measureCell, measureNote, measureNoteKey, measureTd, pendingNote, primaryOf, runName, runReason } from "./run-cells.js";
 import { drawCurves, metricOf } from "./run-chart.js";
 import { boxProgress, boxSteps, isBoxRun, paramRows, ranFor, restartedNote, splitNote, tile, warningNotes } from "./run-detail.js";
 import { examplesList } from "./example-chips.js";
@@ -292,7 +292,7 @@ function drawCard(s, run) {
   const progress = steps ? boxProgress(run) : "";
   const counted = progress ? el("p", { class: "muted box-run-progress", role: "status", text: progress }) : null;
   const primary = primaryOf(run.measure, family?.produces ?? []);
-  const measured = reason ? null : tile(t(primary.key), primary.estimate ? formatDecimal(primary.estimate.value) : "–", run.model ? measureNote(run) : "");  // a run that made no version has nothing to measure
+  const measured = reason ? null : tile(t(primary.key), primary.estimate ? formatDecimal(primary.estimate.value) : "–", run.model ? measureNote(run) : pendingNote(run, primary));  // a run that made no version has nothing to measure
   const tiles = el("div", { class: "metrics" }, measured, tile(t("ui.models.runs.col_examples"), examplesCell(run), splitText(run, family)));
   const line = suggestionsLine(run.suggested);
   const levels = line ? el("p", { class: "muted", text: line }) : null;

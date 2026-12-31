@@ -16,7 +16,7 @@ import { formatDate, formatDecimal, formatDuration, formatNumber } from "../shel
 import { hasText, t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { isUnscored, measureStatus } from "../shell/measure.js";
-import { DETECTION, SEGMENTATION } from "../shell/types.js";
+import { ANOMALY, DETECTION, SEGMENTATION } from "../shell/types.js";
 import { shownState, stateBadge } from "../shell/activity.js";
 import { megabytesText, weightsLoaded } from "./learn-texts.js";
 import { drawCurves, metricOf } from "./run-chart.js";
@@ -25,8 +25,12 @@ import { drawCurves, metricOf } from "./run-chart.js";
 const BOX_STEPS = ["reading", "finding", "measuring", "writing"];
 /** The steps of a learning from examples, in order. */
 const MEMORY_STEPS = ["reading", "learning", "measuring", "writing"];
+/** The steps of a learning of the anomaly type: it scores the images nobody labeled before it measures. */
+const ANOMALY_STEPS = ["reading", "learning", "scoring", "measuring", "writing"];
 /** The phases of a job that read the examples and the images before any box or mask is found. */
 const READING_PHASES = ["download", "load", "embed", "embeddings", "patches", "prompts", "support", "encode"];
+/** The phase of the job that measures the images kept to measure: the step `measuring` before it only scores. */
+const MEASURE_PHASE = "measure";
 /** The icon of each state of a step. */
 const STEP_MARK = { done: "check", current: "sparkle", pending: "status_none", stopped: "stop" };
 
@@ -281,18 +285,21 @@ function maskRunLine(card, name) {
  * @returns {string} the step.
  */
 function runStep(run) {
+  if (run.type === ANOMALY && run.step === "measuring" && run.progress?.phase !== MEASURE_PHASE) {
+    return "scoring";  // the job writes "measuring" before it reads and scores the images; its phase says what it does
+  }
   return run.step === "finding" && READING_PHASES.includes(run.progress?.phase) ? "reading" : run.step;
 }
 
 /**
  * Give the state of each step of a detection training.
  * @param {Object} run - the run (`state`, `step`).
- * @returns {Array<{step: string, state: string}>} one entry per step (`MEMORY_STEPS` for a learning from examples,
- *   else `BOX_STEPS`), its state `done`, `current`,
+ * @returns {Array<{step: string, state: string}>} one entry per step (`ANOMALY_STEPS` for the anomaly type,
+ *   `MEMORY_STEPS` for a learning from examples, else `BOX_STEPS`), its state `done`, `current`,
  *   `pending` or `stopped`: every step is done once the run is done; a cancelled or failed run stopped at its step.
  */
 export function boxSteps(run) {
-  const steps = run.kind === "memory" ? MEMORY_STEPS : BOX_STEPS;
+  const steps = run.type === ANOMALY ? ANOMALY_STEPS : run.kind === "memory" ? MEMORY_STEPS : BOX_STEPS;
   const at = Math.max(0, steps.indexOf(runStep(run)));
   return steps.map((step, index) => {
     if (run.state === "done" || index < at) {

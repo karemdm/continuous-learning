@@ -285,3 +285,29 @@ def test_a_training_paused_again_after_it_went_on_never_says_it_started_again():
         "ui.models.run.restarted_ended",  # its history alone does not say what it kept
         "ui.models.run.restarted_ended",
     ]
+
+
+@needs_node
+def test_an_anomaly_learning_that_scores_the_images_is_at_the_scoring_step_not_the_measuring_one():
+    names = "boxSteps"
+    expression = (
+        "[boxSteps({type: 'anomaly', kind: 'memory', state: 'running', step: 'measuring', progress: {phase: 'score'}}).map((item) => [item.step, item.state]),"
+        " boxSteps({type: 'anomaly', kind: 'memory', state: 'running', step: 'measuring', progress: {phase: 'measure'}}).map((item) => item.state),"
+        " boxSteps({type: 'classification', kind: 'memory', state: 'running', step: 'measuring', progress: {phase: 'score'}}).map((item) => item.step)]"
+    )
+    scoring, measuring, other = node_json(("components", "run-detail.js"), names, expression)
+    assert scoring == [
+        ["reading", "done"],
+        ["learning", "done"],
+        ["scoring", "current"],
+        ["measuring", "pending"],
+        ["writing", "pending"],
+    ]
+    assert measuring == [
+        "done",
+        "done",
+        "done",
+        "current",
+        "pending",
+    ]  # only its phase "measure" is measuring
+    assert other == ["reading", "learning", "measuring", "writing"]  # the other types have no scoring step
