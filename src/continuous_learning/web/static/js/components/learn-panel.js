@@ -133,7 +133,7 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onStarted
 function createState(options) {
   const { families } = options;
   const s = { ...options, base: typePath(options.projectId, options.type), info: null, families: families ?? [], learnable: families ? learnsKind(families, options.type) : null };
-  return Object.assign(s, { running: null, phase: null, autoTimer: null, failure: null, failureCode: "", normalId: null, acting: false, paused: null, unlabeled: 0 });
+  return Object.assign(s, { running: null, phase: null, autoTimer: null, failure: null, failureCode: "", normalId: null, acting: false, paused: null, unlabeled: 0, discarding: false });
 }
 
 /**
@@ -511,7 +511,7 @@ function stopping(s) {
  */
 function discard(s) {
   if (s.running !== null && s.phase !== null && !stopping(s)) {
-    askCancelLearning(s.base, s.phase.job.id, () => refresh(s));
+    askCancelLearning(s.base, s.phase.job.id, () => refresh(s), () => { s.discarding = true; });
   }
 }
 
@@ -622,6 +622,9 @@ async function follow(s, first) {
  * @param {Error} error - the error.
  */
 function keepFailure(s, error) {
+  if (s.discarding && error instanceof ApiError && error.status === 404) {
+    return;  // the learning that was canceled is deleted: the poll no longer finds it
+  }
   s.failure = error instanceof ApiError ? errorText(error) : String(error);
   s.failureCode = error instanceof ApiError ? error.code : "";
 }
@@ -706,6 +709,7 @@ async function suggestUnseen(s) {
  * @returns {Promise<void>} resolves when the panel shows the outcome.
  */
 async function finish(s, ended) {
+  s.discarding = false;
   s.running = null;
   s.phase = null;
   if (s.signal.aborted) {

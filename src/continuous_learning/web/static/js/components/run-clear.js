@@ -89,9 +89,11 @@ async function endedState(job) {
  * @param {string} job - the job id.
  * @param {HTMLElement} error - where a refusal is written.
  * @param {Function} done - called after the run was deleted.
+ * @param {Function} begin - called before the job is stopped.
  * @returns {Promise<false|undefined>} false keeps the dialog open when the learning did not end as canceled.
  */
-async function cancelAndRemove(base, job, error, done) {
+async function cancelAndRemove(base, job, error, done, begin) {
+  begin();
   try {
     await cancelJob(job);
     const state = await endedState(job);
@@ -111,11 +113,12 @@ async function cancelAndRemove(base, job, error, done) {
  * @param {string} base - the path of the type (`/api/projects/<id>/types/<type>`).
  * @param {string} job - the job id of the learning.
  * @param {Function} done - called after the run was deleted.
+ * @param {Function} [begin] - called when the person confirms, before the job is stopped.
  */
-export function askCancelLearning(base, job, done) {
+export function askCancelLearning(base, job, done, begin = () => undefined) {
   const error = el("p", { class: "field-error", role: "alert" });
   const body = el("div", {}, el("p", { text: t("ui.models.run.cancel_goes") }), el("p", { text: t("ui.models.runs.delete_stays") }), error);
-  openDialog({ title: t("ui.models.run.cancel_title"), body, actions: [{ label: t("ui.models.run.cancel_confirm"), kind: "danger", onClick: () => cancelAndRemove(base, job, error, done) }] });
+  openDialog({ title: t("ui.models.run.cancel_title"), body, actions: [{ label: t("ui.models.run.cancel_confirm"), kind: "danger", onClick: () => cancelAndRemove(base, job, error, done, begin) }] });
 }
 
 /**
