@@ -17,9 +17,13 @@ from continuous_learning.data.importing.video_ingest import (
     frame_numbers,
     frame_range,
     plan_summary,
-    spread,
 )
-from continuous_learning.ml.video.video_job import probe_video, submit_import_video, video_thumbs
+from continuous_learning.ml.video.video_job import (
+    plan_thumbs,
+    preview_video,
+    probe_video,
+    submit_import_video,
+)
 from continuous_learning.web.api.deps import (
     ACCEPTED,
     DevicesDep,
@@ -59,7 +63,8 @@ class VideoFramesIn(Strict):
 class VideoPlanIn(VideoFramesIn):
     """Body of ``POST .../images/import-video/plan``: the video, the plan and the thumbnails asked for.
 
-    ``thumbs``: how many of the frames taken come back as small pictures (none by default), spread over them.
+    ``thumbs``: how many small pictures of the part of the video the frames are taken from come back (none by
+    default), spread over it.
     """
 
     thumbs: int = Field(default=0, ge=0, le=THUMBS_MAX)
@@ -96,6 +101,9 @@ def plan_video_import(
 ) -> dict[str, Any]:
     """Read a video and say which frames an import with these choices takes; nothing is imported.
 
+    The video is read once (its facts and thumbnails spread over it are kept), so another choice for the same
+    video is answered from what was read.
+
     Args:
         project_id: the project id.
         body: the video and the plan.
@@ -106,7 +114,8 @@ def plan_video_import(
     Returns:
         ``video`` (``name``, ``fps``, ``frames``, ``duration``, ``width``, ``height``), ``plan`` (the
         choices, ``count``, ``first``, ``last`` and ``capped``) and ``thumbs`` (``frame``, ``time`` and
-        ``image``, a ``data:`` URL of a small JPEG; empty unless asked for).
+        ``image``, a ``data:`` URL of a small JPEG, between the first and the last frame taken; empty unless
+        asked for).
 
     Raises:
         FileNotFound: (422) if the file does not exist.
@@ -121,10 +130,10 @@ def plan_video_import(
     plan = plan_of(body)
     video = check_video(body.path)
     ensure_outside_workspace(video, images.projects.workspace.root, body.path)
-    info = probe_video(images, devices, video)
+    info = preview_video(images, devices, video) if body.thumbs else probe_video(images, devices, video)
     summary = plan_summary(info, plan, video.name)
-    shown = spread(frame_numbers(info, plan), body.thumbs) if body.thumbs else []
-    summary["thumbs"] = video_thumbs(images, devices, video, info.fps, shown) if shown else []
+    frames = frame_numbers(info, plan) if body.thumbs else []
+    summary["thumbs"] = plan_thumbs(images, devices, video, info, frames, body.thumbs) if frames else []
     return summary
 
 

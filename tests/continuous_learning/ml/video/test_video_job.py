@@ -11,11 +11,19 @@ from continuous_learning.data.importing.video_ingest import VIDEOS_FOLDER, Frame
 from continuous_learning.data.media.images import Images
 from continuous_learning.ml.core.runner import Outcome
 from continuous_learning.ml.video import video_job
+from continuous_learning.ml.video.video_cache import CACHE
 from continuous_learning.projects.image_records import UPLOAD_FOLDER, VideoFrame
 from continuous_learning.projects.tasks import Tasks
 
 WAIT = 10
 PROBED = {"fps": 10.0, "frames": 30, "width": 64, "height": 48}
+
+
+@pytest.fixture(autouse=True)
+def fresh_cache():
+    CACHE.clear()
+    yield
+    CACHE.clear()
 
 
 @pytest.fixture
@@ -243,3 +251,75 @@ def test_an_import_still_waiting_is_queued_again_with_its_video_plan_and_task(
     assert again.params == job.params
     ended = queue.wait(again.id, WAIT)
     assert ended.result["counts"]["added"] == 2 and ended.result["task"]["name"] == "Walk"
+
+
+def test_a_video_is_probed_once_until_it_changes(store, video, make_image, monkeypatch):
+    worker = FakeWorker(make_image)
+    monkeypatch.setattr(video_job, "run_worker", worker)
+    first = video_job.probe_video(store, devices(), video)
+    assert video_job.probe_video(store, devices(), video) == first and worker.ops == ["probe"]
+    video.write_bytes(b"another video at the same path")
+    video_job.probe_video(store, devices(), video)
+    assert worker.ops == ["probe", "probe"]
+
+
+def test_only_the_thumbnails_not_read_before_are_read(store, video, make_image, monkeypatch):
+    asked = []
+
+    def extract(python, spec, folder, context):
+        asked.append(spec["params"]["frames"])
+        out = Path(spec["inputs"]["folder"])
+        for frame in spec["params"]["frames"]:
+            make_image(out / frame_file(frame), seed=frame)
+        return Outcome({"written": spec["params"]["frames"]}, cancelled=False)
+
+    monkeypatch.setattr(video_job, "run_worker", extract)
+    video_job.video_thumbs(store, devices(), video, 10.0, [0, 10, 20])
+    thumbs = video_job.video_thumbs(store, devices(), video, 10.0, [0, 5, 20])
+    assert [item["frame"] for item in thumbs] == [0, 5, 20]
+    video_job.video_thumbs(store, devices(), video, 10.0, [5, 10])
+    assert asked == [[0, 10, 20], [5]]
+
+
+def test_the_import_reuses_the_probe_of_the_plan(queue, store, pid, video, make_image, monkeypatch):
+    worker = FakeWorker(make_image)
+    monkeypatch.setattr(video_job, "run_worker", worker)
+    video_job.probe_video(store, devices(), video)
+    ended = queue.wait(
+        video_job.submit_import_video(queue, store, devices(), pid, video, FramePlan()).id, WAIT
+    )
+    assert ended.state == "done" and worker.ops == ["probe", "extract"]
+
+
+def preview_worker(make_image, ops):
+    def run(python, spec, folder, context, phase="load"):
+        ops.append(spec["op"])
+        frames = [0, 10, 20, 29] if spec["op"] == "preview" else spec["params"]["frames"]
+        for frame in frames:
+            make_image(Path(spec["inputs"]["folder"]) / frame_file(frame), seed=frame)
+        return Outcome({**PROBED, "written": frames}, cancelled=False)
+
+    return run
+
+
+def test_a_preview_probes_and_reads_thumbnails_once_per_video(store, video, make_image, monkeypatch):
+    ops = []
+    monkeypatch.setattr(video_job, "run_worker", preview_worker(make_image, ops))
+    info = video_job.preview_video(store, devices(), video)
+    assert video_job.preview_video(store, devices(), video) == info and ops == ["preview"]
+    assert video_job.probe_video(store, devices(), video) == info and ops == ["preview"]
+    assert sorted(CACHE.thumbs(video_job.video_key(video))) == [0, 10, 20, 29]
+
+
+def test_a_plan_shows_thumbnails_read_before_and_reads_frames_only_for_a_short_part(
+    store, video, make_image, monkeypatch
+):
+    ops = []
+    monkeypatch.setattr(video_job, "run_worker", preview_worker(make_image, ops))
+    info = video_job.preview_video(store, devices(), video)
+    shown = video_job.plan_thumbs(store, devices(), video, info, list(range(0, 30, 2)), 3)
+    assert [item["frame"] for item in shown] == [0, 10, 20] and ops == ["preview"]
+    short = video_job.plan_thumbs(store, devices(), video, info, [11, 12, 13, 14], 3)
+    assert [item["frame"] for item in short] == [11, 13, 14] and ops == ["preview", "extract"]
+    video_job.plan_thumbs(store, devices(), video, info, [11, 12, 13, 14], 3)
+    assert ops == ["preview", "extract"]

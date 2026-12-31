@@ -1,6 +1,6 @@
 """The video worker: reads a video with OpenCV (the ``video`` extra) in the ML Python.
 
-Two operations:
+Three operations:
 
 - ``probe``: the frame rate, the number of frames and the size of ``spec["inputs"]["video"]``; when the
   container does not say how many frames it has, they are counted by reading them;
@@ -9,7 +9,9 @@ Two operations:
   ``{frame}`` is the frame number). A frame whose file is already there is not written again, so an import
   that goes on after a stop starts where it was. Frames close to each other are read in turn; a far one is
   reached by a seek. A frame past the real end of the video is left out. With ``spec["params"]["max_side"]``
-  each frame is shrunk so that its longer side has at most that many pixels (the thumbnails of the plan).
+  each frame is shrunk so that its longer side has at most that many pixels (the thumbnails of the plan);
+- ``preview``: the probe and, in the same run, ``spec["params"]["count"]`` frames evenly spread over the whole
+  video written as by ``extract`` (the thumbnails the plan picks from, read once per video).
 
 Without OpenCV the module does not load (an ``ImportError``), the worker ends with an error and the server
 says the extra is missing. Standard library and ``cv2`` only.
@@ -42,6 +44,7 @@ class Family:
         self.quality = int(params.get("quality") or JPEG_QUALITY)
         self.max_side = int(params.get("max_side") or 0)
         self.name = str(params.get("name") or "")
+        self.count = int(params.get("count") or 0)
 
     def probe(self, session: Any) -> dict[str, Any]:
         """Read the frame rate, the number of frames and the size of the video.
@@ -67,6 +70,20 @@ class Family:
             }
         finally:
             capture.release()
+
+    def preview(self, session: Any) -> dict[str, Any]:
+        """Probe the video and write ``count`` frames evenly spread over it.
+
+        Args:
+            session: the protocol session.
+
+        Returns:
+            What ``probe`` reads and ``written``, the frames that have a file (none when it cannot be read).
+        """
+        found = self.probe(session)
+        self.frames = spread_frames(int(found["frames"]), self.count)
+        written = self.extract(session)["written"] if found["fps"] and self.frames else []
+        return {**found, "written": written}
 
     def extract(self, session: Any) -> dict[str, Any]:
         """Write the frames asked for as JPEG files.
@@ -115,6 +132,24 @@ class Family:
             The pattern ``params["name"]`` filled with the frame number.
         """
         return self.name.format(frame=frame)
+
+
+def spread_frames(frames: int, count: int) -> list[int]:
+    """Choose ``count`` frames evenly spread from the first to the last of a video.
+
+    Args:
+        frames: the frames of the video.
+        count: how many to choose.
+
+    Returns:
+        The frames, in order, without repeats.
+    """
+    if frames <= 0 or count <= 0:
+        return []
+    if count == 1 or frames == 1:
+        return [0]
+    step = (frames - 1) / (count - 1)
+    return sorted({round(index * step) for index in range(count)})
 
 
 def count_frames(capture: Any, session: Any) -> int:

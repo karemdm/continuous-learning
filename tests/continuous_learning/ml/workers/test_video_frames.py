@@ -97,6 +97,27 @@ def test_the_probe_reads_the_rate_the_frames_and_the_size(tmp_path, monkeypatch)
     }
 
 
+def test_the_preview_probes_and_writes_frames_spread_over_the_whole_video(tmp_path, monkeypatch):
+    worker = load_worker(monkeypatch, fake_cv2(FakeCapture(90)))
+    asked = video_spec("", "preview", "v.mp4", tmp_path / "out", None, {"count": 4})
+    result = worker.Family(asked).preview(Session())
+    assert result == {"fps": 25.0, "frames": 90, "width": 32, "height": 24, "written": [0, 30, 59, 89]}
+    assert (tmp_path / "out" / frame_file(59)).read_bytes() == bytes([59])
+
+
+def test_a_preview_of_a_video_that_does_not_open_writes_nothing(tmp_path, monkeypatch):
+    worker = load_worker(monkeypatch, fake_cv2(FakeCapture(90, opened=False)))
+    asked = video_spec("", "preview", "v.mp4", tmp_path / "out", None, {"count": 4})
+    assert worker.Family(asked).preview(Session())["written"] == []
+
+
+def test_frames_are_spread_from_the_first_to_the_last_without_repeats(monkeypatch):
+    worker = load_worker(monkeypatch, fake_cv2(FakeCapture(1)))
+    assert worker.spread_frames(10, 4) == [0, 3, 6, 9]
+    assert worker.spread_frames(3, 6) == [0, 1, 2]
+    assert worker.spread_frames(1, 6) == [0] and worker.spread_frames(0, 6) == []
+
+
 def test_the_probe_counts_the_frames_when_the_container_does_not_say(tmp_path, monkeypatch):
     capture = FakeCapture(12, counted=False)
     worker = load_worker(monkeypatch, fake_cv2(capture))

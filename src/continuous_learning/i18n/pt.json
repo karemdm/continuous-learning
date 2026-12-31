@@ -811,7 +811,7 @@
   "ui.data.video.per_seconds": "1 frame a cada {seconds} s: cerca de {count} {count:imagem|imagens}",
   "ui.data.video.per_frames": "1 frame a cada {frames}: cerca de {count} {count:imagem|imagens}",
   "ui.data.video.capped": "Limitado a {count} {count:imagem|imagens}, distribuídas por igual no trecho escolhido.",
-  "ui.data.video.thumbs": "Alguns dos frames tirados",
+  "ui.data.video.thumbs": "Frames da parte escolhida do vídeo",
   "ui.data.video.frame": "frame {frame} · {time}",
   "ui.data.video.advanced": "Como os frames são tirados",
   "ui.data.video.by_seconds": "Um frame a cada … segundos",
