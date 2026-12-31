@@ -11,11 +11,13 @@ holds what does not decode anything, so the core stays without OpenCV:
   (``<id>.json``: name, frame rate, frames, size, frames taken).
 """
 
+import functools
 import math
 import shutil
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import BinaryIO
 
 from continuous_learning.core.errors_data import (
     FileNotFound,
@@ -23,7 +25,7 @@ from continuous_learning.core.errors_data import (
     VideoRangeEmpty,
     VideoTypeUnsupported,
 )
-from continuous_learning.core.storage import JsonObject, write_json
+from continuous_learning.core.storage import JsonObject, write_bytes, write_json
 from continuous_learning.core.system_folders import absolute_path
 from continuous_learning.projects.image_records import Candidate, VideoFrame
 
@@ -355,16 +357,14 @@ def keep_original(project_dir: Path, video: Path, video_id: str, info: VideoInfo
         The copy, ``videos/<id><ext>``.
 
     Raises:
-        DiskFull: if the disk has no space left.
-        OSError: if the copy failed.
+        DiskFull: if the disk has no space left (no partial copy is left behind).
+        OSError: if the copy failed (no partial copy is left behind).
     """
     folder = project_dir / VIDEOS_FOLDER
     folder.mkdir(parents=True, exist_ok=True)
     kept = folder / f"{video_id}{video.suffix.lower()}"
     if not kept.is_file():
-        partial = kept.with_name(kept.name + ".part")
-        shutil.copyfile(video, partial)
-        partial.replace(kept)
+        write_bytes(kept, functools.partial(copy_into, video))
     data: JsonObject = {
         "format_version": VIDEO_FORMAT,
         "id": video_id,
@@ -376,3 +376,14 @@ def keep_original(project_dir: Path, video: Path, video_id: str, info: VideoInfo
     }
     write_json(folder / f"{video_id}.json", data)
     return kept
+
+
+def copy_into(source: Path, handle: BinaryIO) -> None:
+    """Copy a file into an open file (the temporary file of an atomic write).
+
+    Args:
+        source: the file to copy.
+        handle: the open file the bytes go to.
+    """
+    with source.open("rb") as stream:
+        shutil.copyfileobj(stream, handle)

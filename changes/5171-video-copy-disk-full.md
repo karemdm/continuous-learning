@@ -1,0 +1,1 @@
+- A full disk while copying a video into the project now says the disk is full and leaves no partial copy.
