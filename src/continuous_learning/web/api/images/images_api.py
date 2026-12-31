@@ -66,6 +66,21 @@ class RangedFileResponse(FileResponse):
 
     @classmethod
     def _parse_range_header(cls, http_range: str, file_size: int) -> list[tuple[int, int]]:
+        """Read the ``Range`` header, turning Starlette's malformed-range error into ``InvalidRequest``.
+
+        This overrides a private method of Starlette's ``FileResponse``: if a release renames it, the plain
+        text 400 comes back; the malformed-range test of ``test_images_api`` guards it.
+
+        Args:
+            http_range: the value of the ``Range`` header.
+            file_size: the size of the file in bytes.
+
+        Returns:
+            The ``(start, end)`` byte pairs the header asks for.
+
+        Raises:
+            InvalidRequest: if the header is malformed.
+        """
         try:
             return super()._parse_range_header(http_range, file_size)
         except MalformedRangeHeader as error:

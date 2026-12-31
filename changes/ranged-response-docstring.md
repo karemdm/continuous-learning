@@ -1,0 +1,1 @@
+- Internal: `RangedFileResponse` documents that it overrides a private Starlette method and which test guards it.
