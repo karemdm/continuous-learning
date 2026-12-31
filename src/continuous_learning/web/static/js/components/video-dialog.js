@@ -4,7 +4,7 @@
  *
  * As soon as a video is chosen (typed, pasted or picked with Browse) the server reads it and answers with the plan
  * (`POST .../images/import-video/plan`): how long it is, its frame rate and size, how many images the import makes
- * (one frame per second by default) and a strip of a few of the frames taken. "How frames are taken" opens the other
+ * (one frame per second by default) and a strip of a few frames of that range. "How frames are taken" opens the other
  * choices: one frame every N seconds or every N frames, a start, an end and the most images; each change reads the
  * plan again. Without the `video` component the dialog offers to install it with the shared install box of the
  * components (`createExtraInstall`), and reads the plan once it is there. Start queues the import job; the page follows it as a folder import.
@@ -24,7 +24,7 @@ import { createTaskFields } from "./task-fields.js";
 
 const STORAGE_KEY = "import_video";  // + ":<project id>": each project remembers its own video
 const EXTRA_MISSING = "video_extra_missing";
-/** How many of the frames taken the plan shows. */
+/** How many frames of the chosen part of the video the plan shows. */
 const THUMBS = 6;
 /** Milliseconds to wait after the last change of a choice before the plan is read again. */
 const REPLAN_DELAY = 400;

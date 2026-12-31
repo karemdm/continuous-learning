@@ -8,10 +8,11 @@ import pytest
 from tests.continuous_learning.web.api.images.conftest import create
 from tests.continuous_learning.web.conftest import wait_for_job
 
-from continuous_learning.data.importing.video_ingest import frame_file
+from continuous_learning.data.importing.video_ingest import frame_file, spread
 from continuous_learning.ml.core.runner import Outcome
 from continuous_learning.ml.envs.devices import Probe, core_cpu
 from continuous_learning.ml.video import video_job
+from continuous_learning.ml.video.video_cache import CACHE
 
 PROBED = {"fps": 25.0, "frames": 100, "width": 64, "height": 48}
 
@@ -35,14 +36,23 @@ def video(tmp_path):
 
 @pytest.fixture
 def worker(monkeypatch, make_image):
+    CACHE.clear()
+    ops = []
+
     def fake(python, spec, folder, context, phase="load"):
+        ops.append(spec["op"])
         if spec["op"] == "probe":
             return Outcome(dict(PROBED), cancelled=False)
-        for frame in spec["params"]["frames"]:
+        frames = spec["params"]["frames"]
+        if spec["op"] == "preview":
+            frames = spread(range(PROBED["frames"]), spec["params"]["count"])
+        for frame in frames:
             make_image(Path(spec["inputs"]["folder"]) / frame_file(frame), seed=frame)
-        return Outcome({"written": spec["params"]["frames"]}, cancelled=False)
+        return Outcome({**PROBED, "written": frames}, cancelled=False)
 
     monkeypatch.setattr(video_job, "run_worker", fake)
+    yield ops
+    CACHE.clear()
 
 
 def test_the_plan_says_what_the_video_is_and_which_frames_are_taken(client, pid, video, worker):
@@ -77,13 +87,24 @@ def test_the_import_queues_a_job_whose_frames_become_a_task(client, pid, video, 
     ]
 
 
-def test_the_plan_gives_thumbnails_of_the_frames_taken_only_when_asked(client, pid, video, worker):
+def test_the_plan_gives_thumbnails_of_the_part_taken_only_when_asked(client, pid, video, worker):
     url = f"/api/projects/{pid}/images/import-video/plan"
     assert client.post(url, json={"path": str(video)}).json()["thumbs"] == []
     thumbs = client.post(url, json={"path": str(video), "thumbs": 3}).json()["thumbs"]
-    assert [(item["frame"], item["time"]) for item in thumbs] == [(0, 0.0), (50, 2.0), (75, 3.0)]
+    assert len(thumbs) == 3 and thumbs[0]["frame"] == 0 and all(item["frame"] <= 75 for item in thumbs)
+    assert all(item["time"] == item["frame"] / 25 for item in thumbs)
     assert all(item["image"].startswith("data:image/jpeg;base64,") for item in thumbs)
     assert client.post(url, json={"path": str(video), "thumbs": 13}).status_code == 422
+
+
+def test_a_change_of_a_choice_reads_the_video_no_more(client, pid, video, worker):
+    url = f"/api/projects/{pid}/images/import-video/plan"
+    for step in (None, 5, 10):
+        body = {"path": str(video), "thumbs": 6, "every_frames": step}
+        assert len(client.post(url, json=body).json()["thumbs"]) == 6
+    response = client.post(f"/api/projects/{pid}/images/import-video", json={"path": str(video)})
+    wait_for_job(client, response.json()["id"])
+    assert worker == ["preview", "extract"]
 
 
 @pytest.mark.parametrize(

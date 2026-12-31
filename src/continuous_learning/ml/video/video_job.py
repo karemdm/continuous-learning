@@ -1,12 +1,14 @@
 """The import of a video: its frames become images of a task, by the same ``import_images`` job as a folder.
 
 The video is read in the ML Python by ``ml/workers/video_frames.py`` (OpenCV, the ``video`` extra): ``probe``
-answers at once for the plan the interface shows (``video_thumbs`` adds a few small frames); the job probes
-again, copies the video into the project (``videos/``), has the worker write the frames of the plan to its run
-folder and imports them as the files of a folder import (``import_going_on``): the same progress, cancel,
-duplicates and task, and an import that the app stopped goes on where it was (frames already written are not
-read again, images already added are not added again). Each image keeps the ``video``, ``frame`` and ``time``
-it comes from and the group ``video:<id>``.
+answers at once for the plan the interface shows, and ``preview`` adds, in the same run, thumbnails spread
+over the whole video that each plan picks from (``plan_thumbs``). The probe and the thumbnails are kept in
+memory (``video_cache``), so a change of a choice reads nothing again and the job reuses the probe of the
+plan. The job copies the video into the project (``videos/``), has the worker write the frames of the plan to
+its run folder and imports them as the files of a folder import (``import_going_on``): the same progress,
+cancel, duplicates and task, and an import that the app stopped goes on where it was (frames already written
+are not read again, images already added are not added again). Each image keeps the ``video``, ``frame`` and
+``time`` it comes from and the group ``video:<id>``.
 """
 
 import base64
@@ -41,6 +43,7 @@ from continuous_learning.data.importing.video_ingest import (
     frame_file,
     frame_numbers,
     keep_original,
+    spread,
 )
 from continuous_learning.data.media.image_collect import hash_file
 from continuous_learning.data.media.images import Images
@@ -48,6 +51,7 @@ from continuous_learning.ml.catalog.extras import missing_extra
 from continuous_learning.ml.core.protocol import PROTOCOL_VERSION
 from continuous_learning.ml.core.runner import run_worker
 from continuous_learning.ml.envs.devices import DeviceProbe
+from continuous_learning.ml.video.video_cache import CACHE, video_key
 from continuous_learning.paths import WORKERS_DIR
 from continuous_learning.projects.image_records import UPLOAD_FOLDER, Collected, ImportReport
 from continuous_learning.projects.tasks import ImportTarget, Tasks
@@ -61,6 +65,7 @@ PROBE_PREFIX = "video-probe-"  # a folder under the ``tmp`` of the workspace whi
 MISSING_MODULE = "ModuleNotFoundError"
 THUMB_SIDE = 160  # pixels of the longer side of a thumbnail of the plan
 THUMB_QUALITY = 80
+THUMB_POOL = 24  # thumbnails read once per video, spread over all of it; a plan shows some of them
 
 
 class QuietContext:
@@ -114,11 +119,11 @@ def video_spec(
 
     Args:
         job_id: the job id (empty for a probe that answers a request).
-        op: ``probe`` or ``extract``.
+        op: ``probe``, ``extract`` or ``preview``.
         video: the video.
         folder: where ``extract`` writes the frames.
         frames: the frames ``extract`` writes.
-        options: more parameters of ``extract`` (``max_side``, ``quality``).
+        options: more parameters of ``extract`` and ``preview`` (``max_side``, ``quality``, ``count``).
 
     Returns:
         The spec; its ``name`` is the pattern of the frame files, so the worker writes the names the
@@ -153,6 +158,49 @@ def worker_failure(error: AppError) -> AppError:
     return error
 
 
+def info_of(found: JsonObject, name: str) -> VideoInfo:
+    """Read what the worker answered of a video, refusing one that cannot be read.
+
+    Args:
+        found: the result of ``probe`` or ``preview``.
+        name: the name of the video, for the error.
+
+    Returns:
+        The facts of the video.
+
+    Raises:
+        VideoNotReadable: if the video has no frame rate, no frame or no size.
+    """
+    info = VideoInfo(
+        float(found.get("fps") or 0.0),
+        int(found.get("frames") or 0),
+        int(found.get("width") or 0),
+        int(found.get("height") or 0),
+    )
+    check_info(info, name)
+    return info
+
+
+def thumbs_of(found: JsonObject, written: Path, fps: float) -> list[JsonObject]:
+    """Turn the frames the worker wrote into thumbnails.
+
+    Args:
+        found: the result of ``extract`` or ``preview`` (its ``written``).
+        written: the folder of the frame files.
+        fps: the frame rate, for the time of each frame.
+
+    Returns:
+        One ``{frame, time, image}`` per frame written; ``image`` is a ``data:`` URL of a JPEG.
+    """
+    thumbs: list[JsonObject] = []
+    for number in found.get("written") or []:
+        frame = int(number)
+        data = base64.b64encode((written / frame_file(frame)).read_bytes()).decode("ascii")
+        time = round(frame / fps, TIME_DIGITS)
+        thumbs.append({"frame": frame, "time": time, "image": f"data:image/jpeg;base64,{data}"})
+    return thumbs
+
+
 def probe_in(
     python: Path, video: Path, folder: Path, context: JobContext | QuietContext, job_id: str = ""
 ) -> VideoInfo:
@@ -177,15 +225,7 @@ def probe_in(
         outcome = run_worker(python, video_spec(job_id, "probe", video), folder, context, phase=VIDEO)
     except AppError as error:
         raise worker_failure(error) from error
-    found = outcome.result
-    info = VideoInfo(
-        float(found.get("fps") or 0.0),
-        int(found.get("frames") or 0),
-        int(found.get("width") or 0),
-        int(found.get("height") or 0),
-    )
-    check_info(info, video.name)
-    return info
+    return info_of(outcome.result, video.name)
 
 
 def request_folder(images: Images) -> Path:
@@ -203,7 +243,9 @@ def request_folder(images: Images) -> Path:
 
 
 def probe_video(images: Images, devices: DeviceProbe, video: Path) -> VideoInfo:
-    """Probe a video for a request, in a folder of its own under the ``tmp`` of the workspace.
+    """Probe a video for a request, in a folder of its own under the ``tmp`` of the workspace, once.
+
+    A video probed before, unchanged since, is not read again (``video_cache``).
 
     Args:
         images: the image store (it gives the workspace).
@@ -218,17 +260,89 @@ def probe_video(images: Images, devices: DeviceProbe, video: Path) -> VideoInfo:
         VideoNotReadable: if the video cannot be read.
     """
     ensure_video_extra(devices)
+    key = video_key(video)
+    known = CACHE.info(key)
+    if known is not None:
+        return known
     folder = request_folder(images)
     try:
-        return probe_in(devices.python, video, folder, QuietContext())
+        info = probe_in(devices.python, video, folder, QuietContext())
     finally:
         shutil.rmtree(folder, ignore_errors=True)
+    CACHE.keep_info(key, info)
+    return info
+
+
+def preview_video(images: Images, devices: DeviceProbe, video: Path) -> VideoInfo:
+    """Probe a video and read thumbnails spread over all of it, in one run of the worker, once per video.
+
+    Args:
+        images: the image store (it gives the workspace).
+        devices: the device probe (it gives the ML Python).
+        video: the video, as checked by ``check_video``.
+
+    Returns:
+        What the worker read; the thumbnails are kept in ``video_cache`` for ``plan_thumbs``.
+
+    Raises:
+        VideoExtraMissing: if the ML Python has no OpenCV.
+        VideoNotReadable: if the video cannot be read.
+        AppError: any other failure of the worker.
+    """
+    ensure_video_extra(devices)
+    key = video_key(video)
+    known = CACHE.info(key)
+    if known is not None and CACHE.pooled(key):
+        return known
+    folder = request_folder(images)
+    try:
+        written = folder / FRAMES_FOLDER
+        options: JsonObject = {"max_side": THUMB_SIDE, "quality": THUMB_QUALITY, "count": THUMB_POOL}
+        spec = video_spec("", "preview", video, written, None, options)
+        try:
+            outcome = run_worker(devices.python, spec, folder, QuietContext(), phase=VIDEO)
+        except AppError as error:
+            raise worker_failure(error) from error
+        info = info_of(outcome.result, video.name)
+        CACHE.keep_pool(key, info, thumbs_of(outcome.result, written, info.fps))
+        return info
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def plan_thumbs(
+    images: Images, devices: DeviceProbe, video: Path, info: VideoInfo, frames: list[int], most: int
+) -> list[JsonObject]:
+    """Give at most ``most`` thumbnails from the part of a video a plan takes its frames from.
+
+    The thumbnails already read of the video (``preview_video``) are used when enough of them lie between the
+    first and the last frame taken; otherwise frames taken are read (``video_thumbs``).
+
+    Args:
+        images: the image store (it gives the workspace).
+        devices: the device probe (it gives the ML Python).
+        video: the video, as checked by ``check_video``.
+        info: what was read of it.
+        frames: the frames the plan takes, in order (not empty).
+        most: how many thumbnails at most.
+
+    Returns:
+        ``{frame, time, image}`` each, in order.
+    """
+    known = CACHE.thumbs(video_key(video))
+    inside = sorted(frame for frame in known if frames[0] <= frame <= frames[-1])
+    if len(inside) >= min(most, len(frames)):
+        return [known[frame] for frame in spread(inside, most)]
+    return video_thumbs(images, devices, video, info.fps, spread(frames, most))
 
 
 def video_thumbs(
     images: Images, devices: DeviceProbe, video: Path, fps: float, frames: list[int]
 ) -> list[JsonObject]:
     """Read a few frames of a video as small JPEG pictures, for the plan the interface shows.
+
+    A frame read before for the same video is not read again (``video_cache``); the worker reads only the
+    others, and none at all when every frame is known.
 
     Args:
         images: the image store (it gives the workspace).
@@ -245,6 +359,35 @@ def video_thumbs(
         VideoExtraMissing: if the ML Python has no OpenCV.
         AppError: any other failure of the worker.
     """
+    key = video_key(video)
+    known = CACHE.thumbs(key, frames)
+    missing = [frame for frame in frames if frame not in known]
+    if missing:
+        for thumb in read_thumbs(images, devices, video, fps, missing):
+            known[int(thumb["frame"])] = thumb
+        CACHE.keep_thumbs(key, [known[frame] for frame in missing if frame in known])
+    return [known[frame] for frame in frames if frame in known]
+
+
+def read_thumbs(
+    images: Images, devices: DeviceProbe, video: Path, fps: float, frames: list[int]
+) -> list[JsonObject]:
+    """Have the worker read frames of a video as thumbnails, in a folder it removes.
+
+    Args:
+        images: the image store (it gives the workspace).
+        devices: the device probe (it gives the ML Python).
+        video: the video.
+        fps: its frame rate, for the time of each frame.
+        frames: the frames to read, in order.
+
+    Returns:
+        One ``{frame, time, image}`` per frame the worker could read.
+
+    Raises:
+        VideoExtraMissing: if the ML Python has no OpenCV.
+        AppError: any other failure of the worker.
+    """
     folder = request_folder(images)
     try:
         written = folder / FRAMES_FOLDER
@@ -254,15 +397,30 @@ def video_thumbs(
             outcome = run_worker(devices.python, spec, folder, QuietContext())
         except AppError as error:
             raise worker_failure(error) from error
-        thumbs: list[JsonObject] = []
-        for number in outcome.result.get("written") or []:
-            frame = int(number)
-            data = base64.b64encode((written / frame_file(frame)).read_bytes()).decode("ascii")
-            time = round(frame / fps, TIME_DIGITS)
-            thumbs.append({"frame": frame, "time": time, "image": f"data:image/jpeg;base64,{data}"})
-        return thumbs
+        return thumbs_of(outcome.result, written, fps)
     finally:
         shutil.rmtree(folder, ignore_errors=True)
+
+
+def job_probe(python: Path, video: Path, folder: Path, context: JobContext) -> VideoInfo:
+    """Give the probe of a video to its import job: the one the plan read, else a new one.
+
+    Args:
+        python: the ML Python.
+        video: the video.
+        folder: the run folder of the job.
+        context: the context of the job.
+
+    Returns:
+        What was read of the video.
+    """
+    key = video_key(video)
+    known = CACHE.info(key)
+    if known is not None:
+        return known
+    info = probe_in(python, video, folder, context, context.job_id)
+    CACHE.keep_info(key, info)
+    return info
 
 
 def run_import_video(
@@ -299,7 +457,7 @@ def run_import_video(
         raise VideoMissing(str(video), video.name)
     folder = run_dir(images.projects.workspace.root, context.job_id)
     folder.mkdir(parents=True, exist_ok=True)
-    info = probe_in(devices.python, video, folder, context, context.job_id)
+    info = job_probe(devices.python, video, folder, context)
     frames = frame_numbers(info, plan)
     if context.cancelled():
         return report_result(ImportReport(cancelled=True))
