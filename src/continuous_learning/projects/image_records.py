@@ -86,6 +86,10 @@ IMAGE_TRASHED = "trashed"
 # The group of the frames of a video: this and the id of the video. Frames of one video stay on one side of
 # whatever decides what teaches and what measures (``data/groups.measure_groups``).
 VIDEO_GROUP_PREFIX = "video:"
+# A project with too few videos to keep each one whole cuts them into segments, ``video:<id>#<n>``; the frames
+# between two segments are a gap, ``<group of one>|<group of the other>``, that neither teaches nor measures
+SEGMENT_MARK = "#"
+GAP_MARK = "|"
 
 # (project id, removed image ids) after images left a project
 RemovalListener = Callable[[str, list[str]], None]
@@ -104,6 +108,31 @@ def is_video_group(group: str) -> bool:
         True for ``video:<id>``.
     """
     return group.startswith(VIDEO_GROUP_PREFIX)
+
+
+def is_gap_group(group: str) -> bool:
+    """Tell whether a group holds the frames of a video left between two of its segments.
+
+    Args:
+        group: a group of an image, or a group id of ``data/groups.measure_groups``.
+
+    Returns:
+        True for ``<segment>|<segment>``.
+    """
+    return is_video_group(group) and GAP_MARK in group
+
+
+def gap_sides(group: str) -> tuple[str, str]:
+    """Give the groups of the two segments a gap lies between.
+
+    Args:
+        group: a gap (``is_gap_group``).
+
+    Returns:
+        The group of the segment before the gap and the one after it.
+    """
+    before, _, after = group.partition(GAP_MARK)
+    return before, after
 
 
 @dataclass(frozen=True)

@@ -13,6 +13,10 @@ already labelled. The draw is:
 - **Whole videos**: the frames of a video are one group (``data/groups.measure_groups``) that is never split,
   also across classes: a video partly drawn is completed when every class still keeps an example, else left
   out of the draw (``whole_videos``), so the share may end a little above or below the one asked.
+- **Segments of a video**: with too few videos to keep each one whole, a video is cut into segments with a gap
+  of frames between two of them (``data/video_segments.py``). A segment is drawn like a whole video; a gap is
+  never drawn, but the gaps next to a segment drawn are kept aside with it (``with_gaps``): the leakage rule
+  leaves them out of the measures, so they neither teach nor measure.
 - **Reproducible and independent of the order**: an image is ranked by a hash of the seed and its id, so the
   same labelled images give the same choice whatever the order they are listed in.
 """
@@ -21,7 +25,7 @@ import hashlib
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 
-from continuous_learning.projects.image_records import is_video_group
+from continuous_learning.projects.image_records import gap_sides, is_gap_group, is_video_group
 
 SHARE_MIN = 5  # the same bounds as the share typed in the dialog
 SHARE_MAX = 90
@@ -128,14 +132,17 @@ def choose_reserved(
 
     Returns:
         The ids reserved, sorted: ``share_count`` of each class, drawn at random by whole groups, each
-        video whole (``whole_videos``).
+        video (or segment of a video) whole (``whole_videos``), with the gaps next to a segment drawn
+        (``with_gaps``).
     """
     classes = dict(items)
+    by_image = groups or {}
     chosen: list[str] = []
     for members in _members(classes).values():
-        chunks = _group_chunks(members, groups or {}, seed)
+        drawable = [image_id for image_id in members if not is_gap_group(by_image.get(image_id, ""))]
+        chunks = _group_chunks(drawable, by_image, seed)
         chosen.extend(fill_whole(chunks, share_count(len(members), percent)))
-    return sorted(whole_videos(chosen, classes, groups or {}))
+    return sorted(with_gaps(whole_videos(chosen, classes, by_image), classes, by_image))
 
 
 def whole_videos(chosen: Iterable[str], classes: Mapping[str, str], groups: Mapping[str, str]) -> set[str]:
@@ -166,6 +173,39 @@ def whole_videos(chosen: Iterable[str], classes: Mapping[str, str], groups: Mapp
             taken = whole
         else:
             taken.difference_update(inside)
+    return taken
+
+
+def with_gaps(chosen: Iterable[str], classes: Mapping[str, str], groups: Mapping[str, str]) -> set[str]:
+    """Keep aside the frames of the gaps next to a segment drawn, so that none of them teaches.
+
+    Args:
+        chosen: the ids drawn, each segment whole.
+        classes: the class of each labelled image.
+        groups: the group of each image (a gap is ``<segment>|<segment>``).
+
+    Returns:
+        The ids drawn with the labelled frames of each gap next to a segment drawn; when keeping a gap aside
+        would leave a class with no image to teach, the segments drawn next to it are left out of the draw
+        instead. Gaps are settled in the order of their group id.
+    """
+    taken = set(chosen)
+    by_class = _members(classes).values()
+    gaps: dict[str, list[str]] = defaultdict(list)
+    for image_id in classes:
+        group = groups.get(image_id, "")
+        if is_gap_group(group):
+            gaps[group].append(image_id)
+    for gap in sorted(gaps):
+        sides = set(gap_sides(gap))
+        drawn = [image_id for image_id in taken if groups.get(image_id, "") in sides]
+        if not drawn:
+            continue
+        whole = taken.union(gaps[gap])
+        if all(any(image_id not in whole for image_id in members) for members in by_class):
+            taken = whole
+        else:
+            taken.difference_update(drawn)
     return taken
 
 

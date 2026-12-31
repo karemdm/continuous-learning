@@ -165,3 +165,33 @@ def test_measure_groups_read_the_videos_of_the_image_index(tmp_path):
     write_json(tmp_path / IMAGES_FILE, {"format_version": 1, "images": []})
     with pytest.raises(DamagedFile):
         video_groups(tmp_path)
+
+
+def test_an_image_in_a_gap_of_a_video_is_always_left_out_of_a_measure():
+    by_image = {"a": "video:v#0", "g": "video:v#0|video:v#1", "b": "video:v#1"}
+    assert near_examples(["g", "b"], [], by_image) == {"g"}
+    assert near_examples(["g", "b"], ["a"], by_image) == {"g"}
+
+
+def test_a_gap_is_named_after_the_groups_its_segments_ended_in():
+    videos = {"a": "video:v#0", "g": "video:v#0|video:v#1", "b": "video:v#1", "h": "video:v#1|video:v#2"}
+    videos["c"] = "video:v#2"
+    near = {"b": "b", "x": "b", "c": "c", "y": "c", "a": "a", "z": "a"}
+    joined = with_videos(near, videos)
+    assert joined["x"] == "video:v#1" and joined["g"] == "video:v#0|video:v#1"
+    near["c"] = "b"  # the segments on both sides of h become one group, so h joins it
+    joined = with_videos(near, videos)
+    assert joined["c"] == joined["h"] == "video:v#1" and joined["g"] == "video:v#0|video:v#1"
+    near["g"] = "a"  # a gap that is a near-copy of a segment joins it
+    assert with_videos(near, videos)["g"] == "video:v#0"
+
+
+def test_measure_groups_cut_a_single_video_into_segments(tmp_path):
+    entry = {"name": "x.jpg", "ext": ".jpg", "bytes": 1, "w": 1, "h": 1, "added": ""}
+    images = {
+        f"f{n:02}": {**entry, "group": "video:v", "video": "v", "frame": n, "time": n} for n in range(20)
+    }
+    write_json(tmp_path / IMAGES_FILE, {"format_version": 1, "images": images})
+    groups = measure_groups(tmp_path)
+    assert groups["f00"] == "video:v#0" and groups["f19"] != "video:v#0"
+    assert any("|" in group for group in groups.values())

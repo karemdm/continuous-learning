@@ -9,6 +9,11 @@ classes counts for its most frequent class (ties: the smallest class id) and goe
 every class it holds keeps an image for training. The groups of each class are put in an order drawn from
 ``seed``, so the same examples, groups and seed always give the same split, and the seed goes into the model
 card.
+
+With too few videos to keep each one whole, a video is cut into segments with a gap of frames between two of
+them (``data/video_segments.py``): a segment is a group like any other; a gap never goes to the validation,
+and stays out of the training when a segment next to it is in the validation, so a frame that validates is
+never next to a frame that trains.
 """
 
 from collections import Counter, defaultdict
@@ -18,6 +23,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.projects.image_records import gap_sides, is_gap_group
 
 
 @dataclass(frozen=True)
@@ -105,7 +111,7 @@ def split_support(support: Mapping[str, str], groups: Mapping[str, str], share: 
         seed: the seed of the order of the groups.
 
     Returns:
-        The split.
+        The split; the frames of a gap of a video next to a segment in the validation are in neither part.
 
     Raises:
         ValueError: if ``share`` is not between 0 and 1.
@@ -115,10 +121,17 @@ def split_support(support: Mapping[str, str], groups: Mapping[str, str], share: 
     members = group_members(support, groups)
     by_class: dict[str, list[str]] = defaultdict(list)
     for group_id, ids in members.items():
-        by_class[main_class(ids, support)].append(group_id)
+        if not is_gap_group(group_id):
+            by_class[main_class(ids, support)].append(group_id)
     rng = np.random.default_rng(seed)
     validation_groups: set[str] = set()
-    left = Counter(support.values())  # the images of each class still in training
+    # the images of each class still in training (a gap may leave it, so it is not counted)
+    left = Counter(
+        support[image_id]
+        for group_id, ids in members.items()
+        if not is_gap_group(group_id)
+        for image_id in ids
+    )
     for name in sorted(by_class):
         group_ids = by_class[name]
         total = sum(len(members[group_id]) for group_id in group_ids)
@@ -135,7 +148,23 @@ def split_support(support: Mapping[str, str], groups: Mapping[str, str], share: 
                 left.subtract(inside)
                 taken += size
     train = [
-        image_id for group_id, ids in members.items() if group_id not in validation_groups for image_id in ids
+        image_id
+        for group_id, ids in members.items()
+        if group_id not in validation_groups and not _next_to(group_id, validation_groups)
+        for image_id in ids
     ]
     validation = [image_id for group_id in sorted(validation_groups) for image_id in members[group_id]]
     return Split(sorted(train), sorted(validation), seed, share)
+
+
+def _next_to(group_id: str, validation_groups: set[str]) -> bool:
+    """Tell whether a group is a gap of a video next to a segment in the validation.
+
+    Args:
+        group_id: a group id.
+        validation_groups: the groups in the validation.
+
+    Returns:
+        True for a gap with a segment on either side in the validation.
+    """
+    return is_gap_group(group_id) and any(side in validation_groups for side in gap_sides(group_id))
