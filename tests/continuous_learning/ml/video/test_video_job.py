@@ -54,9 +54,11 @@ class FakeWorker:
         self.cancelled = cancelled
         self.written = written
         self.ops = []
+        self.phases = []
 
-    def __call__(self, python, spec, folder, context):
+    def __call__(self, python, spec, folder, context, phase="load"):
         self.ops.append(spec["op"])
+        self.phases.append(phase)
         assert spec["worker"] == str(video_job.WORKER) and spec["inputs"]["video"].endswith("walk.mp4")
         if spec["op"] == "probe":
             if self.cancel_with is not None:
@@ -81,7 +83,7 @@ def test_the_frames_of_a_video_become_images_of_a_task_with_their_origin(
     )
     ended = queue.wait(job.id, WAIT)
     assert ended.state == "done", ended.error_code
-    assert worker.ops == ["probe", "extract"]
+    assert worker.ops == ["probe", "extract"] and worker.phases == ["video", "video"]  # no model loads
     assert ended.result["counts"]["added"] == 3
     assert ended.result["task"] == {"id": 1, "name": "Walk", "images": 3, "open": False}
     video_id = ended.result["video"]["id"]
@@ -175,7 +177,7 @@ def test_a_worker_that_cannot_load_opencv_says_the_extra_is_missing():
 def test_a_probe_for_a_request_runs_in_a_folder_it_removes(store, video, make_image, monkeypatch):
     folders = []
 
-    def probe_only(python, spec, folder, context):
+    def probe_only(python, spec, folder, context, phase="load"):
         folders.append(folder)
         assert not context.cancelled()
         context.progress(0, 1)
@@ -208,7 +210,7 @@ def test_thumbnails_are_small_frames_read_in_a_folder_that_is_removed(store, vid
 
 def test_a_probe_that_reads_no_frame_rate_is_refused(store, video, monkeypatch):
     monkeypatch.setattr(
-        video_job, "run_worker", lambda *args: Outcome({"fps": 0, "frames": 0}, cancelled=False)
+        video_job, "run_worker", lambda *args, **kwargs: Outcome({"fps": 0, "frames": 0}, cancelled=False)
     )
     with pytest.raises(AppError) as raised:
         video_job.probe_video(store, devices(), video)

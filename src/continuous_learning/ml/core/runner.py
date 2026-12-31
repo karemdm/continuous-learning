@@ -470,6 +470,7 @@ def run_worker(
     context: Context,
     limits: Limits | None = None,
     on_message: Callable[[Message], None] | None = None,
+    phase: str = LOAD,
 ) -> Outcome:
     """Run one operation in a worker subprocess and wait for its end.
 
@@ -481,6 +482,8 @@ def run_worker(
         context: where progress goes and the cancel comes from.
         limits: the watchdog times; None uses the defaults, with the time limit of the workspace settings.
         on_message: called with every valid line (the tests and the log use it).
+        phase: the step announced while the worker starts, before it reports its own (``load``: its model
+            loads).
 
     Returns:
         How the worker ended.
@@ -516,7 +519,7 @@ def run_worker(
         },
     )
     log_path = run_dir / LOG_FILE
-    announce(context, LOAD)  # the worker says nothing while it starts and loads its model
+    announce(context, phase)  # the worker says nothing while it starts (and loads its model)
     with log_path.open("wb") as log:
         try:
             process = subprocess.Popen(

@@ -131,6 +131,12 @@ def test_the_runner_forwards_the_phase_of_the_worker_with_the_unit_of_items(tmp_
     assert set(context.phases[1:]) == {("self_check", "items")}
 
 
+def test_the_runner_announces_the_step_it_is_given_while_the_worker_starts(tmp_path):
+    context = Context()
+    run_worker(PYTHON, spec(), tmp_path / "run", context, FAST, phase="video")
+    assert context.phases[0] == ("video", "items")
+
+
 def test_embed_writes_a_segment_skips_unreadable_files_and_counts_in_the_unit_of_the_worker(tmp_path):
     context = Context()
     image = tmp_path / "a.bin"
