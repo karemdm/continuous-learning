@@ -456,6 +456,7 @@ function paint(s) {
   paintOrder(s, s.state.segment !== "review" || reviewing);
   if (s.everything) {
     s.everything.textContent = t("ui.review.everything");
+    s.everything.title = t("ui.review.everything_help");
     s.everything.setAttribute("aria-pressed", String(s.state.segment === null && s.listsEverything()));
   }
 }

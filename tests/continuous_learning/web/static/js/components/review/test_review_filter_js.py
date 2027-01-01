@@ -174,10 +174,11 @@ def test_show_everything_is_pressed_only_while_the_list_is_every_image():
         const everything = button.getAttribute("aria-pressed");
         other = true;
         filter.set({ segment: null });
-        return [everything, button.getAttribute("aria-pressed")];
+        return [everything, button.getAttribute("aria-pressed"), button.textContent, button.title];
         """,
     )
-    assert pressed == ["true", "false"]
+    # its name and its tooltip say what it lists
+    assert pressed == ["true", "false", "ui.review.everything", "ui.review.everything_help"]
 
 
 @needs_node
