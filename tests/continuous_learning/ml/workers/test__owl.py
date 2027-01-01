@@ -1,4 +1,4 @@
-"""The NumPy side of OWLv2 by example: padding, boxes, regions, exemplar queries and the fake network."""
+"""The NumPy side of OWLv2: padding, boxes, regions, exemplar and text queries, and the fake network."""
 
 import sys
 from pathlib import Path
@@ -68,3 +68,38 @@ def test_the_fake_network_gives_a_box_an_objectness_and_a_unit_vector_per_patch(
         and float((found["boxes"][:, :2] + found["boxes"][:, 2:]).max()) <= 1
     )
     assert int(np.argmax(found["objectness"])) // _owl.FAKE_GRID < 4  # the red square is in the top half
+
+
+def test_a_fake_text_vector_is_a_unit_vector_that_ignores_case_and_outer_spaces():
+    vector = _owl.fake_text_vector(" Cat ")
+    assert vector.shape == (4,) and abs(float(np.linalg.norm(vector)) - 1.0) < 1e-5
+    np.testing.assert_array_equal(vector, _owl.fake_text_vector("cat"))
+    assert not np.allclose(vector, _owl.fake_text_vector("dog"))
+
+
+def test_sigmoid_maps_logits_between_zero_and_one():
+    np.testing.assert_allclose(_owl.sigmoid(np.asarray([-50.0, 0.0, 50.0])), [0.0, 0.5, 1.0], atol=1e-6)
+
+
+def test_the_fake_network_scores_every_patch_against_every_text():
+    fake = _owl.FakeOwl({})
+    queries = fake.text_queries(["cat", "dog"])
+    found = fake.text_patches(np.full((48, 64, 3), 128, dtype=np.uint8), queries)
+    assert queries.shape == (2, 4) and found["scores"].shape == (_owl.FAKE_GRID**2, 2)
+    assert found["boxes"].shape == (_owl.FAKE_GRID**2, 4)
+    assert float(found["scores"].min()) >= 0.0 and float(found["scores"].max()) <= 1.0
+
+
+class SpyTokenizer:
+    """A tokenizer that pads every text to the asked length with its text length as the first id."""
+
+    def __call__(self, texts, padding, max_length, truncation):
+        assert padding == "max_length" and truncation is True
+        ids = [[len(text)] + [0] * (max_length - 1) for text in texts]
+        return {"input_ids": ids, "attention_mask": [[1] + [0] * (max_length - 1) for _ in texts]}
+
+
+def test_tokenize_gives_ids_and_a_mask_of_the_text_length_of_owlv2():
+    ids, mask = _owl.tokenize(SpyTokenizer(), ["a cat", "dog"])
+    assert ids.shape == mask.shape == (2, _owl.TEXT_TOKENS) and ids.dtype == np.int64
+    assert ids[:, 0].tolist() == [5, 3] and mask.sum() == 2
