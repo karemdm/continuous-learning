@@ -1,1 +1,0 @@
-- Fixed: the export split keeps every video whole again; only the app's own measure cuts a video into segments.

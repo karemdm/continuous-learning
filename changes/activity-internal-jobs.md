@@ -1,1 +1,0 @@
-- Activity no longer lists the jobs the app starts by itself for a page you opened (the check of the images, the preparation of click segmentation, a comparison), in the page, the panel or the count, unless one fails; a learning is "Aprendizado" in Portuguese while it runs too.

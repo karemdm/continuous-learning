@@ -1,1 +1,0 @@
-- Internal: the video dialog leaves the step and the most images empty and fills them from the plan the server answers, so the defaults live in one place.

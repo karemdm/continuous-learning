@@ -1,1 +1,0 @@
-- Label, Data, Models, Activity and Projects: a chosen segment, chip or toggle has one look (soft brand fill, brand line, a check on choices); the Train family groups are as wide as their choices and Recommended follows the name in every card.

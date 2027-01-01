@@ -1,1 +1,0 @@
-- Curation: the group of a check spans its card with as many picture columns as fit, and the counts of the checks read as stat figures on one line across a row.

@@ -1,1 +1,0 @@
-- Evaluate: Got it on the errors view keeps the note about the reference hidden on later visits.

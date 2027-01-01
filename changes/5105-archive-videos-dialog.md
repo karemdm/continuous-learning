@@ -1,1 +1,0 @@
-- The Export project dialog has a box to include the original videos (off by default), which says how many videos it adds; the archive card names the videos left out.

@@ -1,1 +1,0 @@
-- Cancelling "Making mN current" now removes the suggestions of the other versions, so every suggestion left comes from the current one, and the job goes on after a restart or when resumed in Activity.

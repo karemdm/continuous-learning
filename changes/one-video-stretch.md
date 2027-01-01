@@ -1,1 +1,0 @@
-- Keep a share on a single video draws its segments side by side and stays near the share asked; near-copies no longer join the segments of a cut video, and a frame in a gap is left out only beside an example.

@@ -1,1 +1,0 @@
-- Evaluate says that a measure can be optimistic when the frames kept to measure come from a video cut into segments, the same video as the examples.

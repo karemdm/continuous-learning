@@ -1,1 +1,0 @@
-- A running learning can now be canceled with Cancel, beside Pause, in Models > Runs and in the learn panel: it stops, asks first, and deletes its run; the label of a Pause under way says Pausing instead of Stopping, and the learn button says when scoring many images nobody labeled can take a while.

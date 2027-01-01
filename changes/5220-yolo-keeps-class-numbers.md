@@ -1,1 +1,0 @@
-- YOLO and YOLO-seg export keep the class numbers when the classes are named by the numbers an import gave them (a round trip no longer turns class 45 into 40), `data.yaml` and `classes.txt` fill the gaps, and the export summary says when the classes were numbered by position instead.

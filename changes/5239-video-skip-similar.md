@@ -1,1 +1,0 @@
-- Video imports skip frames nearly equal to the last frame taken (on by default) and count them in the result.

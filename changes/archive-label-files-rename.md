@@ -1,1 +1,0 @@
-- Internal: the archive label file checks live in `archive/label_files.py`, so `label_check` names only the Curation check.

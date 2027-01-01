@@ -1,1 +1,0 @@
-- App settings > Storage names each downloaded weights file by its model (the id stays beside it) and says learning, not training.

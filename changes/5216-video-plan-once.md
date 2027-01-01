@@ -1,1 +1,0 @@
-- The video plan reads a video once: a change of a choice answers at once, and the import reuses that reading.

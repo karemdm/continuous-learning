@@ -1,1 +1,0 @@
-- The suggestion chip in the Label head keeps the model score whole at every width: the level word and its dot give way together, the anomaly threshold moves to the tooltip, and the file name shortens first.

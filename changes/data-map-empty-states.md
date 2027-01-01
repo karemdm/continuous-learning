@@ -1,1 +1,0 @@
-- With nothing selected, Curation says to select a group or an image in the check above and Map says to pick a cluster or draw on the map; closing the gallery in Curation gives the focus back to what opened it.

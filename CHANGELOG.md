@@ -11,6 +11,92 @@ Until a release, each change is a fragment in [`changes/`](changes/README.md), o
 
 ## Unreleased
 
+## 0.5.20 - 2026-12-31
+
+- The images list takes `video`: only the frames of that video, in the order of the frames when nothing else orders the list.
+- Data can keep one frame in N of the chosen frames of each video; the others are excluded and can be restored.
+- Video imports skip frames nearly equal to the last frame taken (on by default) and count them in the result.
+- The video import skips nearly equal frames unless the box is cleared and its report counts them; Data keeps 1 frame in N of the selected frames of each video, excluding the others with Undo.
+- The CLI `versions` marks the version that writes the suggestions as the screens do, and `export --task N` exports the labels of one task without `--results`.
+- Training-set export: covering every class in each part no longer drifts the split far from the shares asked for (coco128 at 70/15/15 gave 55/23/22 %), the preview headers show the real shares, and a note says when they differ.
+- YOLO and YOLO-seg export keep the class numbers when the classes are named by the numbers an import gave them (a round trip no longer turns class 45 into 40), `data.yaml` and `classes.txt` fill the gaps, and the export summary says when the classes were numbered by position instead.
+- A YOLO or YOLO-seg import with a names file (`data.yaml`, `classes.txt`) records the number of each class, so a YOLO export writes the same numbers and names the unused ones from that file.
+- The score cutoff of the Label bar is exact: each step is rounded down so it never hides the suggestion it stands on, the number shown is the cutoff applied and sent, and a typed cutoff is kept when you come back.
+- A labels-only project archive exports and imports several times faster.
+- The video plan reads a video once: a change of a choice answers at once, and the import reuses that reading.
+- Cancelling "Making mN current" now removes the suggestions of the other versions, so every suggestion left comes from the current one, and the job goes on after a restart or when resumed in Activity.
+- "Keep to measure" now keeps only labels a person gave or reviewed: classes and boxes accepted in a batch are never drawn for the share and are refused as not reservable, so a version is never measured against its own guesses.
+- A full disk while copying a video into the project now says the disk is full and leaves no partial copy.
+- When the models environment does not answer, reading a video now says so instead of offering to install the video component.
+- Project archives keep what was read of each imported video, so frames keep their video after an import; the original videos go in only when chosen (`--videos` in the CLI), and the left-out ones are counted as videos, no longer as unknown files.
+- The Export project dialog has a box to include the original videos (off by default), which says how many videos it adds; the archive card names the videos left out.
+- Data imports a video: Import, Import a video shows its length, frame rate and size, how many images it makes (1 frame per second by default), a strip of frames and the other choices, and offers to install the video component when it is missing; a frame of a video says its frame and time in its tooltip and in the viewer.
+- An empty Data page offers Import a video; a video import says it is reading the frames of the video, and the plan shows fps and seconds without needless decimals.
+- The plan of a video import gives thumbnails of the frames taken, and the images list says which video, frame and time a frame comes from.
+- Boxes and masks: the slider writes the score of its step as a decimal of the language and takes a typed score, a mark shows where Likely starts, and Accept all above 0,25… accepts every suggestion of the scope from that score, Uncertain ones too, as reviewed and never as examples.
+- The model score now shows beside the level of a suggestion, as a decimal of the language (Likely · 0.82; for anomaly the score and the threshold), with a tooltip that says it is a score of the model, not a probability; in Data it is in the tooltip of the suggestions of each image. Images kept to measure never show it, and the API leaves it out for them.
+- Activity no longer lists the jobs the app starts by itself for a page you opened (the check of the images, the preparation of click segmentation, a comparison), in the page, the panel or the count, unless one fails; a learning is "Aprendizado" in Portuguese while it runs too.
+- Importing an archive whose label files name a class or level the project lacks is refused, naming the file.
+- Evaluate and Models: a version that measures clearly better is pointed to once, with View comparison, and on Versions the hint says what to click there.
+- Label, Data, Models, Activity and Projects: a chosen segment, chip or toggle has one look (soft brand fill, brand line, a check on choices); the Train family groups are as wide as their choices and Recommended follows the name in every card.
+- Curation: the group of a check spans its card with as many picture columns as fit, and the counts of the checks read as stat figures on one line across a row.
+- A damaged label file is named in the answer, so one bad file can be found.
+- An embedding or map job in Activity opens the Map tab of Data (`?tab=map`); the checks still open Curation.
+- With nothing selected, Curation says to select a group or an image in the check above and Map says to pick a cluster or draw on the map; closing the gallery in Curation gives the focus back to what opened it.
+- The folder path error no longer talks about a file or a CSV, and Data no longer shows the report of an import that ended more than an hour ago when it opens.
+- Evaluate: Got it on the errors view keeps the note about the reference hidden on later visits.
+- Fixed: the export split keeps every video whole again; only the app's own measure cuts a video into segments.
+- The thumbnails of an image kept to measure that nobody has seen no longer draw the model's guesses (their outline, level and count), so the measure on it stays blind.
+- On Data, the import report stays in its place under the header after a tab switch and becomes a toast only when the page is scrolled past it; the toast keeps its line on one line.
+- Fixed: reading the server in a test under Node no longer fails when there is no page, and the tests that change an answer forget the label summary the API keeps.
+- Detection Label: the "kept to measure" include count says it counts only images with a suggestion, Fill says in plain words what it does, and Mark complete is no longer a second primary button beside Accept.
+- Label of boxes: No object?, Geometry issues and Compare each have their own icon instead of the triangle of Uncertain, the chosen level chip on a phone keeps even padding, and a suggestion tag wider than its room starts at the image edge instead of being cut.
+- The Label filter bar has one order in every type (segments, order, images kept to measure, levels, then Show everything, Geometry issues and Check labels together at the right end), so no button wraps alone onto a row.
+- The suggestion chip in the Label head keeps the model score whole at every width: the level word and its dot give way together, the anomaly threshold moves to the tooltip, and the file name shortens first.
+- Fixed: on Windows, an export right after a new mask folder could leave that folder's masks out of the archive.
+- Fixed: the Models page reads the label summary once per refresh again; the Train learn panel takes the count of unlabeled images from it.
+- A page asked from an offset beyond any list is refused with a 422, no longer a server error.
+- Evaluate says that a measure can be optimistic when the frames kept to measure come from a video cut into segments, the same video as the examples.
+- A project with one video (or too few to keep each whole) now keeps frames to measure: the video is cut into segments, and the frames between a segment that measures and one that teaches are used by neither.
+- Keep a share on a single video draws its segments side by side and stays near the share asked; near-copies no longer join the segments of a cut video, and a frame in a gap is left out only beside an example.
+- Overview, Data and Models no longer read the project's jobs again at every Activity read while nothing in the queue changes.
+- A running learning can now be canceled with Cancel, beside Pause, in Models > Runs and in the learn panel: it stops, asks first, and deletes its run; the label of a Pause under way says Pausing instead of Stopping, and the learn button says when scoring many images nobody labeled can take a while.
+- Canceling a learning no longer shows a failure banner while its deleted run is read once more.
+- The run detail of an anomaly learning now shows the step Scoring the images while it scores them, and the image AUROC tile says that it has no value yet and what AUROC is.
+- The validation examples a fine-tune sets aside no longer share a word with Check labels: they are named validation examples in both languages (the run card, the charts, the Likely note and the share option), and the notes say the share is set under More options when you learn.
+- The Runs tab no longer shows the empty state (No learning yet) over the loading skeleton: it shows only after the runs were read and there are none.
+- Small design fixes: the anomaly answer that sends an image back reads as a verb, a single version no longer shows a Compare it can never use and Pin as current says what it keeps, every annotation type row has the same Change type button (off with its reason when locked), and the empty map has one frame and its own icon.
+- App settings > Storage names each downloaded weights file by its model (the id stays beside it) and says learning, not training.
+- Data and Label read the label summary once per refresh, and Data reads its tasks once as it opens.
+- The Tasks tables of Overview and Data say the progress the same way, with the bar across its column, and Show images reads as a link.
+- Fine-tuning a detection, mask or region type now breaks a tie of the validation measure by how well the boxes or masks overlap the truth (for regions, how sure the net is of the right class), so the least-trained epoch is no longer kept, and the early stop counts from the better epoch.
+- Models: the Runs and Versions intros say a finished run makes the next version, without claiming it has the run's number.
+- The export train/val/test split keeps every frame of a video in one part.
+- The leakage rule of every measure leaves out the frames of a video that holds an example of the version.
+- The frames of one video stay together when images are kept to measure and in the validation of a fine-tuning (and so the Likely calibration).
+- Videos can be imported into a task: their frames become images (one per second by default, or every N frames or X seconds between a start and an end), with the new optional `video` extra.
+- A video import resumed after its video was moved says which video is missing and stays resumable with the frames already read; the progress counts the frames an earlier attempt read.
+- A video import says Reading the video while it reads the video, not Loading the model, and the message about the missing video component points to the Install button of Import a video.
+- A video plan or import whose start is past the end of the video, or not a finite number, is refused with a clear message before a job is queued; an end past the video means its end.
+- A video plan or import with a very small step answers at once, refuses a step under 0.001 s, and Cancel stops the import before the frames are read.
+- Internal: tests for the failure and cancel paths of the video job worker, the download state of families without weights, and smaller API branches.
+- Internal: the server sends the pattern of the frame file names to the video worker, so both use one name.
+- Internal: the video, ONNX export and Curation map installs use the shared install box of the components (environment first, consent facts, progress, Cancel, failure texts).
+- Internal: the test of the images list knows the video field.
+- Internal: the archive label file checks live in `archive/label_files.py`, so `label_check` names only the Curation check.
+- Internal: add tests for the measure reservation, the run history and the promote fallbacks that had no coverage.
+- Internal: cover the YOLO names and polygon parsing, the label path check on import and the video group merge with tests.
+- Internal: two tests follow the Activity row layout and the Map tab of Data.
+- Internal: the damaged label test expects the named label file, and two long test lines are wrapped.
+- Internal: the thumbnail marks test follows the chip's current attributes.
+- Internal: the test of the run card words now expects the validation examples, as the wording changed.
+- Internal: `RangedFileResponse` documents that it overrides a private Starlette method and which test guards it.
+- Internal: mirror tests for the shared API schemas.
+- Internal: `Strict`, `TYPE_PATH`, `IdsOut` and the job shapes move out of the routers into `web/api/schemas.py` and `job_schemas.py`, and a rule keeps routers from importing from one another.
+- Internal: the video dialog leaves the step and the most images empty and fills them from the plan the server answers, so the defaults live in one place.
+- CI: reformat the data menus test so lint passes.
+- CI: the video frame comparison returns a plain bool for mypy.
+
 ## 0.5.19 - 2026-12-30
 
 - Accept all Likely is bound to the version its sample was drawn from: when a newer version replaced the suggestions, the accept is refused and asks for a new sample.

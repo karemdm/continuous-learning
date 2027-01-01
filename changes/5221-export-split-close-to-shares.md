@@ -1,1 +1,0 @@
-- Training-set export: covering every class in each part no longer drifts the split far from the shares asked for (coco128 at 70/15/15 gave 55/23/22 %), the preview headers show the real shares, and a note says when they differ.

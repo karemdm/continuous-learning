@@ -1,1 +1,0 @@
-- The folder path error no longer talks about a file or a CSV, and Data no longer shows the report of an import that ended more than an hour ago when it opens.
