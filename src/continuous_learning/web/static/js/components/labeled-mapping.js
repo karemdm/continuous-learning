@@ -230,12 +230,12 @@ function describe(choice, byId) {
  * @param {Object} options - how it works (see `createMappingTable`).
  * @returns {Object} the state.
  */
-function createState({ classes, onChange, boxes = false, unit = "boxes" }) {
+function createState({ classes, onChange, boxes = false, unit = "boxes", images = true }) {
   const counted = boxes ? unit : "masks";  // the third column
   // choices: the name to `{action, classId, newName}`; touched: the names the person decided about
-  const s = { classes, onChange, boxes, counted, actions: boxes ? BOX_ACTIONS : ACTIONS, groups: [], choices: new Map(), touched: new Set(), rows: new Map(), openName: null, query: "", byId: new Map(classes.map((item) => [item.id, item])) };
+  const s = { classes, onChange, boxes, counted, images, actions: boxes ? BOX_ACTIONS : ACTIONS, groups: [], choices: new Map(), touched: new Set(), rows: new Map(), openName: null, query: "", byId: new Map(classes.map((item) => [item.id, item])) };
   s.filter = el("input", { type: "search", class: "input map-filter", autocomplete: "off", spellcheck: "false" });
-  s.head = el("tr", {}, ...["name", "images", counted, "class"].map((key) => el("th", { scope: "col", "data-col": key })));
+  s.head = el("tr", {}, ...["name", ...(images ? ["images"] : []), counted, "class"].map((key) => el("th", { scope: "col", "data-col": key })));
   s.body = el("tbody");
   s.empty = el("p", { class: "muted", hidden: true });
   const table = el("table", { class: "table map-table" }, el("thead", {}, s.head), s.body);
@@ -451,7 +451,7 @@ function nameRow(s, group, groups, cell) {
     "tr",
     { class: "map-row" },
     el("th", { scope: "row", class: "map-name", "data-label": t("ui.labeled.col.name") }, el("code", { text: group.name }), group.known === false ? el("span", { class: "muted map-example", text: t("ui.shapeimport.unknown_tag") }) : null, group.example ? el("span", { class: "muted map-example", text: t("ui.labeled.example", { file: group.example }) }) : null),
-    el("td", { class: "map-num", "data-label": t("ui.labeled.col.images"), text: formatNumber(group.images) }),
+    s.images ? el("td", { class: "map-num", "data-label": t("ui.labeled.col.images"), text: formatNumber(group.images) }) : null,
     third,
     cell,
   );
@@ -511,6 +511,8 @@ function refresh(s) {
  *   name instead of the masks, no "no label" choice, and `summary()` counts boxes.
  * @param {string} [options.unit="boxes"] - with `boxes`, what the column counts: `boxes`, or `shapes` for an import
  *   with polygons and masks (a name the names file does not have is then marked unknown).
+ * @param {boolean} [options.images=true] - show the column with the number of images of each name (an import of the
+ *   tracks of a video counts boxes only).
  * @returns {Object} the table: `element`, `setGroups(groups)`, `choices()`, `summary()`, `classTotals()`,
  *   `classSets(sets)`, `groups()` and `refresh()`.
  */

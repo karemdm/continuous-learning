@@ -11,6 +11,8 @@ import { t } from "../../shell/i18n.js";
 export const FORMATS = ["coco", "yolo", "cvat", "voc", "labelme"];
 /** The formats of polygons and masks: the same, and a folder of mask PNG files. */
 export const SHAPE_FORMATS = ["coco", "yolo", "cvat", "labelme", "masks"];
+/** The format of the tracks of a video (MOT or CVAT for video): offered with the boxes, read by its own dialogs. */
+export const TRACKS = "tracks";
 /** The formats read from a folder, which has the images inside (no "Folder of the images"). */
 export const FOLDER_FORMATS = new Set(["yolo", "masks"]);
 /** The formats with one annotation file per image. */
@@ -57,6 +59,11 @@ const BOX_TEXT = {
   "nothing_why.cvat": "ui.boximport.nothing_why.cvat",
   "nothing_why.voc": "ui.boximport.nothing_why.voc",
   "nothing_why.labelme": "ui.boximport.nothing_why.labelme",
+  "format.tracks": "ui.tracksimport.format",
+  "path.tracks": "ui.tracksimport.path",
+  "placeholder.tracks": "ui.tracksimport.placeholder",
+  "source_help.tracks": "ui.tracksimport.source_help",
+  "empty.tracks": "ui.tracksimport.empty",
   "summary": "ui.boximport.summary",
   "refused": "ui.boximport.refused",
   "all_listed": "ui.boximport.all_listed",

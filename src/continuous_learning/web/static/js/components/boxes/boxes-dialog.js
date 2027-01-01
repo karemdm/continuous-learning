@@ -1,5 +1,6 @@
 /**
- * Import images that come with their boxes (bounding boxes) from COCO, YOLO or CVAT XML, or, in a segmentation
+ * Import images that come with their boxes (bounding boxes) from COCO, YOLO or CVAT XML, or the tracks of a video
+ * (MOT or CVAT for video, see `boxes-dialog-tracks.js`), or, in a segmentation
  * project, with their polygons and masks from COCO, YOLO-seg, CVAT XML or a folder of mask PNG files (the same
  * dialogs: `openShapesImport`). Two dialogs, each with the usual visible Close.
  *
@@ -31,9 +32,11 @@ export { FORMATS, SHAPE_FORMATS, reasonText } from "./boxes-dialog-parts.js";
  * @param {Function} onStarted - called with the queued job after the dialogs closed.
  * @param {Object} [previous] - the settings to show again (when coming back from the preview).
  * @param {Array<{name: string}>} [tasks] - the tasks of the project (the images go to a new one).
+ * @param {Function|null} [onTracks=null] - called with the result after the tracks of a video were imported (that
+ *   import is done at once, it has no job).
  */
-export function openBoxesImport(project, onStarted, previous = null, tasks = []) {
-  openSource("boxes", project, onStarted, previous, tasks);
+export function openBoxesImport(project, onStarted, previous = null, tasks = [], onTracks = null) {
+  openSource("boxes", project, onStarted, previous, tasks, onTracks);
 }
 
 /**

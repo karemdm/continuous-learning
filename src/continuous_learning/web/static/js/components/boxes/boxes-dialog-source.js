@@ -9,12 +9,13 @@ import { el } from "../../shell/dom.js";
 import { createFolderWarning } from "../../shell/folder-warning.js";
 import { t } from "../../shell/i18n.js";
 import { readSetting, writeSetting } from "../../shell/store.js";
-import { FOLDER_FORMATS, KINDS, readFirstPreview, textOf } from "./boxes-dialog-parts.js";
+import { FOLDER_FORMATS, KINDS, TRACKS, readFirstPreview, textOf } from "./boxes-dialog-parts.js";
 import { createPathPicker } from "../path-picker.js";
 import { openPreview } from "./boxes-dialog-preview.js";
+import { openTracksPreview, requestTracksPreview } from "./boxes-dialog-tracks.js";
 
 /** What the Browse button picks for each format: a folder, or a file with the extension of the format. */
-const PICK_MODE = { coco: "json", cvat: "xml", yolo: "folder", masks: "folder", voc: "folder", labelme: "folder" };
+const PICK_MODE = { coco: "json", cvat: "xml", yolo: "folder", masks: "folder", voc: "folder", labelme: "folder", tracks: "folder" };
 
 /**
  * Make the state of the first dialog: what it was given, the settings it shows and the widgets of the form.
@@ -23,10 +24,11 @@ const PICK_MODE = { coco: "json", cvat: "xml", yolo: "folder", masks: "folder", 
  * @param {Function} onStarted - called with the queued job after the dialogs closed.
  * @param {Object|null} previous - the settings to show again (when coming back from the preview).
  * @param {Array<{name: string}>} tasks - the tasks of the project.
+ * @param {Function|null} onTracks - called with the result after the tracks of a video were imported.
  * @returns {Object} the state.
  */
-function createSourceState(kind, project, onStarted, previous, tasks) {
-  const kindFormats = KINDS[kind].formats;
+function createSourceState(kind, project, onStarted, previous, tasks, onTracks) {
+  const kindFormats = kind === "boxes" ? [...KINDS.boxes.formats, TRACKS] : KINDS[kind].formats;  // only boxes have tracks
   const stored = readSetting(`${kind}_format`, "coco");
   const state = previous ?? { kind, type: project.type, format: kindFormats.includes(stored) ? stored : "coco", path: "", imagesFolder: "", stripPrefix: false, polygonsAsBoxes: false };
   const text = textOf(kind);
@@ -50,6 +52,7 @@ function createSourceState(kind, project, onStarted, previous, tasks) {
     kind,
     project,
     onStarted,
+    onTracks,
     tasks,
     state,
     text,
@@ -97,9 +100,10 @@ function changeFormat(s, item) {
  * @param {Function} onStarted - called with the queued job after the dialogs closed.
  * @param {Object|null} previous - the settings to show again (when coming back from the preview).
  * @param {Array<{name: string}>} tasks - the tasks of the project.
+ * @param {Function|null} [onTracks=null] - called with the result after the tracks of a video were imported.
  */
-export function openSource(kind, project, onStarted, previous, tasks) {
-  const s = createSourceState(kind, project, onStarted, previous, tasks);
+export function openSource(kind, project, onStarted, previous, tasks, onTracks = null) {
+  const s = createSourceState(kind, project, onStarted, previous, tasks, onTracks);
   for (const item of s.formats) {
     item.input.addEventListener("change", () => changeFormat(s, item));
   }
@@ -132,7 +136,7 @@ function paintFormat(s) {
   s.path.value = readSetting(pathKey(s, s.state.format), "") ?? "";
   s.help.textContent = s.text(`source_help.${s.state.format}`);
   s.picker.setMode(PICK_MODE[s.state.format]);
-  s.imagesField.hidden = FOLDER_FORMATS.has(s.state.format);
+  s.imagesField.hidden = FOLDER_FORMATS.has(s.state.format) || s.state.format === TRACKS;
   s.error.textContent = "";  // the message was about the path of the other format
   s.path.removeAttribute("aria-invalid");
 }
@@ -155,11 +159,11 @@ async function preview(s) {
   const next = { ...s.state, path: typed, imagesFolder: s.images.value.trim(), stripPrefix: false, confirmed: s.warning.confirmed(typed) };
   s.status.textContent = t("ui.labeled.reading");
   try {
-    const read = await readFirstPreview(s.project.id, next);
+    const read = next.format === TRACKS ? { state: next, data: await requestTracksPreview(s.project.id, next) } : await readFirstPreview(s.project.id, next);
     writeSetting(pathKey(s, next.format), typed);
     writeSetting(s.formatKey, next.format);
     writeSetting(s.imagesKey, next.imagesFolder);
-    window.setTimeout(() => openPreview(s.project, read.state, read.data, s.onStarted, s.tasks), 0);
+    window.setTimeout(() => (next.format === TRACKS ? openTracksPreview(s.project, read.state, read.data, s.onStarted, s.tasks, s.onTracks) : openPreview(s.project, read.state, read.data, s.onStarted, s.tasks)), 0);
     return undefined;
   } catch (failure) {
     s.status.textContent = "";
