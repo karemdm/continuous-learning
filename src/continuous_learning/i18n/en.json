@@ -838,6 +838,7 @@
   "ui.data.video.max": "At most (images)",
   "ui.data.video.invalid": "Type a number greater than 0.",
   "ui.data.video.extra": "Reading videos needs the video component (OpenCV). Install it here; the rest of the app is not changed.",
+  "ui.data.video.extra_first": "Install the video component above first; then the import can start.",
   "ui.data.video.go": "Start importing this video",
   "ui.data.video.similar": "Skip nearly equal frames",
   "ui.data.video.similar_hint": "A frame that looks almost the same as the frame taken before it is not imported, so the import may add fewer images. The report says how many were skipped.",

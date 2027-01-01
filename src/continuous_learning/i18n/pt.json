@@ -838,6 +838,7 @@
   "ui.data.video.max": "No máximo (imagens)",
   "ui.data.video.invalid": "Digite um número maior que 0.",
   "ui.data.video.extra": "Ler vídeos precisa do componente video (OpenCV). Instale aqui; o resto do app não muda.",
+  "ui.data.video.extra_first": "Instale antes o componente video acima; depois a importação pode começar.",
   "ui.data.video.go": "Começar a importar este vídeo",
   "ui.data.video.similar": "Pular frames quase iguais",
   "ui.data.video.similar_hint": "Um frame quase igual ao frame tirado antes dele não é importado, então a importação pode adicionar menos imagens. O relatório diz quantos foram pulados.",
