@@ -66,3 +66,40 @@ def test_the_track_of_the_selected_box_shows_on_a_frame_and_a_choice_gives_it():
     assert shown["plain"] == [True, True, True]  # a box without a track or a mark
     assert shown["none"] is True
     assert shown["asked"] == ["/api/projects/p/types/detection/videos/v/tracks"]
+
+
+@needs_node
+def test_a_keyframe_of_polygons_offers_to_follow_its_track_and_shows_the_progress_with_cancel():
+    shown = dom_run(
+        MODULE,
+        """
+        mockApi({ "GET /api/projects/p/types/segmentation/videos/v/tracks": { tracks: [{ track: 1, class_id: "cat", keyframes: [0], filled: 0 }], next_track: 2 } });
+        const followed = [];
+        let stopped = 0;
+        const panel = mod.createTrackPanel({ projectId: "p", type: "segmentation", shaped: true, nameOf: (id) => id,
+          onTrack: () => undefined, onConfirm: () => undefined, onFill: () => undefined, onFollow: (track, direction) => followed.push([track, direction]) });
+        document.body.append(panel.element);
+        await panel.load({ id: "f1", video: { id: "v", frame: 0 } });
+        const shape = { id: "s1", kind: "polygon", class_id: "cat", bbox: [0, 0, 0.2, 0.2], points: [[0, 0], [0.2, 0], [0.2, 0.2]], track: 1 };
+        panel.show(shape, [shape]);
+        const q = (selector) => panel.element.querySelector(selector);
+        const follow = [...panel.element.querySelectorAll(".track-follow")];
+        const seen = { hidden: panel.element.hidden, fill: q(".track-fill").hidden, follow: follow.map((button) => button.hidden) };
+        follow.forEach((button) => button.click());
+        panel.show({ ...shape, id: "s2", kind: "mask", interpolated: true }, [shape]);
+        const held = follow.map((button) => button.hidden);
+        panel.progress("line", () => { stopped += 1; });
+        const during = [q(".track-progress").hidden, q(".track-progress-text").textContent];
+        q(".track-stop").click();
+        panel.progress(null);
+        return { seen, followed, held, during, stopped, after: q(".track-progress").hidden };
+        """,
+    )
+    assert shown["seen"] == {
+        "hidden": False,
+        "fill": True,
+        "follow": [False, False],
+    }  # no Fill between keyframes for shapes
+    assert shown["followed"] == [[1, "backward"], [1, "forward"]]
+    assert shown["held"] == [True, True]  # a held object is not a keyframe to follow from
+    assert shown["during"] == [False, "line"] and shown["stopped"] == 1 and shown["after"] is True

@@ -71,11 +71,11 @@ export function rounded(state) {
 /**
  * Turn a stored polygon or mask into an item of the editor.
  * @param {Object} item - the object as the API gives it (`kind`, `class`, `points` and `holes`, or `bbox` and `area`).
- * @returns {Object} `{id, kind, class_id, bbox, source}` with `points` and `holes` for a polygon, `area` and `png`
+ * @returns {Object} `{id, kind, class_id, bbox, source}` (with `track` and `interpolated` when it has them) with `points` and `holes` for a polygon, `area` and `png`
  *   (the stored file) for a mask.
  */
 function shapeItem(item) {
-  const common = { id: item.id, kind: item.kind, class_id: item.class_id ?? item.class, source: item.source ?? "human", ...flagsRead(item) };
+  const common = { id: item.id, kind: item.kind, class_id: item.class_id ?? item.class, source: item.source ?? "human", ...flagsRead(item), ...trackRead(item) };
   if (item.kind === "polygon") {
     const points = item.points.map((point) => [...point]);
     return { ...common, points, holes: (item.holes ?? []).map((ring) => ring.map((point) => [...point])), bbox: ringBounds(points) };
@@ -86,10 +86,11 @@ function shapeItem(item) {
 /**
  * Write an item of the editor the way `PUT .../shapes` takes it.
  * @param {Object} item - a polygon or a mask of the editor.
- * @returns {Object} the shape to send: the rings of a polygon, nothing more for a mask (its pixels stay).
+ * @returns {Object} the shape to send, with its track and its mark: the rings of a polygon, nothing more for a mask
+ *   (its pixels stay).
  */
 export function shapeBody(item) {
-  const common = { id: item.id, class_id: item.class_id, kind: item.kind, source: item.source };
+  const common = { id: item.id, class_id: item.class_id, kind: item.kind, source: item.source, ...trackBody(item) };
   return item.kind === "polygon" ? { ...common, ...flagBody(item), points: item.points, holes: item.holes ?? [] } : common;
 }
 

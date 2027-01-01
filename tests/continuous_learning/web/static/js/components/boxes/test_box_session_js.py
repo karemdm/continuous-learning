@@ -162,13 +162,22 @@ def test_a_segmentation_session_reads_and_writes_polygons_and_keeps_masks_untouc
             "class_id": "c1",
             "kind": "polygon",
             "source": "human",
+            "track": 0,  # no track: 0 takes one away, as for a box
+            "interpolated": False,
             "occluded": True,  # a flag the person set is sent, the two that are off are sent as off
             "truncated": False,
             "difficult": False,
             "points": [[0.1, 0.2], [0.4, 0.2], [0.3, 0.6]],
             "holes": [],
         },
-        {"id": "o2", "class_id": "c2", "kind": "mask", "source": "human"},  # no pixels: the stored mask stays
+        {
+            "id": "o2",
+            "class_id": "c2",
+            "kind": "mask",
+            "source": "human",
+            "track": 0,
+            "interpolated": False,
+        },  # no pixels: the stored mask stays
     ]
     assert shown[3] == 0.123457
 

@@ -292,6 +292,8 @@
 .poly-shape:is(.is-hovered, .is-selected) .poly-black { stroke-width: calc(var(--u) * 5); }
 .poly-shape:is(.is-hovered, .is-selected) .poly-line { stroke-width: calc(var(--u) * 3); }
 .poly-shape.is-selected .poly-white { stroke-width: calc(var(--u) * 8); }
+/* a polygon made from a keyframe of its track (components/boxes/box-track-follow.js): dashed until a person edits it */
+.poly-shape.is-interpolated :is(.poly-line, .poly-black) { stroke-dasharray: calc(var(--u) * 6) calc(var(--u) * 4); }
 .poly-shape.is-hovered path.poly-fill { fill-opacity: calc(var(--box-fill, 20) / 100 + var(--mask-hover-boost)); }
 .poly-shape.is-selected path.poly-fill { fill-opacity: calc(var(--box-fill, 20) / 100 + var(--mask-select-boost)); }
 .poly-shape.is-dimmed { opacity: var(--overlay-dim); }

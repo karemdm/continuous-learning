@@ -1,0 +1,1 @@
+- Label: on a frame of a video, Follow back and Follow ahead have SAM 2.1 follow a box, polygon or mask of a track through the previous or next frames, with progress and Cancel; polygons and masks take a track too, and what a follow makes stays unconfirmed (dashed or fainter) until a person edits or confirms it.

@@ -57,3 +57,20 @@ def test_the_track_is_said_in_words_short_and_long():
         """,
     )
     assert shown == ["mark5", "named5, filled", ""]
+
+
+@needs_node
+def test_a_held_shape_loses_its_mark_when_a_vertex_moves_or_its_pixels_change():
+    shown = dom_run(
+        MODULE,
+        """
+        const before = [
+          { id: "p", kind: "polygon", class_id: "c", bbox: [0, 0, 1, 1], points: [[0, 0], [1, 0], [1, 1], [0.5, 0.5]], track: 1, interpolated: true },
+          { id: "m", kind: "mask", class_id: "c", bbox: [0, 0, 1, 1], png: "m.png", track: 2, interpolated: true },
+          { id: "k", kind: "mask", class_id: "c", bbox: [0, 0, 1, 1], png: "k.png", track: 3, interpolated: true },
+        ];
+        const next = [{ ...before[0], points: [[0, 0], [1, 0], [1, 1], [0.4, 0.5]] }, { ...before[1], png: "m2.png" }, before[2]];
+        return mod.settled(before, next).map((shape) => shape.interpolated ?? false);
+        """,
+    )
+    assert shown == [False, False, True]  # a vertex inside moved, the pixels changed, untouched

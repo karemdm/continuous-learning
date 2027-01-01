@@ -12,6 +12,7 @@ import { anchorToasts } from "../../shell/toast.js";
 import { isObjectType, typePath } from "../../shell/types.js";
 import { createErrorLayer } from "./box-error-layer.js";
 import { createBoxSession } from "./box-session.js";
+import { followTrack } from "./box-track-follow.js";
 import { createTrackPanel, fillTrack } from "./box-track-panel.js";
 import { createBoxThreshold } from "./box-threshold.js";
 import { createClassPicker } from "../class-picker.js";
@@ -296,13 +297,16 @@ export function buildPanels(s) {
   s.q("#label-learn").append(s.learn.button);
   s.q("#label-auto").append(s.learn.autoBar);  // fold + autoLearn always draw the bar
   s.q("#label-learn-card").append(s.learn.card);
-  s.tracks = s.shaped ? null : createTrackPanel({
+  s.follow = { consent: segmentService(s).consent };  // the download question of the weights, as click-to-segment
+  s.tracks = createTrackPanel({
     projectId: s.project.id,
     type: s.project.type,
+    shaped: s.shaped,
     nameOf: (id) => s.byId.get(id)?.name ?? id,
     onTrack: (id, track) => s.editor.setTrack(id, track),
     onConfirm: (id) => s.editor.confirmFilled(id),
     onFill: (track) => fillTrack(s, track),
+    onFollow: (track, direction) => followTrack(s, track, direction),
   });
   s.shapes = createShapeList({
     classOf: (id) => s.byId.get(id),
