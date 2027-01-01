@@ -317,7 +317,11 @@ a.crumb-text:hover { color: var(--text); text-decoration: underline; }
 .palette-option:hover { background: var(--surface-2); }
 .palette-option[aria-selected="true"] { background: var(--brand-soft); box-shadow: inset 0 0 0 1px var(--brand); }
 .palette-name { flex: 1 1 auto; min-inline-size: 0; overflow-wrap: anywhere; }
-.palette-kind { flex: none; font-size: var(--text-sm); }
+.palette-detail { flex: none; font-size: var(--text-sm); }
+/* the results are grouped by kind under a small heading, whatever is typed */
+.palette-group { display: grid; gap: var(--space-1); }
+.palette-group + .palette-group { margin-block-start: var(--space-2); }
+.palette-group-title { padding: 0 var(--space-3); color: var(--muted); font-size: var(--text-sm); font-weight: var(--weight-medium); }
 .palette-status { margin: 0; font-size: var(--text-sm); }
 @media (max-width: 767px), (pointer: coarse) {
   .palette-option { min-block-size: 44px; }
