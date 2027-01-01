@@ -15,7 +15,7 @@
  */
 
 import { eventRow } from "../shell/activity-versions.js";
-import { ACTIVE, FILTERS, FILTER_TEXTS, endedRow, liveRow, projectOf, rememberNames } from "../shell/activity.js";
+import { ACTIVE, FILTERS, FILTER_TEXTS, endedRow, liveRow, projectOf, readTrashedNames, rememberNames } from "../shell/activity.js";
 import { api } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { t } from "../shell/i18n.js";
@@ -141,6 +141,11 @@ async function learnNewProjects(s, jobs) {
   }
   rememberNames(s.projects);
   fillProjects(s);
+  try {
+    await readTrashedNames(unknown);
+  } catch (error) {
+    return;
+  }
 }
 
 /**

@@ -2938,6 +2938,8 @@
   "ui.activity.page.versions_pick": "Choose a project to see the history of its versions.",
   "ui.activity.page.unreadable": "Could not read the activity. It will try again in a few seconds.",
   "ui.activity.by_app": "Started by the app to show a page",
+  "ui.activity.in_trash": "{name} (in the Trash)",
+  "ui.activity.project_gone": "Deleted project",
   "ui.activity.waiting": "Waiting",
   "ui.activity.restarted": "This process stopped before the end and started again.",
   "ui.activity.resumed": "Resumed where it stopped: {done} of {total} were already done.",
