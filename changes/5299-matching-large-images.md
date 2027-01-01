@@ -1,0 +1,1 @@
+- Learning by example on large photos reads each image at a reduced scale, so it reads an example about as fast as a small photo, and the count of the examples shows while the first one is read.
