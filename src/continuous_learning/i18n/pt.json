@@ -5451,5 +5451,19 @@
   "ui.damaged.export_hint": "Salva o projeto em um único arquivo .zip, deixando de fora os arquivos que não podem ser lidos.",
   "ui.damaged.exporting": "Exportação iniciada. Acompanhe em Atividade.",
   "ui.damaged.trash": "Mover o projeto para a lixeira",
-  "ui.damaged.trash_hint": "Uma cópia fica na lixeira da pasta de dados."
+  "ui.damaged.trash_hint": "Uma cópia fica na lixeira da pasta de dados.",
+  "ui.export.layout.mot": "MOT",
+  "ui.export.layout.cvat_video": "CVAT for video 1.1",
+  "ui.export.card.format.mot": "MOT",
+  "ui.export.card.format.cvat_video": "CVAT for video 1.1",
+  "ui.export.title.mot": "Exportar como MOT",
+  "ui.export.title.cvat_video": "Exportar para o CVAT (vídeo 1.1)",
+  "ui.export.format.mot_help": "img1/ com os frames do vídeo, gt/gt.txt com uma linha por caixa (frame, track, caixa em pixels), gt/labels.txt com as classes e seqinfo.ini. Uma caixa sem track recebe o track -1.",
+  "ui.export.format.mot_line": "Grava img1/, gt/gt.txt, gt/labels.txt, seqinfo.ini e manifest.json.",
+  "ui.export.format.cvat_video_help": "images/<frame> e annotations.xml com um track por objeto, que o CVAT importa como “CVAT for video 1.1”. Um track que sai do vídeo é fechado no último frame dele.",
+  "ui.export.format.cvat_video_line": "Grava images/, annotations.xml (CVAT for video 1.1) e manifest.json.",
+  "ui.export.video.label": "Vídeo",
+  "ui.export.video.hint": "Todos os frames do vídeo são gravados, na ordem dele, com os tracks das caixas, quaisquer que sejam as imagens escolhidas na grid.",
+  "ui.export.video.option.one": "{name} ({shown} frame)",
+  "ui.export.video.option.other": "{name} ({shown} frames)"
 }
