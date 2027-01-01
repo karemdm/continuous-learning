@@ -17,6 +17,7 @@ import {
   SELECT_BOOST,
 } from "./polygon-config.js";
 import { TOLERANCE_DEFAULT } from "./polygon-convert.js";
+import { canMerge } from "./mask-actions.js";
 import { tracedPolygon } from "./polygon-edit.js";
 import { MIN_POINTS, ringPath, ringsOf, screenDistance } from "./polygon-geometry.js";
 import { shapeDrawOrder, vertexKey } from "./polygon-helpers.js";
@@ -273,11 +274,13 @@ export function render(s) {
 }
 
 /**
- * Show the options of the selected polygon: Convert to mask, and Simplify when it came from a mask.
+ * Show the options of the selection: Convert to mask and Simplify (when it came from a mask) for a polygon, and Merge
+ * for several shapes of one class.
  * @param {Object} s - the state of the editor.
  */
 function paintShapeOptions(s) {
   s.convertButton.hidden = selectedPolygon(s) === null;
+  s.mergeButton.hidden = !canMerge(s);
   const traced = tracedPolygon(s);
   s.simplifyLabel.hidden = traced === null;
   s.simplifySlider.value = String(traced?.tolerance ?? TOLERANCE_DEFAULT);

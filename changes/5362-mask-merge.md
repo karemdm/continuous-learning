@@ -1,0 +1,1 @@
+- Label: Merge (J) joins two or more selected polygons or masks of one class into one mask.

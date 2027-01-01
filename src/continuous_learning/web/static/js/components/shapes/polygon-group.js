@@ -113,7 +113,7 @@ export function selectWithin(s, area) {
  * @param {Object} shape - the mask.
  * @returns {Object|null|undefined} the bits; undefined or null while they cannot be had.
  */
-function maskBits(s, shape) {
+export function maskBits(s, shape) {
   return shape.bits ?? s.layer.stored(shape, s.maskUrl(shape.id));
 }
 

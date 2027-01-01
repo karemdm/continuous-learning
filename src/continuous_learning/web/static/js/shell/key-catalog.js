@@ -93,6 +93,7 @@ const LABEL_PAGE_KEYS = [
   fixed("box.polygon", "P", "ui.shapes.keys.polygon", { codes: ["KeyP"] }),
   fixed("box.mode", "M", "ui.shapes.keys.mode", { codes: ["KeyM"] }),
   fixed("box.points", ", / .", "ui.shapes.keys.points", { codes: ["Comma", "Period"] }),
+  fixed("box.merge", "J", "ui.shapes.keys.merge", { codes: ["KeyJ"] }),
   fixed("box.box", "B", "ui.boxes.keys.box", { codes: ["KeyB"] }),
   fixed("box.select", "V", "ui.boxes.keys.select", { codes: ["KeyV"] }),
   fixed("box.hide", "H", "ui.boxes.keys.hide_all", { codes: ["KeyH"] }),

@@ -329,6 +329,8 @@ export function refresh(s) {
   s.snapBox.setAttribute("aria-label", t("ui.shapes.snap_edges"));  // named by its text, never by its value
   s.convertButton.textContent = t("ui.shapes.convert");
   s.convertButton.title = t("ui.shapes.convert_hint");
+  s.mergeButton.textContent = t("ui.shapes.merge");
+  s.mergeButton.title = t("ui.shapes.merge_hint");
   s.simplifyLabel.querySelector(".poly-field-name").textContent = t("ui.shapes.simplify");
   s.simplifyLabel.title = t("ui.shapes.simplify_hint");
   s.options.setAttribute("aria-label", t("ui.shapes.options"));
