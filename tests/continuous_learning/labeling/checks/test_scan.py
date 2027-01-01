@@ -4,8 +4,9 @@ from continuous_learning.core.storage import write_json
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.checks import scan
 from continuous_learning.labeling.checks.issues import DUPLICATE, ISLANDS, TINY, Limits
-from continuous_learning.labeling.checks.scan import image_issues, project_issues, read_parts
+from continuous_learning.labeling.checks.scan import image_issues, project_issues, read_parts, shape_issues
 from continuous_learning.labeling.classes import store as store_module
+from continuous_learning.labeling.classes.records import LabelRecord
 from continuous_learning.labeling.shapes.mask_files import relative_path, write_mask
 from continuous_learning.labeling.shapes.mask_parts import part_sizes
 from continuous_learning.labeling.shapes.mask_pixels import encode_png, mask_name
@@ -34,6 +35,17 @@ def test_every_kind_of_object_is_checked_and_a_mask_that_cannot_be_read_is_skipp
         ("o2", "self_intersection"),
         ("o3", TINY),
     ]
+
+
+def test_the_findings_about_the_shapes_of_a_label_are_kept_by_the_label_object_size_and_thresholds():
+    tiny = ({"id": "o1", "kind": "box", "class": "c001", "bbox": [0.3, 0.3, 0.001, 0.001]},)
+    label = LabelRecord("i", objects=tiny)
+    first = shape_issues(label, 20, 20, LIMITS)
+    assert [(item.object_id, item.kind) for item in first] == [("o1", TINY)]
+    assert shape_issues(label, 20, 20, LIMITS) is first
+    assert shape_issues(label, 20, 20, Limits(min_area=0.0)) == ()
+    changed = LabelRecord("i", objects=({**tiny[0], "bbox": [0.1, 0.1, 0.5, 0.5]},))
+    assert shape_issues(changed, 20, 20, LIMITS) == ()
 
 
 def test_the_parts_of_a_mask_are_read_from_its_file_and_anything_else_is_none(tmp_path):
