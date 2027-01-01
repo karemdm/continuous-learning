@@ -2937,6 +2937,8 @@
   "ui.activity.page.versions_pick": "Escolha um projeto para ver o histórico das versões dele.",
   "ui.activity.page.unreadable": "Não foi possível ler a atividade. Uma nova tentativa será feita em alguns segundos.",
   "ui.activity.by_app": "Iniciado pelo app para mostrar uma página",
+  "ui.activity.in_trash": "{name} (na lixeira)",
+  "ui.activity.project_gone": "Projeto apagado",
   "ui.activity.waiting": "Na fila",
   "ui.activity.restarted": "Este trabalho parou antes do fim e começou de novo.",
   "ui.activity.resumed": "Retomado de onde parou: {done} de {total} já estavam feitas.",

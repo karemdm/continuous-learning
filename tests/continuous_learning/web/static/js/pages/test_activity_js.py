@@ -171,7 +171,9 @@ def test_a_project_made_after_the_page_opened_is_named_after_one_more_read_of_th
     assert "Cherries" in shown["named"]["row"]
     assert shown["named"]["options"] == ["All projects", "Apples", "Boards", "Cherries"]
     assert shown["reads"] == 1  # the second draw of p0003 reads nothing
-    assert "p0009" in shown["unknownRow"] and shown["total"] == 2  # one more read for p0009 only
+    assert (
+        "p0009" not in shown["unknownRow"] and shown["total"] == 2
+    )  # one more read for p0009 only, and no bare id
 
 
 @needs_node

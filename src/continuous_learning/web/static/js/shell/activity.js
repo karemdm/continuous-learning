@@ -118,6 +118,10 @@ let ticks = 0;
 let stamp = null;
 /** @type {Map<string, string>} the name of each project seen, so a row says the name and not the id */
 const names = new Map();
+/** @type {Map<string, string>} the name of each project that is in the Trash (it is not in the list any more) */
+const trashed = new Map();
+/** @type {Set<string>} the ids the Trash was already read for, so a deleted project is looked up once */
+const looked = new Set();
 
 /**
  * Pick the jobs that are not finished.
@@ -309,13 +313,49 @@ export function jobRow(job) {
     job.finished ? el("span", { class: "activity-phase muted", text: formatDate(job.finished) }) : null,
     job.state === "failed" && job.error_code ? el("span", { class: "activity-phase activity-error", text: codeText(job.error_code, job.error_params) }) : null,
   ];
-  const project = el("span", { class: "activity-project muted", text: names.get(projectOf(job)) ?? projectOf(job) ?? "" });
+  const project = el("span", { class: "activity-project muted", text: projectLabel(job) });
   return el(
     "li",
     { class: "activity-row", "data-job-state": job.state },
     el("span", { class: "activity-kind" }, name, project, ...details),
     stateCell(job),
   );
+}
+
+/**
+ * Say the project of a job by its name: the list's, the Trash's or the one the job recorded; never the bare id.
+ * @param {{project: string|null, result?: Object}} job - the job of the API.
+ * @returns {string} the name, marked when the project is in the Trash, or "" for a job of no project.
+ */
+function projectLabel(job) {
+  const id = projectOf(job);
+  if (!id) {
+    return "";
+  }
+  if (names.has(id)) {
+    return names.get(id);
+  }
+  const name = trashed.get(id) ?? job.result?.name;
+  if (!name) {
+    return t("ui.activity.project_gone");
+  }
+  return trashed.has(id) ? t("ui.activity.in_trash", { name }) : name;
+}
+
+/**
+ * Read the names of the projects that are in the Trash, for the ids the list does not know (once per id).
+ * @param {string[]} ids - the project ids of jobs.
+ * @returns {Promise<void>} resolves when the names are kept (a failed read leaves them).
+ */
+export async function readTrashedNames(ids) {
+  const missing = ids.filter((id) => id && !names.has(id) && !looked.has(id));
+  if (missing.length === 0) {
+    return;
+  }
+  missing.forEach((id) => looked.add(id));
+  for (const copy of (await api("/api/trash", { quiet: true })).projects) {
+    trashed.set(copy.project_id, copy.name);
+  }
 }
 
 /**
@@ -489,6 +529,7 @@ async function refreshActivity(withEnded = Boolean(popover?.isOpen())) {
     const last = withEnded ? (await api(`/api/jobs?state=done&state=failed&state=cancelled&limit=${MAX_ENDED}&actions=true&hide_internal=true`, { quiet: true })).jobs : ended;
     if ([...live, ...last].some((job) => projectOf(job) && !names.has(projectOf(job)))) {
       rememberNames((await api("/api/projects", { quiet: true })).projects);
+      await readTrashedNames([...live, ...last].map(projectOf));
     }
     active = activeJobs(live);
     ended = last;

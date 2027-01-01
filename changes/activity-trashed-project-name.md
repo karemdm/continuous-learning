@@ -1,0 +1,1 @@
+- Activity names a project that went to the Trash by its name (marked as in the Trash), or by the name the job recorded, and not by its id.

@@ -45,6 +45,7 @@ const words = {
   "error.extra_install_offline": "No connection for {component}",
   "ui.activity.kind.ml_compare": "Comparing m{b} with m{a}", "ui.activity.kind.ml_compare.ended": "m{b} compared with m{a}",
   "ui.activity.by_app": "Started by the app to show a page",
+  "ui.activity.in_trash": "{name} (in the Trash)", "ui.activity.project_gone": "Deleted project",
 };
 let jobs = [];
 const calls = [];
@@ -58,6 +59,7 @@ globalThis.fetch = async (path) => {
     const found = jobs.filter((item) => states.length === 0 || states.includes(item.state));
     data = { jobs: found.slice(0, Number(query.get("limit") ?? found.length)), total: found.length };
   }
+  else if (url === "/api/trash") data = { projects: [{ id: "c1", project_id: "p0009", name: "Street" }], busy: null };
   else if (url === "/api/projects") data = { projects: [{ id: "p0001", name: "Cracks" }] };
   return { ok: true, status: 200, headers: { get: () => null }, json: async () => data };
 };
@@ -200,6 +202,19 @@ def test_the_import_of_a_project_names_the_project_it_made_once_done():
         """,
     )
     assert shown[0]["project"] == "Cracks"
+
+
+@needs_node
+def test_a_project_no_longer_in_the_list_is_named_by_the_trash_or_the_job_and_never_by_its_id():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        await start([job({ id: "j3", project: "p0009" }), job({ id: "j4", project: null, result: { project: "p0008", name: "Gone" } }), job({ id: "j5", project: "p0007" })]);
+        return rows().map((row) => row.project);
+        """,
+    )
+    assert shown == ["Street (in the Trash)", "Gone", "Deleted project"]
 
 
 @needs_node
