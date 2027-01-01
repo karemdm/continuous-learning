@@ -36,7 +36,9 @@ export function createVersionList(ctx) {
   s.intro = el("p", { class: "versions-line", hidden: true, text: t("ui.models.versions.intro") });
   s.banner = el("p", { class: "versions-line", hidden: true });
   s.table = el("div", { class: "table-frame versions-table" });
-  s.detail = el("div", { class: "runs-detail" });
+  s.detail = el("div", { class: "master-detail-side" });
+  // the same two-column structure as Runs: the table on the left, the card of the selected version beside it
+  s.body = el("div", { class: "master-detail" }, el("div", { class: "master-detail-list" }, s.intro, s.banner, s.table), s.detail);
   s.compare = createComparePanel(ctx);
   s.weights = createWeightsClear(() => ctx.info().models.length > 0);
   // the report of "Don't know" images exists only for classification: no request for the other types
@@ -49,7 +51,7 @@ export function createVersionList(ctx) {
     remove: (number) => deleteVersionDialog(ctx, number),
     compare: (number) => compareWith(s, number),
   };
-  const element = el("div", { class: "runs" }, s.empty, s.intro, s.banner, s.table, s.detail, s.compare.element, s.weights.element, ...(s.unknown ? [s.unknown.element] : []));
+  const element = el("div", { class: "runs" }, s.empty, s.body, s.compare.element, s.weights.element, ...(s.unknown ? [s.unknown.element] : []));
   paint(s);
   readRounds(s);
   refreshNotes(s);

@@ -113,7 +113,7 @@ def test_the_phone_card_names_the_family_and_size_and_a_queued_run_can_be_remove
         + """
         const element = await tab([run("j2", { state: "queued", queued: 1700000200 }), run("j1")]);
         const phone = element.querySelectorAll(".run-history-card").map((card) => card.textContent);
-        const card = element.querySelector(".run-history-detail .run-card");
+        const card = element.querySelector(".master-detail-side .run-card");
         const remove = card.querySelector(".card-actions button");
         remove.click();
         await tick();
@@ -132,7 +132,7 @@ def test_a_running_run_whose_cancel_was_asked_says_pausing_from_the_list():
         HARNESS
         + """
         const element = await tab([run("j2", { state: "running", cancel_requested: true })]);
-        const button = element.querySelector(".run-history-detail .run-card .card-actions button");
+        const button = element.querySelector(".master-detail-side .run-card .card-actions button");
         return { text: button.textContent, disabled: button.disabled };
         """,
     )
@@ -146,7 +146,7 @@ def test_the_card_of_a_run_that_ended_says_how_long_it_ran():
         HARNESS
         + """
         const times = { started: "2026-01-01T10:00:00+00:00", finished: "2026-01-01T10:12:00+00:00" };
-        const facts = async (extra) => (await tab([run("j1", extra)])).querySelector(".run-history-detail .facts").textContent;
+        const facts = async (extra) => (await tab([run("j1", extra)])).querySelector(".master-detail-side .facts").textContent;
         return [await facts(times), await facts({ ...times, state: "running" })];
         """,
     )
@@ -160,7 +160,7 @@ def test_a_run_that_made_no_version_shows_no_measure_tile():
         MODULE,
         HARNESS
         + """
-        const tiles = async (extra) => (await tab([run("j1", extra)])).querySelectorAll(".run-history-detail .metric").length;
+        const tiles = async (extra) => (await tab([run("j1", extra)])).querySelectorAll(".master-detail-side .metric").length;
         return [await tiles({}), await tiles({ state: "cancelled" }), await tiles({ state: "failed", error: "interrupted" })];
         """,
     )
@@ -173,7 +173,7 @@ def test_a_run_that_started_on_its_own_names_the_setting_and_a_manual_run_the_tr
         MODULE,
         HARNESS
         + """
-        const origin = async (kind) => (await tab([run("j1", { origin: kind })])).querySelector(".run-history-detail .facts dd").textContent;
+        const origin = async (kind) => (await tab([run("j1", { origin: kind })])).querySelector(".master-detail-side .facts dd").textContent;
         return [await origin("auto"), await origin("train")];
         """,
     )
@@ -187,7 +187,7 @@ def test_a_running_detection_by_example_says_how_many_images_are_done_and_the_ti
         HARNESS
         + """
         const going = { state: "running", type: "detection", family: "det-match", step: "finding", progress: { done: 1, total: 13, phase: "predict" }, eta_seconds: 1800 };
-        const progress = async (extra) => (await tab([run("j1", { ...going, ...extra })])).querySelector(".run-history-detail .box-run-progress");
+        const progress = async (extra) => (await tab([run("j1", { ...going, ...extra })])).querySelector(".master-detail-side .box-run-progress");
         const counted = await progress({});
         const idle = await progress({ progress: null });
         return [counted?.textContent, counted?.getAttribute("role"), idle];
@@ -206,7 +206,7 @@ def test_the_name_of_a_run_opens_its_card():
         const element = await tab([run("j2", { seq: 2 }), run("j1")]);
         const names = element.querySelectorAll("tbody .run-name");
         names[1].click();
-        const title = element.querySelector(".run-history-detail .run-card-title");
+        const title = element.querySelector(".master-detail-side .run-card-title");
         return [names[1].textContent === title.textContent, document.activeElement === title,
           element.querySelectorAll("tbody .run-name").map((name) => name.getAttribute("aria-current"))];
         """,
@@ -265,7 +265,7 @@ def test_a_run_names_its_network_by_its_label_and_a_manual_run_is_not_called_man
         + """
         const card = { number: 3, extractor: { component: "dinov2", variant: "vits14", size: 224 } };
         const element = await tab([run("j1", { model: 3 })], { cards: [card] });
-        return element.querySelector(".run-history-detail .facts").textContent;
+        return element.querySelector(".master-detail-side .facts").textContent;
         """,
     )
     assert "Small · 224 px" in shown and "dinov2" not in shown
@@ -289,7 +289,7 @@ def test_a_running_run_pauses_and_a_paused_one_shows_paused_and_resumes_from_its
         MODULE,
         HARNESS
         + """
-        const actions = async (extra) => (await tab([run("j2", extra)])).querySelector(".run-history-detail .run-card");
+        const actions = async (extra) => (await tab([run("j2", extra)])).querySelector(".master-detail-side .run-card");
         const running = await actions({ state: "running" });
         running.querySelector(".card-actions button").click();
         await tick();
@@ -319,7 +319,7 @@ def test_a_running_run_offers_cancel_beside_pause_and_asks_before_it_deletes_the
         HARNESS
         + """
         const element = await tab([run("j2", { state: "running" })]);
-        const buttons = element.querySelectorAll(".run-history-detail .run-card .card-actions button");
+        const buttons = element.querySelectorAll(".master-detail-side .run-card .card-actions button");
         const labels = buttons.map((button) => button.textContent);
         buttons[1].click();
         await tick();
@@ -341,7 +341,7 @@ def test_a_running_anomaly_run_says_why_its_auroc_has_no_value_and_what_it_is():
         + """
         const anomaly = { ...family, id: "ano", approach: "memory", functionality: "anomaly", produces: ["anomaly_maps"] };
         const element = await tab([run("j2", { state: "running", kind: "memory", family: "ano", type: "anomaly" })], { families: [anomaly] });
-        const tile = element.querySelector(".run-history-detail .metric");
+        const tile = element.querySelector(".master-detail-side .metric");
         return tile.textContent;
         """,
     )
