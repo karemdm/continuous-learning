@@ -71,7 +71,7 @@ dfine = ["torch>=2.8,<2.17", "transformers>=5.9,<6", "scipy>=1.11"]
 # DEIMv2 (detector component): its model code (DEIMv2 License, non-commercial) is not shipped; the app
 # downloads it pinned and checked after the person accepts that licence, so no transformers
 deimv2 = ["torch>=2.8,<2.17", "torchvision>=0.23,<0.30", "scipy>=1.11", "safetensors>=0.4"]
-# OWLv2 (detector component that matches by example): the network of transformers, no text tower used
+# OWLv2 (detector component: matching by example, suggestions by text): the network and tokenizer of transformers
 owl = ["torch>=2.8,<2.17", "transformers>=5.9,<6"]
 seggpt = ["torch>=2.8,<2.17", "transformers>=5.9,<6", "safetensors>=0.4"]
 # OpenCLIP (WinCLIP anomaly family, image search by text): the CLIP model and its tokenizers (transformers reads
@@ -122,7 +122,7 @@ where = ["src"]
 
 # the pt and en texts and the web interface (templates, CSS, JavaScript, icons) ship inside the wheel
 [tool.setuptools.package-data]
-continuous_learning = ["i18n/*.json", "web/templates/*.html", "web/static/*.svg", "web/static/css/*.css", "web/static/js/*.js", "web/static/js/*/*.js", "web/static/js/*/*/*.js", "ml/families/*/manifest.json", "ml/components/*.json", "ml/search/*.json", "ml/examples/*.json"]
+continuous_learning = ["i18n/*.json", "web/templates/*.html", "web/static/*.svg", "web/static/css/*.css", "web/static/js/*.js", "web/static/js/*/*.js", "web/static/js/*/*/*.js", "ml/families/*/manifest.json", "ml/components/*.json", "ml/search/*.json", "ml/detection/*.json", "ml/examples/*.json"]
 
 # ---------------------------------------------------------------------------
 [tool.ruff]

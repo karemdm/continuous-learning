@@ -1,0 +1,8 @@
+{
+  "component": "owlv2",
+  "note": "The CLIP tokenizer of OWLv2: the same two files serve every variant; the text tower is in the weights of the component.",
+  "files": {
+    "vocab": {"file": "vocab.json", "repo": "google/owlv2-base-patch16-ensemble", "revision": "cfd3195ba4ea9592eec887ded089f4c08eff231d", "sha256": "e089ad92ba36837a0d31433e555c8f45fe601ab5c221d4f607ded32d9f7a4349", "bytes": 1059962, "licence": "Apache-2.0"},
+    "merges": {"file": "merges.txt", "repo": "google/owlv2-base-patch16-ensemble", "revision": "cfd3195ba4ea9592eec887ded089f4c08eff231d", "sha256": "9fd691f7c8039210e0fced15865466c65820d09b63988b0174bfe25de299051a", "bytes": 524619, "licence": "Apache-2.0"}
+  }
+}

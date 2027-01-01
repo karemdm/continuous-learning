@@ -1,0 +1,1 @@
+- Internal: the OWLv2 worker scores boxes against a text per class, with the pinned tokenizer files of OWLv2.
