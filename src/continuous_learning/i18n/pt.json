@@ -3678,7 +3678,7 @@
   "ui.evaluate.box.few_tip": "Com poucas caixas, este número tende a sair um pouco alto. Confie mais na faixa do que no número isolado.",
   "ui.evaluate.box.range_help": "Uma faixa de variação, não uma garantia.",
   "ui.evaluate.box.incomplete": "O mAP50 pode sair baixo: a referência pode não listar objetos reais.",
-  "ui.evaluate.box.more": "Mais",
+  "ui.evaluate.box.more": "Como esta faixa é calculada",
   "ui.evaluate.box.changed": "Medido em {n} {n:imagem|imagens} quando esta versão foi feita; {m:resta|restam} {m}.",
   "ui.evaluate.box.as_measured": "Como medido",
   "ui.evaluate.box.measure_again": "Medir de novo",
