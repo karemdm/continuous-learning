@@ -7,7 +7,15 @@ from dataclasses import asdict, dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
-from continuous_learning.core.errors_data import ExportFormatType, ExportOutputFormat, NothingToExport
+from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors_data import (
+    ExportFormatType,
+    ExportNoVideo,
+    ExportOutputFormat,
+    ExportVideoNeeded,
+    ExportVideoUnknown,
+    NothingToExport,
+)
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.export.held_back import (
     REFERENCE_FOLDER,
@@ -481,6 +489,26 @@ def video_frames(
     return [found[image_id] for image_id in order if image_id in found]
 
 
+def no_video_frames(images: Images, project_id: str, video: str) -> AppError:
+    """Choose the error of an export of tracks whose video has no frame.
+
+    Args:
+        images: the image store.
+        project_id: the project id.
+        video: the id asked for, empty when none was.
+
+    Returns:
+        ``ExportNoVideo`` for a project with no video, ``ExportVideoNeeded`` when no id was given and
+        ``ExportVideoUnknown`` for an id no video has; the last two list the ids with the names.
+    """
+    found = sorted({r.video.video for r in images.active(project_id).values() if r.video is not None})
+    if not found:
+        return ExportNoVideo()
+    folder = images.projects.path_of(project_id)
+    listed = ", ".join(f"{key} ({(read_video(folder, key) or {}).get('name') or key})" for key in found)
+    return ExportVideoUnknown(video, listed) if video else ExportVideoNeeded(listed)
+
+
 def pick_export(
     images: Images, labels: Labels, project_id: str, options: ExportOptions, tasks: Tasks | None = None
 ) -> ExportPick:
@@ -507,7 +535,10 @@ def pick_export(
             that is not one of ``box_formats.FORMATS`` (``shape_formats.FORMATS``).
         ExportOutputFormat: if polygons and masks are exported with a format that does not write the output
             (``shape_formats.OUTPUT_FORMATS``).
-        NothingToExport: if no image matches (for ``mot`` and ``cvat_video``, the video has no frame).
+        NothingToExport: if no image matches.
+        ExportNoVideo: if ``mot`` or ``cvat_video`` is asked of a project with no video.
+        ExportVideoNeeded: if ``mot`` or ``cvat_video`` is asked with no video.
+        ExportVideoUnknown: if ``mot`` or ``cvat_video`` is asked with a video the project does not have.
     """
     project = images.projects.get(project_id)
     require_type(project, options.annotation_type)
@@ -527,6 +558,8 @@ def pick_export(
         ensure_image_class_type(options.annotation_type)
     if options.format in track_files.TRACK_FORMATS:
         chosen, held_back = video_frames(images, labels, project_id, options), 0
+        if not chosen:
+            raise no_video_frames(images, project_id, options.video)
     else:
         only = None if tasks is None or options.task is None else tasks.image_ids(project_id, options.task)
         chosen, held_back = _select(images, labels, project_id, options, only)
