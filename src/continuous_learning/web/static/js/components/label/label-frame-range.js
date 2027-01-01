@@ -61,6 +61,7 @@ export function rangeReport(done, name) {
  * Add the class for a range of frames to a frame ruler.
  * @param {Object} options - how it works.
  * @param {Object} options.ruler - the frame ruler (`createFrameRuler`).
+ * @param {Object} options.queue - the list of images; a label given to the frame on screen paints the buttons again.
  * @param {string} options.projectId - the project.
  * @param {string} options.type - the annotation type (its label is the class of the whole image).
  * @param {Function} options.nameOf - gives the name of a class id.
@@ -68,12 +69,18 @@ export function rangeReport(done, name) {
  * @returns {{show: Function, refresh: Function}} `show(image)` paints the buttons for the image on screen and
  *   `refresh()` writes them in the language now in use.
  */
-export function createFrameRange({ ruler, projectId, type, nameOf, onDone }) {
+export function createFrameRange({ ruler, queue, projectId, type, nameOf, onDone }) {
   const s = { ruler, projectId, type, nameOf, onDone, start: null, image: null, video: null, busy: false };
   s.startButton = el("button", { type: "button", class: "btn btn-ghost btn-sm frame-range-start", onclick: () => toggleStart(s) });
   s.applyButton = el("button", { type: "button", class: "btn btn-secondary btn-sm frame-range-apply", hidden: true, onclick: () => apply(s) });
   s.element = el("span", { class: "frame-range" }, s.startButton, s.applyButton);
   ruler.append(s.element);
+  queue.watch((imageId) => {  // the frame on screen got or lost its class without another frame opening (the end of the list)
+    if (imageId === s.image?.id && queue.current()?.id === imageId) {
+      s.image = queue.current();
+      paint(s);
+    }
+  });
   return { show: (image) => show(s, image), refresh: () => paint(s) };
 }
 

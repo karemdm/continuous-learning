@@ -58,8 +58,9 @@ console.log(JSON.stringify({
 def test_the_start_marks_its_frame_and_the_range_shows_from_another_frame_with_a_class():
     result = run("""
 const marks = [];
+const queue = { watch() {}, current: () => null };
 const ruler = { appended: null, append(item) { this.appended = item; }, mark: (id) => marks.push(id) };
-const range = m.createFrameRange({ ruler, projectId: "p", type: "classification", nameOf: (id) => id, onDone() {} });
+const range = m.createFrameRange({ ruler, queue, projectId: "p", type: "classification", nameOf: (id) => id, onDone() {} });
 const [start, apply] = ruler.appended.children;
 const frame = (id, number, label = null) => ({ id, video: { id: "v", frame: number }, label });
 const seen = [];
@@ -90,3 +91,29 @@ console.log(JSON.stringify({ photo, seen, text, marks }));
     assert result["seen"][1]["pressed"] == "true"
     assert result["text"] == "ui.label.range.apply"
     assert result["marks"] == [None, "a", None]  # marked on the strip, and unmarked with the other video
+
+
+@needs_node
+def test_the_range_shows_as_soon_as_the_frame_on_screen_gets_its_class():
+    result = run("""
+let listener = null;
+let current = null;
+const queue = { watch: (fn) => { listener = fn; }, current: () => current };
+const ruler = { appended: null, append(item) { this.appended = item; }, mark() {} };
+const range = m.createFrameRange({ ruler, queue, projectId: "p", type: "classification", nameOf: (id) => id, onDone() {} });
+const [start, apply] = ruler.appended.children;
+range.show({ id: "a", video: { id: "v", frame: 2 }, label: { class_id: "c001" } });
+start.handlers.click();
+current = { id: "z", video: { id: "v", frame: 9 }, label: null };
+range.show(current);
+const before = apply.hidden;
+current = { id: "z", video: { id: "v", frame: 9 }, label: { class_id: "c001" } };
+listener("z");
+const after = apply.hidden;
+listener("other");
+console.log(JSON.stringify({ before, after }));
+""")
+    assert result == {
+        "before": True,
+        "after": False,
+    }  # the last frame of the list, labeled without another opening
