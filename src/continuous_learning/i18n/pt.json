@@ -2478,7 +2478,6 @@
   "ui.models.predict.memory": "Esta versão aprende pelos exemplos: para atualizar as sugestões, aprenda de novo em Treinar.",
   "ui.models.export.what": "ONNX é um formato aberto de modelo: o arquivo exportado roda esta versão em outros programas.",
   "ui.models.export.button": "Exportar para ONNX",
-  "ui.models.export.unavailable": "Este tipo de versão não tem exportação para ONNX.",
   "ui.models.export.title": "Exportar a m{model}",
   "ui.models.export.intro": "Grava model.onnx e model.json da m{model} em uma pasta. ONNX é um formato aberto de modelo, que outros programas conseguem ler.",
   "ui.models.export.help": "Exportar precisa do componente ONNX. Se ele faltar, esta janela oferece instalá-lo.",

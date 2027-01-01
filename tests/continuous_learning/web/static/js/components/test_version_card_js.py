@@ -64,7 +64,7 @@ def test_a_version_names_the_suggestions_that_are_left():
 
 @needs_node
 def test_export_is_offered_when_the_server_says_the_version_exports():
-    """A version the server refuses gets Export disabled with the reason; one it exports gets it enabled."""
+    """A kind the server never exports has no Export; one whose files are missing has it disabled with the reason."""
     shown = dom_run(
         MODULE,
         SETUP
@@ -74,12 +74,14 @@ def test_export_is_offered_when_the_server_says_the_version_exports():
           return button ? [button.disabled, button.getAttribute("title")] : null;
         };
         return [state({ type: "detection", approach: "finetune", exportable: false }),
+          state({ type: "detection", approach: "finetune", exportable: false, model_files_missing: true }),
           state({ type: "segmentation", output: "region_probs", approach: "memory", exportable: true }),
           state({ approach: "memory" })];
         """,
     )
     assert shown == [
-        [True, ENGLISH["ui.models.export.unavailable"]],
+        None,
+        [True, ENGLISH["ui.models.versions.files_missing_help"]],
         [False, ENGLISH["ui.models.export.what"]],
         None,
     ]

@@ -1,0 +1,1 @@
+- Models > Versions: a kind of version that never exports to ONNX (the families that find by example, separate objects) no longer shows a greyed-out "Export to ONNX" button; a version whose model files are missing keeps it disabled, with the reason written under its name.
