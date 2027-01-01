@@ -23,7 +23,6 @@ from continuous_learning.data.importing.classification.labeled_folder import (
 from continuous_learning.data.importing.classification.labeled_import import submit_import_labeled
 from continuous_learning.data.importing.classification.labeled_plan import (
     REPLACE,
-    ClassChoice,
     Preview,
     PreviewGroup,
     build_preview,
@@ -39,22 +38,19 @@ from continuous_learning.web.api.deps import (
     SchedulerDep,
     TasksDep,
 )
+from continuous_learning.web.api.imports.class_choices import (
+    CHOICES_MAX,
+    ChoiceIn,
+    SuggestionOut,
+    choices_of,
+)
 from continuous_learning.web.api.job_schemas import JobOut, job_out
 from continuous_learning.web.api.schemas import Strict
 from continuous_learning.web.api.typed_path import TypedPath
 
 router = APIRouter(prefix="/api")
 
-CHOICES_MAX = 20_000
 PER_CLASS_MAX = 100_000
-
-
-class SuggestionOut(BaseModel):
-    """What the preview proposes for a name: an existing class or a new one."""
-
-    action: str
-    class_id: str | None
-    name: str | None
 
 
 class PreviewGroupOut(BaseModel):
@@ -153,15 +149,6 @@ class FolderTarget(Strict):
     job_size: int | None = None
 
 
-class ChoiceIn(Strict):
-    """What to do with a name found: map it to a class, create a class or ignore it."""
-
-    name: str
-    action: Literal["existing", "new", "ignore", "unlabeled"]
-    class_id: str | None = None
-    new_name: str | None = None
-
-
 class Purpose(Strict):
     """What the labels of the dataset are for: teach from a few and keep the rest to measure, or not."""
 
@@ -226,18 +213,6 @@ def preview_out(preview: Preview) -> PreviewOut:
         sets=sets_out(preview.sets),
         unreadable=preview.unreadable,
     )
-
-
-def choices_of(body: list[ChoiceIn]) -> list[ClassChoice]:
-    """Turn the choices of a request into the domain's.
-
-    Args:
-        body: the choices as received.
-
-    Returns:
-        The same choices as ``ClassChoice``.
-    """
-    return [ClassChoice(item.name, item.action, item.class_id, item.new_name) for item in body]
 
 
 def level_out(found: FolderScan) -> list[LevelOut]:
