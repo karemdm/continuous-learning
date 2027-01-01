@@ -13,8 +13,9 @@ at most ``SEGMENTS`` contiguous segments of at least ``MIN_SEGMENT`` frames, wit
   validation holds it (``ml/core/split.py``), and the leakage rule leaves every gap out of the measures
   (``data/groups.near_examples``). So a frame that measures is never next to a frame that teaches.
 
-The near-duplicate groups do not join the segments of a cut video (``data/groups.with_videos``): consecutive
-frames are near-copies of each other, so they would make the video one group again. A measure on segments of
+The near-duplicate groups do not join two segments of one cut video (``data/groups.with_videos``): consecutive
+frames are near-copies of each other, so they would make the video one group again. They still join a segment
+with a near-copy outside its video (a still image, a frame of another video). A measure on segments of
 the videos it learned from therefore stays optimistic (the frames show the same scene), so the screens say so
 next to it (``same_video_count``).
 """
