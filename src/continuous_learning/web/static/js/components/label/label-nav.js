@@ -51,6 +51,7 @@ export function showImage(s, index, image) {
   q(s, "#label-name").title = image ? image.name : "";  // the full name when a phone shortens it
   q(s, "#label-sep").hidden = !image;
   paintDimensions(s, image);
+  s.frames?.show(image);
   s.picker.setCurrent(s.multi ? (setOf(image) ?? []) : (image?.label?.class_id ?? null));
   s.openSuggestion = null;
   if (image && !image.label) {

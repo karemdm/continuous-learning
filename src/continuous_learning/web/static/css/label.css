@@ -468,6 +468,16 @@
 .label-toolbar > * { flex-shrink: 0; }
 .label-toolbar > .toolbar-gap { flex-shrink: 1; }
 .label-toolbar > .label-complete { margin-inline-start: auto; }
+/* the frame ruler of a frame of a video: a line of its own above the buttons, the frame and its place in the list,
+   then a mark per frame of the video in the list (filled when labeled, the one on screen taller) */
+.label-toolbar > .frame-ruler { order: -1; flex: 1 0 100%; display: flex; align-items: center; gap: var(--space-3); min-inline-size: 0; }
+.label-toolbar > .frame-ruler[hidden] { display: none; }
+.frame-ruler-text { flex: 0 1 auto; min-inline-size: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.frame-ruler-track { flex: 1 1 6rem; display: flex; align-items: center; gap: 1px; min-inline-size: 0; block-size: var(--hit-min); cursor: pointer; }
+.frame-ruler-cell { flex: 1 1 0; min-inline-size: 1px; block-size: 8px; border-radius: 1px; background: var(--control-border); }
+.frame-ruler-cell[data-state="some"] { background: color-mix(in srgb, var(--brand) 50%, var(--control-border)); }
+.frame-ruler-cell[data-state="done"] { background: var(--brand); }
+.frame-ruler-cell[data-current="true"] { block-size: 20px; background: var(--text); }
 
 /* a bottom bar under 1200 px (a 1920 px window with the queue and the side panel open, a narrower window) is
    narrower than its buttons with their text: the secondary buttons show their icon only (the text stays for screen

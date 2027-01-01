@@ -60,6 +60,7 @@ export function registerKeys(s) {
       { ...pageKey("label.next"), description: () => t("ui.label.keys.next"), handler: () => s.queue.move(1) },
       { ...pageKey("label.first"), description: () => t("ui.label.keys.first"), handler: () => s.queue.goTo(0) },
       { ...pageKey("label.last"), description: () => t("ui.label.keys.last"), handler: () => s.queue.goTo(Infinity) },
+      { ...keyMatch("label.frame", () => s.frames.active()), description: () => t("ui.label.keys.frame"), handler: (event) => s.frames.step(event.code === "Period" ? 1 : -1) },
       { ...pageKey("label.clear"), description: () => t("ui.label.keys.clear"), handler: () => clearLabel(s) },
       { ...pageKey("label.undo"), description: () => t("ui.label.keys.undo"), handler: () => undo(s) },
       { ...pageKey("box.redo"), description: () => t("ui.boxes.keys.redo"), handler: () => redo(s) },
@@ -167,6 +168,7 @@ function onLanguage(s) {
   s.goal.refresh();
   s.notes.refresh();
   s.where?.refresh();
+  s.frames?.refresh();
 }
 
 /**

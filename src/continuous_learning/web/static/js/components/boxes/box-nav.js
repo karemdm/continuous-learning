@@ -77,6 +77,7 @@ export function showImage(s, index, image) {
   // nothing is saved before an image is on screen, and a write of the previous image says nothing here: only a change made on this image (or an error) shows
   s.q("#label-save").hidden = !image || s.q("#label-save").dataset.state !== "error";
   s.q("#label-dimensions").textContent = image ? t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }) : "";
+  s.frames?.show(image);
   s.selectedId = null;
   s.selectedIds = [];
   s.editor.setBoxes([]);

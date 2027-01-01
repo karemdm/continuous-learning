@@ -53,6 +53,8 @@ const LABEL_PAGE_KEYS = [
   fixed("label.next", "→", "ui.label.keys.next", { codes: ["ArrowRight"] }),
   fixed("label.first", "Home", "ui.label.keys.first", { codes: ["Home"] }),
   fixed("label.last", "End", "ui.label.keys.last", { codes: ["End"] }),
+  // after the candidates of click-to-segment and the points of a selected polygon, which take them first
+  fixed("label.frame", ", / .", "ui.label.keys.frame", { codes: ["Comma", "Period"] }),
   fixed("label.clear", "Backspace / Delete", "ui.label.keys.clear", { codes: ["Backspace", "Delete"] }),
   fixed("label.undo", "Ctrl / ⌘ + Z", "ui.label.keys.undo", { codes: ["KeyZ"], mod: true }),
   fixed("label.search", "/", "ui.label.keys.search", { codes: ["Slash"], chars: ["/"] }),

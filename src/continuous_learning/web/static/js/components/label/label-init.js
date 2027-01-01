@@ -28,6 +28,7 @@ import { createLabelInfo } from "./label-info.js";
 import { createGoalLine } from "../goal-status.js";
 import { createLabelProgress } from "./label-progress.js";
 import { keepPlace, placeFromRoute } from "./label-place.js";
+import { createFrameRuler } from "./label-frames.js";
 import { createLabelQueue } from "./label-queue.js";
 import { readOpening, reopenScope, showLabelError } from "./label-scope.js";
 import { createLabelSession } from "./label-session.js";
@@ -338,6 +339,8 @@ export function buildQueue(s) {
     settle: () => s.session.settled(),
   });
   q(s, "#label-queue").append(s.queue.element);
+  s.frames = createFrameRuler(s.queue, s.signal);
+  q(s, ".label-toolbar").prepend(s.frames.element);  // a line of its own above the buttons
   s.legend = createProvenanceLegend();
   q(s, "#label-queue").append(s.legend.element);
 }

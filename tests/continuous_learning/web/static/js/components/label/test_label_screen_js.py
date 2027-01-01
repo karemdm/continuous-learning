@@ -44,6 +44,7 @@ def test_the_label_page_registers_every_shortcut_it_documents():
         "zoom_in",
         "zoom_out",
         "fit",
+        "frame",
         "type",
         "accept",
         "accept_likely",
