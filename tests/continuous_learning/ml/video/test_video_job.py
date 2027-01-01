@@ -61,8 +61,10 @@ def devices(missing=(), ok=True):
 class FakeWorker:
     """Stands in for ``run_worker``: the probe answers ``PROBED``; extract writes a picture per frame."""
 
-    def __init__(self, make_image, cancelled=False, written=None, cancel_with=None):
+    def __init__(self, make_image, cancelled=False, written=None, cancel_with=None, skipped=()):
         self.make_image = make_image
+        self.skipped = list(skipped)
+        self.params = []
         self.cancel_with = cancel_with  # a queue: the job is cancelled once the probe answered
         self.cancelled = cancelled
         self.written = written
@@ -77,11 +79,13 @@ class FakeWorker:
             if self.cancel_with is not None:
                 self.cancel_with.cancel(context.job_id)
             return Outcome(dict(PROBED), cancelled=False)
+        self.params.append(spec["params"])
         frames = spec["params"]["frames"] if self.written is None else self.written
+        frames = [frame for frame in frames if frame not in self.skipped]
         out = Path(spec["inputs"]["folder"])
         for frame in frames:
             self.make_image(out / frame_file(frame), seed=frame)
-        return Outcome({"written": frames}, cancelled=self.cancelled)
+        return Outcome({"written": frames, "skipped": self.skipped}, cancelled=self.cancelled)
 
 
 def test_the_frames_of_a_video_become_images_of_a_task_with_their_origin(
@@ -97,6 +101,7 @@ def test_the_frames_of_a_video_become_images_of_a_task_with_their_origin(
     ended = queue.wait(job.id, WAIT)
     assert ended.state == "done", ended.error_code
     assert worker.ops == ["probe", "extract"] and worker.phases == ["video", "video"]  # no model loads
+    assert worker.params[-1]["skip_similar"] is True  # nearly equal frames are skipped by default
     assert ended.result["counts"]["added"] == 3
     assert ended.result["task"] == {"id": 1, "name": "Walk", "images": 3, "open": False}
     video_id = ended.result["video"]["id"]
@@ -109,6 +114,7 @@ def test_the_frames_of_a_video_become_images_of_a_task_with_their_origin(
         "width": 64,
         "height": 48,
         "taken": 3,
+        "skipped": 0,
     }
     records = sorted(store.load(pid).values(), key=lambda record: record.name)
     assert [record.name for record in records] == [
@@ -234,6 +240,30 @@ def test_a_probe_that_reads_no_frame_rate_is_refused(store, video, monkeypatch):
     with pytest.raises(AppError) as raised:
         video_job.probe_video(store, devices(), video)
     assert raised.value.code == "video_not_readable"
+
+
+def test_the_frames_skipped_as_nearly_equal_are_counted_and_kept_with_the_video(
+    queue, store, pid, video, make_image, monkeypatch
+):
+    worker = FakeWorker(make_image, skipped=[10])
+    monkeypatch.setattr(video_job, "run_worker", worker)
+    job = video_job.submit_import_video(queue, store, devices(), pid, video, FramePlan(), None)
+    ended = queue.wait(job.id, WAIT)
+    assert ended.result["counts"]["added"] == 2
+    assert ended.result["video"]["taken"] == 2 and ended.result["video"]["skipped"] == 1
+    video_id = ended.result["video"]["id"]
+    kept = store.projects.path_of(pid) / VIDEOS_FOLDER / f"{video_id}.json"
+    assert json.loads(kept.read_text(encoding="utf-8"))["skipped"] == 1
+
+
+def test_a_plan_that_keeps_every_frame_asks_the_worker_to_skip_none(
+    queue, store, pid, video, make_image, monkeypatch
+):
+    worker = FakeWorker(make_image)
+    monkeypatch.setattr(video_job, "run_worker", worker)
+    plan = FramePlan(skip_similar=False)
+    ended = queue.wait(video_job.submit_import_video(queue, store, devices(), pid, video, plan).id, WAIT)
+    assert ended.state == "done" and worker.params[-1]["skip_similar"] is False
 
 
 def test_an_import_still_waiting_is_queued_again_with_its_video_plan_and_task(

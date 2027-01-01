@@ -49,7 +49,8 @@ class VideoFramesIn(Strict):
     ``every_frames`` (one frame every N frames) and ``every_seconds`` (one every X seconds, 1 by default)
     exclude each other; ``start`` and ``end`` are seconds of the video (finite; an end past the video is its
     end); ``max_frames`` caps the frames taken,
-    spread over the range.
+    spread over the range; ``skip_similar`` (on by default) leaves out a frame nearly equal to the last frame
+    taken.
     """
 
     path: TypedPath
@@ -58,6 +59,7 @@ class VideoFramesIn(Strict):
     start: float = Field(default=0.0, ge=0, allow_inf_nan=False)
     end: float | None = Field(default=None, gt=0, allow_inf_nan=False)
     max_frames: int = Field(default=DEFAULT_MAX_FRAMES, ge=1, le=MAX_FRAMES_LIMIT)
+    skip_similar: bool = True
 
 
 class VideoPlanIn(VideoFramesIn):
@@ -92,7 +94,7 @@ def plan_of(body: VideoFramesIn) -> FramePlan:
     if body.every_frames is not None and body.every_seconds is not None:
         raise InvalidRequest("every_frames, every_seconds")
     seconds = DEFAULT_EVERY_SECONDS if body.every_seconds is None else body.every_seconds
-    return FramePlan(body.every_frames, seconds, body.start, body.end, body.max_frames)
+    return FramePlan(body.every_frames, seconds, body.start, body.end, body.max_frames, body.skip_similar)
 
 
 @router.post("/projects/{project_id}/images/import-video/plan")
@@ -113,7 +115,8 @@ def plan_video_import(
 
     Returns:
         ``video`` (``name``, ``fps``, ``frames``, ``duration``, ``width``, ``height``), ``plan`` (the
-        choices, ``count``, ``first``, ``last`` and ``capped``) and ``thumbs`` (``frame``, ``time`` and
+        choices, ``count``, ``first``, ``last`` and ``capped``; ``count`` is before the nearly equal frames
+        are skipped, which only reading every frame tells) and ``thumbs`` (``frame``, ``time`` and
         ``image``, a ``data:`` URL of a small JPEG, between the first and the last frame taken; empty unless
         asked for).
 
@@ -164,7 +167,7 @@ def import_video(
 
     Returns:
         The queued ``import_images`` job (202); its result is that of a folder import with ``video`` (``id``,
-        ``name``, what was read of it and ``taken``).
+        ``name``, what was read of it, ``taken`` and ``skipped``).
 
     Raises:
         ImportInProgress: (409) if the project already has an import queued or running.

@@ -5,7 +5,8 @@ answers at once for the plan the interface shows, and ``preview`` adds, in the s
 over the whole video that each plan picks from (``plan_thumbs``). The probe and the thumbnails are kept in
 memory (``video_cache``), so a change of a choice reads nothing again and the job reuses the probe of the
 plan. The job copies the video into the project (``videos/``), has the worker write the frames of the plan to
-its run folder and imports them as the files of a folder import (``import_going_on``): the same progress,
+its run folder (leaving out, unless asked otherwise, the frames nearly equal to the last one written) and
+imports them as the files of a folder import (``import_going_on``): the same progress,
 cancel, duplicates and task, and an import that the app stopped goes on where it was (frames already written
 are not read again, images already added are not added again). Each image keeps the ``video``, ``frame`` and
 ``time`` it comes from and the group ``video:<id>``.
@@ -123,7 +124,8 @@ def video_spec(
         video: the video.
         folder: where ``extract`` writes the frames.
         frames: the frames ``extract`` writes.
-        options: more parameters of ``extract`` and ``preview`` (``max_side``, ``quality``, ``count``).
+        options: more parameters of ``extract`` and ``preview`` (``max_side``, ``quality``, ``count``,
+            ``skip_similar``).
 
     Returns:
         The spec; its ``name`` is the pattern of the frame files, so the worker writes the names the
@@ -445,7 +447,8 @@ def run_import_video(
 
     Returns:
         The result of an image import (``report_result``) with ``video``: ``id``, ``name``, what the probe
-        read and ``taken`` (the frames written).
+        read, ``taken`` (the frames written) and ``skipped`` (the frames of the plan left out as nearly equal
+        to the frame written before them).
 
     Raises:
         VideoMissing: if the video is no longer at its path (the job may resume once it is back).
@@ -466,7 +469,8 @@ def run_import_video(
     if context.cancelled():
         return report_result(ImportReport(cancelled=True))
     frames_folder = folder / FRAMES_FOLDER
-    spec = video_spec(context.job_id, "extract", video, frames_folder, frames)
+    options: JsonObject = {"skip_similar": plan.skip_similar}
+    spec = video_spec(context.job_id, "extract", video, frames_folder, frames, options)
     try:
         outcome = run_worker(devices.python, spec, folder, context, phase=VIDEO)
     except AppError as error:
@@ -476,10 +480,17 @@ def run_import_video(
     written = [int(frame) for frame in outcome.result.get("written") or []]
     if not written:
         raise VideoNotReadable(video.name)
-    keep_original(images.projects.path_of(project_id), video, video_id, info, len(written))
+    skipped = len(outcome.result.get("skipped") or [])
+    keep_original(images.projects.path_of(project_id), video, video_id, info, len(written), skipped)
     candidates = frame_candidates(frames_folder, video, video_id, info.fps, written)
     result = import_going_on(images, project_id, Collected(candidates, 0), context, False, target)
-    result["video"] = {"id": video_id, "name": video.name, **info.to_json(), "taken": len(written)}
+    result["video"] = {
+        "id": video_id,
+        "name": video.name,
+        **info.to_json(),
+        "taken": len(written),
+        "skipped": skipped,
+    }
     return result
 
 
