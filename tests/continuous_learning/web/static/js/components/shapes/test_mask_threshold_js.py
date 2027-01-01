@@ -214,9 +214,11 @@ def test_the_reason_no_suggestion_can_be_likely_follows_the_calibration_of_the_v
     found = run("""
     tally(2, 3, 0);
     const why = () => bar.element.querySelector(".threshold-why");
+    const reason = bar.element.querySelector(".threshold-reason");
+    const info = bar.element.querySelector(".threshold-info");
     const say = (likely) => {
       bar.setBatch(0, likely);
-      return [why().textContent, why().classList.contains("is-reason")];
+      return [why().textContent, reason.textContent, info.hidden];
     };
     return [
       say(null),
@@ -227,13 +229,15 @@ def test_the_reason_no_suggestion_can_be_likely_follows_the_calibration_of_the_v
       say({ status: "unreachable", more_images: null, images_left: 0 }),
     ];
     """)
+    # a long reason is one short line in the bar and whole behind its "?"; none to accept needs no "?"
+    lead = "ui.maskreview.likely.none"
     assert found == [
-        ["ui.maskreview.accept_all.none", False],
-        ["ui.maskreview.accept_all.none", False],
-        ["ui.maskreview.likely.more", True],
-        ["ui.maskreview.likely.beyond", True],
-        ["ui.maskreview.likely.too_few", True],
-        ["ui.maskreview.likely.unreachable", True],
+        ["ui.maskreview.accept_all.none", "", True],
+        ["ui.maskreview.accept_all.none", "", True],
+        [lead, "ui.maskreview.likely.more", False],
+        [lead, "ui.maskreview.likely.beyond", False],
+        [lead, "ui.maskreview.likely.too_few", False],
+        [lead, "ui.maskreview.likely.unreachable", False],
     ]
 
 

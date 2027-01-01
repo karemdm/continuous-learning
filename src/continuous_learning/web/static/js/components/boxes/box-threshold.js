@@ -14,8 +14,8 @@
  * (`box-batch.js`) for the whole scope; it stays the main action. "Accept all above 0,25…", a link after it, opens
  * the same dialog for every box of the scope with a score of at least the one of the slider, Uncertain ones too
  * (they stay `accepted_batch`, never examples; `review/score-cutoff.js`). It sits at the end of the bar, never in the strip of the selected box, so it is
- * not read as a second Accept; while the scope has no Likely box it is not there and one short line says why. The bar
- * also shows when the image on screen has no suggestion but the scope still has Likely boxes.
+ * not read as a second Accept; while the scope has no Likely box it is not there and one short line says why (the
+ * whole reason, and what Mark complete does, are behind the "?" at the end of the bar). The bar also shows when the image on screen has no suggestion but the scope still has Likely boxes.
  *
  * Shift+A accepts every box of the image the slider shows, whatever its level, after one question ("Accept the 3
  * boxes as they are? They stay as reviewed but are not used as examples."), so the slider decides which ones; it has
@@ -26,7 +26,7 @@
 import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
-import { batchText, buildEnds, paintEnds, returnFocus } from "../review/review-levels.js";
+import { batchText, buildEnds, buildInfo, paintEnds, paintWhy, returnFocus } from "../review/review-levels.js";
 import { buildCutoff, cutoffOf, paintCutoff, restoreCutoff, saveCutoff, setCutoffInfo } from "../review/score-cutoff.js";
 
 /** The levels a suggested box can have. */
@@ -73,14 +73,14 @@ function createState(options) {
   s.why = el("span", { class: "threshold-why muted", hidden: true });  // why no Likely box can be accepted, in view
   s.ask = el("div", { class: "threshold-ask", role: "group", hidden: true });
   s.actions = el("span", { class: "threshold-actions" }, s.batch, s.above);
-  s.complete = el("p", { class: "muted threshold-complete" });  // what Mark complete does, as it is not one of the answers
-  s.foot = el("div", { class: "threshold-foot" }, s.count, s.more, s.why, s.actions);
+  s.complete = el("p", { class: "threshold-complete" });  // what Mark complete does, as it is not one of the answers
+  buildInfo(s, s.complete);
+  s.foot = el("div", { class: "threshold-foot" }, s.count, s.more, s.why, s.info, s.actions);
   s.element = el(
     "div",
     { class: "box-threshold", role: "group", hidden: true },
     el("div", { class: "threshold-line" }, s.few, s.track, s.many, s.cutoff),
     s.foot,
-    s.complete,
     s.ask,
   );
   return s;
@@ -122,12 +122,11 @@ function showMore(s) {
  * @param {boolean} answered - every suggestion of the image on screen is answered.
  */
 function paintButtons(s, answered) {
-  const { batch, why, tally, likely } = s;
+  const { batch, tally, likely } = s;
   batch.textContent = batchText(s.scope());
   batch.hidden = s.batchBoxes === 0;
-  why.textContent = !answered && ((tally.total > 0 && tally.acceptable === 0) || batch.hidden) ? noLikelyText(likely) : "";
-  why.hidden = why.textContent === "";
-  why.classList.toggle("is-reason", Boolean(likely) && likely.status !== "calibrated");
+  const text = !answered && ((tally.total > 0 && tally.acceptable === 0) || batch.hidden) ? noLikelyText(likely) : "";
+  paintWhy(s, text, Boolean(likely) && likely.status !== "calibrated", "ui.boxreview.likely.none");
 }
 
 /**

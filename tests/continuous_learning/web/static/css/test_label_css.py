@@ -269,10 +269,12 @@ def test_label_fits_a_1440_by_900_window_with_its_rows_compacted():
     narrow = css[css.index("@container threshold (max-width: 759px)") :].split("\n}\n")[0]
     assert ".threshold-end { position: absolute;" in narrow
     assert ".threshold-level" not in css
-    # the bar of the image keeps one row in a narrow stage; the rows around the picture are 6 px apart
-    assert ".label-toolbar :is(#label-first, #label-last, #label-zoom) { display: none; }" in css
+    # the bar of the image keeps one row in a narrow stage, Mark complete too (1280 px with the side panel)
+    short_bar = css[css.index("@container (max-width: 759px)") :].split("\n  }\n")[0]
+    assert ".label-toolbar :is(#label-first, #label-last, #label-zoom) { display: none; }" in short_bar
     bar = css[css.index("@container (max-width: 699px)") :].split("\n  }\n")[0]
     assert ".label-toolbar #label-copy-pick { inline-size: 1.25rem;" in bar  # also with Copy previous split
+    assert ".label-toolbar .label-complete > .icon { display: none; }" in bar  # on the row at 1024 px
     # Mark complete keeps its word on the one row from 1024 px: the fill gives way to its icon and value
     narrow_bar = css[css.index("@container (max-width: 899px)") :].split("\n  }\n")[0]
     assert ".label-toolbar .label-fill-value { display: inline; }" in narrow_bar
@@ -563,10 +565,11 @@ def test_the_stage_keeps_a_free_row_under_the_bar_for_the_toasts():
     assert rule in read_label_css()
 
 
-def test_the_reason_no_suggestion_is_likely_takes_the_whole_width_of_the_bar():
+def test_the_whole_reason_no_suggestion_is_likely_floats_above_the_bar_behind_its_question_mark():
     css = read_label_css()
-    assert ".box-threshold:has(.threshold-why:not([hidden])) .threshold-foot { display: contents; }" in css
-    assert ".box-threshold .threshold-why { grid-column: 1 / -1; }" in css
+    assert ".threshold-info { position: relative; display: inline-flex; flex: none; }" in css
+    assert ".threshold-info-panel { inset-block: auto calc(100% + var(--space-1));" in css
+    assert ".threshold-complete" not in css and "is-reason" not in css  # no row of help text under the bar
 
 
 def test_the_sentence_of_an_image_with_no_label_takes_two_lines_on_a_narrow_strip():

@@ -19,6 +19,8 @@ const ANSWER_ROW = ".label-current:has(.answer-buttons)";
 const FLOOR = "[data-toast-floor]";
 /** A side panel narrower than this (in pixels) would wrap a toast into a column: the toasts go under the bar instead. */
 const NARROW_PANEL = 340;
+/** A window shorter than this (in pixels) keeps no free row for the toasts: the image takes the height instead. */
+const SHORT_WINDOW = 900;
 /** Set on the box of the target while it keeps a free row under the target for the toasts. */
 const ROOM = "data-toast-room";
 
@@ -80,7 +82,9 @@ function lastInBox(target) {
  * too narrow for a toast to read on one row (its list would be covered) leaves them under the target, as wide as
  * it: the box of the target keeps a free row at its end (`data-toast-room`) and they sit there, under the lines that
  * follow the target (the bar of the suggestions, its slider and its hint), so they cover neither the image, the
- * list, the controls of the target (Mark complete, Undo, the image number) nor those lines.
+ * list, the controls of the target (Mark complete, Undo, the image number) nor those lines. A short window (under
+ * `SHORT_WINDOW`) keeps no such row, which would cost the image its height: the toasts sit above the target there,
+ * over the foot of the image, for the few seconds they stay.
  * @param {{target: HTMLElement, region: HTMLElement, side: HTMLElement|null}} s - the part of the page, the region
  *   of the toasts and the panel beside it (if any).
  */
@@ -90,7 +94,7 @@ function placeToasts(s) {
   const panel = side?.getBoundingClientRect();
   const aside = Boolean(panel && panel.width > 0 && panel.left >= box.right - 1);
   const beside = aside && panel.width >= NARROW_PANEL;
-  const over = aside && !beside;
+  const over = aside && !beside && window.innerHeight >= SHORT_WINDOW;
   region.classList.toggle("toasts-beside", beside);
   region.classList.toggle("toasts-over", over);
   // the box keeps a free row at its end for them: they never cover the bar, its slider or its hint

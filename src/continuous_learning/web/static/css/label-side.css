@@ -161,11 +161,14 @@
 .threshold-score { flex: none; inline-size: 4.5rem; min-block-size: 28px; padding-inline: var(--space-1); text-align: center; font-variant-numeric: tabular-nums; }
 .threshold-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); }
 .threshold-why { font-size: var(--text-sm); }
-/* the reason no suggestion is Likely takes a row of its own, as wide as the bar, not the narrow column of the foot */
-.box-threshold:has(.threshold-why:not([hidden])) .threshold-foot { display: contents; }
-.box-threshold .threshold-why { grid-column: 1 / -1; }
+/* the "?" of the bar: the whole reason no suggestion is Likely yet and what Mark complete does float over the image,
+   above the bar, so the bar keeps one row */
+.threshold-info { position: relative; display: inline-flex; flex: none; }
+.threshold-info[hidden] { display: none; }
+.threshold-info-panel { inset-block: auto calc(100% + var(--space-1)); inset-inline: auto 0; inline-size: max-content; max-inline-size: min(28rem, 92vw); padding: var(--space-2) var(--space-3); font-size: var(--text-sm); }
+.threshold-info-panel p { margin: 0 0 var(--space-1); }
+.threshold-info-panel p:last-child { margin: 0; }
 .threshold-note { grid-column: 1 / -1; margin: 0; font-size: var(--text-sm); }
-.threshold-complete { grid-column: 1 / -1; margin: 0; font-size: var(--text-sm); }  /* what Mark complete does, under the answers' bar */
 .threshold-note[hidden] { display: none; }
 .threshold-count { font-size: var(--text-base); color: var(--text); font-variant-numeric: tabular-nums; }
 .threshold-ask { position: absolute; inset-inline: 0; inset-block-end: calc(100% + var(--space-1)); z-index: 6; box-shadow: var(--elev-2, 0 4px 16px rgb(0 0 0 / 0.18)); display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
@@ -175,7 +178,7 @@
 .threshold-actions[hidden] { display: none; }
 .threshold-count.is-skeleton { display: inline-block; inline-size: 140px; block-size: 16px; border-radius: var(--radius-xs); background: var(--surface-3); }
 .threshold-range.is-waiting, .threshold-range.is-waiting ~ .threshold-likely { visibility: hidden; }
-/* from 1100 px the bar is one 40 px row (two when the stage is narrower than its parts): the captions at the ends of the track, the count, the level toggles */
+/* from 1100 px the bar is one 40 px row (two when the stage is narrower than its parts): the captions at the ends of the track, the count, the "?" */
 @media (min-width: 1100px) {
   .box-threshold { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-block-size: var(--control-lg); padding-block: 0; }  /* a second row when the stage is narrow (the side panel takes room): nothing is clipped */
   .box-threshold .threshold-line, .box-threshold .threshold-foot { display: contents; }
@@ -185,10 +188,8 @@
   .box-threshold .threshold-end:nth-child(3) { order: 3; inline-size: 100px; }
   .box-threshold .threshold-score { order: 3; }
   .box-threshold .threshold-count { order: 4; flex: none; font-size: var(--text-sm); color: var(--text-2); white-space: nowrap; }
-  .box-threshold .btn-link, .box-threshold .threshold-why { order: 5; flex: none; }
+  .box-threshold .btn-link, .box-threshold .threshold-why, .box-threshold .threshold-info { order: 5; flex: none; }
   .box-threshold .threshold-actions { order: 7; margin-inline-start: auto; }
-  .box-threshold .threshold-complete { order: 9; flex: 1 1 100%; }
-  .box-threshold .threshold-why.is-reason { order: 8; flex: 1 1 100%; }  /* why Likely is not there yet: its own row */
   .box-threshold { container: threshold / inline-size; }
 }
 /* a narrow stage (the queue and the side panel open) keeps the slider on ONE row: the words at the ends of the track
