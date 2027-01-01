@@ -353,3 +353,65 @@ def test_a_plan_shows_thumbnails_read_before_and_reads_frames_only_for_a_short_p
     assert [item["frame"] for item in short] == [11, 13, 14] and ops == ["preview", "extract"]
     video_job.plan_thumbs(store, devices(), video, info, [11, 12, 13, 14], 3)
     assert ops == ["preview", "extract"]
+
+
+def refusing(code, **params):
+    def run(*args, **kwargs):
+        raise AppError(code, params)
+
+    return run
+
+
+@pytest.mark.parametrize("stage", ["probe", "preview", "extract"])
+def test_a_worker_that_fails_in_a_stage_of_a_request_surfaces_its_error(store, video, monkeypatch, stage):
+    monkeypatch.setattr(video_job, "run_worker", refusing("worker_error", error="boom"))
+    calls = {
+        "probe": lambda: video_job.probe_video(store, devices(), video),
+        "preview": lambda: video_job.preview_video(store, devices(), video),
+        "extract": lambda: video_job.video_thumbs(store, devices(), video, 10.0, [0, 5]),
+    }
+    with pytest.raises(AppError) as raised:
+        calls[stage]()
+    assert raised.value.code == "worker_error" and raised.value.params == {"error": "boom"}
+
+
+def test_a_worker_that_cannot_import_opencv_in_a_request_says_the_extra_is_missing(store, video, monkeypatch):
+    missing = refusing("worker_error", error=video_job.MISSING_MODULE)
+    monkeypatch.setattr(video_job, "run_worker", missing)
+    with pytest.raises(AppError) as raised:
+        video_job.video_thumbs(store, devices(), video, 10.0, [0])
+    assert raised.value.code == video_job.VideoExtraMissing().code
+
+
+@pytest.mark.parametrize("stage", ["probe", "extract"])
+def test_a_job_whose_worker_fails_ends_failed_with_its_error(queue, store, pid, video, monkeypatch, stage):
+    def worker(python, spec, folder, context, phase="load"):
+        if spec["op"] == stage:
+            raise AppError("worker_error", {"error": "boom"})
+        return Outcome(dict(PROBED), cancelled=False)
+
+    monkeypatch.setattr(video_job, "run_worker", worker)
+    ended = queue.wait(
+        video_job.submit_import_video(queue, store, devices(), pid, video, FramePlan()).id, WAIT
+    )
+    assert (ended.state, ended.error_code) == ("failed", "worker_error")
+    assert store.load(pid) == {}
+
+
+def test_a_video_cancelled_after_it_is_announced_reads_no_frame(
+    queue, store, pid, video, make_image, monkeypatch
+):
+    worker = FakeWorker(make_image)
+    monkeypatch.setattr(video_job, "run_worker", worker)
+    job_ids = []
+
+    def hash_and_cancel(path):
+        queue.cancel(job_ids[0])
+        return "abc123"
+
+    monkeypatch.setattr(video_job, "hash_file", hash_and_cancel)
+    with queue.hold():
+        job = video_job.submit_import_video(queue, store, devices(), pid, video, FramePlan())
+        job_ids.append(job.id)
+    ended = queue.wait(job.id, WAIT)
+    assert ended.state == "cancelled" and worker.ops == ["probe"]

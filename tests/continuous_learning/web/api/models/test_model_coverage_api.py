@@ -1,6 +1,7 @@
 """Tests of model_coverage_api."""
 
 from tests.continuous_learning.web.api.models.conftest import classification_project
+from tests.continuous_learning.web.api.models.test_model_threshold_api import anomaly_version
 
 from continuous_learning.ml.versions.models import reserve_number, write_card
 from continuous_learning.ml.versions.versions import write_answers
@@ -50,3 +51,14 @@ def test_a_level_of_the_curve_is_kept_for_the_next_round_and_forgotten(client, t
     assert client.delete(f"{base}/likely-level").json() == {"model": number, "cleared": True}
     assert "likely_choice" not in client.get(base).json()
     assert client.delete(base.replace(f"/{number}", "/99") + "/likely-level").status_code == 404
+
+
+def test_the_coverage_of_an_anomaly_version_counts_the_parts_kept_to_measure(client, tmp_path, colour_image):
+    _, base = anomaly_version(client, tmp_path, colour_image)
+    found = client.get(f"{base}/coverage")
+    body = found.json()
+    assert found.status_code == 200 and (body["status"], body["source"], body["n"]) == (
+        "measured",
+        "reference",
+        24,
+    )
