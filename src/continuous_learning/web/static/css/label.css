@@ -490,7 +490,10 @@
 .frame-ruler-cell { flex: 1 1 0; min-inline-size: 1px; block-size: 8px; border-radius: 1px; background: var(--control-border); }
 .frame-ruler-cell[data-state="some"] { background: color-mix(in srgb, var(--brand) 50%, var(--control-border)); }
 .frame-ruler-cell[data-state="done"] { background: var(--brand); }
+.frame-ruler-cell[data-marked="true"] { block-size: 14px; background: var(--warn); }
 .frame-ruler-cell[data-current="true"] { block-size: 20px; background: var(--text); }
+.frame-range { flex: 0 0 auto; display: flex; align-items: center; gap: var(--space-2); }
+.frame-range[hidden], .frame-range > [hidden] { display: none; }
 
 /* a bottom bar under 1200 px (a 1920 px window with the queue and the side panel open, a narrower window) is
    narrower than its buttons with their text: the secondary buttons show their icon only (the text stays for screen

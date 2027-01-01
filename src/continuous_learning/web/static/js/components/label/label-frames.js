@@ -2,7 +2,9 @@
  * The frame ruler of the Label screens. Under the image of a frame taken from a video: where the frame is in the
  * video (its number and time) and a strip of the frames of that video that are in the list, in the order of the
  * frames, the labeled ones filled and the one on screen marked. A click on the strip opens the frame under it, and
- * `,` and `.` open the previous and the next frame. Nothing shows for an image that is not a frame of a video.
+ * `,` and `.` open the previous and the next frame. Nothing shows for an image that is not a frame of a video. A
+ * screen may add its own controls at the end of the ruler and mark one frame of the strip (the start of a range of
+ * `label-frame-range.js`).
  * @module components/label/label-frames
  */
 
@@ -43,17 +45,19 @@ export function framesOf(items) {
  * @param {Array<{id: string, labeled: boolean}>} frames - the frames in order.
  * @param {string|null} currentId - the image on screen.
  * @param {number} [most=CELLS_MAX] - the most marks.
- * @returns {Array<{from: number, state: string, current: boolean}>} per mark: its first frame (a position in
- *   `frames`), `done` (every frame labeled), `some` or `todo`, and whether it holds the image on screen.
+ * @param {string|null} [markedId=null] - a frame the screen marks, or null.
+ * @returns {Array<{from: number, state: string, current: boolean, marked: boolean}>} per mark: its first frame (a
+ *   position in `frames`), `done` (every frame labeled), `some` or `todo`, and whether it holds the image on screen
+ *   and the marked frame.
  */
-export function frameCells(frames, currentId, most = CELLS_MAX) {
+export function frameCells(frames, currentId, most = CELLS_MAX, markedId = null) {
   const count = Math.min(frames.length, most);
   return Array.from({ length: count }, (_, cell) => {
     const from = Math.floor((cell * frames.length) / count);
     const part = frames.slice(from, Math.floor(((cell + 1) * frames.length) / count));
     const done = part.filter((frame) => frame.labeled).length;
     const state = done === part.length ? "done" : done > 0 ? "some" : "todo";
-    return { from, state, current: part.some((frame) => frame.id === currentId) };
+    return { from, state, current: part.some((frame) => frame.id === currentId), marked: part.some((frame) => frame.id === markedId) };
   });
 }
 
@@ -73,12 +77,15 @@ export function neighbour(frames, currentId, step) {
  * Make the frame ruler of a Label screen.
  * @param {Object} queue - the queue of the screen (`createLabelQueue`).
  * @param {AbortSignal} signal - aborted when the person leaves the page.
- * @returns {{element: HTMLElement, show: Function, active: Function, step: Function, refresh: Function}} the ruler:
- *   `show(image)` paints it for the image on screen, `active()` tells whether that image is a frame of a video,
- *   `step(-1 | 1)` opens the previous or the next frame and `refresh()` writes its text in the language now in use.
+ * @returns {{element: HTMLElement, show: Function, active: Function, step: Function, refresh: Function, video: Function,
+ *   mark: Function, append: Function, reread: Function}} the ruler: `show(image)` paints it for the image on screen, `active()` tells
+ *   whether that image is a frame of a video, `step(-1 | 1)` opens the previous or the next frame, `refresh()` writes
+ *   its text in the language now in use, `video()` gives the id of the video on screen (or null), `mark(id)` marks
+ *   one frame of the strip (null for none), `append(node)` adds a control at the end of the ruler and `reread()` reads
+ *   the frames again (their labels changed).
  */
 export function createFrameRuler(queue, signal) {
-  const s = { queue, signal, video: null, origin: null, key: null, frames: [], currentId: null, reading: 0 };
+  const s = { queue, signal, video: null, origin: null, key: null, frames: [], currentId: null, reading: 0, markedId: null };
   s.text = el("p", { class: "frame-ruler-text", id: "label-frames-text" });
   s.track = el("div", { class: "frame-ruler-track", title: t("ui.label.frames.track"), "data-i18n-title": "ui.label.frames.track", "aria-hidden": "true" });
   s.element = el("div", { class: "frame-ruler", id: "label-frames", hidden: true }, s.text, s.track);
@@ -100,7 +107,30 @@ export function createFrameRuler(queue, signal) {
     active: () => s.video !== null,
     step: (step) => open(s, neighbour(s.frames, s.currentId, step)),
     refresh: () => paint(s),
+    video: () => s.video,
+    mark: (id) => markFrame(s, id),
+    append: (node) => s.element.append(node),
+    reread: () => reread(s),
   };
+}
+
+/**
+ * Mark one frame of the strip.
+ * @param {Object} s - the state of the ruler.
+ * @param {string|null} id - the frame, or null for none.
+ */
+function markFrame(s, id) {
+  s.markedId = id;
+  paint(s);
+}
+
+/**
+ * Read the frames of the video on screen again: their labels changed.
+ * @param {Object} s - the state of the ruler.
+ */
+function reread(s) {
+  s.key = null;
+  show(s, s.queue.current());
 }
 
 /**
@@ -198,10 +228,11 @@ function paint(s) {
   const at = s.frames.findIndex((frame) => frame.id === s.currentId);
   const place = at === -1 ? "" : t("ui.label.frames.place", { index: formatNumber(at + 1), total: formatNumber(s.frames.length) });
   s.text.textContent = [videoFrameText(s.origin), place].filter(Boolean).join(" · ");
-  s.track.replaceChildren(...frameCells(s.frames, s.currentId).map((cell) => el("span", {
+  s.track.replaceChildren(...frameCells(s.frames, s.currentId, CELLS_MAX, s.markedId).map((cell) => el("span", {
     class: "frame-ruler-cell",
     "data-from": String(cell.from),
     "data-state": cell.state,
     "data-current": cell.current ? "true" : null,
+    "data-marked": cell.marked ? "true" : null,
   })));
 }

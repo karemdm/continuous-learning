@@ -28,6 +28,7 @@ import { createLabelInfo } from "./label-info.js";
 import { createGoalLine } from "../goal-status.js";
 import { createLabelProgress } from "./label-progress.js";
 import { keepPlace, placeFromRoute } from "./label-place.js";
+import { createFrameRange } from "./label-frame-range.js";
 import { createFrameRuler } from "./label-frames.js";
 import { createLabelQueue } from "./label-queue.js";
 import { readOpening, reopenScope, showLabelError } from "./label-scope.js";
@@ -341,8 +342,27 @@ export function buildQueue(s) {
   q(s, "#label-queue").append(s.queue.element);
   s.frames = createFrameRuler(s.queue, s.signal);
   q(s, ".label-toolbar").prepend(s.frames.element);  // a line of its own above the buttons
+  s.range = createFrameRange({
+    ruler: s.frames,
+    projectId: s.project.id,
+    type: s.project.type,
+    nameOf: (classId) => s.byId.get(classId)?.name ?? classId,
+    onDone: () => rangeGiven(s),
+  });
   s.legend = createProvenanceLegend();
   q(s, "#label-queue").append(s.legend.element);
+}
+
+/**
+ * Read the list again after a class was given to a range of frames, with the image on screen kept where it is.
+ * @param {Object} s - the state of the screen.
+ * @returns {Promise<boolean>} resolves when the list is in.
+ */
+async function rangeGiven(s) {
+  const image = s.queue.current();
+  const loaded = await s.queue.reload(s.filter, image ? { id: image.id, index: s.queue.index() } : null);
+  s.frames.reread();
+  return loaded;
 }
 
 /**

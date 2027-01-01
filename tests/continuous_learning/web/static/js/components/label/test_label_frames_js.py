@@ -95,6 +95,7 @@ const queue = {
   itemAt: (index) => loaded[index] ?? null,
   openId: async (id) => { opened.push(id); return true; },
   watch: (listener) => watchers.push(listener),
+  current: () => frames[1],
 };
 const watchers = [];
 const ruler = m.createFrameRuler(queue, new AbortController().signal);
@@ -117,7 +118,17 @@ watchers.forEach((listener) => listener("f0"));
 const watched = track.children[0].dataset.state;
 loaded.splice(2, 1);
 ruler.show(frames[1]);
-console.log(JSON.stringify({ photo, shown, opened, asked, kept, marks, watched, again: asked.length }));
+const again = asked.length;
+await new Promise((done) => setTimeout(done, 10));
+const before = asked.length;
+ruler.mark("f0");
+const marked = track.children.map((cell) => cell.dataset.marked ?? null);
+const extra = { tag: "span" };
+ruler.append(extra);
+ruler.reread();
+await new Promise((done) => setTimeout(done, 10));
+const tools = { video: ruler.video(), marked, appended: ruler.element.children.at(-1) === extra, reread: asked.length - before };
+console.log(JSON.stringify({ photo, shown, opened, asked, kept, marks, watched, again, tools }));
 """)
     assert result["photo"] == {"hidden": True, "active": False}
     assert result["shown"]["hidden"] is False and result["shown"]["active"] is True
@@ -134,3 +145,4 @@ console.log(JSON.stringify({ photo, shown, opened, asked, kept, marks, watched, 
     assert result["marks"] == ["todo", "done", "todo"]  # the label given to the frame left shows on its mark
     assert result["watched"] == "done"  # marked complete while on screen: its mark fills at once
     assert result["again"] == 2  # a frame a label took out of the list: the frames are read again
+    assert result["tools"] == {"video": "v", "marked": ["true", None, None], "appended": True, "reread": 1}
