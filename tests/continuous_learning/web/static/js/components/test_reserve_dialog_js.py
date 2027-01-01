@@ -154,3 +154,25 @@ def test_keeping_the_selected_images_sends_their_ids_and_the_toast_undoes_it():
     assert [post[1] for post in shown["posts"]] == [root + "reserve", root + "promote"]
     assert all(post[2] == {"image_ids": ["i1", "i2"]} for post in shown["posts"])
     assert shown["kept"] == [["i1", "i2"], ["i1", "i2"]]
+
+
+@needs_node
+def test_keep_is_off_while_the_share_would_keep_nothing():
+    shown = dom_run(
+        ("components", "reserve-dialog.js"),
+        RESERVE_PAGE
+        + """
+        preview = { images: 0, per_class: {}, kept: {}, floor: 2 };
+        mod.startReserveShare({ project, onDone() {} });
+        await tick();
+        const keep = () => dialog().querySelector(".dialog-foot").querySelector(".btn-primary").disabled;
+        const nothing = keep();
+        preview = { images: 4, per_class: { c1: 2, c2: 2 }, kept: { c1: 2, c2: 2 }, floor: 2 };
+        const select = dialog().querySelector("#reserve-share");
+        select.value = "40";
+        select.dispatchEvent(new Event("change"));
+        await tick();
+        return [nothing, keep()];
+        """,
+    )
+    assert shown == [True, False]
