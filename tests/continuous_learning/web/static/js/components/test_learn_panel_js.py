@@ -493,6 +493,28 @@ def test_a_paused_learning_turns_learn_into_resume_and_start_over_learns_anew():
 
 
 @needs_node
+def test_a_learning_queued_elsewhere_replaces_the_offer_to_resume_an_older_run():
+    shown = dom_run(
+        MODULE,
+        PANEL
+        + """
+        const job = (id, state, extra = {}) => ({ id, kind: "learn_and_suggest", state, params: { type: "classification" }, progress: { done: 0, total: 0 }, ...extra });
+        routes["/api/jobs?project"] = [200, { jobs: [job("l1", "cancelled", { resumable: true })] }];
+        routes["/api/jobs/l2"] = [200, job("l2", "running")];
+        const { button, panel } = await panelOf();
+        const before = [label(button), panel.busy()];
+        routes["/api/jobs?project"] = [200, { jobs: [job("l2", "running"), job("l1", "cancelled", { resumable: true })] }];
+        document.dispatchEvent(new CustomEvent("cl:queue"));
+        await settle();
+        return { before, after: [label(button), panel.busy()], posts: requests.filter((r) => r.method === "POST").length };
+        """,
+    )
+    assert shown["before"] == ["ui.learn.resume", False]
+    assert shown["after"][1] is True and shown["after"][0] != "ui.learn.resume"
+    assert shown["posts"] == 0
+
+
+@needs_node
 def test_a_learning_with_nothing_new_asks_and_learns_again_on_purpose():
     shown = dom_run(
         MODULE,

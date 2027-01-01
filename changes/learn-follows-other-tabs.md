@@ -1,0 +1,1 @@
+- A Label, Data or Models page that was already open follows a learning started from the command line or another tab, instead of offering to resume an older run.

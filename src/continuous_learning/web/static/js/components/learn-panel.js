@@ -28,7 +28,7 @@ import { formatDuration, formatNumber, formatPercent } from "../shell/format.js"
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { learnsKind, variantLabel } from "../shell/families.js";
-import { cancelJob, findActiveJob, findPausedJob, pollJob, resumeJob } from "../shell/poll.js";
+import { cancelJob, findActiveJob, findPausedJob, pollJob, projectJobs, resumeJob } from "../shell/poll.js";
 import { modelsHref } from "../shell/routes.js";
 import { showToast } from "../shell/toast.js";
 import { ANOMALY, typePath } from "../shell/types.js";
@@ -109,6 +109,7 @@ export function createLearnPanel({ projectId, type, signal, onLearned, onStarted
   paint(s);
   refresh(s, false);
   adopt(s);
+  document.addEventListener("cl:queue", () => adoptQueued(s), { signal });  // a learning queued by the command line or another tab
   return {
     button: s.wrap,
     card: s.card,
@@ -768,4 +769,18 @@ async function adopt(s) {
     keepFailure(s, error);
   }
   await finish(s, ended);
+}
+
+/**
+ * Follow a learning that was queued elsewhere (the command line, another tab) once the queue changes, so the button
+ * does not offer to resume an older run beside it.
+ * @param {Object} s - the state of the panel.
+ * @returns {Promise<void>} resolves when that job ended, or at once when nothing runs here and none was queued.
+ */
+async function adoptQueued(s) {
+  if (s.running !== null || s.signal.aborted) {
+    return;
+  }
+  s.jobs = projectJobs(s.projectId, true);
+  await adopt(s);
 }
