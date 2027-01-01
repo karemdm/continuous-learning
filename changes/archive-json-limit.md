@@ -1,0 +1,1 @@
+- Importing an archive now refuses a JSON file above 64 MB, naming the file, instead of using gigabytes of memory.

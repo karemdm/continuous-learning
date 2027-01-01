@@ -20,7 +20,11 @@ from continuous_learning.archive.importer import (
 from continuous_learning.archive.reader import ArchiveManifest, read_manifest
 from continuous_learning.archive.writer import ArchiveOptions, write_archive
 from continuous_learning.core import disk_space
-from continuous_learning.core.errors_archive import ArchiveDamaged, ArchiveInvalid, ArchiveNewerFormat
+from continuous_learning.core.errors_archive import (
+    ArchiveDamaged,
+    ArchiveFileTooLarge,
+    ArchiveNewerFormat,
+)
 from continuous_learning.core.errors_projects import DiskSpaceLow, NameTaken, TypeUnknown
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.labeling.boxes.boxes import BoxInput
@@ -214,8 +218,23 @@ def test_images_already_in_the_store_need_no_room(kit, tmp_path, monkeypatch):
 def test_a_json_file_too_large_to_read_is_refused(kit, tmp_path, monkeypatch):
     write_archive(kit.projects, kit.pid, tmp_path / "a.zip")
     monkeypatch.setattr(importer, "TEXT_MAX", 10)
-    with pytest.raises(ArchiveInvalid):
+    with pytest.raises(ArchiveFileTooLarge) as refused:
         check_room(tmp_path / "a.zip", tmp_path / "empty", read_manifest(tmp_path / "a.zip"))
+    assert refused.value.params["file"].startswith("project/")
+    assert refused.value.params["file"].endswith(".json")
+
+
+def test_a_json_file_that_inflates_is_read_only_up_to_the_limit(tmp_path, monkeypatch):
+    path = tmp_path / "bomb.zip"
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("project/notes_big.json", "[" + "1000," * 300_000 + "1]")
+        archive.writestr("project/small.json", "[1]")
+    monkeypatch.setattr(importer, "TEXT_MAX", 1024**2)
+    with zipfile.ZipFile(path) as archive:
+        assert importer.read_text_member(archive, "project/small.json") == b"[1]"
+        with pytest.raises(ArchiveFileTooLarge) as refused:
+            importer.read_text_member(archive, "project/notes_big.json")
+    assert refused.value.params == {"file": "project/notes_big.json", "max_mb": 1}
 
 
 def tamper_images(project_dir):
@@ -275,7 +294,7 @@ def set_value(key, value, raw):
 
 
 def nested(_):
-    return b"[" * 200_000 + b"]" * 200_000
+    return b"[" * 300_000 + b"]" * 200_000
 
 
 @pytest.mark.parametrize(

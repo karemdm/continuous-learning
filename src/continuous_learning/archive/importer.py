@@ -44,7 +44,7 @@ from continuous_learning.archive.reader import ArchiveManifest, open_zip, safe_n
 from continuous_learning.archive.remap import JobRemap, job_ids, run_file_job
 from continuous_learning.archive.writer import Progress
 from continuous_learning.core.disk_space import require_free_space
-from continuous_learning.core.errors_archive import ArchiveDamaged, ArchiveInvalid
+from continuous_learning.core.errors_archive import ArchiveDamaged, ArchiveFileTooLarge
 from continuous_learning.core.errors_projects import NameTaken
 from continuous_learning.core.job_entry import Cancelled
 from continuous_learning.core.scheduler import JOB_COUNTER
@@ -77,9 +77,10 @@ from continuous_learning.projects.task_models import TASKS_FILE, state_of_json
 BUSY_REASON = "import_project"
 NAME_TRIES = 20  # attempts to create the project when other requests keep taking the chosen name
 TEXT_SUFFIXES = (".json", ".jsonl")
-# Largest JSON file of the project read whole into memory: far above the index of a project of a million
-# images, while a small archive whose JSON inflates to many gigabytes is refused before it is read.
-TEXT_MAX = 1024**3
+# Largest JSON file of the project read whole into memory: well above the index of a project of several
+# hundred thousand images (about 150 bytes each), while a small archive whose JSON inflates to
+# hundreds of megabytes is refused before it is read. Parsed, a file holds about twelve times its size.
+TEXT_MAX = 64 * 1024**2
 # Largest integer a project file may hold: a 64-bit count, size or stamp; a longer one was written by hand.
 INT_MAX = 2**63 - 1
 # Largest task id: the largest integer a browser reads exactly, so a page never shows another task.
@@ -232,6 +233,26 @@ def bounded_int(text: str) -> int:
     return value
 
 
+def read_text_member(archive: zipfile.ZipFile, name: str) -> bytes:
+    """Read a JSON file of the archive, never more than ``TEXT_MAX`` bytes whatever its header declares.
+
+    Args:
+        archive: the open archive.
+        name: the file in the archive.
+
+    Returns:
+        Its bytes.
+
+    Raises:
+        ArchiveFileTooLarge: if it is larger than ``TEXT_MAX``.
+    """
+    with archive.open(name) as source:
+        raw = source.read(TEXT_MAX + 1)
+    if len(raw) > TEXT_MAX:
+        raise ArchiveFileTooLarge(name, TEXT_MAX // 1024**2)
+    return raw
+
+
 def json_values(raw: bytes, relative: str, member: str) -> list[object]:
     """Read the values of a JSON file of the archive (one per line of a ``.jsonl``).
 
@@ -280,7 +301,7 @@ def archive_job_ids(archive: zipfile.ZipFile, manifest: ArchiveManifest) -> tupl
         if job is not None:
             found.add(job)
         if relative.endswith(TEXT_SUFFIXES):
-            for value in json_values(archive.read(name), relative, name):
+            for value in json_values(read_text_member(archive, name), relative, name):
                 named = job_ids_of(value, name)
                 if named:
                     found |= named
@@ -500,7 +521,9 @@ class ArchiveImport:
         """
         project_member = PROJECT_PREFIX + PROJECT_FILE
         folders: set[Path] = set()
-        class_ids = class_ids_of(self.archive.read(project_member)) if project_member in names else None
+        class_ids = (
+            class_ids_of(read_text_member(self.archive, project_member)) if project_member in names else None
+        )
         for member in names:
             relative = member[len(PROJECT_PREFIX) :]
             target = staging / remap.relative(relative)
@@ -511,7 +534,7 @@ class ArchiveImport:
                 copy_member(self.archive, member, target)
                 yield target, None
                 continue
-            raw = self.archive.read(member)
+            raw = read_text_member(self.archive, member)
             data = project_bytes(raw, relative, remap, member) if member in naming else raw
             check_file(relative, data, member, class_ids)
             self.counter.see(relative, data)
@@ -583,12 +606,12 @@ def check_room(path: Path, workspace_root: Path, manifest: ArchiveManifest) -> N
     once instead of filling the disk or the memory halfway through.
 
     Args:
-        path: the ``.zip``, for the error.
+        path: the ``.zip``.
         workspace_root: the root of the workspace.
         manifest: the verified manifest.
 
     Raises:
-        ArchiveInvalid: if a JSON file of the project is larger than ``TEXT_MAX``.
+        ArchiveFileTooLarge: if a JSON file of the project is larger than ``TEXT_MAX``.
         DiskSpaceLow: if the drive of the workspace cannot hold the files not in the store yet.
     """
     store = workspace_root / STORE_FOLDER
@@ -596,7 +619,7 @@ def check_room(path: Path, workspace_root: Path, manifest: ArchiveManifest) -> N
     for name, entry in manifest.files.items():
         if name.startswith(PROJECT_PREFIX):
             if name.endswith(TEXT_SUFFIXES) and entry.size > TEXT_MAX:
-                raise ArchiveInvalid(str(path))
+                raise ArchiveFileTooLarge(name, TEXT_MAX // 1024**2)
             needed += entry.size
         elif name.startswith(IMAGES_PREFIX) and not store_target(store, name).is_file():
             needed += entry.size
@@ -682,7 +705,8 @@ def import_archive(
 
     Raises:
         FileNotFound: if there is no such file.
-        ArchiveInvalid: if it is not a project archive, or a JSON file of it is larger than ``TEXT_MAX``.
+        ArchiveInvalid: if it is not a project archive.
+        ArchiveFileTooLarge: if a JSON file of it is larger than ``TEXT_MAX``.
         ArchiveNewerFormat: if its format is newer than this version reads.
         ArchiveDamaged: if a file does not match the manifest, or a project file cannot be read as the app
             reads it.

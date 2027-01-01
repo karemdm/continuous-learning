@@ -36,3 +36,10 @@ class ArchiveDamaged(AppError):
 
     def __init__(self, path: str) -> None:
         super().__init__("archive_damaged", {"path": path})
+
+
+class ArchiveFileTooLarge(AppError):
+    """A JSON file of the archive is larger than the app reads."""
+
+    def __init__(self, file: str, max_mb: int) -> None:
+        super().__init__("archive_file_too_large", {"file": file, "max_mb": max_mb})
