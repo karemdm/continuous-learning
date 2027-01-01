@@ -33,7 +33,7 @@ const LEVELS = ["likely", "uncertain"];
  * @returns {Object} the state.
  */
 function createState(options) {
-  const s = { ...options, key: `mask_threshold_${options.projectId}`, steps: [0], place: 0, tally: { shown: 0, total: 0, acceptable: 0 }, scored: false, source: null, asking: false, seen: "", scopeSteps: false, batchCount: 0, reserved: false, likely: null, askFrom: null };
+  const s = { ...options, key: `mask_threshold_${options.projectId}`, steps: [0], place: 0, tally: { shown: 0, total: 0, acceptable: 0 }, scored: false, source: null, asking: false, seen: "", scopeSteps: false, batchCount: 0, reserved: false, likely: null, askFrom: null, model: null };
   // scopeSteps: true once the scope gave its cutoffs, the scores of the image no longer set the steps
   buildEnds(s);
   s.slider = el("input", { type: "range", class: "threshold-range", min: "0", max: "0", step: "1", value: "0", oninput: () => move(s, s.steps.length - 1 - Number(s.slider.value)) });
@@ -204,9 +204,11 @@ function onAskKey(s, event) {
  * steps reach).
  * @param {Object} s - the state of the bar.
  * @param {number[]} thresholds - the cutoffs, ascending from 0, placed by rank of the scores of the scope.
+ * @param {?number} model - the version that suggests (the place and the typed score are kept per version).
  */
-function setSteps(s, thresholds) {
+function setSteps(s, thresholds, model) {
   s.steps = thresholds.length > 0 ? [...thresholds] : [0];
+  s.model = model;
   s.scopeSteps = true;
   restoreCutoff(s);
   paint(s);
@@ -324,7 +326,7 @@ export function createMaskThreshold({ projectId, onChange, onAcceptAll, onBatch,
   paint(s);
   return {
     element: s.element,
-    setSteps: (thresholds) => setSteps(s, thresholds),
+    setSteps: (thresholds, model = null) => setSteps(s, thresholds, model),
     setBatch: (count, likely) => setBatch(s, count, likely),
     setScored: (on) => setScored(s, on),
     setSource: (model) => setSource(s, model),

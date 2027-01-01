@@ -154,7 +154,7 @@ export async function readSteps(s) {
     s.threshold.setBatch(s.likelyInScope.boxes, out.likely ?? null);
     s.threshold.setCutoffInfo({ count: (out.boxes.likely ?? 0) + (out.boxes.uncertain ?? 0), likelyFrom: out.likely_from ?? null });
     if (!s.shaped || s.scopeScored) {
-      s.threshold.setSteps(out.thresholds);
+      s.threshold.setSteps(out.thresholds, out.model ?? null);
     }
     s.review.setThreshold(s.threshold.value());
     paintThreshold(s);

@@ -1,0 +1,1 @@
+- Label: the score typed in the bar of boxes, masks or regions is kept per version, so a new version starts from its lowest step instead of a score that meant something only for the previous one.

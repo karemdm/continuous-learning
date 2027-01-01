@@ -63,7 +63,7 @@ function createState(options) {
   // ready: false until the first cutoffs arrive (the count is a skeleton and the slider waits)
   // reserved: the image on screen had suggestions and all are answered, so the bar keeps its place
   // likely: the calibration of Likely of the version that suggests, when known
-  const s = { isComplete: () => false, scope: () => null, ...options, key: `box_threshold_${projectId}`, steps: [0], place: 0, tally: { shown: 0, total: 0, acceptable: 0 }, asking: false, ready: false, batchBoxes: 0, reserved: false, likely: null, askFrom: null };
+  const s = { isComplete: () => false, scope: () => null, ...options, key: `box_threshold_${projectId}`, steps: [0], place: 0, tally: { shown: 0, total: 0, acceptable: 0 }, asking: false, ready: false, batchBoxes: 0, reserved: false, likely: null, askFrom: null, model: null };
   buildEnds(s);
   s.slider = el("input", { type: "range", class: "threshold-range", min: "0", max: "0", step: "1", value: "0", oninput: () => move(s, s.steps.length - 1 - Number(s.slider.value)) });
   buildCutoff(s, () => typed(s));
@@ -229,9 +229,11 @@ function onAskKey(s, event) {
  * steps reach).
  * @param {Object} s - the state of the bar.
  * @param {number[]} thresholds - the cutoffs, ascending from 0.
+ * @param {?number} model - the version that suggests (the place and the typed score are kept per version).
  */
-function setSteps(s, thresholds) {
+function setSteps(s, thresholds, model) {
   s.steps = thresholds.length > 0 ? [...thresholds] : [0];
+  s.model = model;
   s.ready = true;
   restoreCutoff(s);
   paint(s);
@@ -285,7 +287,7 @@ function reserve(s, on) {
  * @param {Function} options.onAbove - called with the score of the bar when the person opens "Accept all above 0,25…".
  * @param {Function} [options.scope] - gives the task and job of the scope bar (null: the whole project).
  * @param {Function} [options.isComplete] - tells whether the image on screen is marked complete.
- * @returns {Object} the bar: `element`, `setSteps(thresholds)`, `setTally(tally)`, `value()`,
+ * @returns {Object} the bar: `element`, `setSteps(thresholds, model)`, `setTally(tally)`, `value()`,
  *   `step(direction)` (1 for more boxes, -1 for fewer: the keys `[` and `]`), `setBatch(count, likely)`, `reserve(on)`
  *   (keep the room of the bar while every suggestion of the image is answered), `levels()` (every level), `askAcceptAll()`,
  *   `asking()`, `refresh()` (texts again) and `setCutoffInfo({count, likelyFrom})` (the suggestions of the scope and
@@ -298,7 +300,7 @@ export function createBoxThreshold(options) {
   paint(s);
   return {
     element: s.element,
-    setSteps: (thresholds) => setSteps(s, thresholds),
+    setSteps: (thresholds, model = null) => setSteps(s, thresholds, model),
     setBatch: (count, calibration = null) => setBatch(s, count, calibration),
     setTally: (next) => setTally(s, next),
     value: () => cutoffOf(s),
