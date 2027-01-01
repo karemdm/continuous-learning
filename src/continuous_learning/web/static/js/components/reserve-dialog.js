@@ -19,7 +19,7 @@ import { formatList, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { showToast } from "../shell/toast.js";
 import { typePath } from "../shell/types.js";
-import { sendInPieces } from "./selected-images.js";
+import { answersInPieces, sendInPieces } from "./selected-images.js";
 
 /** The shares offered, in percent of the labelled images of each class. */
 const SHARES = [10, 20, 30, 40, 50];
@@ -71,22 +71,41 @@ async function undo(project, ids, onDone) {
 }
 
 /**
+ * Say which images of a selection stayed examples because each would have taken the last image of a class.
+ * @param {Array<{code: string, params?: Object}>} failed - the failures of the answers.
+ * @param {Array<{id: string, name: string}>} classes - the classes of the type.
+ * @returns {string} the sentence, or "" when none stayed for that reason.
+ */
+export function keptBackText(failed, classes) {
+  const last = failed.filter((item) => item.code === "last_example");
+  if (last.length === 0) {
+    return "";
+  }
+  const names = Object.fromEntries(classes.map((item) => [item.id, item.name]));
+  const named = [...new Set(last.map((item) => names[item.params?.class] ?? item.params?.class))];
+  return t("ui.reference.reserve.kept_back", { count: last.length, images: formatNumber(last.length), classes: formatList(named) });
+}
+
+/**
  * Send the request and say what happened.
- * @param {{id: string, type: string}} project - the project and the annotation type.
+ * @param {{id: string, type: string, classes?: Array<{id: string, name: string}>}} project - the project, the
+ *   annotation type and its classes.
  * @param {{image_ids?: string[], percent?: number}} body - the images, or the share.
  * @param {Function} onDone - called with the ids kept, and again with the ids that taught again after an undo.
  * @returns {Promise<boolean>} false when the API refused (the dialog stays open) or nothing was kept.
  */
 async function send(project, body, onDone) {
   const reserve = (piece) => api(`${typePath(project.id, project.type)}/labels/reserve`, { method: "POST", body: piece, quiet: true });
-  const ids = body.image_ids
-    ? await sendInPieces(body.image_ids, async (piece) => (await reserve({ image_ids: piece })).updated)
-    : (await reserve(body)).updated;
+  const answers = body.image_ids ? await answersInPieces(body.image_ids, (piece) => reserve({ image_ids: piece })) : [await reserve(body)];
+  const ids = answers.flatMap((answer) => answer.updated);
+  const keptBack = keptBackText(answers.flatMap((answer) => answer.failed ?? []), project.classes ?? []);
   if (ids.length === 0) {
-    showToast(t(body.percent === undefined ? "ui.reference.reserve.none_selected" : "ui.reference.reserve.nothing"), { kind: "error" });
+    const none = t(body.percent === undefined ? "ui.reference.reserve.none_selected" : "ui.reference.reserve.nothing");
+    showToast(keptBack || none, { kind: "error" });
     return false;
   }
-  showToast(t("ui.reference.reserve.done", { count: ids.length, images: formatNumber(ids.length) }), {
+  const done = t("ui.reference.reserve.done", { count: ids.length, images: formatNumber(ids.length) });
+  showToast(keptBack ? `${done} ${keptBack}` : done, {
     kind: "ok",
     actionLabel: t("ui.reference.reserve.undo"),
     onAction: () => undo(project, ids, onDone),
@@ -221,14 +240,22 @@ function openReserve({ title, nodes, request, project, onDone }) {
  * @param {Function} options.onDone - called with the ids kept (and with the ids that taught again after an undo).
  */
 export function startReserveSelected({ project, images, onDone }) {
-  const ids = images.filter(canReserve).map((image) => image.id);
+  const chosen = images.filter(canReserve);
+  const ids = chosen.map((image) => image.id);
   if (ids.length === 0) {
     showToast(t("ui.reference.reserve.none_selected"), { kind: "error" });
     return;
   }
+  const started = chosen.filter((image) => image.status === "in_progress").length;
+  const partial = started > 0 ? el("p", { class: "notice-inline", text: t("ui.reference.reserve.in_progress", { count: started, images: formatNumber(started) }) }) : null;
   openReserve({
     title: t("ui.reference.reserve.title_selection", { count: ids.length }),
-    nodes: [el("p", { text: t("ui.reference.reserve.body", { count: ids.length, images: formatNumber(ids.length) }) }), el("p", { class: "muted", text: t("ui.reference.reserve.effect") })],
+    nodes: [
+      el("p", { text: t("ui.reference.reserve.body", { count: ids.length, images: formatNumber(ids.length) }) }),
+      el("p", { text: t("ui.reference.reserve.keeps_one") }),
+      partial,
+      el("p", { class: "muted", text: t("ui.reference.reserve.effect") }),
+    ].filter(Boolean),
     request: () => ({ image_ids: ids }),
     project,
     onDone,

@@ -126,6 +126,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "label_protected": HTTPStatus.CONFLICT,
     "no_reference": HTTPStatus.CONFLICT,
     "not_reservable": HTTPStatus.CONFLICT,
+    "last_example": HTTPStatus.CONFLICT,
     "invalid_provenance": HTTPStatus.UNPROCESSABLE_ENTITY,
     "box_invalid": HTTPStatus.UNPROCESSABLE_ENTITY,
     "box_degenerate": HTTPStatus.UNPROCESSABLE_ENTITY,

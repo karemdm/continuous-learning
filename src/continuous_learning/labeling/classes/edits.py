@@ -5,7 +5,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from functools import partial
 
-from continuous_learning.core.errors_labels import LabelProtected, NotMultiLabel, NotReservable
+from continuous_learning.core.errors_labels import LabelProtected, LastExample, NotMultiLabel, NotReservable
 from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.labeling.boxes.boxes import (
     BOX,
@@ -32,8 +32,11 @@ from continuous_learning.labeling.classes.constants import (
 from continuous_learning.labeling.classes.filters import (
     clean_source,
     ensure_image_class_type,
+    examples,
     object_kinds,
     stratum,
+    teaches,
+    teaching_per_class,
 )
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.labeling.classes.records import (
@@ -48,7 +51,7 @@ from continuous_learning.labeling.classes.records import (
 from continuous_learning.labeling.classes.reserve import choose_reserved, default_seed
 from continuous_learning.labeling.classes.review import DONT_KNOW
 from continuous_learning.labeling.classes.store import LabelStore
-from continuous_learning.labeling.classes.summaries import BulkReport
+from continuous_learning.labeling.classes.summaries import BulkFailure, BulkReport
 from continuous_learning.labeling.shapes.shapes import (
     SHAPE_KINDS,
     as_reference,
@@ -373,7 +376,8 @@ class ClassEdits(LabelStore):
 
         The reverse of ``promote_reference``: the class (or the boxes and the ``complete`` mark) the person
         gave the image become its reference, the image stops teaching and the measure uses it. An image
-        with no label, or that already has a reference, is not changed.
+        with no label, or that already has a reference, is not changed; nor is one whose keeping would leave a
+        class with no image to teach (``last_example``, as the share keeps one example of each class).
 
         Args:
             project_id: the project id.
@@ -381,8 +385,8 @@ class ClassEdits(LabelStore):
             annotation_type: the annotation type; its label must be the class of the whole image or boxes.
 
         Returns:
-            The ids that were reserved, the ones that failed with the reason (``not_reservable``) and the
-            number of boxes that moved into references.
+            The ids that were reserved, the ones that failed with the reason (``not_reservable`` or
+            ``last_example``) and the number of boxes that moved into references.
 
         Raises:
             ProjectNotFound: if there is no such project.
@@ -393,7 +397,41 @@ class ClassEdits(LabelStore):
         require_type(self.projects.get(project_id), annotation_type)
         if annotation_type not in OBJECT_TYPES:
             ensure_image_class_type(annotation_type)
-        return self._bulk(project_id, annotation_type, image_ids, partial(self._reserved, annotation_type))
+        wanted, kept_back = self._leave_examples(project_id, annotation_type, image_ids)
+        report = self._bulk(project_id, annotation_type, wanted, partial(self._reserved, annotation_type))
+        return replace(report, failed=(*report.failed, *kept_back))
+
+    def _leave_examples(
+        self, project_id: str, annotation_type: str, image_ids: Sequence[str]
+    ) -> tuple[list[str], list[BulkFailure]]:
+        """Leave out of a keeping the images that would take the last image that teaches a class.
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+            image_ids: the images asked, in order; repeated ids count once.
+
+        Returns:
+            The ids to keep, in the order asked, and a ``last_example`` failure for each image left to teach
+            (the first class it is the last example of).
+        """
+        known = self.images.load(project_id)
+        with self.projects.lock(project_id):
+            entries = self._index(project_id, annotation_type).entries
+        left = Counter(teaching_per_class(entry for image_id, entry in entries.items() if image_id in known))
+        wanted: list[str] = []
+        kept_back: list[BulkFailure] = []
+        for image_id in dict.fromkeys(image_ids):
+            entry = entries.get(image_id)
+            classes = () if entry is None or not teaches(entry) else tuple(entry.class_ids or examples(entry))
+            last = next((class_id for class_id in classes if left[class_id] <= 1), None)
+            if last is not None:
+                error = LastExample(image_id, last)
+                kept_back.append(BulkFailure(image_id, error.code, error.public_params))
+                continue
+            left.subtract(classes)
+            wanted.append(image_id)
+        return wanted, kept_back
 
     def reserve_share(
         self,

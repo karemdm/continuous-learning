@@ -466,6 +466,7 @@ def test_imported_shapes_kept_to_measure_stay_hidden_then_promote_and_reserve(la
     label = labels.get(pid, ids[1], annotation_type=SEGMENTATION)
     assert label.complete and [item["via"] for item in label.objects] == ["import"]
     assert labels.mask_file(pid, ids[1], label.objects[0]["id"], annotation_type=SEGMENTATION).is_file()
+    labels.set_shapes(pid, ids[0], shapes, 0, annotation_type=SEGMENTATION, complete=True)  # an example stays
     reserved = labels.reserve(pid, [ids[1]], annotation_type=SEGMENTATION)
     assert (reserved.updated, reserved.boxes) == ((ids[1],), 1)
     assert labels.get(pid, ids[1], annotation_type=SEGMENTATION).objects == ()
