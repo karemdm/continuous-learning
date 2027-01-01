@@ -191,6 +191,9 @@ def test_the_strip_over_the_image_keeps_one_height_and_one_line():
         "\n.current-how.current-new { display: inline-flex; align-items: center; gap: var(--space-1_5); }"
     )
     assert new_box_class in css
+    # a narrow strip gives a hint two smaller lines, not an ellipsis after a few words; the class stays whole
+    assert "-webkit-line-clamp: 2;\n      white-space: normal; font-size: var(--text-sm);" in css
+    assert ".label-current .current-chip { flex: none; max-inline-size: 10rem; }" in css
     assert ".label-nothing" not in css  # Mark complete is the one button for an image with nothing to find
     box = read_box_screen()
     # the how-to stops once the first box of the project is drawn

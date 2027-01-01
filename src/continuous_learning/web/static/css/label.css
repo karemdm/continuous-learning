@@ -294,6 +294,19 @@
 }
 .label-current > .current-how:is(.current-editing, .current-selected) { flex-shrink: 20; }  /* the chip keeps its class name; the hint gives way */
 .label-current:has(.current-editing) .suggest-word { display: none; }  /* the icon still says the level */
+/* on a narrow strip a hint takes two smaller lines inside the 36 px instead of ending in an ellipsis after a few
+   words, and the class of the next or the selected box never gives way: it is what the hint is about */
+@media (min-width: 768px) {
+  @container (max-width: 900px) {
+    .label-current > .current-how:is(.current-first, .current-editing, .current-selected),
+    .current-how.current-new > span:first-child {
+      min-inline-size: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+      white-space: normal; font-size: var(--text-sm); line-height: 1.25;
+    }
+    .label-current > .current-how.current-new { overflow: visible; }
+    .label-current .current-chip { flex: none; max-inline-size: 10rem; }
+  }
+}
 /* with the side panel the strip of a suggestion can be narrower than its parts: the answers take their short words
    (label-learn.css) and the chip gives way only past its room (it ends in an ellipsis), so both stay inside */
 @container (max-width: 800px) {
