@@ -126,6 +126,7 @@
   "error.nothing_to_export": "Nenhuma imagem do projeto corresponde ao que você pediu para exportar.",
   "error.no_results_to_export": "Nenhuma imagem aguarda revisão com sugestão. Ou nenhuma versão é a atual, ou todas as imagens estão rotuladas ou reservadas para medir, ou a versão atual ainda não sugeriu para as imagens adicionadas depois dela (Modelos, Versões, “Sugerir com esta versão”).",
   "error.archive_exists": "Já existe um arquivo com esse nome. Uma exportação nunca sobrescreve nada: escolha outro nome ou outra pasta.",
+  "error.archive_file_too_large": "O .zip tem um arquivo JSON grande demais para importar: {file} (o limite é {max_mb} MB). Nada foi importado.",
   "error.archive_damaged": "O .zip está danificado: falta um arquivo ou um arquivo não confere com o manifesto. Nada foi importado. Exporte o projeto de novo.",
   "error.archive_newer_format": "O .zip foi feito por uma versão mais nova do Continuous Learning (formato {found}; esta versão lê até {supported}). Atualize o app para importá-lo. Nada foi importado.",
   "error.archive_invalid": "Este arquivo não é um .zip de projeto do Continuous Learning, ou está incompleto (uma cópia ou um download que não terminou). Nada foi importado.",

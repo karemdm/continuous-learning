@@ -450,6 +450,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "archive_invalid",
         "archive_newer_format",
         "archive_damaged",
+        "archive_file_too_large",
         "tag_name_empty",
         "tag_name_too_long",
         "tag_name_separator",

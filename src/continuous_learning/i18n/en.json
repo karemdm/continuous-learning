@@ -126,6 +126,7 @@
   "error.nothing_to_export": "No image of the project matches what you asked to export.",
   "error.no_results_to_export": "No image waits for review with a suggestion. Either no version is current, every image is labeled or kept to measure, or the current version has not suggested yet for the images added after it (Models, Versions, “Suggest with this version”).",
   "error.archive_exists": "A file with this name already exists. An export never overwrites anything: choose another name or folder.",
+  "error.archive_file_too_large": "The archive holds a JSON file that is too large to import: {file} (the limit is {max_mb} MB). Nothing was imported.",
   "error.archive_damaged": "The archive is damaged: a file is missing or does not match the manifest. Nothing was imported. Export the project again.",
   "error.archive_newer_format": "The archive was made by a newer version of Continuous Learning (format {found}; this version reads up to {supported}). Update the app to import it. Nothing was imported.",
   "error.archive_invalid": "This file is not a project archive of Continuous Learning, or it is incomplete (a copy or a download that did not finish). Nothing was imported.",

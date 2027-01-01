@@ -106,6 +106,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "archive_invalid": HTTPStatus.UNPROCESSABLE_ENTITY,
     "archive_newer_format": HTTPStatus.UNPROCESSABLE_ENTITY,
     "archive_damaged": HTTPStatus.UNPROCESSABLE_ENTITY,
+    "archive_file_too_large": HTTPStatus.UNPROCESSABLE_ENTITY,
     "export_output_format": HTTPStatus.UNPROCESSABLE_ENTITY,
     "export_format_type": HTTPStatus.UNPROCESSABLE_ENTITY,
     "export_option_type": HTTPStatus.UNPROCESSABLE_ENTITY,
