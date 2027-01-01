@@ -1,0 +1,1 @@
+- Video: accepting or correcting a suggested box or mask keeps its track, unless the frame already has an object of that track or the mask splits into several objects.

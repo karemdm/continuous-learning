@@ -93,6 +93,14 @@ def test_a_traced_polygon_keeps_its_hole():
     assert len(made["holes"]) == 1 and len(made["points"]) == 4
 
 
+def test_an_accepted_mask_keeps_its_track_only_as_one_object():
+    result = answer(block({**suggestion(1), "track": 3}), ReviewOp("s1", "accept"))
+    assert result.block.objects[0]["track"] == 3
+    mask = pixels(0, 0, 3, 3) | pixels(8, 8, 12, 12)
+    split = answer(block({**suggestion(1), "track": 3}), ReviewOp("s1", "accept"), load=lambda item: mask)
+    assert len(split.block.objects) == 2 and all("track" not in item for item in split.block.objects)
+
+
 def test_a_region_with_two_parts_makes_two_objects_and_the_batch_marks_them():
     mask = pixels(0, 0, 3, 3) | pixels(8, 8, 12, 12)
     result = answer(

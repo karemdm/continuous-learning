@@ -7,6 +7,7 @@ from continuous_learning.labeling.boxes.review import (
     box_suggestions,
     checked_by,
     contradicting,
+    kept_track,
     live_guess,
     rejection,
     review_boxes,
@@ -84,6 +85,18 @@ def test_batch_accept_is_accepted_batch():
     after, updated = review_boxes(block(), ReviewOp("s1", "accept"), True, STAMP)
     assert after.objects[-1]["source"] == "accepted_batch" and after.objects[-1]["via"] == "batch"
     assert updated["by"] == "accepted_batch"
+
+
+def test_an_accepted_suggestion_keeps_its_track_unless_the_frame_already_holds_it():
+    tracked = tuple({**item, "track": 5} if item["id"] == "s3" else item for item in guesses())
+    after, _updated = review_boxes(block(suggestions=tracked), ReviewOp("s3", "accept"), True, STAMP)
+    assert (after.objects[-1]["track"], after.objects[-1]["source"]) == (5, "accepted_batch")
+    held = ({"id": "o1", "kind": "box", "class": "c1", "bbox": [0, 0, 0.1, 0.1], "track": 5},)
+    assert kept_track(tracked[2], held) is None and kept_track(guesses()[0], ()) is None
+    after, _updated = review_boxes(
+        block(objects=held, suggestions=tracked), ReviewOp("s3", "accept"), False, STAMP
+    )
+    assert "track" not in after.objects[-1]
 
 
 def test_correct_changes_the_class_and_keeps_what_was_suggested():
