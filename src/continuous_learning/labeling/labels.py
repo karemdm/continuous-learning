@@ -96,6 +96,7 @@ from continuous_learning.labeling.classes.queries import LabelQueries
 from continuous_learning.labeling.classes.suggestions import ClassSuggestions
 from continuous_learning.labeling.followed import FollowLabels
 from continuous_learning.labeling.shapes.imports import ShapeImports
+from continuous_learning.labeling.suggestion_tracks import SuggestionTracks
 
 
 class Labels(
@@ -107,6 +108,7 @@ class Labels(
     SuggestionDrops,
     ObjectMoves,
     FollowLabels,
+    SuggestionTracks,
 ):
     """The labels of the annotation types of the projects of a workspace.
 
