@@ -139,5 +139,11 @@ def test_the_type_column_of_the_projects_list_is_wide_enough_for_two_chips_a_lin
     assert ".projects-table td.cell-type { min-inline-size: 17rem; }" in css
 
 
+def test_the_type_column_gives_room_to_the_row_menu_below_1200px_so_the_table_does_not_scroll():
+    css = read_static("css", "projects.css")
+    narrow = css.split("@media (max-width: 1199px) {", 1)[1].split("\n", 1)[0]
+    assert ".projects-table td.cell-type { min-inline-size: 13rem; }" in narrow
+
+
 def test_the_note_under_the_classes_table_keeps_a_section_gap():
     assert ".class-table + p { margin-block-start: var(--space-3); }" in read_static("css", "projects.css")
