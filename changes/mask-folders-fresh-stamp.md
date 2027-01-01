@@ -1,0 +1,1 @@
+- Fixed: on Windows, an export right after a new mask folder could leave that folder's masks out of the archive.

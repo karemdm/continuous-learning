@@ -1,4 +1,6 @@
 import json
+import os
+import time
 
 from continuous_learning.archive import contents
 from continuous_learning.archive.contents import (
@@ -6,6 +8,7 @@ from continuous_learning.archive.contents import (
     DATA,
     EMBEDDINGS,
     LOG,
+    STAMP_TICK_NS,
     UNFINISHED,
     UNKNOWN,
     VIDEOS,
@@ -175,3 +178,13 @@ def test_the_mask_folders_are_listed_again_once_one_is_added(tmp_path):
     assert folders.now() == {"00ab"}
     write(tmp_path / "masks" / "0cde" / "o1-x.png")
     assert folders.now() == {"00ab", "0cde"}
+
+
+def test_a_mask_folder_time_is_trusted_only_once_it_is_older_than_a_clock_tick(tmp_path):
+    write(tmp_path / "masks" / "00ab" / "o1-x.png")
+    folders = MaskFolders(tmp_path)
+    assert folders.now() == {"00ab"}
+    assert folders.stamp is None
+    os.utime(tmp_path / "masks", ns=(time.time_ns() - 10 * STAMP_TICK_NS,) * 2)
+    assert folders.now() == {"00ab"}
+    assert folders.stamp == (tmp_path / "masks").stat().st_mtime_ns

@@ -25,6 +25,7 @@ Out stay, counted by reason in the manifest:
 
 import json
 import os
+import time
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -45,6 +46,7 @@ EMBEDDINGS = "embeddings"
 LOG = "log"
 UNFINISHED = "unfinished"
 UNKNOWN = "unknown"
+STAMP_TICK_NS = 2_000_000_000  # the coarsest clock tick of a folder time, on FAT
 
 # The folders of a project folder (its other files lie at its top)
 PROJECT_FOLDERS = frozenset(
@@ -249,7 +251,8 @@ class MaskFolders:
     """The images of a project that have a folder of masks, listed again only when ``masks/`` changed.
 
     Adding or removing the folder of an image changes the time ``masks/`` was last changed, so one ``stat``
-    tells whether the list still holds; most exports list it once.
+    tells whether the list still holds; most exports list it once. A time too close to the listing is not
+    trusted, as some file systems keep it through a change made within the same clock tick.
 
     Attributes:
         folder: ``masks/`` of the project.
@@ -271,9 +274,11 @@ class MaskFolders:
         try:
             stamp = self.folder.stat().st_mtime_ns
             if stamp != self.stamp:
+                listed_at = time.time_ns()
                 with os.scandir(self.folder) as found:
                     self.names = frozenset(entry.name for entry in found if entry.is_dir())
-                self.stamp = stamp
+                # A change within the same clock tick may keep this time, so a fresh one is not trusted.
+                self.stamp = stamp if listed_at - stamp > STAMP_TICK_NS else None
         except (FileNotFoundError, NotADirectoryError):
             self.stamp, self.names = None, frozenset()
         return self.names
