@@ -6,6 +6,7 @@
 import { clampBox, cycleIndex, groupShift, minH, minW, nextBoxId, resizeBox, shiftBox } from "./box-geometry.js";
 import { DUPLICATE_SHIFT, NEW_BOX_SHARE } from "./box-editor-state.js";
 import { withFlag } from "../object-flags.js";
+import { confirmed, settled, withTrack } from "../object-tracks.js";
 import { describe, detailText, paintHover, render, showCorner, sizeText } from "./box-editor-view.js";
 
 /**
@@ -290,7 +291,7 @@ function duplicate(s, id) {
   }
   const [x, y, w, h] = box.bbox;
   const bbox = clampBox([Math.min(x + DUPLICATE_SHIFT, 1 - w), Math.min(y + DUPLICATE_SHIFT, 1 - h), w, h], minW(s), minH(s));
-  const copy = { ...box, id: nextBoxId(s.taken), bbox, source: "human" };
+  const copy = confirmed(withTrack({ ...box, id: nextBoxId(s.taken), bbox, source: "human" }, null));  // another object: no track
   choose(s, copy.id);
   commit(s, [...s.boxes, copy], "add");
   tell(s);
@@ -356,6 +357,37 @@ function setFlag(s, id, name, on) {
     return false;
   }
   commit(s, s.boxes.map((item) => (item.id === id ? withFlag(item, name, on) : item)), "flag");
+  return true;
+}
+
+/**
+ * Give a box a track (the Track of the Shapes list), or take it away.
+ * @param {Object} s - the state of the editor (`createEditorState`).
+ * @param {string} id - the box id.
+ * @param {number|null} track - the track (from 1), or null for none.
+ * @returns {boolean} true when the box changed.
+ */
+function setTrack(s, id, track) {
+  const box = s.boxes.find((item) => item.id === id);
+  if (!box || (box.track ?? null) === track) {
+    return false;
+  }
+  commit(s, s.boxes.map((item) => (item.id === id ? withTrack(item, track) : item)), "track");
+  return true;
+}
+
+/**
+ * Confirm a box filled between the keyframes of its track as it is: it loses its mark and counts as given by a person.
+ * @param {Object} s - the state of the editor (`createEditorState`).
+ * @param {string} id - the box id.
+ * @returns {boolean} true when the box had the mark.
+ */
+function confirmFilled(s, id) {
+  const box = s.boxes.find((item) => item.id === id);
+  if (box?.interpolated !== true) {
+    return false;
+  }
+  commit(s, s.boxes.map((item) => (item.id === id ? confirmed(item) : item)), "confirm");
   return true;
 }
 
@@ -435,6 +467,8 @@ export const EDITOR_API = {
   deleteBox,
   setClassOfSelected,
   setFlag,
+  setTrack,
+  confirmFilled,
   cancel,
   walk,
   atEdge,
@@ -452,12 +486,13 @@ export const EDITOR_API = {
  * @param {boolean} [keyed=false] - true for a press of the arrow keys: the screen joins a run of them in one undo step.
  */
 export function commit(s, next, kind, keyed = false) {
-  s.boxes = next;
-  for (const box of next) {
+  const boxes = settled(s.boxes, next);  // a filled box a person moved or reclassified is a keyframe from now on
+  s.boxes = boxes;
+  for (const box of boxes) {
     s.taken.add(box.id);
   }
   render(s);
-  s.onCommit(next.map((box) => ({ ...box, bbox: [...box.bbox] })), kind, keyed);
+  s.onCommit(boxes.map((box) => ({ ...box, bbox: [...box.bbox] })), kind, keyed);
 }
 
 /**

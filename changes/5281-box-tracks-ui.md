@@ -1,0 +1,1 @@
+- Label screen of boxes: on a frame of a video, the Shapes tab gives the selected box a track, and "Fill between keyframes" puts a box of that track on every frame between two frames where it was drawn with the same class; a filled box is drawn dashed and does not teach until a person moves, resizes or confirms it.

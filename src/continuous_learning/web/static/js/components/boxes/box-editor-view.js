@@ -8,6 +8,7 @@ import { boxSizeText, formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { drawOrder } from "./box-pick.js";
 import { fitChips, keepChipsInside, tickCrowdedChips } from "../chip-fit.js";
+import { trackText } from "../object-tracks.js";
 import { shapeChip } from "../shapes/shape-chip.js";
 import { sourceOfShape } from "../shapes/shape-words.js";
 import { DENSE_BOXES_FROM, handlesFor, place } from "./box-geometry.js";
@@ -123,8 +124,8 @@ function isDimmed(s, box) {
 }
 
 /**
- * Build the element of one box: its outline, its chip (the class name; its place in the list and its source too when the
- * box is selected or hovered) and, when it is the only box selected with the select tool, its handles (with several
+ * Build the element of one box: its outline (dashed while the box is filled between keyframes of its track), its chip
+ * (the class name and the track; its place in the list and its source too when the box is selected or hovered) and, when it is the only box selected with the select tool, its handles (with several
  * selected a handle would seem to resize them all, so none is drawn: a drag moves the group).
  * @param {Object} s - the state of the editor (`createEditorState`).
  * @param {{id: string, class_id: string, bbox: number[], source: string}} box - the box.
@@ -139,9 +140,10 @@ function shapeNode(s, box, rect) {
     class: "box-shape",
     "data-box": box.id,
     role: "img",
-    "aria-label": describe(s, box),
+    "aria-label": [describe(s, box), trackText(box, t)].filter(Boolean).join(", "),
     style: `--c: ${item ? item.color : "#808080"}`,
   });
+  node.classList.toggle("is-interpolated", box.interpolated === true);  // filled between keyframes: dashed
   node.classList.toggle("is-selected", selected);
   node.classList.toggle("is-hovered", hovered);
   node.classList.toggle("is-dimmed", isDimmed(s, box));
@@ -150,6 +152,9 @@ function shapeNode(s, box, rect) {
   const screenH = box.bbox[3] * rect.height;
   const label = shapeChip(item, box, s.boxes.indexOf(box) + 1);
   label.classList.toggle("is-inside", box.bbox[1] * rect.height < CHIP_ROOM);
+  if (box.track) {
+    label.querySelector(".box-chip-name").after(el("span", { class: "box-chip-track", text: trackText(box, t, true) }));
+  }
   node.append(label);
   if (selected && s.group.size === 1 && s.tool === "select") {
     node.append(...handlesFor(screenW, screenH, window.matchMedia(COARSE).matches).map((handle) => el("span", { class: "box-handle", "data-handle": handle, "aria-hidden": "true" })));

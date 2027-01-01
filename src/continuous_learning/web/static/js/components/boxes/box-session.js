@@ -15,6 +15,7 @@
 import { ApiError, api } from "../../shell/api.js";
 import { typePath } from "../../shell/types.js";
 import { flagBody, flagsRead } from "../object-flags.js";
+import { trackBody, trackRead } from "../object-tracks.js";
 import { ringBounds } from "../shapes/polygon-geometry.js";
 import { mergeStates } from "./box-merge.js";
 
@@ -107,7 +108,7 @@ export function stateFrom(out, shapes = false) {
     ? (out.objects ?? []).filter((item) => SHAPE_KINDS.has(item.kind)).map(shapeItem)
     : (out.objects ?? [])
       .filter((item) => item.kind === "box")
-      .map((item) => ({ id: item.id, class_id: item.class_id ?? item.class, bbox: [...item.bbox], source: item.source ?? "human", ...flagsRead(item) }));
+      .map((item) => ({ id: item.id, class_id: item.class_id ?? item.class, bbox: [...item.bbox], source: item.source ?? "human", ...flagsRead(item), ...trackRead(item) }));
   const rejected = (out.rejected ?? [])
     .filter((row) => Array.isArray(row.bbox))
     .map((row) => ({ class_id: row.class_id, model: row.model ?? null, at: row.at ?? null, forgotten_at: row.forgotten_at ?? null }));
@@ -175,7 +176,7 @@ async function shapeOf(s, imageId, box, before) {
 async function bodyOf(s, imageId, sending, saved) {
   const marks = { rev: saved.rev, complete: sending.complete, absent: sending.absent };
   if (!s.shapes) {
-    return { ...marks, boxes: sending.boxes.map((box) => ({ id: box.id, class_id: box.class_id, bbox: box.bbox, source: box.source, ...flagBody(box) })) };
+    return { ...marks, boxes: sending.boxes.map((box) => ({ id: box.id, class_id: box.class_id, bbox: box.bbox, source: box.source, ...flagBody(box), ...trackBody(box) })) };
   }
   const before = new Map(saved.boxes.map((box) => [box.id, box]));
   const bodies = await Promise.all(sending.boxes.map((box) => shapeOf(s, imageId, box, before)));
@@ -526,6 +527,21 @@ function keepTheirs(s, imageId, theirs) {
 }
 
 /**
+ * Forget what the session holds of the other images, after the server changed labels for another reason (a track
+ * filled between its keyframes), so the next visit reads them again. An image with a write on its way or waiting is
+ * kept, and so is the one on screen.
+ * @param {Object} s - the state of the session.
+ * @param {string|null} keepId - the image on screen.
+ */
+function forget(s, keepId) {
+  for (const [imageId, item] of [...s.images]) {
+    if (imageId !== keepId && item.timer === null && item.writing === null && item.held !== true) {
+      s.images.delete(imageId);
+    }
+  }
+}
+
+/**
  * Save every image that has a change waiting (the page is left or another image opens).
  * @param {Object} s - the state of the session.
  * @returns {Promise<void>} resolves when the writes ended.
@@ -551,7 +567,7 @@ async function flush(s) {
  * @param {number} [options.delay] - how long after the last change the save starts, ms.
  * @returns {Object} the session: `load`, `state`, `seen`, `change`, `stage`, `keep`, `discard`, `isStaged`
  *   (a staged state is on screen and in the history but never written until `keep` or a `change`), `adopt`, `undo`, `redo`, `canUndo`, `canRedo`,
- *   `keepMine`, `keepBoth`, `keepTheirs`, `latest` (the label as the server has it now, or null), `flush`, `settle` (saves one image now and resolves when the server has it) and
+ *   `keepMine`, `keepBoth`, `keepTheirs`, `latest` (the label as the server has it now, or null), `forget` (drops the other images, to read them again), `flush`, `settle` (saves one image now and resolves when the server has it) and
  *   `pending`.
  */
 export function createBoxSession({ projectId, type, shapes = false, onSave, onSaved, onConflict, onGone = () => undefined, maskPng = null, delay = SAVE_DELAY_MS }) {
@@ -575,6 +591,7 @@ export function createBoxSession({ projectId, type, shapes = false, onSave, onSa
     keepBoth: (imageId, theirs, mine, base) => keepBoth(s, imageId, theirs, mine, base),
     keepTheirs: (imageId, theirs) => keepTheirs(s, imageId, theirs),
     latest: (imageId) => latest(s, imageId),
+    forget: (keepId) => forget(s, keepId),
     flush: () => flush(s),
     settle: (imageId) => (s.images.has(imageId) ? (keep(s, imageId), write(s, imageId)) : Promise.resolve()),
     pending: () => [...s.images.values()].some((item) => item.timer !== null || item.writing !== null),

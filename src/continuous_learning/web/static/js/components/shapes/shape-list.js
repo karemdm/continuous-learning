@@ -26,6 +26,7 @@ import { icon } from "../../shell/icons.js";
 import { COARSE } from "../boxes/box-editor-state.js";
 import { classSwatch } from "../class-chip.js";
 import { createFlagBox, flagsText } from "../object-flags.js";
+import { trackText } from "../object-tracks.js";
 import { levelText } from "../provenance-chip.js";
 
 const SOURCE_ICON = { human: "person", corrected: "edit" };
@@ -87,12 +88,13 @@ function ignoreHideAll() {}
  *   when they are shown again.
  * @param {Function} [options.onDeleteAll] - called when the button of the header deletes every box of the image (it
  *   asks first); without it the header has no such button.
+ * @param {HTMLElement|null} [options.extra] - a group shown under the flags of the selected object (the Track of a box).
  * @returns {Object} the list: `element`, `update(boxes, selectedId, marks, guesses, guessId)`, `setHover(id, guess)`,
  *   `count()`, `total()`, `refresh()`, `allHidden()`, `setAllHidden(on)` and `resetView()` (every box shown again, for the next
  *   image).
  */
-export function createShapeList({ classOf, describe, sizeOf, detailOf = sizeOf, onSelect, onHover, onDelete, onPresent, onDuplicate, onFlag, onVisibility, onHideAll = ignoreHideAll, onDeleteAll = null, words = t }) {
-  const s = createState({ classOf, describe, sizeOf, detailOf, onSelect, onHover, onDelete, onPresent, onDuplicate, onFlag, onVisibility, onHideAll, onDeleteAll, words });
+export function createShapeList({ classOf, describe, sizeOf, detailOf = sizeOf, onSelect, onHover, onDelete, onPresent, onDuplicate, onFlag, onVisibility, onHideAll = ignoreHideAll, onDeleteAll = null, extra = null, words = t }) {
+  const s = createState({ classOf, describe, sizeOf, detailOf, onSelect, onHover, onDelete, onPresent, onDuplicate, onFlag, onVisibility, onHideAll, onDeleteAll, extra, words });
   s.list.addEventListener("keydown", (event) => onListKey(s, event));
   paint(s);
   return {
@@ -124,7 +126,7 @@ function createState(options) {
   s.empty = el("p", { class: "muted shape-list-empty" });
   s.list = el("ul", { class: "shape-list", role: "listbox", "aria-multiselectable": "true" });
   s.flags = createFlagBox({ words: s.words, onToggle: s.onFlag });
-  s.element = el("div", { class: "shape-panel" }, el("div", { class: "shape-head" }, s.title, el("span", { class: "shape-head-actions" }, s.eyeAll, s.deleteAll)), s.empty, s.list, s.flags.element, s.footer);
+  s.element = el("div", { class: "shape-panel" }, el("div", { class: "shape-head" }, s.title, el("span", { class: "shape-head-actions" }, s.eyeAll, s.deleteAll)), s.empty, s.list, s.flags.element, s.extra, s.footer);
   return s;
 }
 
@@ -351,7 +353,7 @@ function paintRow(s, box, guess, selectedKey, index) {
   const name = item ? item.name : box.class_id;
   const tab = key === selectedKey || (selectedKey === null && index === 0) ? "0" : "-1";
   const number = words("ui.boxes.shapes.number", { number: index + 1 });
-  const marks = guess ? "" : flagsText(box, words, true);
+  const marks = guess ? "" : [trackText(box, words, true), flagsText(box, words, true)].filter(Boolean).join(" ");
   const [eye, actions] = actionsOf(s, box, name, number, tab, guess);
   const source = guess
     ? el("span", { class: "shape-source shape-level muted", text: levelText(box.level), title: words("ui.boxes.shapes.suggested") })
@@ -363,7 +365,7 @@ function paintRow(s, box, guess, selectedKey, index) {
       role: "option",
       tabindex: tab,
       "aria-selected": String(key === selectedKey || (!guess && s.chosen.has(box.id))),
-      "aria-label": guess ? s.describe(box, guess) : [s.describe(box, guess), flagsText(box, words)].filter(Boolean).join(", "),
+      "aria-label": guess ? s.describe(box, guess) : [s.describe(box, guess), trackText(box, words), flagsText(box, words)].filter(Boolean).join(", "),
       "data-box": box.id,
       "data-guess": guess ? "yes" : "no",
     },

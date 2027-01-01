@@ -313,3 +313,26 @@ def test_try_again_saves_an_image_whose_write_failed_and_a_conflict_without_the_
     assert shown["puts"] == 3
     assert ["saved", "i1", 5] in shown["events"]
     assert ["conflict", "i1", 9, 5] in shown["events"]  # with the revision this tab saved last
+
+
+@needs_node
+def test_a_box_keeps_its_track_and_mark_and_forget_drops_the_other_images_that_wait_for_nothing():
+    shown = node_run(
+        MODULE,
+        SERVER
+        + """
+        const box = { id: "o1", kind: "box", class: "c1", bbox: [0.1, 0.1, 0.2, 0.2], track: 3, interpolated: true };
+        session.adopt("i1", { rev: 1, complete: false, absent: [], objects: [box] });
+        session.adopt("i2", { rev: 1, complete: false, absent: [], objects: [{ ...box, track: undefined, interpolated: undefined }] });
+        const read = session.state("i1").boxes[0];
+        session.change("i1", { ...session.state("i1"), complete: true });
+        await session.flush();
+        session.adopt("i3", { rev: 1, complete: false, absent: [], objects: [] });
+        session.change("i3", { ...session.state("i3"), complete: true });  // waits to be written
+        session.forget("i1");
+        return { read, sent: requests[0][2].boxes[0], kept: ["i1", "i2", "i3"].map((id) => session.state(id) !== null) };
+        """,
+    )
+    assert shown["read"]["track"] == 3 and shown["read"]["interpolated"] is True
+    assert shown["sent"]["track"] == 3 and shown["sent"]["interpolated"] is True
+    assert shown["kept"] == [True, False, True]  # the image on screen and one with a write waiting stay

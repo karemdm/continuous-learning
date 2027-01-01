@@ -354,7 +354,8 @@ export function buildQueue(s) {
 }
 
 /**
- * Read the list again after a class was given to a range of frames, with the image on screen kept where it is.
+ * Read the list and the counts again after a class was given to a range of frames, with the image on screen kept
+ * where it is.
  * @param {Object} s - the state of the screen.
  * @returns {Promise<boolean>} resolves when the list is in.
  */
@@ -362,6 +363,7 @@ async function rangeGiven(s) {
   const image = s.queue.current();
   const loaded = await s.queue.reload(s.filter, image ? { id: image.id, index: s.queue.index() } : null);
   s.frames.reread();
+  await refreshSummary(s);
   return loaded;
 }
 

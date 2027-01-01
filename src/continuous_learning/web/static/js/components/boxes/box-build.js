@@ -12,6 +12,7 @@ import { anchorToasts } from "../../shell/toast.js";
 import { isObjectType, typePath } from "../../shell/types.js";
 import { createErrorLayer } from "./box-error-layer.js";
 import { createBoxSession } from "./box-session.js";
+import { createTrackPanel, fillTrack } from "./box-track-panel.js";
 import { createBoxThreshold } from "./box-threshold.js";
 import { createClassPicker } from "../class-picker.js";
 import { createDrawMode } from "../draw-mode.js";
@@ -295,6 +296,14 @@ export function buildPanels(s) {
   s.q("#label-learn").append(s.learn.button);
   s.q("#label-auto").append(s.learn.autoBar);  // fold + autoLearn always draw the bar
   s.q("#label-learn-card").append(s.learn.card);
+  s.tracks = s.shaped ? null : createTrackPanel({
+    projectId: s.project.id,
+    type: s.project.type,
+    nameOf: (id) => s.byId.get(id)?.name ?? id,
+    onTrack: (id, track) => s.editor.setTrack(id, track),
+    onConfirm: (id) => s.editor.confirmFilled(id),
+    onFill: (track) => fillTrack(s, track),
+  });
   s.shapes = createShapeList({
     classOf: (id) => s.byId.get(id),
     describe: (box, guess) => (guess ? s.review.describeOne(box.id) : s.editor.describe(box)),
@@ -310,6 +319,7 @@ export function buildPanels(s) {
     onVisibility: (hidden, isolated, guesses) => rowsVisibility(s, hidden, isolated, guesses),
     onHideAll: (on) => hideAll(s, on),
     onDeleteAll: () => removeAllBoxes(s),
+    extra: s.tracks?.element ?? null,
   });
   s.draw.save.addEventListener("click", () => s.retryLast?.());  // the sign of a failed save retries it
   s.auto = s.q("#label-advance");

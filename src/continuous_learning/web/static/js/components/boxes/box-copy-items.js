@@ -2,10 +2,12 @@
  * The objects a copy of the previous image places on the image on screen (`box-copy.js`): each one is a fresh object of
  * the person (`source: "human"`, whoever drew the original), without its id (the copy gives the ids). A box and a
  * polygon are copied from the state of the source image; a mask is read from its stored PNG onto the grid of the
- * image on screen, so its pixels are saved with the copy.
+ * image on screen, so its pixels are saved with the copy. A box keeps its track: on another frame of a video it is the
+ * same object.
  * @module components/boxes/box-copy-items
  */
 
+import { withTrack } from "../object-tracks.js";
 import { maskUrl } from "./box-data.js";
 
 /**
@@ -26,7 +28,7 @@ function cloneItem(item) {
   if (item.kind === "polygon") {
     return { kind: "polygon", class_id: item.class_id, points: item.points.map((point) => [...point]), holes: cloneRings(item.holes ?? []), bbox: [...item.bbox], source: "human" };
   }
-  return { class_id: item.class_id, bbox: [...item.bbox], source: "human" };
+  return withTrack({ class_id: item.class_id, bbox: [...item.bbox], source: "human" }, item.track ?? null);  // the same object on another frame
 }
 
 /**

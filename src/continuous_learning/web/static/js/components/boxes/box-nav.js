@@ -78,6 +78,7 @@ export function showImage(s, index, image) {
   s.q("#label-save").hidden = !image || s.q("#label-save").dataset.state !== "error";
   s.q("#label-dimensions").textContent = image ? t("ui.data.lightbox.dimensions", { width: formatNumber(image.width), height: formatNumber(image.height) }) : "";
   s.frames?.show(image);
+  s.tracks?.load(image);  // the tracks of its video, for the Track of a selected box
   s.selectedId = null;
   s.selectedIds = [];
   s.editor.setBoxes([]);

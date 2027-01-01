@@ -93,3 +93,32 @@ def test_select_all_takes_the_boxes_shown_and_a_range_runs_from_the_selected_box
     assert shown["out"] == {"ids": ["b", "c"], "selected": "c"}
     assert shown["kept"] == ["b"]
     assert shown["alone"] == "b"
+
+
+@needs_node
+def test_a_box_takes_a_track_and_a_filled_box_loses_its_mark_when_confirmed_or_moved():
+    shown = dom_run(
+        ("components", "boxes", "box-editor-api.js"),
+        SEVERAL
+        + """
+        const marks = () => api.boxes().map((item) => [item.id, item.track ?? null, item.interpolated ?? false]);
+        api.setBoxes([{ ...box("a", [0, 0, 0.1, 0.1]), track: 1, interpolated: true }, { ...box("b", [0.5, 0.5, 0.1, 0.1]), track: 2, interpolated: true }]);
+        const given = [api.setTrack("a", 4), api.setTrack("a", 4)];
+        const withTrack = marks();
+        const node = s.shapes.querySelector('[data-box="a"]');
+        const drawn = [node.classList.contains("is-interpolated"), node.querySelector(".box-chip-track")?.textContent ?? null];
+        const confirmedNow = [api.confirmFilled("a"), api.confirmFilled("a")];
+        api.select("b");
+        api.nudge(5, 0);
+        api.duplicate("b");
+        api.setTrack("b", null);
+        return { given, withTrack, drawn, confirmedNow, after: marks(), kinds: log.commits.map(([kind]) => kind) };
+        """,
+    )
+    assert shown["given"] == [True, False]  # the same track again changes nothing
+    assert shown["withTrack"] == [["a", 4, True], ["b", 2, True]]  # a track alone keeps the mark
+    assert shown["drawn"] == [True, "ui.boxes.track.mark"]  # dashed, with its track on the chip
+    assert shown["confirmedNow"] == [True, False]
+    assert shown["after"][:2] == [["a", 4, False], ["b", None, False]]  # moved: a keyframe from now on
+    assert shown["after"][2][1:] == [None, False]  # a duplicate is another object
+    assert shown["kinds"] == ["track", "confirm", "move", "add", "track"]

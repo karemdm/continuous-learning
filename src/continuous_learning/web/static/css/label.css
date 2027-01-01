@@ -494,6 +494,11 @@
 .frame-ruler-cell[data-current="true"] { block-size: 20px; background: var(--text); }
 .frame-range { flex: 0 0 auto; display: flex; align-items: center; gap: var(--space-2); }
 .frame-range[hidden], .frame-range > [hidden] { display: none; }
+/* the buttons of a range keep their words where the toolbar folds its buttons into icons; the ruler wraps them to
+   a line of their own when the strip needs the room */
+.label-toolbar .frame-range > .btn.btn-sm:is(.frame-range-start, .frame-range-apply):not(.btn-icon) { flex: none; inline-size: auto; padding-inline: 10px; white-space: nowrap; }
+.label-toolbar > .frame-ruler:has(> .frame-range) { flex-wrap: wrap; row-gap: var(--space-1); }
+.frame-ruler > .frame-range { margin-inline-start: auto; }
 
 /* a bottom bar under 1200 px (a 1920 px window with the queue and the side panel open, a narrower window) is
    narrower than its buttons with their text: the secondary buttons show their icon only (the text stays for screen
