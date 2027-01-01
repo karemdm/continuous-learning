@@ -176,3 +176,35 @@ def test_keep_is_off_while_the_share_would_keep_nothing():
         """,
     )
     assert shown == [True, False]
+
+
+@needs_node
+def test_keeping_a_selection_names_the_in_progress_images_and_the_ones_left_to_teach():
+    shown = dom_run(
+        ("components", "reserve-dialog.js"),
+        RESERVE_PAGE
+        + """
+        globalThis.fetch = async (url, init) => {
+          const body = init?.body ? JSON.parse(init.body) : null;
+          const answer = { updated: ["i1"], failed: [{ image_id: "i2", code: "last_example", params: { image: "i2", class: "c2" } }] };
+          return { ok: true, status: 200, headers: new Headers(), json: async () => (body ? answer : {}) };
+        };
+        const images = [{ id: "i1", boxes: 2, status: "complete" }, { id: "i2", boxes: 1, status: "in_progress" }];
+        mod.startReserveSelected({ project, images, onDone() {} });
+        const lines = [...dialog().querySelectorAll("p")].map((line) => line.textContent).filter(Boolean);
+        confirm();
+        await tick();
+        await tick();
+        return { lines, toast: document.querySelector("#toasts").textContent, none: mod.keptBackText([{ code: "not_reservable" }], []) };
+        """,
+    )
+    assert shown["lines"] == [
+        "ui.reference.reserve.body",
+        "ui.reference.reserve.keeps_one",
+        "ui.reference.reserve.in_progress",
+        "ui.reference.reserve.effect",
+    ]
+    assert (
+        "ui.reference.reserve.done" in shown["toast"] and "ui.reference.reserve.kept_back" in shown["toast"]
+    )
+    assert shown["none"] == ""

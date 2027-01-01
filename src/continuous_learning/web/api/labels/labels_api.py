@@ -244,7 +244,8 @@ def type_reserve_labels(
 
     Give ``image_ids`` to keep those images, or ``percent`` to keep that share of each class, drawn at random
     among the labelled images that are not kept yet. An image without a label, or that already has a
-    reference, is listed in ``failed`` with ``not_reservable``.
+    reference, is listed in ``failed`` with ``not_reservable``; one whose keeping would leave a class with no
+    image to teach stays an example, listed with ``last_example`` and that ``class``.
 
     Args:
         project_id: the project id.

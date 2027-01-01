@@ -98,6 +98,7 @@ def test_none_of_these_chosen_over_a_suggestion_answers_it_and_is_counted_in_the
 def test_a_set_chosen_while_the_suggestion_is_hidden_for_the_measure_is_a_persons(labels, several):
     first = image_id(1)
     labels.set_classes(several, first, ["c001"], 0)
+    labels.set_classes(several, image_id(2), ["c001"], 0)  # an example of the class stays
     labels.reserve(several, [first])  # kept to measure: the suggestion stays hidden
     guess = {"class": "c001", "score": 0.9, "level": "likely", "model": 2, "run": "j1"}
     labels.suggest_many(several, [(first, guess)])
@@ -133,7 +134,8 @@ def test_several_classes_move_into_the_reference_and_back(labels, several):
     first, second = image_id(1), image_id(2)
     labels.set_classes(several, first, ["c001", "c003"], 0)
     labels.set_classes(several, second, [], 0)
-    assert labels.reserve(several, [first, second, image_id(3)]).updated == (first, second)
+    labels.set_classes(several, image_id(3), ["c001", "c003"], 0)  # an example of each class stays
+    assert labels.reserve(several, [first, second]).updated == (first, second)
     kept = labels.get(several, first)
     assert (kept.image_classes, kept.complete, kept.reference.image_classes) == ((), False, ("c001", "c003"))
     assert kept.reference.to_json()["classes"] == ["c001", "c003"]
@@ -537,6 +539,8 @@ def test_every_write_says_how_it_was_made(labels, pid, ids):
 def test_reserving_moves_the_class_into_the_reference_and_promoting_gives_it_back(labels, pid, ids):
     labels.set_class(pid, ids[0], "c001", 0)
     labels.set_class(pid, ids[1], "c002", 0)
+    labels.set_class(pid, ids[3], "c001", 0)  # an example of each class stays
+    labels.set_class(pid, ids[4], "c002", 0)
     report = labels.reserve(pid, [ids[0], ids[0], ids[1], ids[2]])
     assert report.updated == (ids[0], ids[1])
     assert [(item.image_id, item.code) for item in report.failed] == [(ids[2], "not_reservable")]
@@ -548,7 +552,7 @@ def test_reserving_moves_the_class_into_the_reference_and_promoting_gives_it_bac
         None,
     )
     summary = labels.summary(pid)
-    assert (summary.reference.total, summary.reference.per_class["c001"], summary.labeled) == (2, 1, 0)
+    assert (summary.reference.total, summary.reference.per_class["c001"], summary.labeled) == (2, 1, 2)
     assert labels.reserve(pid, [ids[0]]).failed[0].code == "not_reservable"  # already kept
     assert labels.promote_reference(pid, [ids[0]]).updated == (ids[0],)
     assert labels.get(pid, ids[0]).class_label.class_id == "c001"
@@ -656,11 +660,15 @@ def test_keeping_then_using_as_examples_gives_back_what_a_person_gave_with_its_p
     labels, pid, ids, boxes_project, shapes_project
 ):
     bpid, bids = boxes_project
-    labels.set_boxes(bpid, bids[0], [box("c002", [0.1, 0.1, 0.5, 0.5]), box("c003", [0.5, 0.5, 0.4, 0.4])], 0)
+    drawn = [box("c002", [0.1, 0.1, 0.5, 0.5]), box("c003", [0.5, 0.5, 0.4, 0.4])]
+    labels.set_boxes(bpid, bids[0], drawn, 0)
+    labels.set_boxes(bpid, bids[1], drawn, 0)  # an example of each class stays
     labels.set_class(pid, ids[0], "c001", 0, how="key")
+    labels.set_class(pid, ids[1], "c001", 0)
     spid, sids = shapes_project
     shape = ShapeInput(None, "c002", "mask", mask=block_mask(0, 0, 10, 10))
     labels.set_shapes(spid, sids[0], [shape], 0, annotation_type="segmentation")
+    labels.set_shapes(spid, sids[1], [shape], 0, annotation_type="segmentation")
     cases = [
         (bpid, bids[0], "detection"),
         (pid, ids[0], "classification"),
@@ -677,3 +685,19 @@ def test_keeping_then_using_as_examples_gives_back_what_a_person_gave_with_its_p
             before.updated,
         ), kind  # drawn, not imported: same source, via and time
         assert after.rev == before.rev + 2 and after.reference is None
+
+
+def test_keeping_a_selection_leaves_each_class_an_image_to_teach(labels, pid, ids, boxes_project):
+    for position, iid in enumerate(ids[:3]):
+        labels.set_class(pid, iid, "c001" if position < 2 else "c002", 0)
+    report = labels.reserve(pid, ids[:3])
+    assert report.updated == (ids[0],)  # the second c001 and the only c002 are the last that teach them
+    assert sorted((item.image_id, item.code, item.params["class"]) for item in report.failed) == [
+        (ids[1], "last_example", "c001"),
+        (ids[2], "last_example", "c002"),
+    ]
+    bpid, bids = boxes_project
+    for iid in bids:
+        labels.set_boxes(bpid, iid, [box("c002", [0.1, 0.1, 0.5, 0.5])], 0, complete=True)
+    kept = labels.reserve(bpid, bids, annotation_type="detection")
+    assert len(kept.updated) == len(bids) - 1 and [item.code for item in kept.failed] == ["last_example"]

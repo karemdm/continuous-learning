@@ -833,7 +833,7 @@ def test_an_image_with_several_classes_lists_them_all_in_the_csv(stack, tmp_path
     dataset.build(root, {"loose": 4})
     images.ingest(pid, scan_folder(check_folder(str(root)), ROOT, 1).scan.candidates)
     first, second, third, fourth = sorted(record.id for record, _ in labels.list_images(pid, "all", 0, 10)[1])
-    labels.set_classes(pid, first, ["c001", "c002"], 0)
+    labels.set_classes(pid, first, ["c001", "c002", "c003"], 0)
     labels.set_classes(pid, second, ["c002", "c003"], 0)
     labels.reserve(pid, [second])
     labels.set_classes(pid, third, [], 0)
@@ -845,7 +845,7 @@ def test_an_image_with_several_classes_lists_them_all_in_the_csv(stack, tmp_path
         row["image_id"]: row
         for row in csv.DictReader((out / "labels.csv").open(encoding="utf-8-sig", newline=""))
     }
-    assert (rows[first]["class_id"], rows[first]["class_name"]) == ("c001;c002", "Sky;Tree")
+    assert (rows[first]["class_id"], rows[first]["class_name"]) == ("c001;c002;c003", "Sky;Tree;Car")
     reference = ("reference_class_id", "reference_class_name")
     assert [rows[second][key] for key in ("class_name", *reference)] == ["", "c002;c003", "Tree;Car"]
     assert [rows[third][key] for key in ("class_id", "class_name", *reference)] == ["_none", "_none", "", ""]

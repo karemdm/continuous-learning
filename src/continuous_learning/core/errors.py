@@ -386,6 +386,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "label_protected",
         "no_reference",
         "not_reservable",
+        "last_example",
         "invalid_provenance",
         "box_invalid",
         "box_degenerate",

@@ -34,6 +34,13 @@ class NotReservable(AppError):
         super().__init__("not_reservable", {"image": image_id})
 
 
+class LastExample(AppError):
+    """Keeping an image to measure would leave a class with no image to teach: it stays an example."""
+
+    def __init__(self, image_id: str, class_id: str) -> None:
+        super().__init__("last_example", {"image": image_id, "class": class_id})
+
+
 class InvalidProvenance(AppError):
     """The provenance of a label is not one that can be stored as a label."""
 

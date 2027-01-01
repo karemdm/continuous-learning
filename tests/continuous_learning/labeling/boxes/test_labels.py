@@ -323,6 +323,8 @@ def test_reserving_a_box_image_keeps_its_boxes_and_the_complete_mark_as_the_refe
     labels.set_boxes(
         pid, ids[1], [], 0, complete=True
     )  # complete with no object: an empty image to measure on
+    kept_to_teach = [box("c002", [0.1, 0.1, 0.5, 0.5]), box("c003", [0.5, 0.5, 0.4, 0.4])]
+    labels.set_boxes(pid, ids[3], kept_to_teach, 0, complete=True)  # an example of each class stays
     report = labels.reserve(pid, [ids[0], ids[1], ids[2]], annotation_type="detection")
     assert report.updated == (ids[0], ids[1]) and report.boxes == 2
     assert [item.code for item in report.failed] == ["not_reservable"]
@@ -331,7 +333,9 @@ def test_reserving_a_box_image_keeps_its_boxes_and_the_complete_mark_as_the_refe
     assert [item["class"] for item in record.reference.objects] == ["c002", "c003"]
     assert record.reference.complete and record.reference.seen_at is None
     assert labels.reference_ids(pid, "detection") == {ids[0], ids[1]}
-    assert labels.box_dataset(pid) == []  # a reserved image never teaches
+    assert all(
+        ids[0] not in json.dumps(line) for line in labels.box_dataset(pid)
+    )  # a reserved image never teaches
     assert labels.promote_reference(pid, [ids[0]], annotation_type="detection").boxes == 2
     assert labels.get(pid, ids[0], annotation_type="detection").complete
 

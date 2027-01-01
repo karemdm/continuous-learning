@@ -844,12 +844,13 @@ def reserve_url(pid):
 
 def test_reserving_images_moves_their_labels_into_references_and_promoting_gives_them_back(client, pid, ids):
     assert put(client, pid, ids[0], "c001", 0).status_code == 200
+    assert put(client, pid, ids[2], "c001", 0).status_code == 200  # an example of the class stays
     answer = client.post(reserve_url(pid), json={"image_ids": [ids[0], ids[1]]})
     assert answer.status_code == 200
     body = answer.json()
     assert body["updated"] == [ids[0]] and body["failed"][0]["code"] == "not_reservable"
     summary = client.get(f"/api/projects/{pid}/types/classification/labels/summary").json()
-    assert summary["reference"]["total"] == 1 and summary["labeled"] == 0
+    assert summary["reference"]["total"] == 1 and summary["labeled"] == 1
     promoted = client.post(
         f"/api/projects/{pid}/types/classification/labels/promote", json={"image_ids": [ids[0]]}
     )
