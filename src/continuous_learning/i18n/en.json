@@ -2859,6 +2859,7 @@
   "ui.next.label.action": "Label images",
   "ui.next.keep.action": "Keep labeling",
   "ui.next.review.action": "Review {review} {review:suggestion|suggestions}",
+  "ui.next.goal.action": "Learn from examples",
   "ui.next.ready.action": "Learn from examples",
   "ui.next.done.action": "Learn from examples",
   "ui.next.version.action": "Make m{model} current",

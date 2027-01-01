@@ -2859,6 +2859,7 @@
   "ui.next.label.action": "Rotular imagens",
   "ui.next.keep.action": "Continuar rotulando",
   "ui.next.review.action": "Revisar {review} {review:sugestão|sugestões}",
+  "ui.next.goal.action": "Aprender com exemplos",
   "ui.next.ready.action": "Aprender com exemplos",
   "ui.next.done.action": "Aprender com exemplos",
   "ui.next.version.action": "Tornar a m{model} atual",
