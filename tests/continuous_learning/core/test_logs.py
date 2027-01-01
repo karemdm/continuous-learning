@@ -138,3 +138,26 @@ def test_silent_logging_keeps_a_process_without_handlers_off_the_console(root_lo
         logging.getLogger("x").warning("export_folder_not_empty: path=/secret")
     assert capsys.readouterr().err == ""
     assert root_logger.handlers == []  # the handler is gone after the block
+
+
+def test_a_line_break_in_a_logged_value_cannot_forge_a_line(tmp_path, root_logger):
+    path = logs.setup_logging(tmp_path, "info")
+    forged = "C:\\nope\n2027-01-01 09:59:59,999 ERROR uvicorn.access [-] FORGED\r\x1b[31m\u2028x"
+    logging.getLogger("continuous_learning.test").warning("export_parent_not_found: path=%s", forged)
+    for handler in root_logger.handlers:
+        handler.flush()
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 1
+    assert "\\n2027-01-01 09:59:59,999 ERROR uvicorn.access [-] FORGED\\r\\x1b[31m\\u2028x" in lines[0]
+    assert "\x1b" not in lines[0]
+
+
+def test_a_traceback_keeps_its_lines(tmp_path, root_logger):
+    path = logs.setup_logging(tmp_path, "info")
+    try:
+        raise ValueError("boom")
+    except ValueError:
+        logging.getLogger("continuous_learning.test").exception("failed")
+    for handler in root_logger.handlers:
+        handler.flush()
+    assert "Traceback" in path.read_text(encoding="utf-8").splitlines()[1]
