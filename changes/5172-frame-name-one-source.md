@@ -1,1 +1,0 @@
-- Internal: the server sends the pattern of the frame file names to the video worker, so both use one name.

@@ -1,1 +1,0 @@
-- The video import skips nearly equal frames unless the box is cleared and its report counts them; Data keeps 1 frame in N of the selected frames of each video, excluding the others with Undo.

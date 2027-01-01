@@ -1,1 +1,0 @@
-- The score cutoff of the Label bar is exact: each step is rounded down so it never hides the suggestion it stands on, the number shown is the cutoff applied and sent, and a typed cutoff is kept when you come back.

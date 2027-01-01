@@ -1,1 +1,0 @@
-- "Keep to measure" now keeps only labels a person gave or reviewed: classes and boxes accepted in a batch are never drawn for the share and are refused as not reservable, so a version is never measured against its own guesses.

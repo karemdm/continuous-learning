@@ -1,1 +1,0 @@
-- Fixed: the Models page reads the label summary once per refresh again; the Train learn panel takes the count of unlabeled images from it.

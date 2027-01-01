@@ -1,1 +1,0 @@
-- An empty Data page offers Import a video; a video import says it is reading the frames of the video, and the plan shows fps and seconds without needless decimals.

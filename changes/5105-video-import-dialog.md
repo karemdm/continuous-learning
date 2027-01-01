@@ -1,1 +1,0 @@
-- Data imports a video: Import, Import a video shows its length, frame rate and size, how many images it makes (1 frame per second by default), a strip of frames and the other choices, and offers to install the video component when it is missing; a frame of a video says its frame and time in its tooltip and in the viewer.

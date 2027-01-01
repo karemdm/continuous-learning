@@ -1,1 +1,0 @@
-- Internal: mirror tests for the shared API schemas.

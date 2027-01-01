@@ -1,1 +1,0 @@
-- The Label filter bar has one order in every type (segments, order, images kept to measure, levels, then Show everything, Geometry issues and Check labels together at the right end), so no button wraps alone onto a row.

@@ -1,1 +1,0 @@
-- A project with one video (or too few to keep each whole) now keeps frames to measure: the video is cut into segments, and the frames between a segment that measures and one that teaches are used by neither.

@@ -1,1 +1,0 @@
-- A damaged label file is named in the answer, so one bad file can be found.

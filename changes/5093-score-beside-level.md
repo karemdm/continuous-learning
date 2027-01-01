@@ -1,1 +1,0 @@
-- The model score now shows beside the level of a suggestion, as a decimal of the language (Likely · 0.82; for anomaly the score and the threshold), with a tooltip that says it is a score of the model, not a probability; in Data it is in the tooltip of the suggestions of each image. Images kept to measure never show it, and the API leaves it out for them.

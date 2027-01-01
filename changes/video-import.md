@@ -1,1 +1,0 @@
-- Videos can be imported into a task: their frames become images (one per second by default, or every N frames or X seconds between a start and an end), with the new optional `video` extra.

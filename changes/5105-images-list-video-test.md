@@ -1,1 +1,0 @@
-- Internal: the test of the images list knows the video field.

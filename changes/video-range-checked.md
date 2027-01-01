@@ -1,1 +1,0 @@
-- A video plan or import whose start is past the end of the video, or not a finite number, is refused with a clear message before a job is queued; an end past the video means its end.
