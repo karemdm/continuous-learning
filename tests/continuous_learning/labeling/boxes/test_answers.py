@@ -88,3 +88,12 @@ def test_a_moved_box_is_checked_and_clamped_like_a_drawn_box_before_it_is_writte
         pid, ids[0], 0, [ReviewOp("s1", "accept", None, (0.5, 0.4, 0.9, 0.9))], annotation_type="detection"
     )
     assert moved.objects[-1]["bbox"] == [0.5, 0.4, 0.5, 0.6]
+
+
+def test_boxes_found_from_a_text_are_stored_without_a_version(labels, boxes_project):
+    pid, ids = boxes_project
+    prompt = {"component": "owlv2", "variant": "base", "text": "a dent"}
+    answer = {"boxes": [{**UNSURE_BOX, "prompt": prompt}], "model": None, "run": "j9"}
+    assert labels.suggest_boxes_many(pid, [(ids[0], answer)]) == 1
+    (stored,) = labels.get(pid, ids[0], annotation_type="detection").suggestions
+    assert stored["model"] is None and stored["prompt"] == prompt and stored["run"] == "j9"

@@ -6,6 +6,9 @@ of the label file, apart from the boxes a person made::
     {"id": "s2", "kind": "box", "class": "c003", "bbox": [0.5, 0.5, 0.1, 0.1], "score": 0.64,
      "level": "uncertain", "model": 4, "run": "j0012"}
 
+A box found from a text per class (``ml/detection/text_prompt.py``) has ``model: null``, as no version
+answered, and ``prompt`` (``{component, variant, text}``) names what did; its ``from`` keeps it once accepted.
+
 ``bbox`` is relative to the image; the level is ``likely`` or ``uncertain`` (a calibrated threshold on the
 score, ``ml/detection/box_levels.py``), shown as a word with the score beside it. The suggestions of an
 image are ordered Uncertain first, then Likely, best score first inside a level, so the level the label
@@ -76,16 +79,31 @@ USE_AS_EXAMPLE = "use_as_example"
 HISTORY_MAX = 50  # the most rejected suggestions an image keeps (the oldest go first)
 CHECK = "check"  # the key of a suggested box that contradicts a "no object" mark of the image
 UNMARKED = "unmarked"  # the key of ``updated`` that keeps the marks an accepted check took off
+PROMPT = "prompt"  # the key of a suggested box found from a text: ``{component, variant, text}``
+
+
+def model_of(answer: JsonObject) -> int | None:
+    """Give the version that answered for an image.
+
+    Args:
+        answer: ``{boxes, model, run}``.
+
+    Returns:
+        The version number, or None when no version answered (boxes found from a text).
+    """
+    model = answer.get("model")
+    return None if model is None else int(model)
 
 
 def box_suggestions(
-    boxes: Sequence[JsonObject], model: int, run: str, check: bool = False
+    boxes: Sequence[JsonObject], model: int | None, run: str, check: bool = False
 ) -> tuple[JsonObject, ...]:
     """Turn the answer of a model for one image into its suggestions of kind ``box``.
 
     Args:
-        boxes: ``[{class, bbox, score, level}]``.
-        model: the number of the version that answered.
+        boxes: ``[{class, bbox, score, level}]``; a box found from a text also has ``prompt``
+            (``{component, variant, text}``), which its suggestion keeps.
+        model: the number of the version that answered, or None when no version did (a text did).
         run: the job that computed the answer.
         check: True for boxes that contradict a "no object" mark of the image: each gets ``check: true``.
 
@@ -104,6 +122,7 @@ def box_suggestions(
             "model": model,
             "run": run,
             **({CHECK: True} if check else {}),
+            **({PROMPT: dict(item[PROMPT])} if item.get(PROMPT) else {}),
         }
         for number, item in enumerate(ordered, start=1)
     )
@@ -193,14 +212,16 @@ def origin_of(guess: JsonObject) -> JsonObject:
         guess: the suggestion.
 
     Returns:
-        ``{model, run, level, class, score, bbox, suggestion}``, with ``check`` for a check; ``bbox`` is the
-        box as the model made it, so Undo gives it back even when the person moved it before accepting.
+        ``{model, run, level, class, score, bbox, suggestion}``, with ``check`` for a check and ``prompt``
+        for a box found from a text; ``bbox`` is the box as the model made it, so Undo gives it back even when
+        the person moved it before accepting.
     """
     return {
         **seen_origin(guess),
         "bbox": list(guess["bbox"]) if isinstance(guess.get("bbox"), (list, tuple)) else None,
         "suggestion": guess.get("id"),
         **({CHECK: True} if guess.get(CHECK) else {}),
+        **({PROMPT: dict(guess[PROMPT])} if guess.get(PROMPT) else {}),
     }
 
 

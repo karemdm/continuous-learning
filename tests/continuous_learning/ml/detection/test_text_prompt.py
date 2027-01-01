@@ -1,0 +1,161 @@
+"""Tests of the ``text_prompt`` job: box suggestions from a text per class, with no version."""
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+from tests.continuous_learning.ml.detection.conftest import DetectKit
+
+from continuous_learning.core.errors_labels import InvalidRequest
+from continuous_learning.core.errors_ml import WeightsConsentRequired
+from continuous_learning.core.workspace import Workspace
+from continuous_learning.ml.catalog.components import Components
+from continuous_learning.ml.core.runner import Outcome
+from continuous_learning.ml.detection import text_prompt
+from continuous_learning.ml.detection.box_predictions import PredictedBox
+from continuous_learning.ml.envs.devices import Probe, core_cpu
+
+WAIT = 60
+MODULES = {"numpy": "2", "torch": "2", "transformers": "5"}
+
+
+@pytest.fixture
+def kit(tmp_path, make_image, monkeypatch):
+    with Workspace.open(tmp_path / "ws") as workspace:
+        made = DetectKit(workspace, tmp_path / "src", make_image)
+        probe = Probe(python=str(Path(sys.executable)), ok=True, devices=(core_cpu(),), modules=MODULES)
+        monkeypatch.setattr(made.devices, "get", lambda refresh=False: probe)
+        yield made
+        made.scheduler.shutdown()
+
+
+def fake_worker(python, spec, folder, context, *rest):
+    """Stand in for ``owl_text.py``: one box of the first class per image, one under the least score."""
+    out = Path(spec["out_dir"])
+    out.mkdir(parents=True, exist_ok=True)
+    first = spec["inputs"]["classes"][0]
+    lines = [
+        {
+            "image_id": item["id"],
+            "boxes": [
+                {"bbox": [0.1, 0.1, 0.4, 0.4], "class": first, "score": 0.42},
+                {"bbox": [0.6, 0.6, 0.3, 0.3], "class": first, "score": 0.05},
+            ],
+        }
+        for item in spec["inputs"]["predict"]
+    ]
+    (out / "boxes.jsonl").write_text("\n".join(json.dumps(line) for line in lines), encoding="utf-8")
+    return Outcome(result={}, cancelled=False)
+
+
+@pytest.fixture
+def no_downloads(monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        text_prompt, "ensure_weights", lambda root, component, variant, *rest: tmp_path / variant.id
+    )
+    monkeypatch.setattr(text_prompt, "require_consent_all", lambda *args: None)
+    monkeypatch.setattr(text_prompt, "run_worker", fake_worker)
+
+
+def submit(kit, image_ids, texts, **options):
+    return text_prompt.submit_text_prompt(
+        kit.scheduler,
+        kit.images,
+        kit.labels,
+        Components(),
+        kit.devices,
+        kit.pid,
+        "detection",
+        image_ids=image_ids,
+        texts=texts,
+        device="cpu",
+        **options,
+    )
+
+
+def test_the_chosen_images_nobody_labelled_get_uncertain_suggestions_with_their_text(kit, no_downloads):
+    found = kit.populate(teach=1, references=0, unlabelled=3)
+    chosen = [*found["taught"], *found["unlabelled"][:2]]
+    scratch, dent = kit.class_ids
+    job = submit(kit, chosen, {scratch: "  a scratch ", dent: ""})
+    done = kit.scheduler.wait(job.id, WAIT)
+    assert done.state == "done", (done.error_code, done.error_params)
+    assert done.result == {"status": "done", "chosen": 3, "predicted": 2, "suggested": 2, "labeled": 1}
+    (stored,) = kit.labels.get(kit.pid, found["unlabelled"][0], annotation_type="detection").suggestions
+    assert (stored["class"], stored["level"], stored["score"], stored["model"]) == (
+        scratch,
+        "uncertain",
+        0.42,
+        None,
+    )
+    assert stored["prompt"] == {"component": "owlv2", "variant": "base", "text": "a scratch"}
+    assert kit.labels.get(kit.pid, found["unlabelled"][2], annotation_type="detection").suggestions == ()
+    assert job.params == {"type": "detection", "variant": "base", "device": "cpu", "images": 3}
+
+
+def test_a_second_ask_follows_the_job_of_the_project(kit, no_downloads):
+    found = kit.populate(teach=0, references=0, unlabelled=1)
+    with kit.scheduler.hold():
+        first = submit(kit, found["unlabelled"], {kit.class_ids[0]: "scratch"})
+        again = submit(kit, found["unlabelled"], {kit.class_ids[0]: "scratch"})
+    assert first.id == again.id and first.kind == text_prompt.TEXT_PROMPT
+    kit.scheduler.wait(first.id, WAIT)
+
+
+def test_a_job_whose_chosen_images_were_all_labelled_looks_at_nothing(kit, no_downloads):
+    found = kit.populate(teach=1, references=0, unlabelled=0)
+    done = kit.scheduler.wait(submit(kit, found["taught"], {kit.class_ids[0]: "scratch"}).id, WAIT)
+    assert done.result == {"status": "done", "chosen": 1, "predicted": 0, "suggested": 0, "labeled": 1}
+
+
+def test_files_to_download_need_consent(kit):
+    found = kit.populate(teach=0, references=0, unlabelled=1)
+    with pytest.raises(WeightsConsentRequired):
+        submit(kit, found["unlabelled"], {kit.class_ids[0]: "scratch"})
+
+
+@pytest.mark.parametrize(
+    "texts",
+    [{}, {"c999": "cat"}, {"c001": "   "}, {"c001": "x" * (text_prompt.TEXT_MAX + 1)}],
+)
+def test_chosen_texts_refuses_a_request_without_a_valid_text(texts):
+    with pytest.raises(InvalidRequest):
+        text_prompt.chosen_texts(["c001", "c002"], texts)
+
+
+def test_chosen_texts_keeps_the_order_of_the_classes_and_trims():
+    assert text_prompt.chosen_texts(["c001", "c002"], {"c002": " dent ", "c001": "scratch"}) == {
+        "c001": "scratch",
+        "c002": "dent",
+    }
+
+
+def test_no_chosen_image_is_refused(kit):
+    with pytest.raises(InvalidRequest):
+        submit(kit, [], {kit.class_ids[0]: "scratch"})
+
+
+def test_the_answers_keep_the_boxes_from_the_least_score_as_uncertain_with_no_version():
+    boxes = {
+        "i1": [
+            PredictedBox("c001", (0.1, 0.1, 0.2, 0.2), 0.3),
+            PredictedBox("c001", (0.5, 0.5, 0.2, 0.2), 0.02),
+        ]
+    }
+    answers = text_prompt.prompt_answers(boxes, {"c001": "cat"}, "large", "j3")
+    assert answers == {
+        "i1": {
+            "boxes": [
+                {
+                    "class": "c001",
+                    "bbox": [0.1, 0.1, 0.2, 0.2],
+                    "score": 0.3,
+                    "level": "uncertain",
+                    "prompt": {"component": "owlv2", "variant": "large", "text": "cat"},
+                }
+            ],
+            "model": None,
+            "run": "j3",
+        }
+    }

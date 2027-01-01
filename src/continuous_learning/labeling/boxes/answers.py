@@ -9,6 +9,7 @@ from continuous_learning.labeling.boxes.boxes import clean_bbox
 from continuous_learning.labeling.boxes.review import (
     box_suggestions,
     contradicting,
+    model_of,
     review_many,
     undo_boxes,
     without_rejected,
@@ -107,7 +108,8 @@ class BoxAnswers(ReviewStore):
         Args:
             project_id: the project id.
             answers: ``(image id, answer)``; an answer is ``{boxes: [{class, bbox, score, level}], model,
-                run}``. Ids the project does not list are skipped.
+                run}``, ``model`` None when no version answered (``box_suggestions``). Ids the project does
+                not list are skipped.
             annotation_type: the annotation type; its label must be a set of boxes.
 
         Returns:
@@ -133,7 +135,7 @@ class BoxAnswers(ReviewStore):
                 classes = (str(item["class"]) for item in boxes)
                 stored, current = self._suggestion_target(project_id, image_id, classes, annotation_type)
                 shown = without_rejected(boxes, current.rejected_suggestions)
-                guesses = box_suggestions(shown, int(answer["model"]), str(answer["run"]))
+                guesses = box_suggestions(shown, model_of(answer), str(answer["run"]))
                 if current.state == LABELED or guesses == without_tracks(current.suggestions):
                     continue
                 self._put_suggestions(project_id, stored, current, guesses, annotation_type)

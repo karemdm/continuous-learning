@@ -1,0 +1,1 @@
+- Detection: box suggestions from a text per class with OWLv2 for chosen images (API and job), held as Uncertain suggestions with their score and the text they came from.
