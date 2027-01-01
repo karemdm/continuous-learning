@@ -28,7 +28,6 @@ def test_the_data_view_has_the_menus_the_tabs_the_drop_zone_and_the_grid(client)
         'id="data-library"',
         'id="data-grid"',
         'id="drop-overlay"',
-        'id="data-busy"',
     )
     for marker in markers:
         assert marker in page, marker

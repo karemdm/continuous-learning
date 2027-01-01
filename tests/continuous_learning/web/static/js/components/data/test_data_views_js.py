@@ -22,7 +22,7 @@ globalThis.fetch = async (url, init = {}) => {
   return { ok: true, status: 200, json: async () => data, headers: new Headers() };
 };
 const root = document.createElement("div");
-for (const id of ["data-report", "data-busy", "data-search-input", "filters-chips", "filters-toggle",
+for (const id of ["data-report", "data-search-input", "filters-chips", "filters-toggle",
   "filters-count",
   "data-loading", "data-empty", "data-empty-trash",
   "data-tabs", "data-library", "data-tasks", "data-curation", "data-map", "data-actions",
