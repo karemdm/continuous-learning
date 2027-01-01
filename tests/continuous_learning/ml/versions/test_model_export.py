@@ -582,6 +582,22 @@ def test_a_file_that_does_not_give_the_answers_of_the_model_is_never_delivered(
     assert not me.run_dir(train_kit.projects.workspace.root, job.id).exists()
 
 
+def test_a_cancelled_export_leaves_nothing_behind(train_kit, tmp_path, monkeypatch):
+    trained(train_kit)
+    passed = me.run_worker
+
+    def cancelled(python, spec, work, context, limits):
+        outcome = passed(python, spec, work, context, limits)
+        return replace(outcome, cancelled=True)
+
+    monkeypatch.setattr(me, "run_worker", cancelled)
+    job = export(train_kit, tmp_path / "model", ProbeWith(train_kit.devices, {"onnx": "1"}))
+    done = train_kit.scheduler.wait(job.id, WAIT)
+    assert done.result == {"cancelled": True, "model": 1}
+    assert not (tmp_path / "model").exists()
+    assert not me.run_dir(train_kit.projects.workspace.root, job.id).exists()
+
+
 @pytest.mark.parametrize(
     ("annotation_type", "card", "offered"),
     [

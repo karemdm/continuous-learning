@@ -4,9 +4,15 @@ import json
 from pathlib import Path
 
 import pytest
-from tests.continuous_learning.labeling.conftest import box, fake_images, image_id, reference_file
+from tests.continuous_learning.labeling.conftest import (
+    block_mask,
+    box,
+    fake_images,
+    image_id,
+    reference_file,
+)
 
-from continuous_learning.core.errors_labels import LabelConflict, LabelProtected, NotMultiLabel
+from continuous_learning.core.errors_labels import LabelConflict, LabelProtected, NotMultiLabel, NotReservable
 from continuous_learning.core.errors_projects import (
     ClassInUse,
     ClassNotFound,
@@ -24,9 +30,12 @@ from continuous_learning.labeling.classes.constants import (
     HISTORY_MAX,
     HUMAN,
 )
+from continuous_learning.labeling.classes.edits import ClassEdits, with_class
 from continuous_learning.labeling.classes.filters import ensure_image_class_type
+from continuous_learning.labeling.classes.records import ClassLabel, LabelRecord
 from continuous_learning.labeling.classes.summaries import ClassImport
 from continuous_learning.labeling.labels import Labels
+from continuous_learning.labeling.shapes.shapes import ShapeInput
 from continuous_learning.projects.projects import Projects
 
 
@@ -571,3 +580,73 @@ def test_the_preview_of_a_share_counts_what_the_share_keeps_and_keeps_nothing(la
     assert labels.summary(pid).reference.total == 0  # nothing was kept
     report = labels.reserve_share(pid, 50)
     assert len(report.updated) == 3  # the same draw
+
+
+def test_a_class_reference_needs_a_class_or_a_none_of_these_answer(projects, several, pid):
+    single, multi = projects.get(pid), projects.get(several)
+    stamp = "2026-01-01T00:00:00Z"
+    marked = LabelRecord(image_id(1), absent=("c001",))  # labelled, yet with no class and not complete
+    for project in (single, multi):
+        with pytest.raises(NotReservable):
+            ClassEdits._class_reference(project, marked, stamp)
+    none = ClassEdits._class_reference(multi, LabelRecord(image_id(1), complete=True), stamp)
+    assert (none.class_id, none.image_classes) == ("", ())
+    both = (ClassLabel("c001", HUMAN, stamp), ClassLabel("c002", HUMAN, stamp))
+    chosen = ClassEdits._class_reference(multi, LabelRecord(image_id(1), image_classes=both), stamp)
+    assert chosen.image_classes == ("c001", "c002")
+    assert (
+        ClassEdits._class_reference(single, LabelRecord(image_id(1), image_classes=both[:1]), stamp).class_id
+        == "c001"
+    )
+
+
+def test_boxes_are_reserved_only_when_a_person_drew_them_or_marked_the_image_complete(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.set_boxes(pid, ids[0], [box("c002", [0.1, 0.1, 0.5, 0.5])], 0)
+    labels.set_boxes(pid, ids[1], [], 0, absent=["c002"])  # only "not here": nothing to measure on
+    guessed = box("c002", [0.1, 0.1, 0.5, 0.5], source=ACCEPTED_BATCH)
+    labels.set_boxes(pid, ids[2], [guessed], 0)  # a model's own guess is never graded on
+    report = labels.reserve(pid, ids[:3], annotation_type="detection")
+    assert (report.updated, report.boxes) == ((ids[0],), 1)
+    assert [item.code for item in report.failed] == ["not_reservable"] * 2
+    assert labels.get(pid, ids[1], annotation_type="detection").absent == ("c002",)  # left as it was
+    assert labels.get(pid, ids[0], annotation_type="detection").reference.objects[0]["class"] == "c002"
+
+
+def test_shapes_are_reserved_only_when_a_person_drew_them_or_marked_the_image_complete(
+    labels, shapes_project
+):
+    pid, ids = shapes_project
+    pixels = block_mask(0, 0, 10, 10)
+    labels.set_shapes(
+        pid, ids[0], [ShapeInput(None, "c002", "mask", mask=pixels)], 0, annotation_type="segmentation"
+    )
+    labels.set_shapes(pid, ids[1], [], 0, annotation_type="segmentation", absent=["c002"])
+    guessed = ShapeInput(None, "c002", "mask", mask=pixels, source=ACCEPTED_BATCH)
+    labels.set_shapes(pid, ids[2], [guessed], 0, annotation_type="segmentation")
+    report = labels.reserve(pid, ids[:3], annotation_type="segmentation")
+    assert (report.updated, report.boxes) == ((ids[0],), 1)
+    assert [item.code for item in report.failed] == ["not_reservable", "not_reservable"]
+
+
+def test_a_class_added_again_takes_the_place_of_the_one_the_image_has():
+    old, other = ClassLabel("c001", ACCEPTED_BATCH, "t1"), ClassLabel("c002", HUMAN, "t1")
+    new = ClassLabel("c001", HUMAN, "t2")
+    current = LabelRecord(image_id(1), image_classes=(old, other))
+    assert with_class(current, new) == (new, other)
+    assert with_class(current, ClassLabel("c003", HUMAN, "t2"))[-1].class_id == "c003"
+
+
+def test_a_set_chosen_over_a_dont_know_suggestion_answers_nothing(labels, several):
+    first = image_id(1)
+    guess = {"class": "c001", "score": 0.4, "level": "dont_know", "model": 2, "run": "j1"}
+    labels.suggest_many(several, [(first, {**guess, "classes": [{"class": "c001", "score": 0.4}]})])
+    chosen = labels.set_classes(several, first, ["c001"], 0)
+    assert [(item.source, item.origin) for item in chosen.image_classes] == [(HUMAN, None)]
+
+
+def test_the_preview_of_a_share_of_boxes_counts_the_images_a_person_drew(labels, boxes_project):
+    pid, ids = boxes_project
+    for iid in ids:
+        labels.set_boxes(pid, iid, [box("c002", [0.1, 0.1, 0.5, 0.5])], 0, complete=True)
+    assert labels.reserve_share_preview(pid, 50, annotation_type="detection") == {"c002": 2}

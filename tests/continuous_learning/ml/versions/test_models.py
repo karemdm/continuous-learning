@@ -14,6 +14,7 @@ from continuous_learning.ml.versions import models
 from continuous_learning.ml.versions.data_state import labels_fingerprint
 from continuous_learning.ml.versions.models import (
     RESERVED_FILE,
+    RETIRED_FILE,
     card_path,
     check_ids,
     drop_unfinished,
@@ -33,6 +34,7 @@ from continuous_learning.ml.versions.models import (
     retire_number,
     retired_highest,
     retired_types,
+    stored_card,
     support_missing,
     version_card,
     version_dir,
@@ -323,3 +325,31 @@ def test_a_version_without_a_file_of_its_model_is_told_apart_and_refused(tmp_pat
     (version_dir(tmp_path, 1) / "weights" / "model.json").write_text("{}", encoding="utf-8")
     assert not lacks_model_files(tmp_path, first)
     require_model_files(tmp_path, first)
+
+
+def test_a_retired_file_or_a_reservation_that_cannot_be_read_counts_for_nothing(tmp_path):
+    models_dir(tmp_path).mkdir(parents=True)
+    (models_dir(tmp_path) / RETIRED_FILE).write_text("{", encoding="utf-8")
+    assert retired_highest(tmp_path) == 0
+    version_dir(tmp_path, 1).mkdir()
+    (version_dir(tmp_path, 1) / RESERVED_FILE).write_text("{", encoding="utf-8")
+    assert holder(tmp_path, 1) is None
+
+
+def test_a_number_taken_meanwhile_gives_the_next_one(tmp_path, monkeypatch):
+    version_dir(tmp_path, 1).mkdir(parents=True)  # a folder another call made after the number was read
+    monkeypatch.setattr(models, "next_number", lambda project_dir: 1)
+    assert reserve_number(tmp_path) == 2
+
+
+def test_a_list_of_support_images_that_is_missing_gives_no_count(tmp_path):
+    assert support_missing(tmp_path, 1, set()) is None
+
+
+def test_a_card_whose_file_vanished_while_it_was_read_is_damaged(tmp_path):
+    class Gone:
+        def stat(self):
+            raise OSError("gone")
+
+    with pytest.raises(DamagedFile):
+        stored_card(tmp_path / "card.json", Gone())

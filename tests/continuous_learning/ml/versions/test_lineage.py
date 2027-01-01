@@ -1,5 +1,6 @@
 """Tests of ml.versions.lineage."""
 
+import subprocess
 import sys
 from pathlib import Path
 
@@ -15,6 +16,14 @@ def test_the_packages_are_read_from_the_python_and_a_missing_one_is_left_out():
 
 def test_a_python_that_does_not_answer_gives_no_packages(tmp_path: Path):
     assert package_versions(tmp_path / "missing-python") == {}
+
+
+def test_a_python_that_answers_something_other_than_a_map_gives_no_packages(tmp_path: Path, monkeypatch):
+    def answer(*args, **kwargs):
+        return subprocess.CompletedProcess(args, 0, stdout=b"[1, 2]\n", stderr=b"")
+
+    monkeypatch.setattr(subprocess, "run", answer)
+    assert package_versions(tmp_path / "python") == {}
 
 
 def test_the_lineage_names_the_app_version_and_the_pinned_weights():
