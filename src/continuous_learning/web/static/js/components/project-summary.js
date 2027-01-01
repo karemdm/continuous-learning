@@ -284,7 +284,7 @@ function labeledMetric(counts, work) {
 
 /**
  * Draw the numbers of the project (the images, the labeled ones, the classes and, for a type of boxes, the complete
- * images; a project with no images or no classes leaves its tile out).
+ * images when they are not the labeled ones again; a project with no images or no classes leaves its tile out).
  * @param {HTMLElement} host - the `dl` to fill.
  * @param {Object} counts - `images`, `labeled`, `references`, `classes`, `tasks` and `complete` (null for a type
  *   without boxes). The labeled tile counts against the images a person can label, as Label, Data and the jobs do.
@@ -296,7 +296,7 @@ function drawMetrics(host, counts) {
     metric(t("ui.next.stat.images"), formatNumber(counts.images)),
     ...(counts.images > 0 ? [labeledMetric(counts, work)] : []),  // no bar of 0 / 0 for a project with no images
     ...(counts.classes > 0 ? [metric(t("ui.next.stat.classes"), formatNumber(counts.classes))] : []),  // "No classes yet" says it once
-    ...(counts.complete === null ? [] : [metric(t("ui.next.stat.complete"), formatNumber(counts.complete), null, t("ui.next.stat.complete_hint"))]),
+    ...(counts.complete === null || counts.complete === counts.labeled ? [] : [metric(t("ui.next.stat.complete"), formatNumber(counts.complete), null, t("ui.next.stat.complete_hint"))]),
   );
 }
 

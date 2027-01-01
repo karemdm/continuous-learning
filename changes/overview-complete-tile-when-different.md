@@ -1,0 +1,1 @@
+- Overview: the tile "Complete images" of a type of boxes shows only when its number differs from the labeled images, so the same number is not shown twice under two names.
