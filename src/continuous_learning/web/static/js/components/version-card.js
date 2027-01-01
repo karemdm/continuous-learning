@@ -19,6 +19,7 @@ import { multiTiles, plainScore } from "./evaluate-multi.js";
 import { IDS_KEY, IDS_MAX } from "./ids-chip.js";
 import { noLikelyText } from "./boxes/box-threshold.js";
 import { examplesList } from "./example-chips.js";
+import { measureTile } from "./measure-tile.js";
 import { usedText } from "./likely-choice.js";
 import { reserveLink } from "./reserve-link.js";
 import { noLikelyMaskText } from "./shapes/mask-threshold.js";
@@ -112,7 +113,7 @@ function shapeMeasureTiles(measure) {
     return el("p", { class: "notice-inline", text: t(measure.output === "region_probs" ? "ui.models.measure.not_enough_regions" : "ui.models.measure.not_enough_masks", { floor: measure.floor }) });
   }
   const n = shapeN(measure);
-  const part = (label, key) => (measure[key] ? el("div", { class: "metric" }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-value", text: formatDecimal(measure[key].value) }), el("span", { class: "metric-range", text: t("ui.models.measure.interval", { low: formatDecimal(measure[key].low), high: formatDecimal(measure[key].high) }) }), el("span", { class: "metric-note muted", text: n })) : null);
+  const part = (label, key) => (measure[key] ? measureTile(label, measure[key], n) : null);
   return el("div", { class: "metrics" }, ...(SHAPE_TILES[measure.output] ?? SHAPE_TILES.instance_masks).map(([key, label]) => part(t(label), key)));
 }
 
@@ -139,7 +140,7 @@ function boxMeasureTiles(measure) {
     return el("p", { class: "notice-inline", text: t("ui.models.measure.not_enough_boxes", { n: boxN(measure.n), floor: measure.floor }) });
   }
   const n = boxN(measure.n);
-  const part = (label, key) => el("div", { class: "metric" }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-value", text: formatDecimal(measure[key].value) }), el("span", { class: "metric-range", text: t("ui.models.measure.interval", { low: formatDecimal(measure[key].low), high: formatDecimal(measure[key].high) }) }), el("span", { class: "metric-note muted", text: n }));
+  const part = (label, key) => measureTile(label, measure[key], n);
   return el("div", { class: "metrics" }, part(t("ui.evaluate.box.map"), "map50"), part(t("ui.evaluate.box.map_strict"), "map50_95"), part(t("ui.evaluate.box.recall"), "recall"), part(t("ui.evaluate.box.precision"), "precision"));
 }
 
@@ -181,7 +182,7 @@ export function measureTiles(card) {
     return el("div", {}, el("div", { class: "metrics" }, ...multiTiles(measure)), el("p", { class: "muted", text: t("ui.evaluate.multi.gloss") }));
   }
   const n = t("ui.models.measure.images_n", { n: formatNumber(measure.n) });
-  const part = (label, key) => el("div", { class: "metric" }, el("span", { class: "metric-label", text: label }), el("span", { class: "metric-value", text: formatDecimal(measure[key].value) }), el("span", { class: "metric-range", text: t("ui.models.measure.interval", { low: formatDecimal(measure[key].low), high: formatDecimal(measure[key].high) }) }), el("span", { class: "metric-note muted", text: n }));
+  const part = (label, key) => measureTile(label, measure[key], n, { key });
   if (measure.auroc) {
     const shares = measure.at_threshold;
     return el(

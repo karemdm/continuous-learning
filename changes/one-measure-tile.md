@@ -1,0 +1,1 @@
+- Models > Versions, Models > Runs and Evaluate draw the measure of a version with one tile: name, value, 95% interval with its bar, n and, for classification, one line that says what the score is. The values of a row of tiles sit on one line.

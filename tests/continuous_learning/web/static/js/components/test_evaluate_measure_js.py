@@ -196,7 +196,7 @@ def test_the_likely_counts_of_the_measure_and_the_suggestions_are_two_sentences(
           likely: { n: 0 }, dont_know: { n: 40 }, classes: [], confusion: { classes: ["a", "b"], counts: [[18, 2], [4, 16]] } };
         const suggested = { n: 3, likely: 0, uncertain: 0, dont_know: 3 };
         const drawn = mod.drawMeasure({ measure, suggested }, classes, { mode: "counts" }, () => {});
-        const hints = drawn.querySelectorAll(".metric").map((tile) => tile.querySelectorAll(".metric-note")[0].textContent);
+        const hints = drawn.querySelectorAll(".metric").map((tile) => tile.querySelector(".metric-hint").textContent);
         return [drawn.querySelectorAll("p.muted").map((p) => p.textContent), hints];
         """,
     )
