@@ -88,13 +88,13 @@ a project removes its label file (every annotation type); a label of an image th
 (a crash between the two steps) is ignored everywhere.
 """
 
-from continuous_learning.labeling.boxes.tracks import TrackLabels
 from continuous_learning.labeling.classes.answers import ClassAnswers
 from continuous_learning.labeling.classes.drop import SuggestionDrops
 from continuous_learning.labeling.classes.imports import ClassImports
 from continuous_learning.labeling.classes.moves import ObjectMoves
 from continuous_learning.labeling.classes.queries import LabelQueries
 from continuous_learning.labeling.classes.suggestions import ClassSuggestions
+from continuous_learning.labeling.followed import FollowLabels
 from continuous_learning.labeling.shapes.imports import ShapeImports
 
 
@@ -106,7 +106,7 @@ class Labels(
     ShapeImports,
     SuggestionDrops,
     ObjectMoves,
-    TrackLabels,
+    FollowLabels,
 ):
     """The labels of the annotation types of the projects of a workspace.
 

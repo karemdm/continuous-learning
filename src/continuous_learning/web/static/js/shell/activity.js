@@ -98,6 +98,7 @@ const PAGES = {
   curation_health: "curation",
   curation_label_check: "curation",
   ml_sam_encode: "label",
+  ml_video_propagate: "label",
   ml_measure: "evaluate",
   ml_compare: "evaluate",
   export_project: "overview",

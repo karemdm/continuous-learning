@@ -1,6 +1,6 @@
 """The worker of the ``sam21`` (SAM 2.1), ``mobilesam`` (MobileSAM) and ``samhq`` (SAM-HQ) components.
 
-It runs encode, decode, serve, clicks, masks and self_check.
+It runs encode, decode, serve, clicks, masks, propagate and self_check.
 
 ``run.py`` loads this module by path and builds ``Family(spec)``. The spec the server wrote holds
 ``component`` (the config name of the variant, the input size, the path of the cached weights file),
@@ -38,6 +38,9 @@ the clicks the decoder needs to reach ``params.target`` IoU, by the protocol of 
 a grid of ``params.points_per_side`` points is decoded on the cached embedding (``_sam_masks.generate``) and
 the masks go to ``out`` as an ``.npz`` (``masks``, ``boxes``, ``iou``, ``stability``, ``areas``).
 
+**propagate.** The SAM 2.1 video predictor follows one object from a keyframe through the next frames of a
+video and writes its mask on each frame (``_sam_video``).
+
 The networks and the embedding files live in ``_sam_adapters``. The real network is the reference
 implementation of Meta (the ``sam2`` package, the ``sam`` extra), loaded lazily so this module imports with
 NumPy and Pillow alone.
@@ -58,6 +61,7 @@ import _protocol
 import _sam_adapters
 import _sam_clicks
 import _sam_masks
+import _sam_video
 import numpy as np
 from PIL import Image
 
@@ -433,6 +437,18 @@ class Family:
             "load_seconds": round(load_seconds, 3),
             "device": self.device,
         }
+
+    def propagate(self, session: Any) -> dict[str, Any]:
+        """Follow one object from its keyframe through the frames of a video (``_sam_video.propagate``).
+
+        Args:
+            session: the protocol session.
+
+        Returns:
+            ``{frames: [{id, position, png}], total, lost, cancelled}``.
+        """
+        found: dict[str, Any] = _sam_video.propagate(self.spec, session)
+        return found
 
     def self_check(self, session: Any) -> dict[str, Any]:
         """Check the shape and the determinism of an encode and the decode of a point on a random image.

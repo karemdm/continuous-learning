@@ -18,6 +18,7 @@ WRITING_KINDS = frozenset(
         "ml_predict",
         "ml_embed",
         "ml_sam_encode",
+        "ml_video_propagate",
         "ml_export_model",
         "ml_install_extra",
         "ml_env_create",
