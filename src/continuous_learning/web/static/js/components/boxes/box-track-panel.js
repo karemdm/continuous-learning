@@ -1,9 +1,11 @@
 /**
- * The Track of the selected box on a frame of a video, in the Shapes tab of the Label screen of boxes. A track names
- * one object across the frames of its video: the person gives the same track to the box of that object on a few frames
+ * The Track of the selected box, polygon or mask on a frame of a video, in the Shapes tab of the Label screen. A track
+ * names one object across the frames of its video: the person gives the same track to that object on a few frames
  * (the keyframes), then "Fill between keyframes" puts a box on every frame between two keyframes of the same class
- * (`POST .../videos/{video}/tracks/{track}/interpolate`). A filled box is drawn dashed and never teaches a model until
- * a person moves it, resizes it or confirms it as it is. Nothing shows for an image that is not a frame of a video.
+ * (`POST .../videos/{video}/tracks/{track}/interpolate`, boxes only), and "Follow" has SAM 2.1 follow the object of
+ * a keyframe through the next or the previous frames (`box-track-follow.js`). What they make is drawn dashed and never
+ * teaches a model until a person edits it or confirms it as it is. Nothing shows for an image that is not a frame of a
+ * video.
  * @module components/boxes/box-track-panel
  */
 
@@ -18,6 +20,10 @@ import { reviewSaved } from "./box-marks.js";
 
 /** The value of the option that gives the box a new track. */
 const NEW_TRACK = "new";
+/** A follow toward the next frames of the video. */
+const FORWARD = "forward";
+/** A follow toward the previous frames of the video. */
+const BACKWARD = "backward";
 
 /**
  * List the tracks a box of a frame can take: the tracks of the video and those of the boxes on screen (not saved yet).
@@ -65,17 +71,20 @@ export function fillReport(done) {
  * Make the Track of the Shapes tab.
  * @param {Object} options - how it works.
  * @param {string} options.projectId - the project.
- * @param {string} options.type - the annotation type (boxes).
+ * @param {string} options.type - the annotation type.
+ * @param {boolean} [options.shaped=false] - true for polygons and masks: no Fill between keyframes (boxes only).
  * @param {Function} options.nameOf - gives the name of a class id.
  * @param {Function} options.onTrack - called with `(id, track)` when the person gives the box a track (null: none).
  * @param {Function} options.onConfirm - called with the id of a filled box the person confirms as it is.
  * @param {Function} options.onFill - called with a track to fill between its keyframes.
- * @returns {{element: HTMLElement, load: Function, show: Function, busy: Function}} the group: `load(image)` reads the
- *   tracks of the video of the image on screen (again with `load(image, true)`), `show(box, boxes)` fills it for the
- *   selected box (or hides it for none) and `busy(on)` turns its buttons off while a track fills.
+ * @param {Function} options.onFollow - called with `(track, direction)` to follow a track from the frame on screen.
+ * @returns {{element: HTMLElement, load: Function, show: Function, busy: Function, progress: Function}} the group:
+ *   `load(image)` reads the tracks of the video of the image on screen (again with `load(image, true)`),
+ *   `show(box, boxes)` fills it for the selected object (or hides it for none), `busy(on)` turns its buttons off while
+ *   a track fills or is followed, and `progress(text, onCancel)` shows how a follow is doing (`progress(null)` hides it).
  */
-export function createTrackPanel({ projectId, type, nameOf, onTrack, onConfirm, onFill }) {
-  const s = { base: typePath(projectId, type), nameOf, onTrack, onConfirm, onFill, video: null, known: [], next: 1, box: null, boxes: [], busy: false, reading: 0 };
+export function createTrackPanel({ projectId, type, shaped = false, nameOf, onTrack, onConfirm, onFill, onFollow }) {
+  const s = { base: typePath(projectId, type), shaped, nameOf, onTrack, onConfirm, onFill, onFollow, video: null, known: [], next: 1, box: null, boxes: [], busy: false, reading: 0, onCancel: null };
   s.title = el("span");
   s.note = el("span", { class: "track-note" });  // a filled box says so next to the title
   s.legend = el("legend", { class: "flag-title" }, s.title, s.note);
@@ -83,8 +92,13 @@ export function createTrackPanel({ projectId, type, nameOf, onTrack, onConfirm, 
   s.label = el("label", { class: "track-label", for: "box-track" });
   s.confirm = el("button", { type: "button", class: "btn btn-secondary btn-sm track-confirm", onclick: () => s.box && s.onConfirm(s.box.id) });
   s.fill = el("button", { type: "button", class: "btn btn-secondary btn-sm track-fill", onclick: () => s.box?.track && s.onFill(s.box.track) });
-  s.element = el("fieldset", { class: "flag-box track-box", hidden: true }, s.legend, el("div", { class: "track-row" }, s.label, s.select), el("div", { class: "track-actions" }, s.confirm, s.fill));
-  return { element: s.element, load: (image, again = false) => load(s, image, again), show: (box, boxes) => show(s, box, boxes), busy: (on) => setBusy(s, on) };
+  s.back = el("button", { type: "button", class: "btn btn-secondary btn-sm track-follow", "data-direction": BACKWARD, onclick: () => s.box?.track && s.onFollow(s.box.track, BACKWARD) });
+  s.ahead = el("button", { type: "button", class: "btn btn-secondary btn-sm track-follow", "data-direction": FORWARD, onclick: () => s.box?.track && s.onFollow(s.box.track, FORWARD) });
+  s.progressText = el("span", { class: "track-progress-text", role: "status" });
+  s.stop = el("button", { type: "button", class: "btn btn-secondary btn-sm track-stop", onclick: () => s.onCancel?.() });
+  s.progressRow = el("div", { class: "track-progress", hidden: true }, s.progressText, s.stop);
+  s.element = el("fieldset", { class: "flag-box track-box", hidden: true }, s.legend, el("div", { class: "track-row" }, s.label, s.select), el("div", { class: "track-actions" }, s.confirm, s.fill, s.back, s.ahead), s.progressRow);
+  return { element: s.element, load: (image, again = false) => load(s, image, again), show: (box, boxes) => show(s, box, boxes), busy: (on) => setBusy(s, on), progress: (text, onCancel) => setProgress(s, text, onCancel) };
 }
 
 /**
@@ -145,6 +159,20 @@ function setBusy(s, on) {
 }
 
 /**
+ * Show how a follow is doing, with its Cancel, or hide the line.
+ * @param {Object} s - the state of the panel.
+ * @param {string|null} text - what to say, or null to hide the line.
+ * @param {Function} [onCancel] - stops the follow.
+ */
+function setProgress(s, text, onCancel) {
+  s.onCancel = text === null ? null : onCancel ?? null;
+  s.progressRow.hidden = text === null;
+  s.progressText.textContent = text ?? "";
+  s.stop.textContent = t("ui.boxes.track.follow_cancel");
+  s.stop.hidden = s.onCancel === null;
+}
+
+/**
  * Give the selected box the track the person chose.
  * @param {Object} s - the state of the panel.
  */
@@ -163,7 +191,7 @@ function chosen(s) {
  */
 function paint(s) {
   const box = s.box;
-  s.element.hidden = s.video === null || !box || box.kind !== undefined;  // boxes only, on a frame of a video
+  s.element.hidden = s.video === null || !box;  // on a frame of a video only
   if (s.element.hidden) {
     return;
   }
@@ -181,11 +209,27 @@ function paint(s) {
   s.confirm.hidden = box.interpolated !== true;
   s.confirm.textContent = t("ui.boxes.track.confirm");
   s.confirm.title = t("ui.boxes.track.filled_note");
-  s.fill.hidden = !box.track;
+  s.fill.hidden = s.shaped || !box.track;  // filling between keyframes places boxes only
   s.fill.textContent = t("ui.boxes.track.fill");
   s.fill.title = t("ui.boxes.track.fill_hint");
   s.fill.disabled = s.busy;
   s.confirm.disabled = s.busy;
+  paintFollow(s, box);
+}
+
+/**
+ * Write the buttons that follow the track of a keyframe (an object a person drew, not one made for them).
+ * @param {Object} s - the state of the panel.
+ * @param {Object} box - the selected object.
+ */
+function paintFollow(s, box) {
+  const keyframe = Boolean(box.track) && box.interpolated !== true;
+  for (const [button, text] of [[s.back, t("ui.boxes.track.follow_back")], [s.ahead, t("ui.boxes.track.follow_ahead")]]) {
+    button.hidden = !keyframe;
+    button.disabled = s.busy;
+    button.textContent = text;
+    button.title = t("ui.boxes.track.follow_hint");
+  }
 }
 
 /**
@@ -205,21 +249,32 @@ export async function fillTrack(s, track) {
   try {
     await s.session.flush();
     const done = await api(`${typePath(s.project.id, s.project.type)}/videos/${encodeURIComponent(image.video.id)}/tracks/${track}/interpolate`, { method: "POST" });
-    s.session.forget(image.id);
-    const fresh = await s.session.latest(image.id);
-    if (fresh && s.queue.current()?.id === image.id) {
-      reviewSaved(s, image.id, s.session.adopt(image.id, fresh));
-    }
     showToast(fillReport(done), { kind: done.failed > 0 ? "error" : "ok" });
-    if (s.queue.current()?.id === image.id) {
-      await s.queue.reload(s.filter, { id: image.id, index: s.queue.index() });  // the list shows the boxes filled
-    }
-    s.frames?.reread();
-    refreshSummary(s);  // the counts of the header
-    await s.tracks.load(image, true);
+    await showTrack(s, image);
   } catch {
     // the api helper already said what went wrong
   } finally {
     s.tracks.busy(false);
   }
+}
+
+/**
+ * Show what the server wrote on the frames of a track: the image on screen is read again, the list, the ruler and the
+ * counts of the header at once, and the boxes of the other frames on their next visit.
+ * @param {Object} s - the state of the screen (`createState`).
+ * @param {Object} image - the frame on screen when the track was filled or followed.
+ * @returns {Promise<void>} resolves once the screen shows it.
+ */
+export async function showTrack(s, image) {
+  s.session.forget(image.id);
+  const fresh = await s.session.latest(image.id);
+  if (fresh && s.queue.current()?.id === image.id) {
+    reviewSaved(s, image.id, s.session.adopt(image.id, fresh));
+  }
+  if (s.queue.current()?.id === image.id) {
+    await s.queue.reload(s.filter, { id: image.id, index: s.queue.index() });  // the list shows the new objects
+  }
+  s.frames?.reread();
+  refreshSummary(s);  // the counts of the header
+  await s.tracks.load(image, true);
 }

@@ -7,6 +7,7 @@
 import { nextBoxId } from "../boxes/box-editor.js";
 import { cycleIndex } from "../boxes/box-geometry.js";
 import { withFlag } from "../object-flags.js";
+import { confirmed, withTrack } from "../object-tracks.js";
 import { DUPLICATE_SHIFT, NEW_SHARE } from "./polygon-config.js";
 import { changeRings, close, commit, copy, only, refresh, removeLastPoint, select, setMode, tell } from "./polygon-edit.js";
 import {
@@ -228,6 +229,33 @@ export function editApi(s) {
         return false;
       }
       commit(s, s.shapes.map((item) => (item.id === id ? withFlag(item, name, on) : item)), "flag");
+      return true;
+    },
+    /**
+     * Give a shape a track (the Track of the Shapes list), or take it away.
+     * @param {string} id - the shape id.
+     * @param {number|null} track - the track (from 1), or null for none.
+     * @returns {boolean} true when the shape changed.
+     */
+    setTrack(id, track) {
+      const shape = s.shapes.find((item) => item.id === id);
+      if (!shape || (shape.track ?? null) === track) {
+        return false;
+      }
+      commit(s, s.shapes.map((item) => (item.id === id ? withTrack(item, track) : item)), "track");
+      return true;
+    },
+    /**
+     * Confirm a shape made from a keyframe of its track as it is: it loses its mark and counts as given by a person.
+     * @param {string} id - the shape id.
+     * @returns {boolean} true when the shape had the mark.
+     */
+    confirmFilled(id) {
+      const shape = s.shapes.find((item) => item.id === id);
+      if (shape?.interpolated !== true) {
+        return false;
+      }
+      commit(s, s.shapes.map((item) => (item.id === id ? confirmed(item) : item)), "confirm");
       return true;
     },
     setClassOfSelected: (classId) => classOfSelected(s, classId),

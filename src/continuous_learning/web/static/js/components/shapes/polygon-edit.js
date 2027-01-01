@@ -24,6 +24,7 @@ import {
   snapPoint,
   withRings,
 } from "./polygon-geometry.js";
+import { settled } from "../object-tracks.js";
 import { polygonClick } from "./polygon-helpers.js";
 import { coarse, reach, say, scale, selectedIds, selectedPolygon, unsay, visible } from "./polygon-query.js";
 import { drawDraft, drawHandles, paintHud, render, showSnap } from "./polygon-view.js";
@@ -37,8 +38,9 @@ import { drawDraft, drawHandles, paintHud, render, showSnap } from "./polygon-vi
  */
 export function commit(s, next, kind, keyed = false) {
   const before = new Map(s.shapes.map((shape) => [shape.id, shape]));
+  const kept = settled(s.shapes, next);  // a held shape a person edited or reclassified is a keyframe from now on
   // a polygon the person edited no longer follows the outline traced from its mask: Simplify goes
-  s.shapes = next.map((shape) => (shape.outline && kind !== "simplify" && before.has(shape.id) && before.get(shape.id).points !== shape.points ? { ...shape, outline: undefined } : shape));
+  s.shapes = kept.map((shape) => (shape.outline && kind !== "simplify" && before.has(shape.id) && before.get(shape.id).points !== shape.points ? { ...shape, outline: undefined } : shape));
   for (const shape of s.shapes) {
     s.taken.add(shape.id);
   }

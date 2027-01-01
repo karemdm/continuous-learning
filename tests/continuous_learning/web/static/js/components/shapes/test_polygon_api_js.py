@@ -159,6 +159,26 @@ def test_a_flag_is_set_and_cleared_on_a_polygon_and_a_repeat_changes_nothing():
 
 
 @needs_node
+def test_a_shape_takes_a_track_and_a_held_one_is_confirmed_or_edited_into_a_keyframe():
+    script = """
+    const held = { ...poly("b", [[0.6, 0.6], [0.9, 0.6], [0.9, 0.9]]), track: 2, interpolated: true };
+    A.setBoxes([poly("a", SQ), held]);
+    const given = A.setTrack("a", 3);
+    const same = A.setTrack("a", 3);
+    const track = last()[0][0].track;
+    const confirmedOne = A.confirmFilled("b");
+    const mark = last()[0][1].interpolated ?? false;
+    const again = A.confirmFilled("b");
+    A.setBoxes([{ ...poly("c", SQ), track: 1, interpolated: true }]);
+    A.setFlag("c", "occluded", true);
+    const untouched = last()[0][0].interpolated ?? false;
+    return [given, same, track, confirmedOne, mark, again, untouched, A.setTrack("zz", 1)];
+    """
+    # a flag is not an edit of the outline
+    assert run(script) == [True, False, 3, True, False, False, True, False]
+
+
+@needs_node
 def test_a_class_digit_changes_the_class_of_the_selection_but_not_during_a_stroke():
     script = """
     A.setBoxes([poly("a", SQ)]);

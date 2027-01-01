@@ -45,6 +45,7 @@ function drawShape(s, shape) {
   const group = svg("g", { class: "poly-shape", "data-shape": shape.id, style: `--c: ${item ? item.color : "#808080"}` });
   group.classList.toggle("is-selected", selected);
   group.classList.toggle("is-hovered", hovered);
+  group.classList.toggle("is-interpolated", shape.interpolated === true);  // made from a keyframe: dashed
   const apart = s.isolatedClass !== null && shape.class_id !== s.isolatedClass;
   group.classList.toggle("is-dimmed", (s.hoverId !== null && !hovered && !selected) || (apart && !selected && !hovered));
   if (shape.kind === "polygon") {
@@ -83,7 +84,7 @@ export function drawShapes(s) {
 
 /**
  * Draw the masks on their layer: the class colour at the fill of the layer, more when hovered or selected, less
- * when dimmed; the mask a stroke is painting is on the stroke canvas instead.
+ * when dimmed, fainter while it is held; the mask a stroke is painting is on the stroke canvas instead.
  * @param {Object} s - the state of the editor.
  */
 export function drawMasks(s) {
@@ -101,12 +102,16 @@ export function drawMasks(s) {
     const hovered = shape.id === s.hoverId;
     const apart = s.isolatedClass !== null && shape.class_id !== s.isolatedClass;
     const dimmed = (s.hoverId !== null && !hovered && !selected) || (apart && !selected && !hovered);
-    const alpha = (s.fillShare + (selected ? SELECT_BOOST : hovered ? HOVER_BOOST : 0)) * (dimmed ? DIM : 1);
+    const held = shape.interpolated === true ? HELD_FILL : 1;  // made from a keyframe: fainter until a person edits it
+    const alpha = (s.fillShare + (selected ? SELECT_BOOST : hovered ? HOVER_BOOST : 0)) * (dimmed ? DIM : 1) * held;
     const edge = dimmed ? EDGE_DIM : selected || hovered ? 1 : EDGE_ALPHA;
     items.push({ bits, color: s.classOf(shape.class_id)?.color ?? "#808080", alpha, edge });
   }
   s.layer.render(items);
 }
+
+/** The share of its fill a mask made from a keyframe of its track keeps, until a person edits or confirms it. */
+export const HELD_FILL = 0.5;
 
 /** Vertices closer than this on screen, along the outline, get the small handles (the shape stays visible). */
 export const DENSE_VERTEX_PX = 14;

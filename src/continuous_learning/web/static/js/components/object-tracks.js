@@ -65,13 +65,14 @@ export function settled(before, next) {
 }
 
 /**
- * Tell whether a change edited a box: moved it, resized it or gave it another class (a new box counts as edited).
+ * Tell whether a change edited a box or a shape: moved it, resized it, moved a vertex of a polygon or gave it another
+ * class (a new one counts as edited; the pixels of a mask change its bbox or its `png`).
  * @param {Object|undefined} was - the box before the change, if it was there.
  * @param {Object} box - the box after it.
  * @returns {boolean} true when it changed.
  */
 function edited(was, box) {
-  return !was || was.class_id !== box.class_id || String(was.bbox) !== String(box.bbox);
+  return !was || was.class_id !== box.class_id || String(was.bbox) !== String(box.bbox) || String(was.points) !== String(box.points) || was.png !== box.png;
 }
 
 /**
