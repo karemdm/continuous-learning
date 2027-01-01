@@ -24,6 +24,7 @@ import { examplesCell, isMeasured, measureCell, measureNote, measureNoteKey, mea
 import { drawCurves, metricOf } from "./run-chart.js";
 import { boxProgress, boxSteps, isBoxRun, paramRows, ranFor, restartedNote, splitNote, tile, warningNotes } from "./run-detail.js";
 import { examplesList } from "./example-chips.js";
+import { measureTile } from "./measure-tile.js";
 import { askCancelLearning, clearDeletedButton, deleteRunButton, deleteStoppedButton, isStopped, versionGone } from "./run-clear.js";
 
 /** How many runs a page reads. */
@@ -273,6 +274,21 @@ function cardHead(s, run) {
 }
 
 /**
+ * Make the tile of the reference measure of a run: the tile of Evaluate and Versions once its version is measured with
+ * an interval, else the value (or "–") with why there is no interval yet.
+ * @param {Object} run - the run.
+ * @param {{estimate: Object|null, key: string, plain: boolean, n: number}} primary - its main measure (`primaryOf`).
+ * @returns {HTMLElement} the tile.
+ */
+function measuredTile(run, primary) {
+  const { estimate } = primary;
+  if (run.model && run.model_exists !== false && !primary.plain && typeof estimate?.low === "number" && isMeasured(run)) {
+    return measureTile(t(primary.key), estimate, t("ui.models.measure.images_n", { n: formatNumber(primary.n) }), { key: run.measure?.primary ?? "" });
+  }
+  return tile(t(primary.key), estimate ? formatDecimal(estimate.value) : "–", run.model ? measureNote(run) : pendingNote(run, primary));
+}
+
+/**
  * Draw the card of the selected run.
  * @param {Object} s - the state of the tab.
  * @param {Object} run - the run.
@@ -292,7 +308,7 @@ function drawCard(s, run) {
   const progress = steps ? boxProgress(run) : "";
   const counted = progress ? el("p", { class: "muted box-run-progress", role: "status", text: progress }) : null;
   const primary = primaryOf(run.measure, family?.produces ?? []);
-  const measured = reason ? null : tile(t(primary.key), primary.estimate ? formatDecimal(primary.estimate.value) : "–", run.model ? measureNote(run) : pendingNote(run, primary));  // a run that made no version has nothing to measure
+  const measured = reason ? null : measuredTile(run, primary);  // a run that made no version has nothing to measure
   const tiles = el("div", { class: "metrics" }, measured, tile(t("ui.models.runs.col_examples"), examplesCell(run), splitText(run, family)));
   const line = suggestionsLine(run.suggested);
   const levels = line ? el("p", { class: "muted", text: line }) : null;
