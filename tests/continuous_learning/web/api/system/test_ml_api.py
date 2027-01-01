@@ -4,7 +4,10 @@ import time
 from dataclasses import replace
 from pathlib import Path
 
+from tests.conftest import write_fake_component
+
 from continuous_learning.ml.catalog import extras, install
+from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.envs import envs
 from continuous_learning.ml.envs.devices import Device, Probe
 from continuous_learning.web.api.system import ml_api
@@ -287,3 +290,36 @@ def test_the_families_read_the_weights_on_disk_once_until_a_job_ends(client, mon
     client.app.state.scheduler.finished.call(None)  # a download, a removal or an install ended
     assert client.get("/api/families").json() == first
     assert len(calls) == 2 * read_once
+
+
+WEIGHTS = {
+    "file": "model.bin",
+    "repo": "org/net",
+    "revision": "a" * 40,
+    "sha256": "b" * 64,
+    "bytes": 1234,
+    "licence": "Apache-2.0",
+}
+
+
+def test_a_variant_without_weights_or_with_an_unknown_component_has_nothing_to_download(tmp_path):
+    components = Components((write_fake_component(tmp_path / "components"),))
+    root = tmp_path / "workspace"
+    assert ml_api.variant_weights(root, components, {"component_variant": "fakenet:tiny"}) is None
+    assert ml_api.variant_weights(root, components, {"component_variant": "nothing:tiny"}) is None
+    assert ml_api.variant_weights(root, components, {"id": "tiny"}) is None
+    assert ml_api.variant_weights(root, components, {"id": "tiny"}, "fakenet") is None
+
+
+def test_parts_that_are_unknown_or_have_no_weights_have_nothing_to_download(tmp_path):
+    components = Components((write_fake_component(tmp_path / "components"),))
+    root = tmp_path / "workspace"
+    assert ml_api.parts_weights(root, components, {"component_variants": ["nothing:tiny"]}) is None
+    assert ml_api.parts_weights(root, components, {"component_variants": ["fakenet:tiny"]}) is None
+
+
+def test_weights_not_yet_downloaded_are_told_without_their_size_and_not_cached(tmp_path):
+    components = Components((write_fake_component(tmp_path / "components", WEIGHTS),))
+    found = ml_api.variant_weights(tmp_path / "workspace", components, {"component_variant": "fakenet:tiny"})
+    assert found is not None and found["cached"] is False and "mb" not in found
+    assert (found["component"], found["variant"]) == ("fakenet", "tiny")

@@ -466,3 +466,47 @@ def test_a_standalone_extra_gives_the_shared_failure_text_and_the_manual_note_wh
     )
     assert shown["canceled"] == {"status": "ui.models.install.cancelled", "disabled": False, "cancel": True}
     assert shown["button"] is None and shown["manual"] is True
+
+
+@needs_node
+def test_a_standalone_extra_whose_job_failed_writes_the_reason_and_turns_its_button_back_on():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        route = (method, path) => {
+          if (path === "/api/envs") return { status: 200, data: { ml: { kind: "venv", can_install: true } } };
+          if (path.startsWith("/api/jobs?")) return { status: 200, data: { jobs: [] } };
+          if (path === "/api/ml/install-extra") return { status: 200, data: { id: "j1" } };
+          return { status: 200, data: { id: "j1", state: "failed", error_code: "boom" } };
+        };
+        let installed = 0;
+        const box = mod.createExtraInstall({ extra: "video", onInstalled: () => { installed += 1; } });
+        await settle();
+        box.querySelector("button").click();
+        await settle();
+        return { installed, disabled: box.querySelector("button").disabled, status: box.querySelector(".install-status").textContent };
+        """,
+    )
+    assert shown == {"installed": 0, "disabled": False, "status": "error.unknown"}
+
+
+@needs_node
+def test_a_standalone_extra_already_installing_when_the_box_opens_is_followed_and_keeps_its_button_off():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        route = (method, path) => {
+          if (path === "/api/envs") return { status: 200, data: { ml: { kind: "venv", can_install: true } } };
+          if (path.startsWith("/api/jobs?")) return { status: 200, data: { jobs: [
+            { id: "jv", kind: "ml_install_extra", params: { extra: "video" }, state: "running" } ] } };
+          return { status: 200, data: { id: "jv", state: "running" } };
+        };
+        const box = mod.createExtraInstall({ extra: "video", onInstalled: () => {} });
+        await settle();
+        return { disabled: box.querySelector("button").disabled, polled: requests.some((r) => r.path === "/api/jobs/jv"),
+          cancel: box.querySelector("[data-cancel-job]").hidden, posts: posts() };
+        """,
+    )
+    assert shown == {"disabled": True, "polled": True, "cancel": False, "posts": []}

@@ -2,6 +2,9 @@
 
 import pytest
 
+from continuous_learning.data.media.saved_views import View
+from continuous_learning.web.api.images.images_saved_views_api import ViewFilter, view_out
+
 FILTER = {"kind": "review", "level": "uncertain", "tags": ["night"], "tag_mode": "all", "search": "img"}
 MARKS = {"flagged": True, "checked": False, "issues": False, "notes": True}
 
@@ -43,3 +46,10 @@ def test_a_wrong_view_is_refused(client, url):
     extra = client.post(url, json={"name": "x", "filter": {"marks": {"other": 1}}})
     assert extra.json()["code"] == "invalid_request"
     assert client.get("/api/projects/p9999/views").status_code == 404
+
+
+def test_a_view_saved_with_a_filter_that_no_longer_fits_is_listed_with_the_default_filter():
+    old = View("v001", "Old", {"kind": "everything", "search": "img"})
+    shown = view_out(old)
+    assert (shown.id, shown.name) == ("v001", "Old")
+    assert shown.filter == ViewFilter()

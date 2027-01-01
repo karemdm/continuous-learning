@@ -500,3 +500,12 @@ def test_a_score_cutoff_is_refused_for_a_class_of_the_image_and_needs_a_suggesti
     types = detection_with_boxes(client, project, ids)
     none = client.post(f"{types}/accept-likely", json={"min_score": 0.95})
     assert none.status_code == 409 and none.json()["code"] == "no_likely_suggestion"
+
+
+def test_accepting_the_likely_boxes_of_one_task_job_tells_the_job_which_task_and_job(client, project, ids):
+    types = detection_with_boxes(client, project, ids)
+    task = client.get(f"/api/projects/{project}/tasks").json()["tasks"][0]["id"]
+    queued = client.post(f"{types}/accept-likely", json={"task": task, "job": 1})
+    assert queued.status_code == 202
+    assert (queued.json()["params"]["task"], queued.json()["params"]["job"]) == (task, 1)
+    assert wait_for_job(client, queued.json()["id"])["state"] == "done"

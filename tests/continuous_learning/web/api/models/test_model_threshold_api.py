@@ -1,5 +1,7 @@
 """Tests of model_threshold_api."""
 
+from tests.continuous_learning.web.api.models.conftest import classification_project
+
 from continuous_learning.labeling.classes.summaries import ClassImport
 from continuous_learning.ml.anomaly.compare_anomaly import write_reference_scores
 from continuous_learning.ml.anomaly.learn_state import normal_class
@@ -74,3 +76,12 @@ def test_too_few_images_kept_to_measure_give_no_preview(client, tmp_path, colour
     assert found["status"] == "not_enough_data" and "preview" not in found and "roc" not in found
     refused = client.put(f"{base}/threshold", json={"goal": "defects", "target": 0.9})
     assert refused.status_code == 409 and refused.json()["params"]["reason"] == "not_enough_data"
+
+
+def test_only_an_anomaly_version_has_a_threshold_to_read(client, tmp_path, colour_image):
+    pid, _ = classification_project(client, tmp_path, colour_image)
+    project_dir = client.app.state.projects.path_of(pid)
+    number = reserve_number(project_dir)
+    write_card(project_dir, number, {"type": "classification"})
+    found = client.get(f"/api/projects/{pid}/types/classification/models/{number}/threshold")
+    assert found.status_code == 409 and found.json()["code"] == "coverage_not_available"
