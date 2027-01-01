@@ -119,7 +119,6 @@ function bindSettings(page) {
   page.querySelector("#hotkeys-enabled").addEventListener("change", (event) => {
     setHotkeysEnabled(event.target.checked);
   });
-  page.querySelector("#show-shortcuts").addEventListener("click", showShortcuts);
   showSettingsSections(page);
   // a tab reads its data when it is first in view, not when the page opens
   loadWhenShown(page, ["shortcuts"], () => showKeymap(page.querySelector("#keymap-card"), stop.signal));

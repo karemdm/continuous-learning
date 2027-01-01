@@ -52,13 +52,14 @@ def test_the_data_folder_comes_before_the_caches_with_its_own_copy_path():
         + """
         const body = document.querySelector("[data-storage-body]");
         const titles = [...body.querySelectorAll("h3")].map((heading) => heading.textContent);
-        const copy = body.querySelector("[data-storage-path]");
-        return [titles, copy.title];
+        const home = body.querySelector(".path-line");
+        return [titles, home.querySelector("code").textContent, body.querySelectorAll(".path-line button").length];
         """,
     )
-    titles, path = shown
+    titles, path, copies = shown
     assert titles == ["ui.storage.home.title", "ui.storage.caches.title", "ui.storage.weights.title"]
     assert path == "C:/cl/home"
+    assert copies == 1  # one Copy path, on the data folder; each cache writes its folder as a line
 
 
 def test_the_run_folders_left_by_jobs_have_a_block_to_clear():
@@ -68,14 +69,14 @@ def test_the_run_folders_left_by_jobs_have_a_block_to_clear():
         + """
         const runs = block("runs");
         const copy = runs.querySelector("[data-storage-path]");
-        return [runs.querySelector("h4").textContent, [copy.textContent, copy.title], await clearBlock("runs"),
+        return [runs.querySelector("h4").textContent, copy.textContent, await clearBlock("runs"),
           ["runs", "thumbs"].map((kind) => block(kind).children.at(-2).textContent)];
         """,
     )
     title, path, cleared, says = shown
     assert says == ["ui.storage.holds", "ui.storage.empty"]  # every cache row says what it holds
     assert title == "ui.storage.kind.runs.title"
-    assert path == ["ui.storage.copy_path", "C:/cl/runs"]  # the folder sits behind Copy path, not on the page
+    assert path == "C:/cl/runs"  # the folder is written under the cache, with no button
     assert cleared == {
         "said": ["ui.storage.kind.runs.what", "ui.storage.confirm.rebuilt", ""],
         "posted": [["POST", "/api/storage/runs/clear"]],

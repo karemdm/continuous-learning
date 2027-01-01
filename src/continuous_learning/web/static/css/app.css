@@ -181,7 +181,7 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, .page:focus { outline: none; b
 .storage-total, .storage-empty { margin-block: var(--space-2); }
 .storage-failure { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .storage-failure > p { margin: 0; }
-.storage-list { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: var(--space-1); }
+.storage-list { max-inline-size: 48rem; list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: var(--space-1); }
 .storage-row { display: grid; grid-template-columns: minmax(min(12rem, 100%), 1fr) auto auto; align-items: center; gap: var(--space-3); padding-block: var(--space-2); border-block-end: 1px solid var(--border); }
 .storage-name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); overflow-wrap: anywhere; }
 .storage-detail { color: var(--text-2); font-variant-numeric: tabular-nums; }
@@ -207,9 +207,7 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, .page:focus { outline: none; b
 .env-status:has(> .install-status:empty):has(> [hidden]) { display: none; }
 [data-cancel-job][hidden] { display: none; }
 .storage-block p, .storage-row details p, .cards code { overflow-wrap: anywhere; }  /* long paths, ids and the API address break instead of pushing the page sideways */
-.storage-links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
-/* a first Copy path button has no border: its text lines up with the text above it, not its padding */
-.storage-links > .btn-tertiary:first-child { margin-inline-start: calc(-1 * var(--space-3)); }
+.storage-path { display: grid; gap: var(--space-1); margin-block: var(--space-2) 0; }
 .storage-name > *, .storage-detail { min-inline-size: 0; }
 @media (max-width: 40rem) {
   .storage-row { grid-template-columns: minmax(0, 1fr); }

@@ -1,5 +1,5 @@
 /**
- * Settings > Shortcuts: change the key of a command, see when another command has the key, and reset one key or all.
+ * Settings > Shortcuts: change the key of a command, see when another command has the key, and reset a changed key or all of them (Reset shows only on a changed row).
  * A person picks Change, presses the key they want (the physical key, so it works on every layout, with Shift as it
  * is pressed) and the new key works at once (`setKey` in `hotkeys.js`). Ctrl / ⌘ and the first key of a sequence
  * ("g" of "g d") stay, and the line under the list says so before the key is pressed. Esc or Tab cancels; a key another command has (also a fixed key of the Label page), or a reserved one, is
@@ -115,7 +115,7 @@ function arm(k, id) {
 }
 
 /**
- * Draw one row: the command, its keys and its two buttons.
+ * Draw one row: the command, its keys, Change and, only when the key was changed, Reset.
  * @param {Object} k - the state of the list.
  * @param {{id: string, title: string, keys: string, changed: boolean}} item - the command.
  * @returns {HTMLElement} the row.
@@ -129,7 +129,7 @@ function rowFor(k, item) {
     el("span", { class: "keymap-name", text: item.title }),
     el("kbd", { text: waiting ? t("ui.keymap.press") : item.keys }),
     el("button", { type: "button", class: "btn btn-secondary", "data-change": item.id, "aria-pressed": String(waiting), "aria-label": t("ui.keymap.change_for", { command: item.title }), text: t("ui.keymap.change"), onclick: () => arm(k, item.id) }),
-    el("button", { type: "button", class: "btn btn-ghost", disabled: !item.changed, "aria-label": t("ui.keymap.reset_for", { command: item.title }), text: t("ui.keymap.reset"), onclick: () => reset(k, item.id) }),
+    item.changed ? el("button", { type: "button", class: "btn btn-ghost keymap-reset", "aria-label": t("ui.keymap.reset_for", { command: item.title }), text: t("ui.keymap.reset"), onclick: () => reset(k, item.id) }) : null,
     notice,
   );
 }
@@ -156,7 +156,8 @@ function draw(k) {
   k.list.replaceChildren(...items.map((item) => rowFor(k, item)));
   k.intro.textContent = t("ui.keymap.intro");
   k.resetAll.textContent = t("ui.keymap.reset_all");
-  k.resetAll.disabled = !items.some((item) => item.changed);
+  k.resetAll.hidden = !items.some((item) => item.changed);
+  k.fixed.textContent = t("ui.keymap.fixed");
 }
 
 /**
@@ -168,10 +169,11 @@ export function showKeymap(host, signal) {
   const k = { items: listRemappable, waiting: null, notice: null, onKey: null };
   k.intro = el("p", { class: "muted" });
   k.list = el("ul", { class: "keymap" });
+  k.fixed = el("p", { class: "muted" });
   k.status = el("p", { class: "muted keymap-status", role: "status" });
   k.resetAll = el("button", { type: "button", class: "btn btn-secondary", onclick: () => reset(k) });
   k.onKey = (event) => takeKey(k, event);
-  host.replaceChildren(k.intro, k.list, k.status, el("p", {}, k.resetAll));
+  host.replaceChildren(k.intro, k.list, k.status, k.fixed, el("p", {}, k.resetAll));
   draw(k);
   document.addEventListener("cl:language", () => draw(k), { signal });
 }

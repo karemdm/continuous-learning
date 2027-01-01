@@ -48,5 +48,5 @@ def test_the_copy_icon_only_copies():
     scripts = WEB / "static" / "js" / "components"
     card = (scripts / "version-card.js").read_text(encoding="utf-8")
     assert 'icon("compare"), el("span", { text: t("ui.models.compare.with") })' in card
-    for name in ("storage-card.js", "path-line.js"):
+    for name in ("path-line.js",):  # the Settings storage card uses this Copy path too
         assert 'icon("copy")' in (scripts / name).read_text(encoding="utf-8"), name
