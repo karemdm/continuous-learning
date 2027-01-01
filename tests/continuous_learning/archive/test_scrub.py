@@ -32,6 +32,8 @@ def test_groups_become_neutral_names_kept_apart_and_stable():
     assert scrubber.text(r"C:\Users\ana\photos\good", key="group") == "folder-1"
     assert scrubber.text("near:0123456789abcdef", key="group") == "near:0123456789abcdef"
     assert scrubber.text("near:photos", key="group") == "folder-3"
+    assert scrubber.text("video:0123456789abcdef", key="group") == "video:0123456789abcdef"
+    assert scrubber.text("video:clips", key="group") == "folder-4"
 
 
 def test_the_user_name_is_replaced_in_any_case():

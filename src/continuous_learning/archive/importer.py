@@ -49,6 +49,7 @@ from continuous_learning.core.errors_projects import NameTaken
 from continuous_learning.core.job_entry import Cancelled
 from continuous_learning.core.scheduler import JOB_COUNTER
 from continuous_learning.core.storage import JsonObject, utc_now, write_bytes
+from continuous_learning.data.importing.video_ingest import VIDEOS_FOLDER
 from continuous_learning.data.media.image_trash_file import TRASH_FILE
 from continuous_learning.labeling.classes.constants import LABELS_FOLDER
 from continuous_learning.ml.versions.models import CARD_FILE, FOLDER_PATTERN, MODELS_FOLDER
@@ -373,7 +374,8 @@ def check_file(relative: str, data: bytes, member: str, class_ids: ProjectClassI
     """Refuse a project file the app could not read, or whose records name files outside their folders.
 
     The image index and the image trash name the stored files of their images and masks by id and extension;
-    a card names the files of its model relative to the version folder. All of them become paths, so an
+    a card names the files of its model relative to the version folder; what was read of a video names the
+    video beside it. All of them become paths, so an
     archive made by hand could otherwise make the app read, export or delete any file. The annotation types
     of ``project.json`` and the tasks of ``tasks.json`` are read as the app reads them, so the import never
     gives a project that fails to open. The name is compared without its case, as Windows and macOS open
@@ -387,7 +389,7 @@ def check_file(relative: str, data: bytes, member: str, class_ids: ProjectClassI
 
     Raises:
         ArchiveDamaged: if a file does not have the expected shape, a task id is beyond ``TASK_ID_MAX`` or a
-            record or a card names a file elsewhere.
+            record, a card or a video names a file elsewhere.
         TypeRequired: if ``project.json`` has no annotation type.
         TypeUnknown: if it has an annotation type this version does not know.
     """
@@ -409,6 +411,10 @@ def check_file(relative: str, data: bytes, member: str, class_ids: ProjectClassI
             names = list(artefact.get("files") or []) + ([artefact["file"]] if "file" in artefact else [])
             if not all(isinstance(name, str) and safe_name(name) for name in names):
                 raise ValueError(f"model file outside its version: {names!r}")
+        elif relative.startswith(f"{VIDEOS_FOLDER}/"):
+            kept = json.loads(data.decode("utf-8")).get("file", "")
+            if not isinstance(kept, str) or "/" in kept or (kept and not safe_name(kept)):
+                raise ValueError(f"video file outside its folder: {kept!r}")
     except (KeyError, TypeError, ValueError, AttributeError) as error:
         raise ArchiveDamaged(member) from error
 

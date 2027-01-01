@@ -1,16 +1,16 @@
 """What the "Export project" dialog shows before an export, and the name of the file it writes.
 
-The dialog lists the weights of the versions with their licences, so the person knows what a check box
-adds before the archive is written; it sorts the files of the versions as the writer does
-(``contents.plan_weights``), so the list is what the archive would carry. The file is named after the
-project and never replaces another one: a free name is chosen in the folder (``Flowers.zip``, then
-``Flowers (2).zip``).
+The dialog lists the weights of the versions with their licences, and the original videos with their size, so
+the person knows what a check box adds before the archive is written; it sorts the files as the writer does
+(``contents.plan_weights``, ``contents.plan_videos``), so what it shows is what the archive would carry.
+The file is named after the project and never replaces another one: a free name is chosen in the folder
+(``Flowers.zip``, then ``Flowers (2).zip``).
 """
 
 import re
 from pathlib import Path
 
-from continuous_learning.archive.contents import plan_weights
+from continuous_learning.archive.contents import plan_videos, plan_weights
 from continuous_learning.archive.media import version_weights
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.storage import JsonObject
@@ -45,6 +45,25 @@ def weights_preview(project_dir: Path, families: Families | None = None) -> Json
         for version, names in sorted(files.items(), key=lambda item: int(item[0][1:]))
     ]
     return {"versions": [{**entry, "name": family_name(entry["family"], catalogue)} for entry in versions]}
+
+
+def videos_preview(project_dir: Path) -> JsonObject:
+    """Count the original videos an export would add, and their size.
+
+    Args:
+        project_dir: the project folder.
+
+    Returns:
+        ``{"count", "bytes"}`` (a video removed meanwhile is not counted).
+    """
+    count = size = 0
+    for planned in plan_videos(project_dir):
+        try:
+            size += planned.path.stat().st_size
+        except FileNotFoundError:
+            continue
+        count += 1
+    return {"count": count, "bytes": size}
 
 
 def family_name(family_id: str, families: Families) -> dict[str, str]:

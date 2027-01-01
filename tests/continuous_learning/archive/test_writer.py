@@ -5,6 +5,7 @@ from functools import partial
 from pathlib import Path
 
 import pytest
+from tests.continuous_learning.archive.conftest import VIDEO_BYTES, VIDEO_ID
 
 from continuous_learning.archive import ahead, scrub, writer
 from continuous_learning.archive.contents import DATA, Planned
@@ -68,7 +69,7 @@ def test_the_manifest_lists_every_file_with_its_hash(kit, tmp_path):
         "description": "",
         "types": ["classification"],
     }
-    assert manifest["content"] == {"images": False, "weights": False}
+    assert manifest["content"] == {"images": False, "weights": False, "videos": False}
     listed = {entry["path"]: entry for entry in manifest["files"]}
     assert set(listed) == set(files)
     assert all(ArchiveEntry.of(name, data).to_json() == listed[name] for name, data in files.items())
@@ -179,7 +180,7 @@ def test_images_and_weights_go_in_when_asked_with_their_licences(kit, tmp_path):
     )
     files = archived(tmp_path / "all.zip")
     manifest = json.loads(files[MANIFEST_NAME])
-    assert manifest["content"] == {"images": True, "weights": True}
+    assert manifest["content"] == {"images": True, "weights": True, "videos": False}
     records = kit.images.load(kit.pid)
     for image_id, record in records.items():
         stored = kit.images.original_path(image_id, record.extension)
@@ -273,3 +274,21 @@ def test_many_threads_write_the_same_archive_as_one_and_a_cancel_stops_between_i
     )
     assert found is None
     assert seen.count("labels") == 2
+
+
+def test_what_was_read_of_a_video_always_goes_and_the_video_only_when_asked(video_kit, tmp_path):
+    report = write_archive(video_kit.projects, video_kit.pid, tmp_path / "a.zip")
+    files = archived(tmp_path / "a.zip")
+    about = project_json(files, f"videos/{VIDEO_ID}.json")
+    assert about["source"] == "clip.mp4" and about["file"] == f"{VIDEO_ID}.mp4"
+    assert f"project/videos/{VIDEO_ID}.mp4" not in files
+    assert report.skipped.get("videos") == 1 and "unknown" not in report.skipped
+    assert json.loads(files[MANIFEST_NAME])["content"]["videos"] is False
+    frames = [entry for entry in project_json(files, "images.json")["images"].values() if "video" in entry]
+    assert [entry["group"] for entry in frames] == [f"video:{VIDEO_ID}"] * 2
+    report = write_archive(video_kit.projects, video_kit.pid, tmp_path / "b.zip", ArchiveOptions(videos=True))
+    files = archived(tmp_path / "b.zip")
+    assert files[f"project/videos/{VIDEO_ID}.mp4"] == VIDEO_BYTES and "videos" not in report.skipped
+    manifest = json.loads(files[MANIFEST_NAME])
+    assert manifest["content"]["videos"] is True
+    assert f"project/videos/{VIDEO_ID}.mp4" in {item["path"] for item in manifest["files"]}

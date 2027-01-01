@@ -20,7 +20,8 @@ def test_a_project_is_exported_under_its_name_and_imported_as_a_new_project(clie
     assert response.status_code == 202, response.text
     job = response.json()
     assert job["kind"] == "export_project" and job["project"] == pid
-    assert job["params"] == {"file": "Flowers.zip", "folder": str(out), "images": True, "weights": False}
+    kept = {"images": True, "weights": False, "videos": False}
+    assert job["params"] == {"file": "Flowers.zip", "folder": str(out), **kept}
     assert wait_for_job(client, job["id"])["state"] == "done" and (out / "Flowers.zip").is_file()
     again = export(client, pid, out).json()
     assert again["params"]["file"] == "Flowers (2).zip"  # never over the first one
@@ -37,6 +38,11 @@ def test_a_project_is_exported_under_its_name_and_imported_as_a_new_project(clie
 def test_the_weights_of_a_project_without_versions_are_empty(client, pid):
     assert client.get(f"/api/projects/{pid}/archive/weights").json() == {"versions": []}
     assert client.get("/api/projects/nope/archive/weights").status_code == 404
+
+
+def test_the_videos_of_a_project_without_any_are_none(client, pid):
+    assert client.get(f"/api/projects/{pid}/archive/videos").json() == {"count": 0, "bytes": 0}
+    assert client.get("/api/projects/nope/archive/videos").status_code == 404
 
 
 def test_a_wrong_folder_is_refused_before_anything_is_queued(client, pid, out, settings):

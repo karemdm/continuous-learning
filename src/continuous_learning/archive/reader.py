@@ -31,6 +31,7 @@ from continuous_learning.archive.contents import (
     DATA_SUFFIXES,
     PROJECT_FOLDERS,
     file_reason,
+    is_video,
     version_of,
 )
 from continuous_learning.archive.manifest import (
@@ -149,7 +150,8 @@ def exported_name(name: str) -> bool:
         ``images/masks/``, and for a project file the export keeps: at the top of the project or in one of
         its folders (``PROJECT_FOLDERS``), not in a cache folder, not a log, a
         temporary or a worker file, and of a data kind (``.json``, ``.png``, ``.npz``...) or, under
-        ``models/m<N>/``, of a model kind (``.pt``, ``.onnx``, ``.safetensors``...).
+        ``models/m<N>/``, of a model kind (``.pt``, ``.onnx``, ``.safetensors``...), or an original video
+        right under ``videos/``.
     """
     if name.startswith(IMAGES_PREFIX):
         file_name = name.removeprefix(MASKS_PREFIX).removeprefix(IMAGES_PREFIX)
@@ -163,6 +165,8 @@ def exported_name(name: str) -> bool:
         return False
     if CACHE_FOLDERS.intersection(folders) or file_reason(Path(path)) is not None:
         return False
+    if is_video(path.parts):
+        return True
     kinds = MODEL_SUFFIXES if version_of(path.parts) is not None else DATA_SUFFIXES
     return path.suffix.lower() in kinds
 

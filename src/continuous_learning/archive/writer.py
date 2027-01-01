@@ -1,11 +1,14 @@
 """Write a whole project into one archive (``.zip``): its files, cleaned of paths, and the manifest.
 
-On request the archive also carries the original images and the weights of the versions (``media.py``).
+On request the archive also carries the original images, the weights of the versions (``media.py``) and
+the original videos; what was read of each video (``videos/<id>.json``) always goes, so the frames keep
+their video.
 
 The files of the whole project (images, tasks, tags, versions...) are read under one hold of the lock of the
 project, so they are taken at one moment; the label file and the masks of each image are read after, an image
 at a time under short holds, so the app answers meanwhile even for a project of many images (a label written
-in between is taken as it is when its image is read). The archive is written to ``<name>.part`` and moved to
+in between is taken as it is when its image is read). The original videos, large and never changed once kept,
+are copied after that hold. The archive is written to ``<name>.part`` and moved to
 its name only when it is complete, so a stop, a cancel or a failure never leaves a half archive under the
 name chosen; an existing file is never overwritten (``archive_exists``).
 """
@@ -23,6 +26,7 @@ from pathlib import Path
 
 from continuous_learning.archive.ahead import in_order
 from continuous_learning.archive.contents import (
+    VIDEOS,
     WEIGHTS,
     MaskFolders,
     Planned,
@@ -71,10 +75,21 @@ class ArchiveOptions:
         images: the original images and their masks (``images/``); without them the archive says they are
             missing.
         weights: the files of the model of each version, with their licences listed in the manifest.
+        videos: the original videos (``videos/<id><ext>``); without them the frames keep their video, frame
+            and time, but the video itself is not in the archive.
     """
 
     images: bool = False
     weights: bool = False
+    videos: bool = False
+
+    def content(self) -> dict[str, bool]:
+        """Say what the archive carries besides the labels, as the manifest and the job record it.
+
+        Returns:
+            ``{"images", "weights", "videos"}``.
+        """
+        return {"images": self.images, "weights": self.weights, "videos": self.videos}
 
 
 @dataclass
@@ -235,9 +250,15 @@ class ArchiveWriter:
 
         Args:
             planned: the file.
-            raw: its bytes when they were read already (a file of weights is never read this way).
+            raw: its bytes when they were read already (a file of weights or a video is never read this way).
         """
         name = PROJECT_PREFIX + planned.relative
+        if planned.role == VIDEOS:
+            if self.options.videos:
+                self.put_file(name, planned.path)
+            else:
+                self.manifest.skip(VIDEOS)
+            return
         if planned.role == WEIGHTS:
             if not self.options.weights:
                 self.manifest.skip(WEIGHTS)
@@ -254,20 +275,21 @@ class ArchiveWriter:
         self.put(name, data)
 
     def project_files(
-        self, files: list[Planned], progress: Progress, cancelled: Cancelled, total: int
+        self, files: list[Planned], progress: Progress, cancelled: Cancelled, total: int, first: int = 0
     ) -> bool:
-        """Write the files of the whole project (every file of the folder but those of one image).
+        """Write files of the whole project (every file of the folder but those of one image).
 
         Args:
             files: the files, in the order of the plan.
             progress: called with (done, total, phase) after each file.
             cancelled: checked before each file.
             total: the files of the whole export, for the progress.
+            first: the files of the export written before these, for the progress.
 
         Returns:
             False when the export was cancelled.
         """
-        for done, planned in enumerate(files, start=1):
+        for done, planned in enumerate(files, start=first + 1):
             if cancelled():
                 return False
             self.project_file(planned)
@@ -433,10 +455,13 @@ def fill(
             files, missing = store_files(read_records(project_dir), projects.workspace.root)
             writer.manifest.skip(IMAGE_MISSING, missing)
         total = len(plan.files) + len(files)
-        shared = [planned for planned in plan.files if image_of(planned.relative) is None]
+        shared = [p for p in plan.files if image_of(p.relative) is None and p.role != VIDEOS]
         if not writer.project_files(shared, progress, cancelled, total):
             return False
-    images = ImagePlan(progress, total, len(shared))
+    videos = [planned for planned in plan.files if planned.role == VIDEOS]  # kept once, never changed
+    if not writer.project_files(videos, progress, cancelled, total, len(shared)):
+        return False
+    images = ImagePlan(progress, total, len(shared) + len(videos))
     for planned in plan.files:
         image_id = image_of(planned.relative)
         if image_id is not None:
@@ -498,7 +523,7 @@ def write_archive(
     part = target.with_name(target.name + PART_SUFFIX)
     scrubber = Scrubber()
     manifest = Manifest(project_summary(scrubber, project_dir))
-    manifest.content = {"images": chosen.images, "weights": chosen.weights}
+    manifest.content = chosen.content()
     try:
         with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED) as archive:
             writer = ArchiveWriter(archive, manifest, scrubber, chosen)

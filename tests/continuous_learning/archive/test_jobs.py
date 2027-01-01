@@ -21,7 +21,8 @@ def test_export_then_import_as_jobs(kit, tmp_path):
     target = tmp_path / "flowers.zip"
     job = submit_export(kit.scheduler, kit.projects, kit.pid, target, ArchiveOptions(images=True))
     assert job.kind == EXPORT_PROJECT and job.project == kit.pid
-    assert job.params == {"file": "flowers.zip", "folder": str(tmp_path), "images": True, "weights": False}
+    kept = {"images": True, "weights": False, "videos": False}
+    assert job.params == {"file": "flowers.zip", "folder": str(tmp_path), **kept}
     done = kit.scheduler.wait(job.id, 60)
     assert (
         done.state == "done"
@@ -66,15 +67,23 @@ def test_an_export_and_an_import_still_waiting_are_queued_again_with_the_same_ar
         stored = {job["id"]: job["resume"] for job in queue_jobs(kit)}
         assert stored[export.id] == {
             "name": RESUME_EXPORT,
-            "args": {"project_id": kit.pid, "target": str(target), "images": True, "weights": False},
+            "args": {
+                "project_id": kit.pid,
+                "target": str(target),
+                "images": True,
+                "weights": False,
+                "videos": False,
+            },
         }
         asked = {**stored[export.id]["args"], "target": str(made)}
+        del asked["videos"]  # an export queued before the videos could be chosen
         again = resume_export(kit.scheduler, kit.projects, None, **asked)
         assert again.params == {
             "file": "made.zip",
             "folder": str(tmp_path),
             "images": True,
             "weights": False,
+            "videos": False,
         }
     kit.scheduler.wait(export.id, 60)
     kit.scheduler.wait(again.id, 60)

@@ -14,7 +14,7 @@ A project archive is one ``.zip``::
      "project": {"id": "p0003", "name": "Flowers", "description": "", "types": ["classification"]},
      "counts": {"images": 120, "classes": 3, "labels": 80, "references": 20, "tags": 2,
                 "snapshots": 0, "versions": 2, "runs": 3},
-     "content": {"images": false, "weights": false},
+     "content": {"images": false, "weights": false, "videos": false},
      "skipped": {"cache": 1, "weights": 2},
      "weights": [{"version": 2, "family": "det-...", "files": ["weights/model.pt"],
                   "licences": ["Apache-2.0"], "research_only": false}],
@@ -28,6 +28,7 @@ A project archive is one ``.zip``::
 - ``skipped`` counts the files of the project folder left out, by reason (caches are rebuilt by the app).
 - ``weights`` lists, for each version whose model is in the archive, its files and their licences.
 - The images, when chosen, are ``images/<image id><ext>`` and their masks ``images/masks/<mask id><ext>``.
+- The original videos, when chosen, are ``project/videos/<video id><ext>``, beside ``<video id>.json``.
 """
 
 import hashlib
@@ -89,7 +90,7 @@ class Manifest:
     Attributes:
         project: the id, name, description and types of the project.
         counts: the numbers of ``COUNT_KEYS``.
-        content: what the archive carries besides the labels (``images``, ``weights``).
+        content: what the archive carries besides the labels (``images``, ``weights``, ``videos``).
         files: the files written so far.
         skipped: the files of the project left out, by reason.
         weights: per version whose model is in the archive, its family, files and licences.
@@ -106,8 +107,8 @@ class Manifest:
         """Count files left out.
 
         Args:
-            reason: why (``cache``, ``log``, ``unfinished``, ``embeddings``, ``weights``, ``unknown``,
-                ``damaged`` for a JSON file that cannot be read,
+            reason: why (``cache``, ``log``, ``unfinished``, ``embeddings``, ``weights``, ``videos``,
+                ``unknown``, ``damaged`` for a JSON file that cannot be read,
                 ``image_missing`` for an original or mask the image store does not hold, ``image_damaged`` for
                 one whose bytes no longer give its id).
             count: how many.

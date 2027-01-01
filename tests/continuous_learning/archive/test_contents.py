@@ -8,12 +8,14 @@ from continuous_learning.archive.contents import (
     LOG,
     UNFINISHED,
     UNKNOWN,
+    VIDEOS,
     WEIGHTS,
     MaskFolders,
     cache_count,
     file_reason,
     image_of,
     plan_project,
+    plan_videos,
     plan_weights,
     read_image_files,
     relative_parts,
@@ -119,6 +121,20 @@ def test_the_weights_are_those_of_the_plan_and_only_the_folder_of_the_versions_i
     assert plan_weights(root) == expected
     assert walked[0] == root / "models"
     assert plan_weights(tmp_path / "empty") == []
+
+
+def test_the_videos_keep_what_was_read_of_them_and_the_originals_are_their_own_role(tmp_path):
+    root = tmp_path / "p"
+    for name in ("videos/v.json", "videos/v.MP4", "videos/notes.xml", "videos/sub/w.mp4", "videos/x.log"):
+        write(root / name)
+    plan = plan_project(root)
+    assert {item.relative: item.role for item in plan.files} == {
+        "videos/v.json": DATA,
+        "videos/v.MP4": VIDEOS,
+    }
+    assert plan.skipped == {UNKNOWN: 2, LOG: 1}
+    assert [item.relative for item in plan_videos(root)] == ["videos/v.MP4"]
+    assert plan_videos(tmp_path / "empty") == []
 
 
 def test_the_cache_folders_are_counted_at_any_depth(tmp_path):

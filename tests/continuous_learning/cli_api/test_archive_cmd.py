@@ -29,7 +29,7 @@ def test_each_action_asks_its_route(tmp_path):
     transport = FakeTransport()
     parse = build_parser().parse_args
     start_archive(transport, parse(["archive", "export", "--project", "p1", str(tmp_path), "--no-wait"]))
-    options = ["--images", "--weights", "--confirm", "--no-wait"]
+    options = ["--images", "--weights", "--videos", "--confirm", "--no-wait"]
     start_archive(transport, parse(["archive", "export", "--project", "p1", str(tmp_path), *options]))
     start_archive(transport, parse(["archive", "import", str(tmp_path / "a.zip"), "--no-wait"]))
     folder = str(tmp_path.resolve())
@@ -37,12 +37,12 @@ def test_each_action_asks_its_route(tmp_path):
         (
             "POST",
             "/api/projects/p1/archive",
-            {"folder": folder, "images": False, "weights": False, "confirmed": False},
+            {"folder": folder, "images": False, "weights": False, "videos": False, "confirmed": False},
         ),
         (
             "POST",
             "/api/projects/p1/archive",
-            {"folder": folder, "images": True, "weights": True, "confirmed": True},
+            {"folder": folder, "images": True, "weights": True, "videos": True, "confirmed": True},
         ),
         ("POST", "/api/archives/import", {"path": str((tmp_path / "a.zip").resolve())}),
     ]

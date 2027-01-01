@@ -1,0 +1,1 @@
+- Project archives keep what was read of each imported video, so frames keep their video after an import; the original videos go in only when chosen (`--videos` in the CLI), and the left-out ones are counted as videos, no longer as unknown files.
