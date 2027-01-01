@@ -11,20 +11,24 @@ already labelled. The draw is:
   (the measure leaves such an image out). Only the last group taken may be split, when no whole group fits
   in what is left of the share.
 - **Whole videos**: the frames of a video are one group (``data/groups.measure_groups``) that is never split,
-  also across classes: a video partly drawn is completed when every class still keeps an example, else left
-  out of the draw (``whole_videos``), so the share may end a little above or below the one asked.
+  also across classes. A video is drawn whole (every class of its frames with it) only when no class goes
+  above its share; when none fits, the next one of the draw is drawn if that brings the class nearer its
+  share.
 - **Segments of a video**: with too few videos to keep each one whole, a video is cut into segments with a gap
-  of frames between two of them (``data/video_segments.py``). A segment is drawn like a whole video; a gap is
-  never drawn, but the gaps next to a segment drawn are kept aside with it (``with_gaps``): the leakage rule
-  leaves them out of the measures, so they neither teach nor measure. The segments of a video are drawn side
-  by side (``draw_order``), so few gaps are needed; a segment partly drawn is completed only when at least
-  half of it was drawn, else left out.
+  of frames between two of them (``data/video_segments.py``). A segment is drawn like a whole video, with the
+  gaps next to it (``kept_with``): a gap between two segments drawn measures, a gap next to a frame that
+  teaches neither teaches nor measures (the leakage rule leaves it out). The gaps count in the share, so the
+  frames kept aside stay near the share asked. The segments of a video are drawn side by side
+  (``draw_order``) and a class stops at the first segment that does not fit, so it keeps one stretch of the
+  video and few gaps are needed.
+- **Class by class**: the classes draw from the rarest to the most common, and the frames of a class another
+  class already kept aside (a segment holds every class of its frames) count in its share.
 - **Reproducible and independent of the order**: an image is ranked by a hash of the seed and its id, so the
   same labelled images give the same choice whatever the order they are listed in.
 """
 
 import hashlib
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 
 from continuous_learning.projects.image_records import (
@@ -168,84 +172,154 @@ def choose_reserved(
         groups: the group of each image (near-duplicates and videos), or None when the project has none.
 
     Returns:
-        The ids reserved, sorted: ``share_count`` of each class, drawn at random by whole groups, each
-        video (or segment of a video) whole (``whole_videos``), with the gaps next to a segment drawn
-        (``with_gaps``).
+        The ids reserved, sorted: about ``share_count`` of each class, the gaps of a cut video included, drawn
+        at random by whole groups, each video (or segment of a video, with its gaps) whole.
     """
     classes = dict(items)
     by_image = groups or {}
-    chosen: list[str] = []
-    for members in _members(classes).values():
-        drawable = [image_id for image_id in members if not is_gap_group(by_image.get(image_id, ""))]
-        chunks = _group_chunks(drawable, by_image, seed)
-        chosen.extend(fill_whole(chunks, share_count(len(members), percent)))
-    return sorted(with_gaps(whole_videos(chosen, classes, by_image), classes, by_image))
+    members = _members(classes)
+    frames, beside = _video_frames(classes, by_image)
+    wanted = {name: share_count(len(ids), percent) for name, ids in members.items()}
+    chosen: set[str] = set()
+    for name in sorted(members, key=lambda key: (len(members[key]), key)):
+        drawable = [
+            key for key in members[name] if key not in chosen and not is_gap_group(by_image.get(key, ""))
+        ]
+        skipped: list[tuple[list[str], set[str], bool]] = []
+        stopped: set[str] = set()  # the cut videos whose stretch ended for this class
+        for chunk in _group_chunks(drawable, by_image, seed):
+            group = by_image.get(chunk[0], chunk[0])
+            video = group.rpartition(SEGMENT_MARK)[0] if is_video_group(group) else ""
+            if video in stopped:
+                continue
+            taken = kept_with(chunk, group, frames, beside) - chosen
+            if _fits(taken, chosen, classes, (members, wanted)):
+                chosen |= taken
+                continue
+            skipped.append((chunk, taken, is_video_group(group)))
+            if video:
+                stopped.add(video)
+        chosen |= _nearest(skipped, name, chosen, classes, (members, wanted))
+    return sorted(chosen)
 
 
-def whole_videos(chosen: Iterable[str], classes: Mapping[str, str], groups: Mapping[str, str]) -> set[str]:
-    """Keep every video on one side of a draw: complete a video partly drawn, or leave it out.
+def kept_with(
+    chunk: Sequence[str], group: str, frames: Mapping[str, list[str]], beside: Mapping[str, list[str]]
+) -> set[str]:
+    """Give the images kept aside when a chunk of a class is drawn.
 
     Args:
-        chosen: the ids drawn.
-        classes: the class of each labelled image.
-        groups: the group of each image (a video is ``video:<id>``).
+        chunk: the images of the class in one group.
+        group: their group.
+        frames: the labelled frames of each video, segment and gap.
+        beside: the gaps next to each segment.
 
     Returns:
-        The ids drawn, where each video is drawn whole or not at all: whole when every class still keeps an
-        image to teach, else not at all; a segment of a cut video is completed only when at least half of it
-        was drawn, so the share stays near the one asked. Videos are settled in the order of their group id.
+        The chunk for a near-duplicate group (the other classes of the group are not drawn with it); every
+        labelled frame of a video, or of a segment and the gaps next to it.
     """
-    taken = set(chosen)
-    by_class = _members(classes).values()
-    videos: dict[str, list[str]] = defaultdict(list)
-    for image_id in classes:
+    if not is_video_group(group):
+        return set(chunk)
+    return set(frames[group]).union(*(frames[gap] for gap in beside.get(group, ())))
+
+
+def _fits(
+    taken: set[str],
+    chosen: set[str],
+    classes: Mapping[str, str],
+    shares: tuple[Mapping[str, list[str]], Mapping[str, int]],
+) -> bool:
+    """Tell whether images can be kept aside: no class above its share, and every class keeps an example.
+
+    Args:
+        taken: the images to add.
+        chosen: the images kept aside so far.
+        classes: the class of each labelled image.
+        shares: the images of each class, and how many of them are to be kept aside.
+
+    Returns:
+        True when ``taken`` is not empty, each of its classes stays within its share, and every class keeps an
+        image to teach.
+    """
+    members, wanted = shares
+    added = Counter(classes[key] for key in taken)
+    within = all(
+        len(chosen.intersection(members[name])) + count <= wanted[name] for name, count in added.items()
+    )
+    return bool(taken) and within and _keeps_examples(chosen | taken, members)
+
+
+def _nearest(
+    skipped: Sequence[tuple[list[str], set[str], bool]],
+    name: str,
+    chosen: set[str],
+    classes: Mapping[str, str],
+    shares: tuple[Mapping[str, list[str]], Mapping[str, int]],
+) -> set[str]:
+    """Complete the share of a class with the first group of the draw that did not fit.
+
+    Args:
+        skipped: the groups of the class that did not fit, in the order of the draw: its images of the class,
+            what drawing it keeps aside, and whether it is a video or a segment.
+        name: the class.
+        chosen: the images kept aside so far.
+        classes: the class of each labelled image.
+        shares: the images of each class, and how many of them are to be kept aside.
+
+    Returns:
+        Nothing when the class has its share or no group is left. Else, for that group: the first images the
+        class is short of for a near-duplicate group; a video or a segment whole (with its gaps) when that
+        brings the class nearer its share and every class keeps an example.
+    """
+    members, wanted = shares
+    short = wanted[name] - len(chosen.intersection(members[name]))
+    if short <= 0 or not skipped:
+        return set()
+    chunk, taken, video = skipped[0]
+    if not video:
+        part = set(chunk[:short]) - chosen
+        return part if _keeps_examples(chosen | part, members) else set()
+    taken = taken - chosen
+    count = sum(classes[key] == name for key in taken)
+    return taken if count <= 2 * short and _keeps_examples(chosen | taken, members) else set()
+
+
+def _video_frames(
+    classes: Mapping[str, str], groups: Mapping[str, str]
+) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
+    """Gather the labelled frames of each video, segment and gap, and the gaps next to each segment.
+
+    Args:
+        classes: the class of each labelled image.
+        groups: the group of each image.
+
+    Returns:
+        The frames of each video group (``video:<id>``, a segment or a gap), and the gaps beside each segment.
+    """
+    frames: dict[str, list[str]] = defaultdict(list)
+    for image_id in sorted(classes):
         group = groups.get(image_id, "")
         if is_video_group(group):
-            videos[group].append(image_id)
-    for group in sorted(videos):
-        inside = [image_id for image_id in videos[group] if image_id in taken]
-        if not inside or len(inside) == len(videos[group]):
-            continue
-        whole = taken.union(videos[group])
-        most = SEGMENT_MARK not in group or 2 * len(inside) >= len(videos[group])
-        if most and all(any(image_id not in whole for image_id in members) for members in by_class):
-            taken = whole
-        else:
-            taken.difference_update(inside)
-    return taken
+            frames[group].append(image_id)
+    beside: dict[str, list[str]] = defaultdict(list)
+    for group in sorted(frames):
+        if is_gap_group(group):
+            for side in gap_sides(group):
+                beside[side].append(group)
+    return frames, beside
 
 
-def with_gaps(chosen: Iterable[str], classes: Mapping[str, str], groups: Mapping[str, str]) -> set[str]:
-    """Keep aside the frames of the gaps next to a segment drawn, so that none of them teaches.
+def _keeps_examples(chosen: set[str], members: Mapping[str, list[str]]) -> bool:
+    """Tell whether every class keeps an image to teach.
 
     Args:
-        chosen: the ids drawn, each segment whole.
-        classes: the class of each labelled image.
-        groups: the group of each image (a gap is ``<segment>|<segment>``).
+        chosen: the images kept aside.
+        members: the images of each class.
 
     Returns:
-        The ids drawn with the labelled frames of each gap next to a segment drawn; when keeping a gap aside
-        would leave a class with no image to teach, the segments drawn next to it are left out of the draw
-        instead. Gaps are settled in the order of their group id.
+        True when each class has an image not in ``chosen``.
     """
-    taken = set(chosen)
-    by_class = _members(classes).values()
-    gaps: dict[str, list[str]] = defaultdict(list)
-    for image_id in classes:
-        group = groups.get(image_id, "")
-        if is_gap_group(group):
-            gaps[group].append(image_id)
-    for gap in sorted(gaps):
-        sides = set(gap_sides(gap))
-        drawn = [image_id for image_id in taken if groups.get(image_id, "") in sides]
-        if not drawn:
-            continue
-        whole = taken.union(gaps[gap])
-        if all(any(image_id not in whole for image_id in members) for members in by_class):
-            taken = whole
-        else:
-            taken.difference_update(drawn)
-    return taken
+    return all(any(key not in chosen for key in ids) for ids in members.values())
 
 
 def _members(classes: Mapping[str, str]) -> dict[str, list[str]]:
