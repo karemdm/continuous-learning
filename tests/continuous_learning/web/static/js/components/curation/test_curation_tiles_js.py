@@ -227,7 +227,7 @@ def test_a_tile_with_no_count_says_what_gives_it_and_a_check_the_type_lacks_has_
         };
         """,
     )
-    assert shown["before"] == ["ui.curation.tile_use", "ui.curation.tile_use"]
+    assert shown["before"] == ["ui.curation.tile_on_map", "ui.curation.tile_on_map"]
     assert shown["picks"] == shown["health"] == "ui.curation.tile_use"
     assert shown["few"] == "ui.curation.mislabels_not_enough"
     assert shown["unread"] == "ui.curation.unavailable"
@@ -249,7 +249,7 @@ def test_the_icon_warns_only_when_a_check_found_something():
 
 
 @needs_node
-def test_a_check_waiting_for_the_embeddings_says_what_it_finds_not_how_to_embed():
+def test_a_check_waiting_for_the_embeddings_says_on_the_tile_that_they_are_made_on_the_map():
     shown = dom_run(
         MODULE,
         PAGE
@@ -265,8 +265,8 @@ def test_a_check_waiting_for_the_embeddings_says_what_it_finds_not_how_to_embed(
         };
         """,
     )
-    assert shown["find"] == "ui.curation.find.leaks"  # the embeddings card says once how to embed
-    assert shown["title"] == "ui.curation.find.leaks: ui.curation.tile_use"
+    assert shown["find"] == "ui.curation.tile_on_map"  # visible, so the dash is not read as none found
+    assert shown["title"] == "ui.curation.find.leaks: ui.curation.tile_on_map"
     assert shown["pending"] is True
     assert shown["blurry"] == "ui.curation.tile_use"  # a check with another way to run still says it
 

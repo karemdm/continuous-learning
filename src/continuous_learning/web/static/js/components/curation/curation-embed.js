@@ -159,11 +159,18 @@ export function partialBlock(run, projectId, { count, total }) {
 }
 
 /**
- * Draw the sentence of a check that needs the embeddings while there are none: they are made from the map.
+ * Draw the sentence of a check that needs the embeddings while there are none: they are made on the Map tab of
+ * Data, which a button opens while another tab is shown.
  * @returns {HTMLElement} the sentence.
  */
 export function embedNote() {
-  return el("p", { class: "muted", text: t("ui.curation.embed_on_map") });
+  const note = el("p", { class: "muted", text: t("ui.curation.embed_on_map") });
+  const tab = document.getElementById("data-tab-map");
+  if (tab === null || tab.getAttribute("aria-selected") === "true") {
+    return note;
+  }
+  const open = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.curation.open_map"), onclick: () => tab.click() });
+  return el("div", { class: "cur-embed-note-map" }, note, open);
 }
 
 /**
