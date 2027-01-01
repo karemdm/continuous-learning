@@ -4,7 +4,7 @@
  */
 
 import { api, errorText } from "../../shell/api.js";
-import { withClassIds, statusSegment } from "../../shell/image-filter.js";
+import { statusSegment } from "../../shell/image-filter.js";
 import { cancelJob } from "../../shell/poll.js";
 import { writeSetting } from "../../shell/store.js";
 import { showToast } from "../../shell/toast.js";
@@ -225,18 +225,6 @@ export function chooseReview(s, next, keep = null) {
   const state = { segment: s.filter.kind === "status" ? statusSegment(s.filter) : s.filter.kind, level: s.filter.level ?? null, status: null, includeReference: s.includeHeld, order: s.order, ...next };
   s.reviewFilter.set(state);
   applyReview(s, state, keep);
-}
-
-/**
- * Take the classes out of the filter ("Show all classes" of an empty list); the segment stays.
- * @param {Object} s - the state of the screen (`createState`).
- */
-export function showAllClasses(s) {
-  s.classIds = [];
-  s.filter = withClassIds(s.filter, []);
-  s.filters.set(s.filter);
-  s.queue.reload(s.filter);
-  refreshSummary(s);
 }
 
 /**
