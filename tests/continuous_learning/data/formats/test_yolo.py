@@ -9,6 +9,7 @@ from continuous_learning.data.formats.yolo import (
     parse_line,
     parse_seg_line,
     parse_yaml_names,
+    read_names,
     scan_yolo,
     scan_yolo_shapes,
     yolo_classes,
@@ -288,3 +289,38 @@ def test_the_source_numbers_are_kept_and_a_later_class_comes_after_the_names():
     assert yolo_classes(classes, names) == "cup\nb\nc\nbowl\nnew\ntwin\n"
     numbered = [ProjectClass("c001", "7", "#ff0000", "detection")]
     assert yolo_numbers(numbered, names) == [7] and yolo_classes(numbered, names).splitlines()[0] == "0"
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("names: {}", None),
+        ("names:\n  - a\n\n  # a remark\n  - b\nnc: 2", ["a", "b"]),
+    ],
+)
+def test_an_empty_names_map_or_a_sequence_with_blank_lines_is_read(text, expected):
+    assert parse_yaml_names(text) == expected
+
+
+def test_a_names_file_that_cannot_be_read_or_is_empty_is_skipped(tmp_path):
+    (tmp_path / "data.yaml").write_bytes(b"\xff\xfe\x00names")
+    (tmp_path / "classes.txt").write_text("\n \n", encoding="utf-8")
+    assert read_names([tmp_path]) == ([], None)
+    (tmp_path / "obj.names").write_text("Crack\nFree\n", encoding="utf-8")
+    (tmp_path / "classes.txt").unlink()
+    names, source = read_names([tmp_path / "missing", tmp_path])
+    assert names == ["Crack", "Free"] and source == str(tmp_path / "obj.names")
+
+
+def test_a_polygon_with_a_word_for_a_number_or_an_unknown_class_is_refused_as_a_box():
+    names = ["Crack", "Free"]
+    assert parse_line("0 0.1 0.2 word 0.9 0.9 0.9 0.1 0.5", names, polygons_as_boxes=True) == "box_invalid"
+    assert parse_line("5 0.1 0.2 0.9 0.2 0.9 0.8", names, polygons_as_boxes=True) == "box_category_unknown"
+
+
+def test_an_image_whose_size_cannot_be_read_is_counted_and_left_out_of_the_shapes(tmp_path, make_image):
+    make_image(tmp_path / "a.jpg", seed=1, size=SIZE)
+    (tmp_path / "broken.jpg").write_bytes(b"not an image")
+    (tmp_path / "a.txt").write_text("0 0.1 0.1 0.5 0.1 0.5 0.5\n", encoding="utf-8")
+    scan = scan_yolo_shapes(tmp_path)
+    assert scan.unlisted == 1 and [item.candidate.name for item in scan.images] == ["a.jpg"]
