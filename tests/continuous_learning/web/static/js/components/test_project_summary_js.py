@@ -58,11 +58,11 @@ const words = async () => {
     + """)).setLanguage("en", false);
   globalThis.fetch = real;
 };
-const mount = async ({ type = "classification", classes = 2, images = 10, labeled = 0, references = 0, suggestions = null, models = [], current = null, suggesting = null, perClass = {}, multi = false, jobs = [], goal = null } = {}) => {
+const mount = async ({ type = "classification", classes = 2, images = 10, labeled = 0, references = 0, suggestions = null, models = [], current = null, suggesting = null, perClass = {}, multi = false, jobs = [], goal = null, complete = 0 } = {}) => {
   document.dispatchEvent(new CustomEvent("cl:queue"));  // the API forgets the summary it kept
   answers = {
     "/tasks": { tasks: [{ id: 7, name: "Task 7", images, labeled, references }] },
-    "/labels/summary": { per_class: perClass, teaching_per_class: perClass, reference: { total: references }, suggestions },
+    "/labels/summary": { per_class: perClass, teaching_per_class: perClass, reference: { total: references }, suggestions, complete },
     "/models": { models, current, suggesting },
     "/api/types": { types: [] },
     "/api/jobs": { jobs },
@@ -546,3 +546,17 @@ def test_a_damaged_tasks_file_replaces_the_counts_by_a_notice_that_names_it():
         """,
     )
     assert shown == {"title": "ui.damaged.title", "tasks": False, "hidden": [True] * 5, "toasts": 0}
+
+
+@needs_node
+def test_the_complete_images_have_a_tile_only_when_they_are_not_the_labeled_ones_again():
+    shown = dom_run(
+        MODULE,
+        SUMMARY
+        + """
+        const tile = async (complete) => (await mount({ type: "detection", labeled: 5, complete })).metrics.includes("ui.next.stat.complete");
+        return [await tile(5), await tile(3), (await mount({ labeled: 5 })).metrics.includes("ui.next.stat.complete")];
+        """,
+    )
+    # the same number under two names reads as two things; a type without boxes has no such tile
+    assert shown == [False, True, False]
