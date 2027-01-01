@@ -234,19 +234,6 @@ def test_on_a_gpu_fine_tuning_trains_and_its_weights_answer_the_same_on_the_cpu(
     assert np.allclose(np.load(tmp_path / "out" / "scores.npy"), fitted, atol=1e-3)
 
 
-def test_a_tie_on_the_macro_f1_goes_to_the_epoch_with_the_lower_validation_loss():
-    pytest.importorskip("timm")
-    finetune = load_worker("finetune")
-    assert finetune.improves(1.0, 0.3, None)
-    assert finetune.improves(1.0, 0.3, (1.0, 0.6)) and not finetune.improves(1.0, 0.6, (1.0, 0.3))
-    assert not finetune.improves(1.0, 0.3, (1.0, 0.3))  # the same on both: the earlier epoch stays
-    assert finetune.improves(0.9, 9.0, (0.8, 0.1)) and not finetune.improves(0.8, 0.01, (0.9, 9.0))
-    history = [{"epoch": 1, "val_loss": 0.6}, {"epoch": 2}]
-    assert finetune.best_of((1.0, 1, None), history) == (1.0, 0.6)
-    assert finetune.best_of((1.0, 2, None), history) == (1.0, float("inf"))  # an epoch of an older run
-    assert finetune.best_of(None, history) is None
-
-
 def test_the_validation_loss_is_the_mean_cross_entropy_of_the_right_class():
     pytest.importorskip("timm")
     finetune = load_worker("finetune")

@@ -263,15 +263,17 @@ def improves(value: float, tie: float, best: tuple[float, float] | None) -> bool
 
 
 def best_of(
-    best: tuple[float, int, Any] | None, history: list[dict[str, Any]], key: str
+    best: tuple[float, int, Any] | None, history: list[dict[str, Any]], key: str, lower: bool = False
 ) -> tuple[float, float] | None:
     """Give what ``improves`` compares of the best epoch so far.
 
     Args:
         best: the measure, the epoch and the weights of the best epoch, or None before the first.
         history: the epochs so far, each with its tie-breaker under ``key`` (an epoch of an older run without
-            one counts as the lowest).
+            one counts as the worst).
         key: the field of the history that holds the tie-breaker.
+        lower: the tie-breaker is better when lower (a validation loss); it is then given negated, and the
+            epoch passes its own negated to ``improves``.
 
     Returns:
         The measure and the tie-breaker of the best epoch, or None before the first.
@@ -279,7 +281,10 @@ def best_of(
     if best is None:
         return None
     row = next((row for row in history if row.get("epoch") == best[1]), {})
-    return best[0], float(row.get(key, float("-inf")))
+    if key not in row:
+        return best[0], float("-inf")
+    value = float(row[key])
+    return best[0], -value if lower else value
 
 
 MODEL_JSON = "weights/model.json"  # a fine-tuned version: its classes, its input size and its weights file
