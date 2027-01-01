@@ -554,12 +554,12 @@
 /* ---------- Runs: the history of every learning, the table and the card of the selected run ---------- */
 
 .run-history { display: grid; gap: var(--space-4); }
-.run-history-body { display: grid; gap: var(--space-4); align-items: start; }
+.master-detail { display: grid; gap: var(--space-4); align-items: start; }
 @media (min-width: 1680px) {
-  .run-history-body { grid-template-columns: minmax(0, 64fr) minmax(0, 36fr); }
-  .run-history-detail { position: sticky; inset-block-start: var(--space-4); }
+  .master-detail { grid-template-columns: minmax(0, 64fr) minmax(0, 36fr); }
+  .master-detail-side { position: sticky; inset-block-start: var(--space-4); }
 }
-.run-history-list { display: grid; gap: var(--space-2); min-inline-size: 0; }
+.master-detail-list { display: grid; gap: var(--space-2); min-inline-size: 0; }
 .run-history-table .num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .run-history-table tr.is-open td { background: var(--brand-soft); }
 .run-history-table tr.is-open td:first-child { box-shadow: inset 3px 0 0 var(--area-models, var(--brand)); }
@@ -590,7 +590,7 @@
 .run-history-error { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; margin: 0; }
 .run-history-error p { display: flex; align-items: center; gap: var(--space-2); }
 @media (max-width: 767px) {
-  .run-history-table, .run-history-detail { display: none; }
+  .run-history-table, .master-detail-side { display: none; }
   .run-history-cards { display: block; }
 }
 /* ---------- Train: the group filter of the family step and the filter of the ways of learning ---------- */

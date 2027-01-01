@@ -106,12 +106,12 @@ function createState(ctx) {
   s.table = el("div", { class: "table-frame run-history-table" });
   s.cards = el("ul", { class: "run-history-cards", "aria-label": t("ui.models.runs.caption") });
   s.paging = el("div", { class: "run-history-paging" });
-  s.detail = el("div", { class: "run-history-detail" });
+  s.detail = el("div", { class: "master-detail-side" });
   s.live = el("p", { class: "sr-only", role: "status", "aria-live": "polite" });
   // one line says what a run is, apart from the version it makes
   s.intro = el("p", { class: "versions-line", text: t("ui.models.runs.intro") });
-  s.list = el("div", { class: "run-history-list" }, s.intro, s.table, s.cards, s.paging);
-  s.body = el("div", { class: "run-history-body", "aria-busy": "true" }, s.list, s.detail);
+  s.list = el("div", { class: "master-detail-list" }, s.intro, s.table, s.cards, s.paging);
+  s.body = el("div", { class: "master-detail", "aria-busy": "true" }, s.list, s.detail);
   s.element = el("div", { class: "run-history" }, s.banner, s.empty, s.body, s.live);
   s.list.prepend(skeleton());
   return s;
