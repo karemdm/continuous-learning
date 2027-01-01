@@ -218,7 +218,7 @@ def nearly_equal(before: Any, after: Any) -> bool:
     if before.shape != after.shape:
         return False
     changed = int(numpy.count_nonzero(numpy.abs(after - before) > SIMILAR_LEVEL))
-    return changed <= SIMILAR_SHARE * after.size
+    return bool(changed <= SIMILAR_SHARE * after.size)
 
 
 def spread_frames(frames: int, count: int) -> list[int]:
