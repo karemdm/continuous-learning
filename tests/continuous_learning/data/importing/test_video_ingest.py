@@ -17,6 +17,8 @@ from continuous_learning.data.importing.video_ingest import (
     frame_numbers,
     keep_original,
     plan_summary,
+    project_videos,
+    read_video,
     spread,
 )
 from continuous_learning.projects.image_records import VideoFrame
@@ -161,3 +163,16 @@ def test_the_original_is_copied_once_with_what_was_read_of_it(tmp_path):
     data = json.loads((project / VIDEOS_FOLDER / ("cd" * 8 + ".json")).read_text(encoding="utf-8"))
     assert data["name"] == "Walk.MP4" and data["taken"] == 4 and data["fps"] == 25.0 and data["frames"] == 250
     assert data["skipped"] == 6
+
+
+def test_what_was_kept_of_the_videos_of_a_project_is_read_back(tmp_path, make_image):
+    clip = tmp_path / "walk.mp4"
+    clip.write_bytes(b"frames")
+    project = tmp_path / "project"
+    keep_original(project, clip, "ab" * 8, VideoInfo(25.0, 100, 64, 48), 4)
+    (project / "videos" / "broken.json").write_text("{", encoding="utf-8")
+    kept = read_video(project, "ab" * 8)
+    assert kept is not None and (kept["name"], kept["fps"], kept["taken"]) == ("walk.mp4", 25.0, 4)
+    assert read_video(project, "../x") is None and read_video(project, "cd" * 8) is None
+    assert list(project_videos(project)) == ["ab" * 8]
+    assert project_videos(tmp_path / "none") == {}

@@ -12,9 +12,11 @@ import pytest
 from tests.continuous_learning.data.export.conftest import (
     BOX_SIZE,
     NAMES,
+    VIDEO,
     WAIT,
     build_yolo,
     export,
+    files_of,
     import_boxes,
     import_dataset,
     new_project,
@@ -28,6 +30,8 @@ from continuous_learning.data.export.plan import (
     ExportOptions,
 )
 from continuous_learning.data.formats import yolo as yolo_format
+from continuous_learning.data.formats.cvat_video import scan_cvat_video
+from continuous_learning.data.formats.mot import scan_mot
 from continuous_learning.data.importing.classification.labeled_csv import scan_csv
 from continuous_learning.data.importing.classification.labeled_folder import FILE, ROOT, scan_folder
 from continuous_learning.data.importing.classification.labeled_import import submit_import_labeled
@@ -942,3 +946,61 @@ def test_a_yolo_seg_round_trip_keeps_the_class_numbers(stack, tmp_path, make_ima
     written = (tmp_path / "out" / "labels" / "a.txt").read_text(encoding="utf-8").splitlines()
     assert sorted(line.split()[0] for line in written) == ["45", "7"]
     assert len((tmp_path / "out" / "classes.txt").read_text(encoding="utf-8").splitlines()) == 46
+
+
+def pixels(left, top, width, height):
+    return (left * BOX_SIZE[0], top * BOX_SIZE[1], width * BOX_SIZE[0], height * BOX_SIZE[1])
+
+
+def same_box(found, wanted):
+    return all(abs(a - b) < 1e-4 for a, b in zip(found, wanted, strict=True))
+
+
+def test_a_video_exported_as_mot_reads_back_with_its_tracks_and_held_boxes(stack, tmp_path, video_project):
+    pid, _frames = video_project
+    out = tmp_path / "mot"
+    done = export(stack, pid, out, annotation_type="detection", format="mot", video=VIDEO)
+    assert done.state == "done" and done.result["counts"]["images"] == 4
+    assert sorted(files_of(out)) == [
+        "gt/gt.txt",
+        "gt/labels.txt",
+        "img1/000001.jpg",
+        "img1/000002.jpg",
+        "img1/000003.jpg",
+        "img1/000004.jpg",
+        "manifest.json",
+        "seqinfo.ini",
+    ]
+    scan = scan_mot(out)
+    assert (scan.video, scan.frames, scan.size, scan.names) == ("clip.mp4", 4, BOX_SIZE, ["car", "bus"])
+    found = {
+        position: [(box.name, box.track, box.held) for box in boxes] for position, boxes in scan.boxes.items()
+    }
+    assert found == {
+        0: [("car", 1, False)],
+        1: [("car", 1, True)],
+        2: [("car", 1, False), ("bus", 2, False)],
+        3: [("car", None, False)],
+    }
+    assert same_box(scan.boxes[1][0].box, pixels(0.2, 0.1, 0.2, 0.2))
+
+
+def test_a_video_exported_as_cvat_video_reads_back_with_its_tracks(stack, tmp_path, video_project):
+    pid, _frames = video_project
+    out = tmp_path / "cvat"
+    assert (
+        export(stack, pid, out, annotation_type="detection", format="cvat_video", video=VIDEO).state == "done"
+    )
+    assert "images/frame_000003.jpg" in files_of(out)
+    scan = scan_cvat_video(out / "annotations.xml")
+    assert (scan.video, scan.frames, scan.size) == ("clip.mp4", 4, BOX_SIZE)
+    found = {
+        position: [(box.name, box.track, box.held) for box in boxes] for position, boxes in scan.boxes.items()
+    }
+    assert found == {  # the bus is on one frame only: it reads back as a box alone
+        0: [("car", 1, False)],
+        1: [("car", 1, True)],
+        2: [("car", 1, False), ("bus", None, False)],
+        3: [("car", None, False)],
+    }
+    assert same_box(scan.boxes[2][1].box, pixels(0.5, 0.5, 0.3, 0.3))

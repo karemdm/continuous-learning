@@ -21,6 +21,7 @@ from continuous_learning.data.export.split import DEFAULT_SHARES, SHARE_TOTAL, S
 from continuous_learning.data.export.split_preview import preview_split
 from continuous_learning.data.export.training_set import submit_training_export
 from continuous_learning.data.formats.shapes import INSTANCE, MASK_CLASSES, SEMANTIC
+from continuous_learning.data.formats.track_files import TRACK_FORMATS
 from continuous_learning.labeling.classes.constants import BOX_TYPES, OBJECT_TYPES, SHAPE_TYPES
 from continuous_learning.labeling.classes.reserve import default_seed
 from continuous_learning.ml.versions.version_set import submit_version_export
@@ -54,12 +55,15 @@ class ExportBody(Strict):
     layout: Literal["folders", "csv"] | None = None
     masks: bool = False
     reference: bool = False
-    format: Literal["coco", "yolo", "cvat", "voc", "labelme", "masks", "mask_classes"] | None = None
+    format: (
+        Literal["coco", "yolo", "cvat", "voc", "labelme", "masks", "mask_classes", "mot", "cvat_video"] | None
+    ) = None
     output: Literal["instance", "semantic"] | None = None
     confirmed: bool = False
     type: str | None = None
     task: int | None = Field(default=None, ge=1)
     exact_outlines: bool = False
+    video: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 @router.post("/projects/{project_id}/export", status_code=status.HTTP_202_ACCEPTED)
@@ -93,7 +97,9 @@ def export_project(
             ``type`` (whose classes and labels are exported; ``classification`` when not given, or the first
             type of a project that has no classification), ``task`` (only the images of this task) and
             ``exact_outlines`` (for ``yolo`` and ``labelme``, trace masks along every edge of their pixels;
-            by default the outline is simplified while it keeps an IoU of 0.99 with the mask).
+            by default the outline is simplified while it keeps an IoU of 0.99 with the mask); ``mot`` and
+            ``cvat_video`` (for a ``type`` of boxes) write every frame of the ``video`` (its id) in its order
+            with the tracks of the boxes, whatever the scope and the task.
         projects: the project store.
         images: the image store.
         labels: the label store.
@@ -115,6 +121,7 @@ def export_project(
     refuse_option(objects, "layout", body.layout, annotation_type)
     refuse_option(not objects, "format", body.format, annotation_type)
     refuse_option(annotation_type not in SHAPE_TYPES, "output", body.output, annotation_type)
+    refuse_option(body.format not in TRACK_FORMATS, "video", body.video, annotation_type)
     ensure_confirmed(body.folder, body.confirmed)
     folder = check_export_folder(body.folder, projects.workspace.root)
     options = ExportOptions(
@@ -128,6 +135,7 @@ def export_project(
         body.output or (SEMANTIC if body.format == MASK_CLASSES else INSTANCE),
         include_reference=body.reference,
         exact_outlines=body.exact_outlines,
+        video=body.video or "",
     )
     return job_out(submit_export(scheduler, images, labels, project_id, folder, options, tasks, tags))
 

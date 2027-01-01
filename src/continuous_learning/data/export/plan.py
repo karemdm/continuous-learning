@@ -19,10 +19,14 @@ from continuous_learning.data.export.held_back import (
 )
 from continuous_learning.data.formats import boxes as box_formats
 from continuous_learning.data.formats import shapes as shape_formats
+from continuous_learning.data.formats import track_files
+from continuous_learning.data.formats.cvat_video import CVAT_VIDEO_IMAGES, cvat_frame_name
+from continuous_learning.data.formats.mot import MOT_GT, MOT_IMAGES, mot_frame_name
 from continuous_learning.data.importing.classification.labeled_names import UNLABELED_NAME
+from continuous_learning.data.importing.video_ingest import read_video
 from continuous_learning.data.media.images import Images
 from continuous_learning.data.media.tags import Tags
-from continuous_learning.labeling.boxes.boxes import BOX, flags_of, is_example
+from continuous_learning.labeling.boxes.boxes import BOX, flags_of, is_example, is_interpolated, track_of
 from continuous_learning.labeling.classes.constants import BOX_TYPES, SHAPE_TYPES, LabelState
 from continuous_learning.labeling.classes.filters import (
     ensure_box_type,
@@ -33,7 +37,7 @@ from continuous_learning.labeling.classes.label_index import BOX_REFERENCE, Labe
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.mask_files import resolve
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON, polygon_of
-from continuous_learning.projects.image_records import EXTENSIONS, ImageRecord
+from continuous_learning.projects.image_records import EXTENSIONS, ImageRecord, frames_of
 from continuous_learning.projects.project_models import CLASSIFICATION, Project, require_type
 from continuous_learning.projects.tasks import Tasks
 
@@ -71,6 +75,8 @@ BOX_FILES: dict[str, str] = {
     box_formats.CVAT: box_formats.CVAT_FILE,
     box_formats.VOC: box_formats.VOC_FOLDER,
     box_formats.LABELME: box_formats.LABELME_FOLDER,
+    track_files.MOT: MOT_GT,
+    track_files.CVAT_VIDEO: box_formats.CVAT_FILE,
 }
 
 SHAPE_FILES: dict[str, str] = {
@@ -130,7 +136,8 @@ class ExportOptions:
         annotation_type: the annotation type whose classes and labels are exported.
         task: when given, only the images of this task (the scope applies inside it).
         format: for a type of boxes, ``coco``, ``yolo``, ``cvat``, ``voc`` or ``labelme``
-            (``box_formats.py``); empty for classes.
+            (``box_formats.py``), or ``mot`` or ``cvat_video`` for the frames of one video with their tracks
+            (``track_files.py``); empty for classes.
         output: for polygons and masks, what the files describe: ``instance`` (each object) or ``semantic``
             (the class of each pixel).
         include_reference: also export the boxes, polygons and masks an import kept to measure (the reference
@@ -138,6 +145,8 @@ class ExportOptions:
             them.
         exact_outlines: for YOLO-seg and LabelMe, trace masks along every edge of their pixels instead of the
             simplified outline.
+        video: for ``mot`` and ``cvat_video``, the id of the video whose frames are exported (all of them, in
+            the order of the video: the scope, the ids and the task do not apply).
     """
 
     scope: str = ALL
@@ -150,6 +159,7 @@ class ExportOptions:
     output: str = shape_formats.INSTANCE
     include_reference: bool = False
     exact_outlines: bool = False
+    video: str = ""
 
 
 def export_args(project_id: str, folder: Path, options: Any) -> JsonObject:
@@ -232,6 +242,8 @@ class ExportItem:
             image, else empty.
         none_of_these: True when the image is labelled with none of the classes (several classes per image).
         reference_none: True when the image is kept to measure with none of the classes (the same).
+        box_tracks: the track of each box of ``boxes`` (None without one) and whether it is held (interpolated
+            and not confirmed), in the same order.
         measure: True when the objects of the image (boxes or shapes) are the ones kept to measure, exported
             because the export asked for them.
     """
@@ -254,6 +266,7 @@ class ExportItem:
     none_of_these: bool = False
     reference_none: bool = False
     measure: bool = False
+    box_tracks: tuple[tuple[int | None, bool], ...] = ()
 
     @property
     def class_numbers(self) -> list[int]:
@@ -275,6 +288,8 @@ class ExportPlan:
         items: the images, in import order.
         tasks: the tasks the images come from, in creation order (empty when the plan knew no tasks).
         held_back: the images kept to measure an export of classes left out (``held_back.py``).
+        video: for an export of tracks, the name the video was imported with (its id when what was kept of it
+            cannot be read) and its frame rate (0 when unknown).
     """
 
     project: Project
@@ -282,6 +297,7 @@ class ExportPlan:
     items: list[ExportItem]
     tasks: tuple[ExportTask, ...] = ()
     held_back: int = 0
+    video: tuple[str, float] = ("", 0.0)
 
 
 def safe_name(text: str, fallback: str, limit: int = NAME_LIMIT) -> str:
@@ -440,6 +456,31 @@ def _select(
     return chosen, left_out
 
 
+def video_frames(
+    images: Images, labels: Labels, project_id: str, options: ExportOptions
+) -> list[tuple[ImageRecord, LabelEntry | None]]:
+    """Pick the frames of the video of an export of tracks, in the order of the video.
+
+    Args:
+        images: the image store.
+        labels: the label store.
+        project_id: the project id.
+        options: what was asked (``video`` names the video).
+
+    Returns:
+        ``(image, label index entry)`` of each active frame of the video, in its order; empty when the video
+        has no frame in the project.
+    """
+    order = frames_of(images.active(project_id), options.video) if options.video else []
+    if not order:
+        return []
+    _, page = labels.list_images(
+        project_id, "all", 0, len(order), annotation_type=options.annotation_type, only=order
+    )
+    found = {record.id: (record, entry) for record, entry in page}
+    return [found[image_id] for image_id in order if image_id in found]
+
+
 def pick_export(
     images: Images, labels: Labels, project_id: str, options: ExportOptions, tasks: Tasks | None = None
 ) -> ExportPick:
@@ -466,7 +507,7 @@ def pick_export(
             that is not one of ``box_formats.FORMATS`` (``shape_formats.FORMATS``).
         ExportOutputFormat: if polygons and masks are exported with a format that does not write the output
             (``shape_formats.OUTPUT_FORMATS``).
-        NothingToExport: if no image matches.
+        NothingToExport: if no image matches (for ``mot`` and ``cvat_video``, the video has no frame).
     """
     project = images.projects.get(project_id)
     require_type(project, options.annotation_type)
@@ -474,7 +515,7 @@ def pick_export(
     shapes = options.annotation_type in SHAPE_TYPES
     if boxes:
         ensure_box_type(options.annotation_type)
-        if options.format not in box_formats.FORMATS:
+        if options.format not in (*box_formats.FORMATS, *track_files.TRACK_FORMATS):
             raise ExportFormatType(options.format)
     elif shapes:
         ensure_shape_type(options.annotation_type)
@@ -484,8 +525,11 @@ def pick_export(
             raise ExportOutputFormat(options.format, options.output)
     else:
         ensure_image_class_type(options.annotation_type)
-    only = None if tasks is None or options.task is None else tasks.image_ids(project_id, options.task)
-    chosen, held_back = _select(images, labels, project_id, options, only)
+    if options.format in track_files.TRACK_FORMATS:
+        chosen, held_back = video_frames(images, labels, project_id, options), 0
+    else:
+        only = None if tasks is None or options.task is None else tasks.image_ids(project_id, options.task)
+        chosen, held_back = _select(images, labels, project_id, options, only)
     if not chosen:
         raise NothingToExport
     return ExportPick(project, chosen, held_back)
@@ -603,6 +647,52 @@ def examples(objects: Sequence[JsonObject], complete: bool) -> tuple[list[JsonOb
     return kept, complete and len(kept) == len(objects)
 
 
+def object_name(options: ExportOptions, namer: Namer, record: ImageRecord, position: int) -> PurePosixPath:
+    """Give where the image of an export of boxes or shapes goes.
+
+    Args:
+        options: what is exported (the format decides the name).
+        namer: reserves the names already given.
+        record: the image.
+        position: its place among the images of the export (the place of a frame in its video for tracks).
+
+    Returns:
+        ``img1/000001.jpg`` for MOT and ``images/frame_000000.jpg`` for CVAT for video (the place in the
+        video), else ``images/<name>``: a unique stem for YOLO and the formats named after the stem, a unique
+        name for the others.
+    """
+    if options.format == track_files.MOT:
+        return PurePosixPath(MOT_IMAGES, mot_frame_name(position, record.extension))
+    if options.format == track_files.CVAT_VIDEO:
+        return PurePosixPath(CVAT_VIDEO_IMAGES, cvat_frame_name(position, record.extension))
+    name = image_file_name(record)
+    if options.format in (box_formats.YOLO, *shape_formats.STEM_FORMATS):  # named after the stem
+        path = PurePosixPath(name)
+        return PurePosixPath(IMAGES_FOLDER, f"{namer.unique(IMAGES_FOLDER, path.stem)}{path.suffix}")
+    return PurePosixPath(IMAGES_FOLDER, namer.unique(IMAGES_FOLDER, name))
+
+
+def box_fields(objects: Sequence[JsonObject], numbers: dict[str, int]) -> dict[str, Any]:
+    """Read the boxes of a label as fields of ``ExportItem``.
+
+    Args:
+        objects: the objects of the label (or of its reference).
+        numbers: the position of each class among the classes of the type, by class id.
+
+    Returns:
+        ``boxes``, ``box_flags`` and ``box_tracks`` of the boxes of a class of the type, in order.
+    """
+    kept = [box for box in objects if box.get("kind") == BOX and str(box.get("class")) in numbers]
+    return {
+        "boxes": tuple(
+            (numbers[str(box["class"])], (box["bbox"][0], box["bbox"][1], box["bbox"][2], box["bbox"][3]))
+            for box in kept
+        ),
+        "box_flags": tuple(flags_of(box) for box in kept),
+        "box_tracks": tuple((track_of(box), is_interpolated(box)) for box in kept),
+    }
+
+
 def plan_objects(
     images: Images,
     labels: Labels,
@@ -619,29 +709,30 @@ def plan_objects(
         labels: the label store.
         project: the project.
         options: what to export (``annotation_type`` is a type of boxes or of shapes, ``format`` a known one).
-        chosen: the images picked, in import order.
+        chosen: the images picked, in import order (in the order of the video for ``mot`` and ``cvat_video``).
         tasks: the task store, or None.
         examples_only: keep only the objects learning learns from (``examples``), as a training set does.
 
     Returns:
-        The plan: the images are flat in ``images/`` (their stems are unique for YOLO) and carry their boxes
-        or shapes. An image kept to measure with no label of its own goes in only with
+        The plan: the images are flat in ``images/`` (their stems are unique for YOLO; ``object_name``) and
+        carry their boxes or shapes. An image kept to measure with no label of its own goes in only with
         ``options.include_reference`` (then with the objects of its reference); otherwise it is left out and
-        counted in ``held_back``, never written as an image with no object.
+        counted in ``held_back``, never written as an image with no object. A frame of an export of tracks is
+        never left out (the frame count is what an import checks): it goes with no box and is counted.
     """
     numbers = {item.id: position for position, item in enumerate(project.classes_of(options.annotation_type))}
     member = {} if tasks is None else tasks.membership(project.id)
+    video = options.format in track_files.TRACK_FORMATS
     namer = Namer()
     items: list[ExportItem] = []
     held_back = 0
     for record, _ in chosen:
         label = labels.get(project.id, record.id, annotation_type=options.annotation_type)
-        if is_measure_only(label) and not options.include_reference:
+        left_out = is_measure_only(label) and not options.include_reference
+        if left_out:
             held_back += 1  # its objects are the reference: without them it would read as an empty image
-            continue
-        found: tuple[box_formats.Box, ...] = ()
-        found_flags: tuple[frozenset[str], ...] = ()
-        drawn: tuple[shape_formats.ShapeItem, ...] = ()
+            if not video:
+                continue
         label_boxes, complete = (
             examples(label.objects, label.complete)
             if examples_only
@@ -655,6 +746,8 @@ def plan_objects(
             # Kept to measure: exported only when asked, with the objects of its reference.
             label_boxes = label.reference.objects
             complete = complete or label.reference.complete
+        drawn: tuple[shape_formats.ShapeItem, ...] = ()
+        fields: dict[str, Any] = {}
         if options.annotation_type in SHAPE_TYPES:
             folder = images.projects.path_of(project.id)
             drawn = tuple(
@@ -662,25 +755,11 @@ def plan_objects(
                 for item in label_boxes
                 if item.get("kind") in (POLYGON, MASK) and str(item.get("class")) in numbers
             )
-        else:
-            kept = [
-                box for box in label_boxes if box.get("kind") == "box" and str(box.get("class")) in numbers
-            ]
-            found = tuple(
-                (numbers[str(box["class"])], (box["bbox"][0], box["bbox"][1], box["bbox"][2], box["bbox"][3]))
-                for box in kept
-            )
-            found_flags = tuple(flags_of(box) for box in kept)
-        name = image_file_name(record)
-        if options.format in (box_formats.YOLO, *shape_formats.STEM_FORMATS):  # named after the stem
-            path = PurePosixPath(name)
-            name = f"{namer.unique(IMAGES_FOLDER, path.stem)}{path.suffix}"
-        else:
-            name = namer.unique(IMAGES_FOLDER, name)
-        image = ExportFile(
-            images.original_path(record.id, record.extension), PurePosixPath(IMAGES_FOLDER, name)
-        )
-        labeled = bool(found or drawn) or complete or bool(label.absent)
+        elif not left_out:
+            fields = box_fields(label_boxes, numbers)
+        target = object_name(options, namer, record, len(items))
+        image = ExportFile(images.original_path(record.id, record.extension), target)
+        labeled = not left_out and (bool(fields.get("boxes") or drawn) or complete or bool(label.absent))
         items.append(
             ExportItem(
                 record,
@@ -689,15 +768,18 @@ def plan_objects(
                 image,
                 (),
                 member.get(record.id),
-                found,
-                labeled,
-                complete,
-                drawn,
-                box_flags=found_flags,
+                labeled=labeled,
+                complete=complete and not left_out,
+                shapes=drawn,
                 measure=bool(measure),
+                **fields,
             )
         )
     used = {item.task for item in items}
     listed = () if tasks is None else tuple(t for t in tasks.load(project.id) if t.id in used)
     listed_tasks = tuple(ExportTask(t.id, t.name, t.job_size) for t in listed)
-    return ExportPlan(project, options, items, listed_tasks, held_back)
+    if not video:
+        return ExportPlan(project, options, items, listed_tasks, held_back)
+    kept = read_video(images.projects.path_of(project.id), options.video) or {}
+    named = (str(kept.get("name") or options.video), float(kept.get("fps") or 0.0))
+    return ExportPlan(project, options, items, listed_tasks, held_back, named)

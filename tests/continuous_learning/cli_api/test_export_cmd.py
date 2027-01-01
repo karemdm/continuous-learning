@@ -41,6 +41,8 @@ def test_reference_option_reaches_the_request(tmp_path, extra, expected):
         ([], "task", None),
         (["--task", "3", "--format", "yolo"], "task", 3),
         (["--task", "3", "--layout", "csv"], "task", 3),
+        ([], "video", None),
+        (["--format", "mot", "--video", "ab12"], "video", "ab12"),
     ],
 )
 def test_the_layout_output_and_task_reach_the_request_only_when_given(tmp_path, extra, name, expected):

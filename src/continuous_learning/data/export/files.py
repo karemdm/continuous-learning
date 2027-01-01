@@ -42,6 +42,9 @@ from continuous_learning.data.export.upright import upright_bytes
 from continuous_learning.data.formats import boxes as box_formats
 from continuous_learning.data.formats import coco, cvat, labelme, masks, voc, yolo
 from continuous_learning.data.formats import shapes as shape_formats
+from continuous_learning.data.formats.cvat_video import cvat_video_text
+from continuous_learning.data.formats.mot import mot_files
+from continuous_learning.data.formats.track_files import CVAT_VIDEO, MOT, TRACK_FORMATS, FrameBox, TrackVideo
 from continuous_learning.data.importing.classification.labeled_names import NONE_NAME
 from continuous_learning.labeling.classes.label_index import LIST_SEPARATOR
 from continuous_learning.projects.image_records import CHUNK
@@ -480,6 +483,9 @@ def write_boxes(plan: ExportPlan, copied: Sequence[ExportItem], written: Written
     """
     classes = plan.project.classes_of(plan.options.annotation_type)
     root = written.root
+    if plan.options.format in TRACK_FORMATS:
+        write_tracks(plan, written)
+        return
     if plan.options.format == box_formats.CVAT:
         pictures = box_images(copied)
         text = cvat.cvat_boxes_text(pictures, classes, plan.project.name, utc_now())
@@ -502,6 +508,62 @@ def write_boxes(plan: ExportPlan, copied: Sequence[ExportItem], written: Written
         source = plan.project.source_names_of(plan.options.annotation_type)
         write_text(written, root / box_formats.YOLO_CLASSES, yolo.yolo_classes(classes, source))
         write_text(written, root / box_formats.YOLO_YAML, yolo.yolo_yaml(classes, source))
+
+
+def track_video(plan: ExportPlan) -> TrackVideo:
+    """Describe the frames of an export of tracks for the track files.
+
+    Every frame of the plan is listed, also one that could not be copied, so the frame count stays the one of
+    the video.
+
+    Args:
+        plan: the plan of an export in ``mot`` or ``cvat_video`` (its items are the frames, in order).
+
+    Returns:
+        The video: its name and frame rate (``ExportPlan.video``), the size of its first frame and the boxes
+        of each frame.
+    """
+    first = plan.items[0].record if plan.items else None
+    frames = [
+        [
+            FrameBox(
+                number,
+                bbox,
+                track,
+                held,
+                item.box_flags[index] if index < len(item.box_flags) else frozenset(),
+            )
+            for index, ((number, bbox), (track, held)) in enumerate(
+                zip(item.boxes, item.box_tracks, strict=True)
+            )
+        ]
+        for item in plan.items
+    ]
+    name, fps = plan.video
+    width, height = (first.width, first.height) if first is not None else (0, 0)
+    return TrackVideo(name, width, height, fps, frames)
+
+
+def write_tracks(plan: ExportPlan, written: Written) -> None:
+    """Write the track files of an export in ``mot`` (``seqinfo.ini``, ``gt/``) or ``cvat_video``.
+
+    Args:
+        plan: the plan (its options say the format and the video).
+        written: what the job has created.
+
+    Raises:
+        DiskFull: if the disk has no space left.
+        ExportFolderNotWritable: if this program may not write there (permissions).
+        ExportWriteFailed: if a file cannot be written.
+    """
+    classes = plan.project.classes_of(plan.options.annotation_type)
+    video = track_video(plan)
+    if plan.options.format == MOT:
+        extension = plan.items[0].image.target.suffix if plan.items else ".jpg"
+        for relative, text in mot_files(video, classes, extension).items():
+            write_text(written, written.root / relative, text)
+    elif plan.options.format == CVAT_VIDEO:
+        write_text(written, written.root / box_formats.CVAT_FILE, cvat_video_text(video, classes, utc_now()))
 
 
 def box_images(copied: Sequence[ExportItem]) -> list[box_formats.BoxImage]:
