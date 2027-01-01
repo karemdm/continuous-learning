@@ -28,7 +28,13 @@ from continuous_learning.labeling.classes.constants import (
     SET,
 )
 from continuous_learning.labeling.classes.filters import clean_source, ensure_box_type
-from continuous_learning.labeling.classes.records import LabelRecord, ReferenceLabel, stamp_of
+from continuous_learning.labeling.classes.records import (
+    LabelRecord,
+    ReferenceLabel,
+    promoted_updated,
+    promoted_via,
+    stamp_of,
+)
 from continuous_learning.labeling.classes.store import LabelStore
 from continuous_learning.labeling.classes.summaries import ImportedBoxes, ObjectImport
 from continuous_learning.projects.classes import find
@@ -361,6 +367,9 @@ class BoxLabels(LabelStore):
     def _promoted_boxes(record: ImageRecord, current: LabelRecord) -> LabelRecord:
         """Give the label of an image once its reference boxes move into it.
 
+        A label a person kept to measure comes back as it was (the boxes with their ``source``, ``via`` and
+        time, and its ``updated``); the boxes of an imported reference come as ``human`` with ``via: import``.
+
         Args:
             record: the image.
             current: the label of the annotation type (boxes).
@@ -375,17 +384,26 @@ class BoxLabels(LabelStore):
         if reference is None or current.state == LABELED:
             raise NoReference(current.image_id)
         stamp = utc_now()
-        incoming = [
-            BoxInput(None, str(item["class"]), item["bbox"], HUMAN, IMPORT, flags_of(item))
-            for item in reference.objects
-            if item.get("kind") == BOX
-        ]
+        given = reference.given
+        if given is not None:
+            objects = tuple(dict(item) for item in given.get("objects", []) if item.get("kind") == BOX)
+            absent = tuple(str(item) for item in given.get("absent", []))
+        else:
+            incoming = [
+                BoxInput(
+                    None, str(item["class"]), item["bbox"], HUMAN, promoted_via(reference), flags_of(item)
+                )
+                for item in reference.objects
+                if item.get("kind") == BOX
+            ]
+            objects, absent = merge_boxes((), incoming, record.width, record.height, stamp), ()
         changed = replace(
             current,
             rev=current.rev + 1,
-            objects=merge_boxes((), incoming, record.width, record.height, stamp),
+            objects=objects,
             complete=reference.complete,
-            updated=stamp_of(HUMAN, stamp, IMPORT),
+            absent=absent,
+            updated=promoted_updated(reference, stamp),
             reference=None,
         )
         return changed

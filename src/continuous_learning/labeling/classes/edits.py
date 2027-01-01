@@ -39,6 +39,7 @@ from continuous_learning.labeling.classes.records import (
     ClassLabel,
     LabelRecord,
     ReferenceLabel,
+    given_of,
     stamp_of,
     with_history,
     with_removed,
@@ -704,7 +705,14 @@ class ClassEdits(LabelStore):
                 complete=False,
                 absent=(),
                 updated=stamp_of(HUMAN, stamp, MEASURE_HAND),
-                reference=ReferenceLabel("", stamp, MEASURE_HAND, objects=held, complete=current.complete),
+                reference=ReferenceLabel(
+                    "",
+                    stamp,
+                    MEASURE_HAND,
+                    objects=held,
+                    complete=current.complete,
+                    given=given_of(current, mine),
+                ),
             )
             return changed, len(held)
         if annotation_type in SHAPE_TYPES:
@@ -718,7 +726,16 @@ class ClassEdits(LabelStore):
                 complete=False,
                 absent=(),
                 updated=stamp_of(HUMAN, stamp, MEASURE_HAND),
-                reference=ReferenceLabel("", stamp, MEASURE_HAND, objects=kept, complete=current.complete),
+                reference=ReferenceLabel(
+                    "",
+                    stamp,
+                    MEASURE_HAND,
+                    objects=kept,
+                    complete=current.complete,
+                    given=given_of(
+                        current, (item for item in current.objects if item.get("kind") in SHAPE_KINDS)
+                    ),
+                ),
             )
             return changed, len(kept)
         changed = replace(
@@ -727,6 +744,6 @@ class ClassEdits(LabelStore):
             image_classes=(),
             complete=False,
             updated=stamp_of(HUMAN, stamp, MEASURE_HAND),
-            reference=self._class_reference(project, current, stamp),
+            reference=replace(self._class_reference(project, current, stamp), given=given_of(current, ())),
         )
         return changed, 0

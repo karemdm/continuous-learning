@@ -3,6 +3,9 @@ from continuous_learning.labeling.classes.records import (
     LabelRecord,
     ReferenceLabel,
     changed_guess,
+    given_of,
+    promoted_updated,
+    promoted_via,
     stamp_of,
     with_history,
 )
@@ -50,3 +53,25 @@ def test_the_regions_stay_hidden_only_while_the_image_has_no_class():
     assert LabelRecord("a" * 16, reference=reference).regions_hidden()
     labelled = LabelRecord("a" * 16, image_classes=(ClassLabel("c001", "human", STAMP),), reference=reference)
     assert labelled.reference_hidden() and not labelled.regions_hidden()
+
+
+def test_a_reference_kept_by_hand_keeps_what_the_person_gave_and_is_never_called_imported():
+    given = given_of(LabelRecord("a", image_classes=(ClassLabel("c001", "human", "t0", "key"),)), ())
+    assert given == {
+        "objects": [],
+        "classes": [{"class": "c001", "source": "human", "at": "t0", "via": "key"}],
+        "absent": [],
+    }
+    kept = ReferenceLabel(
+        "c001", "t1", "measure_hand", given={**given, "updated": {"by": "human", "at": "t0"}}
+    )
+    assert ReferenceLabel.from_json(kept.to_json()) == kept
+    assert promoted_updated(kept, "t2") == {"by": "human", "at": "t0"}
+    older = ReferenceLabel("c001", "t1", "measure_hand")  # kept before the person's label was copied
+    imported = ReferenceLabel("c001", "t1", "measure_some")
+    assert (promoted_via(older), promoted_via(imported)) == (None, "import")
+    assert (
+        promoted_updated(older, "t2")["via"] == "measure_hand"
+        and promoted_updated(imported, "t2")["via"] == "import"
+    )
+    assert "given" not in imported.to_json()

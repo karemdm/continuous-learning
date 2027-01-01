@@ -20,7 +20,14 @@ from continuous_learning.labeling.classes.constants import (
 )
 from continuous_learning.labeling.classes.edits import ClassEdits
 from continuous_learning.labeling.classes.filters import ensure_image_class_type
-from continuous_learning.labeling.classes.records import ClassLabel, LabelRecord, ReferenceLabel, stamp_of
+from continuous_learning.labeling.classes.records import (
+    ClassLabel,
+    LabelRecord,
+    ReferenceLabel,
+    promoted_updated,
+    promoted_via,
+    stamp_of,
+)
 from continuous_learning.labeling.classes.summaries import BulkReport, ClassImport, ImportedLabel
 from continuous_learning.labeling.shapes.labels import ShapeLabels
 from continuous_learning.projects.classes import find
@@ -224,12 +231,13 @@ class ClassImports(BoxLabels, ClassEdits, ShapeLabels):
     def promote_reference(
         self, project_id: str, image_ids: Sequence[str], *, annotation_type: str = CLASSIFICATION
     ) -> BulkReport:
-        """Turn the reference labels of some images into examples (``human``, ``via: import``), by request.
+        """Turn the reference labels of some images into examples, by request.
 
         The reference moves into the label: the image is no longer part of the evaluation. For the class of
         the image that is its class (its classes, or "none of these", when it has several); for boxes they
-        are the boxes (each ``human`` with ``via: import``) and the ``complete`` mark of the reference. An
-        image without a reference, or that a person already labelled, is not changed.
+        are the boxes and the ``complete`` mark of the reference. What came with an import is ``human`` with
+        ``via: import``; a label a person kept to measure comes back as it was, with its provenance and time.
+        An image without a reference, or that a person already labelled, is not changed.
 
         Args:
             project_id: the project id.
@@ -278,12 +286,19 @@ class ClassImports(BoxLabels, ClassEdits, ShapeLabels):
         else:
             stamp = utc_now()
             chosen = reference.class_ids
+            given = reference.given
+            if given is not None:
+                classes = tuple(ClassLabel.from_json(item) for item in given.get("classes", []))
+            else:
+                classes = tuple(
+                    ClassLabel(class_id, HUMAN, stamp, promoted_via(reference)) for class_id in chosen
+                )
             changed = replace(
                 current,
                 rev=current.rev + 1,
-                image_classes=tuple(ClassLabel(class_id, HUMAN, stamp, IMPORT) for class_id in chosen),
+                image_classes=classes,
                 complete=reference.image_classes is not None and not chosen,
-                updated=stamp_of(HUMAN, stamp, IMPORT),
+                updated=promoted_updated(reference, stamp),
                 reference=None,
             )
         return changed, len(changed.objects)

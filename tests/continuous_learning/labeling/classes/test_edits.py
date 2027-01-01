@@ -650,3 +650,30 @@ def test_the_preview_of_a_share_of_boxes_counts_the_images_a_person_drew(labels,
     for iid in ids:
         labels.set_boxes(pid, iid, [box("c002", [0.1, 0.1, 0.5, 0.5])], 0, complete=True)
     assert labels.reserve_share_preview(pid, 50, annotation_type="detection") == {"c002": 2}
+
+
+def test_keeping_then_using_as_examples_gives_back_what_a_person_gave_with_its_provenance(
+    labels, pid, ids, boxes_project, shapes_project
+):
+    bpid, bids = boxes_project
+    labels.set_boxes(bpid, bids[0], [box("c002", [0.1, 0.1, 0.5, 0.5]), box("c003", [0.5, 0.5, 0.4, 0.4])], 0)
+    labels.set_class(pid, ids[0], "c001", 0, how="key")
+    spid, sids = shapes_project
+    shape = ShapeInput(None, "c002", "mask", mask=block_mask(0, 0, 10, 10))
+    labels.set_shapes(spid, sids[0], [shape], 0, annotation_type="segmentation")
+    cases = [
+        (bpid, bids[0], "detection"),
+        (pid, ids[0], "classification"),
+        (spid, sids[0], "segmentation"),
+    ]
+    for project, iid, kind in cases:
+        before = labels.get(project, iid, annotation_type=kind)
+        labels.reserve(project, [iid], annotation_type=kind)
+        labels.promote_reference(project, [iid], annotation_type=kind)
+        after = labels.get(project, iid, annotation_type=kind)
+        assert (after.objects, after.image_classes, after.updated) == (
+            before.objects,
+            before.image_classes,
+            before.updated,
+        ), kind  # drawn, not imported: same source, via and time
+        assert after.rev == before.rev + 2 and after.reference is None
