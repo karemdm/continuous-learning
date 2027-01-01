@@ -1,0 +1,1 @@
+- Internal: the test of a failed classification training no longer depends on which side of the split an image is on.
