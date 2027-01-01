@@ -1,0 +1,1 @@
+- The images list takes `video`: only the frames of that video, in the order of the frames when nothing else orders the list.

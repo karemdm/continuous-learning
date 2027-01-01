@@ -5,6 +5,8 @@ video, the first frame of the choice and then one in every ``every`` frames of i
 (the frame number, then the time, then the id); the others are the ones to leave out. Images that are not
 frames of a video are never left out. The caller excludes the frames left out (``data/media/exclusions.py``),
 so they stay in the project and can be restored.
+
+``frames_of`` gives the frames of one video in the same order, for a list limited to that video.
 """
 
 from collections import defaultdict
@@ -56,3 +58,21 @@ def thin_frames(records: Mapping[str, ImageRecord], ids: Iterable[str], every: i
         for index, (_frame, _time, key) in enumerate(sorted(by_video[video])):
             (kept if index % every == 0 else left_out).append(key)
     return Thinning(len(by_video), len(kept) + len(left_out), kept, left_out)
+
+
+def frames_of(records: Mapping[str, ImageRecord], video: str) -> list[str]:
+    """Give the frames of one video in the order of the frames (the frame number, then the time, then the id).
+
+    Args:
+        records: the images of the project, by id.
+        video: the id of the video.
+
+    Returns:
+        The ids of its frames; empty for a video the project does not have.
+    """
+    found = [
+        (record.video.frame, record.video.time, key)
+        for key, record in records.items()
+        if record.video is not None and record.video.video == video
+    ]
+    return [key for _frame, _time, key in sorted(found)]

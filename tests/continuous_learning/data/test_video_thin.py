@@ -1,4 +1,4 @@
-from continuous_learning.data.video_thin import thin_frames
+from continuous_learning.data.video_thin import frames_of, thin_frames
 from continuous_learning.projects.image_records import ImageRecord, VideoFrame
 
 
@@ -26,3 +26,9 @@ def test_images_that_are_not_frames_and_unknown_ids_are_never_left_out():
     thinning = thin_frames(RECORDS, ["photo", "gone", "a0", "a1", "a1"], 2)
     assert (thinning.videos, thinning.frames, thinning.kept, thinning.left_out) == (1, 2, ["a0"], ["a1"])
     assert thin_frames(RECORDS, ["photo"], 2).frames == 0
+
+
+def test_the_frames_of_a_video_come_in_the_order_of_the_frames():
+    shuffled = {key: RECORDS[key] for key in ["b2", "photo", "a1", "b0", "a0", "b1"]}
+    assert frames_of(shuffled, "bbbb") == ["b0", "b1", "b2"]
+    assert frames_of(shuffled, "cccc") == []
