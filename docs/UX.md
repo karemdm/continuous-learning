@@ -1308,6 +1308,11 @@ of the first of them, so its provenance follows the rule of any edit. A mix of c
 as the "N pieces" of the Shapes tab) the strip adds "Split"; each piece becomes a mask of the same class, largest first.
 Every part drops the track (it is no longer one object across the frames), the largest keeps the id and a new part
 made from a model's object is `corrected`, so a bulk-accepted guess never comes back as a person's. One undo step.
+**Clean up**: with at least one mask on the image the strip adds "Clean up…", a dialog with a size in pixels of the
+image (50 to start, the last one used next time) and, updated as it changes, how many holes and loose pieces under
+that size the selected masks (or every mask of the image when none is selected) would lose. The largest piece of a
+mask always stays. Apply is off while there is nothing to remove; a cleaned mask drops the interpolated frames of its
+track and follows the provenance rule of any edit. One undo step.
 **Click-to-segment** (built) `S`: a click adds a positive point (a black `+` in a white circle), a right click or
 Alt+click a negative one (a `−` in a diamond); the markers use the black and white ring, never the colours of
 success or danger, and a click on a marker removes it. Dragging more than 4 px draws a box prompt (2 px

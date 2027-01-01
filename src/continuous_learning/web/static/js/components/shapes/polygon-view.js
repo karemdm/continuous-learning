@@ -275,13 +275,14 @@ export function render(s) {
 
 /**
  * Show the options of the selection: Convert to mask and Simplify (when it came from a mask) for a polygon, and Merge
- * for several shapes of one class, and Split for a mask in several pieces.
+ * for several shapes of one class, Split for a mask in several pieces, and Clean up while the image has a mask.
  * @param {Object} s - the state of the editor.
  */
 function paintShapeOptions(s) {
   s.convertButton.hidden = selectedPolygon(s) === null;
   s.mergeButton.hidden = !canMerge(s);
   s.splitButton.hidden = !canSplit(s);
+  s.cleanButton.hidden = !s.shapes.some((shape) => shape.kind === "mask");
   const traced = tracedPolygon(s);
   s.simplifyLabel.hidden = traced === null;
   s.simplifySlider.value = String(traced?.tolerance ?? TOLERANCE_DEFAULT);
