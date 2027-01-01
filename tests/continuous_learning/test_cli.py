@@ -560,7 +560,7 @@ class UnknownProject:
         ["versions", "--project", "{id}"],
         ["versions", "--project", "{id}", "--current", "1"],
         ["suggest", "--project", "{id}"],
-        ["notes", "list", "--project", "{id}"],
+        ["notes", "--project", "{id}"],
         ["export", "--project", "{id}", "out"],
         ["export", "--project", "{id}", "--training-set", "out"],
         ["export", "--project", "{id}", "--model", "1", "out"],

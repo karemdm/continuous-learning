@@ -1,0 +1,1 @@
+- `jobs cancel` now stops a learning and deletes its run, as Cancel does in the app; `jobs pause` keeps it for `jobs resume`. `jobs --state`, `--project` and `--kind` work without the word `list`, and `notes` takes `--project` directly.
