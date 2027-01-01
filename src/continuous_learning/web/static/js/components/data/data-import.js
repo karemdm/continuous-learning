@@ -225,6 +225,20 @@ export function labeledHint(s) {
 }
 
 /**
+ * Show the boxes the import of the tracks of a video set: the classes it made and every number read again.
+ * @param {Object} s - the state of the page.
+ * @param {{classes_created: string[]}} result - the answer of the import.
+ * @returns {Promise<void>} resolves when the page shows everything.
+ */
+async function finishTracks(s, result) {
+  if (result.classes_created.length > 0) {
+    await refreshClasses(s);
+  }
+  await Promise.allSettled([s.taskPanel.reload(), s.grid.reload(s.filter), s.referenceBar.reload(), readReview(s), readCounts(s), s.learn.refresh()]);
+  paint(s);
+}
+
+/**
  * Follow the import job a dialog started.
  * @param {Object} s - the state of the page.
  * @param {Object} job - the queued job as the API gave it.
@@ -245,7 +259,12 @@ export function startImport(s, kind) {
   } else if (kind === "folder") {
     folderDialog(project.id, tasks, (job) => followJob(s, job), offersMasks(project), () => startImport(s, "labeled"));
   } else if (kind === "labeled") {
-    (BOX_TYPES.has(project.type) ? openBoxesImport : SHAPE_TYPES.has(project.type) ? openShapesImport : openLabeledImport)(project, (job) => followJob(s, job), null, tasks);
+    const onStarted = (job) => followJob(s, job);
+    if (BOX_TYPES.has(project.type)) {
+      openBoxesImport(project, onStarted, null, tasks, (result) => finishTracks(s, result));
+    } else {
+      (SHAPE_TYPES.has(project.type) ? openShapesImport : openLabeledImport)(project, onStarted, null, tasks);
+    }
   } else {
     s.fileInput.click();
   }

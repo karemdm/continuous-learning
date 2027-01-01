@@ -1,0 +1,1 @@
+- The import with boxes also reads the tracks of a video (MOT or CVAT for video): a preview with the video, its tracks and the class mapping, then the boxes are set on its frames.

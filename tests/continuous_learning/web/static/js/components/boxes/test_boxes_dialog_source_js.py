@@ -1,3 +1,4 @@
+# ruff: noqa: E501 (lines of JavaScript)
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node
 
@@ -48,6 +49,7 @@ def test_the_first_dialog_asks_for_the_format_and_the_path_with_a_preview_button
         ["cvat", False],
         ["voc", False],
         ["labelme", False],
+        ["tracks", False],
     ]
     assert shown["label"] == "ui.boximport.path.coco"
     assert shown["focused"] == "boxes-path"
@@ -230,3 +232,41 @@ def test_the_paths_typed_in_one_project_are_not_offered_in_another():
         """,
     )
     assert shown == [["", ""], ["/data/cars.json", "/data/cars"]]
+
+
+@needs_node
+def test_the_tracks_format_asks_for_a_path_only_and_previews_on_its_own_endpoint():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        globalThis.fetch = async (url, init) => {
+          calls.push({ url, body: JSON.parse(init.body) });
+          const video = { id: "v1", name: "street.mp4", frames: 30 };
+          const data = { format: "cvat", video, tracks: 1, boxes: 2, held: 0, refused: {}, replaced: 0, names: [] };
+          return { ok: true, status: 200, headers: new Headers(), json: async () => data };
+        };
+        mod.openSource("boxes", PROJECT, () => 1, null, [], () => 1);
+        const first = dialog();
+        const radio = first.querySelector("#boxes-format-tracks");
+        radio.checked = true;
+        change(radio);
+        const hidden = first.querySelector("#boxes-images").closest(".field").hidden;
+        const label = first.querySelector("label[for=boxes-path]").textContent;
+        first.querySelector("#boxes-path").value = " /clips/annotations.xml ";
+        first.querySelector(".dialog-foot .btn-primary").click();
+        await tick();
+        await tick();
+        return { hidden, label, calls, second: dialog().querySelector(".dialog-title").textContent, saved: localStorage.getItem("cl.boxes_format") };
+        """,
+    )
+    assert shown["hidden"] is True
+    assert shown["label"] == "ui.tracksimport.path"
+    assert shown["calls"] == [
+        {
+            "url": "/api/projects/p1/labeled-import/tracks/preview",
+            "body": {"path": "/clips/annotations.xml", "confirmed": False, "type": "detection"},
+        }
+    ]
+    assert shown["second"] == "ui.tracksimport.preview_title"
+    assert shown["saved"] == "tracks"
