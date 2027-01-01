@@ -87,8 +87,9 @@ def test_a_cancel_stops_the_training_and_makes_no_version(train_kit):
 
 def test_a_failed_training_is_logged(train_kit):
     ids, _ = train_kit.populate(per_class=6, teach=6, references=0)
-    record = train_kit.images.load(train_kit.pid)[ids[0]]
-    train_kit.images.original_path(ids[0], record.extension).unlink()
+    records = train_kit.images.load(train_kit.pid)
+    for image_id in ids:  # whichever side of the split they are on
+        train_kit.images.original_path(image_id, records[image_id].extension).unlink()
     done = train_kit.scheduler.wait(train_kit.train().id, WAIT)
     assert done.state == "failed" and done.error_code == "worker_error"
     assert list_runs(train_kit.images.projects.path_of(train_kit.pid))[0]["state"] == "failed"
