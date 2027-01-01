@@ -18,7 +18,7 @@ globalThis.fetch = async (url, init = {}) => {
   return { ok: true, status: 200, json: async () => data, headers: new Headers() };
 };
 const root = document.createElement("div");
-for (const id of ["data-report", "data-busy", "data-search-input", "filters-chips", "filters-toggle",
+for (const id of ["data-report", "data-search-input", "filters-chips", "filters-toggle",
   "filters-count",
   "data-loading", "data-empty", "data-empty-trash", "data-trash",
   "data-tabs", "data-library", "data-tasks", "data-curation", "data-map", "data-actions",
@@ -67,13 +67,15 @@ def test_the_data_page_reads_the_counts_of_the_segments_again_when_an_import_end
         PAGE
         + """
         mod.follow(s, run(report()));
-        const busy = root.querySelector("#data-busy").hidden;
+        const busy = root.querySelector("#data-project").textContent;
         await settle();
-        return { busy, after: root.querySelector("#data-busy").hidden, summary: asked("/labels/summary"),
+        return { busy, after: root.querySelector("#data-project").textContent,
+                 summary: asked("/labels/summary"),
                  marks: asked("/marks"), names: calls.map((c) => c[0]), session: s.session };
         """,
     )
-    assert shown["busy"] is False and shown["after"] is True
+    # one line says an import runs (the progress card has its Cancel), and it goes when the import ends
+    assert shown["busy"] == "ui.data.context.importing" and shown["after"] != shown["busy"]
     assert shown["summary"] is True
     assert shown["session"] is None
     for step in ("progress.hide", "taskPanel.reload", "grid.reload", "referenceBar.reload", "learn.refresh"):
@@ -107,11 +109,11 @@ def test_an_import_that_ended_after_the_person_left_changes_nothing():
         + """
         mod.follow(s, run(null));
         await settle();
-        return { busy: root.querySelector("#data-busy").hidden, session: s.session !== null,
+        return { busy: root.querySelector("#data-project").textContent, session: s.session !== null,
           names: calls.map((c) => c[0]) };
         """,
     )
-    assert shown["busy"] is False and shown["session"] is True
+    assert shown["busy"] == "ui.data.context.importing" and shown["session"] is True
     assert "grid.reload" not in shown["names"]
 
 

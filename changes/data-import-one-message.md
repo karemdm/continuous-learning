@@ -1,0 +1,1 @@
+- Data: while an import runs, the line under the title is the one message that says so and why the import buttons are off; the separate notice is gone, and the progress card keeps its Cancel.

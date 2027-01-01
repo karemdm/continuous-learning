@@ -348,7 +348,8 @@ function paintNoMatch(s) {
 }
 
 /**
- * Disable or enable the import buttons, and show why while an import runs.
+ * Disable or enable the import buttons while an import runs (the line under the title says why, and the progress
+ * card has its Cancel).
  * @param {Object} s - the state of the page.
  * @param {boolean} busy - true while an import runs.
  */
@@ -356,5 +357,4 @@ export function setBusy(s, busy) {
   for (const button of [...s.importButtons, ...s.root.querySelectorAll("[data-add-menu] .menu > button, [data-import-menu] .menu > button")]) {
     button.disabled = busy;
   }
-  s.q("#data-busy").hidden = !busy;
 }

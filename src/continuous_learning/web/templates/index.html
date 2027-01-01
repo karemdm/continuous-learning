@@ -202,7 +202,6 @@
   </header>
 
   <div class="loading-host" id="data-loading"></div>
-  <p class="notice-inline" id="data-busy" hidden data-i18n="ui.data.busy">{{ t["ui.data.busy"] }}</p>
   <section id="data-damaged" hidden></section>
   <section class="notice notice-danger" id="data-error" hidden>
     <p id="data-error-text" role="alert"></p>
@@ -242,16 +241,16 @@
     <p class="muted" data-i18n="ui.data.empty.labeled">{{ t["ui.data.empty.labeled"] }}</p>
     <div class="dropzone-actions">
       <div class="add-buttons">
-        <button type="button" class="btn btn-primary btn-lg" data-import="files" aria-describedby="data-busy">
+        <button type="button" class="btn btn-primary btn-lg" data-import="files" aria-describedby="data-project">
           {{ icon("upload") }}<span data-i18n="ui.data.choose_files">{{ t["ui.data.choose_files"] }}</span>
         </button>
-        <button type="button" class="btn btn-secondary btn-lg" data-import="folder" aria-describedby="data-busy">
+        <button type="button" class="btn btn-secondary btn-lg" data-import="folder" aria-describedby="data-project">
           {{ icon("folder") }}<span data-i18n="ui.data.import_folder">{{ t["ui.data.import_folder"] }}</span>
         </button>
-        <button type="button" class="btn btn-secondary btn-lg" data-import="video" aria-describedby="data-busy">
+        <button type="button" class="btn btn-secondary btn-lg" data-import="video" aria-describedby="data-project">
           {{ icon("film") }}<span data-i18n="ui.data.import_video">{{ t["ui.data.import_video"] }}</span>
         </button>
-        <button type="button" class="btn btn-secondary btn-lg" data-import="labeled" aria-describedby="data-busy">
+        <button type="button" class="btn btn-secondary btn-lg" data-import="labeled" aria-describedby="data-project">
           {{ icon("tag") }}<span data-i18n="ui.labeled.entry">{{ t["ui.labeled.entry"] }}</span>
         </button>
       </div>
