@@ -155,6 +155,56 @@ class RemovedOut(BaseModel):
     removed: list[str]
 
 
+class VideoInfoOut(BaseModel):
+    """What was read of a video: its file name, frame rate, frame count, length in seconds and size."""
+
+    name: str
+    fps: float
+    frames: int
+    duration: float
+    width: int
+    height: int
+
+
+class FramePlanOut(BaseModel):
+    """The choices of a plan and what they take.
+
+    ``count`` is how many frames are taken (before the nearly equal ones are skipped, which only reading every
+    frame tells), ``first`` and ``last`` their frame numbers, and ``capped`` is true when ``max_frames`` left
+    frames out. ``every_seconds`` is null when ``every_frames`` rules.
+    """
+
+    every_frames: int | None
+    every_seconds: float | None
+    start: float
+    end: float | None
+    max_frames: int
+    skip_similar: bool
+    count: int
+    first: int
+    last: int
+    capped: bool
+
+
+class VideoThumbOut(BaseModel):
+    """A small picture of a frame: its number, its time in seconds and ``image``, a ``data:`` URL (JPEG)."""
+
+    frame: int
+    time: float
+    image: str
+
+
+class VideoPlanOut(BaseModel):
+    """Answer of ``POST /api/projects/{id}/images/import-video/plan``.
+
+    ``thumbs`` are spread over the frames taken, and empty unless asked for.
+    """
+
+    video: VideoInfoOut
+    plan: FramePlanOut
+    thumbs: list[VideoThumbOut] = []
+
+
 class FolderImport(Strict):
     """Body of ``POST /api/projects/{id}/images/import-folder``."""
 

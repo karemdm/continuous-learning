@@ -1,7 +1,5 @@
 """Importing the frames of a video: the plan (the video, the frames a choice takes, thumbnails); the job."""
 
-from typing import Any
-
 from fastapi import APIRouter
 from pydantic import Field
 
@@ -32,6 +30,7 @@ from continuous_learning.web.api.deps import (
     SchedulerDep,
     TasksDep,
 )
+from continuous_learning.web.api.images.images_schemas import VideoPlanOut
 from continuous_learning.web.api.job_schemas import JobOut, job_out
 from continuous_learning.web.api.schemas import Strict
 from continuous_learning.web.api.typed_path import TypedPath
@@ -100,7 +99,7 @@ def plan_of(body: VideoFramesIn) -> FramePlan:
 @router.post("/projects/{project_id}/images/import-video/plan")
 def plan_video_import(
     project_id: str, body: VideoPlanIn, projects: ProjectsDep, images: ImagesDep, devices: DevicesDep
-) -> dict[str, Any]:
+) -> VideoPlanOut:
     """Read a video and say which frames an import with these choices takes; nothing is imported.
 
     The video is read once (its facts and thumbnails spread over it are kept), so another choice for the same
@@ -114,11 +113,9 @@ def plan_video_import(
         devices: the device probe (it gives the ML Python, where OpenCV reads the video).
 
     Returns:
-        ``video`` (``name``, ``fps``, ``frames``, ``duration``, ``width``, ``height``), ``plan`` (the
-        choices, ``count``, ``first``, ``last`` and ``capped``; ``count`` is before the nearly equal frames
-        are skipped, which only reading every frame tells) and ``thumbs`` (``frame``, ``time`` and
-        ``image``, a ``data:`` URL of a small JPEG, between the first and the last frame taken; empty unless
-        asked for).
+        The ``VideoPlanOut``: the video, the plan (the choices, ``count``, ``first``, ``last`` and ``capped``;
+        ``count`` is before the nearly equal frames are skipped, which only reading every frame tells) and
+        the thumbnails, between the first and the last frame taken (empty unless asked for).
 
     Raises:
         FileNotFound: (422) if the file does not exist.
@@ -134,10 +131,9 @@ def plan_video_import(
     video = check_video(body.path)
     ensure_outside_workspace(video, images.projects.workspace.root, body.path)
     info = preview_video(images, devices, video) if body.thumbs else probe_video(images, devices, video)
-    summary = plan_summary(info, plan, video.name)
     frames = frame_numbers(info, plan) if body.thumbs else []
-    summary["thumbs"] = plan_thumbs(images, devices, video, info, frames, body.thumbs) if frames else []
-    return summary
+    thumbs = plan_thumbs(images, devices, video, info, frames, body.thumbs) if frames else []
+    return VideoPlanOut.model_validate({**plan_summary(info, plan, video.name), "thumbs": thumbs})
 
 
 @router.post("/projects/{project_id}/images/import-video", status_code=ACCEPTED)
