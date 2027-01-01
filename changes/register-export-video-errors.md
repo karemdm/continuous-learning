@@ -1,0 +1,1 @@
+- Internal: register the error codes of the export of video tracks.
