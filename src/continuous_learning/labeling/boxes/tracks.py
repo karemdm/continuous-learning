@@ -68,7 +68,8 @@ class VideoTracks:
 
     Attributes:
         tracks: the tracks, by number.
-        next_track: one more than the highest track number of the video (1 for a video without tracks).
+        next_track: one more than the highest track number of the objects and suggestions of the video (1 for
+            a video without tracks).
     """
 
     tracks: tuple[TrackSummary, ...]
@@ -308,7 +309,8 @@ class TrackLabels(LabelStore):
             annotation_type: the annotation type; its label must be a set of objects.
 
         Returns:
-            The tracks and the next free number (no track and 1 for a video the project does not have).
+            The tracks and the next free number, after the tracks of the suggestions of the video too (no
+            track and 1 for a video the project does not have).
 
         Raises:
             ProjectNotFound: if there is no such project.
@@ -319,7 +321,16 @@ class TrackLabels(LabelStore):
         kinds = ensure_object_type(annotation_type)
         records = self.images.active(project_id)
         order = video_frames(records, video)
-        return summaries(order, self._video_objects(project_id, order, annotation_type), records, kinds)
+        labels = self._video_labels(project_id, order, annotation_type)
+        objects = {image_id: label.objects for image_id, label in labels.items() if label.objects}
+        found = summaries(order, objects, records, kinds)
+        suggested = [
+            track
+            for label in labels.values()
+            for item in label.suggestions
+            if (track := track_of(item)) is not None
+        ]
+        return replace(found, next_track=max(found.next_track, max(suggested, default=0) + 1))
 
     def interpolate_track(
         self, project_id: str, video: str, track: int, *, annotation_type: str = DETECTION
@@ -358,6 +369,30 @@ class TrackLabels(LabelStore):
         report = self._bulk(project_id, annotation_type, touched, change, unchanged_updated=False)
         return TrackFill(report.boxes, len(report.updated), len(plan) - report.boxes, len(report.failed))
 
+    def _video_labels(
+        self, project_id: str, order: Sequence[str], annotation_type: str
+    ) -> dict[str, LabelRecord]:
+        """Read the labels of the frames of a video that have objects or suggestions.
+
+        Args:
+            project_id: the project id.
+            order: the frames of the video.
+            annotation_type: the annotation type.
+
+        Returns:
+            The label of each frame that has any, by image id.
+        """
+        entries = self._index(project_id, annotation_type).entries
+        found: dict[str, LabelRecord] = {}
+        for image_id in order:
+            entry = entries.get(image_id)
+            if entry is None or (entry.objects == 0 and entry.suggested is None):
+                continue
+            current = self._peek(project_id, image_id, annotation_type)
+            if current is not None and (current.objects or current.suggestions):
+                found[image_id] = current
+        return found
+
     def _video_objects(
         self, project_id: str, order: Sequence[str], annotation_type: str
     ) -> dict[str, tuple[JsonObject, ...]]:
@@ -371,13 +406,5 @@ class TrackLabels(LabelStore):
         Returns:
             The objects of each frame that has any, by image id.
         """
-        entries = self._index(project_id, annotation_type).entries
-        found: dict[str, tuple[JsonObject, ...]] = {}
-        for image_id in order:
-            entry = entries.get(image_id)
-            if entry is None or entry.objects == 0:
-                continue
-            current = self._peek(project_id, image_id, annotation_type)
-            if current is not None and current.objects:
-                found[image_id] = current.objects
-        return found
+        labels = self._video_labels(project_id, order, annotation_type)
+        return {image_id: label.objects for image_id, label in labels.items() if label.objects}

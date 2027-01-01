@@ -1,0 +1,1 @@
+- Video: the suggested boxes and masks of the frames of a video are linked into tracks by greedy IoU (same class, IoU 0.3 or more), and a new track is numbered after them.
