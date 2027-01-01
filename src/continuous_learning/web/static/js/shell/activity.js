@@ -27,6 +27,8 @@ const CLOSED_TICKS = 5;
 /** How many running or waiting jobs the panel lists, and how many ended ones. */
 const MAX_LIVE = 5;
 const MAX_ENDED = 3;
+/** The jobs that ended, newest first (add `limit`). */
+const ENDED_JOBS = "/api/jobs?state=done&state=failed&state=cancelled&hide_internal=true";
 /** The states of a job that is not finished. */
 export const ACTIVE = ["queued", "running"];
 /** The chips of the list and the states each one keeps. */
@@ -114,7 +116,7 @@ let ended = [];
 /** @type {{isOpen: Function}|null} the panel */
 let popover = null;
 let ticks = 0;
-/** @type {string|null} the jobs running or waiting at the last read, with their state and progress (`queueStamp`) */
+/** @type {string|null} the jobs running or waiting at the last read, with their state and progress (`queueStamp`), and the newest that ended */
 let stamp = null;
 /** @type {Map<string, string>} the name of each project seen, so a row says the name and not the id */
 const names = new Map();
@@ -519,14 +521,27 @@ export function queueStamp(live) {
 }
 
 /**
+ * Sum up the jobs that ended: how many there are and the newest, so a job that started and ended between two reads of
+ * the queue still changes it (the newest one is enough to see it, and one tiny read gives it while the panel is closed).
+ * @param {{jobs: Array<{id: string, state: string}>, total: number}} answer - the jobs that ended, newest first.
+ * @returns {string} their count and the id and state of the newest.
+ */
+function endedMark(answer) {
+  const newest = answer.jobs[0];
+  return `${answer.total}:${newest ? `${newest.id}:${newest.state}` : ""}`;
+}
+
+/**
  * Read the queue and draw it: the jobs running or waiting and, with the panel open, the last ones that ended.
  * @param {boolean} [withEnded] - read the ended ones too (default: when the panel is open).
  * @returns {Promise<void>} resolves when drawn (a failed read leaves what was drawn).
  */
 async function refreshActivity(withEnded = Boolean(popover?.isOpen())) {
+  let finished;
   try {
     const live = (await api("/api/jobs?state=queued&state=running&hide_internal=true", { quiet: true })).jobs;
-    const last = withEnded ? (await api(`/api/jobs?state=done&state=failed&state=cancelled&limit=${MAX_ENDED}&actions=true&hide_internal=true`, { quiet: true })).jobs : ended;
+    finished = await api(`${ENDED_JOBS}&limit=${withEnded ? MAX_ENDED : 1}${withEnded ? "&actions=true" : ""}`, { quiet: true });
+    const last = withEnded ? finished.jobs : ended;
     if ([...live, ...last].some((job) => projectOf(job) && !names.has(projectOf(job)))) {
       rememberNames((await api("/api/projects", { quiet: true })).projects);
       await readTrashedNames([...live, ...last].map(projectOf));
@@ -538,7 +553,7 @@ async function refreshActivity(withEnded = Boolean(popover?.isOpen())) {
   }
   drawActivity();
   const seen = stamp;
-  stamp = queueStamp(active);
+  stamp = `${queueStamp(active)}#${endedMark(finished)}`;  // a job that started and ended between two reads shows here
   if (seen !== null && seen !== stamp) {  // a screen that shows what jobs make reads it again (Models)
     document.dispatchEvent(new CustomEvent("cl:queue"));
   }

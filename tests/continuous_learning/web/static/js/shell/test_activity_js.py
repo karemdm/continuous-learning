@@ -459,11 +459,12 @@ def test_the_queue_is_read_every_few_seconds_only_while_the_panel_is_open_and_th
     )
     assert shown["closedFour"] == 0  # nothing is read for the first ticks
     assert shown["closed"] == [
-        "/api/jobs?state=queued&state=running&hide_internal=true"
-    ]  # the badge alone, every fifth tick
+        "/api/jobs?state=queued&state=running&hide_internal=true",
+        "/api/jobs?state=done&state=failed&state=cancelled&hide_internal=true&limit=1",
+    ]  # the badge, and the newest job that ended, every fifth tick
     assert shown["open"] == [
         "/api/jobs?state=queued&state=running&hide_internal=true",
-        "/api/jobs?state=done&state=failed&state=cancelled&limit=3&actions=true&hide_internal=true",
+        "/api/jobs?state=done&state=failed&state=cancelled&hide_internal=true&limit=3&actions=true",
     ]
     assert shown["count"] == "1"
 
@@ -500,6 +501,28 @@ def test_the_pages_hear_of_the_queue_only_when_a_job_starts_moves_on_or_ends():
         2,
         2,
     ]  # nothing while idle; once per step and once per job that ends or waits
+
+
+@needs_node
+def test_the_pages_hear_of_a_job_that_started_and_ended_between_two_reads_of_the_closed_panel():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        let timer = null;
+        window.setInterval = (callback) => { timer = callback; return 1; };
+        let heard = 0;
+        document.addEventListener("cl:queue", () => { heard += 1; });
+        panel.hidden = true;
+        await start([job({ id: "a", state: "done" })]);
+        const read = async () => { for (let n = 0; n < 5; n += 1) timer(); await settle(); return heard; };
+        const out = [await read()];
+        jobs = [job({ id: "b", state: "done" }), job({ id: "a", state: "done" })];  // b never showed as running
+        out.push(await read(), await read());
+        return out;
+        """,
+    )
+    assert shown == [0, 1, 1]
 
 
 @needs_node
