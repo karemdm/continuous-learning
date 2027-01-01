@@ -189,7 +189,9 @@ function buildElements(s) {
   const side = el("aside", { class: "train-side", "aria-labelledby": "train-side-title" }, el("h2", { id: "train-side-title", text: t("ui.models.train.this_run") }), s.problem, s.examplesTitle, s.examples, s.reference, s.leftOut, s.minimum, s.likely.element, s.goal.element, s.pace, s.consent, s.memoryHost, s.boxAuto?.element, el("div", { class: "side-actions" }, s.working, s.start, s.restart, s.learn.button, s.error));
   s.run = el("section", { class: "train-run", "aria-live": "polite" });
   s.layout = el("div", { class: "train-layout" }, s.picker.element, side);
-  s.element = el("div", { class: "train" }, s.layout, s.run);
+  // a project with no image has nothing to learn from: the empty state of the other tabs, not a card of zeros
+  s.noImages = el("section", { class: "empty", hidden: true }, el("span", { class: "empty-icon", "aria-hidden": "true" }, icon("image")), el("h2", { text: t("ui.label.no_images_title") }), el("p", { text: t("ui.models.train.no_images") }), el("a", { class: "btn btn-primary", href: sectionHref("data"), text: t("ui.models.train.go_import") }));
+  s.element = el("div", { class: "train" }, s.noImages, s.layout, s.run);
   s.brief = createTrainBrief({ projectId: project.id, onOpen: () => showBrief(s, false) });
   side.firstElementChild.after(s.brief.element);
   showBrief(s, s.picker.family() !== null && startsBrief(project.id, ctx.info().models ?? [], readQuery(window.location.hash)));
@@ -395,6 +397,9 @@ function paint(s) {
     showBrief(s, false);  // a job was going when the page opened: the page keeps the layout of every project, with the chooser
   }
   const blocked = !s.usable || family === null || going;
+  s.noImages.hidden = s.ctx.images !== 0 || going;
+  s.layout.hidden = !s.noImages.hidden;
+  s.run.hidden = !s.noImages.hidden;
   memoryHost.hidden = fine(s);
   // a training run has its own "Learn again on its own" row: the card of the memory families (with its own row) stays out of the page
   if (fine(s) === memoryHost.contains(learn.card)) {
