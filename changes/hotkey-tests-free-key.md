@@ -1,0 +1,1 @@
+- Internal: the key remap tests pick a key the label page does not use.
