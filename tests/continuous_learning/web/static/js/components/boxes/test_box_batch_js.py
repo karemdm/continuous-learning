@@ -392,12 +392,13 @@ def test_the_accept_is_bound_to_the_runs_of_the_sample_and_a_refusal_asks_for_a_
 
 
 @needs_node
-def test_the_sentence_of_the_bound_says_none_is_unchecked_or_counts_when_one_in_k_reads_oddly():
+def test_the_bound_says_none_is_unchecked_or_counts_when_one_in_k_reads_oddly_or_strays_from_the_count():
     script = """
     const keys = [
       [{ k: null, unchecked: 0, most: 0 }, true], [{ k: null, unchecked: 0, most: 0 }, false],
       [{ k: 4, unchecked: 26, most: 6 }, true], [{ k: 26, unchecked: 26, most: 1 }, true],
       [{ k: 1, unchecked: 26, most: 26 }, false],
+      [{ k: 2, unchecked: 24, most: 9 }, false], [{ k: 40, unchecked: 5000, most: 160 }, true],
     ];
     return keys.map(([out, right]) => mod.boundKey(out, right));
     """
@@ -407,6 +408,8 @@ def test_the_sentence_of_the_bound_says_none_is_unchecked_or_counts_when_one_in_
         "ui.boxbatch.bound.right",
         "ui.boxbatch.bound.right_most",
         "ui.boxbatch.bound.wrong_most",
+        "ui.boxbatch.bound.wrong_most",  # 1 in 2 would say 50% where the server bounds 9 of 24
+        "ui.boxbatch.bound.right_most",  # 1 in 40 would promise fewer than the 160 of the server
     ]
 
 
