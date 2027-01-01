@@ -3,7 +3,7 @@
 import argparse
 from typing import Any
 
-from continuous_learning.cli_api.runner import columns_text, common_options, id_segment, run_command
+from continuous_learning.cli_api.runner import columns_text, common_options, id_segment, run_command, typed_id
 from continuous_learning.cli_api.transport import Transport
 from continuous_learning.core.config import chosen_language
 from continuous_learning.core.errors import message
@@ -56,7 +56,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         description="Move a project to the trash; 'trash restore' brings it back. Refused while a job of the"
         " project is queued or running.",
     )
-    delete.add_argument("project", metavar="ID", help="the project id (see projects list)")
+    delete.add_argument("project", type=typed_id, metavar="ID", help="the project id (see projects list)")
 
 
 def list_projects(transport: Transport, args: argparse.Namespace) -> object:

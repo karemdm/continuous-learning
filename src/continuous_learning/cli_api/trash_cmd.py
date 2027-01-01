@@ -8,6 +8,7 @@ from continuous_learning.cli_api.runner import (
     id_segment,
     local_time,
     run_command,
+    typed_id,
 )
 from continuous_learning.cli_api.transport import ApiError, Transport
 from continuous_learning.core.config import load_settings
@@ -46,7 +47,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         description="Put a deleted project back in the list, under its own id and name. When another project"
         " has the name now, restore it under another one with --name.",
     )
-    restore.add_argument("copy", metavar="ID", help=COPY_HELP)
+    restore.add_argument("copy", type=typed_id, metavar="ID", help=COPY_HELP)
     restore.add_argument("--name", help="restore the project under this name instead of its own")
     purge = actions.add_parser(
         "purge",
@@ -56,7 +57,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         " lists any more. Refused while a job is queued or running.",
     )
     which = purge.add_mutually_exclusive_group(required=True)
-    which.add_argument("copy", metavar="ID", nargs="?", help=COPY_HELP)
+    which.add_argument("copy", type=typed_id, metavar="ID", nargs="?", help=COPY_HELP)
     which.add_argument("--all", action="store_true", help="empty the whole trash")
 
 

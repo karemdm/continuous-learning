@@ -23,6 +23,7 @@ from continuous_learning.cli_api.runner import (
     queue_only,
     resolve_type,
     run_command,
+    typed_id,
 )
 from continuous_learning.cli_api.transport import ApiError, InProcessTransport
 from continuous_learning.core.config import ENV_HOME, ENV_PORT
@@ -102,6 +103,13 @@ def test_home_option_gives_an_absolute_folder_and_refuses_an_empty_one(tmp_path)
     assert home_option("~/data").is_absolute()
     with pytest.raises(argparse.ArgumentTypeError):
         home_option("  ")
+
+
+def test_an_id_argument_refuses_an_empty_one():
+    assert typed_id("p0001") == "p0001"
+    for empty in ("", "  "):
+        with pytest.raises(argparse.ArgumentTypeError):
+            typed_id(empty)
 
 
 def test_fail_prints_the_code_the_text_and_the_values_as_json(capsys):

@@ -152,13 +152,13 @@ def reply_or_error(status: int, raw: bytes) -> JsonValue:
         The decoded JSON (None for an empty body).
 
     Raises:
-        ApiError: if the status is 400 or more.
+        ApiError: if the status is 300 or more (a redirect is not an answer to what was asked).
     """
     try:
         data = json.loads(raw) if raw else None
     except ValueError:
         data = None
-    if status < 400:
+    if status < 300:
         return data
     fields = data if isinstance(data, dict) else {}
     detail = fields.get("detail")
