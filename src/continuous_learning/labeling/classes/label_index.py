@@ -88,8 +88,8 @@ class LabelEntry:
             the order they first appear; empty for a reference with a class or without objects.
         other_classes: the classes of the image after ``class_id`` when it can have several (a project with
             several classes per image); empty otherwise.
-        held: the boxes per class of ``boxes`` that are not examples (a model made them and nobody chose them
-            as one), in the order of the classes first seen (boxes only).
+        held: the objects per class of ``boxes`` that are not examples (a model made or followed them and
+            nobody chose or confirmed them), in the order of the classes first seen.
     """
 
     image_id: str

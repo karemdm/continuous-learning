@@ -31,6 +31,7 @@ from continuous_learning.labeling.classes.review import (
 )
 from continuous_learning.labeling.shapes.shapes import (
     shape_counts,
+    shape_held_counts,
 )
 from continuous_learning.projects.project_models import CLASSIFICATION
 
@@ -305,7 +306,7 @@ class LabelRecord:
             answered it), the boxes per class, the
             ``complete`` mark, the classes marked absent, the classes a person rejected as its suggestion,
             the classes of the objects of the reference, the other classes of an image that has several and
-            the boxes that are not examples.
+            the objects that are not examples (boxes, held polygons and masks).
         """
         item = self.class_label
         reference = self.reference
@@ -328,7 +329,11 @@ class LabelRecord:
             rejected_classes(self.rejected_suggestions, None if item is None else item.class_id),
             () if reference is None else reference.classes,
             tuple(label.class_id for label in self.image_classes[1:]),
-            () if self.annotation_type in SHAPE_TYPES else held_counts(self.objects),
+            (
+                shape_held_counts(self.objects)
+                if self.annotation_type in SHAPE_TYPES
+                else held_counts(self.objects)
+            ),
         )
 
     def block_json(self) -> JsonObject:

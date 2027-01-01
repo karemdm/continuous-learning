@@ -12,9 +12,13 @@ Filling a track again first takes away the interpolated boxes it has on every fr
 deleting or adding a keyframe and filling again gives the boxes of the keyframes now. A frame kept to measure
 (its reference not seen by a person) is never written, a frame where the class is marked absent gets no box,
 and the boxes of a person are never touched.
+
+The polygons and masks of a segmentation type carry tracks the same way (``labeling/shapes/shapes.py``), so
+the summary of the tracks of a video covers them too; their held objects come from following an object with
+a model, not from interpolation.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
 from itertools import pairwise
@@ -29,7 +33,7 @@ from continuous_learning.labeling.boxes.boxes import (
     with_track,
 )
 from continuous_learning.labeling.classes.constants import DIGITS, HUMAN
-from continuous_learning.labeling.classes.filters import ensure_box_type
+from continuous_learning.labeling.classes.filters import ensure_box_type, ensure_object_type
 from continuous_learning.labeling.classes.records import LabelRecord, stamp_of
 from continuous_learning.labeling.classes.store import LabelStore
 from continuous_learning.projects.classes import find
@@ -47,9 +51,9 @@ class TrackSummary:
 
     Attributes:
         track: the track number.
-        class_id: the class of its first keyframe (of its first interpolated box when it has no keyframe).
+        class_id: the class of its first keyframe (of its first held object when it has no keyframe).
         keyframes: the frame numbers of its keyframes, in order.
-        filled: the number of its interpolated boxes.
+        filled: the number of its held objects (interpolated boxes, followed polygons and masks).
     """
 
     track: int
@@ -124,17 +128,21 @@ def between(first: Sequence[float], second: Sequence[float], share: float) -> BB
 
 
 def keyframes(
-    order: Sequence[str], objects: Mapping[str, Sequence[JsonObject]], track: int
+    order: Sequence[str],
+    objects: Mapping[str, Sequence[JsonObject]],
+    track: int,
+    kinds: Collection[str] = (BOX,),
 ) -> list[tuple[int, JsonObject]]:
-    """Find the keyframes of a track: the first box of the track on each frame that is not interpolated.
+    """Find the keyframes of a track: the first object of the track on each frame that is not interpolated.
 
     Args:
         order: the frames of the video in order.
         objects: the objects of the label of each frame (a frame without a label may be missing).
         track: the track.
+        kinds: the kinds of objects that count (boxes by default).
 
     Returns:
-        ``(position in order, box)`` of each keyframe, in order.
+        ``(position in order, object)`` of each keyframe, in order.
     """
     found: list[tuple[int, JsonObject]] = []
     for position, image_id in enumerate(order):
@@ -142,7 +150,7 @@ def keyframes(
             (
                 item
                 for item in objects.get(image_id, ())
-                if item.get("kind") == BOX and track_of(item) == track and not is_interpolated(item)
+                if item.get("kind") in kinds and track_of(item) == track and not is_interpolated(item)
             ),
             None,
         )
@@ -176,7 +184,10 @@ def fill_plan(
 
 
 def summaries(
-    order: Sequence[str], objects: Mapping[str, Sequence[JsonObject]], records: Mapping[str, ImageRecord]
+    order: Sequence[str],
+    objects: Mapping[str, Sequence[JsonObject]],
+    records: Mapping[str, ImageRecord],
+    kinds: Collection[str] = (BOX,),
 ) -> VideoTracks:
     """Sum up the tracks of a video.
 
@@ -184,6 +195,7 @@ def summaries(
         order: the frames of the video in order.
         objects: the objects of the label of each frame.
         records: the images, by id (for the frame numbers).
+        kinds: the kinds of objects that count (boxes by default).
 
     Returns:
         The tracks by number and the next free number.
@@ -193,7 +205,7 @@ def summaries(
         frame = records[image_id].video
         for item in objects.get(image_id, ()):
             track = track_of(item)
-            if item.get("kind") != BOX or track is None or frame is None:
+            if item.get("kind") not in kinds or track is None or frame is None:
                 continue
             class_id, frames, filled = found.get(track, ("", [], 0))
             if is_interpolated(item):
@@ -285,15 +297,15 @@ def filled_change(
 
 
 class TrackLabels(LabelStore):
-    """The tracks of the boxes of a video: reading them and filling the frames between keyframes."""
+    """The tracks of the objects of a video: reading them and filling the boxes between keyframes."""
 
     def video_tracks(self, project_id: str, video: str, *, annotation_type: str = DETECTION) -> VideoTracks:
-        """Sum up the tracks of the boxes of a video.
+        """Sum up the tracks of the objects of a video (boxes, or polygons and masks).
 
         Args:
             project_id: the project id.
             video: the id of the video.
-            annotation_type: the annotation type; its label must be a set of boxes.
+            annotation_type: the annotation type; its label must be a set of objects.
 
         Returns:
             The tracks and the next free number (no track and 1 for a video the project does not have).
@@ -301,13 +313,13 @@ class TrackLabels(LabelStore):
         Raises:
             ProjectNotFound: if there is no such project.
             TypeNotFound: if the project does not have the annotation type.
-            TypeNotAvailable: if the label of the annotation type is not a set of boxes.
+            TypeNotAvailable: if the annotation type labels the class of the whole image.
         """
         require_type(self.projects.get(project_id), annotation_type)
-        ensure_box_type(annotation_type)
+        kinds = ensure_object_type(annotation_type)
         records = self.images.active(project_id)
         order = video_frames(records, video)
-        return summaries(order, self._video_objects(project_id, order, annotation_type), records)
+        return summaries(order, self._video_objects(project_id, order, annotation_type), records, kinds)
 
     def interpolate_track(
         self, project_id: str, video: str, track: int, *, annotation_type: str = DETECTION

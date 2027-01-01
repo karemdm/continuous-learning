@@ -14,6 +14,11 @@ The ``segmentation`` annotation type keeps two kinds of item in ``objects`` (see
   points at a half-written one. ``bbox`` and ``area`` (the share of the pixels of the image) let a list show
   and count it without reading the PNG. A client sends a mask as run-length or as a PNG.
 
+On a frame of a video a polygon or a mask may carry ``track`` and ``interpolated`` as a box does
+(``labeling/boxes/boxes.py``): the same track names the same object on the frames of that video, and an
+object a model followed from a keyframe (``interpolated: true``) is held: it is not in the dataset view
+(``shape_dataset_item``) until a person edits or confirms it (``interpolated: false``).
+
 A semantic type reads its objects as regions: ``class_map`` paints the objects in order, so where two
 overlap the later one wins and each pixel has one class.
 """
@@ -27,7 +32,14 @@ from numpy.typing import NDArray
 
 from continuous_learning.core.errors_labels import MaskInvalid, ShapeDegenerate, ShapeInvalid
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.labeling.boxes.boxes import FROM_MODEL, flags_of, with_flags
+from continuous_learning.labeling.boxes.boxes import (
+    FROM_MODEL,
+    flags_of,
+    is_interpolated,
+    track_of,
+    with_flags,
+    with_track,
+)
 from continuous_learning.labeling.classes.constants import CORRECTED, HUMAN, IMPORT
 from continuous_learning.labeling.shapes.geometry import Mask, Polygon, clean_ring
 from continuous_learning.labeling.shapes.mask_files import relative_path, resolve
@@ -58,6 +70,9 @@ class ShapeInput:
         via: ``import`` for an object that came with an imported dataset, else None.
         flags: the flags that are on (names among ``FLAGS``); only a polygon keeps them;
             None keeps those the stored object has.
+        track: the track of the object (from 1), 0 for none, or None to keep the one the stored object has.
+        interpolated: False confirms a held object as it is; True or None keeps its mark. A new object is
+            never held.
     """
 
     shape_id: str | None
@@ -69,6 +84,8 @@ class ShapeInput:
     source: str = HUMAN
     via: str | None = None
     flags: frozenset[str] | None = None
+    track: int | None = None
+    interpolated: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -109,9 +126,9 @@ def shape_dataset_item(
     """Build the line of the dataset view of one image for a family of masks (docs/models/README.md 2.4).
 
     Every polygon and mask of the label is part of the support (a reference lives apart and is never read
-    here). A mask carries the absolute path of its PNG, so the worker never opens the project folder. An image
-    with no object, no ``complete`` and no ``absent`` is unknown: it is not in the view, so it is never a
-    negative.
+    here), except a held one (``interpolated``): it is left out and the image loses ``complete``. A mask
+    carries the absolute path of its PNG, so the worker never opens the project folder. An image with no
+    object, no ``complete`` and no ``absent`` is unknown: it is not in the view, so it is never a negative.
 
     Args:
         project_dir: the folder of the project.
@@ -131,7 +148,9 @@ def shape_dataset_item(
     whole = complete
     for item in objects:
         kind = item.get("kind")
-        if kind == POLYGON:
+        if kind in SHAPE_KINDS and is_interpolated(item):  # held: not an example, and not background either
+            whole = False
+        elif kind == POLYGON:
             polygon: JsonObject = {
                 "kind": POLYGON,
                 "class": str(item["class"]),
@@ -167,6 +186,43 @@ def shape_counts(objects: Sequence[JsonObject]) -> tuple[tuple[str, int], ...]:
             class_id = str(item.get("class"))
             counts[class_id] = counts.get(class_id, 0) + 1
     return tuple(counts.items())
+
+
+def shape_held_counts(objects: Sequence[JsonObject]) -> tuple[tuple[str, int], ...]:
+    """Count, per class, the polygons and masks that are held (a model followed them, no person confirmed).
+
+    Args:
+        objects: the objects of a label.
+
+    Returns:
+        ``(class id, number of objects)`` in the order the classes first appear; empty when none is held.
+    """
+    counts: dict[str, int] = {}
+    for item in objects:
+        if item.get("kind") in SHAPE_KINDS and is_interpolated(item):
+            class_id = str(item.get("class"))
+            counts[class_id] = counts.get(class_id, 0) + 1
+    return tuple(counts.items())
+
+
+def kept_shape(old: JsonObject, item: ShapeInput, flags: frozenset[str]) -> JsonObject:
+    """Give a stored object the flags, the track and the mark a client sent when its class and shape stayed.
+
+    These describe the object, so its provenance and its time stay.
+
+    Args:
+        old: the stored object.
+        item: the object as the client sent it.
+        flags: the flags it keeps.
+
+    Returns:
+        A copy of ``old`` with the new flags, track and mark.
+    """
+    track = track_of(old) if item.track is None else item.track
+    mark = is_interpolated(old) and item.interpolated is not False
+    if (flags, track, mark) == (flags_of(old), track_of(old), is_interpolated(old)):
+        return dict(old)
+    return with_track(with_flags(old, flags), track, mark)
 
 
 def class_map(layers: Sequence[tuple[int, Mask]], width: int, height: int) -> NDArray[np.int32]:
@@ -257,8 +313,10 @@ def merge_shapes(
 
     An object whose id the label already has keeps its provenance, its time and its ``from`` when nothing
     changed; when its class or geometry changed, an object a person made stays ``human`` (or ``corrected``)
-    and one that came from a model (``confirmed`` or ``accepted_batch``) becomes ``corrected``. A new object
-    (no id gets the next ``o<n>``) is stored with the provenance sent. Objects of another kind are kept.
+    and one that came from a model (``confirmed`` or ``accepted_batch``) becomes ``corrected``, and a held
+    object loses its mark. Its flags and its track may change alone, and ``interpolated: false`` confirms a
+    held object as it is. A new object (no id gets the next ``o<n>``) is stored with the provenance and the
+    track sent, never held. Objects of another kind are kept.
 
     Args:
         stored: the objects of the label now.
@@ -307,19 +365,20 @@ def merge_shapes(
             made.update({"source": item.source, "at": stamp})
             if item.via is not None:
                 made["via"] = item.via
-            shapes.append(with_flags(made, flags))
+            shapes.append(with_track(with_flags(made, flags), item.track))
             continue
         same = all(old.get(key) == value for key, value in made.items()) and (
             "holes" in made or "holes" not in old
         )
-        if same:  # only a flag may differ: it describes the object, so the provenance and the time stay
-            shapes.append(with_flags(old, flags) if flags_of(old) != flags else dict(old))
+        if same:  # only a flag, the track or the mark may differ: the provenance and the time stay
+            shapes.append(kept_shape(old, item, flags))
             continue
         source = str(old.get("source"))
         made.update({"source": CORRECTED if source in FROM_MODEL else source, "at": stamp})
         if "from" in old:
             made["from"] = old["from"]
-        shapes.append(with_flags(made, flags))
+        track = track_of(old) if item.track is None else item.track
+        shapes.append(with_track(with_flags(made, flags), track))
     return MergedShapes((*others, *shapes), files)
 
 

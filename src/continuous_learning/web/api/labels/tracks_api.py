@@ -1,9 +1,10 @@
-"""Routes of the tracks of the boxes of a video: the tracks it has and filling the frames between keyframes.
+"""Routes of the tracks of the objects of a video: the tracks it has and filling the frames between keyframes.
 
 ``GET .../types/{annotation_type}/videos/{video}/tracks`` sums up the tracks of a video (class, keyframe frame
-numbers, interpolated boxes) with the number a new track takes; ``POST .../tracks/{track}/interpolate`` fills
-the frames between the keyframes of a track with interpolated boxes (``labeling/boxes/tracks.py``). A box gets
-or leaves a track through ``PUT .../labels/{image_id}/boxes``.
+numbers, held objects) with the number a new track takes, for boxes and for polygons and masks;
+``POST .../tracks/{track}/interpolate`` fills the frames between the keyframes of a track with interpolated
+boxes (``labeling/boxes/tracks.py``). An object gets or leaves a track through
+``PUT .../labels/{image_id}/boxes`` or ``.../shapes``.
 """
 
 from typing import Annotated
@@ -24,7 +25,7 @@ TrackNumber = Annotated[int, Path(ge=1, le=TRACK_MAX)]
 
 
 class TrackOut(BaseModel):
-    """One track of a video: its class, the frame numbers of its keyframes and its interpolated boxes."""
+    """One track of a video: its class, the frame numbers of its keyframes and its held objects."""
 
     track: int
     class_id: str
@@ -50,16 +51,16 @@ class TrackFillOut(BaseModel):
 
 @router.get(VIDEO_PATH)
 def video_tracks(project_id: str, annotation_type: str, video: VideoId, labels: LabelsDep) -> VideoTracksOut:
-    """Sum up the tracks of the boxes of a video.
+    """Sum up the tracks of the objects of a video (boxes, or polygons and masks).
 
     Args:
         project_id: the project id.
-        annotation_type: the annotation type id (its label must be a set of boxes).
+        annotation_type: the annotation type id (its label must be a set of objects).
         video: the id of the video.
         labels: the label store.
 
     Returns:
-        The tracks by number and the next free number; 422 ``type_not_available`` for another annotation type.
+        The tracks by number and the next free number; 422 ``type_not_available`` for a type of classes.
     """
     found = labels.video_tracks(project_id, video, annotation_type=annotation_type)
     return VideoTracksOut(

@@ -8,6 +8,7 @@ from continuous_learning.core.storage import write_json
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.boxes.tracks import between, fill_plan, video_frames
 from continuous_learning.labeling.classes.summaries import ObjectImport
+from continuous_learning.labeling.shapes.shapes import POLYGON, ShapeInput
 from continuous_learning.projects.image_records import ImageRecord, VideoFrame
 
 VIDEO = "v" * 16
@@ -112,3 +113,23 @@ def test_tracks_need_a_type_of_boxes_and_an_unknown_video_has_none(labels, video
         labels.interpolate_track(pid, VIDEO, 1, annotation_type="classification")
     assert labels.video_tracks(pid, "0" * 16).next_track == 1
     assert labels.interpolate_track(pid, "0" * 16, 1).frames == 0
+
+
+def test_the_tracks_of_a_video_of_polygons_and_masks_count_their_held_objects(
+    labels, projects, shapes_project
+):
+    pid, _ids = shapes_project
+    records = [frame_record(n) for n in (1, 2, 3)]
+    data = {"format_version": 1, "images": {item.id: item.to_json() for item in records}}
+    write_json(projects.path_of(pid) / "images.json", data)
+    cell = projects.get(pid).classes_of("segmentation")[0].id
+    ring = [[0.1, 0.1], [0.5, 0.1], [0.3, 0.6]]
+    labels.set_shapes(
+        pid,
+        image_id(1),
+        [ShapeInput(None, cell, POLYGON, points=ring, track=2)],
+        0,
+        annotation_type="segmentation",
+    )
+    found = labels.video_tracks(pid, VIDEO, annotation_type="segmentation")
+    assert found.tracks[0].track == 2 and found.tracks[0].keyframes == (0,) and found.next_track == 3
