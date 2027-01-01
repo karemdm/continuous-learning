@@ -7,9 +7,17 @@ from continuous_learning.core.errors_ml import ModelNotFound
 from continuous_learning.core.queue_file import QUEUE_FILE, read_queue
 from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import LIGHT
+from continuous_learning.ml.versions import promote
 from continuous_learning.ml.versions.history import read_events
 from continuous_learning.ml.versions.models import reserve_number, write_card
-from continuous_learning.ml.versions.promote import APPLY, RESUME_APPLY, make_current, run_apply, submit_apply
+from continuous_learning.ml.versions.promote import (
+    APPLY,
+    RESUME_APPLY,
+    make_current,
+    predict_masks,
+    run_apply,
+    submit_apply,
+)
 from continuous_learning.ml.versions.versions import read_current, write_answers, write_current
 
 WAIT = 60
@@ -170,3 +178,38 @@ def test_the_apply_job_is_made_again_after_a_restart(train_kit):
     gate.set()
     train_kit.scheduler.wait(blocker.id, WAIT)
     assert again.id == job.id
+
+
+def test_the_cleanup_is_skipped_when_another_version_became_current_while_writing(train_kit, monkeypatch):
+    ids, truth = train_kit.populate(per_class=2, teach=0, references=0)
+    first, second = version(train_kit, answers_for(ids, truth)), version(train_kit, answers_for(ids, truth))
+    project = train_kit.images.projects.path_of(train_kit.pid)
+    write_current(project, "classification", first)
+    written = train_kit.labels.suggest_many
+
+    def switch(*args, **kwargs):
+        count = written(*args, **kwargs)
+        write_current(project, "classification", second)
+        return count
+
+    monkeypatch.setattr(train_kit.labels, "suggest_many", switch)
+    done = run_apply(train_kit.images, train_kit.labels, train_kit.pid, "classification", first, Context())
+    assert (done["suggested"], done["cleared"]) == (len(ids), 0)
+
+
+def test_the_prediction_of_masks_is_not_queued_without_a_family_or_a_device_or_when_it_is_refused(
+    train_kit, monkeypatch
+):
+    def ask(families, devices):
+        return predict_masks(
+            train_kit.scheduler, train_kit.images, train_kit.labels, families, devices, train_kit.pid,
+            "segmentation", 1,
+        )  # fmt: skip
+
+    assert ask(None, object()) is None and ask(object(), None) is None
+
+    def refuse(*args):
+        raise ModelNotFound(1)
+
+    monkeypatch.setattr(promote, "submit_predict", refuse)
+    assert ask(object(), object()) is None

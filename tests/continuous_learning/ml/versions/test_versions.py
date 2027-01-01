@@ -12,6 +12,7 @@ from continuous_learning.ml.versions.versions import (
     clear_deleted_runs,
     close_run,
     current_path,
+    earlier_run,
     list_runs,
     next_seq,
     predicting_version,
@@ -302,3 +303,11 @@ def test_a_row_gives_the_warnings_of_its_version_and_the_batch_it_used(tmp_path)
     assert old["warned"] == [] and old["params_used"] == {}
     none = run_summary({**run, "state": "cancelled", "model": None}, cards)
     assert none["warned"] == [] and none["params_used"] == {}
+
+
+def test_a_run_file_that_cannot_be_read_is_not_resumed_or_closed(tmp_path):
+    RunLog(tmp_path, "j1", {"type": "classification", "state": "running"}).write()
+    assert earlier_run(tmp_path, "j1") is not None and earlier_run(tmp_path, "j9") is None
+    run_path(tmp_path, "j1").write_text("{", encoding="utf-8")
+    assert earlier_run(tmp_path, "j1") is None
+    assert not close_run(tmp_path, "j1", "failed", "unknown", "2026-12-01T00:00:00+00:00")
