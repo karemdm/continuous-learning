@@ -185,9 +185,14 @@ function aboveForm(s) {
   return el("div", { class: "form batch-form" }, el("p", { text: t(`${s.own}above.intro`, words) }), el("p", { class: "muted", text: t("ui.likelybatch.above_note") }), s.verdict);
 }
 
+/** How far "1 in k" may overstate the share of the count of the server and still be said (10%). */
+const SHARE_SLACK = 1.1;
+
 /**
- * Choose the sentence of the bound: none left unchecked, "1 in k" of the unchecked ones, or a count when "1 in k"
- * would read oddly (a few left, or most of them at risk).
+ * Choose the sentence of the bound: none left unchecked, "1 in k" of the unchecked ones, or the count of the
+ * server (`most` of the `unchecked`). "1 in k" comes from a bound of the share rounded down to a whole k, so it is
+ * said only when it stays close to `most / unchecked` and never below it; else, and when it would read oddly (a
+ * few left, or most of them at risk), the count is said.
  * @param {{k: ?number, unchecked: number, most: number}} out - the answer of the bound.
  * @param {boolean} right - true when every suggestion marked was right.
  * @returns {string} the key of the sentence.
@@ -196,7 +201,8 @@ export function boundKey(out, right) {
   if ((out.unchecked ?? 0) === 0) {
     return right ? "ui.boxbatch.bound.right_all" : "ui.boxbatch.bound.wrong_all";
   }
-  if (out.k >= 2 && out.most >= 2) {
+  const share = out.most / out.unchecked;
+  if (out.k >= 2 && out.most >= 2 && 1 / out.k >= share && 1 / out.k <= share * SHARE_SLACK) {
     return right ? "ui.boxbatch.bound.right" : "ui.boxbatch.bound.wrong";
   }
   return right ? "ui.boxbatch.bound.right_most" : "ui.boxbatch.bound.wrong_most";

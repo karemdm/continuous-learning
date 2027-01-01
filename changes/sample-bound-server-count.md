@@ -1,0 +1,1 @@
+- Accept all Likely: after a sample, the sentence says "1 in k" only when it matches the count the server bounds; otherwise it gives that count ("up to 9 of the 24 not checked").
