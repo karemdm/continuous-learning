@@ -1,1 +1,0 @@
-- Label cleans up masks: "Clean up…" removes the holes and loose pieces under a size in pixels from the selected masks, or from every mask of the image, and shows how many before it applies them; one undo step.

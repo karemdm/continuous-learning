@@ -1,1 +1,0 @@
-- The command palette (Ctrl K) groups its results under small headings (Commands, Projects, Classes, Images) the same way with or without a text typed, instead of tagging the kind on some rows only.

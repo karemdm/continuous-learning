@@ -11,6 +11,78 @@ Until a release, each change is a fragment in [`changes/`](changes/README.md), o
 
 ## Unreleased
 
+## 0.5.21 - 2027-01-01
+
+- Export the frames of one video with the tracks of their boxes as MOT or CVAT for video 1.1.
+- Label cleans up masks: "Clean up…" removes the holes and loose pieces under a size in pixels from the selected masks, or from every mask of the image, and shows how many before it applies them; one undo step.
+- Label: Merge (J) joins two or more selected polygons or masks of one class into one mask.
+- Label: Split (Shift+J) cuts the selected mask into one mask per separate piece; the parts drop the track.
+- Label: on a frame of a video, Follow back and Follow ahead have SAM 2.1 follow a box, polygon or mask of a track through the previous or next frames, with progress and Cancel; polygons and masks take a track too, and what a follow makes stays unconfirmed (dashed or fainter) until a person edits or confirms it.
+- A new job follows the object of a track on a frame (a box, a polygon or a mask) forward or backward through the next frames of its video with the SAM 2.1 video predictor, up to the next keyframe of the track; each frame where the object is still seen gets a held object of the same class and track, with progress and cancel, and the SAM 2.1 weights download only after consent (`POST .../videos/{video}/tracks/{track}/propagate`).
+- Polygons and masks on a frame of a video can carry a track, like boxes; a held polygon or mask (followed by a model, not yet edited or confirmed) is counted apart and stays out of what learning reads, and the tracks of a video of polygons and masks are summed up too.
+- Learning by example on large photos reads each image at a reduced scale, so it reads an example about as fast as a small photo, and the count of the examples shows while the first one is read.
+- Fine-tuning a detector on large photos reads each training image at a reduced scale before cropping and recolouring it, so it trains several times faster; the boxes stay where they were drawn.
+- Label screen of boxes: on a frame of a video, the Shapes tab gives the selected box a track, and "Fill between keyframes" puts a box of that track on every frame between two frames where it was drawn with the same class; a filled box is drawn dashed and does not teach until a person moves, resizes or confirms it.
+- Boxes on the frames of a video can carry a track: the identity of one object across the frames. Filling a track puts an interpolated box on each frame between two keyframes of the same class; an interpolated box is a suggestion (not an example, and its image cannot be kept to measure) until a person moves, resizes, reclassifies or confirms it. Frames kept to measure and frames where the class is marked absent are never filled, and labels without tracks are stored as before.
+- Label screen of classes: give the class of a frame to a range of frames of the same video from the frame ruler; frames with a label or kept to measure keep theirs.
+- Label shows a frame ruler under the image of a frame of a video: the frame, its time and place in the list, and a mark per frame of that video in the list (filled when labeled); a click opens a frame, and `,` / `.` open the previous and the next frame of the same video. On boxes and shapes, `,` / `.` still walk the candidates of click-to-segment and the points of a selected polygon first.
+- Project archives export and import faster: each image is read once and stored as it is, files with nothing to clean keep their bytes, and the image store is listed once per folder.
+- Data and Label open faster on large projects: the geometry checks of a label run again only after the label changes.
+- Overview and Label open faster after a start on a project with a recent large import: the times of the recent labels are saved instead of read from every label file.
+- "Accept all above" now says it is accepting the boxes (or masks and regions) above the score, in the dialog and in Activity, instead of "the Likely boxes".
+- "Activities running now" opens the panel of running jobs from the command palette and with Alt + Q; the key is listed in the shortcuts and can be changed in Settings > Shortcuts.
+- Activity names a project that went to the Trash by its name (marked as in the Trash), or by the name the job recorded, and not by its id.
+- Importing an archive now refuses a JSON file above 64 MB, naming the file, instead of using gigabytes of memory.
+- The command line refuses an empty project, job, type or copy id with a message naming the argument, and a redirect from the server is no longer taken as a success.
+- `jobs cancel` now stops a learning and deletes its run, as Cancel does in the app; `jobs pause` keeps it for `jobs resume`. `jobs --state`, `--project` and `--kind` work without the word `list`, and `notes` takes `--project` directly.
+- Import a video on the command line: --keep-similar keeps nearly equal frames, the result says how many were skipped, an end before the start is named as such, and a plan by frames no longer also states seconds.
+- Data > Curation: a check that needs the embeddings says on its tile that it has not run yet and that the embeddings are made on the Map tab, and its panel has a button that opens the Map tab (it said "on the map above").
+- Curation: Leaks and the label check treat the frames of a video as one group, as the measure does: a frame kept to measure while its video teaches shows as a leak, and frames of one video no longer vouch for each other's label.
+- Evaluate: when every version learned from the same number of examples, the learning curve ranks the versions best first, each one named with its family, value and interval, instead of spreading them sideways on an axis twice too long.
+- A near-copy of a frame of a video cut into segments (a still image, or a frame of another video) now stays with that frame, so it never teaches while the frame measures.
+- Label: the score typed in the bar of boxes, masks or regions is kept per version, so a new version starts from its lowest step instead of a score that meant something only for the previous one.
+- Data: while an import runs, the line under the title is the one message that says so and why the import buttons are off; the separate notice is gone, and the progress card keeps its Cancel.
+- Overview keeps "Manage classes" beside its heading, and a project with no class shows only the "Add classes" next step. Models > Train of a project with no images shows the same empty state as the other tabs ("No images yet", "Go to Data") instead of a disabled button that learns from 0 boxes.
+- Evaluate: the fold under the range of a measure of boxes or shapes is named "How this range is computed" (it said "More").
+- Training boxes or regions splits training and validation by every class an image holds, as the export does: a class that is never the main class of an image keeps training images, and a whole video goes to the validation only while the validation still wants that many images.
+- Keeping images to measure and then using them as examples again gives back the boxes, shapes or classes a person gave, with their source, how they were made and when, instead of marking them as imported.
+- Label: a class marked Not here keeps its name on one line in a narrow panel; the note beside it wraps instead.
+- Label: the range button "Give the class to frames" shows as soon as the last frame of a video is labeled, without stepping to another frame.
+- Label: on a narrow strip above the image the how-to hint takes two smaller lines instead of being cut after a few words, and the class of the next or the selected box is always shown whole.
+- A Label, Data or Models page that was already open follows a learning started from the command line or another tab, instead of offering to resume an older run.
+- Models: the card of the selected version now sits beside the Versions table at wide widths and under it on narrow ones, in the same place and structure as the card of a run in Runs.
+- Models: the column beside Train is "This learning" (it said "This run"), and the help of the screen says that Train is the usual name of the step that starts a learning and that Runs lists the learnings.
+- Models > Versions, Models > Runs and Evaluate draw the measure of a version with one tile: name, value, 95% interval with its bar, n and, for classification, one line that says what the score is. The values of a row of tiles sit on one line.
+- Overview: the tile "Complete images" of a type of boxes shows only when its number differs from the labeled images, so the same number is not shown twice under two names.
+- Overview of a boxes or regions project whose classes all reached their goal names its main button "Learn from examples" instead of showing a raw key.
+- The command palette (Ctrl K) groups its results under small headings (Commands, Projects, Classes, Images) the same way with or without a text typed, instead of tagging the kind on some rows only.
+- The command palette (Ctrl K) closes with one Esc even after typing, instead of first emptying the search box.
+- The Projects list fits at 1024 px wide again: the Type column gives up some room, so the row menu stays in view without a sideways scroll.
+- Data, Models and Overview show an import or job that another tab or the command line ran, also when it started and ended between two reads of the queue.
+- Keep a share to measure on the frames of a cut video keeps aside about the share asked: the gaps next to the frames kept count in it, and each class keeps one stretch of the video.
+- Data: "Keep" in the dialog that keeps images to measure is off while the share would keep no image (the dialog already says why), and the link "Keep some" opens Data on the Images tab behind the dialog.
+- Keeping selected images to measure now leaves each class at least one image to teach: an image that would take the last one stays an example, and the toast says how many stayed and for which classes. The dialog also says when some of the selected images are In progress.
+- Label: the button "Show everything" of the review filter is now "All images", with a tooltip that says it lists the images to label, to review and labeled in one list.
+- Accept all Likely: after a sample, the sentence says "1 in k" only when it matches the count the server bounds; otherwise it gives that count ("up to 9 of the 24 not checked").
+- Storage names each downloaded weights file by its model name, with the id below it, as the Models page does.
+- Detection: box suggestions from a text per class with OWLv2 for chosen images (API and job), held as Uncertain suggestions with their score and the text they came from.
+- Models > Versions: a kind of version that never exports to ONNX (the families that find by example, separate objects) no longer shows a greyed-out "Export to ONNX" button; a version whose model files are missing keeps it disabled, with the reason written under its name.
+- Video: accepting or correcting a suggested box or mask keeps its track, unless the frame already has an object of that track or the mask splits into several objects.
+- Video: a version's suggested boxes and masks are linked into tracks after each write of suggestions, and the Boxes list of Label shows the track (ID) of a suggestion.
+- Import a video: the start button stays off while the video component is not installed, and a press before that says why nothing started.
+- Video: the suggested boxes and masks of the frames of a video are linked into tracks by greedy IoU (same class, IoU 0.3 or more), and a new track is numbered after them.
+- Internal: readers and writers of MOT and CVAT for video 1.1 track files, for the export and import of the tracks of a video.
+- Internal: the learning-curve rank rows give their position properties a default in the stylesheet.
+- Internal: the test of a failed classification training no longer depends on which side of the split an image is on.
+- Internal: the classification fine-tune uses the shared epoch rule of the other fine-tunes.
+- Internal: the key remap tests pick a key the label page does not use.
+- Internal: a line break or control character in a logged value is escaped, so one event is always one line of the log.
+- Internal: the frames of a video come in order from one function and one sort key, and the function that reads the place of each frame has its own name.
+- Internal: the OWLv2 worker scores boxes against a text per class, with the pinned tokenizer files of OWLv2.
+- Internal: the Label and boxes editors share one empty-list follow-up and one Show all classes (the boxes editor now also clears the class from the address), the export split reuses the shared union-find, and the box measure reuses the shared seeded rank.
+- Internal: every module path named in a docstring or comment now points at a module that exists, and a rule test keeps it so.
+- Internal: the video import plan route now has a typed response model, so its shape shows in the API schema.
+
 ## 0.5.20 - 2026-12-31
 
 - The images list takes `video`: only the frames of that video, in the order of the frames when nothing else orders the list.

@@ -1,1 +1,0 @@
-- Internal: the Label and boxes editors share one empty-list follow-up and one Show all classes (the boxes editor now also clears the class from the address), the export split reuses the shared union-find, and the box measure reuses the shared seeded rank.

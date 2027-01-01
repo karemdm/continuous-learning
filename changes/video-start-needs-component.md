@@ -1,1 +1,0 @@
-- Import a video: the start button stays off while the video component is not installed, and a press before that says why nothing started.

@@ -1,1 +1,0 @@
-- Models: the column beside Train is "This learning" (it said "This run"), and the help of the screen says that Train is the usual name of the step that starts a learning and that Runs lists the learnings.

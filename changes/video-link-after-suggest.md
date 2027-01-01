@@ -1,1 +1,0 @@
-- Video: a version's suggested boxes and masks are linked into tracks after each write of suggestions, and the Boxes list of Label shows the track (ID) of a suggestion.

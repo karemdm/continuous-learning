@@ -1,1 +1,0 @@
-- Keeping selected images to measure now leaves each class at least one image to teach: an image that would take the last one stays an example, and the toast says how many stayed and for which classes. The dialog also says when some of the selected images are In progress.

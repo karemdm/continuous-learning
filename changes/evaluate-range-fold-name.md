@@ -1,1 +1,0 @@
-- Evaluate: the fold under the range of a measure of boxes or shapes is named "How this range is computed" (it said "More").

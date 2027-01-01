@@ -1,1 +1,0 @@
-- Models: the card of the selected version now sits beside the Versions table at wide widths and under it on narrow ones, in the same place and structure as the card of a run in Runs.

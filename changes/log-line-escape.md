@@ -1,1 +1,0 @@
-- Internal: a line break or control character in a logged value is escaped, so one event is always one line of the log.

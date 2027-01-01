@@ -1,1 +1,0 @@
-- Import a video on the command line: --keep-similar keeps nearly equal frames, the result says how many were skipped, an end before the start is named as such, and a plan by frames no longer also states seconds.

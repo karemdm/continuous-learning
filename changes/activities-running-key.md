@@ -1,1 +1,0 @@
-- "Activities running now" opens the panel of running jobs from the command palette and with Alt + Q; the key is listed in the shortcuts and can be changed in Settings > Shortcuts.
