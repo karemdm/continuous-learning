@@ -4,6 +4,7 @@ import numpy as np
 from tests.continuous_learning.web.conftest import wait_for_job
 
 from continuous_learning.core import threads
+from continuous_learning.ml.catalog.weights import model_name, weights_path
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
 
 WAIT = 60
@@ -21,6 +22,24 @@ def project_with_vectors(client, tmp_path, make_image):
     vectors = np.eye(len(ids), 8, dtype=np.float32)
     EmbeddingStore(client.app.state.workspace.root, "fp1").add(ids, vectors)
     return project, ids
+
+
+def test_the_weights_of_the_catalogue_come_with_the_model_name_in_both_languages(client):
+    root = client.app.state.workspace.root
+    components = client.app.state.components
+    component = next(
+        item for item in components.components.values() if weights_path(root, item, item.variants[0])
+    )
+    variant = component.variants[0]
+    path = weights_path(root, component, variant)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"x")
+    (path.parent / "other-net-12345678.bin").write_bytes(b"x")
+    files = {item["name"]: item for item in client.get("/api/storage").json()["weights"]["files"]}
+    assert files[path.name]["label"] == {
+        language: model_name(component, variant, language) for language in ("pt", "en")
+    }
+    assert files["other-net-12345678.bin"]["label"] is None
 
 
 def test_the_report_then_clearing_one_project_and_all(client, tmp_path, make_image):

@@ -58,10 +58,11 @@ class VersionNeedOut(BaseModel):
 
 
 class WeightsFileOut(BaseModel):
-    """One downloaded weights file: its network, size, whether it is in use and by what."""
+    """One downloaded weights file: its network, model name, size, whether it is in use and by what."""
 
     name: str
     network: str
+    label: dict[str, str] | None
     bytes: int
     used: bool
     revision: str | None
