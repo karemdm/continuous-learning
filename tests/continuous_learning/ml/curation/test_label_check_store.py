@@ -2,6 +2,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
+from continuous_learning.core.storage import write_json
 from continuous_learning.data.groups import save_groups
 from continuous_learning.ml.curation.label_check import LabelCheck, Suspect
 from continuous_learning.ml.curation.label_check_store import (
@@ -13,6 +14,7 @@ from continuous_learning.ml.curation.label_check_store import (
     write_check,
 )
 from continuous_learning.ml.embeddings.embeddings import EmbeddingStore
+from continuous_learning.projects.image_records import IMAGES_FILE
 
 
 def world(tmp_path, classes):
@@ -70,3 +72,20 @@ def test_run_check_votes_with_the_stored_embeddings_and_writes_the_result(tmp_pa
     assert [item.image_id for item in stored.check.suspects] == ["a0"] and steps
     back = read_check(check_path(folder, "classification"))
     assert back.signature == inputs.signature and back.check.suspects[0].image_id == "a0"
+
+
+def test_the_frames_of_one_video_never_vouch_for_each_other(tmp_path):
+    classes = {f"a{n}": "A" for n in range(8)} | {f"b{n}": "B" for n in range(8)}
+    classes |= {f"v{n}": "B" for n in range(4)}  # a label copied wrong across a stretch of frames
+    images, labels, folder, ids = world(tmp_path, classes)
+    entry = {"name": "x.jpg", "ext": ".jpg", "bytes": 1, "w": 1, "h": 1, "added": ""}
+    frames = {f"v{n}": {**entry, "group": "video:v", "frame": n, "time": n} for n in range(4)}
+    write_json(folder / IMAGES_FILE, {"format_version": 1, "images": frames})
+    rng = np.random.default_rng(0)
+    base = {"a": np.array([1.0, 0, 0]), "b": np.array([0, 1.0, 0]), "v": np.array([1.0, 0, 0])}
+    vectors = np.array([base[item[0]] + rng.normal(0, 0.05, 3) for item in ids], dtype=np.float32)
+    EmbeddingStore(tmp_path / "ws", "fp1").add(ids, vectors / np.linalg.norm(vectors, axis=1, keepdims=True))
+    save_groups(folder, "fp1", 0.95, {item: item for item in ids})
+    inputs = check_inputs(images, labels, "p1", "classification")
+    stored = run_check(images, "p1", "classification", inputs, lambda done, total: None)
+    assert {item.image_id for item in stored.check.suspects} == {"v0", "v1", "v2", "v3"}

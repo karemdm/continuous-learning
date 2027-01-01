@@ -1,7 +1,9 @@
 from types import SimpleNamespace
 
+from continuous_learning.core.storage import write_json
 from continuous_learning.data.groups import save_groups
 from continuous_learning.ml.curation.report import build_report, finding_flags
+from continuous_learning.projects.image_records import IMAGES_FILE
 
 
 def stores(tmp_path, by_image, taught, measure, hidden=(), in_progress=(), suggested=None):
@@ -44,6 +46,18 @@ def test_roles_leaks_and_exclusions_are_read_from_the_current_state(tmp_path):
     }
     images, labels, tasks = stores(tmp_path, by_image, taught=["a"], measure=["b"], hidden=["b"])
     assert build_report(images, labels, tasks, "p1", "classification")["counts"]["leaks"] == 0
+
+
+def test_a_frame_kept_to_measure_next_to_frames_of_its_video_that_teach_is_a_leak(tmp_path):
+    entry = {"name": "x.jpg", "ext": ".jpg", "bytes": 1, "w": 1, "h": 1, "added": ""}
+    frames = {f"f{n:02}": {**entry, "group": "video:v", "frame": n, "time": n} for n in range(20)}
+    write_json(tmp_path / IMAGES_FILE, {"format_version": 1, "images": frames})
+    by_image = {key: key for key in frames}  # no near-copies: the frames are alike, not copies
+    save_groups(tmp_path, "fp1", 0.95, by_image)
+    images, labels, tasks = stores(tmp_path, by_image, taught=["f00"], measure=["f01"])
+    data = build_report(images, labels, tasks, "p1", "classification", page=("leaks", 0, 10))
+    assert data["counts"]["duplicates"] == 0 and data["counts"]["leaks"] == 1
+    assert data["groups"][0]["taught"] == ["f00"] and data["groups"][0]["measure"] == ["f01"]
 
 
 def test_an_unlabeled_image_with_a_suggestion_says_it_like_the_grid_of_data(tmp_path):

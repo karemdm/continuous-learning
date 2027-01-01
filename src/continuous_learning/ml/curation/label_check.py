@@ -3,11 +3,11 @@
 For each labelled image two guesses are made *without* it, and averaged:
 
 - a **neighbour vote**: the weighted vote of the ``K`` most similar labelled images (cosine on the stored
-  embeddings), leaving out the image itself and every image of its own near-duplicate group, so a copy never
-  vouches for its twin;
+  embeddings), leaving out the image itself and every image of its own group (its near-duplicate group joined
+  with the frames of its video, ``data/groups.measure_groups``), so a copy or a nearby frame never vouches
+  for its twin;
 - a **cross-validated head**: a ridge head (``heads.ridge_fit``) fitted on the other folds, the folds being
-  whole near-duplicate groups (group k-fold), so the image is scored by a head that never saw it or a copy
-  of it.
+  whole groups (group k-fold), so the image is scored by a head that never saw it or a copy of it.
 
 The cut is the one of confident learning: the confidence a class has on the images labelled with it (the
 mean of its probability on them) is its threshold, and an image is a **possible mislabel** when another class

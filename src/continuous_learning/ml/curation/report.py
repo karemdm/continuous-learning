@@ -1,6 +1,9 @@
 """The findings of Curation as the interface reads them: duplicates, similar images and leaks, with roles.
 
-The groups come from ``groups.json`` and ``curation/findings.json`` (written by the embed job); the roles and
+The groups come from ``groups.json`` and ``curation/findings.json`` (written by the embed job). A leak is read
+from the groups the measure uses (``data/groups.measure_groups``: the near-duplicate groups joined with the
+frames of each video), so the frame of a video kept to measure while the video teaches is a leak here, as it
+is left out of the measure; the duplicates stay the near-duplicate groups only. The roles and
 the excluded images are read now, so a label or an exclusion made a second ago is already in the answer. A
 group with fewer than two images that are still in the project and not excluded is no finding any more and is
 left out. The groups are counted in a scope (one task, or the whole project) and listed a page at a time, and
@@ -12,7 +15,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.groups import load_groups
+from continuous_learning.data.groups import load_groups, measure_groups
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.classes.constants import ROLE_MEASURE, ROLE_TAUGHT, ROLE_UNLABELED, Role
 from continuous_learning.labeling.labels import Labels
@@ -121,11 +124,11 @@ def _listing(context: _Context, found: Sequence[Sequence[str]]) -> list[JsonObje
 
 
 def _leak_list(context: _Context, groups: Sequence[Sequence[str]]) -> list[JsonObject]:
-    """Find the leaks among duplicate groups.
+    """Find the leaks among the groups that keep what teaches and what measures apart.
 
     Args:
         context: the roles, the exclusions and the tasks.
-        groups: the duplicate groups.
+        groups: the groups of two images or more (``data/groups.measure_groups``).
 
     Returns:
         The leaks with their ``taught`` and ``measure`` ids and their ``images``.
@@ -186,7 +189,7 @@ def _lists(
         "similar_skipped": 0 if findings is None else findings.similar_skipped,
     }
     lists = {
-        "leaks": _leak_list(context, duplicate),
+        "leaks": _leak_list(context, duplicate_groups(measure_groups(folder))),
         "duplicates": _listing(context, duplicate),
         "similar": [] if findings is None else _listing(context, findings.similar),
     }
