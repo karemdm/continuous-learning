@@ -371,7 +371,10 @@
 .curve-rank-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
 .curve-rank-name { font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; }
 .curve-rank-family { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.curve-rank-track { position: relative; block-size: 14px; border-radius: var(--radius-pill); background: var(--surface-2); }
+.curve-rank-track {
+  position: relative; block-size: 14px; border-radius: var(--radius-pill); background: var(--surface-2);
+  --low: 0%; --high: 0%; --at: 0%;
+}
 .curve-rank-band {
   position: absolute; inset-block: 4px; inset-inline-start: var(--low); inline-size: calc(var(--high) - var(--low));
   border-radius: var(--radius-pill); background: color-mix(in srgb, var(--tone) 35%, transparent);
