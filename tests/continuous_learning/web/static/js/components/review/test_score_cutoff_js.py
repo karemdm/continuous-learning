@@ -122,3 +122,19 @@ def test_a_typed_score_is_kept_in_the_browser_and_comes_back_with_the_steps():
     assert found["kept"] == [0.45, 1, 0.45]  # back between the steps, not on the step below
     assert found["onStep"] == [0.45, 2, None]  # now one of the steps: that step
     assert found["step"] == [0.45, 2, None]  # no typed score: the place of the slider
+
+
+@needs_node
+def test_the_typed_score_is_kept_per_version_so_another_version_starts_from_the_lowest_step():
+    found = dom_run(
+        MODULE,
+        """
+        mod.saveCutoff({ key: "k", place: 2, typed: 0.45, model: 3 });
+        const other = { key: "k", steps: [0, 0.3, 0.6], model: 4 };
+        mod.restoreCutoff(other);
+        const same = { key: "k", steps: [0, 0.3, 0.6], model: 3 };
+        mod.restoreCutoff(same);
+        return [[other.place, other.typed], [same.place, same.typed]];
+        """,
+    )
+    assert found == [[0, None], [1, 0.45]]

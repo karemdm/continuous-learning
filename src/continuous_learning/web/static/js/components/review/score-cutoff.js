@@ -107,23 +107,33 @@ export function placeOf(steps, value) {
 }
 
 /**
- * Keep the place of the slider and the typed score in the browser, per project (`s.key`).
+ * Give where the place and the typed score are kept: per project (`s.key`) and per version that suggests (`s.model`),
+ * since a score of one version means nothing for the next one.
  * @param {Object} s - the state of the bar.
+ * @returns {string} the key of the setting.
  */
-export function saveCutoff(s) {
-  writeSetting(s.key, String(s.place));
-  writeSetting(`${s.key}_typed`, s.typed === null ? "" : String(s.typed));
+function cutoffKey(s) {
+  return s.model === null || s.model === undefined ? s.key : `${s.key}_m${s.model}`;
 }
 
 /**
- * Put back the place and the typed score kept in the browser, as far as the steps reach: a typed score that is now
- * one of the steps becomes that step.
+ * Keep the place of the slider and the typed score in the browser, per project and version (`cutoffKey`).
+ * @param {Object} s - the state of the bar.
+ */
+export function saveCutoff(s) {
+  writeSetting(cutoffKey(s), String(s.place));
+  writeSetting(`${cutoffKey(s)}_typed`, s.typed === null ? "" : String(s.typed));
+}
+
+/**
+ * Put back the place and the typed score kept in the browser for the version that suggests, as far as the steps
+ * reach: a typed score that is now one of the steps becomes that step; another version starts from the lowest step.
  * @param {Object} s - the state of the bar, with its new `steps`.
  */
 export function restoreCutoff(s) {
-  const saved = Number(readSetting(s.key, "0"));
+  const saved = Number(readSetting(cutoffKey(s), "0"));
   s.place = Math.max(0, Math.min(s.steps.length - 1, Number.isFinite(saved) ? saved : 0));
-  const value = parseCutoff(readSetting(`${s.key}_typed`, "") ?? "");
+  const value = parseCutoff(readSetting(`${cutoffKey(s)}_typed`, "") ?? "");
   s.typed = null;
   if (value !== null) {
     s.place = placeOf(s.steps, value);
