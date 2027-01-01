@@ -15,6 +15,7 @@ A person answers one box at a time (``review_boxes``), as for the class of an im
 
 - ``accept`` adds the box to the label as ``confirmed`` (``accepted_batch`` for the batch action), with
   ``from`` (model, run, level, class, score and the id of the suggestion), and removes the suggestion;
+  a suggestion on a frame of a video keeps its ``track`` (``kept_track``);
 - ``correct`` adds it with another class of the type as ``corrected``; an answer that carries a ``bbox`` (the
   person moved or resized the suggestion first) adds that box as ``corrected`` too, in one write that
   ``undo_boxes`` takes back as one;
@@ -43,7 +44,7 @@ from dataclasses import replace
 from continuous_learning.core.errors_labels import AbsentHasBoxes, InvalidRequest
 from continuous_learning.core.errors_ml import NoSuggestion, NothingToUndo
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.labeling.boxes.boxes import BOX, box_json
+from continuous_learning.labeling.boxes.boxes import BOX, box_json, track_of
 from continuous_learning.labeling.classes.constants import (
     ACCEPTED_BATCH,
     BATCH,
@@ -203,6 +204,23 @@ def origin_of(guess: JsonObject) -> JsonObject:
     }
 
 
+def kept_track(guess: JsonObject, objects: Sequence[JsonObject]) -> int | None:
+    """Give the track an object made from a suggestion keeps (``labeling/suggestion_tracks.py``).
+
+    Args:
+        guess: the suggestion answered.
+        objects: the objects the image has before the answer.
+
+    Returns:
+        The track of the suggestion, or None when it has none or an object of the image already holds it
+        (a track never holds two objects of a frame).
+    """
+    track = track_of(guess)
+    if track is None or any(track_of(item) == track for item in objects):
+        return None
+    return track
+
+
 def live_guess(block: AnswerBlock, suggestion_id: str, kinds: Collection[str]) -> JsonObject:
     """Give the live suggestion of one of these kinds with this id.
 
@@ -304,7 +322,10 @@ def review_boxes(
     if class_id in block.absent:
         raise AbsentHasBoxes(class_id)
     taken = {str(item["id"]) for item in block.objects if "id" in item}
-    added = box_json(next_object_id(taken), class_id, (bbox[0], bbox[1], bbox[2], bbox[3]), source, stamp)
+    box = (bbox[0], bbox[1], bbox[2], bbox[3])
+    added = box_json(
+        next_object_id(taken), class_id, box, source, stamp, track=kept_track(guess, block.objects)
+    )
     if batch:
         added["via"] = BATCH
         if use_as_example:

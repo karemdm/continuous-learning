@@ -8,7 +8,8 @@ objects. A person answers one at a time, as for boxes (``boxes/review.py``):
   of its pixels. Each object is a polygon traced from the pixels (``polygons_of``: default tolerance, holes
   kept), so a person can edit it vertex by vertex; a part too large for a polygon stays a mask. Each object
   keeps ``from``: model, run, level, class, score, the id and the PNG of the suggestion, so Undo gives it
-  back as it was;
+  back as it was. A suggestion that becomes one object keeps its ``track`` on a frame of a video
+  (``boxes.review.kept_track``); one split into several objects leaves it off;
 - ``correct`` adds it as ``corrected`` with another class of the type, with pixels the person edited first
   (``ReviewOp.mask``), or both; naming the suggested class with no edit is an ``accept``;
 - ``reject`` moves the suggestion to ``rejected_suggestions`` with ``rejected_at``: kept, never a label; the
@@ -36,7 +37,8 @@ from continuous_learning.core.errors_labels import (
 )
 from continuous_learning.core.errors_ml import NothingToUndo
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.labeling.boxes.review import CHECK, UNMARKED, live_guess, rejection
+from continuous_learning.labeling.boxes.boxes import with_track
+from continuous_learning.labeling.boxes.review import CHECK, UNMARKED, kept_track, live_guess, rejection
 from continuous_learning.labeling.classes.constants import ACCEPTED_BATCH, BATCH, CONFIRMED, CORRECTED, HUMAN
 from continuous_learning.labeling.classes.records import stamp_of
 from continuous_learning.labeling.classes.review import ACCEPT, CORRECT, REJECT, UNDO, ReviewOp
@@ -310,6 +312,8 @@ def review_mask(
                 files[name] = encode_png(pixels)
                 each = {**each, "png": relative_path(image_id, name)}
             objects.append(object_of(object_id, class_id, each, source, stamp, origin))
+    if len(objects) == 1:  # a suggestion split into several objects leaves its track off
+        objects = [with_track(objects[0], kept_track(guess, block.objects))]
     updated: JsonObject = {"by": source, "at": stamp, "via": op.action, "suggestion": op.suggestion_id}
     if unmarked["complete"] or unmarked["absent"]:
         updated[UNMARKED] = unmarked
