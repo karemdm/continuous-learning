@@ -43,20 +43,21 @@ def test_a_follow_asks_to_download_the_weights_then_shows_its_progress_and_can_b
         region.id = "toasts";
         document.body.append(region);
         const lines = [];
+        const asked = [];
         const busy = [];
         let cancel = null;
         const s = {
           project: { id: "p", type: "segmentation" },
           queue: { current: () => ({ id: "f1", video: { id: "v", frame: 0 } }) },
           session: { flush: async () => undefined },
-          follow: { consent: async (error) => error.code === "weights_consent_required" },
+          follow: { consent: async (error, accept) => { asked.push(accept); return error.code === "weights_consent_required"; } },
           tracks: { busy: (on) => busy.push(on), progress: (text, onCancel) => { lines.push(text); cancel = onCancel ?? cancel; } },
         };
         await mod.followTrack(s, 2, "backward");
         cancel();
         await tick();
         const posts = calls.filter((call) => call.method === "POST").map((call) => [call.url, call.body?.consent ?? null, call.body?.direction ?? null]);
-        return { posts, reads, lines, busy, toasts: [...document.querySelectorAll(".toast-message")].map((node) => node.textContent) };
+        return { posts, asked, reads, lines, busy, toasts: [...document.querySelectorAll(".toast-message")].map((node) => node.textContent) };
         """,
     )
     assert shown["posts"][:2] == [
@@ -68,6 +69,7 @@ def test_a_follow_asks_to_download_the_weights_then_shows_its_progress_and_can_b
         ],  # after the person agreed
     ]
     assert shown["posts"][2][0] == "/api/jobs/j/cancel"
+    assert shown["asked"] == ["ui.sam.consent_follow"]  # the button says follow, not segment
     assert shown["reads"] == 1
     assert shown["lines"] == ["ui.boxes.track.follow_progress", None]  # the progress, then the line goes
     assert shown["busy"] == [True, False]

@@ -55,12 +55,17 @@ def test_the_shortcuts_dialog_is_written_again_when_the_language_changes():
         return {
           title: dialog.querySelector(".dialog-title").textContent,
           meaning: dialog.querySelector("dd").textContent,
-          close: dialog.querySelector(".dialog-foot").querySelector("button").textContent,
+          foot: dialog.querySelector(".dialog-foot"),
           label: dialog.querySelector(".dialog-head").querySelector("button").getAttribute("aria-label"),
         };
         """,
     )
-    assert shown == {"title": "Atalhos", "meaning": "Demonstração", "close": "Fechar", "label": "Fechar"}
+    assert shown == {
+        "title": "Atalhos",
+        "meaning": "Demonstração",
+        "foot": None,
+        "label": "Fechar",
+    }  # the X is the only close control
 
 
 @needs_node

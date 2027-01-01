@@ -7,8 +7,9 @@
  * its project. The list is a `listbox` of groups driven from the search box (`aria-activedescendant`), so a screen
  * reader hears the count, the group and the highlighted result.
  *
- * It opens as a light panel: the search box, the results and their keys, with no visible title, X or footer (the
- * title stays for screen readers). Esc, a click outside and Back close it, and the focus returns to where it was.
+ * It opens as a light panel: the search box, the results with their keys and, under them, how many there are, with no
+ * visible title or X (the title stays for screen readers). A project result names its annotation types and marks the
+ * open project. Esc, a click outside and Back close it, and the focus returns to where it was.
  * It is written again when the language changes while it is open.
  * @module shell/palette
  */
@@ -44,8 +45,19 @@ let counter = 0;
 let open = null;
 
 /**
+ * Say what tells two projects apart besides their name: their annotation types, and that it is the open one.
+ * @param {{types?: string[]}} project - the project as `GET /api/projects` gave it.
+ * @param {boolean} current - whether it is the project on display.
+ * @returns {string} for example "Detection, Segmentation · Current".
+ */
+function projectDetail(project, current) {
+  const types = (project.types ?? []).map((type) => t(`ui.type.${type}.chip`)).join(", ");
+  return [types, current ? t("ui.palette.current") : ""].filter(Boolean).join(" · ");
+}
+
+/**
  * Turn the commands, the projects, the classes of the open project and the images found into one list of results.
- * @param {{projects: Array<{id: string, name: string}>, classes: Array<{id: string, name: string}>, images: Array<{id: string, name: string}>, projectId: string|null}} found - what is known.
+ * @param {{projects: Array<{id: string, name: string, types?: string[]}>, classes: Array<{id: string, name: string}>, images: Array<{id: string, name: string}>, projectId: string|null}} found - what is known.
  * @param {Function} go - called with an address to open it.
  * @returns {Array<{id: string, name: string, kind: string, keys: string, run: Function}>} the commands first (without
  *   the palette itself), then the projects, the classes (they open the images of the class) and, last, the images
@@ -60,6 +72,7 @@ export function buildResults({ projects, classes, images, projectId }, go) {
     id: `project.${project.id}`,
     name: project.name,
     kind: "project",
+    detail: projectDetail(project, project.id === projectId),
     keys: "",
     run: () => go(projectHref(project.id, "overview")),
   }));
@@ -130,7 +143,6 @@ function draw(p) {
   p.active = 0;
   p.options = p.shown.map((item, index) => optionFor(item, p.prefix, index));
   p.list.replaceChildren(...order.map((kind) => groupFor(p, kind)).filter(Boolean));
-  p.status.classList.toggle("sr-only", p.shown.length > 0);  // the count is for screen readers; "No results" shows
   p.status.textContent = p.shown.length === 0 ? t("ui.palette.none") : t("ui.palette.count", { count: p.shown.length });
   mark(p);
 }

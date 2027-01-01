@@ -23,7 +23,7 @@ const words = {
   "ui.palette.title": "Palette", "ui.palette.search": "Search", "ui.palette.none": "No results",
   "ui.palette.count.one": "{count} result", "ui.palette.count.other": "{count} results",
   "ui.palette.group.command": "Commands", "ui.palette.group.project": "Projects", "ui.palette.group.class": "Classes",
-  "ui.palette.group.image": "Images",
+  "ui.palette.group.image": "Images", "ui.palette.current": "Current", "ui.type.detection.chip": "Detection",
 };
 const answers = {
   "/api/projects": { projects: [{ id: "p0001", name: "Cracks" }, { id: "p0002", name: "Welds" }] },
@@ -67,7 +67,7 @@ def test_the_results_are_the_commands_without_the_palette_then_projects_classes_
         SETUP
         + """
         const results = mod.buildResults({
-          projects: [{ id: "p0001", name: "Cracks" }], classes: [{ id: "c1", name: "Hail" }],
+          projects: [{ id: "p0001", name: "Cracks", types: ["detection"] }], classes: [{ id: "c1", name: "Hail" }],
           images: [{ id: 7, name: "crack-7.png" }], projectId: "p0001",
         }, (href) => log.push(href));
         results.forEach((item) => item.run());
@@ -77,7 +77,12 @@ def test_the_results_are_the_commands_without_the_palette_then_projects_classes_
     assert shown["ids"] == ["go.data", "project.p0001", "class.c1", "image.7"]
     assert shown["kinds"] == ["command", "project", "class", "image"]
     assert shown["log"][0] == "data" and shown["log"][1].endswith("/p/p0001/overview")
-    assert shown["details"] == [None, None, "Cracks", None]  # a class names its project
+    assert shown["details"] == [
+        None,
+        "Detection · Current",
+        "Cracks",
+        None,
+    ]  # a project names its types and the open one; a class names its project
     assert "class=c1" in shown["log"][2] and "ids=7" in shown["log"][3]
     assert all("tab=images" in href for href in shown["log"][2:])  # the filter shows on Images
     assert shown["matched"] == [False, False, False, True]
@@ -94,7 +99,7 @@ def test_the_palette_opens_as_a_light_panel_with_the_results_grouped_by_kind_typ
         const light = {
           panel: dialog.classList.contains("dialog-palette"),
           headButtons: dialog.querySelector(".dialog-head").querySelectorAll("button").length,
-          footButtons: dialog.querySelector(".dialog-foot").querySelectorAll("button").length,
+          noFoot: dialog.querySelector(".dialog-foot") === null,
           title: dialog.querySelector(".dialog-title").textContent,
           label: dialog.querySelector(".palette-input").getAttribute("aria-label"),
           focus: document.activeElement === dialog.querySelector(".palette-input"),
@@ -110,7 +115,7 @@ def test_the_palette_opens_as_a_light_panel_with_the_results_grouped_by_kind_typ
     assert shown["light"] == {
         "panel": True,
         "headButtons": 0,
-        "footButtons": 0,
+        "noFoot": True,
         "title": "Palette",
         "label": "Search",
         "focus": True,
@@ -121,7 +126,7 @@ def test_the_palette_opens_as_a_light_panel_with_the_results_grouped_by_kind_typ
 
 
 @needs_node
-def test_the_count_is_for_screen_readers_and_no_results_shows():
+def test_the_count_shows_under_the_results_and_no_results_says_so():
     shown = dom_run(
         MODULE,
         SETUP
@@ -129,12 +134,12 @@ def test_the_count_is_for_screen_readers_and_no_results_shows():
         project.setCurrentProject(null);
         const dialog = await open();
         const status = dialog.querySelector(".palette-status");
-        const withResults = [status.textContent, status.classList.contains("sr-only")];
+        const withResults = status.textContent;
         typed(dialog, "zzzz nothing");
-        return { withResults, none: [status.textContent, status.classList.contains("sr-only")] };
+        return { withResults, none: status.textContent, hidden: status.classList.contains("sr-only") };
         """,
     )
-    assert shown == {"withResults": ["3 results", True], "none": ["No results", False]}
+    assert shown == {"withResults": "3 results", "none": "No results", "hidden": False}
 
 
 @needs_node
@@ -185,7 +190,7 @@ def test_a_project_open_adds_its_classes_and_the_images_found_by_name():
     )
     assert "Hail" in shown["initial"] and "Cracks" in shown["initial"]
     assert "crack-7.png" in shown["found"] and shown["groups"][-1] == "Images"
-    assert shown["details"] == ["Cracks"]  # a class names its project, under the heading Classes
+    assert shown["details"] == ["Current", "Cracks"]  # the open project is marked; a class names its project
 
 
 @needs_node
