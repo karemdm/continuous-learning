@@ -238,6 +238,7 @@ NOUNS = {
     "replaced": ("took the imported label", "took the imported label"),
     "in_import": ("listed twice", "listed twice"),
     "skipped": ("skipped", "skipped"),
+    "similar": ("nearly equal frame skipped", "nearly equal frames skipped"),
     "missing": ("not found", "not found"),
 }
 
@@ -261,8 +262,9 @@ def import_counts(result: dict[str, Any]) -> list[str]:
         result: the result of an ``import_images`` job.
 
     Returns:
-        The images added (always), the duplicates, restored, refused, ignored, folders not read and masks,
-        then the labels, boxes and shapes set (all of them, with how many teach and how many are kept to
+        The images added (always), the video frames left out as nearly equal, the duplicates, restored,
+        refused, ignored, folders not read and masks, then the labels, boxes and shapes set (all of them, with
+        how many teach and how many are kept to
         measure), the boxes or shapes refused (``refused_lines`` gives the reasons), the classes made, the
         images that took the imported label instead of theirs, the images that kept a different label, the
         files listed twice,
@@ -275,6 +277,7 @@ def import_counts(result: dict[str, Any]) -> list[str]:
     parts += counted(
         [(counts.get(key, 0), key) for key in ("duplicates", "restored", "refused", "ignored", "unreadable")]
     )
+    parts += counted([((result.get("video") or {}).get("skipped", 0), "similar")])
     parts += counted([(counts.get("masks", 0), "masks_found")])
     parts += counted(
         [

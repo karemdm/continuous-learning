@@ -294,6 +294,15 @@ def test_a_video_is_imported_at_once_with_the_frames_chosen(tmp_path):
     }
 
 
+def test_a_video_import_can_keep_the_nearly_equal_frames(tmp_path):
+    args = build_parser().parse_args(
+        ["import", "video", "--project", "p1", "--keep-similar", "--no-wait", str(tmp_path / "walk.mp4")]
+    )
+    transport = PreviewTransport()
+    start_import(transport, args)
+    assert transport.calls[0][2]["skip_similar"] is False
+
+
 @pytest.mark.parametrize(
     "options",
     [

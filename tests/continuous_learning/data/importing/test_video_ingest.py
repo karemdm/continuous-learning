@@ -59,12 +59,24 @@ def test_the_work_of_a_plan_grows_with_the_frames_kept_not_with_the_step_or_the_
 
 @pytest.mark.parametrize(
     "plan",
-    [FramePlan(start=11.0), FramePlan(start=10.0), FramePlan(start=1e308), FramePlan(start=3.0, end=2.0)],
+    [FramePlan(start=11.0), FramePlan(start=10.0), FramePlan(start=1e308)],
 )
 def test_a_range_with_no_frame_is_refused(plan):
     with pytest.raises(AppError) as raised:
         frame_numbers(TEN_SECONDS, plan)
     assert raised.value.code == "video_range_empty"
+
+
+def test_an_end_that_is_not_after_the_start_is_its_own_refusal():
+    for plan in (FramePlan(start=3.0, end=2.0), FramePlan(start=3.0, end=3.0)):
+        with pytest.raises(AppError) as raised:
+            frame_numbers(TEN_SECONDS, plan)
+        assert raised.value.code == "video_range_reversed"
+
+
+def test_a_plan_by_frames_does_not_also_say_seconds():
+    assert plan_summary(TEN_SECONDS, FramePlan(every_frames=5), "a.mp4")["plan"]["every_seconds"] is None
+    assert plan_summary(TEN_SECONDS, FramePlan(), "a.mp4")["plan"]["every_seconds"] == 1.0
 
 
 def test_an_end_past_the_video_is_its_end():

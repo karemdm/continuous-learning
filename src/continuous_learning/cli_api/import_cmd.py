@@ -201,6 +201,11 @@ def add_video_options(sub: argparse.ArgumentParser) -> None:
         help="last second to take (default: the end)",
     )
     sub.add_argument(
+        "--keep-similar",
+        action="store_true",
+        help="keep the frames that look almost the same as the one before (by default they are skipped)",
+    )
+    sub.add_argument(
         "--max-frames",
         type=positive_number,
         default=None,
@@ -303,6 +308,8 @@ def body_of(args: argparse.Namespace) -> dict[str, object]:
         value = getattr(args, name, None)
         if value is not None:
             body[name] = value
+    if getattr(args, "keep_similar", False):
+        body["skip_similar"] = False
     if getattr(args, "delimiter", None) is not None:
         body["delimiter"] = DELIMITERS[args.delimiter]
     for flag in ("strip_prefix", "polygons_as_boxes"):

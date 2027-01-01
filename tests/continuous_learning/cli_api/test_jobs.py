@@ -36,6 +36,12 @@ class Script:
         return self.answers.pop(0)
 
 
+def test_a_video_import_says_how_many_nearly_equal_frames_it_left_out():
+    result = {"counts": {"added": 6}, "video": {"taken": 6, "skipped": 54}}
+    assert import_counts(result) == ["6 added", "54 nearly equal frames skipped"]
+    assert import_counts({"counts": {"added": 6}, "video": {"taken": 6, "skipped": 0}}) == ["6 added"]
+
+
 def test_an_import_names_a_few_of_the_folders_it_could_not_read():
     result = {"counts": {"added": 1, "unreadable": 4}, "unreadable": ["a", "b/c", "d", "e"]}
     assert import_counts(result) == ["1 added", "4 folders not read"]
