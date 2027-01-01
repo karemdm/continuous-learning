@@ -88,6 +88,13 @@ def test_a_large_jpeg_is_decoded_at_a_reduced_scale_that_keeps_twice_the_input_s
     assert np.abs(_embedding.prepare(str(photo), 50, MEAN, STD, "bicubic") - full).max() < 0.1
 
 
+def test_shrink_keeps_the_shape_until_the_shorter_side_is_twice_the_input():
+    wide = Image.new("RGB", (400, 100))
+    assert _embedding.shrink(wide, 25).size == (200, 50)
+    assert _embedding.shrink(wide, 50) is wide  # already no more than twice the input: kept
+    assert _embedding.shrink(Image.new("RGB", (90, 360)), 15).size == (30, 120)
+
+
 def test_preprocess_squashes_to_a_normalised_square(tmp_path, make_image):
     path = make_image(tmp_path / "a.jpg", size=(80, 30))
     data = prepare(str(path))
