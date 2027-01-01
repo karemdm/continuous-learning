@@ -107,7 +107,7 @@ def detect_card(run: DetectRun) -> JsonObject:
             "left_out": support.left_out,
             "fingerprint": lines_fingerprint(family.id, str(choice.variant["id"]), support.lines),
         },
-        "split": run.split.describe(run.main, run.groups),
+        "split": run.split.describe(run.image_classes, run.groups),
         "levels": {
             "likely_from": finite_or_none(run.threshold),
             "likely": run.calibration,

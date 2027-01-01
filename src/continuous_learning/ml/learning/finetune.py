@@ -85,7 +85,7 @@ from continuous_learning.ml.core.resume import drop_run
 from continuous_learning.ml.core.review_counts import held_back
 from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.core.runner import Limits, run_worker
-from continuous_learning.ml.core.split import split_support
+from continuous_learning.ml.core.split import one_class, split_support
 from continuous_learning.ml.core.train_run import (
     PREDICT,
     TRAIN,
@@ -160,13 +160,15 @@ def read_examples(run: ClassifyRun) -> None:
         raise NotEnoughExamples(len(run.classes), MIN_CLASSES, minimum)
     run.groups = load_groups_by_image(run.project_dir)
     params = run.choice.params
-    run.split = split_support(run.support, run.groups, float(params["validation_share"]), int(params["seed"]))
+    run.split = split_support(
+        one_class(run.support), run.groups, float(params["validation_share"]), int(params["seed"])
+    )
     run.log = start_log(
         run.project_dir,
         run.context.job_id,
         run.annotation_type,
         run.choice,
-        run.split.describe(run.support, run.groups),
+        run.split.describe(one_class(run.support), run.groups),
         {"images": len(run.support)},
         {"origin": run.origin},
         run.context,

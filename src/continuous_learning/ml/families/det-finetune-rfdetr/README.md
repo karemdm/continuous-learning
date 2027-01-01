@@ -20,7 +20,7 @@ example without training.
 
 XL and 2XL are under the Roboflow Platform Model License (PML 1.0) and are not offered.
 
-- **Split**: train / validation by the main class of each image and by near-duplicate group, seeded (the split
+- **Split**: train / validation by every class of each image and by near-duplicate group, seeded (the split
   of the core). The validation boxes only pick the best epoch (mAP50 at IoU 0.5) and calibrate the *Likely*
   level; the measure is on the reference boxes, apart.
 - **Training**: the loss of the model (focal classification, L1 and generalised IoU on the boxes, Hungarian

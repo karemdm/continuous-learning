@@ -11,8 +11,8 @@ what a worker reads, since workers never open the project folder:
 - ``view_lines`` adds the path of the stored original, its size in pixels and its group (the near-duplicate
   group of ``data/groups.py``, else the image itself) to each line; ``write_view`` writes them as
   ``dataset.jsonl``, one JSON object per line.
-- ``main_class`` gives the class an image counts for when the examples are split into training and
-  validation by class and group (``ml/core/split.py``): its most frequent class, the smallest id on a tie.
+- ``line_classes`` gives the classes an image counts for when the examples are split into training and
+  validation by class and group (``ml/core/split.py``): every class of its boxes.
 """
 
 import json
@@ -25,7 +25,6 @@ from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.media.images import Images
 
 VIEW_FILE = "dataset.jsonl"
-NO_CLASS = ""  # the class an image with no box counts for in the split (only ``complete`` or ``absent``)
 
 
 @dataclass(frozen=True)
@@ -81,19 +80,17 @@ def trainable_boxes(view: Sequence[JsonObject], minimum: int) -> BoxSupport:
     return BoxSupport(lines, sorted(kept), left_out)
 
 
-def main_class(line: JsonObject) -> str:
-    """Give the class an image counts for in a split by class: its most frequent class.
+def line_classes(line: JsonObject) -> tuple[str, ...]:
+    """Give the classes an image counts for in a split by class.
 
     Args:
         line: a line of the dataset view.
 
     Returns:
-        The most frequent class of its boxes (the smallest id on a tie), or ``NO_CLASS`` when it has no box.
+        The classes of its boxes, each once and sorted; none for an image with no box (only ``complete`` or
+        ``absent``).
     """
-    counts = Counter(str(item["class"]) for item in line["objects"])
-    if not counts:
-        return NO_CLASS
-    return min(counts, key=lambda name: (-counts[name], name))
+    return tuple(sorted({str(item["class"]) for item in line["objects"]}))
 
 
 def view_lines(

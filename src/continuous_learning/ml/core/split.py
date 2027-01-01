@@ -2,11 +2,13 @@
 
 The validation decides the best epoch and calibrates the levels, so it must not see copies of the training
 images: a group (``data/groups.measure_groups``: a near-duplicate group joined with the frames of its videos;
-an image without a group is its own group) goes whole to one side. The split is stratified: every class with
-two groups or more sends about ``share`` of its images to the validation (at least one group) and keeps at
-least one image for training; a class with a single group stays in training. A group whose images have several
-classes counts for its most frequent class (ties: the smallest class id) and goes to the validation only if
-every class it holds keeps an image for training. The groups of each class are put in an order drawn from
+an image without a group is its own group) goes whole to one side. The split is the one of an export
+(``data/export/split.split_images``) with a validation share and no test: stratified by every class an image
+holds (all the classes of its boxes or objects, not only the most frequent one), the rarest class placed
+first, each group into the side that still wants the most of it. So a large group (a whole video) goes to the
+validation only while the validation still wants that many images of its class, and every class with enough
+images gets one in the validation. Every class keeps at least one image for training: a group is moved back
+to training when the validation holds every image of one of its classes. The order of the groups comes from
 ``seed``, so the same examples, groups and seed always give the same split, and the seed goes into the model
 card.
 
@@ -16,13 +18,20 @@ and stays out of the training when a segment next to it is in the validation, so
 never next to a frame that trains.
 """
 
-from collections import Counter, defaultdict
-from collections.abc import Mapping
+from collections import defaultdict
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-import numpy as np
-
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.data.export.split import (
+    NO_OBJECT,
+    SHARE_TOTAL,
+    TRAIN,
+    VAL,
+    SplitImage,
+    SplitOptions,
+    split_images,
+)
 from continuous_learning.projects.image_records import gap_sides, is_gap_group
 
 
@@ -42,22 +51,24 @@ class Split:
     seed: int
     share: float
 
-    def describe(self, support: Mapping[str, str], groups: Mapping[str, str]) -> JsonObject:
+    def describe(self, classes: Mapping[str, Sequence[str]], groups: Mapping[str, str]) -> JsonObject:
         """Summarise the split for the model card.
 
         Args:
-            support: image id to class id (the examples).
+            classes: image id to the classes it holds (the examples).
             groups: image id to group id.
 
         Returns:
             ``{seed, share, train, validation, per_class: {class: {train, validation}}, groups: {train,
-            validation}}``.
+            validation}}``; an image counts once for each class it holds, an image without one for
+            ``NO_OBJECT``.
         """
         per_class: dict[str, dict[str, int]] = {}
         for side, ids in (("train", self.train), ("validation", self.validation)):
             for image_id in ids:
-                counts = per_class.setdefault(support[image_id], {"train": 0, "validation": 0})
-                counts[side] += 1
+                for name in classes[image_id] or (NO_OBJECT,):
+                    counts = per_class.setdefault(name, {"train": 0, "validation": 0})
+                    counts[side] += 1
         return {
             "seed": self.seed,
             "share": self.share,
@@ -71,42 +82,27 @@ class Split:
         }
 
 
-def group_members(support: Mapping[str, str], groups: Mapping[str, str]) -> dict[str, list[str]]:
-    """Gather the examples of each near-duplicate group.
+def one_class(support: Mapping[str, str]) -> dict[str, tuple[str, ...]]:
+    """Give the classes of the examples of a classification, where an image holds one class.
 
     Args:
         support: image id to class id.
-        groups: image id to group id.
 
     Returns:
-        Group id to its image ids, both sorted.
+        Image id to its class alone, as ``split_support`` and ``Split.describe`` read it.
     """
-    members: dict[str, list[str]] = defaultdict(list)
-    for image_id in sorted(support):
-        members[groups.get(image_id, image_id)].append(image_id)
-    return dict(sorted(members.items()))
+    return {image_id: (name,) for image_id, name in support.items()}
 
 
-def main_class(ids: list[str], support: Mapping[str, str]) -> str:
-    """Give the class a group counts for.
-
-    Args:
-        ids: the images of the group.
-        support: image id to class id.
-
-    Returns:
-        Its most frequent class (ties: the smallest id).
-    """
-    counts = Counter(support[image_id] for image_id in ids)
-    return min(counts, key=lambda name: (-counts[name], name))
-
-
-def split_support(support: Mapping[str, str], groups: Mapping[str, str], share: float, seed: int) -> Split:
+def split_support(
+    classes: Mapping[str, Sequence[str]], groups: Mapping[str, str], share: float, seed: int
+) -> Split:
     """Split the examples into training and validation, stratified by class, whole groups on one side.
 
     Args:
-        support: image id to class id.
-        groups: image id to near-duplicate group id (images without one are their own group).
+        classes: image id to the classes it holds (one for a classification, those of its boxes or objects
+            otherwise; none for an image with no object).
+        groups: image id to group id (images without one are their own group).
         share: the share of each class for the validation, between 0 and 1.
         seed: the seed of the order of the groups.
 
@@ -118,43 +114,50 @@ def split_support(support: Mapping[str, str], groups: Mapping[str, str], share: 
     """
     if not 0.0 < share < 1.0:
         raise ValueError("the validation share must be between 0 and 1")
-    members = group_members(support, groups)
-    by_class: dict[str, list[str]] = defaultdict(list)
-    for group_id, ids in members.items():
-        if not is_gap_group(group_id):
-            by_class[main_class(ids, support)].append(group_id)
-    rng = np.random.default_rng(seed)
-    validation_groups: set[str] = set()
-    # the images of each class still in training (a gap may leave it, so it is not counted)
-    left = Counter(
-        support[image_id]
-        for group_id, ids in members.items()
-        if not is_gap_group(group_id)
-        for image_id in ids
-    )
-    for name in sorted(by_class):
-        group_ids = by_class[name]
-        total = sum(len(members[group_id]) for group_id in group_ids)
-        if len(group_ids) < 2:
-            continue
-        target = max(1, int(round(share * total)))
-        taken = 0
-        for position in rng.permutation(len(group_ids)):
-            group_id = group_ids[int(position)]
-            size = len(members[group_id])
-            inside = Counter(support[image_id] for image_id in members[group_id])
-            if taken < target and all(left[label] > count for label, count in inside.items()):
-                validation_groups.add(group_id)
-                left.subtract(inside)
-                taken += size
+    percent = min(SHARE_TOTAL - 1, max(1, round(share * SHARE_TOTAL)))
+    items = [
+        SplitImage(image_id, tuple(sorted(set(classes[image_id]))), image_id, groups.get(image_id))
+        for image_id in sorted(classes)
+        if not is_gap_group(groups.get(image_id, image_id))
+    ]
+    parts = split_images(items, SplitOptions((SHARE_TOTAL - percent, percent, 0), seed)).parts
+    validation = keep_each_class(items, set(parts[VAL]), set(parts[TRAIN]), groups)
+    validating = {groups.get(image_id, image_id) for image_id in validation}
     train = [
         image_id
-        for group_id, ids in members.items()
-        if group_id not in validation_groups and not _next_to(group_id, validation_groups)
-        for image_id in ids
+        for image_id in classes
+        if image_id not in validation and not _next_to(groups.get(image_id, image_id), validating)
     ]
-    validation = [image_id for group_id in sorted(validation_groups) for image_id in members[group_id]]
     return Split(sorted(train), sorted(validation), seed, share)
+
+
+def keep_each_class(
+    items: Sequence[SplitImage], validation: set[str], train: set[str], groups: Mapping[str, str]
+) -> set[str]:
+    """Move groups back to training until every class keeps a training image.
+
+    Args:
+        items: the images that were split.
+        validation: the images in the validation.
+        train: the images in training.
+        groups: image id to group id.
+
+    Returns:
+        The images left in the validation: for each class with no image in training (by class id), the
+        smallest group of the validation holding it (the smallest group id on a tie) goes back to training.
+    """
+    members: dict[str, list[SplitImage]] = defaultdict(list)
+    for item in items:
+        if item.image_id in validation:
+            members[groups.get(item.image_id, item.image_id)].append(item)
+    trained = {name for item in items if item.image_id in train for name in item.classes}
+    for name in sorted({name for item in items for name in item.classes} - trained):
+        if name in trained:
+            continue
+        holding = [group for group, inside in members.items() if any(name in item.classes for item in inside)]
+        back = min(holding, key=lambda group: (len(members[group]), group))
+        trained.update(name for item in members.pop(back) for name in item.classes)
+    return {item.image_id for inside in members.values() for item in inside}
 
 
 def _next_to(group_id: str, validation_groups: set[str]) -> bool:

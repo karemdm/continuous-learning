@@ -15,7 +15,7 @@ The library is MIT. The weights are those of the components (`resnet`, `efficien
 them, verified, with the consent of the person, and the worker loads them into the encoder, so the library never
 fetches a checkpoint of its own. The decoder is trained from scratch.
 
-- **Split**: train / validation by the main class of each image and by near-duplicate group, seeded (the split
+- **Split**: train / validation by every class of each image and by near-duplicate group, seeded (the split
   of the core). The validation masks only pick the best epoch (mIoU, with the Dice also reported); the measure
   is on the reference masks, apart.
 - **Input**: with `tile_size` 0 the image is stretched to `resolution` pixels (a multiple of 32) and the

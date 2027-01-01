@@ -10,10 +10,9 @@ from continuous_learning.labeling.classes.constants import ACCEPTED_BATCH, HUMAN
 from continuous_learning.labeling.classes.summaries import ObjectImport
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.detection.box_data import (
-    NO_CLASS,
     VIEW_FILE,
     BoxSupport,
-    main_class,
+    line_classes,
     trainable_boxes,
     view_lines,
     write_view,
@@ -53,10 +52,9 @@ def test_every_class_is_kept_with_a_minimum_of_one():
     assert support.lines[0]["complete"] is True
 
 
-def test_the_main_class_is_the_most_frequent_then_the_smallest_id():
-    assert main_class(line("a", ["c2", "c1", "c2"])) == "c2"
-    assert main_class(line("a", ["c3", "c1"])) == "c1"
-    assert main_class(line("a", [], complete=True)) == NO_CLASS
+def test_an_image_counts_for_every_class_of_its_boxes_once():
+    assert line_classes(line("a", ["c2", "c1", "c2"])) == ("c1", "c2")
+    assert line_classes(line("a", [], complete=True)) == ()
 
 
 @pytest.fixture
