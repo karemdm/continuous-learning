@@ -85,13 +85,16 @@ function refuse(k, id, text) {
 
 /**
  * Say what to press for a command: a key, the key after the first key of its sequence, or the key that goes with
- * Ctrl / ⌘ (those parts stay).
- * @param {{prefix: string, mod: boolean}|undefined} item - the command (see `listRemappable`).
+ * Ctrl / ⌘ or Alt (those parts stay).
+ * @param {{prefix: string, mod: boolean, alt?: boolean}|undefined} item - the command (see `listRemappable`).
  * @returns {string} the sentence.
  */
 function pressText(item) {
   if (item?.prefix) {
     return t("ui.keymap.press_after", { key: item.prefix });
+  }
+  if (item?.alt) {
+    return t("ui.keymap.press_alt");
   }
   return t(item?.mod ? "ui.keymap.press_mod" : "ui.keymap.press");
 }
