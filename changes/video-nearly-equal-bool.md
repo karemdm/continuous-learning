@@ -1,0 +1,1 @@
+- CI: the video frame comparison returns a plain bool for mypy.
