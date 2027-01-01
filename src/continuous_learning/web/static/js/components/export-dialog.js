@@ -9,7 +9,9 @@
  * folder that has anything in it, so nothing is ever overwritten; that refusal is written under the field (with
  * the names of the folders, the whole path is the tooltip) and the dialog stays open; a refusal that is not about the
  * folder (nothing to export, for example) is written at the foot of the dialog. The button that starts the
- * export is always enabled: an empty path is answered under the field, with no request.
+ * export is always enabled: an empty path is answered under the field, with no request. When a project of boxes has
+ * videos, the formats MOT and CVAT for video 1.1 are offered too: they write the frames of one video, chosen in a
+ * list, so the scope and the images kept to measure are not shown for them.
  * @module components/export-dialog
  */
 
@@ -35,6 +37,8 @@ const LAYOUT_HELP = { folders: "ui.export.layout.folders_help", csv: "ui.export.
 const BOX_FORMATS = ["coco", "yolo", "cvat", "voc", "labelme"];
 /** The formats of an export of polygons and masks, in the order of the buttons; the first is the default. */
 export const SHAPE_FORMATS = ["coco", "yolo", "cvat", "labelme", "masks", "mask_classes"];
+/** The formats that write the frames of one video with the tracks of its boxes (boxes only, when the project has a video). */
+export const TRACK_FORMATS = ["mot", "cvat_video"];
 const FORMAT_KEY = "export_format";
 const OUTPUT_KEY = "export_output";
 /** The formats that write a mask as an outline (simplified unless the person asks for every pixel edge). */
@@ -44,7 +48,7 @@ export const OUTPUT_FORMATS = { instance: ["coco", "yolo", "cvat", "labelme", "m
 const OUTPUT_TEXT = { instance: "ui.export.output.instance", semantic: "ui.export.output.semantic" };
 const OUTPUT_HINT = { instance: "ui.export.output.instance_hint", semantic: "ui.export.output.semantic_hint" };
 const FORMAT_HELP = {
-  boxes: { coco: "ui.export.format.coco_help", yolo: "ui.export.format.yolo_help", cvat: "ui.export.format.cvat_help", voc: "ui.export.format.voc_help", labelme: "ui.export.format.labelme_help" },
+  boxes: { coco: "ui.export.format.coco_help", yolo: "ui.export.format.yolo_help", cvat: "ui.export.format.cvat_help", voc: "ui.export.format.voc_help", labelme: "ui.export.format.labelme_help", mot: "ui.export.format.mot_help", cvat_video: "ui.export.format.cvat_video_help" },
   shapes: {
     coco: "ui.export.format.coco_help_shapes",
     yolo: "ui.export.format.yolo_help_shapes",
@@ -55,7 +59,7 @@ const FORMAT_HELP = {
   },
 };
 const FORMAT_LINE = {
-  boxes: { coco: "ui.export.format.coco_line", yolo: "ui.export.format.yolo_line", cvat: "ui.export.format.cvat_line", voc: "ui.export.format.voc_line", labelme: "ui.export.format.labelme_line" },
+  boxes: { coco: "ui.export.format.coco_line", yolo: "ui.export.format.yolo_line", cvat: "ui.export.format.cvat_line", voc: "ui.export.format.voc_line", labelme: "ui.export.format.labelme_line", mot: "ui.export.format.mot_line", cvat_video: "ui.export.format.cvat_video_line" },
   shapes: {
     coco: "ui.export.format.coco_line_shapes",
     yolo: "ui.export.format.yolo_line_shapes",
@@ -73,6 +77,8 @@ const FORMAT_TITLE = {
   cvat: "ui.export.title.cvat",
   voc: "ui.export.title.voc",
   labelme: "ui.export.title.labelme",
+  mot: "ui.export.title.mot",
+  cvat_video: "ui.export.title.cvat_video",
   masks: "ui.export.title.masks",
   mask_classes: "ui.export.title.mask_classes",
 };
@@ -84,6 +90,8 @@ const FORMAT_SHORT = {
   cvat: "ui.export.card.format.cvat",
   voc: "ui.export.card.format.voc",
   labelme: "ui.export.card.format.labelme",
+  mot: "ui.export.card.format.mot",
+  cvat_video: "ui.export.card.format.cvat_video",
   masks: "ui.export.card.format.masks",
   mask_classes: "ui.export.card.format.mask_classes",
 };
@@ -106,10 +114,11 @@ const NEVER = { boxes: "ui.export.never_boxes", shapes: "ui.export.never_shapes"
  * @param {number|null} [form.task] - the id of the task to export (all of the project when null).
  * @param {string|null} [form.format] - `coco`, `yolo`, `cvat`, `voc` or `labelme` for a type of boxes (`labelme` also for polygons), and also `masks` or `mask_classes` for polygons and masks (then `masks` does not apply).
  * @param {string|null} [form.output] - for polygons and masks, `instance` (separate objects) or `semantic` (the class of each pixel).
+ * @param {string|null} [form.video] - for `mot` and `cvat_video`, the id of the video whose frames are written.
  * @param {boolean} [form.exact] - for YOLO-seg and LabelMe, trace masks along every edge of their pixels.
  * @returns {Object} the body for `POST /api/projects/{id}/export`.
  */
-function exportBody({ folder, scope, layout, masks, ids, confirmed = false, type = CLASSIFICATION, task = null, format = null, output = null, reference = false, exact = false }) {
+function exportBody({ folder, scope, layout, masks, ids, confirmed = false, type = CLASSIFICATION, task = null, format = null, output = null, reference = false, exact = false, video = null }) {
   const body = { folder, scope, masks, confirmed, type };
   if (layout !== null) {
     body.layout = layout;
@@ -125,6 +134,9 @@ function exportBody({ folder, scope, layout, masks, ids, confirmed = false, type
   }
   if (output !== null) {
     body.output = output;
+  }
+  if (video !== null) {
+    body.video = video;
   }
   if (task !== null) {
     body.task = task;
@@ -189,8 +201,9 @@ function createState(options) {
   const boxes = BOX_TYPES.has(project.type) || shapes;  // an export in a format of annotation files
   const kind = shapes ? "shapes" : "boxes";
   const formats = boxes ? (shapes ? SHAPE_FORMATS : BOX_FORMATS) : LAYOUTS;
+  const tracks = BOX_TYPES.has(project.type);  // the formats of a video are offered once a video is found
   const remembered = boxes ? readSetting(FORMAT_KEY, formats[0]) : readSetting(LAYOUT_KEY, "folders");
-  const s = { ...options, selected: options.selected ?? [], task: options.task ?? null, shapes, boxes, kind, formats, touched: false, warning: createFolderWarning() };
+  const s = { ...options, selected: options.selected ?? [], task: options.task ?? null, shapes, boxes, kind, formats, tracks, videos: [], touched: false, warning: createFolderWarning() };
   s.counts = s.task ? { total_images: s.task.images, labeled: s.task.labeled } : null;  // a project: read after the dialog is open
   s.chosen = { scope: s.selected.length > 0 ? "selected" : "all", layout: layout ?? remembered };
   if (!formats.includes(s.chosen.layout)) {
@@ -211,7 +224,10 @@ function createState(options) {
   s.layoutDetail = el("p", { class: "muted" });
   s.switcher = el("div", { class: "segmented", role: "group", "aria-label": t("ui.export.format.title"), hidden: true });
   s.otherFormat = el("button", { type: "button", class: "btn btn-secondary btn-sm export-other", text: t("ui.export.format.other"), onclick: () => showFormats(s) });
-  s.switcher.append(...formats.map((value) => el("button", { type: "button", "data-format": value, text: t(FORMAT_SHORT[value]), onclick: () => chooseLayout(s, value) })));
+  s.videoSelect = el("select", { class: "input", id: "export-video", "aria-describedby": "export-video-hint" });
+  s.videoField = el("div", { class: "field", hidden: true }, el("label", { class: "field-label", for: "export-video", text: t("ui.export.video.label") }), s.videoSelect, el("p", { class: "muted", id: "export-video-hint", text: t("ui.export.video.hint") }));
+  s.plain = el("div", { class: "form" });  // what the formats of a video leave out: the scope and the images kept to measure
+  s.switcher.append(...(tracks ? [...formats, ...TRACK_FORMATS] : formats).map((value) => el("button", { type: "button", "data-format": value, text: t(FORMAT_SHORT[value]), onclick: () => chooseLayout(s, value) })));
   return s;
 }
 
@@ -235,8 +251,11 @@ function paintLayout(s) {
   s.layoutDetail.textContent = boxes ? t(s.layoutHelpText[chosen.layout]) : "";
   for (const button of s.switcher.children) {
     button.setAttribute("aria-pressed", String(button.dataset.format === chosen.layout));
-    button.hidden = s.shapes && !OUTPUT_FORMATS[chosen.output].includes(button.dataset.format);
+    button.hidden = (s.shapes && !OUTPUT_FORMATS[chosen.output].includes(button.dataset.format)) || (TRACK_FORMATS.includes(button.dataset.format) && s.videos.length === 0);
   }
+  const track = TRACK_FORMATS.includes(chosen.layout);
+  s.videoField.hidden = !track;
+  s.plain.hidden = track;
   s.exactLine.hidden = !s.shapes || !OUTLINE_FORMATS.includes(chosen.layout);
   for (const value of Object.keys(OUTPUT_FORMATS)) {  // an output the format cannot write is off, with the reason
     const writes = !s.shapes || OUTPUT_FORMATS[value].includes(chosen.layout);
@@ -310,15 +329,16 @@ function scopeBlock(s) {
  */
 function bodyOf(s) {
   const { boxes, kind, task, project } = s;
+  s.plain.append(scopeBlock(s), ...(s.shapes ? [] : [el("label", { class: "check", for: "export-reference" }, s.reference, el("span", { text: t(boxes ? "ui.export.reference" : "ui.export.reference_images") }))]));
   return el(
     "div",
     { class: "form" },
     el("p", { text: task ? t(boxes ? INTRO_TASK[kind] : "ui.export.intro_task", { name: task.name }) : t(boxes ? INTRO[kind] : "ui.export.intro", { name: project.name }) }),
     el("div", { class: "field" }, el("label", { class: "field-label", for: "export-folder", text: t("ui.export.folder.label") }), s.picker.row, s.error),
     el("p", { class: "muted", id: "export-folder-help", text: t("ui.export.folder.help") }),
-    scopeBlock(s),
-    s.shapes ? null : el("label", { class: "check", for: "export-reference" }, s.reference, el("span", { text: t(boxes ? "ui.export.reference" : "ui.export.reference_images") })),
+    s.plain,
     layoutBlock(s),
+    s.videoField,
     s.exactLine,
     el("label", { class: "check", for: "export-masks", hidden: boxes || !offersMasks(project) }, s.masks, el("span", { text: t("ui.export.masks") })),
     boxes ? null : el("p", { class: "muted", text: t("ui.export.never_plain") }),
@@ -355,6 +375,7 @@ async function start(s) {
   s.general.textContent = "";
   folder.removeAttribute("aria-invalid");
   const typed = folder.value.trim();
+  const track = TRACK_FORMATS.includes(chosen.layout);
   if (isBlankPath(typed)) {
     touch(s);
     folder.focus();
@@ -363,7 +384,7 @@ async function start(s) {
   try {
     const job = await api(`/api/projects/${project.id}/export`, {
       method: "POST",
-      body: exportBody({ folder: typed, scope: chosen.scope, layout: boxes ? null : chosen.layout, masks: !boxes && offersMasks(project) && s.masks.checked, ids: s.selected, confirmed: s.warning.confirmed(typed), type: project.type, task: s.task?.id ?? null, format: boxes ? chosen.layout : null, output: chosen.output, reference: !s.shapes && s.reference.checked, exact: !s.exactLine.hidden && s.exact.checked }),
+      body: exportBody({ folder: typed, scope: chosen.scope, layout: boxes ? null : chosen.layout, masks: !boxes && offersMasks(project) && s.masks.checked, ids: s.selected, confirmed: s.warning.confirmed(typed), type: project.type, task: s.task?.id ?? null, format: boxes ? chosen.layout : null, output: chosen.output, reference: !s.shapes && !track && s.reference.checked, exact: !s.exactLine.hidden && s.exact.checked, video: track ? s.videoSelect.value : null }),
       quiet: true,
     });
     remember(s, typed);
@@ -446,6 +467,18 @@ function fillCounts(element, summary, left = 0) {
 }
 
 /**
+ * Offer the formats of a video once the project is known to have one: the video to write is chosen in a list.
+ * @param {Object} s - the state of the dialog.
+ * @returns {Promise<void>} resolves once the list is filled (without videos, or when they cannot be read, the formats stay hidden).
+ */
+async function loadVideos(s) {
+  const reply = await api(`/api/projects/${s.project.id}/videos`, { quiet: true }).catch(() => null);
+  s.videos = Array.isArray(reply?.videos) ? reply.videos : [];
+  s.videoSelect.replaceChildren(...s.videos.map((video) => el("option", { value: video.id, text: t("ui.export.video.option", { name: video.name, count: video.frames, shown: formatNumber(video.frames) }) })));
+  paintLayout(s);
+}
+
+/**
  * Open the dialog.
  * @param {Object} options - what to show.
  * @param {{id: string, name: string, type: string}} options.project - the project to export and the annotation type worked on.
@@ -469,6 +502,9 @@ export function openExportDialog(options) {
       s.reference.addEventListener("change", paint);
       paint();
     }, () => undefined);
+  }
+  if (s.tracks) {
+    loadVideos(s);
   }
   s.folder.addEventListener("input", () => touch(s));
   check(s);

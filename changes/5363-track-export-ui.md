@@ -1,0 +1,1 @@
+- Export offers MOT and CVAT for video 1.1 for boxes when the project has videos, with a list to choose the video whose frames and tracks are written.

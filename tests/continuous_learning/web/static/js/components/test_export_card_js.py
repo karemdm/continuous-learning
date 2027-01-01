@@ -1,3 +1,4 @@
+# ruff: noqa: E501 (lines of JavaScript)
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node
 
@@ -310,3 +311,20 @@ def test_refresh_paints_the_card_again_from_the_same_job():
     """
     )
     assert dom_run(MODULE, script) is True
+
+
+@needs_node
+def test_the_card_of_an_export_of_a_video_knows_its_format():
+    script = (
+        SETUP
+        + """
+    const seen = [];
+    const card = make();
+    for (const layout of ["mot", "cvat_video"]) {
+      card.update(ended({ images: 5 }, { params: { layout, folder: "/out" }, result: { layout, folder: "/out", counts: { images: 5 } } }));
+      seen.push(card.element.querySelector("#export-more .report-note")?.textContent);
+    }
+    return seen;
+    """
+    )
+    assert dom_run(MODULE, script) == ["ui.export.card.layout", "ui.export.card.layout"]

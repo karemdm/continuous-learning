@@ -9,10 +9,11 @@ MODULE = ("components", "export-dialog.js")
 SETUP = """
 const asked = [];
 let answer = null;
+let videos = [];
 const waiting = [];
 globalThis.fetch = (url, init) => {
   asked.push([init?.method ?? "GET", String(url), init?.body ? JSON.parse(init.body) : null]);
-  const reply = { ok: true, status: 200, headers: new Headers(), json: async () => answer ?? { id: "job1" } };
+  const reply = { ok: true, status: 200, headers: new Headers(), json: async () => (String(url).endsWith("/videos") ? { videos } : (answer ?? { id: "job1" })) };
   return String(url).endsWith("/labels/summary") ? new Promise((done) => waiting.push(() => done(reply))) : Promise.resolve(reply);
 };
 const open = (type, extra = {}) => mod.openExportDialog({ project: { id: "p1", name: "P", type }, onStarted() {}, ...extra });
@@ -37,7 +38,10 @@ def test_the_export_dialog_of_boxes_says_how_many_labeled_images_are_in_each_sta
     )
     # the dialog opens at once and the counts arrive after it
     assert shown["returned"] is True
-    assert shown["before"] == {"hidden": True, "asked": ["/api/projects/p1/types/detection/labels/summary"]}
+    assert shown["before"] == {
+        "hidden": True,
+        "asked": ["/api/projects/p1/types/detection/labels/summary", "/api/projects/p1/videos"],
+    }
     assert shown["after"] == [False, "ui.export.states"]
     for lang in ("en", "pt"):
         text = texts(lang)["ui.export.states"]
@@ -206,3 +210,43 @@ def test_a_refusal_not_about_the_folder_shows_at_the_foot_and_leaves_the_folder_
         """,
     )
     assert shown == [["none"], None, "none"]
+
+
+@needs_node
+def test_the_export_dialog_of_boxes_offers_mot_and_cvat_video_only_when_the_project_has_videos():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const last = () => [...document.querySelectorAll("dialog")].pop();
+        const offered = () => last().querySelectorAll(".segmented button").filter((button) => !button.hidden).map((button) => button.dataset.format);
+        open("detection");
+        await tick();
+        const without = offered();
+        videos = [{ id: "v1", name: "a.mp4", frames: 1, fps: 25 }, { id: "v2", name: "b.mp4", frames: 40, fps: 25 }];
+        open("detection");
+        await tick();
+        const all = offered();
+        const field = last().querySelector("#export-video");
+        const options = field.children.map((option) => [option.value, option.textContent]);
+        const before = [last().querySelector(".export-hint") !== null, field.parentNode.hidden];
+        last().querySelector('.segmented button[data-format="mot"]').click();
+        const shownNow = [field.parentNode.hidden, last().querySelector('label[for="export-scope-all"]').parentNode.parentNode.hidden];
+        field.value = "v2";
+        last().querySelector("#export-folder").value = "C:/out";
+        last().querySelector(".dialog-foot .btn-primary").click();
+        await tick();
+        const sent = asked.find(([method]) => method === "POST")[2];
+        return { without, offered: all, options, before, shownNow, sent: [sent.format, sent.video, sent.reference] };
+        """,
+    )
+    assert shown["without"] == ["coco", "yolo", "cvat", "voc", "labelme"]
+    assert shown["offered"] == ["coco", "yolo", "cvat", "voc", "labelme", "mot", "cvat_video"]
+    assert shown["options"] == [["v1", "ui.export.video.option"], ["v2", "ui.export.video.option"]]
+    assert shown["before"][1] is True and shown["shownNow"] == [False, True]
+    assert shown["sent"] == ["mot", "v2", None]
+    for lang in ("en", "pt"):
+        words = texts(lang)
+        for key in ("mot_help", "mot_line", "cvat_video_help", "cvat_video_line"):
+            assert words[f"ui.export.format.{key}"]
+        assert words["ui.export.video.option.one"] != words["ui.export.video.option.other"] or lang == "pt"
