@@ -40,7 +40,7 @@ from continuous_learning.ml.core.resume import (
     settle_all_runs,
 )
 from continuous_learning.ml.curation import health_job, label_check_job, map_job
-from continuous_learning.ml.detection import detect
+from continuous_learning.ml.detection import detect, text_prompt
 from continuous_learning.ml.detection import measure as detect_measure
 from continuous_learning.ml.detection import predict as detect_predict
 from continuous_learning.ml.embeddings import embed
@@ -96,6 +96,7 @@ API_ROUTERS: tuple[str, ...] = (
     "projects.tasks_api",
     "projects.task_edits_api",
     "labels.labels_api",
+    "labels.text_prompt_api",
     "labels.shape_labels_api",
     "labels.tracks_api",
     "labels.frame_range_api",
@@ -202,6 +203,9 @@ def add_remakes(
         ),
         promote.RESUME_APPLY: partial(promote.submit_apply, scheduler, images, labels),
         text_job.RESUME_TEXT: partial(text_job.resume_text_search, scheduler, images, components, devices),
+        text_prompt.RESUME_TEXT_PROMPT: partial(
+            text_prompt.resume_text_prompt, scheduler, images, labels, components, devices
+        ),
         embed.RESUME_EMBED: partial(embed.submit_embed, scheduler, images, components, devices),
         sam.RESUME_ENCODE: partial(sam.submit_encode, scheduler, images, components, devices),
         model_export.RESUME_EXPORT: partial(

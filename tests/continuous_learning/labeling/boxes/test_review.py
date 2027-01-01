@@ -9,6 +9,7 @@ from continuous_learning.labeling.boxes.review import (
     contradicting,
     kept_track,
     live_guess,
+    model_of,
     rejection,
     review_boxes,
     review_many,
@@ -348,3 +349,23 @@ def test_a_rejection_moves_the_suggestion_to_the_rejected_ones():
     assert after.suggestions == ()
     assert after.rejected_suggestions[0]["rejected_at"] == "2026-12-08T10:00:00+00:00"
     assert updated == {"by": "human", "at": "2026-12-08T10:00:00+00:00", "via": "reject", "suggestion": "s1"}
+
+
+PROMPT = {"component": "owlv2", "variant": "base", "text": "a cat"}
+
+
+def test_a_box_found_from_a_text_keeps_no_version_and_its_prompt_up_to_the_accepted_box():
+    found = box_suggestions(
+        [{"class": "c1", "bbox": [0.1, 0.1, 0.2, 0.2], "score": 0.3, "level": "uncertain", "prompt": PROMPT}],
+        None,
+        "j8",
+    )
+    assert found[0]["model"] is None and found[0]["prompt"] == PROMPT
+    after, _updated = review_boxes(block(suggestions=found), ReviewOp("s1", "accept"), True, STAMP)
+    added = after.objects[-1]
+    assert added["source"] == "accepted_batch" and added["from"]["prompt"] == PROMPT
+    assert added["from"]["model"] is None and added["from"]["score"] == 0.3
+
+
+def test_model_of_reads_the_version_or_none():
+    assert model_of({"model": 4}) == 4 and model_of({"model": None}) is None and model_of({}) is None

@@ -93,6 +93,7 @@ const PAGES = {
   mask_accept_likely: "data",
   class_accept_likely: "data",
   text_search: "data",
+  text_prompt: "data",
   ml_embed: "map",
   curation_map: "map",
   curation_health: "curation",
