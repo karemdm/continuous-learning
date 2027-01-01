@@ -1530,7 +1530,8 @@ the parameters used, with the value used next to the one asked when the training
   a version of examples or of anomaly answers only the images it has not answered yet. A version that cannot says to
   learn again in Train instead.
 - **Export to ONNX** (fine-tuned versions of classes, boxes and regions, memory versions with their head and
-  versions of regions with a dense head; not the families that find by example nor the separate objects) asks for
+  versions of regions with a dense head; a version of the families that find by example or of separate objects has
+  no Export button) asks for
   a folder, new or empty and outside the workspace. A folder the
   server refuses is written under the field. Without the `onnx` package in the ML environment the dialog stays open and
   says which package is missing and points to the install guide (README); the screen never gives a command to run.

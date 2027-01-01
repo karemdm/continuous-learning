@@ -319,9 +319,11 @@ export function drawVersionCard(card, { families, classes, isCurrent, pinned = t
   if (card.exportable === true) {  // the server decides which versions export to ONNX
     buttons.push(el("button", { type: "button", class: "btn btn-secondary", title: t("ui.models.export.what"), onclick: () => actions.export(card.number) }, icon("download"), el("span", { text: t("ui.models.export.button") })));
   }
-  if (card.exportable === false) {  // stays in view, disabled, with the reason
+  // a version whose files are missing keeps Export in view, disabled, with the reason also written under the head;
+  // a kind of version that never exports has no button at all
+  if (card.exportable === false && filesMissing) {
     const exportReason = `export-reason-${card.number}`;
-    const why = t(filesMissing ? "ui.models.versions.files_missing_help" : "ui.models.export.unavailable");
+    const why = t("ui.models.versions.files_missing_help");
     buttons.push(el("button", { type: "button", class: "btn btn-secondary", disabled: true, title: why, "aria-describedby": exportReason }, icon("download"), el("span", { text: t("ui.models.export.button") })));
     buttons.push(el("span", { id: exportReason, class: "sr-only", text: why }));
   }
