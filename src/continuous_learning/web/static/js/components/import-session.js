@@ -51,12 +51,12 @@ function splitBatches(files, maxBytes = BATCH_MAX_BYTES, maxFiles = BATCH_MAX_FI
 /**
  * Add up a few counts.
  * @param {Object[]} list - objects with `added`, `duplicates`, `restored`, `refused`, `ignored`, `unreadable`,
- *   `total`, `masks` and `masks_unsure`.
+ *   `total`, `masks`, `masks_unsure` and `similar` (frames of a video skipped as nearly equal).
  * @returns {{added: number, duplicates: number, restored: number, refused: number, ignored: number,
- *   unreadable: number, total: number, masks: number, masks_unsure: number}} the sums.
+ *   unreadable: number, total: number, masks: number, masks_unsure: number, similar: number}} the sums.
  */
 function sumCounts(list) {
-  const sum = { added: 0, duplicates: 0, restored: 0, refused: 0, ignored: 0, unreadable: 0, total: 0, masks: 0, masks_unsure: 0 };
+  const sum = { added: 0, duplicates: 0, restored: 0, refused: 0, ignored: 0, unreadable: 0, total: 0, masks: 0, masks_unsure: 0, similar: 0 };
   for (const counts of list) {
     for (const key of Object.keys(sum)) {
       sum[key] += counts[key] ?? 0;
@@ -80,7 +80,7 @@ function reportFromJob(job) {
     state: job.state,
     errorCode: job.error_code ?? null,
     errorParams: job.error_params ?? {},
-    counts: sumCounts([result.counts ?? {}]),
+    counts: sumCounts([{ ...(result.counts ?? {}), similar: result.video?.skipped ?? 0 }]),  // a video says how many frames it skipped
     known: job.result !== null && job.result !== undefined,  // a job that failed before its end has no counts
     refused: result.refused ?? [],
     refusedOmitted: result.refused_omitted ?? 0,

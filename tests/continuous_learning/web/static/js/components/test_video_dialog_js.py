@@ -64,7 +64,13 @@ def test_a_chosen_video_shows_its_plan_one_frame_per_second_and_a_strip_of_frame
         """,
     )
     assert shown["url"] == "/api/projects/p1/images/import-video/plan"
-    assert shown["body"] == {"path": "/v/walk.mp4", "start": 0, "end": None, "thumbs": 6}
+    assert shown["body"] == {
+        "path": "/v/walk.mp4",
+        "start": 0,
+        "end": None,
+        "skip_similar": True,
+        "thumbs": 6,
+    }
     assert shown["step"] == "1" and shown["most"] == "1000"
     assert shown["hidden"] is False and shown["count"] == "ui.data.video.per_second"
     assert shown["thumbs"] == 2 and shown["capped"] is True
@@ -97,6 +103,7 @@ def test_the_advanced_choices_go_in_the_plan_and_a_wrong_number_reads_nothing():
         "end": 8.5,
         "max_frames": 50,
         "every_frames": 10,
+        "skip_similar": True,
         "thumbs": 6,
     }
     assert shown["after"] == 1 and shown["error"] == "ui.data.video.invalid" and shown["invalid"] == "true"
@@ -174,6 +181,28 @@ def test_start_queues_the_import_with_the_plan_and_the_task_and_remembers_the_vi
     assert (
         shown["started"] == [{"id": "job1"}] and shown["saved"] == "/v/walk.mp4" and shown["closed"] is True
     )
+
+
+@needs_node
+def test_nearly_equal_frames_are_skipped_unless_the_box_is_cleared():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        open([{ name: "Task 1" }]);
+        await choose("/v/walk.mp4");
+        const box = document.querySelector("#video-similar");
+        const hint = document.querySelector("#video-similar-hint");
+        const before = { checked: box.checked, hint: hint.hidden, said: hint.textContent };
+        box.checked = false;
+        box.dispatchEvent(new Event("change"));
+        reply = { ok: true, status: 202, data: { id: "job1" } };
+        await press();
+        return { before, hint: hint.hidden, sent: requests.at(-1).body.skip_similar };
+        """,
+    )
+    assert shown["before"] == {"checked": True, "hint": False, "said": "ui.data.video.similar_hint"}
+    assert shown["hint"] is True and shown["sent"] is False
 
 
 @needs_node

@@ -6,7 +6,9 @@
  * (`POST .../images/import-video/plan`): how long it is, its frame rate and size, how many images the import makes
  * (one frame per second by default) and a strip of a few frames of that range. "How frames are taken" opens the other
  * choices: one frame every N seconds or every N frames, a start, an end and the most images; each change reads the
- * plan again. Without the `video` component the dialog offers to install it with the shared install box of the
+ * plan again. "Skip nearly equal frames" (on by default) has the import leave out a frame that looks like the one
+ * taken before it; only reading every frame tells how many, so the plan says the import may add fewer and the report
+ * of the import counts them. Without the `video` component the dialog offers to install it with the shared install box of the
  * components (`createExtraInstall`), and reads the plan once it is there. Start queues the import job; the page follows it as a folder import.
  * @module components/video-dialog
  */
@@ -67,7 +69,7 @@ function stepChoice(value, label, checked) {
  * Build the elements of the dialog.
  * @param {string} projectId - the project that receives the images.
  * @returns {Object} the elements: `input`, `error`, `reading`, `plan`, `facts`, `count`, `capped`, `strip`,
- *   `bySeconds`, `byFrames`, `step`, `start`, `end`, `most`, `advanced`, `extra`.
+ *   `similar`, `similarHint`, `bySeconds`, `byFrames`, `step`, `start`, `end`, `most`, `advanced`, `extra`.
  */
 function buildParts(projectId) {
   const input = el("input", {
@@ -101,14 +103,18 @@ function buildParts(projectId) {
     count: el("p", { class: "video-count", id: "video-count" }),
     capped: el("p", { class: "muted", id: "video-capped" }),
     strip: el("ul", { class: "video-strip", id: "video-strip", "aria-label": t("ui.data.video.thumbs") }),
+    similar: el("input", { type: "checkbox", id: "video-similar", "aria-describedby": "video-similar-hint" }),
+    similarHint: el("p", { class: "muted", id: "video-similar-hint", text: t("ui.data.video.similar_hint") }),
   };
+  parts.similar.checked = true;  // nearly equal frames are skipped unless the person clears the box
+  const similarRow = el("label", { class: "check", for: "video-similar" }, parts.similar, el("span", { text: t("ui.data.video.similar") }));
   parts.advanced = el(
     "details",
     { class: "video-advanced" },
     el("summary", { text: t("ui.data.video.advanced") }),
     el("div", { class: "video-choices" }, el("div", { class: "video-kinds", role: "radiogroup" }, bySeconds.label, byFrames.label), step.field, start.field, end.field, most.field),
   );
-  parts.plan = el("section", { class: "video-plan", id: "video-plan", hidden: true }, parts.facts, parts.count, parts.capped, parts.strip);
+  parts.plan = el("section", { class: "video-plan", id: "video-plan", hidden: true }, parts.facts, parts.count, parts.capped, parts.strip, similarRow, parts.similarHint);
   parts.extra = el("div", { class: "video-extra", id: "video-extra", hidden: true }, el("p", { text: t("ui.data.video.extra") }));
   return parts;
 }
@@ -144,7 +150,7 @@ export function readChoices(parts) {
     parts.error.textContent = t("ui.data.video.invalid");
     return null;
   }
-  const body = { path, start: values.start, end, ...(mostText === "" ? {} : { max_frames: values.most }) };
+  const body = { path, start: values.start, end, skip_similar: parts.similar.checked, ...(mostText === "" ? {} : { max_frames: values.most }) };
   if (parts.byFrames.checked) {
     return { ...body, every_frames: values.step };
   }
@@ -340,6 +346,9 @@ function bindChoices(s) {
     parts.input.removeAttribute("aria-invalid");
   });
   parts.input.addEventListener("change", () => readPlan(s));
+  parts.similar.addEventListener("change", () => {  // the count of the plan is the same: only the hint changes
+    parts.similarHint.hidden = !parts.similar.checked;
+  });
   s.signal.addEventListener("abort", () => later.cancel(), { once: true });
 }
 

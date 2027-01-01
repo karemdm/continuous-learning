@@ -97,6 +97,22 @@ def test_images_whose_file_came_back_are_said_restored_not_duplicates():
 
 
 @needs_node
+def test_the_frames_a_video_skipped_as_nearly_equal_are_counted():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const made = report({ source: "video", path: "C:/v/walk.mp4", counts: counts({ added: 8, total: 8, similar: 12 }) });
+        const figure = made.querySelector(".figure-dup");
+        return { line: made.querySelector("h2").textContent, figure: figure.textContent, hint: figure.title };
+        """,
+    )
+    assert shown["line"] == "Import finished: 8 added and 12 nearly equal frames skipped."
+    assert shown["figure"] == "12Nearly equal frames skipped"
+    assert "without “Skip nearly equal frames”" in shown["hint"]
+
+
+@needs_node
 def test_a_clean_import_report_becomes_a_toast_once_scrolled_past():
     """The import report kept a row above the images until it was hidden."""
     shown = dom_run(

@@ -213,6 +213,9 @@ function lineOf(report) {
   if (counts.restored > 0) {
     parts.push(t("ui.data.report.sum.restored", { count: counts.restored }));
   }
+  if (counts.similar > 0) {
+    parts.push(t("ui.data.report.sum.similar", { count: counts.similar }));
+  }
   if (counts.refused > 0) {
     parts.push(t("ui.data.report.sum.refused", { count: counts.refused }));
   }
@@ -376,6 +379,9 @@ export function createImportReport(report, { skipped = 0, onShowNew, onDismiss, 
   const figures = [figure({ kind: "ok", value: counts.added, label: t("ui.data.report.added", { count: counts.added }), hint: t("ui.data.report.added_hint") })];
   if (counts.duplicates > 0) {  // a zero is left out unless it is the reason for the state ("0 added")
     figures.push(figure({ kind: "dup", value: counts.duplicates, label: t("ui.data.report.duplicates", { count: counts.duplicates }), hint: t("ui.data.report.duplicates_hint") }));
+  }
+  if (counts.similar > 0) {
+    figures.push(figure({ kind: "dup", value: counts.similar, label: t("ui.data.report.similar", { count: counts.similar }), hint: t("ui.data.report.similar_hint") }));
   }
   if (counts.restored > 0) {
     figures.push(figure({ kind: "ok", value: counts.restored, label: t("ui.data.report.restored", { count: counts.restored }), hint: t("ui.data.report.restored_hint") }));
