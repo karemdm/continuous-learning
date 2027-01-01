@@ -429,6 +429,7 @@ ERROR_CODES: frozenset[str] = frozenset(
         "video_type_unsupported",
         "video_not_readable",
         "video_range_empty",
+        "video_range_reversed",
         "video_missing",
         "table_not_readable",
         "csv_not_text",

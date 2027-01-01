@@ -128,6 +128,13 @@ class VideoRangeEmpty(AppError):
         super().__init__("video_range_empty")
 
 
+class VideoRangeReversed(AppError):
+    """The end chosen is not after the start."""
+
+    def __init__(self) -> None:
+        super().__init__("video_range_reversed")
+
+
 class TableNotReadable(AppError):
     """The CSV is empty, has no header or is not text this program can read."""
 

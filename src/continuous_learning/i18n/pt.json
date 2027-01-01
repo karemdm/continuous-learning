@@ -104,6 +104,7 @@
   "error.video_not_readable": "O vídeo não pôde ser lido: ele pode estar danificado ou usar um codec sem suporte.",
   "error.video_missing": "O vídeo {name} não está mais onde foi importado. Coloque-o de volta no lugar e escolha Retomar: os frames já lidos são mantidos.",
   "error.video_range_empty": "Nenhum frame fica entre o início e o fim escolhidos. Escolha um início antes do fim do vídeo.",
+  "error.video_range_reversed": "O fim deve vir depois do início. Escolha um fim posterior ao início.",
   "error.table_not_readable": "O arquivo está vazio ou não tem linha de cabeçalho.",
   "error.csv_not_text": "O arquivo não é texto (tem caracteres binários). Salve-o de novo como CSV; UTF-8 ou Windows-1252 funcionam.",
   "error.box_file_not_readable": "O arquivo é grande demais, não é texto legível ou não está no formato de caixas a importar.",

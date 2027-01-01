@@ -118,6 +118,7 @@ def test_a_change_of_a_choice_reads_the_video_no_more(client, pid, video, worker
         ({"every_seconds": 1e-7}, 422, "invalid_request"),
         ({"start": 9}, 422, "video_range_empty"),
         ({"start": 1e308}, 422, "video_range_empty"),
+        ({"start": 5, "end": 2}, 422, "video_range_reversed"),
         (
             {"path": "C:/missing/clip.mp4" if sys.platform == "win32" else "/missing/clip.mp4"},
             422,

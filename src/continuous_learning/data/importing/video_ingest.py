@@ -24,6 +24,7 @@ from continuous_learning.core.errors_data import (
     FileNotFound,
     VideoNotReadable,
     VideoRangeEmpty,
+    VideoRangeReversed,
     VideoTypeUnsupported,
 )
 from continuous_learning.core.storage import JsonObject, write_bytes, write_json
@@ -196,9 +197,12 @@ def frame_range(info: VideoInfo, plan: FramePlan) -> tuple[int, int]:
         The two frame numbers, both included.
 
     Raises:
+        VideoRangeReversed: if the end is not after the start.
         VideoRangeEmpty: if no frame lies between the start and the end (a start at or after the end of the
             video included).
     """
+    if plan.end is not None and plan.end <= plan.start:
+        raise VideoRangeReversed()
     if not plan.start < info.duration:  # also keeps a huge start from overflowing below
         raise VideoRangeEmpty()
     first = math.ceil(plan.start * info.fps - 1e-9)
@@ -303,6 +307,7 @@ def plan_summary(info: VideoInfo, plan: FramePlan, name: str) -> JsonObject:
         "video": {"name": name, **info.to_json()},
         "plan": {
             **plan.to_json(),
+            **({"every_seconds": None} if plan.every_frames is not None else {}),
             "count": len(frames),
             "first": frames[0],
             "last": frames[-1],
