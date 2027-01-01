@@ -19,8 +19,9 @@ from continuous_learning.cli_api.runner import (
 from continuous_learning.cli_api.transport import Transport
 from continuous_learning.data.formats import boxes as box_formats
 
-# the boxes formats, then the two only masks have (data.formats.shapes loads numpy: not read here)
-EXPORT_FORMATS = (*box_formats.FORMATS, "masks", "mask_classes")
+# the boxes formats, the two only masks have (data.formats.shapes loads numpy: not read here), then the
+# formats of the tracks of one video (``track_files.TRACK_FORMATS``)
+EXPORT_FORMATS = (*box_formats.FORMATS, "masks", "mask_classes", "mot", "cvat_video")
 # the count of the export result for the images kept to measure left out (``held_back.LEFT_OUT_KEY``),
 # read as text so --help and the other commands never load the labeling code and numpy
 LEFT_OUT_KEY = "kept_to_measure_left_out"
@@ -47,6 +48,7 @@ DATASET_ONLY = (
     ("reference", ("training_set",)),
     ("format", ("training_set",)),
     ("output", ("training_set",)),
+    ("video", ()),
 )
 OTHER_KINDS = ("model", "training_set", "results", "run_on")
 
@@ -74,8 +76,12 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         default=None,
         help=(
             "boxes: coco, yolo, cvat, voc or labelme; polygons and masks: coco, yolo, cvat, labelme, "
-            "masks or mask_classes (default: coco)"
+            "masks or mask_classes (default: coco); the frames of one video with the tracks of their "
+            "boxes (with --video): mot or cvat_video"
         ),
+    )
+    export.add_argument(
+        "--video", default=None, type=typed_id, help="the id of the video of mot or cvat_video"
     )
     export.add_argument("--type", default=None, type=typed_id, help=TYPE_HELP)
     export.add_argument(
@@ -334,15 +340,15 @@ def dataset_body(args: argparse.Namespace) -> dict[str, object]:
 
     Returns:
         ``folder``, ``scope`` (``all`` when not given), ``reference`` and the ``layout``, ``format``,
-        ``type``, ``output`` and ``task`` that were given (the server refuses an option the type does not
-        read, and a task the project does not have).
+        ``type``, ``output``, ``task`` and ``video`` that were given (the server refuses an option the type
+        does not read, and a task the project does not have).
     """
     body: dict[str, object] = {
         "folder": str(args.folder.resolve()),
         "scope": args.scope or "all",
         "reference": args.reference,
     }
-    for name in ("layout", "format", "type", "output", "task"):
+    for name in ("layout", "format", "type", "output", "task", "video"):
         if getattr(args, name) is not None:
             body[name] = getattr(args, name)
     return body

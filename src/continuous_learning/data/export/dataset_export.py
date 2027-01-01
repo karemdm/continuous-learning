@@ -38,6 +38,16 @@ class::
     <out>/annotations.xml                 cvat
     <out>/annotations/<stem>.xml          voc (an empty file is an image marked complete)
 
+**Tracks of a video.** The formats ``mot`` and ``cvat_video`` export every frame of one video
+(``ExportOptions.video``) in its order, with the track of each box (``mot.py``, ``cvat_video.py``)::
+
+    <out>/seqinfo.ini, img1/000001.jpg..., gt/gt.txt, gt/labels.txt     mot
+    <out>/annotations.xml, images/frame_000000.jpg...                   cvat_video
+
+Every box of the label goes, a held one (interpolated, not confirmed) marked as such. A frame kept to
+measure goes with no box (it is counted as for the other formats), so the file has the frame count of the
+video and an import finds its frames again.
+
 **Kept to measure.** An image kept to measure has no class of its own: the scope ``labeled`` leaves it out
 and the manifest and the result count it (``kept_to_measure_left_out``), unless ``include_reference`` asks
 for it; it then goes to ``reference/<class name>/`` in class folders (``held_back.py``)::
@@ -325,6 +335,8 @@ def submit_export(
         params["output"] = options.output
     if options.task is not None:
         params["task"] = options.task
+    if options.video:
+        params["video"] = options.video
     require_free_space(folder)
     resume = Resume(RESUME_DATASET, export_args(project_id, folder, options))
     return scheduler.submit(EXPORT_DATASET, run, project_id, params, resume=resume)

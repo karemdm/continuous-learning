@@ -1,11 +1,13 @@
 """Fixtures and helpers of the export tests: imports, exports, and a YOLO folder with random boxes."""
 
+import json
 import random
 from pathlib import Path
 
 import pytest
 from PIL import Image
 
+from continuous_learning.core.storage import write_json
 from continuous_learning.data.export.dataset_export import submit_export
 from continuous_learning.data.export.plan import ExportOptions
 from continuous_learning.data.export.upright import ORIENTATION_TAG
@@ -17,6 +19,7 @@ from continuous_learning.data.importing.classification.labeled_plan import Class
 from continuous_learning.data.importing.detection.box_import import submit_import_boxes
 from continuous_learning.data.importing.detection.box_plan import scan_boxes
 from continuous_learning.data.media.image_collect import check_folder
+from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.tasks import Tasks
 
@@ -145,3 +148,44 @@ def turned_picture(path, orientation, kind="JPEG", size=(200, 100)):
     exif[ORIENTATION_TAG] = orientation
     image.save(path, format=kind, exif=exif.tobytes())
     return path
+
+
+VIDEO = "ab" * 8
+
+
+@pytest.fixture
+def video_project(stack, tmp_path, make_image):
+    """A detection project with four frames of one video (a fifth image is no frame), the classes car and bus.
+
+    Frame 0 and 2 hold keyframes of track 1 (frame 1 gets a held box by interpolation), frame 3 a car with no
+    track, and frame 2 a bus of track 2. Returns the project id and the frame ids in the order of the video.
+    """
+    projects, images, labels, classes, scheduler = stack
+    pid = projects.create("Clip", types=["detection"]).id
+    for name in ("car", "bus"):
+        classes.add(pid, name, annotation_type="detection")
+    folder = tmp_path / "frames"
+    for number in range(5):
+        make_image(folder / f"f{number}.jpg", seed=number + 1, size=BOX_SIZE)
+    job = jobs.submit_import_folder(scheduler, images, pid, check_folder(str(folder)))
+    assert scheduler.wait(job.id, WAIT).state == "done"
+    path = projects.path_of(pid) / "images.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    order = sorted(data["images"], key=lambda key: data["images"][key]["name"])
+    for number, key in enumerate(order[:4]):  # the frame numbers go up with the names
+        data["images"][key].update({"video": VIDEO, "frame": number * 10, "time": number / 4})
+    write_json(path, data)
+    write_json(
+        projects.path_of(pid) / "videos" / f"{VIDEO}.json",
+        {"format_version": 1, "id": VIDEO, "name": "clip.mp4", "fps": 25.0, "frames": 40},
+    )
+    frames = order[:4]
+    labels.set_boxes(pid, frames[0], [BoxInput(None, "c001", [0.1, 0.1, 0.2, 0.2], track=1)], 0)
+    two = [
+        BoxInput(None, "c001", [0.3, 0.1, 0.2, 0.2], track=1),
+        BoxInput(None, "c002", [0.5, 0.5, 0.3, 0.3], track=2),
+    ]
+    labels.set_boxes(pid, frames[2], two, 0, complete=True)
+    labels.set_boxes(pid, frames[3], [BoxInput(None, "c001", [0.6, 0.6, 0.2, 0.2])], 0)
+    labels.interpolate_track(pid, VIDEO, 1)
+    return pid, frames

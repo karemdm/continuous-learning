@@ -9,7 +9,8 @@ holds what does not decode anything, so the core stays without OpenCV:
 - the **candidates**: the JPEG files the worker wrote, as ordinary files of an image import, each with the
   ``video``, ``frame`` and ``time`` it comes from and the group ``video:<id>``;
 - the **original**: the video is copied once to ``<project>/videos/<id><ext>`` with what was read of it
-  (``<id>.json``: name, frame rate, frames, size, frames taken, frames skipped as nearly equal).
+  (``<id>.json``: name, frame rate, frames, size, frames taken, frames skipped as nearly equal), read back by
+  ``read_video`` and ``project_videos``.
 """
 
 import functools
@@ -20,6 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
 
+from continuous_learning.core.errors import AppError
 from continuous_learning.core.errors_data import (
     FileNotFound,
     VideoNotReadable,
@@ -27,7 +29,7 @@ from continuous_learning.core.errors_data import (
     VideoRangeReversed,
     VideoTypeUnsupported,
 )
-from continuous_learning.core.storage import JsonObject, write_bytes, write_json
+from continuous_learning.core.storage import JsonObject, read_json, write_bytes, write_json
 from continuous_learning.core.system_folders import absolute_path
 from continuous_learning.projects.image_records import VIDEO_GROUP_PREFIX, Candidate, VideoFrame
 
@@ -401,3 +403,40 @@ def copy_into(source: Path, handle: BinaryIO) -> None:
     """
     with source.open("rb") as stream:
         shutil.copyfileobj(stream, handle)
+
+
+def read_video(project_dir: Path, video_id: str) -> JsonObject | None:
+    """Read what was kept of a video of the project (``keep_original``).
+
+    Args:
+        project_dir: the folder of the project.
+        video_id: the id of the video.
+
+    Returns:
+        The content of ``videos/<id>.json`` (``name``, ``fps``, ``frames``, ``width``, ``height``...), or None
+        when it is missing or cannot be read (a video id is hex, so a path is never built from another value).
+    """
+    if not video_id.isalnum():
+        return None
+    try:
+        return read_json(project_dir / VIDEOS_FOLDER / f"{video_id}.json", VIDEO_FORMAT)
+    except (AppError, OSError):
+        return None
+
+
+def project_videos(project_dir: Path) -> dict[str, JsonObject]:
+    """Read what was kept of every video of the project.
+
+    Args:
+        project_dir: the folder of the project.
+
+    Returns:
+        The content of each ``videos/<id>.json`` that can be read, by video id, sorted by id.
+    """
+    folder = project_dir / VIDEOS_FOLDER
+    found: dict[str, JsonObject] = {}
+    for path in sorted(folder.glob("*.json")) if folder.is_dir() else ():
+        data = read_video(project_dir, path.stem)
+        if data is not None:
+            found[path.stem] = data
+    return found

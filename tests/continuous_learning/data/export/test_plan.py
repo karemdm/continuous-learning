@@ -8,6 +8,7 @@ import pytest
 from tests.continuous_learning.data.conftest import plan_export
 from tests.continuous_learning.data.export.conftest import (
     NAMES,
+    VIDEO,
     WAIT,
     build_yolo,
     export,
@@ -25,9 +26,11 @@ from continuous_learning.data.export.dataset_export import submit_export
 from continuous_learning.data.export.plan import (
     ExportOptions,
     Namer,
+    box_fields,
     examples,
     export_args,
     image_file_name,
+    object_name,
     options_of,
     safe_name,
 )
@@ -36,7 +39,8 @@ from continuous_learning.data.importing.classification.labeled_names import NEW
 from continuous_learning.data.importing.classification.labeled_plan import ClassChoice
 from continuous_learning.data.importing.detection.box_import import submit_import_boxes
 from continuous_learning.data.importing.detection.box_plan import scan_boxes
-from continuous_learning.labeling.classes.summaries import ClassImport
+from continuous_learning.labeling.boxes.boxes import BoxInput
+from continuous_learning.labeling.classes.summaries import ClassImport, ObjectImport
 
 
 def test_safe_name_replaces_what_windows_forbids():
@@ -309,3 +313,81 @@ def test_a_training_set_keeps_only_the_objects_learning_learns_from():
     polygon = {"kind": "polygon", "class": "c1", "source": "accepted_batch"}
     assert examples([drawn, chosen, polygon], True) == ([drawn, chosen, polygon], True)
     assert examples([drawn, guess], True) == ([drawn], False)  # its object would become background
+
+
+def tracks_options(format_name="mot", video=VIDEO, **options):
+    return ExportOptions(annotation_type="detection", format=format_name, video=video, **options)
+
+
+def test_an_export_of_tracks_takes_every_frame_of_the_video_in_its_order(stack, video_project):
+    projects, images, labels, classes, scheduler = stack
+    pid, frames = video_project
+    plan = plan_export(images, labels, pid, tracks_options(scope="selected", ids=(frames[1],)))
+    assert [item.record.id for item in plan.items] == frames
+    assert [item.image.target.as_posix() for item in plan.items][:2] == ["img1/000001.jpg", "img1/000002.jpg"]
+    assert plan.video == ("clip.mp4", 25.0)
+    assert [item.box_tracks for item in plan.items] == [
+        ((1, False),),
+        ((1, True),),
+        ((1, False), (2, False)),
+        ((None, False),),
+    ]
+
+
+def test_an_export_of_tracks_is_for_boxes_and_needs_a_video_with_frames(stack, video_project):
+    projects, images, labels, classes, scheduler = stack
+    pid, _frames = video_project
+    for video in ("", "cd" * 8):
+        with pytest.raises(NothingToExport):
+            plan_export(images, labels, pid, tracks_options(video=video))
+    shapes = projects.create("Shapes", types=["segmentation"]).id
+    with pytest.raises(ExportFormatType):
+        plan_export(
+            images, labels, shapes, ExportOptions(annotation_type="segmentation", format="cvat_video")
+        )
+
+
+def test_a_frame_kept_to_measure_goes_with_no_box_in_an_export_of_tracks(stack, video_project):
+    projects, images, labels, classes, scheduler = stack
+    pid, frames = video_project
+    labels.clear(pid, frames[3], 1, annotation_type="detection")
+    kept = ObjectImport(frames[3], (BoxInput(None, "c001", [0.1, 0.1, 0.2, 0.2]),), True)
+    labels.import_box_reference_batch(pid, [kept], "measure_all")
+    plan = plan_export(images, labels, pid, tracks_options(format_name="cvat_video"))
+    last = plan.items[3]
+    assert (len(plan.items), plan.held_back, last.boxes, last.labeled) == (4, 1, (), False)
+    assert last.image.target.as_posix() == "images/frame_000003.jpg"
+
+
+def test_object_name_follows_the_format(tmp_path):
+    item = record("a.jpeg")
+    namer = Namer()
+    assert object_name(ExportOptions(format="mot"), namer, item, 4).as_posix() == "img1/000005.jpg"
+    assert (
+        object_name(ExportOptions(format="cvat_video"), namer, item, 4).as_posix()
+        == "images/frame_000004.jpg"
+    )
+    assert object_name(ExportOptions(format="coco"), namer, item, 0).as_posix() == "images/a.jpeg"
+    assert object_name(ExportOptions(format="coco"), namer, item, 1).as_posix() == "images/a_2.jpeg"
+    assert object_name(ExportOptions(format="yolo"), namer, item, 2).as_posix() == "images/a.jpeg"
+
+
+def test_box_fields_read_the_boxes_of_the_classes_of_the_type_with_their_tracks():
+    objects = [
+        {
+            "kind": "box",
+            "class": "c1",
+            "bbox": [0.1, 0.2, 0.3, 0.4],
+            "track": 2,
+            "interpolated": True,
+            "occluded": True,
+        },
+        {"kind": "box", "class": "gone", "bbox": [0, 0, 1, 1]},
+        {"kind": "polygon", "class": "c1"},
+        {"kind": "box", "class": "c2", "bbox": [0, 0, 1, 1]},
+    ]
+    assert box_fields(objects, {"c1": 0, "c2": 1}) == {
+        "boxes": ((0, (0.1, 0.2, 0.3, 0.4)), (1, (0, 0, 1, 1))),
+        "box_flags": (frozenset({"occluded"}), frozenset()),
+        "box_tracks": ((2, True), (None, False)),
+    }

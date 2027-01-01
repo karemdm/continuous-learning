@@ -172,3 +172,16 @@ def test_without_the_video_extra_the_answer_points_to_the_install_in_the_app(cli
         assert (response.status_code, response.json()["code"]) == (409, "video_extra_missing")
         detail = response.json()["detail"]
         assert "Import a video" in detail and "pip" not in detail
+
+
+def test_the_videos_of_a_project_are_listed_with_their_frames(client, pid, video, worker):
+    assert client.get(f"/api/projects/{pid}/videos").json() == {"videos": []}
+    body = {"path": str(video), "every_seconds": 2}
+    job = wait_for_job(
+        client, client.post(f"/api/projects/{pid}/images/import-video", json=body).json()["id"]
+    )
+    video_id = job["result"]["video"]["id"]
+    assert client.get(f"/api/projects/{pid}/videos").json() == {
+        "videos": [{"id": video_id, "name": "walk.mp4", "frames": 2, "fps": 25.0}]
+    }
+    assert client.get("/api/projects/nope/videos").status_code == 404

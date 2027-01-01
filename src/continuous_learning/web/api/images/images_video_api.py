@@ -1,7 +1,9 @@
-"""Importing the frames of a video: the plan (the video, the frames a choice takes, thumbnails); the job."""
+"""The videos of a project, and importing the frames of one: the plan (the frames a choice takes); the job."""
+
+from collections import Counter
 
 from fastapi import APIRouter
-from pydantic import Field
+from pydantic import BaseModel, Field
 
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.system_folders import ensure_outside_workspace
@@ -15,6 +17,7 @@ from continuous_learning.data.importing.video_ingest import (
     frame_numbers,
     frame_range,
     plan_summary,
+    project_videos,
 )
 from continuous_learning.ml.video.video_job import (
     plan_thumbs,
@@ -76,6 +79,52 @@ class VideoImportIn(VideoFramesIn):
 
     task_name: str | None = None
     job_size: int | None = None
+
+
+class ProjectVideoOut(BaseModel):
+    """A video of the project: its id, the name it was imported with, its active frames and frame rate."""
+
+    id: str
+    name: str
+    frames: int
+    fps: float
+
+
+class ProjectVideosOut(BaseModel):
+    """Answer of ``GET /api/projects/{id}/videos``."""
+
+    videos: list[ProjectVideoOut]
+
+
+@router.get("/projects/{project_id}/videos")
+def list_videos(project_id: str, images: ImagesDep) -> ProjectVideosOut:
+    """List the videos the active images of a project come from.
+
+    Args:
+        project_id: the project id.
+        images: the image store.
+
+    Returns:
+        Each video with at least one active frame, sorted by name then id; a video whose facts cannot be read
+        is named by its id (frame rate 0).
+
+    Raises:
+        ProjectNotFound: (404) if there is no such project.
+    """
+    counts = Counter(
+        record.video.video for record in images.active(project_id).values() if record.video is not None
+    )
+    kept = project_videos(images.projects.path_of(project_id))
+    found = [
+        ProjectVideoOut(
+            id=video,
+            name=str(kept.get(video, {}).get("name") or video),
+            frames=frames,
+            fps=float(kept.get(video, {}).get("fps") or 0.0),
+        )
+        for video, frames in counts.items()
+    ]
+    return ProjectVideosOut(videos=sorted(found, key=lambda item: (item.name.casefold(), item.id)))
 
 
 def plan_of(body: VideoFramesIn) -> FramePlan:

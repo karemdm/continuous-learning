@@ -1,7 +1,7 @@
 """What the track formats share: the boxes of each frame of a video, written and read (MOT, CVAT for video).
 
 A track file describes one video: its frames in order (the frames the project holds of it, in the order of
-``video_thin.frames_of``), and on each frame boxes that may belong to a track (the identity of one object
+``image_records.frames_of``), and on each frame boxes that may belong to a track (the identity of one object
 across the frames). Both formats number the frames by their place in that order, not by the frame number in
 the original video: MOT from 1 (``mot.py``), CVAT for video from 0 (``cvat_video.py``).
 
