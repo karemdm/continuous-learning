@@ -11,7 +11,8 @@ The boxes of an annotation type of boxes (``detection``) are saved together:
 ``PUT .../labels/{image_id}/boxes`` sends every box of the image (an id for a box it already has, none for a
 new one), ``complete`` and ``absent`` with the ``rev``; coordinates are relative ``[x, y, width, height]``,
 clamped to the image, and a degenerate or outside box answers 422 (``box_degenerate``, ``box_outside``,
-``box_invalid``).
+``box_invalid``). A box may carry ``track`` (its object across the frames of a video, 0 for none) and
+``interpolated: false`` (a person confirms a box interpolation filled); see ``tracks_api`` for the tracks.
 
 In a project with several classes per image, ``PUT .../labels/{image_id}/classes`` sends every class of the
 image with the ``rev`` (an empty list marks it "none of these"); a single class sent to ``PUT
@@ -415,7 +416,15 @@ def put_type_boxes(
         ``box_outside``, ``absent_has_boxes`` or ``type_not_available``.
     """
     boxes = [
-        BoxInput(item.id, item.class_id, item.bbox, item.source, flags=item.flag_names())
+        BoxInput(
+            item.id,
+            item.class_id,
+            item.bbox,
+            item.source,
+            flags=item.flag_names(),
+            track=item.track,
+            interpolated=item.interpolated,
+        )
         for item in body.boxes
     ]
     was_complete = labels.get(project_id, image_id, annotation_type=annotation_type).complete

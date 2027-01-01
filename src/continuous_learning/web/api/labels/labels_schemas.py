@@ -4,7 +4,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
-from continuous_learning.labeling.boxes.boxes import FLAGS
+from continuous_learning.labeling.boxes.boxes import FLAGS, TRACK_MAX
 from continuous_learning.labeling.classes.reserve import SHARE_MAX, SHARE_MIN
 from continuous_learning.labeling.shapes.geometry import POINTS_MAX
 from continuous_learning.labeling.shapes.mask_pixels import MASK_BYTES_MAX
@@ -147,9 +147,15 @@ class ObjectIn(Strict):
 
 
 class BoxIn(ObjectIn):
-    """A box of ``PUT .../labels/{image_id}/boxes``."""
+    """A box of ``PUT .../labels/{image_id}/boxes``.
+
+    ``track`` is the track of the box on a frame of a video (0 for none); ``interpolated: false`` confirms an
+    interpolated box as it is. Either left out keeps what the stored box has.
+    """
 
     bbox: list[Coordinate] = Field(min_length=4, max_length=4)
+    track: int | None = Field(default=None, ge=0, le=TRACK_MAX)
+    interpolated: bool | None = None
 
 
 class BoxesSet(Strict):

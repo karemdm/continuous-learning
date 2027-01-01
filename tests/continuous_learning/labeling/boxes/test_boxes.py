@@ -10,10 +10,13 @@ from continuous_learning.labeling.boxes.boxes import (
     clean_import,
     dataset_item,
     flags_of,
+    held_counts,
+    is_example,
     merge_boxes,
     object_signature,
     reference_objects,
     same_boxes,
+    track_of,
 )
 
 STAMP = "2026-12-01T10:00:00+00:00"
@@ -273,3 +276,44 @@ def test_same_boxes_pair_boxes_of_one_class_within_a_pixel():
     assert not same_boxes(first, near, 1000, 100)  # 5 px at this width
     assert not same_boxes(first, [{"kind": "box", "class": "c2", "bbox": [0.1, 0.1, 0.2, 0.2]}], 100, 100)
     assert not same_boxes(first, near * 2, 100, 100)
+
+
+def test_a_track_is_stored_only_when_set_kept_when_not_sent_and_cleared_with_zero():
+    made = merge_boxes((), [BoxInput(None, "c001", [0.1, 0.1, 0.2, 0.2], track=3)], 100, 100, STAMP)
+    assert made[0]["track"] == 3 and "interpolated" not in made[0]
+    plain = merge_boxes((), [BoxInput(None, "c001", [0.1, 0.1, 0.2, 0.2])], 100, 100, STAMP)
+    assert "track" not in plain[0] and track_of(plain[0]) is None
+    kept = merge_boxes(made, [BoxInput("o1", "c001", [0.1, 0.1, 0.2, 0.2])], 100, 100, LATER)
+    assert kept == made
+    moved = merge_boxes(made, [BoxInput("o1", "c001", [0.3, 0.1, 0.2, 0.2])], 100, 100, LATER)[0]
+    assert (moved["track"], moved["at"]) == (3, LATER)
+    other = merge_boxes(made, [BoxInput("o1", "c001", [0.1, 0.1, 0.2, 0.2], track=5)], 100, 100, LATER)[0]
+    assert (other["track"], other["at"], other["source"]) == (5, STAMP, "human")
+    cleared = merge_boxes(made, [BoxInput("o1", "c001", [0.1, 0.1, 0.2, 0.2], track=0)], 100, 100, LATER)
+    assert cleared == plain
+
+
+def test_an_interpolated_box_is_not_an_example_until_a_person_edits_or_confirms_it():
+    filled = {**merge_boxes((), [BoxInput(None, "c001", [0.1, 0.1, 0.2, 0.2], track=2)], 100, 100, STAMP)[0]}
+    filled["interpolated"] = True
+    assert not is_example(filled) and held_counts((filled,)) == (("c001", 1),)
+    assert dataset_item("a" * 16, (filled,), True, []) is None
+    same = merge_boxes([filled], [BoxInput("o1", "c001", [0.1, 0.1, 0.2, 0.2])], 100, 100, LATER)
+    assert same == (filled,)
+    sent = BoxInput("o1", "c001", [0.1, 0.1, 0.2, 0.2], interpolated=True)
+    assert merge_boxes([filled], [sent], 100, 100, LATER) == (filled,)
+    confirmed = merge_boxes(
+        [filled], [BoxInput("o1", "c001", [0.1, 0.1, 0.2, 0.2], interpolated=False)], 100, 100, LATER
+    )[0]
+    assert "interpolated" not in confirmed and is_example(confirmed) and confirmed["track"] == 2
+    moved = merge_boxes([filled], [BoxInput("o1", "c001", [0.2, 0.1, 0.2, 0.2])], 100, 100, LATER)[0]
+    assert "interpolated" not in moved and (moved["source"], moved["track"]) == ("human", 2)
+    forged = merge_boxes(
+        (), [BoxInput(None, "c001", [0.1, 0.1, 0.2, 0.2], interpolated=True)], 100, 100, STAMP
+    )
+    assert "interpolated" not in forged[0]
+
+
+def test_reference_boxes_keep_their_track():
+    made = reference_objects([BoxInput(None, "c001", [0.1, 0.1, 0.2, 0.2], track=4)], 100, 100)[0]
+    assert made["track"] == 4 and "interpolated" not in made

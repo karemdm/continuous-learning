@@ -13,6 +13,7 @@ from continuous_learning.labeling.boxes.boxes import (
     flags_of,
     is_example,
     reference_objects,
+    track_of,
 )
 from continuous_learning.labeling.classes.constants import (
     ACCEPTED_BATCH,
@@ -687,7 +688,12 @@ class ClassEdits(LabelStore):
             if not mine and not current.complete:
                 raise NotReservable(image_id)
             held = reference_objects(
-                [BoxInput(None, str(item["class"]), item["bbox"], flags=flags_of(item)) for item in mine],
+                [
+                    BoxInput(
+                        None, str(item["class"]), item["bbox"], flags=flags_of(item), track=track_of(item)
+                    )
+                    for item in mine
+                ],
                 record.width,
                 record.height,
             )

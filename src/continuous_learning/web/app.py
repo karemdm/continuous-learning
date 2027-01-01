@@ -97,6 +97,7 @@ API_ROUTERS: tuple[str, ...] = (
     "projects.task_edits_api",
     "labels.labels_api",
     "labels.shape_labels_api",
+    "labels.tracks_api",
     "labels.outlines_api",
     "labels.geometry_issues_api",
     "labels.geometry_settings_api",
