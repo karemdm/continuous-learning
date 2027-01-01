@@ -17,6 +17,7 @@ import { el } from "../shell/dom.js";
 import { folderName, formatDate, formatList, formatNumber, sourceFormatName } from "../shell/format.js";
 import { hasText, t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
+import { labelsOnKnownImages } from "../shell/job-names.js";
 import { labelDetails, labelFigures, needsAttention } from "./labeled-report.js";
 import { pathLine } from "./path-line.js";
 
@@ -206,8 +207,11 @@ function lineOf(report) {
     return titleOf(report);
   }
   const { counts, labels } = report;
-  const parts = [t("ui.data.report.sum.added", { count: counts.added })];
-  if (counts.duplicates > 0) {
+  const onKnown = report.known && labelsOnKnownImages(counts, labels);
+  const parts = onKnown
+    ? [t("ui.activity.result.labels_on_known", { count: labels.set })]  // not "0 added, 40 duplicates"
+    : [t("ui.data.report.sum.added", { count: counts.added })];
+  if (counts.duplicates > 0 && !onKnown) {
     parts.push(t("ui.data.report.sum.duplicates", { count: counts.duplicates }));
   }
   if (counts.restored > 0) {
@@ -231,7 +235,7 @@ function lineOf(report) {
   if (report.known && labels?.kept > 0) {
     parts.push(t(labels.format ? "ui.data.report.sum.kept_boxes" : "ui.data.report.sum.kept_classes", { count: labels.kept }));
   }
-  return t("ui.data.report.sum.done", { parts: formatList(parts) });
+  return t(onKnown ? "ui.data.report.sum.done_labels" : "ui.data.report.sum.done", { parts: formatList(parts) });
 }
 
 /**
