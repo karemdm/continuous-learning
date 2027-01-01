@@ -265,8 +265,8 @@ function fixKeys(s) {
 
 /**
  * The keys of the polygon tool: P picks the tool, M switches between adding and cutting a hole,
- * `,` and `.` walk the vertices of the selected polygon (then the arrows move the vertex and Delete removes it), and J
- * merges the selected shapes of one class into one mask.
+ * `,` and `.` walk the vertices of the selected polygon (then the arrows move the vertex and Delete removes it), J
+ * merges the selected shapes of one class into one mask and Shift+J splits the selected mask into its pieces.
  * @param {Object} s - the state of the screen (`createState`).
  * @returns {Object[]} the shortcuts.
  */
@@ -277,6 +277,7 @@ export function polygonKeys(s) {
     { ...pageKey("box.mode"), description: () => t("ui.shapes.keys.mode"), handler: () => toggleMode(s) },
     { ...keyMatch("box.points", () => s.editor.selectedIds().length === 1 && s.editor.selected()?.kind === "polygon"), description: () => t("ui.shapes.keys.points"), handler: (event) => walkPoint(s, event) },
     { ...pageKey("box.merge"), description: () => t("ui.shapes.keys.merge"), handler: () => s.editor.merge() },
+    { ...pageKey("box.split"), description: () => t("ui.shapes.keys.split"), handler: () => s.editor.split() },
   ];
 }
 

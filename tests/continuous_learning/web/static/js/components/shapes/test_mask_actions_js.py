@@ -119,3 +119,40 @@ def test_merge_refuses_one_shape_several_classes_and_a_mask_still_read():
         [True, False, "ui.brush.loading"],
     ]
     assert shown["commits"] == 0
+
+
+@needs_node
+def test_split_cuts_the_selected_mask_into_its_pieces_without_a_track():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const s = make([]);
+        const values = new Uint8Array(100 * 100);
+        for (let row = 0; row < 10; row += 1) { values.fill(1, row * 100, row * 100 + 10); values.fill(1, (50 + row) * 100 + 50, (50 + row) * 100 + 55); }
+        const bits = bitsFrom(values, { x: 0, y: 0, w: 100, h: 100 }, s.layer.grid());
+        s.shapes = [{ id: "o2", kind: "mask", class_id: "c1", source: "accepted_batch", track: 4, interpolated: true, bits, ...bitsExtent(bits) }, square("o5", 0.7)];
+        s.taken = new Set(["o2", "o5"]);
+        pick(s, ["o2"]);
+        edit.refresh(s);
+        const before = s.splitButton.hidden;
+        const split = mod.splitSelected(s);
+        const [commit] = log.commits;
+        const again = mod.splitSelected(s);
+        return {
+          before, split, again, kind: commit.kind,
+          parts: commit.shapes.map((shape) => [shape.id, shape.kind, shape.source, shape.track ?? null, shape.interpolated ?? null, shape.bits?.count ?? null]),
+          selected: s.selectedId, after: s.splitButton.hidden, hud: s.hudText.textContent,
+        };
+        """,
+    )
+    assert shown["before"] is False and shown["split"] is True
+    assert shown["kind"] == "split"
+    assert shown["parts"] == [
+        ["o2", "mask", "corrected", None, None, 100],
+        ["o6", "mask", "corrected", None, None, 50],
+        ["o5", "polygon", "human", None, None, None],
+    ]
+    assert shown["selected"] == "o2" and shown["after"] is True
+    # a mask in one piece is not split again
+    assert shown["again"] is False and shown["hud"] == "ui.shapes.split.none"
