@@ -91,3 +91,15 @@ def test_tracks_refuse_a_bad_track_and_another_type(client, pid, frames):
     )
     other = client.get(f"/api/projects/{pid}/types/classification/videos/{video}/tracks")
     assert (other.status_code, other.json()["code"]) == (422, "type_not_available")
+
+
+def test_following_a_track_needs_a_keyframe_a_frame_to_go_to_and_sam_installed(client, pid, frames):
+    video, ids = frames
+    save(client, pid, ids[0], [{"class_id": "c003", "bbox": [0.0, 0.2, 0.2, 0.2], "track": 1}])
+    url = f"/api/projects/{pid}/types/detection/videos/{video}/tracks/1/propagate"
+    backward = client.post(url, json={"image_id": ids[0], "direction": "backward"})
+    assert (backward.status_code, backward.json()["code"]) == (422, "invalid_request")
+    assert client.post(url, json={"image_id": ids[1]}).status_code == 422  # no object of the track there
+    assert client.post(url, json={"image_id": ids[0], "frames": 101}).status_code == 422
+    forward = client.post(url, json={"image_id": ids[0], "frames": 3})
+    assert (forward.status_code, forward.json()["code"]) == (409, "component_not_installed")

@@ -325,3 +325,24 @@ def test_clicks_counts_the_clicks_to_the_target_on_a_reference_mask(tmp_path, pi
     )
     assert missed["items"][0]["clicks"] is None and missed["decodes"] == 2
     assert any(line["type"] == "progress" and line["phase"] == "clicks" for line in lines)
+
+
+def test_propagate_follows_a_box_through_run_py(tmp_path, picture):
+    inputs = {
+        "frames": [{"id": f"i{n}", "path": str(picture)} for n in range(3)],
+        "prompt": {"box": [2, 2, 20, 20]},
+    }
+    result, lines = start(tmp_path, "propagate", inputs, FAKE)
+    assert [item["id"] for item in result["frames"]] == ["i1", "i2"] and result["lost"] is False
+    assert any(line["type"] == "progress" and line["phase"] == "propagate" for line in lines)
+
+
+@pytest.mark.skipif(not has_sam2(ml_python()), reason="the ML Python has no torch and sam2")
+def test_propagate_runs_the_real_video_predictor(tmp_path, picture):
+    inputs = {
+        "frames": [{"id": f"i{n}", "path": str(picture)} for n in range(3)],
+        "prompt": {"box": [2, 2, 28, 30]},
+    }
+    result, _lines = start(tmp_path, "propagate", inputs, {"random_weights": True}, python=ml_python())
+    assert result["total"] == 2 and result["cancelled"] is False
+    assert len(result["frames"]) <= 2
