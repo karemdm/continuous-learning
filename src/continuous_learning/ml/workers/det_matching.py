@@ -71,6 +71,8 @@ PHASE_EMBEDDINGS = "embeddings"
 PHASE_MATCHING = "matching"
 PHASE_PREDICT = "predict"  # the images to suggest for and those kept to measure, after the examples are read
 PREDICT_PHASES = (PHASE_PREDICT, PHASE_PREDICT)
+# a box family reads an image with its shorter side at the input of SAM (shares of the sides do not move)
+READ_SIDE = _sam_masks.WORK_SIDE // _embedding.DRAFT_MARGIN
 MAX_NEGATIVES = 4000  # negatives kept in the references (a seeded sample beyond)
 MIN_SCORE = 0.01  # boxes below this score are not written
 SELF_CHECK_SIZE = (48, 64)
@@ -149,6 +151,28 @@ class Family(_sam_dino.SamDino):  # type: ignore[misc]  # a neighbour module, no
         target = self.cache_path(image_id)
         return target is not None and target.is_file()
 
+    def picture(self, path: str) -> np.ndarray:
+        """Decode an image for the networks, at a reduced scale when only boxes come out of it.
+
+        SAM and DINOv2 squash the image to their input, and every box is kept as shares of the sides, so a
+        large photo is read at a draft scale and shrunk until its shorter side is ``WORK_SIDE``
+        (``_embedding.shrink``): the masks found on it cost what they cost on a small photo. A family that
+        keeps the masks of the regions (``keep_masks``) reads every pixel, as its masks have the size of the
+        image.
+
+        Args:
+            path: the file.
+
+        Returns:
+            uint8 ``(H, W, 3)``.
+
+        Raises:
+            OSError: if the file cannot be read.
+        """
+        if self.keep_masks:
+            return np.asarray(_embedding.decode(path))
+        return np.asarray(_embedding.shrink(_embedding.decode(path, READ_SIDE), READ_SIDE))
+
     def compute_regions(
         self, rgb: np.ndarray, found: dict[str, np.ndarray], grid: np.ndarray, session: Any
     ) -> dict[str, np.ndarray]:
@@ -215,7 +239,7 @@ class Family(_sam_dino.SamDino):  # type: ignore[misc]  # a neighbour module, no
             except (OSError, ValueError, KeyError):
                 pass
         try:
-            rgb = np.asarray(_embedding.decode(str(item["path"])))
+            rgb = self.picture(str(item["path"]))
         except _embedding.UNREADABLE as error:
             _common.warn_unreadable(session, image_id, error)
             return None
@@ -328,6 +352,7 @@ class Family(_sam_dino.SamDino):  # type: ignore[misc]  # a neighbour module, no
         negative_sources: list[str] = []
         support: list[tuple[dict[str, Any], dict[str, np.ndarray], np.ndarray, np.ndarray, bool]] = []
         kept = sum(self.cached(str(line["image_id"])) for line in lines)  # their masks are not found again
+        session.progress(PHASE_EMBEDDINGS, 0, len(lines), kept=kept)  # shown while the first is read
         for number, line in enumerate(lines):
             if session.cancelled():
                 return None
@@ -492,7 +517,7 @@ class Family(_sam_dino.SamDino):  # type: ignore[misc]  # a neighbour module, no
         if exemplars.shape[0] == 0:
             return empty
         try:
-            rgb = np.asarray(_embedding.decode(str(item["path"])))
+            rgb = self.picture(str(item["path"]))
         except _embedding.UNREADABLE:
             return empty
         self.load()

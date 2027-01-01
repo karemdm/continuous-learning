@@ -105,6 +105,25 @@ def test_the_images_to_suggest_for_are_reported_as_their_own_phase(tmp_path):
     assert phases[-1] == worker.PHASE_PREDICT and worker.PHASE_EMBEDDINGS in phases
 
 
+def test_the_count_of_the_support_shows_before_its_first_image_is_read(tmp_path):
+    out = io.StringIO()
+    worker.Family(spec_of(tmp_path, predict=[], validation=[])).fit(Session("j1", out))
+    lines = [json.loads(line) for line in out.getvalue().splitlines() if line.strip().startswith("{")]
+    counts = [(line["done"], line["total"]) for line in lines if line.get("phase") == worker.PHASE_EMBEDDINGS]
+    assert counts[0] == (0, 3)
+
+
+def test_a_large_photo_is_read_with_its_shorter_side_at_the_input_of_sam_unless_masks_are_kept(
+    tmp_path, make_image
+):
+    family = worker.Family(spec_of(tmp_path))
+    photo = str(make_image(tmp_path / "big.jpg", size=(4096, 3072)))
+    side = worker._sam_masks.WORK_SIDE
+    assert family.picture(photo).shape == (side, side * 4 // 3, 3)
+    family.keep_masks = True  # the masks of the regions have the size of the image
+    assert family.picture(photo).shape == (3072, 4096, 3)
+
+
 def test_a_second_prediction_reads_the_regions_from_the_cache(tmp_path):
     targets = [picture(tmp_path / "t" / "9.png", 70, (20, 10, 44, 34))]
     spec = spec_of(tmp_path, predict=targets, cache=str(tmp_path / "cache"))

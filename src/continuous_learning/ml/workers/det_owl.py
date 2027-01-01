@@ -93,7 +93,7 @@ class Family(det_matching.Family):  # type: ignore[misc,unused-ignore]  # a sibl
             except (OSError, ValueError, KeyError):
                 pass
         try:
-            rgb = np.asarray(_embedding.decode(str(item["path"])))
+            rgb = self.picture(str(item["path"]))
         except _embedding.UNREADABLE as error:
             _common.warn_unreadable(session, image_id, error)
             return None
