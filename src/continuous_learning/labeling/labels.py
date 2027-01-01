@@ -24,7 +24,7 @@ polygons or masks needs no migration::
   so a model job never makes a person's edit fail. ``updated`` is the light history: who (the provenance) and
   when of the last change, and ``via`` how it was made when known (``click`` or ``key`` on the Label screen,
   ``accept``, ``correct``, ``reject`` and ``undo`` of a review, ``batch`` for a selection, ``import`` for an
-  imported dataset).
+  imported dataset, ``interpolate`` for the boxes filled between the keyframes of a track).
 - ``history`` (only once a class was replaced or cleared): the classes the image had before, oldest first,
   each with who replaced it and when (``{"class", "source", "at", "via"?, "replaced_at", "replaced_by",
   "replaced_via"?}``), so a changed label can always be traced. It keeps the last ``HISTORY_MAX`` items. The
@@ -88,6 +88,7 @@ a project removes its label file (every annotation type); a label of an image th
 (a crash between the two steps) is ignored everywhere.
 """
 
+from continuous_learning.labeling.boxes.tracks import TrackLabels
 from continuous_learning.labeling.classes.answers import ClassAnswers
 from continuous_learning.labeling.classes.drop import SuggestionDrops
 from continuous_learning.labeling.classes.imports import ClassImports
@@ -98,7 +99,14 @@ from continuous_learning.labeling.shapes.imports import ShapeImports
 
 
 class Labels(
-    ClassAnswers, ClassImports, LabelQueries, ClassSuggestions, ShapeImports, SuggestionDrops, ObjectMoves
+    ClassAnswers,
+    ClassImports,
+    LabelQueries,
+    ClassSuggestions,
+    ShapeImports,
+    SuggestionDrops,
+    ObjectMoves,
+    TrackLabels,
 ):
     """The labels of the annotation types of the projects of a workspace.
 

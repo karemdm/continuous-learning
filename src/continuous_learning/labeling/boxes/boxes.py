@@ -9,6 +9,13 @@ A box may carry the flags ``occluded``, ``truncated`` and ``difficult`` (``"occl
 is off is not stored, so a label without them reads as all off and is never migrated. A flag only describes
 the object: it changes neither the provenance nor what a family learns.
 
+A box on a frame of a video may carry ``track`` (an integer from 1): the identity of one object across the
+frames of that video (the same number on another video is another object). A box without it is not tracked.
+A box that interpolation filled between two keyframes of its track (``tracks.py``) carries ``interpolated:
+true``: it is a suggestion, so it is not an example (``is_example``) until a person moves, resizes or
+reclassifies it, or confirms it. Both keys are stored only when set, so a label without tracks is written
+as before.
+
 ``bbox`` is ``[x, y, width, height]`` relative to the image (0 to 1, origin at the top left), so it does not
 depend on the size the image is shown at. ``class`` is the stable class id, never a name.
 
@@ -17,9 +24,11 @@ it into the stored list:
 
 - A box whose id the label already has keeps its provenance, its time and its ``from`` when nothing changed.
   When its class or geometry changed, a box a person drew stays ``human`` (or ``corrected``), and a box that
-  came from a model (``confirmed`` or ``accepted_batch``) becomes ``corrected``.
+  came from a model (``confirmed`` or ``accepted_batch``) becomes ``corrected``; an interpolated box loses its
+  mark. Its flags and its track may change alone (they describe the box, the provenance stays), and
+  ``interpolated: false`` confirms an interpolated box as it is.
 - A box with a new id (or no id, which gets the next ``o<n>``) is stored with the provenance the client sent
-  (``human`` by default); it must be one that can be a label.
+  (``human`` by default); it must be one that can be a label. A client never makes a box interpolated.
 - Coordinates are clamped to the image and rounded to 1e-6. A box with a side of zero, negative or under one
   pixel of the image is ``box_degenerate``; a box with nothing left inside the image is ``box_outside``;
   anything that is not four finite numbers, or an id used twice, is ``box_invalid``.
@@ -59,6 +68,9 @@ SAME_PIXELS = 1.0  # a box that moved less than this on every side is the same b
 FROM_MODEL: frozenset[str] = frozenset({CONFIRMED, ACCEPTED_BATCH})
 
 FLAGS: tuple[str, ...] = ("occluded", "truncated", "difficult")  # the flags of a box or a polygon
+TRACK = "track"  # the identity of an object across the frames of a video
+INTERPOLATED = "interpolated"  # a box filled between two keyframes of its track, until a person edits it
+TRACK_MAX = 1_000_000  # the highest track number
 
 BBox = tuple[float, float, float, float]
 
@@ -103,6 +115,9 @@ class BoxInput:
         source: the provenance of a new box (ignored for a box the label already has).
         via: where a new box came from when it is not drawn (``import``), else None.
         flags: the flags that are on (names among ``FLAGS``); None keeps those the stored box has.
+        track: the track of the box (from 1), 0 for none, or None to keep the one the stored box has.
+        interpolated: False confirms a stored interpolated box as it is; True or None keeps its mark. A new
+            box is never interpolated.
     """
 
     box_id: str | None
@@ -111,6 +126,54 @@ class BoxInput:
     source: str = "human"
     via: str | None = None
     flags: frozenset[str] | None = None
+    track: int | None = None
+    interpolated: bool | None = None
+
+
+def track_of(item: Mapping[str, object]) -> int | None:
+    """Read the track of a stored box.
+
+    Args:
+        item: a stored object.
+
+    Returns:
+        Its track number, or None when it has none (or a value that is not a track).
+    """
+    value = item.get(TRACK)
+    if isinstance(value, int) and not isinstance(value, bool) and 1 <= value <= TRACK_MAX:
+        return value
+    return None
+
+
+def is_interpolated(item: Mapping[str, object]) -> bool:
+    """Tell whether a stored box was filled by interpolation and no person edited or confirmed it.
+
+    Args:
+        item: a stored object.
+
+    Returns:
+        True when it carries ``interpolated: true``.
+    """
+    return item.get(INTERPOLATED) is True
+
+
+def with_track(data: JsonObject, track: int | None, interpolated: bool = False) -> JsonObject:
+    """Give an object its track and its interpolated mark (each stored only when set).
+
+    Args:
+        data: a stored object.
+        track: the track, or None (or 0) for none.
+        interpolated: True to mark the box as filled by interpolation.
+
+    Returns:
+        A copy of ``data`` with ``track`` and ``interpolated`` set, or absent when off.
+    """
+    out = {key: value for key, value in data.items() if key not in (TRACK, INTERPOLATED)}
+    if track:
+        out[TRACK] = track
+    if interpolated:
+        out[INTERPOLATED] = True
+    return out
 
 
 def clean_bbox(bbox: Sequence[float], index: int, width: int, height: int) -> BBox:
@@ -158,6 +221,7 @@ def box_json(
     at: str,
     via: str | None = None,
     flags: Iterable[str] = (),
+    track: int | None = None,
 ) -> JsonObject:
     """Build the stored shape of a box.
 
@@ -169,9 +233,10 @@ def box_json(
         at: when it was drawn or last changed, ISO 8601 UTC.
         via: ``import`` for a box that came with an imported dataset, else None (nothing is stored).
         flags: the flags that are on (only those are stored).
+        track: the track of the box, or None.
 
     Returns:
-        The JSON object (``via`` and the flags only when set).
+        The JSON object (``via``, the flags and the track only when set).
     """
     data: JsonObject = {
         "id": box_id,
@@ -183,7 +248,27 @@ def box_json(
     }
     if via is not None:
         data["via"] = via
-    return with_flags(data, flags)
+    return with_track(with_flags(data, flags), track)
+
+
+def described(old: JsonObject, item: BoxInput) -> JsonObject:
+    """Give a stored box the flags, the track and the mark a client sent when its class and geometry stayed.
+
+    These describe the box, so its provenance and its time stay.
+
+    Args:
+        old: the stored box.
+        item: the box as the client sent it.
+
+    Returns:
+        ``old`` itself when nothing changed, else a copy with the new flags, track and mark.
+    """
+    flags = flags_of(old) if item.flags is None else item.flags
+    track = track_of(old) if item.track is None else item.track
+    mark = is_interpolated(old) and item.interpolated is not False
+    if (flags, track, mark) == (flags_of(old), track_of(old), is_interpolated(old)):
+        return dict(old)
+    return with_track(with_flags(old, flags), track, mark)
 
 
 def merge_boxes(
@@ -222,13 +307,13 @@ def merge_boxes(
             box_id = item.box_id if item.box_id is not None else next_object_id(taken)
             taken.add(box_id)
             boxes.append(
-                box_json(box_id, item.class_id, bbox, item.source, stamp, item.via, item.flags or ())
+                box_json(
+                    box_id, item.class_id, bbox, item.source, stamp, item.via, item.flags or (), item.track
+                )
             )
             continue
         if old.get("class") == item.class_id and [float(v) for v in old.get("bbox", [])] == list(bbox):
-            # Only a flag may differ: it describes the box, so the provenance and the time stay.
-            flags = flags_of(old) if item.flags is None else item.flags
-            boxes.append(with_flags(old, flags) if flags_of(old) != flags else dict(old))
+            boxes.append(described(old, item))
             continue
         source = str(old.get("source"))
         changed = box_json(
@@ -238,6 +323,7 @@ def merge_boxes(
             CORRECTED if source in FROM_MODEL else source,
             stamp,
             flags=flags_of(old) if item.flags is None else item.flags,
+            track=track_of(old) if item.track is None else item.track,
         )
         if "from" in old:
             changed["from"] = old["from"]
@@ -344,7 +430,7 @@ def reference_objects(items: Sequence[BoxInput], width: int, height: int) -> tup
     """Build the boxes of a reference label: ``{id, kind, class, bbox}`` with ids ``r1``, ``r2``...
 
     A reference box has no provenance and no time: it is what the dataset says, kept to measure.
-    Its flags stay.
+    Its flags and its track stay.
 
     Args:
         items: the boxes, ``bbox`` relative to the image.
@@ -360,14 +446,17 @@ def reference_objects(items: Sequence[BoxInput], width: int, height: int) -> tup
         BoxOutside: if a box is outside the image.
     """
     return tuple(
-        with_flags(
-            {
-                "id": f"{REFERENCE_PREFIX}{index + 1}",
-                "kind": BOX,
-                "class": item.class_id,
-                "bbox": list(clean_bbox(item.bbox, index, width, height)),
-            },
-            item.flags or (),
+        with_track(
+            with_flags(
+                {
+                    "id": f"{REFERENCE_PREFIX}{index + 1}",
+                    "kind": BOX,
+                    "class": item.class_id,
+                    "bbox": list(clean_bbox(item.bbox, index, width, height)),
+                },
+                item.flags or (),
+            ),
+            item.track,
         )
         for index, item in enumerate(items)
     )
@@ -391,7 +480,7 @@ def box_counts(objects: Sequence[JsonObject]) -> tuple[tuple[str, int], ...]:
 
 
 def held_counts(objects: Sequence[JsonObject]) -> tuple[tuple[str, int], ...]:
-    """Count, per class, the boxes that are not examples: a model made them and nobody chose them as one.
+    """Count, per class, the boxes that are not examples: a model or interpolation made them, no person chose.
 
     Args:
         objects: the objects of a label.
@@ -402,7 +491,7 @@ def held_counts(objects: Sequence[JsonObject]) -> tuple[tuple[str, int], ...]:
     """
     counts: dict[str, int] = {}
     for item in objects:
-        if item.get("kind") == BOX and item.get("source") not in REVIEWED_SOURCES and not opted_in(item):
+        if item.get("kind") == BOX and not is_example(item):
             class_id = str(item.get("class"))
             counts[class_id] = counts.get(class_id, 0) + 1
     return tuple(counts.items())
@@ -428,8 +517,11 @@ def is_example(box: JsonObject) -> bool:
         box: a stored box.
 
     Returns:
-        True for a box a person made, corrected or confirmed, or a bulk-accepted box chosen as an example.
+        True for a box a person made, corrected or confirmed, or a bulk-accepted box chosen as an example;
+        never for an interpolated box no person edited or confirmed.
     """
+    if is_interpolated(box):
+        return False
     return box.get("source") in REVIEWED_SOURCES or opted_in(box)
 
 

@@ -23,6 +23,7 @@ from continuous_learning.core import disk_space
 from continuous_learning.core.errors_archive import ArchiveDamaged, ArchiveInvalid, ArchiveNewerFormat
 from continuous_learning.core.errors_projects import DiskSpaceLow, NameTaken, TypeUnknown
 from continuous_learning.core.workspace import Workspace
+from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.projects import projects as projects_module
 from continuous_learning.projects.image_records import Candidate
 from continuous_learning.projects.projects import Projects
@@ -472,3 +473,19 @@ def test_no_project_is_listed_until_every_file_is_written(kit, tmp_path):
         assert seen and all(listed == [] for listed in seen)
         assert [project.id for project in projects.list_projects()] == [report.project]
         assert not any((workspace.root / "tmp").iterdir())
+
+
+def test_the_boxes_of_a_track_keep_their_track_and_their_mark(video_kit, tmp_path):
+    kit = video_kit
+    kit.projects.add_type(kit.pid, "detection")
+    walker = kit.classes.add(kit.pid, "Walker", annotation_type="detection").id
+    first = sorted(kit.images.load(kit.pid))[0]
+    kit.labels.set_boxes(kit.pid, first, [BoxInput(None, walker, [0.1, 0.1, 0.5, 0.5], track=7)], 0)
+    path = kit.labels.path_of(kit.pid, first)
+    stored = read(path)
+    stored["types"]["detection"]["objects"][0]["interpolated"] = True
+    path.write_text(json.dumps(stored), encoding="utf-8")
+    write_archive(kit.projects, kit.pid, tmp_path / "a.zip", ArchiveOptions())
+    report = import_archive(kit.projects, tmp_path / "a.zip", no_progress, never)
+    box = kit.labels.get(report.project, first, annotation_type="detection").objects[0]
+    assert (box["track"], box["interpolated"]) == (7, True)
