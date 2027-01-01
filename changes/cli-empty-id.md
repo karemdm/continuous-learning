@@ -1,0 +1,1 @@
+- The command line refuses an empty project, job, type or copy id with a message naming the argument, and a redirect from the server is no longer taken as a success.

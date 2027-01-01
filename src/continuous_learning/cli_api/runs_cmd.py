@@ -12,6 +12,7 @@ from continuous_learning.cli_api.runner import (
     project_options,
     resolve_type,
     run_command,
+    typed_id,
 )
 from continuous_learning.cli_api.transport import Transport
 
@@ -40,7 +41,11 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     add_type_option(runs)
     remove = runs.add_mutually_exclusive_group()
     remove.add_argument(
-        "--delete", default=None, metavar="JOB", help="delete this paused, canceled or failed run"
+        "--delete",
+        default=None,
+        type=typed_id,
+        metavar="JOB",
+        help="delete this paused, canceled or failed run",
     )
     remove.add_argument(
         "--delete-stopped",

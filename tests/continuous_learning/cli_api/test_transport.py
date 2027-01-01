@@ -100,6 +100,12 @@ def test_an_error_status_without_json_still_raises():
     assert (info.value.code, info.value.detail) == ("unknown", "HTTP 500")
 
 
+def test_a_redirect_is_not_a_success():
+    with pytest.raises(ApiError) as info:
+        reply_or_error(307, b"")
+    assert (info.value.status, info.value.detail) == (307, "HTTP 307")
+
+
 def test_a_good_status_gives_the_json_or_none():
     assert reply_or_error(200, b'{"a": 1}') == {"a": 1}
     assert reply_or_error(204, b"") is None

@@ -209,7 +209,9 @@ def project_options(inherited: bool = False) -> list[argparse.ArgumentParser]:
         The parsers to pass as ``parents=``: ``--json``, ``--port``, ``--home``, the required ``--project``.
     """
     scope = argparse.ArgumentParser(add_help=False)
-    scope.add_argument("--project", required=True, metavar="ID", help="the project id (see projects list)")
+    scope.add_argument(
+        "--project", required=True, type=typed_id, metavar="ID", help="the project id (see projects list)"
+    )
     return [common_options(inherited), scope]
 
 
@@ -219,7 +221,7 @@ def add_type_option(parser: argparse.ArgumentParser) -> None:
     Args:
         parser: the parser of the command.
     """
-    parser.add_argument("--type", default=None, help=TYPE_HELP)
+    parser.add_argument("--type", default=None, type=typed_id, help=TYPE_HELP)
 
 
 def resolve_type(transport: Transport, args: argparse.Namespace) -> str:
@@ -275,6 +277,23 @@ def typed_path(text: str) -> Path:
     if not text.strip():
         raise argparse.ArgumentTypeError("give a path; an empty one is not the current folder")
     return Path(text)
+
+
+def typed_id(text: str) -> str:
+    """Read an id argument (a project, a job, a type, a copy), refusing an empty one.
+
+    Args:
+        text: the argument as typed.
+
+    Returns:
+        The id as typed.
+
+    Raises:
+        argparse.ArgumentTypeError: if it is empty or only spaces (the path would end in ``/``).
+    """
+    if not text.strip():
+        raise argparse.ArgumentTypeError("give an id; an empty one names nothing")
+    return text
 
 
 def add_no_wait_option(parser: argparse.ArgumentParser, when: str = "") -> None:

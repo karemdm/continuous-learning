@@ -12,6 +12,7 @@ from continuous_learning.cli_api.runner import (
     id_segment,
     local_time,
     run_command,
+    typed_id,
 )
 from continuous_learning.cli_api.transport import InProcessTransport, Transport
 from continuous_learning.core.errors import texts
@@ -52,7 +53,9 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         help="list the jobs",
         description="List the jobs, newest first.",
     )
-    listing.add_argument("--project", default=None, metavar="ID", help="only the jobs of this project")
+    listing.add_argument(
+        "--project", default=None, type=typed_id, metavar="ID", help="only the jobs of this project"
+    )
     listing.add_argument(
         "--state",
         action="append",
@@ -89,7 +92,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             help=text,
             description=f"{text[0].upper()}{text[1:]}.",
         )
-        action.add_argument("job", metavar="JOB", help="the job id, for example j0012")
+        action.add_argument("job", type=typed_id, metavar="JOB", help="the job id, for example j0012")
         if name == "resume":
             add_no_wait_option(action)
     clear = actions.add_parser(
@@ -99,7 +102,9 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         description="Clear the finished jobs (done, failed, canceled) from the history; waiting, running,"
         " paused and interrupted jobs stay.",
     )
-    clear.add_argument("--project", default=None, metavar="ID", help="only the jobs of this project")
+    clear.add_argument(
+        "--project", default=None, type=typed_id, metavar="ID", help="only the jobs of this project"
+    )
 
 
 def limit_argument(value: str) -> int:

@@ -13,6 +13,7 @@ from continuous_learning.cli_api.runner import (
     project_options,
     resolve_type,
     run_command,
+    typed_id,
     typed_path,
 )
 from continuous_learning.cli_api.transport import Transport
@@ -76,7 +77,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             "masks or mask_classes (default: coco)"
         ),
     )
-    export.add_argument("--type", default=None, help=TYPE_HELP)
+    export.add_argument("--type", default=None, type=typed_id, help=TYPE_HELP)
     export.add_argument(
         "--reference",
         action="store_true",
