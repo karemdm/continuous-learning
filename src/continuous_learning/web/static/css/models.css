@@ -358,6 +358,29 @@
 .curve-legend li { display: flex; align-items: center; gap: var(--space-2); }
 .curve-key { inline-size: 28px; block-size: 14px; flex: none; overflow: visible; }
 .curve-key .chart-dot { stroke: none; }
+/* versions that learned from the same number of examples: a ranked list, each named, on one scale from 0 to 1 */
+.curve-rank {
+  display: grid;
+  grid-template-columns: auto auto minmax(6rem, max-content) minmax(8rem, 1fr) auto auto;
+  gap: var(--space-2) var(--space-3);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+.curve-rank-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
+.curve-rank-name { font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; }
+.curve-rank-family { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.curve-rank-track { position: relative; block-size: 14px; border-radius: var(--radius-pill); background: var(--surface-2); }
+.curve-rank-band {
+  position: absolute; inset-block: 4px; inset-inline-start: var(--low); inline-size: calc(var(--high) - var(--low));
+  border-radius: var(--radius-pill); background: color-mix(in srgb, var(--tone) 35%, transparent);
+}
+.curve-rank-dot {
+  position: absolute; inset-block-start: 2px; inset-inline-start: calc(var(--at) - 5px);
+  inline-size: 10px; block-size: 10px; border-radius: 50%; background: var(--tone);
+}
+.curve-rank .curve-key { inline-size: 14px; }
 
 /* ---------- Models and Evaluate of a type with no models yet: the standard empty state, centred ---------- */
 
