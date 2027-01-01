@@ -11,19 +11,21 @@ writes one JSON object per line and per image it predicted::
 a ``bad_image`` warning). The core trusts nothing in the file: ``read_boxes`` refuses a line that breaks the
 format with ``worker_protocol`` (an id that was not asked for or is repeated, a class of another job, a score
 out of range, a box that is not four finite numbers), and drops a box with no area or outside the image after
-clamping it to the image, as a box a person draws (``labeling/boxes.clean_bbox``).
+clamping it to the image, as a box a person draws (``labeling/boxes/boxes.clean_bbox``).
 
 ``clean_boxes`` then applies what every family gets from the core, whether or not it did it itself (both
 steps change nothing on boxes that already pass them): the score threshold, non-maximum suppression per class
 (a box that overlaps a better box of its class by ``nms_iou`` or more goes) and at most ``MAX_DETECTIONS``
 boxes per image, best first.
 
-``drop_contained`` is a step of the suggestions only (``ml/detect.answers_from``), never of the measure: an
-Uncertain box that lies for the most part (``CONTAIN_SHARE`` of its own area) inside a better box of its class
-is a part of the same object (the legs or the head of a person boxed twice), so it is not suggested. NMS keeps
-it because the IoU of a small box with a large one is low whatever the containment. A Likely box always stays
-(two objects of a class can sit one in front of the other), and so does a box that scores higher than the one
-around it (a large low box around several sure ones is the doubtful one, and a person rejects it).
+``drop_contained`` is a step of the suggestions only (``ml/detection/detect.answers_from``), never of the
+measure:
+an Uncertain box that lies for the most part (``CONTAIN_SHARE`` of its own area) inside a better box of its
+class is a part of the same object (the legs or the head of a person boxed twice), so it is not suggested.
+NMS keeps it because the IoU of a small box with a large one is low whatever the containment. A Likely box
+always stays (two objects of a class can sit one in front of the other), and so does a box that scores
+higher than the one around it (a large low box around several sure ones is the doubtful one, and a person
+rejects it).
 """
 
 import json

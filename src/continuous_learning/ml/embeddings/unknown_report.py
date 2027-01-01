@@ -99,8 +99,8 @@ def unknown_report(images: Images, labels: Labels, project_id: str, annotation_t
         ``{model, unknown, ignored, ignored_ids, clusters, batches}``: ``model`` is the version the
         suggestions come from (None while there is none, then the rest is empty), ``unknown`` the "Don't know"
         images not ignored, ``ignored`` how many are left out (``ignored_ids`` says which), ``clusters`` the
-        groups ``{id, size, images, sample}`` and ``batches`` the items of ``ml/unknown.batch_shares`` with
-        the name of the folder as ``batch``, never its path.
+        groups ``{id, size, images, sample}`` and ``batches`` the items of
+        ``ml/embeddings/unknown.batch_shares`` with the name of the folder as ``batch``, never its path.
     """
     project_dir = images.projects.path_of(project_id)
     model = suggesting_version(project_dir, annotation_type)

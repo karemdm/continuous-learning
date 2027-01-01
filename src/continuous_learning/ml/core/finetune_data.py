@@ -172,7 +172,7 @@ def measure_answers(
     Returns:
         The measure of ``ml/measure/measure.py`` with ``without_answer``: reference images that got no answer,
         and ``similar_to_example``: reference images left out because their near-duplicate group holds an
-        example (``ml/core/groups.kept_apart``).
+        example (``data/groups.kept_apart``).
     """
     truth, answered, levels, group_ids = [], [], [], []
     kept, left_out = kept_apart(entries, examples, groups)
