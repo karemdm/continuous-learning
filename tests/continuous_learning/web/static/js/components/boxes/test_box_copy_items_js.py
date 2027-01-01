@@ -18,7 +18,8 @@ def test_a_copied_polygon_and_box_are_fresh_objects_of_the_person_and_a_mask_is_
     const holes = [[[0.15, 0.15], [0.2, 0.15], [0.17, 0.2]]];
     const bbox = [0.1, 0.1, 0.3, 0.4];
     const polygon = { id: "p1", kind: "polygon", class_id: "c1", points, holes, bbox, source: "model" };
-    const box = { id: "b1", class_id: "c2", bbox: [0.1, 0.2, 0.3, 0.4], source: "accepted" };
+    const box = { id: "b1", class_id: "c2", bbox: [0.1, 0.2, 0.3, 0.4], source: "accepted", track: 5 };
+    box.interpolated = true;
     const mask = { id: "m1", kind: "mask", class_id: "c1", bbox: [0, 0, 1, 1], source: "model", png: "x" };
     const bad = { id: "bad", kind: "mask", class_id: "c1", bbox: [0, 0, 1, 1], source: "human" };
     const out = await mod.copiedItems(s, { id: "img 1" }, [polygon, box, mask, bad]);
@@ -35,6 +36,7 @@ def test_a_copied_polygon_and_box_are_fresh_objects_of_the_person_and_a_mask_is_
     assert all(item["source"] == "human" and "id" not in item for item in (polygon, box, mask))
     assert (polygon["kind"], polygon["class_id"], polygon["bbox"]) == ("polygon", "c1", [0.1, 0.1, 0.3, 0.4])
     assert "kind" not in box and box["class_id"] == "c2"
+    assert box["track"] == 5 and "interpolated" not in box  # the same object, drawn by the person
     assert mask["kind"] == "mask" and mask["bits"] == {"key": 1} and "png" not in mask
     assert len(shown["out"]) == 3  # the mask that cannot be read is left out
     assert shown["urls"] == [
