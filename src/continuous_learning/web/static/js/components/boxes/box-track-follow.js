@@ -102,7 +102,7 @@ async function startFollow(s, image, track, direction) {
     return await api(path, { method: "POST", body, quiet: true });
   } catch (error) {
     if (error instanceof ApiError && error.code === NEEDS_CONSENT) {
-      return (await s.follow.consent(error)) ? api(path, { method: "POST", body: { ...body, consent: true }, quiet: true }) : null;
+      return (await s.follow.consent(error, "ui.sam.consent_follow")) ? api(path, { method: "POST", body: { ...body, consent: true }, quiet: true }) : null;
     }
     if (error instanceof ApiError && error.code === NEEDS_COMPONENT && error.params?.extra) {
       showToast(t("ui.sam.needs_component", { name: componentName(String(error.params.extra)) }), { kind: "error" });

@@ -40,7 +40,7 @@ taking something away follows one rule: **Delete / Apagar** destroys data (a box
    info). The area colour is only a small accent on the navigation ("I am somewhere else").
 6. **Full width**: panels (list | tool | context); no narrow centred column. Prose is capped at 72ch; grids and
    forms use the whole screen.
-7. **Every dialog has a visible Close button** (X and a "Close" text button), Esc closes, focus returns to the trigger.
+7. **Every dialog has a visible way out**: the X, plus a "Close" text button beside its actions when it has some (a dialog with no action shows the X alone and no footer); Esc closes, focus returns to the trigger.
    Browser Back or Forward closes the open dialog, so it never stays over another page.
 8. **Few clicks**: the main path of each screen is one large primary button, always in the same corner (bottom right
    of the action panel; a fixed bar on mobile).
@@ -165,9 +165,9 @@ actions of the page are commands too: **Learn and suggest** (Data, Label, Models
 and **Export** (an import waits while another runs; a command that the page cannot do now says why, as its button
 does). Inside a project the palette also lists its **classes** (a class opens Data with that class) and, from two
 characters, **images by file name** (up to 8, read from the server after a short pause; one opens Data on that
-image). Each result shows its kind (Command, Project, Class or Image) and its keys (not on a phone). Typing filters by name (case and accents
+image). Each result sits under its kind (Commands, Projects, Classes, Images) and shows its keys (not on a phone); a project names its annotation types and marks the open one with "Current". Typing filters by name (case and accents
 ignored, best matches first, at most 40 shown), the arrows move, Enter or a click runs the result, and a line says how
-many results there are. It is a dialog like the others: a visible Close, Esc, a click on the backdrop and Back close it,
+many results there are (always visible under the list). It is a light panel without a title or X: Esc, a click on the backdrop and Back close it,
 the focus returns to where it was, and it leaves the page when it closes. It never opens from a text field or over
 another dialog. The texts are `ui.palette.*`.
 
@@ -1308,10 +1308,10 @@ of the first of them, so its provenance follows the rule of any edit. A mix of c
 as the "N pieces" of the Shapes tab) the strip adds "Split"; each piece becomes a mask of the same class, largest first.
 Every part drops the track (it is no longer one object across the frames), the largest keeps the id and a new part
 made from a model's object is `corrected`, so a bulk-accepted guess never comes back as a person's. One undo step.
-**Clean up**: with at least one mask on the image the strip adds "Clean up…", a dialog with a size in pixels of the
+**Clean up**: with at least one mask on the image the strip adds "Holes and specks…" ("Buracos e pedaços…"), a dialog titled "Remove holes and specks" ("Remover buracos e pedaços") with a size in pixels of the
 image (50 to start, the last one used next time) and, updated as it changes, how many holes and loose pieces under
 that size the selected masks (or every mask of the image when none is selected) would lose. The largest piece of a
-mask always stays. Apply is off while there is nothing to remove; a cleaned mask drops the interpolated frames of its
+mask always stays. Remove is off while there is nothing to remove, and the line under the size says so ("Nothing to remove at this size. Try a larger value."); a cleaned mask drops the interpolated frames of its
 track and follows the provenance rule of any edit. One undo step.
 **Click-to-segment** (built) `S`: a click adds a positive point (a black `+` in a white circle), a right click or
 Alt+click a negative one (a `−` in a diamond); the markers use the black and white ring, never the colours of

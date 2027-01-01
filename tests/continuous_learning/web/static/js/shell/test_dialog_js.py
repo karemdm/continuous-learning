@@ -20,7 +20,7 @@ def test_every_dialog_is_removed_without_waiting_for_the_close_event():
         + """
         Element.prototype.close = function () { this.open = false; };
         const log = [];
-        const { element } = mod.openDialog({ title: "T", body: "body", onClose: () => log.push("closed") });
+        const { element } = mod.openDialog({ title: "T", body: "body", actions: [{ label: "Go" }], onClose: () => log.push("closed") });
         const open = document.body.contains(element);
         footButtons(element)[0].click();
         const afterButton = { inPage: document.body.contains(element), log: [...log] };
@@ -75,14 +75,16 @@ def test_enter_in_a_field_presses_the_primary_button_of_the_open_dialog_and_othe
 
 
 @needs_node
-def test_a_dialog_has_a_close_button_the_actions_after_it_and_one_open_at_a_time():
+def test_a_dialog_with_actions_has_a_close_button_before_them_and_one_without_has_the_x_alone():
     shown = dom_run(
         MODULE,
         SETUP
         + """
         const first = mod.openDialog({ title: "One", body: "a", actions: [{ label: "Save" }, { label: "Back", start: true }] });
         const second = mod.openDialog({ title: "Two", body: "b", closeButton: false, actions: [{ label: "Go" }] });
+        const third = mod.openDialog({ title: "Three", body: "c" });
         return {
+          bare: { foot: third.element.querySelector(".dialog-foot"), x: third.element.querySelector(".dialog-head button") !== null },
           labels: labels(first.element),
           start: footButtons(first.element)[2].classList.contains("dialog-foot-start"),
           firstGone: document.body.contains(first.element),
@@ -95,6 +97,10 @@ def test_a_dialog_has_a_close_button_the_actions_after_it_and_one_open_at_a_time
     )
     assert shown["labels"] == ["ui.close", "Save", "Back"] and shown["start"] is True
     assert shown["firstGone"] is False and shown["secondLabels"] == ["Go"]
+    assert shown["bare"] == {
+        "foot": None,
+        "x": True,
+    }  # no action: the X is the one way out, and no empty footer
     assert shown["title"] == "Two" and shown["labelled"] is True and shown["x"] == "ui.close"
 
 

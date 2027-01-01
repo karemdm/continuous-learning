@@ -242,7 +242,7 @@ export function segmentService(s) {
     outline: (body) => api(`${path}/outline`, { method: "POST", body, quiet: true }),
     job: (id) => api(`/api/jobs/${encodeURIComponent(id)}`, { quiet: true }),
     cancel: cancelJob,
-    consent: (error) => askConsent(error.params, "ui.sam.consent_accept", `${SAM_NAMES[error.params?.component] ?? "SAM 2.1"} ${error.params?.variant ?? ""}`.trim()),
+    consent: (error, accept = "ui.sam.consent_accept") => askConsent(error.params, accept, `${SAM_NAMES[error.params?.component] ?? "SAM 2.1"} ${error.params?.variant ?? ""}`.trim()),
     close: () => navigator.sendBeacon?.("/api/ml/sam/close"),
   };
 }

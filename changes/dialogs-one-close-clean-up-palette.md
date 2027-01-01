@@ -1,0 +1,1 @@
+- Dialogs without an action show only the X (no duplicate Close and no empty footer); the mask clean-up reads "Remover buracos e pedaços" with a full sentence and says why nothing can be removed; following a track offers "Download and follow"; the palette shows its result count and names each project's types and the open one.

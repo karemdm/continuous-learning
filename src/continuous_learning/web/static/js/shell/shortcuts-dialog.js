@@ -110,7 +110,6 @@ function redrawShortcuts(s) {
   element.querySelector(".dialog-title").textContent = t("ui.hotkeys.title");
   element.querySelector(".dialog-body").replaceChildren(buildBody());
   element.querySelector(".dialog-head .btn").setAttribute("aria-label", t("ui.close"));
-  element.querySelector(".dialog-foot .btn").textContent = t("ui.close");
 }
 
 /**

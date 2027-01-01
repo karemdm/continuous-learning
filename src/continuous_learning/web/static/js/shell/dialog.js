@@ -1,8 +1,9 @@
 /**
  * Modal dialogs on the native `<dialog>` element.
  *
- * Every dialog has a title, an "X" button and a "Close" text button (both visible), closes with Esc and with
- * a click on the backdrop, keeps the Tab key inside, and gives the focus back to the element that opened it.
+ * Every dialog has a title and an "X" button, closes with Esc and with a click on the backdrop, keeps the Tab key
+ * inside, and gives the focus back to the element that opened it. A dialog with actions also has a "Close" text
+ * button beside them (the way out of the question); a dialog with none has the "X" alone and no footer.
  * Only one is open at a time: opening another closes the first. On phones the CSS shows it as a bottom sheet.
  * @module shell/dialog
  */
@@ -111,11 +112,11 @@ export function confirmOnEnter(event) {
  * @param {string} [options.initialFocus] - CSS selector of the element that gets the focus (default: the
  *   first control of the body, else the first button).
  * @param {Function} [options.onClose] - called once when the dialog has closed, by any means.
- * @param {boolean} [options.closeButton=true] - show the "Close" text button; a dialog with a Back button leaves it
- *   out (the "X" and Esc still close it).
+ * @param {boolean} [options.closeButton] - show the "Close" text button: by default only when there are `actions`
+ *   (a real way out beside them); a dialog with a Back button leaves it out (the "X" and Esc still close it).
  * @returns {{element: HTMLDialogElement, close: Function}} the dialog and a function that closes it.
  */
-export function openDialog({ title, body, actions = [], initialFocus, onClose, closeButton = true }) {
+export function openDialog({ title, body, actions = [], initialFocus, onClose, closeButton = actions.length > 0 }) {
   if (active) {
     active.close();
   }
@@ -183,7 +184,10 @@ export function openDialog({ title, body, actions = [], initialFocus, onClose, c
       close();
     }
   });
-  dialog.append(head, content, foot);
+  dialog.append(head, content);
+  if (closeButton || actions.length > 0) {
+    dialog.append(foot);
+  }
   document.body.append(dialog);
   dialog.showModal();
   const first = (initialFocus && content.querySelector(initialFocus)) || content.querySelector(FOCUSABLE);
