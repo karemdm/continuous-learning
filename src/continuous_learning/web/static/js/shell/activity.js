@@ -17,7 +17,7 @@ import { el } from "./dom.js";
 import { formatDate, formatDuration, formatNumber } from "./format.js";
 import { t } from "./i18n.js";
 import { icon } from "./icons.js";
-import { jobName, jobStep, kindOf } from "./job-names.js";
+import { jobName, jobStep, kindOf, labelsOnKnownImages } from "./job-names.js";
 import { cancelJob, resumeJob } from "./poll.js";
 import { modelsHref, projectHref } from "./routes.js";
 
@@ -193,8 +193,13 @@ function importResult(job) {
   if (job.kind !== "import_images" || job.state !== "done" || !counts) {
     return "";
   }
-  const parts = [t("ui.activity.result.added", { count: counts.added ?? 0 })];
-  if (counts.duplicates > 0) parts.push(t("ui.activity.result.duplicates", { count: counts.duplicates }));
+  const parts = [];
+  if (labelsOnKnownImages(counts, job.result.labels)) {
+    parts.push(t("ui.activity.result.labels_on_known", { count: job.result.labels.set }));  // not "0 added, 40 duplicates"
+  } else {
+    parts.push(t("ui.activity.result.added", { count: counts.added ?? 0 }));
+    if (counts.duplicates > 0) parts.push(t("ui.activity.result.duplicates", { count: counts.duplicates }));
+  }
   if (counts.refused > 0) parts.push(t("ui.activity.result.refused", { count: counts.refused }));
   const task = job.result.task?.name;
   return `${task ? `${task}: ` : ""}${parts.join(", ")}`;

@@ -30,7 +30,8 @@ SETUP = (
 const words = {
   "ui.activity.kind.ml_train": "Training", "ui.activity.kind.learn_and_suggest": "Learning",
   "ui.activity.kind.ml_embed": "Reading", "ui.activity.kind.import_images": "Import",
-  "ui.activity.kind.import_images.ended": "Imported", "ui.activity.kind.ml_train.ended": "Trained",
+  "ui.activity.kind.import_images.ended": "Imported", "ui.activity.kind.import_images.labels.ended": "Labels imported",
+  "ui.activity.result.labels_on_known.other": "{count} labels on images already in the project", "ui.activity.kind.ml_train.ended": "Trained",
   "ui.activity.phase.download": "Downloading the weights", "ui.activity.phase.load": "Loading the model",
   "ui.activity.waiting": "Waiting",
   "ui.activity.restarted": "Started again", "ui.activity.resumed": "Resumed: {done} of {total} done", "ui.activity.resumed_epochs": "Resumed: {done} of {total} epochs", "ui.activity.none": "Nothing", "ui.activity.none_here": "None here",
@@ -228,12 +229,18 @@ def test_a_finished_import_says_what_it_added_and_how_long_it_took():
         const texts = [
           job({ kind: "import_images", ...times, result: result({ added: 60, duplicates: 0, refused: 0 }) }),
           job({ kind: "import_images", ...times, result: result({ added: 0, duplicates: 1, refused: 0 }) }),
+          job({ kind: "import_images", ...times, result: { ...result({ added: 0, duplicates: 40 }), labels: { set: 40 } } }),
+          job({ kind: "import_images", ...times, result: { ...result({ added: 5, duplicates: 40 }), labels: { set: 40 } } }),
         ].map((item) => kindText(mod.jobRow(item)));
         return texts;
         """,
     )
     assert shown[0].startswith("ImportedTask 3: 60 added2 sec")
     assert shown[1].startswith("ImportedTask 3: 0 added, 1 duplicate2 sec")
+    assert shown[2].startswith("Labels importedTask 3: 40 labels on images already in the project2 sec")
+    assert shown[3].startswith(
+        "ImportedTask 3: 5 added, 40 duplicates2 sec"
+    )  # some images are new: the usual line
 
 
 @needs_node

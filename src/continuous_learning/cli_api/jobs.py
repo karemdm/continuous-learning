@@ -228,7 +228,8 @@ NOUNS = {
     "masks": ("mask", "masks"),
     "masks_found": ("mask kept with its image", "masks kept with their images"),
     "labels": ("label", "labels"),
-    "reference": ("kept to measure", "kept to measure"),
+    "reference": ("kept to measure (not used to teach)", "kept to measure (not used to teach)"),
+    "on_known": ("label on an image already in the project", "labels on images already in the project"),
     "boxes": ("box", "boxes"),
     "shapes": ("shape", "shapes"),
     "boxes_refused": ("box refused", "boxes refused"),
@@ -273,15 +274,22 @@ def import_counts(result: dict[str, Any]) -> list[str]:
     counts = result.get("counts") or {}
     labels = result.get("labels") or {}
     refused = sum((labels.get("refused") or {}).values())
-    parts = [f"{counts.get('added', 0)} added"]
+    only_labels = counts.get("added", 0) == 0 and counts.get("duplicates", 0) and labels.get("set", 0)
+    parts = (
+        counted([(labels.get("set", 0), "on_known")]) if only_labels else [f"{counts.get('added', 0)} added"]
+    )
     parts += counted(
-        [(counts.get(key, 0), key) for key in ("duplicates", "restored", "refused", "ignored", "unreadable")]
+        [
+            (counts.get(key, 0), key)
+            for key in ("duplicates", "restored", "refused", "ignored", "unreadable")
+            if not (only_labels and key == "duplicates")  # the images the labels went to, said above
+        ]
     )
     parts += counted([((result.get("video") or {}).get("skipped", 0), "similar")])
     parts += counted([(counts.get("masks", 0), "masks_found")])
     parts += counted(
         [
-            (labels.get("set", 0), "labels"),
+            (0 if only_labels else labels.get("set", 0), "labels"),
             (labels.get("reference", 0), "reference"),
         ]
     )
@@ -478,7 +486,8 @@ def version_counts(result: dict[str, Any]) -> list[str]:
 
     Returns:
         For example ``version m3 made, macro-F1 0.52 on 64 images kept to measure`` (micro-F1 for a
-        multi-label version); nothing without a version.
+        multi-label version), with ``(1 left out: nearly the same as an example)`` when images kept to measure
+        were left out of the measure; nothing without a version.
     """
     number = result.get("model")
     if not isinstance(number, int):
@@ -492,7 +501,11 @@ def version_counts(result: dict[str, Any]) -> list[str]:
         return [f"version m{number} made"]
     name = METRIC_NAMES.get(str(primary), str(primary))
     images = measured_images(measure)
-    return [f"version m{number} made, {name} {value:.2f} on {images} images kept to measure"]
+    text = f"version m{number} made, {name} {value:.2f} on {images} images kept to measure"
+    similar = measure.get("similar_to_example")
+    if isinstance(similar, int) and similar > 0:
+        text += f" ({similar} left out: nearly the same as an example)"
+    return [text]
 
 
 RESULT_COUNTS = {

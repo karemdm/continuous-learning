@@ -175,8 +175,8 @@ def test_the_end_of_an_import_or_an_export_is_one_line_with_its_counts(monkeypat
     assert capsys.readouterr().err.splitlines() == ["Importing images: 1 of 2"]  # "done" is not written twice
     assert (
         job_text(last)
-        == "Importing images: done (job j1): 0 added, 15 duplicates, 15 masks kept with their images, 1 label"
-        ", 1 class made"
+        == "Importing images: done (job j1): 1 label on an image already in the project, 15 masks kept with"
+        " their images, 1 class made"
     )
     written = {"folder": "/out", "counts": {"images": 126, "boxes": 894, "masks": 0}}
     assert job_text(job("j2", "done", written, kind="export_dataset")) == (
@@ -223,7 +223,8 @@ def test_the_end_of_an_import_counts_every_object_and_says_how_many_teach_and_ho
         "labels": {"set": 20, "reference": 72, "boxes": 21, "reference_boxes": 90},
     }
     assert job_text(job("j1", "done", boxes, kind="import_images")).endswith(
-        ": 94 added, 20 labels, 72 kept to measure, 111 boxes (21 teach, 90 kept to measure)"
+        ": 94 added, 20 labels, 72 kept to measure (not used to teach), "
+        "111 boxes (21 teach, 90 kept to measure)"
     )
     shapes = {"counts": {"added": 1}, "labels": {"objects": 3, "reference_objects": 2}}
     assert job_text(job("j2", "done", shapes, kind="import_images")).endswith(
@@ -232,6 +233,17 @@ def test_the_end_of_an_import_counts_every_object_and_says_how_many_teach_and_ho
     only = {"counts": {"added": 1}, "labels": {"objects": 0, "reference_objects": 2}}
     assert job_text(job("j3", "done", only, kind="import_images")).endswith(
         ": 1 added, 2 shapes (0 teach, 2 kept to measure)"
+    )
+
+
+def test_labels_put_on_images_the_project_had_are_not_told_as_duplicates():
+    labeled = {"counts": {"added": 0, "duplicates": 40}, "labels": {"set": 40, "boxes": 317}}
+    assert job_text(job("j1", "done", labeled, kind="import_images")).endswith(
+        ": 40 labels on images already in the project, 317 boxes"
+    )
+    mixed = {"counts": {"added": 2, "duplicates": 40}, "labels": {"set": 42}}
+    assert job_text(job("j2", "done", mixed, kind="import_images")).endswith(
+        ": 2 added, 40 duplicates, 42 labels"
     )
 
 
@@ -256,6 +268,16 @@ def test_the_end_of_a_prediction_says_how_many_images_got_a_suggestion():
     assert job_text(job("j5", "done", {"predicted": 1}, kind="ml_predict")).endswith(": 1 image suggested")
     none = job("j6", "done", {"predicted": 0, "suggested": 0}, kind="ml_predict")
     assert job_text(none).endswith("(job j6): no new image to suggest")
+
+
+def test_a_measure_says_how_many_images_were_left_out_as_nearly_the_same_as_an_example():
+    measure = {"status": "measured", "primary": "macro_f1", "n": 129, "macro_f1": {"value": 1.0}}
+    done = job("j1", "done", {"model": 1, "measure": {**measure, "similar_to_example": 1}}, kind="ml_train")
+    assert job_text(done).endswith(
+        "macro-F1 1.00 on 129 images kept to measure (1 left out: nearly the same as an example)"
+    )
+    none = job("j2", "done", {"model": 1, "measure": {**measure, "similar_to_example": 0}}, kind="ml_train")
+    assert job_text(none).endswith("macro-F1 1.00 on 129 images kept to measure")
 
 
 def test_the_end_of_a_learning_or_a_training_names_its_version_and_measure():

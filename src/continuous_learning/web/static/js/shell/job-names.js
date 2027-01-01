@@ -19,6 +19,17 @@ export function kindOf(job) {
 }
 
 /**
+ * Tell an import that only put labels on images the project already had: nothing was added, some images were
+ * duplicates and some labels were set, so "0 added, 40 duplicates" would read as an import that did nothing.
+ * @param {{added?: number, duplicates?: number}|undefined} counts - the `counts` of the result of an import.
+ * @param {{set?: number}|null|undefined} labels - the `labels` of the result, null for an import with no labels.
+ * @returns {boolean} true when the import only labeled images already in the project.
+ */
+export function labelsOnKnownImages(counts, labels) {
+  return (counts?.added ?? 0) === 0 && (counts?.duplicates ?? 0) > 0 && (labels?.set ?? 0) > 0;
+}
+
+/**
  * Write the score from which an accept job takes every suggestion, with the decimal mark of the language and the
  * decimals it was sent with (two at least).
  * @param {string} raw - the `min_score` of the params of the job ("0.9").
@@ -56,7 +67,8 @@ function nameParams(job) {
  */
 export function jobName(job) {
   const above = job.params?.min_score !== undefined && job.params?.min_score !== null && hasText(`ui.activity.kind.${kindOf(job)}.above`);
-  const kind = above ? `${kindOf(job)}.above` : kindOf(job);
+  const labelsOnly = job.kind === "import_images" && job.state === "done" && labelsOnKnownImages(job.result?.counts, job.result?.labels);
+  const kind = above ? `${kindOf(job)}.above` : labelsOnly ? "import_images.labels" : kindOf(job);
   const suffix = { done: ".ended", failed: ".stopped", cancelled: ".stopped" }[job.state] ?? "";
   const kindKey = `ui.activity.kind.${kind}${hasText(`ui.activity.kind.${kind}${suffix}`) ? suffix : ""}`;
   const kindText = t(kindKey, nameParams(job));

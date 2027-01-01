@@ -97,6 +97,23 @@ def test_images_whose_file_came_back_are_said_restored_not_duplicates():
 
 
 @needs_node
+def test_labels_put_on_images_the_project_had_are_not_said_as_an_import_of_nothing():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const labeled = report({ counts: counts({ added: 0, duplicates: 40, total: 40 }), labels: { set: 40, replaced: 0, kept: 0, classes_created: [], conflicts: [], missing: [] } });
+        const plain = report({ counts: counts({ added: 0, duplicates: 40, total: 40 }) });
+        return [labeled.querySelector("h2").textContent, plain.querySelector("h2").textContent];
+        """,
+    )
+    assert shown == [
+        "Labels imported: 40 labels on images already in the project.",
+        "Import finished: 0 added and 40 duplicates.",
+    ]
+
+
+@needs_node
 def test_the_frames_a_video_skipped_as_nearly_equal_are_counted():
     shown = dom_run(
         MODULE,
