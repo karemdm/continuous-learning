@@ -95,3 +95,15 @@ def test_the_report_after_a_reload_adds_up_every_batch_of_the_task():
 })()"""
     result = node_json(("components", "import-session.js"), "reportOfLast", expression)
     assert result == [210, 210, "Upload test", "b", 10]
+
+
+@needs_node
+def test_the_report_of_a_video_counts_the_frames_it_skipped():
+    expression = """(() => {
+  const job = { id: "v", state: "done", params: {source: "video", path: "/v/walk.mp4"},
+    result: {counts: {added: 8, duplicates: 0, refused: 0, ignored: 0, total: 8, masks: 0, masks_unsure: 0},
+             video: {id: "abc", taken: 8, skipped: 12}} };
+  const folder = { ...job, params: {source: "folder"}, result: {counts: {added: 3, total: 3}} };
+  return [reportOfLast(job, [job]).counts.similar, reportOfLast(folder, [folder]).counts.similar];
+})()"""
+    assert node_json(("components", "import-session.js"), "reportOfLast", expression) == [12, 0]

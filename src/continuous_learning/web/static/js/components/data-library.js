@@ -30,6 +30,7 @@ import { buildFlags } from "./data/data-flags.js";
 import { buildTags } from "./data/data-tags.js";
 import { buildSuggestionAnswers } from "./data/data-suggestions.js";
 import { buildTaskMove } from "./data/data-task-move.js";
+import { buildKeepOneIn } from "./data/data-video-thin.js";
 import { buildViews, restoreView } from "./data/data-views.js";
 
 /**
@@ -51,6 +52,7 @@ export async function mountLibrary(root, project, signal, tasks = null) {
   buildFilters(s);
   buildTags(s);
   buildTaskMove(s);
+  buildKeepOneIn(s);
   buildSuggestionAnswers(s);
   buildViews(s);
   buildFlags(s);

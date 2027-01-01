@@ -23,6 +23,7 @@ import { paintSort } from "./data-sort.js";
 import { paintSuggestionAnswers } from "./data-suggestions.js";
 import { FILTER_SEGMENTS, PHONE, routeWithScope, routeWithTab, tabKey } from "./data-state.js";
 import { clearTags } from "./data-tags.js";
+import { paintKeepOneIn } from "./data-video-thin.js";
 import { paintViews } from "./data-views.js";
 
 /**
@@ -205,6 +206,7 @@ function paintSelection(s) {
   q("#selection-label").hidden = selected === 0 || isObjectType(s.project.type);  // boxes and regions are labelled in Label, with no class for the whole image
   paintSuggestionAnswers(s);
   paintReferenceButtons(s);
+  paintKeepOneIn(s);
 }
 
 /**
