@@ -1,0 +1,1 @@
+- Curation: Leaks and the label check treat the frames of a video as one group, as the measure does: a frame kept to measure while its video teaches shows as a leak, and frames of one video no longer vouch for each other's label.

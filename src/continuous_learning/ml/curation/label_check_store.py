@@ -16,7 +16,7 @@ from pathlib import Path
 from continuous_learning.core.errors import AppError
 from continuous_learning.core.stamp_cache import StampCache, file_stamp
 from continuous_learning.core.storage import JsonObject, read_json, write_json
-from continuous_learning.data.groups import GROUPS_FILE, load_groups
+from continuous_learning.data.groups import GROUPS_FILE, load_groups, measure_groups
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.ml.curation.label_check import LabelCheck, Suspect, check_labels
@@ -125,9 +125,8 @@ def run_check(
         store = EmbeddingStore(images.projects.workspace.root, groups.extractor_fp)
         ids, vectors = store.load(list(inputs.taught))
         classes = [inputs.taught[item] for item in ids]
-        result = check_labels(
-            ids, vectors, classes, [groups.by_image.get(item, item) for item in ids], report
-        )
+        together = measure_groups(folder)  # the frames of a video are no independent evidence either
+        result = check_labels(ids, vectors, classes, [together.get(item, item) for item in ids], report)
     stored = StoredCheck(inputs.signature, result)
     write_check(check_path(folder, annotation_type), stored)
     return stored
