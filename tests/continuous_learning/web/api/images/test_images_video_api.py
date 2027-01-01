@@ -74,6 +74,12 @@ def test_the_plan_says_what_the_video_is_and_which_frames_are_taken(client, pid,
     assert client.post(url, json=body).json()["plan"]["skip_similar"] is False
 
 
+def test_the_plan_route_declares_its_answer_in_the_api_schema(client):
+    paths = client.get("/api/openapi.json").json()["paths"]
+    answer = paths["/api/projects/{project_id}/images/import-video/plan"]["post"]["responses"]["200"]
+    assert answer["content"]["application/json"]["schema"] == {"$ref": "#/components/schemas/VideoPlanOut"}
+
+
 def test_the_import_queues_a_job_whose_frames_become_a_task(client, pid, video, worker):
     body = {"path": str(video), "every_seconds": 2, "task_name": "Walk"}
     response = client.post(f"/api/projects/{pid}/images/import-video", json=body)
