@@ -15,6 +15,7 @@ from pydantic import BaseModel
 from continuous_learning.core.errors_labels import MaskInvalid
 from continuous_learning.core.errors_ml import NoSuggestion
 from continuous_learning.core.errors_projects import DamagedFile
+from continuous_learning.labeling.boxes.boxes import track_of
 from continuous_learning.labeling.classes.records import LabelRecord
 from continuous_learning.labeling.shapes.geometry import Mask
 from continuous_learning.labeling.shapes.mask_files import resolve
@@ -30,7 +31,8 @@ class MaskSuggestionOut(BaseModel):
     ``area`` are relative to the image; the level is a word, and ``score`` (the model score, never a
     probability) orders, filters and is shown beside it; it is null on an image kept to measure. ``check``
     is true for a suggestion a version found on an image a person marked as having no object: accepting it
-    takes that mark off.
+    takes that mark off. ``track`` is the track of a mask on a frame of a video
+    (``labeling/suggestion_tracks.py``), null when it has none.
     """
 
     id: str
@@ -41,6 +43,7 @@ class MaskSuggestionOut(BaseModel):
     score: float | None
     level: str
     check: bool = False
+    track: int | None = None
 
 
 def live_masks(record: LabelRecord, include_reference: bool = False) -> list[MaskSuggestionOut]:
@@ -67,6 +70,7 @@ def live_masks(record: LabelRecord, include_reference: bool = False) -> list[Mas
             score=None if blind else float(item["score"]),
             level=str(item["level"]),
             check=bool(item.get("check")),
+            track=track_of(item),
         )
         for item in record.suggestions
         if item.get("kind") in KINDS

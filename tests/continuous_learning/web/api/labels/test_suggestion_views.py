@@ -2,12 +2,14 @@ import pytest
 
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_projects import DamagedFile, TypeNotAvailable
+from continuous_learning.labeling.classes.records import LabelRecord
 from continuous_learning.web.api.labels import suggestion_views
 from continuous_learning.web.api.labels.suggestion_schemas import ReviewOpIn, ReviewSet
 from continuous_learning.web.api.labels.suggestion_views import (
     ANOMALY_THRESHOLD,
     SCOPE_TYPES,
     anomaly_threshold,
+    box_suggestion_out,
     edited_size,
     likely_from_of,
     scope_pool,
@@ -80,3 +82,16 @@ def test_the_classes_of_an_image_kept_to_measure_lose_their_scores():
     ranked = [{"class": "a", "score": 0.82}]
     assert [item.score for item in top_out(ranked, False)] == [0.82]
     assert [(item.class_id, item.score) for item in top_out(ranked, True)] == [("a", None)]
+
+
+def test_a_suggested_box_on_a_frame_of_a_video_gives_its_track():
+    guess = {
+        "id": "s1",
+        "kind": "box",
+        "class": "c1",
+        "bbox": [0.1, 0.1, 0.2, 0.2],
+        "score": 0.6,
+        "level": "likely",
+    }
+    record = LabelRecord("i1", suggestions=({**guess, "track": 4}, {**guess, "id": "s2"}))
+    assert [item.track for item in box_suggestion_out(record).boxes] == [4, None]

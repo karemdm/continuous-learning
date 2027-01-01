@@ -37,7 +37,8 @@ and NMS of
    box; ``to_check``) the boxes kept after the score threshold that contradict the mark become suggestions
    with ``check: true`` (``Labels.suggest_checks_many``), under the same rule as the suggestions; the label
    does not change until a person answers them. They are not part of ``answers.json`` and the card only
-   counts them (``checked``). An image with boxes and the ``complete`` mark is never predicted again.
+   counts them (``checked``). An image with boxes and the ``complete`` mark is never predicted again. The
+   suggestions of the frames of each video are then linked into tracks (``labeling/suggestion_tracks.py``).
 
 **Predict** (``submit_predict``): the current version runs again on the images nobody labelled and writes
 their suggestions; a cancel keeps what was there.
@@ -403,6 +404,7 @@ def write_version(run: DetectRun) -> JsonObject:
         run.labels.suggest_boxes_many(run.project_id, pairs, annotation_type=run.annotation_type)
         again = iter(run.rechecked.items())
         run.labels.suggest_checks_many(run.project_id, again, annotation_type=run.annotation_type)
+        run.labels.link_suggestion_tracks(run.project_id, annotation_type=run.annotation_type)
     shutil.rmtree(run.folder, ignore_errors=True)
     run.log.write(state="done", finished=utc_now(), model=run.number)
     return detect_result(run, card)

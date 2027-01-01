@@ -120,6 +120,8 @@ def run_predict(
         )
     finally:
         shutil.rmtree(folder, ignore_errors=True)
+    if live:
+        labels.link_suggestion_tracks(project_id, annotation_type=annotation_type)
     return {
         "cancelled": False,
         "model": number,

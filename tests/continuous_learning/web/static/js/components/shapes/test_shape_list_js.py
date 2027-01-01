@@ -33,6 +33,20 @@ def test_the_rows_of_the_shapes_list_carry_a_number_and_a_size():
 
 
 @needs_node
+def test_a_suggestion_on_a_frame_of_a_video_shows_its_track():
+    shown = dom_run(
+        ("components", "shapes", "shape-list.js"),
+        LIST
+        + """
+        list.update([], null, null, [{ id: "s1", class_id: "c1", w: 5, h: 6, level: "likely", track: 3 }]);
+        const row = list.element.querySelector(".shape-row.is-suggestion");
+        return [row.querySelector(".shape-meta").textContent, row.getAttribute("aria-label")];
+        """,
+    )
+    assert shown == ["5×6 · ui.boxes.track.mark|3", "ui.boxes.track.named|3, a box"]
+
+
+@needs_node
 def test_the_buttons_of_a_shape_row_are_named_with_its_number():
     """Two rows of one class had the same eye and button names."""
     shown = dom_run(

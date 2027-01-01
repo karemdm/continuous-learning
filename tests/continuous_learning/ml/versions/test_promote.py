@@ -37,6 +37,25 @@ class Context:
         return self.cancel_after is not None and self.calls >= self.cancel_after
 
 
+class BoxLabels:
+    """A label store that records the writes of boxes ``run_apply`` makes."""
+
+    def __init__(self):
+        self.calls = []
+
+    def suggest_boxes_many(self, project_id, answers, annotation_type):
+        self.calls.append(("suggest", len(list(answers))))
+        return 1
+
+    def drop_suggestions(self, project_id, annotation_type, chosen):
+        self.calls.append(("drop", annotation_type))
+        return 0
+
+    def link_suggestion_tracks(self, project_id, annotation_type):
+        self.calls.append(("link", annotation_type))
+        return 0
+
+
 def version(kit, answers=None):
     project = kit.images.projects.path_of(kit.pid)
     number = reserve_number(project)
@@ -213,3 +232,11 @@ def test_the_prediction_of_masks_is_not_queued_without_a_family_or_a_device_or_w
 
     monkeypatch.setattr(promote, "submit_predict", refuse)
     assert ask(object(), object()) is None
+
+
+def test_the_suggested_boxes_are_linked_into_tracks_once_the_answers_are_written(train_kit):
+    number = version(train_kit, {"i1": {"boxes": [], "model": 1, "run": "j1"}})
+    store = BoxLabels()
+    done = run_apply(train_kit.images, store, train_kit.pid, "detection", number, Context())
+    assert done["suggested"] == 1
+    assert store.calls == [("suggest", 1), ("drop", "detection"), ("link", "detection")]

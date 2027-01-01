@@ -227,11 +227,11 @@ function rejectSelected(s) {
 /**
  * Give the suggestions the Shapes list shows: those the slider and the levels show, waiting for an answer.
  * @param {Object} s - the state of the review (`createReviewState`).
- * @returns {Array<{id: string, class_id: string, bbox: number[], level: string, edited: boolean}>} one row per
+ * @returns {Array<{id: string, class_id: string, bbox: number[], level: string, track?: number, edited: boolean}>} one row per
  *   suggestion, in review order, with the class and the box on screen.
  */
 function list(s) {
-  return waiting(s).map((item) => ({ id: item.id, class_id: classIdOf(s, item), bbox: [...boxOf(s, item)], level: item.level, edited: s.edits.has(item.id) }));
+  return waiting(s).map((item) => ({ id: item.id, class_id: classIdOf(s, item), bbox: [...boxOf(s, item)], level: item.level, track: item.track, edited: s.edits.has(item.id) }));
 }
 
 /**

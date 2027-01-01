@@ -20,7 +20,8 @@ class BoxSuggestionOut(BaseModel):
     """One suggested box of ``GET .../suggestions/{image_id}`` (never a label until a person answers it).
 
     ``check`` is true for a box a version found on an image a person marked as having no object: accepting it
-    takes that mark off. ``score`` is the model score (null on an image kept to measure).
+    takes that mark off. ``score`` is the model score (null on an image kept to measure). ``track`` is the
+    track of the box on a frame of a video (``labeling/suggestion_tracks.py``), null when it has none.
     """
 
     id: str
@@ -29,6 +30,7 @@ class BoxSuggestionOut(BaseModel):
     score: float | None
     level: str
     check: bool = False
+    track: int | None = None
 
 
 class SuggestionOut(BaseModel):

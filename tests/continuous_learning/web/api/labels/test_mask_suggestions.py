@@ -4,8 +4,10 @@ import json
 import numpy as np
 from tests.continuous_learning.web.api.models.conftest import MASKS, masks_with_reference, train_masks
 
+from continuous_learning.labeling.classes.records import LabelRecord
 from continuous_learning.labeling.shapes.mask_pixels import encode_png
 from continuous_learning.labeling.shapes.mask_review import MaskGuess
+from continuous_learning.web.api.labels.mask_suggestions import live_masks
 
 LEVEL_WORDS = {"likely", "uncertain"}
 
@@ -44,8 +46,9 @@ def test_the_suggestions_of_an_image_are_listed_in_review_order_without_pixels(c
     ]
     assert {item["level"] for item in shown["masks"]} <= LEVEL_WORDS
     assert all(
-        set(item) == {"id", "kind", "class_id", "bbox", "area", "score", "level", "check"}
+        set(item) == {"id", "kind", "class_id", "bbox", "area", "score", "level", "check", "track"}
         and item["check"] is False
+        and item["track"] is None
         for item in shown["masks"]
     )
     assert shown["provides_scores"] is True and shown["rejected_masks"] == 0
@@ -273,3 +276,9 @@ def test_accept_likely_of_a_region_makes_one_object_per_connected_part(client, t
     assert (done["result"]["accepted"], done["result"]["images"]) == (1, 1)
     label = client.get(f"/api/projects/{pid}{MASKS}/labels/{ids[24]}").json()
     assert len(label["objects"]) == 2 and {item["source"] for item in label["objects"]} == {"accepted_batch"}
+
+
+def test_a_suggested_mask_on_a_frame_of_a_video_gives_its_track():
+    guess = {"id": "s1", "kind": "mask", "class": "c1", "bbox": [0.1, 0.1, 0.2, 0.2], "area": 0.04}
+    record = LabelRecord("i1", suggestions=({**guess, "score": 0.6, "level": "likely", "track": 2},))
+    assert [item.track for item in live_masks(record)] == [2]

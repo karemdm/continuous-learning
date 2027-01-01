@@ -145,7 +145,7 @@ export function reviewAnswerApi(s) {
     reject: () => answer(s, true),
     rejectOne: (id) => rejectOne(s, id),
     list() {
-      return waiting(s).map((item) => ({ id: item.id, class_id: classIdOf(s, item), bbox: [...item.bbox], level: item.level, kind: item.kind, edited: s.edits.has(item.id) }));
+      return waiting(s).map((item) => ({ id: item.id, class_id: classIdOf(s, item), bbox: [...item.bbox], level: item.level, kind: item.kind, track: item.track, edited: s.edits.has(item.id) }));
     },
     /**
      * Select the first suggested region that is shown and accept it as it is (click-to-segment offers this).

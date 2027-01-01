@@ -21,6 +21,7 @@ from continuous_learning.labeling.classes.review import (
     ReviewOp,
 )
 from continuous_learning.labeling.review_store import ReviewStore, waits_for_check
+from continuous_learning.labeling.suggestion_tracks import without_tracks
 from continuous_learning.projects.project_models import DETECTION, require_type
 
 
@@ -133,7 +134,7 @@ class BoxAnswers(ReviewStore):
                 stored, current = self._suggestion_target(project_id, image_id, classes, annotation_type)
                 shown = without_rejected(boxes, current.rejected_suggestions)
                 guesses = box_suggestions(shown, int(answer["model"]), str(answer["run"]))
-                if current.state == LABELED or guesses == current.suggestions:
+                if current.state == LABELED or guesses == without_tracks(current.suggestions):
                     continue
                 self._put_suggestions(project_id, stored, current, guesses, annotation_type)
                 written += 1
@@ -188,7 +189,7 @@ class BoxAnswers(ReviewStore):
                 shown = without_rejected(found, current.rejected_suggestions)
                 checks = box_suggestions(shown, model, str(answer["run"]), check=True)
                 flagged += int(bool(checks))
-                if checks == current.suggestions:
+                if checks == without_tracks(current.suggestions):
                     continue
                 self._put_suggestions(project_id, stored, current, checks, annotation_type)
         return flagged

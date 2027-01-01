@@ -340,7 +340,7 @@ function paint(s) {
 /**
  * Build the row of a box or of a suggestion.
  * @param {Object} s - the state of the list.
- * @param {Object} box - the box, or the suggestion (`{id, class_id, bbox, level, edited}`).
+ * @param {Object} box - the box, or the suggestion (`{id, class_id, bbox, level, track, edited}`: its track on a frame of a video).
  * @param {boolean} guess - true for a suggestion.
  * @param {string|null} selectedKey - the key of the selected row.
  * @param {number} index - the place of the row in the list.
@@ -353,7 +353,7 @@ function paintRow(s, box, guess, selectedKey, index) {
   const name = item ? item.name : box.class_id;
   const tab = key === selectedKey || (selectedKey === null && index === 0) ? "0" : "-1";
   const number = words("ui.boxes.shapes.number", { number: index + 1 });
-  const marks = guess ? "" : [trackText(box, words, true), flagsText(box, words, true)].filter(Boolean).join(" ");
+  const marks = [trackText(box, words, true), guess ? "" : flagsText(box, words, true)].filter(Boolean).join(" ");
   const [eye, actions] = actionsOf(s, box, name, number, tab, guess);
   const source = guess
     ? el("span", { class: "shape-source shape-level muted", text: levelText(box.level), title: words("ui.boxes.shapes.suggested") })
@@ -365,13 +365,13 @@ function paintRow(s, box, guess, selectedKey, index) {
       role: "option",
       tabindex: tab,
       "aria-selected": String(key === selectedKey || (!guess && s.chosen.has(box.id))),
-      "aria-label": guess ? s.describe(box, guess) : [s.describe(box, guess), trackText(box, words), flagsText(box, words)].filter(Boolean).join(", "),
+      "aria-label": guess ? [trackText(box, words), s.describe(box, guess)].filter(Boolean).join(", ") : [s.describe(box, guess), trackText(box, words), flagsText(box, words)].filter(Boolean).join(", "),
       "data-box": box.id,
       "data-guess": guess ? "yes" : "no",
     },
     eye,
     classSwatch(item ?? { color: "transparent" }),
-    el("span", { class: "shape-name", title: `${name} ${number}, ${detailOf(box)}` }, name, el("span", { class: "shape-meta muted" }, ...metaParts(guess ? [sizeOf(box)] : [number, sizeOf(box), marks]))),
+    el("span", { class: "shape-name", title: `${name} ${number}, ${detailOf(box)}` }, name, el("span", { class: "shape-meta muted" }, ...metaParts(guess ? [sizeOf(box), marks] : [number, sizeOf(box), marks]))),
     source,
     actions,
   );

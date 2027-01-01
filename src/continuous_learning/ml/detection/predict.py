@@ -122,6 +122,8 @@ def run_predict(
         if current
         else 0
     )
+    if current:
+        labels.link_suggestion_tracks(project_id, annotation_type=annotation_type)
     return {
         "cancelled": False,
         "model": number,
