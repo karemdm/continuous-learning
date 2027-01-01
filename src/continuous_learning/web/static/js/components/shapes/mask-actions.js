@@ -4,16 +4,18 @@
  * separate piece. The merged mask keeps the id, the place in the list and the track of the first of them, so the server
  * keeps its provenance as for any edit (a model's object becomes `corrected`). The parts of a split mask are separate
  * objects: every part drops the track, the largest keeps the id, and a new part made from a model's object is
- * `corrected`, so a bulk-accepted guess never comes back as a person's object.
+ * `corrected`, so a bulk-accepted guess never comes back as a person's object. Clean up removes the holes and the loose
+ * specks under a size from the selected masks, or from every mask of the image when none is selected.
  * @module components/shapes/mask-actions
  */
 
 import { nextBoxId } from "../boxes/box-editor.js";
+import { confirmed } from "../object-tracks.js";
 import { bitsExtent } from "./mask-pixels.js";
 import { pieceCount } from "./mask-pieces.js";
-import { mergeBits, splitBits } from "./mask-tools.js";
+import { cleanBits, mergeBits, splitBits } from "./mask-tools.js";
 import { polygonBits } from "./polygon-convert.js";
-import { commitSelecting } from "./polygon-edit.js";
+import { commit, commitSelecting } from "./polygon-edit.js";
 import { maskBits } from "./polygon-group.js";
 import { say } from "./polygon-query.js";
 
@@ -150,5 +152,69 @@ export function splitSelected(s) {
   });
   commitSelecting(s, s.shapes.flatMap((shape) => (shape.id === mask.id ? parts : [shape])), "split", mask.id);
   say(s, "ui.shapes.split_into", { count: parts.length });
+  return true;
+}
+
+/**
+ * Give the masks Clean up works on: the selected ones, or every mask of the image when none is selected.
+ * @param {Object} s - the state of the editor.
+ * @returns {{masks: Object[], selected: boolean}} the masks and whether they are the selected ones.
+ */
+export function cleanTargets(s) {
+  const masks = s.shapes.filter((shape) => shape.kind === "mask");
+  const picked = masks.filter((shape) => s.group.has(shape.id));
+  return picked.length > 0 ? { masks: picked, selected: true } : { masks, selected: false };
+}
+
+/**
+ * Find what Clean up would change, without changing anything: the count shows before it is applied.
+ * @param {Object} s - the state of the editor.
+ * @param {number} size - the size in pixels of the image: smaller holes and specks go.
+ * @returns {{changes: Map<string, Object>, holes: number, specks: number, waiting: boolean}} the new bits of each mask
+ *   that changes, the holes filled and the specks removed in all, and whether a mask is still being read.
+ */
+export function cleanPlan(s, size) {
+  const grid = s.layer.grid();
+  const cells = Math.max(1, Math.round(size * grid.scale * grid.scale));
+  const plan = { changes: new Map(), holes: 0, specks: 0, waiting: false };
+  for (const mask of cleanTargets(s).masks) {
+    const bits = maskBits(s, mask);
+    if (!bits) {
+      plan.waiting = true;
+      continue;
+    }
+    const cleaned = cleanBits(bits, cells);
+    if (cleaned.bits !== bits) {
+      plan.changes.set(mask.id, cleaned.bits);
+      plan.holes += cleaned.holes;
+      plan.specks += cleaned.specks;
+    }
+  }
+  return plan;
+}
+
+/**
+ * Give a mask its cleaned pixels: it keeps its id and its track, takes the provenance of an edit and loses the mark of
+ * a shape filled between keyframes.
+ * @param {Object} shape - the mask.
+ * @param {Object} bits - its new pixels.
+ * @returns {Object} the mask.
+ */
+function cleanedMask(shape, bits) {
+  return confirmed({ ...shape, source: editedSource(shape), bits, ...bitsExtent(bits) });
+}
+
+/**
+ * Apply a Clean up (one undo step): each changed mask keeps its id and its track and takes the provenance of an edit.
+ * @param {Object} s - the state of the editor.
+ * @param {{changes: Map<string, Object>}} plan - what `cleanPlan` found.
+ * @returns {boolean} true when a mask changed.
+ */
+export function applyClean(s, plan) {
+  if (plan.changes.size === 0) {
+    return false;
+  }
+  commit(s, s.shapes.map((shape) => (plan.changes.has(shape.id) ? cleanedMask(shape, plan.changes.get(shape.id)) : shape)), "clean");
+  say(s, "ui.shapes.cleaned");
   return true;
 }

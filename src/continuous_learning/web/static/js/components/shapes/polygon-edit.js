@@ -333,6 +333,8 @@ export function refresh(s) {
   s.mergeButton.title = t("ui.shapes.merge_hint");
   s.splitButton.textContent = t("ui.shapes.split");
   s.splitButton.title = t("ui.shapes.split_hint");
+  s.cleanButton.textContent = t("ui.shapes.clean");
+  s.cleanButton.title = t("ui.shapes.clean_hint");
   s.simplifyLabel.querySelector(".poly-field-name").textContent = t("ui.shapes.simplify");
   s.simplifyLabel.title = t("ui.shapes.simplify_hint");
   s.options.setAttribute("aria-label", t("ui.shapes.options"));

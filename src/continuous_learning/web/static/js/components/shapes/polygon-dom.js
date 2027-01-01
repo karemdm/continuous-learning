@@ -10,6 +10,7 @@ import { icon } from "../../shell/icons.js";
 import { nextBoxId } from "../boxes/box-editor.js";
 import { mergeSelected, splitSelected } from "./mask-actions.js";
 import { createMaskBrush } from "./mask-brush.js";
+import { openCleanUp } from "./mask-clean.js";
 import { createMaskLayer } from "./mask-layer.js";
 import { createMaskSam } from "./mask-sam.js";
 import { SELECT_BOOST } from "./polygon-config.js";
@@ -83,10 +84,11 @@ export function buildPolygonOptions(s) {
   s.convertButton = el("button", { type: "button", class: "btn btn-secondary btn-sm poly-convert", hidden: true });
   s.mergeButton = el("button", { type: "button", class: "btn btn-secondary btn-sm poly-merge", hidden: true });
   s.splitButton = el("button", { type: "button", class: "btn btn-secondary btn-sm poly-split", hidden: true });
+  s.cleanButton = el("button", { type: "button", class: "btn btn-secondary btn-sm poly-clean", hidden: true });
   s.simplifySlider = el("input", { type: "range", class: "poly-simplify-slider", min: "0", max: String(TOLERANCE_MAX), step: String(TOLERANCE_STEP), value: String(TOLERANCE_DEFAULT) });
   s.simplifyValue = el("span", { class: "poly-simplify-value" });
   s.simplifyLabel = el("label", { class: "poly-field poly-simplify", hidden: true }, el("span", { class: "poly-field-name" }), s.simplifySlider, s.simplifyValue);
-  s.polygonOptions = el("div", { class: "poly-group" }, s.modes, s.snapLabel, s.simplifyLabel, s.convertButton, s.mergeButton, s.splitButton);
+  s.polygonOptions = el("div", { class: "poly-group" }, s.modes, s.snapLabel, s.simplifyLabel, s.convertButton, s.mergeButton, s.splitButton, s.cleanButton);
 }
 
 /**
@@ -155,6 +157,7 @@ export function wireOptions(s) {
   s.convertButton.addEventListener("click", () => convertToMask(s));
   s.mergeButton.addEventListener("click", () => mergeSelected(s));
   s.splitButton.addEventListener("click", () => splitSelected(s));
+  s.cleanButton.addEventListener("click", () => openCleanUp(s));
   s.simplifySlider.addEventListener("input", () => { s.simplifyValue.textContent = `${formatNumber(Number(s.simplifySlider.value))} px`; });
   s.simplifySlider.addEventListener("change", () => simplifySelected(s, Number(s.simplifySlider.value)));  // one undo step per release
 }

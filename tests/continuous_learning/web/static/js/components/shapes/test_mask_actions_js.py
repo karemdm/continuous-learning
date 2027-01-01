@@ -156,3 +156,83 @@ def test_split_cuts_the_selected_mask_into_its_pieces_without_a_track():
     assert shown["selected"] == "o2" and shown["after"] is True
     # a mask in one piece is not split again
     assert shown["again"] is False and shown["hud"] == "ui.shapes.split.none"
+
+
+CLEAN = """
+const s = make([]);
+const grid = s.layer.grid();
+const dotted = (x) => {
+  const values = new Uint8Array(100 * 100);
+  for (let row = 0; row < 10; row += 1) { values.fill(1, row * 100 + x, row * 100 + x + 10); }
+  values[5 * 100 + x + 5] = 0;
+  values[50 * 100 + x] = 1;
+  return bitsFrom(values, { x: 0, y: 0, w: 100, h: 100 }, grid);
+};
+const one = dotted(0);
+const two = dotted(40);
+s.shapes = [
+  { id: "m1", kind: "mask", class_id: "c1", source: "confirmed", track: 2, interpolated: true, bits: one, ...bitsExtent(one) },
+  { id: "m2", kind: "mask", class_id: "c1", source: "human", bits: two, ...bitsExtent(two) },
+  square("p", 0.7),
+];
+"""
+
+
+@needs_node
+def test_clean_plan_counts_the_selected_masks_or_every_mask_and_apply_is_one_change():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + CLEAN
+        + """
+        const all = mod.cleanPlan(s, 2);
+        pick(s, ["m2", "p"]);
+        const picked = mod.cleanPlan(s, 2);
+        const none = mod.cleanPlan(s, 1);
+        const targets = mod.cleanTargets(s);
+        pick(s, ["p"]);
+        const applied = mod.applyClean(s, all);
+        const empty = mod.applyClean(s, none);
+        const [commit] = log.commits;
+        return {
+          all: [all.holes, all.specks, [...all.changes.keys()], all.waiting],
+          picked: [picked.holes, picked.specks, [...picked.changes.keys()]],
+          none: none.changes.size, targets: [targets.masks.map((mask) => mask.id), targets.selected],
+          applied, empty, commits: log.commits.length, kind: commit.kind,
+          shapes: commit.shapes.map((shape) => [shape.id, shape.source, shape.track ?? null, shape.interpolated ?? null, shape.bits?.count ?? null]),
+          selected: s.selectedId, hud: s.hudText.textContent,
+        };
+        """,
+    )
+    assert shown["all"] == [2, 2, ["m1", "m2"], False]
+    assert shown["picked"] == [1, 1, ["m2"]]
+    assert shown["none"] == 0
+    assert shown["targets"] == [["m2"], True]
+    assert shown["applied"] is True and shown["empty"] is False
+    assert (shown["commits"], shown["kind"]) == (1, "clean")
+    # each mask keeps its id and its track, takes the provenance of an edit and loses the mark
+    assert shown["shapes"] == [
+        ["m1", "corrected", 2, None, 100],
+        ["m2", "human", None, None, 100],
+        ["p", "human", None, None, None],
+    ]
+    assert shown["selected"] == "p" and shown["hud"] == "ui.shapes.cleaned"
+
+
+@needs_node
+def test_clean_plan_waits_for_a_mask_still_read_and_scales_the_size_to_the_grid():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const s = make([{ id: "m", kind: "mask", class_id: "c1", bbox: [0.6, 0.6, 0.1, 0.1] }]);
+        s.layer.stored = () => undefined;
+        const waiting = mod.cleanPlan(s, 50);
+        s.layer.grid = () => ({ width: 50, height: 50, scale: 0.5, image: { width: 100, height: 100 } });
+        const seen = [];
+        s.layer.stored = (shape) => { seen.push(shape.id); return null; };
+        mod.cleanPlan(s, 8);
+        return [waiting.waiting, waiting.changes.size, seen];
+        """,
+    )
+    assert shown == [True, 0, ["m"]]
