@@ -1,0 +1,1 @@
+- Data > Curation: a check that needs the embeddings says on its tile that it has not run yet and that the embeddings are made on the Map tab, and its panel has a button that opens the Map tab (it said "on the map above").

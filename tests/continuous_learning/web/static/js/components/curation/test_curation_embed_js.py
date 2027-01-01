@@ -87,15 +87,28 @@ def test_a_failed_embed_job_says_why_in_the_block_and_the_button_retries():
 
 
 @needs_node
-def test_the_checks_that_need_the_embeddings_say_they_are_made_from_the_map():
+def test_the_checks_that_need_the_embeddings_say_they_are_made_on_the_map_tab_and_open_it():
     shown = dom_run(
         MODULE,
         """
+        const alone = mod.embedNote();
+        const tab = document.createElement("button");
+        tab.setAttribute("id", "data-tab-map");
+        tab.setAttribute("aria-selected", "false");
+        let opened = 0;
+        tab.addEventListener("click", () => { opened += 1; });
+        document.body.append(tab);
         const note = mod.embedNote();
-        return { text: note.textContent, buttons: note.querySelectorAll("button").length };
+        note.querySelector("button").click();
+        tab.setAttribute("aria-selected", "true");
+        const onMap = mod.embedNote();
+        const buttons = (node) => node.querySelectorAll("button").length;
+        return { alone: [alone.textContent, buttons(alone)], open: note.querySelector("button").textContent, opened, onMap: buttons(onMap) };
         """,
     )
-    assert shown == {"text": "ui.curation.embed_on_map", "buttons": 0}
+    assert shown["alone"] == ["ui.curation.embed_on_map", 0]  # no Map tab: nothing to open
+    assert shown["open"] == "ui.curation.open_map" and shown["opened"] == 1
+    assert shown["onMap"] == 0  # the Map tab is already shown
 
 
 FETCH = """

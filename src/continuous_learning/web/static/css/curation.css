@@ -120,6 +120,8 @@
 .cur-head .text-search[hidden] { display: none; }
 .cur-embed-block { padding: var(--space-2) 0; background: none; border: none; }  /* the map card is its one frame */
 .cur-embed-block p { max-inline-size: 36rem; }
+.cur-embed-note-map { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.cur-embed-note-map p { margin: 0; }
 .cur-map[hidden] { display: none; }
 .cur-map { display: grid; gap: var(--space-3); padding: var(--space-3); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
 /* the toolbar of the map: tools | view | map, on one row */

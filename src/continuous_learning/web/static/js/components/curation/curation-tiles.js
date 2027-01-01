@@ -50,7 +50,7 @@ export function pendingText(s, check) {
     return use("ui.curation.health_run");
   }
   if (needsEmbeddings(s, check)) {
-    return use("ui.curation.embed_run");
+    return t("ui.curation.tile_on_map");  // the button that embeds is on the Map tab, not in this check
   }
   if (check === "mislabels") {
     return t(labelCheck?.reason === "not_enough" ? "ui.curation.mislabels_not_enough" : "ui.curation.unavailable");
@@ -137,8 +137,8 @@ function tile(s, check, count, onPick) {
   const bar = el("span", { class: `cur-tile-bar${count === null && !measured ? " is-unknown" : ""}`, "aria-hidden": "true" }, el("span", { style: `inline-size:${share}%` }));
   const runningFigure = measured ? `${formatNumber(done.done)} / ${formatNumber(done.total)}` : t("ui.curation.running");
   const figure = count === null ? (running ? runningFigure : NO_COUNT) : formatNumber(count);
-  // a check waiting for the embeddings says what it finds: the embeddings card above says once how to make them
-  const waiting = count === null && !running && !needsEmbeddings(s, check);
+  // a check with no count yet says what gives it, so the dash is not read as none found
+  const waiting = count === null && !running;
   // a count made on the images embedded so far says so, until the embeddings are done and the tab reads it again
   const partial = count === null ? null : partialFindings(s, check);
   const find = partial ? partialText(partial) : waiting ? pendingText(s, check) : checkFind(check);
