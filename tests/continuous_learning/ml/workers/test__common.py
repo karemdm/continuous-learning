@@ -205,3 +205,12 @@ def test_the_best_epoch_is_compared_by_the_tie_breaker_its_history_row_holds():
     assert best_of(None, history, "val_iou") is None
     assert best_of((0.5, 1, None), history, "val_iou") == (0.5, 0.2)
     assert best_of((0.5, 2, None), history, "val_iou") == (0.5, float("-inf"))  # an epoch of an older run
+
+
+def test_a_lower_tie_breaker_is_compared_negated_so_a_tie_goes_to_the_lower_loss():
+    history = [{"epoch": 1, "val_loss": 0.6}, {"epoch": 2}]
+    assert best_of((1.0, 1, None), history, "val_loss", lower=True) == (1.0, -0.6)
+    assert best_of((1.0, 2, None), history, "val_loss", lower=True) == (1.0, float("-inf"))
+    assert improves(1.0, -0.3, best_of((1.0, 1, None), history, "val_loss", lower=True))
+    assert not improves(1.0, -0.6, best_of((1.0, 1, None), history, "val_loss", lower=True))
+    assert improves(0.9, -9.0, (0.8, -0.1)) and not improves(0.8, -0.01, (0.9, -9.0))

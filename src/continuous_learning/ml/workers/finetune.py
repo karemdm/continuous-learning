@@ -50,7 +50,7 @@ import numpy as np
 import timm
 import torch
 from _cls_views import EIGHT_BITS, augment, load_pixels
-from _common import ONNX_OPSET, ONNX_TOLERANCE
+from _common import ONNX_OPSET, ONNX_TOLERANCE, best_of, improves
 from _lora import add_lora, merge_lora
 
 WEIGHTS_FILE = "weights/model.pt"
@@ -76,39 +76,6 @@ def validation_loss(truth: np.ndarray, scores: np.ndarray) -> float:
         return 0.0
     right = scores[np.arange(len(truth)), truth]
     return float(np.mean(-np.log(np.clip(right, 1e-7, 1.0))))
-
-
-def improves(f1: float, loss: float, best: tuple[float, float] | None) -> bool:
-    """Tell whether an epoch is better than the best so far: a higher macro-F1, or the same with a lower loss.
-
-    Args:
-        f1: the validation macro-F1 of the epoch.
-        loss: its validation loss (``validation_loss``).
-        best: the macro-F1 and the validation loss of the best epoch so far, or None before the first.
-
-    Returns:
-        True when the epoch becomes the best one (the early stop counts from it).
-    """
-    if best is None:
-        return True
-    return f1 > best[0] or (f1 == best[0] and loss < best[1])
-
-
-def best_of(best: tuple[float, int, Any] | None, history: list[dict[str, Any]]) -> tuple[float, float] | None:
-    """Give what ``improves`` compares of the best epoch so far.
-
-    Args:
-        best: the macro-F1, the epoch and the weights of the best epoch, or None before the first.
-        history: the epochs so far, each with its ``val_loss`` (an epoch of an older run without one counts
-            as the highest loss).
-
-    Returns:
-        The macro-F1 and the validation loss of the best epoch, or None before the first.
-    """
-    if best is None:
-        return None
-    row = next((row for row in history if row.get("epoch") == best[1]), {})
-    return best[0], float(row.get("val_loss", float("inf")))
 
 
 def macro_f1(truth: np.ndarray, answer: np.ndarray, classes: int) -> tuple[float, float]:
@@ -499,7 +466,9 @@ class Family:
             }
             history.append({"epoch": epoch, **metrics})
             session.epoch(epoch, epochs, metrics)
-            if best is None or improves(f1, round(val_loss, 5), best_of(best, history)):
+            if best is None or improves(
+                f1, -round(val_loss, 5), best_of(best, history, "val_loss", lower=True)
+            ):
                 best = (f1, epoch, copy.deepcopy(model.state_dict()))
             stop = bool(patience and epoch - best[1] >= patience)
             resumable.save(epoch, history, best, stop or epoch == epochs, rng=rng.bit_generator.state)
