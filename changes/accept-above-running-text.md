@@ -1,0 +1,1 @@
+- "Accept all above" now says it is accepting the boxes (or masks and regions) above the score, in the dialog and in Activity, instead of "the Likely boxes".

@@ -426,10 +426,11 @@ def test_accept_all_above_a_score_says_how_many_without_a_sample_and_sends_the_s
     const accept = [...dialog().querySelectorAll(".dialog-foot .btn")]
       .find((b) => b.textContent === "ui.boxbatch.accept");
     accept.click();
+    const running = dialog().querySelector(".batch-progress p").textContent;
     await tick();
     await tick();
     const body = calls.find((c) => c.method === "POST").body;
-    return { shown, primary: accept.classList.contains("btn-primary"), body };
+    return { shown, primary: accept.classList.contains("btn-primary"), body, running };
     """
     )
     found = dom_run(MODULE, script)
@@ -441,3 +442,4 @@ def test_accept_all_above_a_score_says_how_many_without_a_sample_and_sends_the_s
     }
     assert found["primary"] is True
     assert found["body"] == {"min_score": 0.25}  # never an example, never a sample
+    assert found["running"] == "ui.boxbatch.above.running"  # Uncertain ones too: not "the Likely boxes"
