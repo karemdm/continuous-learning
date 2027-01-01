@@ -22,8 +22,8 @@ SETUP = (
 const words = {
   "ui.palette.title": "Palette", "ui.palette.search": "Search", "ui.palette.none": "No results",
   "ui.palette.count.one": "{count} result", "ui.palette.count.other": "{count} results",
-  "ui.palette.kind.command": "Command", "ui.palette.kind.project": "Project", "ui.palette.kind.class": "Class",
-  "ui.palette.kind.image": "Image",
+  "ui.palette.group.command": "Commands", "ui.palette.group.project": "Projects", "ui.palette.group.class": "Classes",
+  "ui.palette.group.image": "Images",
 };
 const answers = {
   "/api/projects": { projects: [{ id: "p0001", name: "Cracks" }, { id: "p0002", name: "Welds" }] },
@@ -50,6 +50,7 @@ const typed = (dialog, text) => {
   input.dispatchEvent(new Event("input", { bubbles: true }));
 };
 const names = (dialog) => dialog.querySelectorAll(".palette-name").map((node) => node.textContent);
+const groups = (dialog) => dialog.querySelectorAll(".palette-group-title").map((node) => node.textContent);
 const press = (dialog, key) => {
   const event = Object.assign(new Event("keydown", { bubbles: true, cancelable: true }), { key });
   dialog.querySelector(".palette-input").dispatchEvent(event);
@@ -83,7 +84,7 @@ def test_the_results_are_the_commands_without_the_palette_then_projects_classes_
 
 
 @needs_node
-def test_the_palette_opens_as_a_light_panel_with_the_kind_only_when_the_list_mixes_kinds():
+def test_the_palette_opens_as_a_light_panel_with_the_results_grouped_by_kind_typed_or_not():
     shown = dom_run(
         MODULE,
         SETUP
@@ -98,10 +99,12 @@ def test_the_palette_opens_as_a_light_panel_with_the_kind_only_when_the_list_mix
           label: dialog.querySelector(".palette-input").getAttribute("aria-label"),
           focus: document.activeElement === dialog.querySelector(".palette-input"),
         };
-        const mixed = dialog.querySelectorAll(".palette-kind").map((node) => node.textContent);
+        const mixed = groups(dialog);
         typed(dialog, "go to");
-        const commandsOnly = dialog.querySelectorAll(".palette-kind").length;
-        return { light, mixed, commandsOnly, names: names(dialog) };
+        const commandsOnly = groups(dialog);
+        typed(dialog, "cr");
+        const projectsOnly = groups(dialog);
+        return { light, mixed, commandsOnly, projectsOnly, names: names(dialog), tags: dialog.querySelectorAll(".palette-detail").length };
         """,
     )
     assert shown["light"] == {
@@ -112,8 +115,9 @@ def test_the_palette_opens_as_a_light_panel_with_the_kind_only_when_the_list_mix
         "label": "Search",
         "focus": True,
     }
-    assert set(shown["mixed"]) == {"Command", "Project"}
-    assert shown["commandsOnly"] == 0 and shown["names"] == ["Go to Data"]
+    assert shown["mixed"] == ["Commands", "Projects"]
+    assert shown["commandsOnly"] == ["Commands"] and shown["projectsOnly"] == ["Projects"]
+    assert shown["names"] == ["Cracks"] and shown["tags"] == 0  # no kind written on the rows
 
 
 @needs_node
@@ -173,13 +177,15 @@ def test_a_project_open_adds_its_classes_and_the_images_found_by_name():
         project.setCurrentProject({ id: "p0001", name: "Cracks" });
         const dialog = await open();
         const initial = names(dialog);
+        const details = dialog.querySelectorAll(".palette-detail").map((n) => n.textContent);
         typed(dialog, "crack");
         await new Promise((done) => setTimeout(done, 400));
-        return { initial, found: names(dialog), kinds: dialog.querySelectorAll(".palette-kind").map((n) => n.textContent) };
+        return { initial, found: names(dialog), groups: groups(dialog), details };
         """,
     )
     assert "Hail" in shown["initial"] and "Cracks" in shown["initial"]
-    assert "crack-7.png" in shown["found"] and "Image" in shown["kinds"]
+    assert "crack-7.png" in shown["found"] and shown["groups"][-1] == "Images"
+    assert shown["details"] == ["Cracks"]  # a class names its project, under the heading Classes
 
 
 @needs_node

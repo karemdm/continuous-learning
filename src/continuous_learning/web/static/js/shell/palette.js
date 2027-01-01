@@ -2,9 +2,10 @@
  * The command palette (Ctrl or Command + K, or the button of the top bar): one search box over the projects and the
  * commands of the screen on display (go to an area, Settings, Help, the shortcuts, the page's own actions). Typing
  * filters by name (accents and case ignored, best matches first), the arrow keys move through the results, Enter runs
- * the highlighted one and a click runs one. Every command shows its keys; the kind of a result (command, project,
- * class, image) shows only when the list mixes kinds. The list is a `listbox` driven from the search box
- * (`aria-activedescendant`), so a screen reader hears the count and the highlighted result.
+ * the highlighted one and a click runs one. Every command shows its keys. The results are grouped by kind under a
+ * small heading (Commands, Projects, Classes, Images), the same way with or without a text typed; a class also names
+ * its project. The list is a `listbox` of groups driven from the search box (`aria-activedescendant`), so a screen
+ * reader hears the count, the group and the highlighted result.
  *
  * It opens as a light panel: the search box, the results and their keys, with no visible title, X or footer (the
  * title stays for screen readers). Esc, a click outside and Back close it, and the focus returns to where it was.
@@ -26,12 +27,12 @@ import { chosenType, loadTypes } from "./types.js";
 /** At most this many results are drawn, so a long list of projects stays quick; typing narrows it. */
 const MAX_RESULTS = 40;
 
-/** The words for the kind of a result. */
-const KINDS = {
-  command: "ui.palette.kind.command",
-  project: "ui.palette.kind.project",
-  class: "ui.palette.kind.class",
-  image: "ui.palette.kind.image",
+/** The heading of each kind of result, in the order of the groups. */
+const GROUPS = {
+  command: "ui.palette.group.command",
+  project: "ui.palette.group.project",
+  class: "ui.palette.group.class",
+  image: "ui.palette.group.image",
 };
 /** An image is searched by file name from this many characters, after this many milliseconds without typing. */
 const IMAGE_MIN = 2;
@@ -70,28 +71,18 @@ export function buildResults({ projects, classes, images, projectId }, go) {
 }
 
 /**
- * Write the kind of a result; a class also says the project it belongs to.
- * @param {{kind: string, detail?: string}} item - the result.
- * @returns {string} the text.
- */
-function kindText(item) {
-  return item.detail ? `${t(KINDS[item.kind])} · ${item.detail}` : t(KINDS[item.kind]);
-}
-
-/**
  * Draw one result.
  * @param {{id: string, name: string, kind: string, keys: string, detail?: string}} item - the result.
  * @param {string} prefix - the id prefix of this palette.
  * @param {number} index - its place in the list.
- * @param {boolean} mixed - the list mixes kinds, so the kind of each result is written.
  * @returns {HTMLElement} the option.
  */
-function optionFor(item, prefix, index, mixed) {
+function optionFor(item, prefix, index) {
   return el(
     "div",
     { class: "palette-option", role: "option", id: `${prefix}-${index}`, "aria-selected": "false", "data-index": index },
     el("span", { class: "palette-name", text: item.name }),
-    mixed || item.detail ? el("span", { class: "palette-kind muted", text: kindText(item) }) : null,
+    item.detail ? el("span", { class: "palette-detail muted", text: item.detail }) : null,
     item.keys === "" ? null : el("kbd", { text: item.keys }),
   );
 }
@@ -101,8 +92,8 @@ function optionFor(item, prefix, index, mixed) {
  * @param {Object} p - the state of the palette (see `showPalette`).
  */
 function mark(p) {
-  p.shown.forEach((item, index) => p.list.children[index].setAttribute("aria-selected", String(index === p.active)));
-  const current = p.list.children[p.active];
+  p.options.forEach((option, index) => option.setAttribute("aria-selected", String(index === p.active)));
+  const current = p.options[p.active];
   if (current) {
     p.input.setAttribute("aria-activedescendant", current.id);
     current.scrollIntoView?.({ block: "nearest" });
@@ -112,16 +103,33 @@ function mark(p) {
 }
 
 /**
- * Draw the results of what is typed, and say how many there are.
+ * Draw one group of results under its heading.
+ * @param {Object} p - the state of the palette (see `showPalette`).
+ * @param {string} kind - the kind of the results of the group.
+ * @returns {HTMLElement|null} the group, or null when no result is of that kind.
+ */
+function groupFor(p, kind) {
+  const options = p.options.filter((option) => p.shown[Number(option.dataset.index)].kind === kind);
+  if (options.length === 0) {
+    return null;
+  }
+  const id = `${p.prefix}-${kind}`;
+  return el("div", { class: "palette-group", role: "group", "aria-labelledby": id }, el("div", { class: "palette-group-title", id, role: "presentation", text: t(GROUPS[kind]) }), ...options);
+}
+
+/**
+ * Draw the results of what is typed, grouped by kind, and say how many there are.
  * @param {Object} p - the state of the palette (see `showPalette`).
  */
 function draw(p) {
   const all = buildResults(p, p.go);
   const found = [...searchByName(all.filter((item) => !item.matched), p.input.value), ...all.filter((item) => item.matched)];
-  p.shown = found.slice(0, MAX_RESULTS);
+  const order = Object.keys(GROUPS);
+  // the best matches first inside each group; the groups keep one order, so the highlight walks the list from top
+  p.shown = found.slice(0, MAX_RESULTS).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
   p.active = 0;
-  const mixed = new Set(p.shown.map((item) => item.kind)).size > 1;
-  p.list.replaceChildren(...p.shown.map((item, index) => optionFor(item, p.prefix, index, mixed)));
+  p.options = p.shown.map((item, index) => optionFor(item, p.prefix, index));
+  p.list.replaceChildren(...order.map((kind) => groupFor(p, kind)).filter(Boolean));
   p.status.classList.toggle("sr-only", p.shown.length > 0);  // the count is for screen readers; "No results" shows
   p.status.textContent = p.shown.length === 0 ? t("ui.palette.none") : t("ui.palette.count", { count: p.shown.length });
   mark(p);
@@ -246,7 +254,7 @@ export function showPalette({ go = openAddress } = {}) {
   dialog.element.classList.add("dialog-palette");
   dialog.element.querySelector(".dialog-head .btn")?.remove();  // Esc and a click outside close it
   const projectId = currentProject()?.id ?? null;
-  const p = { prefix, go, input, list, status, dialog, projectId, projects: [], classes: [], images: [], shown: [], active: 0 };
+  const p = { prefix, go, input, list, status, dialog, projectId, projects: [], classes: [], images: [], shown: [], options: [], active: 0 };
   p.later = new Debounce((text) => fetchImages(p, text), IMAGE_WAIT_MS);
   input.addEventListener("input", () => {
     draw(p);
