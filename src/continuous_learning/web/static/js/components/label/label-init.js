@@ -344,6 +344,7 @@ export function buildQueue(s) {
   q(s, ".label-toolbar").prepend(s.frames.element);  // a line of its own above the buttons
   s.range = createFrameRange({
     ruler: s.frames,
+    queue: s.queue,
     projectId: s.project.id,
     type: s.project.type,
     nameOf: (classId) => s.byId.get(classId)?.name ?? classId,
