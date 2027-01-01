@@ -44,11 +44,10 @@ from continuous_learning.archive.manifest import (
     json_object,
 )
 from continuous_learning.archive.media import (
-    IMAGE_DAMAGED,
     IMAGE_MISSING,
     StoredFile,
-    is_intact,
     read_records,
+    read_stored,
     store_files,
     version_weights,
 )
@@ -245,6 +244,19 @@ class ArchiveWriter:
                 target.write(chunk)
         self.manifest.files.append(ArchiveEntry(name, digest.hexdigest(), size))
 
+    def put_stored(self, name: str, data: bytes, sha256: str) -> None:
+        """Write bytes already read and hashed into the archive, stored as they are (images hardly shrink).
+
+        Args:
+            name: its name in the archive.
+            data: its bytes.
+            sha256: their SHA-256, in hex.
+        """
+        info = zipfile.ZipInfo(name)
+        info.compress_type = zipfile.ZIP_STORED
+        self.archive.writestr(info, data)
+        self.manifest.files.append(ArchiveEntry(name, sha256, len(data)))
+
     def project_file(self, planned: Planned, raw: bytes | None = None) -> None:
         """Write one file of the project folder, or count why it stays out.
 
@@ -376,16 +388,15 @@ class ArchiveWriter:
             False when the export was cancelled.
         """
         first = total - len(files)
-        for done, item in enumerate(files, start=first + 1):
+        for done, read in enumerate(in_order(read_stored, files), start=first + 1):
             if cancelled():
                 return False
-            try:
-                if is_intact(item):
-                    self.put_file(item.name, item.path)
-                else:  # its bytes changed on the disk: an import would refuse the whole archive
-                    self.manifest.skip(IMAGE_DAMAGED)
-            except FileNotFoundError:  # removed from the store meanwhile
-                self.manifest.skip(IMAGE_MISSING)
+            if read.state:
+                self.manifest.skip(read.state)
+            elif read.data is None:
+                self.put_file(read.item.name, read.item.path)
+            else:
+                self.put_stored(read.item.name, read.data, read.sha256)
             progress(done, total, IMAGES)
         return True
 

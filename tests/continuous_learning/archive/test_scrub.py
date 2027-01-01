@@ -70,6 +70,16 @@ def test_json_and_json_lines_bytes_are_rewritten_clean():
     assert scrubber.jsonl_bytes(lines) == b'{"p": "y.png"}\n{"p": 2}\n'
 
 
+def test_a_file_with_nothing_to_clean_keeps_its_bytes_and_texts_are_cleaned_the_same_each_time():
+    scrubber = Scrubber(users=("ana",))
+    raw = b'{"kind":"box","bbox":[0.1,0.2,0.3,0.4],"at":"2026-12-01T10:00:00+00:00"}'
+    assert scrubber.json_bytes(raw) is raw
+    for _ in range(2):
+        assert scrubber.text("by ana") == "by user"
+        assert scrubber.text("/home/ana/a/1.png") == "1.png"
+        assert scrubber.text("ana/b", "group") == "folder-1"  # a group is named, never taken as another text
+
+
 def test_last_part_is_the_last_folder_name():
     assert last_part("C:\\a\\b\\") == "b"
     assert last_part("/") == ""

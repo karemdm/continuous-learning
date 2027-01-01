@@ -13,6 +13,9 @@ run log may name a file. An archive is handed to other people, so every JSON val
   (never inside a longer word, and never in an id: a hex image id, ``j<N>`` or ``c<N>``).
 
 URLs (``https://...``) are not paths and stay.
+
+A file where nothing changes keeps its bytes, and the cleaned value of each short text is kept for the
+archive, so the thousands of label files of a project, made of the same few keys and values, are cleaned fast.
 """
 
 import getpass
@@ -29,6 +32,9 @@ GROUP_KEY = "group"
 GROUP_NAME = "folder-{number}"
 USER_WORD = "user"
 USER_MIN = 3  # a user name shorter than this is too likely to be part of an ordinary word
+KEPT_LENGTH = 64  # a text up to this length keeps its cleaned value for the rest of the archive
+KEPT_MAX = 200_000  # the most texts kept
+PLAIN = frozenset({int, float, bool, type(None)})  # the JSON values that hold no text
 
 # A Windows path (``C:\...``, ``C:/...``, ``\\server\...``) or a POSIX path of at least two parts (``/a/b``),
 # never the ``//host/path`` of a URL.
@@ -101,6 +107,7 @@ class Scrubber:
             else None
         )
         self._groups: dict[str, str] = {}
+        self._kept: dict[str, str] = {}
 
     def text(self, value: str, key: str | None = None) -> str:
         """Clean one string value.
@@ -112,15 +119,33 @@ class Scrubber:
         Returns:
             The value without paths and user names (an id is kept as it is).
         """
+        if key == GROUP_KEY and value and not (_NEAR_GROUP.fullmatch(value) or _VIDEO_GROUP.fullmatch(value)):
+            return value if _ID.fullmatch(value) else self._group(value)
+        kept = self._kept.get(value)
+        if kept is not None:
+            return kept
+        cleaned = self._cleaned(value)
+        if len(value) <= KEPT_LENGTH and len(self._kept) < KEPT_MAX:
+            self._kept[value] = cleaned
+        return cleaned
+
+    def _cleaned(self, value: str) -> str:
+        """Clean one string value that is not a ``group``.
+
+        Args:
+            value: the value.
+
+        Returns:
+            The value without paths and user names (an id is kept as it is).
+        """
         if _ID.fullmatch(value):
             return value
-        if key == GROUP_KEY and value and not (_NEAR_GROUP.fullmatch(value) or _VIDEO_GROUP.fullmatch(value)):
-            return self._group(value)
-        if is_path(value):
-            value = last_part(value)
-        else:
-            for pattern in (_WINDOWS_PATH, _POSIX_PATH, _HOME_PATH):
-                value = pattern.sub(lambda found: last_part(found.group(0)), value)
+        if "/" in value or "\\" in value:  # every path has a separator
+            if is_path(value):
+                value = last_part(value)
+            else:
+                for pattern in (_WINDOWS_PATH, _POSIX_PATH, _HOME_PATH):
+                    value = pattern.sub(lambda found: last_part(found.group(0)), value)
         if self._user_pattern is not None:
             value = self._user_pattern.sub(USER_WORD, value)
         return value
@@ -138,10 +163,27 @@ class Scrubber:
         if isinstance(data, str):
             return self.text(data, key)
         if isinstance(data, list):
-            return [self.value(item, key) for item in data]
+            return [item if type(item) in PLAIN else self.value(item, key) for item in data]
         if isinstance(data, dict):
             return {self.text(str(name)): self.value(item, str(name)) for name, item in data.items()}
         return data
+
+    def may_clean(self, text: str) -> bool:
+        r"""Tell whether the text of a JSON file may hold something to clean.
+
+        Every path has a separator, ``/`` or ``\`` (a JSON escape has ``\`` too), a group is under the key
+        ``group`` and a user name is found in the whole text wherever it is found in one of its values, so a
+        file without any of them is kept as it is without going through its values.
+
+        Args:
+            text: the file.
+
+        Returns:
+            True when its values must be cleaned one by one.
+        """
+        if "/" in text or "\\" in text or f'"{GROUP_KEY}"' in text:
+            return True
+        return self._user_pattern is not None and self._user_pattern.search(text) is not None
 
     def json_bytes(self, raw: bytes) -> bytes:
         """Clean the bytes of a JSON file.
@@ -150,12 +192,18 @@ class Scrubber:
             raw: the file, UTF-8.
 
         Returns:
-            The cleaned file, indented as the workspace writes it.
+            The cleaned file, indented as the workspace writes it; the same bytes when nothing was cleaned.
 
         Raises:
             ValueError: if the bytes are not UTF-8 JSON.
         """
-        data = self.value(json.loads(raw.decode("utf-8")))
+        text = raw.decode("utf-8")
+        found = json.loads(text)
+        if not self.may_clean(text):
+            return raw  # no separator, no group and no user name: nothing to clean
+        data = self.value(found)
+        if data == found:
+            return raw  # nothing to clean: the file as the workspace wrote it
         return (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
 
     def jsonl_bytes(self, raw: bytes) -> bytes:

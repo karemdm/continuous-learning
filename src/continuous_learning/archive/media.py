@@ -15,6 +15,7 @@ Embedding caches are never exported: they are rebuilt from the images.
 
 import hashlib
 import json
+import os
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -37,6 +38,7 @@ IMAGES_PREFIX = "images/"
 MASKS_PREFIX = IMAGES_PREFIX + MASKS_FOLDER + "/"
 IMAGE_MISSING = "image_missing"
 IMAGE_DAMAGED = "image_damaged"
+HOLD_MAX = 8 * 1024 * 1024  # a file up to this size is read whole, once (a few are held at a time)
 
 
 @dataclass(frozen=True)
@@ -84,6 +86,7 @@ def store_files(records: Mapping[str, JsonObject], workspace_root: Path) -> tupl
     images: list[StoredFile] = []
     masks: dict[str, StoredFile] = {}
     missing = 0
+    listed: dict[Path, frozenset[str]] = {}
     for image_id, entry in sorted(records.items()):
         extension = str(entry.get("ext", ""))
         if not stored_name_ok(image_id, extension):
@@ -101,13 +104,36 @@ def store_files(records: Mapping[str, JsonObject], workspace_root: Path) -> tupl
             path = store / MASKS_FOLDER / mask_id[:2] / f"{mask_id}{mask_ext}"
             wanted.append(StoredFile(f"{MASKS_PREFIX}{mask_id}{mask_ext}", path))
         for item in wanted:
-            if not item.path.is_file():
+            if item.path.name not in held(item.path.parent, listed):
                 missing += 1
             elif item is found:
                 images.append(item)
             else:
                 masks[item.name] = item
     return images + list(masks.values()), missing
+
+
+def held(folder: Path, listed: dict[Path, frozenset[str]]) -> frozenset[str]:
+    """Give the names of the files of a folder of the store, listed once.
+
+    One listing costs less than a look at each file.
+
+    Args:
+        folder: the folder (``<store>/<id[:2]>`` or the same under ``masks``).
+        listed: the folders listed so far, filled here.
+
+    Returns:
+        The names of its files; none when it is missing.
+    """
+    names = listed.get(folder)
+    if names is None:
+        try:
+            with os.scandir(folder) as entries:
+                names = frozenset(entry.name for entry in entries if entry.is_file())
+        except OSError:
+            names = frozenset()
+        listed[folder] = names
+    return names
 
 
 def is_intact(item: StoredFile) -> bool:
@@ -127,6 +153,51 @@ def is_intact(item: StoredFile) -> bool:
         while chunk := source.read(CHUNK):
             digest.update(chunk)
     return Path(item.name).stem == digest.hexdigest()[:ID_LENGTH]
+
+
+@dataclass(frozen=True)
+class ReadFile:
+    """A file of the store read for the archive (``read_stored``).
+
+    Attributes:
+        item: the file.
+        data: its bytes, or None when it is too large to hold (it is copied a piece at a time).
+        sha256: the SHA-256 of the bytes, in hex, when they were read.
+        state: ``""`` when it can be written, ``IMAGE_DAMAGED`` when its bytes no longer give its name,
+            ``IMAGE_MISSING`` when it left the store.
+    """
+
+    item: StoredFile
+    data: bytes | None = None
+    sha256: str = ""
+    state: str = ""
+
+
+def read_stored(item: StoredFile) -> ReadFile:
+    """Read a file of the store once, to check it and write it (on a thread of the pool).
+
+    A file up to ``HOLD_MAX`` is read whole, hashed and kept for the writer; a larger one is checked here and
+    copied a piece at a time by the writer.
+
+    Args:
+        item: the file.
+
+    Returns:
+        What was read.
+
+    Raises:
+        OSError: if the file cannot be read (but when it is gone).
+    """
+    try:
+        if item.path.stat().st_size > HOLD_MAX:
+            return ReadFile(item, state="" if is_intact(item) else IMAGE_DAMAGED)
+        data = item.path.read_bytes()
+    except FileNotFoundError:  # removed from the store meanwhile
+        return ReadFile(item, state=IMAGE_MISSING)
+    digest = hashlib.sha256(data).hexdigest()
+    if Path(item.name).stem != digest[:ID_LENGTH]:  # an import would refuse the whole archive
+        return ReadFile(item, state=IMAGE_DAMAGED)
+    return ReadFile(item, data, digest)
 
 
 def family_licences(family_id: str, families: Families) -> tuple[list[str], bool]:
