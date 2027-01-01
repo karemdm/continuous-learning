@@ -10,8 +10,6 @@ from continuous_learning.labeling.classes.reserve import (
     draw_order,
     fill_whole,
     share_count,
-    whole_videos,
-    with_gaps,
 )
 
 
@@ -71,12 +69,17 @@ def test_the_frames_of_a_video_are_never_split_between_measure_and_examples():
     assert chosen and all(sum(1 for item in chosen if groups[item] == video) == 10 for video in drawn)
 
 
-def test_a_video_partly_drawn_is_completed_unless_a_class_would_lose_every_example():
-    classes = {"a1": "A", "a2": "A", "b1": "B", "b2": "B", "c1": "C"}
-    groups = {"a1": "video:x", "b1": "video:x", "a2": "video:y", "b2": "video:y", "c1": "video:y"}
-    assert whole_videos(["a1"], classes, groups) == {"a1", "b1"}
-    assert whole_videos(["a2"], classes, groups) == set()  # c1 is the only image of C
-    assert whole_videos(["a1", "a2"], {**classes, "x": "A"}, {**groups, "a2": "near"}) == {"a1", "a2", "b1"}
+def test_a_video_is_drawn_whole_with_every_class_of_its_frames_unless_a_class_would_lose_every_example():
+    items = [("a1", "A"), ("b1", "B"), ("a5", "A"), ("c1", "C")] + [
+        (f"{name}{n}", name.upper()) for name in "ab" for n in (2, 3, 4)
+    ]
+    groups = {"a1": "video:x", "b1": "video:x", "a5": "video:y", "c1": "video:y"}
+    drawn = 0
+    for seed in range(10):
+        chosen = set(choose_reserved(items, 50, seed, groups))
+        assert ("a1" in chosen) == ("b1" in chosen) and "c1" not in chosen  # c1 is the only image of C
+        drawn += "a1" in chosen
+    assert drawn
 
 
 def one_video(frames, classes):
@@ -106,14 +109,6 @@ def test_a_project_with_one_video_keeps_segments_to_measure_and_the_gaps_next_to
             assert "|" in groups[items[number if order[number] else number - 1][0]]
 
 
-def test_a_gap_next_to_a_segment_drawn_is_kept_aside_unless_a_class_would_lose_every_example():
-    classes = {"a": "A", "g": "B", "b": "A", "c": "B"}
-    groups = {"a": "video:v#0", "g": "video:v#0|video:v#1", "b": "video:v#1", "c": "video:w"}
-    assert with_gaps(["b"], classes, groups) == {"b", "g"}
-    assert with_gaps(["a"], {**classes, "c": "A"}, groups) == set()  # g is the only image of B
-    assert with_gaps(["c"], classes, groups) == {"c"}
-
-
 def test_the_share_kept_from_one_video_stays_near_the_one_asked():
     items, groups = one_video(80, 2)
     chosen = choose_reserved(items, 20, seed=1, groups=groups)
@@ -121,11 +116,20 @@ def test_the_share_kept_from_one_video_stays_near_the_one_asked():
     assert 12 <= len(measured) <= 20 and len(chosen) <= 28
 
 
-def test_a_segment_partly_drawn_is_completed_only_when_most_of_it_was_drawn():
-    classes = dict.fromkeys("abcdef", "A")
-    groups = dict.fromkeys("abcd", "video:v#0") | {"e": "video:v#1", "f": "video:v#1"}
-    assert whole_videos(["a"], classes, groups) == set()
-    assert whole_videos(["a", "b"], classes, groups) == {"a", "b", "c", "d"}
+def test_the_share_kept_from_a_cut_video_counts_its_gaps_and_stays_near_the_one_asked():
+    frames = {f"f{n:02}": FramePlace("video:A", n, float(n)) for n in range(80)}
+    groups = segment_videos(frames)
+    mixes = (
+        {image_id: "ab"[n // 40] for n, image_id in enumerate(frames)},
+        {image_id: "ab"[(n // 5) % 2] for n, image_id in enumerate(frames)},
+        {image_id: "abc"[(n * 7) % 3] for n, image_id in enumerate(frames)},
+    )
+    for classes in mixes:
+        for percent in (20, 40):
+            chosen = choose_reserved(classes.items(), percent, 7, groups)
+            assert abs(len(chosen) - 80 * percent / 100) <= 80 * 0.05  # 40% kept 62% before
+            kept = [image_id in chosen for image_id in frames]
+            assert sum(1 for n, inside in enumerate(kept) if inside and (n == 0 or not kept[n - 1])) <= 3
 
 
 def test_the_segments_of_a_video_are_drawn_side_by_side():
