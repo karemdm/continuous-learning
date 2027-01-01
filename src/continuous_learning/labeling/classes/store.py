@@ -23,6 +23,7 @@ from continuous_learning.labeling.classes.label_index import (
     save_cache,
     scan,
 )
+from continuous_learning.labeling.classes.pace_times import PaceTimes
 from continuous_learning.labeling.classes.records import (
     MIGRATIONS,
     LabelFile,
@@ -73,6 +74,7 @@ class LabelStore:
         self.images = images
         self._indexes: dict[tuple[str, str], LabelIndex] = {}
         self._stamped: StampCache[tuple[str, str, str], LabelRecord] = StampCache()
+        self._pace = PaceTimes()
 
     def path_of(self, project_id: str, image_id: str) -> Path:
         """Give where the label file of an image is (or would be).

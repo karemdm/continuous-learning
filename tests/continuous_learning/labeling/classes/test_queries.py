@@ -584,9 +584,18 @@ def test_recent_label_times_read_a_label_file_once_per_change(labels, pid, ids, 
     assert len(labels.recent_label_times(pid, 0)) == 3
     assert read == []  # the labels written are kept with the stamp of their file
     restarted = Labels(labels.projects, labels.images)
-    assert len(restarted.recent_label_times(pid, 0)) == 3  # a new store reads them once
+    restarted.summary(pid)  # builds the index (it reads the files whose index was not saved)
     read.clear()
     assert len(restarted.recent_label_times(pid, 0)) == 3
+    assert read == []  # a new store finds the times saved with the stamps of the files
+    (labels.projects.path_of(pid) / "labels.classification.pace.index.json").unlink()
+    again = Labels(labels.projects, labels.images)
+    again.summary(pid)
+    read.clear()
+    assert len(again.recent_label_times(pid, 0)) == 3  # without them it reads each file once
+    assert len(read) == 3
+    read.clear()
+    assert len(again.recent_label_times(pid, 0)) == 3
     assert read == []
 
 

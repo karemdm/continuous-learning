@@ -6,7 +6,7 @@ from itertools import islice
 from typing import NamedTuple
 
 from continuous_learning.core.errors import AppError
-from continuous_learning.core.storage import JsonObject
+from continuous_learning.core.storage import JsonObject, Stamp
 from continuous_learning.labeling.boxes.labels import BoxLabels
 from continuous_learning.labeling.boxes.status import has_status
 from continuous_learning.labeling.classes.constants import (
@@ -39,6 +39,7 @@ from continuous_learning.labeling.classes.label_index import (
     LabelEntry,
     LabelIndex,
 )
+from continuous_learning.labeling.classes.pace_times import PaceRows, pace_name
 from continuous_learning.labeling.classes.review import (
     is_check,
     is_kept,
@@ -293,8 +294,9 @@ class LabelQueries(BoxLabels):
 
         The stamp of a file (its modification time, kept in the index) tells which files can hold a recent
         time; the time itself is the ``updated.at`` stored in the label. A label kept by the store for that
-        stamp (written or read before) is not read again, so the labels of a large import are not read on
-        every call.
+        stamp (written or read before) is not read again, and the time found in each file is saved with its
+        stamp (``pace_times.py``), so the labels of a large import are not read on every call nor after a
+        restart.
 
         Args:
             project_id: the project id.
@@ -318,16 +320,49 @@ class LabelQueries(BoxLabels):
                 for image_id, entry in index.entries.items()
                 if image_id in known and entry.labeled and index.stamps[image_id][0] >= since_ns
             ]
-        times: list[str] = []
+        path = self.projects.path_of(project_id) / pace_name(annotation_type)
+        saved = self._pace.rows(path)
+        rows: PaceRows = {}
         for image_id, file_stamp in wanted:
+            at = self._person_time(project_id, annotation_type, image_id, file_stamp, saved.get(image_id))
+            if at is not None:
+                rows[image_id] = (file_stamp, at)
+        self._pace.keep(path, rows)
+        return [at for _, at in rows.values() if at]
+
+    def _person_time(
+        self,
+        project_id: str,
+        annotation_type: str,
+        image_id: str,
+        file_stamp: Stamp,
+        saved: tuple[Stamp, str] | None,
+    ) -> str | None:
+        """Give the time a person last labeled an image, from memory, the saved times or its file.
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+            image_id: the image id.
+            file_stamp: the stamp of the label file in the index.
+            saved: the stamp and time saved for the image, if any.
+
+        Returns:
+            The ``updated.at`` of a person's last change, "" when the last change was not a person's (or an
+            import), None when the file cannot be read.
+        """
+        record = self._stamped.get((project_id, annotation_type, image_id), file_stamp)
+        if record is None and saved is not None and saved[0] == file_stamp:
+            return saved[1]
+        if record is None:
             try:
                 record = self._stamped_record(project_id, annotation_type, image_id, file_stamp)
             except AppError:
-                continue  # a damaged file holds no time
-            stamp = record.updated or {}
-            if stamp.get("by") in LABEL_SOURCES and stamp.get("via") != IMPORT and "at" in stamp:
-                times.append(str(stamp["at"]))  # an import is not a pace of labeling
-        return times
+                return None  # a damaged file holds no time
+        stamp = record.updated or {}
+        if stamp.get("by") in LABEL_SOURCES and stamp.get("via") != IMPORT and "at" in stamp:
+            return str(stamp["at"])
+        return ""  # an import is not a pace of labeling
 
     def list_images(
         self,

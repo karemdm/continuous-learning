@@ -1,0 +1,1 @@
+- Overview and Label open faster after a start on a project with a recent large import: the times of the recent labels are saved instead of read from every label file.

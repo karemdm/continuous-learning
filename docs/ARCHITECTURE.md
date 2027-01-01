@@ -320,6 +320,7 @@ every other image is copied byte for byte.
     labels/<image_id>.json    see 3.2; no file = never labelled (rev 0)
     labels.index.json         disposable cache of the in-memory label index of classification (see 3.2)
     labels.<type>.index.json  the same for another annotation type
+    labels.<type>.pace.index.json  disposable cache of the recent times a person labeled (pace)
     masks/<image_id>/<object_id>.png     1-bit brush masks
     snapshots/s<N>.json       frozen sets (role check or train)
     models/
