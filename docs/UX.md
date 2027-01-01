@@ -1361,11 +1361,11 @@ the type has no version: Train opens instead.
 
 Under the table of **Versions**, a line says how many downloaded weights files no version uses, with **Clear downloaded weights no version uses** (it asks first, shows no size, and is refused while a job runs) and the list of the weights a version uses, each marked **In use**; those stay. A version you trained keeps its own weights, so clearing does not change it. The line is hidden while nothing was downloaded.
 
-**Train** is a picker with three steps (the same for every annotation type), all always visible, and a column "This run" beside it (under it on a phone,
+**Train** is a picker with three steps (the same for every annotation type), all always visible, and a column "This learning" beside it (under it on a phone,
 where the Start button stays above the bottom bar). The summary of the choice is on top ("Classification › DINOv2 memory › ViT-S/14") with **Reset to defaults** ("Restaurar padrões"; tooltip "Restore the default size and parameters of this family."), shown only when the size or a parameter differs from the defaults of the family: it keeps the family, brings back its default size and parameters (the fields change at once), says "Defaults restored." in a toast and a polite live region, and moves the focus to the size chosen. Choosing upstream filters
 downstream and the defaults are pre-selected, so the main path is one click. The taxonomy and the families are in
 [models/](models/README.md).
-The footer of the "This run" card (a 1 px rule, then the primary button at the right and the reason it is off in a 12/16
+The footer of the "This learning" card (a 1 px rule, then the primary button at the right and the reason it is off in a 12/16
 `--text-2` line under it) stays at the bottom of the window on a wide screen: the card scrolls inside it. A family card
 keeps its radio enabled while there are too few examples (choosing is harmless): the requirement is said once, in the
 footer, never on every card. The speed of a family is a neutral badge: green and amber are for ok and warning states,
@@ -1408,7 +1408,7 @@ recommendation applies. The parameters never go in the address.
    wrong value is written beside the field and nothing is sent. Only the values the person changed go in the request,
    so the others keep their defaults.
 
-The column **This run** shows the examples per class (swatch, name and number), what the model is measured on ("Measured on
+The column **This learning** shows the examples per class (swatch, name and number), what the model is measured on ("Measured on
 1,224 images kept to measure", or "No images kept to measure: the model will not be measured"), the time the run may take at most, from the finished trainings of this project with the same family and size (the median seconds per image and epoch of the newest five, times the images and the epochs asked; never a fixed number), shown once such a training has finished (the server picks the device: no device field and no word about the hardware), a note that the first use downloads the weights (their licence, and that
 nothing is downloaded before the person agrees) and the button. A family that learns from the examples starts the same
 job as **Learn and suggest** in Label, with the size and parameters chosen here, and its progress card is under the
@@ -1560,7 +1560,7 @@ follows (section 4.5).
 from the manifest (*Permissive Apache-2.0*, *Gated* with a lock, *Research only*, *Licence not verified*). The families that can be used come first; a disabled one says why under its
 name ("Needs about 30 boxes per class; you have 12.", "It cannot be chosen while its license is not verified."). When the
 functionality has a single family that can be used, the step is one line ("Family: X. No other family for
-Detection."). **This run** counts **boxes per class** ("71 boxes in 30 images") and the button says **Learn from 71
+Detection."). **This learning** counts **boxes per class** ("71 boxes in 30 images") and the button says **Learn from 71
 boxes**. The run card has no epochs: it names its steps (Reading the images, Finding boxes, Measuring, Writing the
 version) with Cancel, and once the version exists one line says what it learned and measured ("Model m1 (family):
 learned from 71 boxes in 30 images. Measured on 60 images kept to measure: mAP50 0.41 (0.30 to 0.52).") or "Not measured: no
