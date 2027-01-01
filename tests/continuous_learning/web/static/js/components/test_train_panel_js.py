@@ -555,6 +555,29 @@ def test_train_of_a_project_without_images_points_to_data_and_offers_no_reserve(
 
 
 @needs_node
+def test_train_of_a_project_without_images_shows_the_empty_state_of_the_other_tabs():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        localStorage.setItem("cl.project", "p0001");
+        const state = async (images) => {
+          const { panel } = await panelOf({ per_class: { c1: 0, c2: 0 }, images });
+          const empty = panel.element.querySelector(".empty");
+          const layout = panel.element.querySelector(".train-layout");
+          const run = panel.element.querySelector(".train-run");
+          return [empty.hidden, layout.hidden, run.hidden, empty.textContent, empty.querySelector("a.btn-primary").getAttribute("href")];
+        };
+        return [await state(0), await state(5)];
+        """,
+    )
+    empty, some = shown
+    assert empty[:3] == [False, True, True] and empty[4].endswith("/data")
+    assert "ui.label.no_images_title" in empty[3] and "ui.models.train.go_import" in empty[3]
+    assert some[:3] == [True, False, False]
+
+
+@needs_node
 def test_once_a_version_exists_a_fine_tuning_says_what_learning_again_does_and_learn_again():
     """As the card of the memory families and the learn button of Data: the examples only before the first version."""
     shown = dom_run(

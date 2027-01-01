@@ -378,7 +378,8 @@ function drawTasks(host, { tasks, projectId }) {
 }
 
 /**
- * Draw the classes of the type worked on with the images each one has; the list is edited in Settings.
+ * Draw the classes of the type worked on with the images each one has; the list is edited in Settings (a link beside
+ * the title, left out while there is no class: the next step adds the first ones).
  * @param {HTMLElement} host - the element to fill.
  * @param {Object} data - what the section needs.
  * @param {Array<{id: string, name: string, color: string}>} data.classes - the classes.
@@ -391,8 +392,9 @@ function drawClasses(host, { classes, counts }) {
       "div",
       { class: "section-head" },
       el("h2", { class: "section-title", text: t("ui.project.classes.title") }),
+      // beside the title, as on the card "Progress"; with no class yet the next step already offers "Add classes"
       classes.length > 0 ? el("span", { class: "count", text: formatNumber(classes.length) }) : null,
-      el("a", { class: "btn btn-link section-head-end", href: sectionHref("settings") }, t("ui.project.manage_classes")),
+      classes.length > 0 ? el("a", { class: "btn btn-link btn-sm", href: sectionHref("settings") }, t("ui.project.manage_classes")) : null,
     ),
     classes.length === 0
       ? el("p", { class: "muted", text: t("ui.project.classes.empty_overview") })

@@ -133,6 +133,9 @@ def test_a_project_with_no_classes_says_so_once_and_has_no_classes_tile_or_count
     )
     assert shown["none"][0] is False and shown["some"][0] is True
     assert shown["none"][1].count("ui.project.classes.empty_overview") == 1
+    # the next step adds the first classes: no second control for the same thing
+    assert "ui.project.manage_classes" not in shown["none"][1]
+    assert "ui.project.manage_classes" in shown["some"][1]
     assert "ui.project.classes.empty_overview" not in shown["some"][1]
 
 
