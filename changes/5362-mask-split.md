@@ -1,1 +1,0 @@
-- Label: Split (Shift+J) cuts the selected mask into one mask per separate piece; the parts drop the track.

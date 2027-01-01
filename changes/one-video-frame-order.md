@@ -1,1 +1,0 @@
-- Internal: the frames of a video come in order from one function and one sort key, and the function that reads the place of each frame has its own name.

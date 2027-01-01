@@ -1,1 +1,0 @@
-- Project archives export and import faster: each image is read once and stored as it is, files with nothing to clean keep their bytes, and the image store is listed once per folder.

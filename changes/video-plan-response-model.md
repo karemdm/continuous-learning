@@ -1,1 +1,0 @@
-- Internal: the video import plan route now has a typed response model, so its shape shows in the API schema.

@@ -1,1 +1,0 @@
-- Label: on a narrow strip above the image the how-to hint takes two smaller lines instead of being cut after a few words, and the class of the next or the selected box is always shown whole.

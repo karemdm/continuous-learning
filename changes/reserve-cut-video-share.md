@@ -1,1 +1,0 @@
-- Keep a share to measure on the frames of a cut video keeps aside about the share asked: the gaps next to the frames kept count in it, and each class keeps one stretch of the video.

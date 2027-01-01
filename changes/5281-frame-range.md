@@ -1,1 +1,0 @@
-- Label screen of classes: give the class of a frame to a range of frames of the same video from the frame ruler; frames with a label or kept to measure keep theirs.

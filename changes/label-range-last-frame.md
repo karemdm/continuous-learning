@@ -1,1 +1,0 @@
-- Label: the range button "Give the class to frames" shows as soon as the last frame of a video is labeled, without stepping to another frame.

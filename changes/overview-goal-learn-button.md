@@ -1,1 +1,0 @@
-- Overview of a boxes or regions project whose classes all reached their goal names its main button "Learn from examples" instead of showing a raw key.

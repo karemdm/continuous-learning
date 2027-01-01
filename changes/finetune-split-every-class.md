@@ -1,1 +1,0 @@
-- Training boxes or regions splits training and validation by every class an image holds, as the export does: a class that is never the main class of an image keeps training images, and a whole video goes to the validation only while the validation still wants that many images.

@@ -1,1 +1,0 @@
-- Fine-tuning a detector on large photos reads each training image at a reduced scale before cropping and recolouring it, so it trains several times faster; the boxes stay where they were drawn.

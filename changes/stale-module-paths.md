@@ -1,1 +1,0 @@
-- Internal: every module path named in a docstring or comment now points at a module that exists, and a rule test keeps it so.

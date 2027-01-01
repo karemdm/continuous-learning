@@ -1,1 +1,0 @@
-- Overview keeps "Manage classes" beside its heading, and a project with no class shows only the "Add classes" next step. Models > Train of a project with no images shows the same empty state as the other tabs ("No images yet", "Go to Data") instead of a disabled button that learns from 0 boxes.

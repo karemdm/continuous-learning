@@ -1,1 +1,0 @@
-- Data and Label open faster on large projects: the geometry checks of a label run again only after the label changes.

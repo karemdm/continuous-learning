@@ -1,1 +1,0 @@
-- Data: "Keep" in the dialog that keeps images to measure is off while the share would keep no image (the dialog already says why), and the link "Keep some" opens Data on the Images tab behind the dialog.

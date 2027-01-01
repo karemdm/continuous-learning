@@ -1,1 +1,0 @@
-- Storage names each downloaded weights file by its model name, with the id below it, as the Models page does.

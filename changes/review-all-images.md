@@ -1,1 +1,0 @@
-- Label: the button "Show everything" of the review filter is now "All images", with a tooltip that says it lists the images to label, to review and labeled in one list.
