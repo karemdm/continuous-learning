@@ -11,7 +11,7 @@ device; the server prepares the data, follows the protocol and keeps the results
    complete, never a reference), restricted to the classes with at least ``needs.min_per_class`` objects
    (``ml/segmentation/mask_data.py``); polygons become mask files when the manifest asks
    (``needs.rasterise``).
-2. **Split** by the main class and the near-duplicate group of each image (``ml/core/split.py``).
+2. **Split** by every class and the near-duplicate group of each image (``ml/core/split.py``).
 3. **Worker** ``fit``: learns, then writes the prediction folders ``validation.<output>/`` and ``<output>/``
    (every image nobody labelled, the reference images among them, and the images to check) and its artefact
    in ``weights/``; a family by example also writes ``support.<output>/``, each support image scored
@@ -81,7 +81,7 @@ from continuous_learning.ml.core.train_run import (
 )
 from continuous_learning.ml.detection.box_data import (
     VIEW_FILE,
-    main_class,
+    line_classes,
     view_lines,
     write_view,
 )
@@ -170,11 +170,11 @@ def read_examples(run: SegmentRun) -> None:
     run.reading = reading_of(run.choice, run.support.classes)
     run.by_image = lines_by_image(run.support.lines)
     run.groups = load_groups_by_image(run.project_dir)
-    run.main = {image_id: main_class(line) for image_id, line in run.by_image.items()}
+    run.image_classes = {image_id: line_classes(line) for image_id, line in run.by_image.items()}
     seed = int(run.choice.params.get("seed", 0))
     if run.source is None:
         share = float(run.choice.params.get("validation_share", 0.2))
-        run.split = split_support(run.main, run.groups, share, seed)
+        run.split = split_support(run.image_classes, run.groups, share, seed)
     else:  # nothing is trained, so every image with masks is free to calibrate the levels
         run.split = Split([], sorted(run.by_image), seed, 1.0)
     run.log = start_log(
@@ -182,7 +182,7 @@ def read_examples(run: SegmentRun) -> None:
         run.context.job_id,
         run.annotation_type,
         run.choice,
-        run.split.describe(run.main, run.groups),
+        run.split.describe(run.image_classes, run.groups),
         {"images": len(run.support.lines), "objects": int(run.support.counts()["instances"])},
         {"origin": run.origin, "step": READING},
         run.context,

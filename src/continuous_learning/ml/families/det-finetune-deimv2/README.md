@@ -25,7 +25,7 @@ variant (the backbone inside), once, after the person accepts the licence in the
 `--download` on the command line).
 The sizes with a DINOv3-based backbone (S and larger) are not offered.
 
-- **Split**: train / validation by the main class of each image and by near-duplicate group, seeded (the split
+- **Split**: train / validation by every class of each image and by near-duplicate group, seeded (the split
   of the core). The validation boxes only pick the best epoch (mAP50 at IoU 0.5) and calibrate the *Likely*
   level; the measure is on the reference boxes, apart.
 - **Input**: the image squashed to the input side and scaled to [0, 1], without a mean and a standard deviation,

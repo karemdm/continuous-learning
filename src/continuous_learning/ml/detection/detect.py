@@ -9,7 +9,7 @@ device; the server prepares the data, follows the protocol and keeps the results
    confirmed, ``complete`` and ``absent``, of the images marked complete only: an In progress image is left
    out; never a reference box or a guess), restricted to the classes with at least ``needs.min_per_class``
    boxes (``ml/detection/box_data.py``). Each version learns from all of it (full replay).
-2. **Split**: training and validation by the main class of each image and by near-duplicate group
+2. **Split**: training and validation by every class of each image and by near-duplicate group
    (``ml/core/split.py``), with the seed of the parameters. The training images go to the worker as
    ``dataset.jsonl``; the validation images only as images, their boxes stay in the server, except for a
    family that trains (``approach: finetune``), which gets them as ``validation.jsonl`` to pick its best
@@ -85,7 +85,7 @@ from continuous_learning.ml.core.train_run import (
 )
 from continuous_learning.ml.detection.box_data import (
     VIEW_FILE,
-    main_class,
+    line_classes,
     view_lines,
     write_view,
 )
@@ -206,17 +206,17 @@ def read_examples(run: DetectRun) -> None:
     run.support = box_support(run.labels, run.project_id, run.annotation_type, run.choice.family)
     run.by_image = lines_by_image(run.support.lines)
     run.groups = load_groups_by_image(run.project_dir)
-    run.main = {image_id: main_class(line) for image_id, line in run.by_image.items()}
+    run.image_classes = {image_id: line_classes(line) for image_id, line in run.by_image.items()}
     params = run.choice.params
     run.split = split_support(
-        run.main, run.groups, float(params.get("validation_share", 0.2)), int(params.get("seed", 0))
+        run.image_classes, run.groups, float(params.get("validation_share", 0.2)), int(params.get("seed", 0))
     )
     run.log = start_log(
         run.project_dir,
         run.context.job_id,
         run.annotation_type,
         run.choice,
-        run.split.describe(run.main, run.groups),
+        run.split.describe(run.image_classes, run.groups),
         {"images": len(run.support.lines), "boxes": int(run.support.counts()["instances"])},
         {"origin": run.origin, "step": READING},
         run.context,

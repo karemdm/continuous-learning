@@ -9,7 +9,7 @@ from continuous_learning.core.storage import JsonObject, utc_now
 from continuous_learning.labeling.classes.review import LEVELS
 from continuous_learning.ml.core.finetune_choice import FINETUNE, WEIGHTS_FILE, Choice, data_fingerprint
 from continuous_learning.ml.core.finetune_data import LEVEL_RULE
-from continuous_learning.ml.core.split import Split
+from continuous_learning.ml.core.split import Split, one_class
 from continuous_learning.ml.detection.card import licence_fields
 from continuous_learning.ml.embeddings.heads import finite_or_none
 from continuous_learning.ml.versions.card_warnings import warning_fields
@@ -107,7 +107,7 @@ def train_card(
             "left_out": left_out,
             "fingerprint": data_fingerprint(family.id, str(choice.variant["id"]), support),
         },
-        "split": split.describe(support, groups),
+        "split": split.describe(one_class(support), groups),
         "history": result.get("history", []),
         "epochs_run": result.get("epochs_run"),
         "best_epoch": result.get("best_epoch"),

@@ -270,7 +270,7 @@ class TrainRun[ChoiceT, SupportT]:
         support: the examples it learns from.
         by_image: the support line of each image.
         groups: the near-duplicate group of each image.
-        main: the main class of each image.
+        image_classes: the classes each image holds.
         split: the train and validation images.
         log: the run log.
         folder: the run folder of the worker.
@@ -307,7 +307,7 @@ class TrainRun[ChoiceT, SupportT]:
     support: SupportT = field(init=False)
     by_image: dict[str, JsonObject] = field(init=False)
     groups: dict[str, str] = field(init=False)
-    main: dict[str, str] = field(init=False)
+    image_classes: dict[str, tuple[str, ...]] = field(init=False)
     split: Split = field(init=False)
     log: EpochLog = field(init=False)
     folder: Path = field(init=False)

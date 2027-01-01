@@ -78,7 +78,7 @@ the consent is a person's) and for a minute after a training on its own ended; a
 1. The examples are the dataset view above, every box of the support (full replay); a class with fewer boxes than
    `needs.min_per_class` is left out and listed in the card. Without any class the request is refused
    (`not_enough_examples`).
-2. Training and validation are split by the main class of each image and by near-duplicate group, with the seed
+2. Training and validation are split by every class of each image and by near-duplicate group, with the seed
    of the parameters. The worker gets the training images as `dataset.jsonl` and the validation images without
    their boxes; a family that trains (`approach: finetune`) also gets their boxes as `validation.jsonl`, to pick
    its best epoch (the levels are calibrated on the same images, as in classification; the measure never is).

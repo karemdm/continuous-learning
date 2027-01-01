@@ -22,7 +22,7 @@ below that, `det-matching-ntt` finds objects by example without training.
 Only the weights trained on COCO are offered; those pretrained on Objects365 (`*-obj365`, `*-obj2coco`) are
 not, because the terms of that dataset do not clearly allow commercial use.
 
-- **Split**: train / validation by the main class of each image and by near-duplicate group, seeded (the split
+- **Split**: train / validation by every class of each image and by near-duplicate group, seeded (the split
   of the core). The validation boxes only pick the best epoch (mAP50 at IoU 0.5) and calibrate the *Likely*
   level; the measure is on the reference boxes, apart.
 - **Input**: the image squashed to the input side and scaled to [0, 1], without a mean and a standard deviation,

@@ -14,7 +14,7 @@ The licence is recorded as `custom` and not verified: read the terms of the weig
 outside research. The weights are downloaded, verified, with the consent of the person; the worker never
 downloads anything.
 
-- **Split**: train / validation by the main class of each image and by near-duplicate group, seeded (the split
+- **Split**: train / validation by every class of each image and by near-duplicate group, seeded (the split
   of the core). The validation objects only pick the best epoch (mask AP50 at IoU 0.5); the measure is on the
   reference masks, apart.
 - **Training**: the loss of the model (classification and box regression of the proposals and of the box head,
