@@ -24,6 +24,7 @@ IDS_QUERY_MAX = 20000  # the longest ``ids`` text (500 ids with room to spare)
 
 NAME_QUERY_MAX = 200  # the longest text of the file name filter
 REGION_ID_MAX = 40  # the longest id of the ``region`` filter
+VIDEO_ID_MAX = 64  # the longest id of the ``video`` filter
 
 REMOVE_MAX = 10_000
 

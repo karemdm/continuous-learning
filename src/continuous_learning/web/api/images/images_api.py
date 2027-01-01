@@ -27,10 +27,8 @@ from continuous_learning.web.api.images.images_order import ImageOrderDep
 from continuous_learning.web.api.images.images_paging import PageQueryDep, start_of
 from continuous_learning.web.api.images.images_schemas import (
     CACHE_FOREVER,
-    IDS_QUERY_MAX,
     NAME_QUERY_MAX,
     NOT_MODIFIED,
-    REGION_ID_MAX,
     ImageIds,
     ImageListOut,
     LevelName,
@@ -39,6 +37,7 @@ from continuous_learning.web.api.images.images_schemas import (
     StatusName,
 )
 from continuous_learning.web.api.images.images_views import (
+    SubsetDep,
     kept_order_of,
     listed_items,
     listing_scope,
@@ -215,6 +214,7 @@ def list_images(
     review: ReviewQueryDep,
     paging: PageQueryDep,
     ordering: ImageOrderDep,
+    subset: SubsetDep,
     state: Literal["all", "unlabeled", "labeled"] = "all",
     class_id: Annotated[list[str] | None, Query()] = None,
     annotation_type: Annotated[str | None, Query(alias="type")] = None,
@@ -226,8 +226,6 @@ def list_images(
     status: Annotated[list[StatusName] | None, Query()] = None,
     image_state: Literal["active", "excluded"] = "active",
     q: Annotated[str | None, Query(max_length=NAME_QUERY_MAX)] = None,
-    ids: Annotated[str | None, Query(max_length=IDS_QUERY_MAX)] = None,
-    region: Annotated[str | None, Query(max_length=REGION_ID_MAX)] = None,
 ) -> ImageListOut:
     """List the images of a project, a page at a time (the filter and label are those of one type).
 
@@ -236,6 +234,7 @@ def list_images(
         labels: the label store.
         paging: ``offset``, ``limit`` and ``around``: see ``images_paging.py``.
         ordering: ``order_by`` and ``descending``: see ``images_order.py``.
+        subset: ``ids``, ``region`` and ``video``: see ``images_views.subset_query``.
         state: ``all``, ``labeled`` (has a label in the type) or ``unlabeled``; the total counts the matches.
         class_id: only the images of this class: labelled with it or, for boxes, with a box of it (in a
             ``suggested`` or ``level`` list: shown with a suggestion of it); repeat it for several classes
@@ -266,18 +265,13 @@ def list_images(
         image_state: ``active`` (default) or ``excluded`` (the excluded images are in no other list).
         q: only the images whose file name contains this text, ignoring case and surrounding spaces; blank
             is no filter; 422 above 200 characters. It composes (AND) with every other filter.
-        ids: only these images: a comma list of image ids (up to 500, 422 ``invalid_request`` above; blank
-            items are skipped); an id the project does not have matches nothing. It composes (AND) with every
-            other filter, including ``task`` and ``job``; in the order of the ids (of the task when given).
-        region: only the images of a saved region of Curation, any number (a selection too long for ``ids``);
-            it composes like ``ids``, in the order of the region; 422 with ``ids``, 404 ``region_not_found``.
 
     Returns:
         The page and the total of matching images, each with its task, its label in the annotation type
         (class and provenance) when it has one, its suggestion when nobody labelled it and its reference (see
         ``show_reference``), its tags, its flag and when its label was checked.
     """
-    annotation_type, only = listing_scope(labels, tasks, project_id, annotation_type, task, job, ids, region)
+    annotation_type, only = listing_scope(labels, tasks, project_id, annotation_type, task, job, subset)
     useful, number, kept = kept_order_of(labels, project_id, annotation_type, review.sort, review.suggested)
     reasons = dict(kept or [])
     read = partial(

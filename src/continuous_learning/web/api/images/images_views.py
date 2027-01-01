@@ -1,9 +1,13 @@
 """What a screen shows of an image, and the filters of an image list: ids, the most useful order."""
 
 from collections.abc import Iterable, Mapping
-from typing import cast
+from dataclasses import dataclass
+from typing import Annotated, cast
+
+from fastapi import Depends, Query
 
 from continuous_learning.core.errors_labels import InvalidRequest
+from continuous_learning.data.video_thin import frames_of
 from continuous_learning.labeling.boxes.status import box_status
 from continuous_learning.labeling.classes.constants import OBJECT_TYPES
 from continuous_learning.labeling.classes.label_index import LabelEntry
@@ -18,6 +22,9 @@ from continuous_learning.projects.project_models import ANOMALY, default_type
 from continuous_learning.projects.tasks import Tasks
 from continuous_learning.web.api.images.images_schemas import (
     IDS_MAX,
+    IDS_QUERY_MAX,
+    REGION_ID_MAX,
+    VIDEO_ID_MAX,
     ImageLabelOut,
     ImageOut,
     ImageReferenceOut,
@@ -237,6 +244,40 @@ def kept_order_of(
     return True, *order_of(labels, project_id, annotation_type)
 
 
+@dataclass(frozen=True)
+class ListSubset:
+    """The images a list is limited to beside its task and job: some ids, a saved region or a video."""
+
+    ids: str | None = None
+    region: str | None = None
+    video: str | None = None
+
+
+def subset_query(
+    ids: Annotated[str | None, Query(max_length=IDS_QUERY_MAX)] = None,
+    region: Annotated[str | None, Query(max_length=REGION_ID_MAX)] = None,
+    video: Annotated[str | None, Query(max_length=VIDEO_ID_MAX)] = None,
+) -> ListSubset:
+    """Read the images a list is limited to beside its task and job.
+
+    Args:
+        ids: only these images: a comma list of image ids (up to 500, 422 ``invalid_request`` above; blank
+            items are skipped); an id the project does not have matches nothing. It composes (AND) with every
+            other filter, including ``task`` and ``job``; in the order of the ids (of the task when given).
+        region: only the images of a saved region of Curation, any number (a selection too long for ``ids``);
+            it composes like ``ids``, in the order of the region; 422 with ``ids``, 404 ``region_not_found``.
+        video: only the frames of this video (the ``id`` of the ``video`` of its images); it composes like
+            ``ids``, in the order of the frames when nothing else orders the list.
+
+    Returns:
+        The subset.
+    """
+    return ListSubset(ids, region, video)
+
+
+SubsetDep = Annotated[ListSubset, Depends(subset_query)]
+
+
 def listing_scope(
     labels: Labels,
     tasks: Tasks,
@@ -244,10 +285,9 @@ def listing_scope(
     annotation_type: str | None,
     task: int | None,
     job: int | None,
-    ids: str | None,
-    region: str | None = None,
+    subset: ListSubset,
 ) -> tuple[str, tuple[str, ...] | None]:
-    """Resolve the annotation type and the images a list is limited to (a task, a job, ``ids`` or a region).
+    """Resolve the annotation type and the images a list is limited to (task, job, ids, region, video).
 
     Args:
         labels: the label store.
@@ -256,8 +296,7 @@ def listing_scope(
         annotation_type: the ``type`` of the request, or None for the default one of the project.
         task: the task, or None.
         job: the job of the task, or None.
-        ids: the comma list of the ``ids`` filter, or None.
-        region: a saved region of Curation whose images the list is limited to, or None.
+        subset: the ids, the saved region of Curation and the video the list is limited to (each may be None).
 
     Returns:
         The annotation type and the image ids to list in order (None for every image of the project).
@@ -271,11 +310,15 @@ def listing_scope(
         raise InvalidRequest("job")
     annotation_type = annotation_type or default_type(labels.projects.get(project_id))
     only = None if task is None else tasks.image_ids(project_id, task, job)
-    wanted = parse_ids(ids)
-    if region is not None:
+    wanted = parse_ids(subset.ids)
+    if subset.region is not None:
         if wanted is not None:
             raise InvalidRequest("ids,region")
-        wanted = region_ids(labels.projects.path_of(project_id), [region])
+        wanted = region_ids(labels.projects.path_of(project_id), [subset.region])
+    if subset.video is not None:
+        frames = frames_of(labels.images.active(project_id), subset.video)
+        of_video = set(frames)
+        wanted = frames if wanted is None else [image_id for image_id in wanted if image_id in of_video]
     if wanted is not None:
         keep = set(wanted)
         only = tuple(wanted) if only is None else tuple(image_id for image_id in only if image_id in keep)
