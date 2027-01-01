@@ -34,6 +34,7 @@ const SKIP_TEXT = {
   log: "ui.archive.skip.log",
   unfinished: "ui.archive.skip.unfinished",
   weights: "ui.archive.skip.weights",
+  videos: "ui.archive.skip.videos",
   unknown: "ui.archive.skip.unknown",
   damaged: "ui.archive.skip.damaged",
   image_missing: "ui.archive.skip.image_missing",

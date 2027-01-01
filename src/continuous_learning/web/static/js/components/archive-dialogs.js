@@ -1,6 +1,7 @@
 /**
- * The two dialogs of the project archive: "Export project" (a folder, and two check boxes, both off by default:
- * the images, and the weights of the versions with their licences listed once the box is ticked) and "Import a
+ * The two dialogs of the project archive: "Export project" (a folder, and three check boxes, all off by default:
+ * the images, the weights of the versions with their licences listed once the box is ticked, and the original
+ * videos, counted) and "Import a
  * project" (the `.zip` file). Each field takes a typed path or the in-app picker (`path-picker.js`); a path the
  * server refuses is written under the field and the dialog stays open. The export never replaces a file: the
  * server names it after the project and picks a free name in the folder.
@@ -77,6 +78,23 @@ function takeVersions(s, versions) {
 }
 
 /**
+ * Take the original videos the export would add: a project without any keeps the box off and says why, else the
+ * line under the box says how many there are.
+ * @param {{input: HTMLInputElement, element: HTMLElement}} videos - the box of the videos.
+ * @param {{count: number}} found - the videos.
+ */
+function takeVideos(videos, found) {
+  const help = videos.element.querySelector(".muted");
+  if (found.count === 0) {
+    videos.input.checked = false;
+    videos.input.disabled = true;
+    help.textContent = t("ui.archive.videos_none");
+    return;
+  }
+  help.textContent = `${t("ui.archive.videos_help")} ${t("ui.archive.videos_count", { count: found.count })}`;
+}
+
+/**
  * Show a refusal of the server under the path field.
  * @param {{input: HTMLInputElement, error: HTMLElement}} field - the field.
  * @param {string} text - the message ("" clears it).
@@ -130,7 +148,7 @@ async function startExport(s) {
   }
   showFieldError(s.field, "");
   try {
-    const body = { folder, images: s.images.input.checked, weights: s.weights.input.checked, confirmed: s.warning.confirmed(folder) };
+    const body = { folder, images: s.images.input.checked, weights: s.weights.input.checked, videos: s.videos.input.checked, confirmed: s.warning.confirmed(folder) };
     const job = await api(`/api/projects/${s.project.id}/archive`, { method: "POST", body, quiet: true });
     writeSetting(ARCHIVE_FOLDER_KEY, folder);
     window.setTimeout(() => s.onStarted(job), 0);
@@ -154,13 +172,15 @@ export function openArchiveExportDialog(project, onStarted) {
   const field = pathField({ id: "archive-folder", mode: "folder", texts: FOLDER_TEXTS, value: readSetting(ARCHIVE_FOLDER_KEY, "") });
   const images = checkField("archive-images", t("ui.archive.images"), t("ui.archive.images_help"));
   const weights = checkField("archive-weights", t("ui.archive.weights"), t("ui.archive.weights_help"));
+  const videos = checkField("archive-videos", t("ui.archive.videos"), t("ui.archive.videos_help"));
   const list = el("div", { class: "archive-licences-box", "aria-live": "polite", hidden: true });
-  const s = { project, onStarted, field, images, weights, list, versions: null, warning: createFolderWarning() };
+  const s = { project, onStarted, field, images, weights, videos, list, versions: null, warning: createFolderWarning() };
   weights.input.addEventListener("change", () => paintLicences(s));
   weights.element.append(list);
-  const body = el("div", { class: "form" }, el("p", { text: t("ui.archive.export.intro", { name: project.name }) }), field.element, images.element, weights.element);
+  const body = el("div", { class: "form" }, el("p", { text: t("ui.archive.export.intro", { name: project.name }) }), field.element, images.element, weights.element, videos.element);
   openDialog({ title: t("ui.archive.export.title"), body, initialFocus: "#archive-folder", actions: [{ label: t("ui.export.start"), kind: "primary", onClick: () => startExport(s) }] });
   api(`/api/projects/${project.id}/archive/weights`, { quiet: true }).then((answer) => takeVersions(s, answer.versions), () => takeVersions(s, []));
+  api(`/api/projects/${project.id}/archive/videos`, { quiet: true }).then((answer) => takeVideos(videos, answer), () => takeVideos(videos, { count: 0 }));
 }
 
 /**

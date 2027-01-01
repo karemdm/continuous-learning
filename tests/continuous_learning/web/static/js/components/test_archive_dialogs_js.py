@@ -8,6 +8,7 @@ SERVER = """
 const requests = [];
 let refuse = null;
 const versions = [{ version: 2, name: "", family: "yolo", licences: ["AGPL-3.0"], research_only: true }];
+let found = { count: 2 };
 globalThis.fetch = async (url, init = {}) => {
   const path = String(url);
   requests.push({ path, method: init.method ?? "GET", body: init.body ? JSON.parse(init.body) : null });
@@ -16,7 +17,7 @@ globalThis.fetch = async (url, init = {}) => {
     refuse = null;
     return { ok: false, status: 400, json: async () => ({ code }), headers: new Headers() };
   }
-  const data = path.endsWith("/archive/weights") ? { versions } : { id: "j1", entries: [], drives: [], path: "" };
+  const data = path.endsWith("/archive/weights") ? { versions } : path.endsWith("/archive/videos") ? found : { id: "j1", entries: [], drives: [], path: "" };
   return { ok: true, status: 200, json: async () => data, headers: new Headers() };
 };
 const press = async () => { document.querySelector("dialog .dialog-foot .btn-primary").click(); await tick(); await tick(); };
@@ -24,7 +25,7 @@ const press = async () => { document.querySelector("dialog .dialog-foot .btn-pri
 
 
 @needs_node
-def test_the_export_dialog_leaves_images_and_weights_off_and_lists_the_licences_once_the_box_is_ticked():
+def test_the_export_dialog_leaves_the_boxes_off_and_lists_the_licences_once_the_box_is_ticked():
     shown = dom_run(
         MODULE,
         SERVER
@@ -33,18 +34,42 @@ def test_the_export_dialog_leaves_images_and_weights_off_and_lists_the_licences_
         await tick();
         const images = document.querySelector("#archive-images");
         const weights = document.querySelector("#archive-weights");
+        const videos = document.querySelector("#archive-videos");
         const box = document.querySelector(".archive-licences-box");
-        const before = { images: images.checked, weights: weights.checked, hidden: box.hidden };
+        const before = { images: images.checked, weights: weights.checked, videos: videos.checked, hidden: box.hidden };
         weights.checked = true;
         weights.dispatchEvent(new Event("change"));
         const items = box.querySelectorAll("li").map((item) => item.textContent);
         return { before, hidden: box.hidden, items, asked: requests.map((r) => r.path) };
         """,
     )
-    assert shown["before"] == {"images": False, "weights": False, "hidden": True}
+    assert shown["before"] == {"images": False, "weights": False, "videos": False, "hidden": True}
     assert shown["hidden"] is False
     assert shown["items"] == ["ui.archive.licence_lineui.archive.research_only"]
-    assert shown["asked"] == ["/api/projects/p1/archive/weights"]
+    assert shown["asked"] == ["/api/projects/p1/archive/weights", "/api/projects/p1/archive/videos"]
+
+
+@needs_node
+def test_the_videos_box_says_how_many_videos_it_adds_and_is_off_for_a_project_without_videos():
+    shown = dom_run(
+        MODULE,
+        SERVER
+        + """
+        const read = () => {
+          const box = document.querySelector("#archive-videos");
+          return { disabled: box.disabled, help: document.querySelector("#archive-videos-help").textContent };
+        };
+        mod.openArchiveExportDialog({ id: "p1", name: "Cats" }, () => {});
+        await tick();
+        const some = read();
+        found = { count: 0 };
+        mod.openArchiveExportDialog({ id: "p1", name: "Cats" }, () => {});
+        await tick();
+        return { some, none: read() };
+        """,
+    )
+    assert shown["some"] == {"disabled": False, "help": "ui.archive.videos_help ui.archive.videos_count"}
+    assert shown["none"] == {"disabled": True, "help": "ui.archive.videos_none"}
 
 
 @needs_node
@@ -58,6 +83,7 @@ def test_the_export_sends_the_boxes_and_repeats_the_warning_about_a_system_folde
         await tick();
         document.querySelector("#archive-folder").value = "C:/Windows";
         document.querySelector("#archive-images").checked = true;
+        document.querySelector("#archive-videos").checked = true;
         refuse = "folder_is_system";
         await press();
         const open = document.querySelector("dialog").open;
@@ -68,7 +94,7 @@ def test_the_export_sends_the_boxes_and_repeats_the_warning_about_a_system_folde
         """,
     )
     assert shown["open"] is True
-    body = {"folder": "C:/Windows", "images": True, "weights": False}
+    body = {"folder": "C:/Windows", "images": True, "weights": False, "videos": True}
     assert shown["posts"] == [
         ["/api/projects/p1/archive", {**body, "confirmed": False}],
         ["/api/projects/p1/archive", {**body, "confirmed": True}],
