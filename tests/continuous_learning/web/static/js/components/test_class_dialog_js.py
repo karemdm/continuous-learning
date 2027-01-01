@@ -70,15 +70,15 @@ def test_the_recent_classes_of_the_project_are_offered_first_when_there_are_many
 
 
 @needs_node
-def test_the_dialog_keeps_its_close_button_and_leaving_picks_nothing():
+def test_the_dialog_is_left_with_its_x_and_picks_nothing():
     script = (
         SETUP
         + """
     open();
-    const foot = [...dialog().querySelectorAll(".dialog-foot .btn")];
-    foot[0].click();
+    const foot = dialog().querySelector(".dialog-foot");
+    dialog().querySelector(".dialog-head .btn").click();
     await tick();
-    return { foot: foot.map((b) => b.textContent), picked, gone: dialog() === null };
+    return { foot, picked, gone: dialog() === null };
     """
     )
-    assert dom_run(MODULE, script) == {"foot": ["ui.close"], "picked": [], "gone": True}
+    assert dom_run(MODULE, script) == {"foot": None, "picked": [], "gone": True}
