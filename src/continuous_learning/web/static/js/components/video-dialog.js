@@ -227,6 +227,18 @@ export function showPlan(parts, answer) {
 }
 
 /**
+ * Turn the Start button off while the `video` component is missing (nothing could start), and back on once it is.
+ * @param {Object} s - the state of the dialog (`dialog`).
+ * @param {boolean} missing - the component is not installed.
+ */
+function markStartable(s, missing) {
+  const start = s.dialog?.element.querySelector(".dialog-foot .btn-primary");
+  if (start) {
+    start.disabled = missing;
+  }
+}
+
+/**
  * Write a refusal of the server under the path, or offer the `video` component when it is missing (its install box
  * is made the first time).
  * @param {Object} s - the state of the dialog (`parts`, `signal`, `installBox`).
@@ -241,6 +253,7 @@ function showRefusal(s, failure) {
       parts.extra.append(s.installBox);
     }
     parts.extra.hidden = false;
+    markStartable(s, true);
     return;
   }
   parts.error.textContent = errorText(failure);
@@ -266,6 +279,7 @@ export async function readPlan(s) {
     const answer = await api(`/api/projects/${s.projectId}/images/import-video/plan`, { method: "POST", body: { ...body, thumbs: THUMBS }, quiet: true });
     if (mine === s.token) {
       parts.extra.hidden = true;
+      markStartable(s, false);
       showPlan(parts, answer);
     }
   } catch (failure) {
@@ -289,6 +303,7 @@ export async function readPlan(s) {
  */
 function videoInstalled(s) {
   s.parts.extra.hidden = true;
+  markStartable(s, false);
   return readPlan(s);
 }
 
@@ -325,6 +340,10 @@ export async function startImport(s) {
     }
     if (!fields.showError(failure, errorText(failure))) {
       showRefusal(s, failure);
+      if (failure.code === EXTRA_MISSING) {  // the button was pressed before the plan said so: say why nothing started
+        parts.error.textContent = t("ui.data.video.extra_first");
+        parts.input.focus();
+      }
     }
     return false;
   }

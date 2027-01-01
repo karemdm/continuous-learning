@@ -143,9 +143,11 @@ def test_without_the_video_component_the_dialog_offers_the_shared_install_box_an
         const offer = document.querySelector("#video-extra");
         const shared = { box: Boolean(offer.querySelector(".install-extra .install-box")), facts: [...offer.querySelectorAll("li")].map((li) => li.textContent) };
         const error = document.querySelector("#video-error").textContent;
+        const start = document.querySelectorAll(".dialog-foot button").at(-1);
+        const waiting = start.disabled;
         offer.querySelector(".install-box button").click();
         for (let i = 0; i < 12; i += 1) await tick();
-        return { offered: !offer.hidden || shared.box, shared, error, install: requests.find((r) => r.url === "/api/ml/install-extra").body,
+        return { offered: !offer.hidden || shared.box, shared, error, waiting, ready: !start.disabled, install: requests.find((r) => r.url === "/api/ml/install-extra").body,
           hidden: offer.hidden, plan: document.querySelector("#video-plan").hidden };
         """.replace("PLAN", PLAN),
     )
@@ -156,6 +158,7 @@ def test_without_the_video_component_the_dialog_offers_the_shared_install_box_an
     }
     assert shown["install"] == {"extra": "video", "consent": True}
     assert shown["hidden"] is True and shown["plan"] is False
+    assert shown["waiting"] is True and shown["ready"] is True
 
 
 @needs_node
@@ -234,3 +237,20 @@ def test_a_refused_video_is_written_under_the_field():
         """,
     )
     assert shown == {"error": "Not a video", "invalid": "true", "plan": True}
+
+
+@needs_node
+def test_pressing_start_before_the_plan_found_the_component_missing_says_why_and_keeps_the_focus_in_the_dialog():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        reply = { ok: false, status: 409, data: { code: "video_extra_missing", detail: "Missing" } };
+        open();
+        field().value = "/v/walk.mp4";
+        await press();
+        return { error: document.querySelector("#video-error").textContent, offer: !document.querySelector("#video-extra").hidden,
+          focus: document.activeElement === field() };
+        """,
+    )
+    assert shown == {"error": "ui.data.video.extra_first", "offer": True, "focus": True}
