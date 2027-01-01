@@ -1,0 +1,1 @@
+- Label: a class marked Not here keeps its name on one line in a narrow panel; the note beside it wraps instead.
