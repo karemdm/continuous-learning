@@ -1,6 +1,12 @@
 import pytest
 
-from continuous_learning.projects.image_records import ID_PATTERN, ImageRecord, VideoFrame
+from continuous_learning.projects.image_records import (
+    ID_PATTERN,
+    ImageRecord,
+    VideoFrame,
+    frame_order,
+    frames_of,
+)
 
 
 def test_an_image_id_is_the_first_sixteen_hex_digits_of_the_hash():
@@ -47,3 +53,26 @@ def test_a_record_naming_a_file_outside_the_store_is_refused(image_id, changes):
     record = ImageRecord("a" * 16, "n.jpg", (), ".jpg", "", 10, 4, 3, "t", "")
     with pytest.raises(ValueError):
         ImageRecord.from_json(image_id, {**record.to_json(), **changes})
+
+
+def video_record(key, video, number, time):
+    return ImageRecord(
+        key, f"{key}.jpg", (), ".jpg", "", 1, 8, 8, "t", "", video=VideoFrame(video, number, time)
+    )
+
+
+def test_the_frames_of_a_video_come_in_the_order_of_the_frames():
+    records = {
+        "b": video_record("b", "v" * 16, 2, 0.2),
+        "photo": ImageRecord("photo", "photo.jpg", (), ".jpg", "", 1, 8, 8, "t", ""),
+        "a": video_record("a", "v" * 16, 1, 0.1),
+        "d": video_record("d", "v" * 16, 2, 0.2),
+        "other": video_record("other", "w" * 16, 0, 0.0),
+    }
+    assert frames_of(records, "v" * 16) == ["a", "b", "d"]
+    assert frames_of(records, "x" * 16) == []
+    assert sorted([frame_order(2, 0.2, "d"), frame_order(2, 0.1, "z"), frame_order(1, 9.0, "a")]) == [
+        (1, 9.0, "a"),
+        (2, 0.1, "z"),
+        (2, 0.2, "d"),
+    ]

@@ -1,20 +1,20 @@
 """Route of the class for a range of frames: one class for every frame of a video from one frame to another.
 
 ``POST .../types/{annotation_type}/labels/frame-range`` takes a video, its first and last frame (image ids, in
-either order) and a class, and labels every active frame of that video between them, both included, as a bulk
-label of a person does (``via: batch``). The frames are in the order of their frame numbers
-(``data/video_thin.frames_of``). Only frames without a label take the class: a frame that already has one
-keeps it, and a frame kept to measure stays out (a range never takes an image out of the measure); both are
-counted.
+either order) and a class, and labels every active frame of that video between them, both included, as a
+bulk label of a person does (``via: batch``). The frames are in the order of their frame numbers
+(``projects/image_records.frames_of``). Only frames without a label take the class: a frame that already
+has one keeps it, and a frame kept to measure stays out (a range never takes an image out of the measure);
+both are counted.
 """
 
 from fastapi import APIRouter
 from pydantic import Field
 
 from continuous_learning.core.errors_labels import InvalidRequest
-from continuous_learning.data.video_thin import frames_of
 from continuous_learning.labeling.classes.constants import ROLE_MEASURE, ROLE_UNLABELED
 from continuous_learning.labeling.classes.filters import ensure_image_class_type
+from continuous_learning.projects.image_records import frames_of
 from continuous_learning.web.api.deps import ImagesDep, LabelsDep
 from continuous_learning.web.api.labels.labels_schemas import BulkOut
 from continuous_learning.web.api.labels.labels_views import bulk_out

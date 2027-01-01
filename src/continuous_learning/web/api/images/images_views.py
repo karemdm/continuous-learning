@@ -7,7 +7,6 @@ from typing import Annotated, cast
 from fastapi import Depends, Query
 
 from continuous_learning.core.errors_labels import InvalidRequest
-from continuous_learning.data.video_thin import frames_of
 from continuous_learning.labeling.boxes.status import box_status
 from continuous_learning.labeling.classes.constants import OBJECT_TYPES
 from continuous_learning.labeling.classes.label_index import LabelEntry
@@ -17,7 +16,7 @@ from continuous_learning.ml.curation.selection import region_ids
 from continuous_learning.ml.embeddings.ranking import LOOKS_NEW, UNSURE, VARIETY
 from continuous_learning.ml.embeddings.unknown_report import folder_name
 from continuous_learning.ml.versions.versions import read_answers, read_order, suggesting_version
-from continuous_learning.projects.image_records import IMAGE_ACTIVE, ImageRecord, VideoFrame
+from continuous_learning.projects.image_records import IMAGE_ACTIVE, ImageRecord, VideoFrame, frames_of
 from continuous_learning.projects.project_models import ANOMALY, default_type
 from continuous_learning.projects.tasks import Tasks
 from continuous_learning.web.api.images.images_schemas import (

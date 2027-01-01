@@ -9,10 +9,10 @@ from continuous_learning.data.video_segments import (
     WHOLE_VIDEOS_MIN,
     FramePlace,
     cut_video,
+    frame_places,
     is_cut,
     same_video_count,
     segment_videos,
-    video_frames,
 )
 from continuous_learning.projects.image_records import IMAGES_FILE, gap_sides, is_gap_group
 
@@ -65,20 +65,20 @@ def test_the_frames_measured_on_a_segment_are_counted_not_the_gaps():
     assert same_video_count(["a", "b", "c", "d", "e"], groups) == 1
 
 
-def test_video_frames_read_the_place_of_each_frame(tmp_path):
+def test_frame_places_read_the_place_of_each_frame(tmp_path):
     entry = {"name": "x.jpg", "ext": ".jpg", "bytes": 1, "w": 1, "h": 1, "added": ""}
     images = {
         "f1": {**entry, "group": "video:v", "video": "v", "frame": 30, "time": 1.0},
         "f2": {**entry, "group": "video:v"},
         "u": {**entry, "group": "up"},
     }
-    assert video_frames(tmp_path) == {}
+    assert frame_places(tmp_path) == {}
     write_json(tmp_path / IMAGES_FILE, {"format_version": 1, "images": images})
-    assert video_frames(tmp_path) == {
+    assert frame_places(tmp_path) == {
         "f1": FramePlace("video:v", 30, 1.0),
         "f2": FramePlace("video:v", 0, 0.0),
     }
     images["f2"]["frame"] = "x"
     write_json(tmp_path / IMAGES_FILE, {"format_version": 1, "images": images})
     with pytest.raises(DamagedFile):
-        video_frames(tmp_path)
+        frame_places(tmp_path)
