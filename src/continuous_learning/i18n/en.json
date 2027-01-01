@@ -2576,6 +2576,7 @@
   "ui.evaluate.curve.summary.other": "Learning curve of {count} versions.",
   "ui.evaluate.curve.none": "No version was measured yet, so there is no curve.",
   "ui.evaluate.curve.single": "With one measured version there is no curve yet: make another version.",
+  "ui.evaluate.curve.same_x": "{x}: {value} for every version, so they are ranked best first instead of drawn as a curve.",
   "ui.evaluate.curve.note": "A line joins only the versions of a family measured on the same images kept to measure. Those points share their images, so they are not independent and overlapping bands do not tell two versions apart.",
   "ui.evaluate.curve.measured_on": "Measured on",
   "ui.evaluate.curve.left_out.one": "{shown} left out as near an example",

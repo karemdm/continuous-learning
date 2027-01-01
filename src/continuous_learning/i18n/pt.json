@@ -2576,6 +2576,7 @@
   "ui.evaluate.curve.summary.other": "Curva de aprendizado de {count} versões.",
   "ui.evaluate.curve.none": "Nenhuma versão foi medida ainda, então não há curva.",
   "ui.evaluate.curve.single": "Com uma só versão medida ainda não há curva: gere outra versão.",
+  "ui.evaluate.curve.same_x": "{x}: {value} em todas as versões, então elas aparecem da melhor para a pior, não como curva.",
   "ui.evaluate.curve.note": "Uma linha liga só as versões de uma família medidas nas mesmas imagens reservadas para medir. Esses pontos compartilham as imagens, então não são independentes e bandas que se sobrepõem não distinguem duas versões.",
   "ui.evaluate.curve.measured_on": "Medida em",
   "ui.evaluate.curve.left_out.one": "{shown} deixada de fora por ser próxima de um exemplo",

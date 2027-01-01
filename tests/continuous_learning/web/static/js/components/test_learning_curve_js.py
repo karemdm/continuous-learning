@@ -250,3 +250,27 @@ def test_the_anomaly_curve_counts_the_normal_images_learned_as_a_whole_number():
         """,
     )
     assert shown == ["5", "5.0", "ui.evaluate.curve.anomaly_axis"]
+
+
+@needs_node
+def test_versions_that_all_learned_from_as_many_examples_are_ranked_and_each_one_named():
+    shown = dom_run(
+        MODULE,
+        """
+        const at = (number, family, value) => ({ number, family, familyName: family.toUpperCase(), x: 6, value, low: value - 0.1, high: value + 0.1, basis: "36:0", n: 36, current: number === 2 });
+        const drawn = mod.drawLearningCurve([at(1, "a", 0.5), at(2, "b", 0.7), at(3, "a", 0.6), { ...at(4, "c", 0.6), x: 6.2 }]);
+        const rows = [...drawn.querySelectorAll(".curve-rank li")];
+        return {
+          names: rows.map((row) => row.querySelector(".curve-rank-name").textContent),
+          families: rows.map((row) => row.querySelector(".curve-rank-family").textContent),
+          svg: drawn.querySelectorAll("svg.curve-svg").length,
+          caption: drawn.querySelector("figcaption").textContent,
+          table: drawn.querySelectorAll("tbody tr").length,
+          same: [mod.sameExamples([at(1, "a", 0.5)]), mod.sameExamples([at(1, "a", 0.5), { ...at(2, "a", 0.5), x: 9 }])],
+        };
+        """,
+    )
+    # best first, a tie by the older version; every version named, no chart that spreads them off their x
+    assert shown["names"] == ["m2", "m3", "m4", "m1"] and shown["families"] == ["B", "A", "C", "A"]
+    assert shown["svg"] == 0 and "ui.evaluate.curve.same_x" in shown["caption"] and shown["table"] == 4
+    assert shown["same"] == [False, False]

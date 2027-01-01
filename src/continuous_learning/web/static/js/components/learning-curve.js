@@ -7,6 +7,8 @@
  * were measured on the same reference images (the same `basis`, see `curvePoints`); a version measured on others
  * stands alone and a sentence under the chart names it. Joined versions share their reference images, so the points
  * are correlated: the note under the chart says that overlapping bands do not tell two versions apart (Compare does).
+ * When every version learned from the same number of examples there is no curve to draw: the versions are ranked
+ * best first instead, each named, with its family, its value and its interval on one scale from 0 to 1.
  * @module components/learning-curve
  */
 
@@ -278,6 +280,56 @@ function paintCurve(curve, width) {
 }
 
 /**
+ * Tell whether every version learned from the same whole number of examples, so a curve would have one x only.
+ * @param {Array<{x: number}>} points - the measured versions.
+ * @returns {boolean} true for two versions or more at one number of examples.
+ */
+export function sameExamples(points) {
+  return points.length > 1 && new Set(points.map((point) => Math.round(point.x))).size === 1;
+}
+
+/**
+ * Draw one version of the ranking: its marker, name and family, its interval and value on a scale from 0 to 1.
+ * @param {Object} point - a measured version.
+ * @param {Object} line - its series (`tone`, `shape`, `name`).
+ * @returns {HTMLElement} the row.
+ */
+function rankRow(point, line) {
+  const key = svg("svg", { class: "curve-key", viewBox: "0 0 14 14", "aria-hidden": "true" });
+  key.append(marker(line.shape, 7, 7, point.current ? 6 : 5));
+  const at = (value) => `${(100 * Math.min(1, Math.max(0, value))).toFixed(1)}%`;
+  const track = el(
+    "span",
+    { class: "curve-rank-track", "aria-hidden": "true", style: `--low: ${at(point.low ?? point.value)}; --high: ${at(point.high ?? point.value)}; --at: ${at(point.value)}` },
+    el("span", { class: "curve-rank-band" }),
+    el("span", { class: "curve-rank-dot" }),
+  );
+  return el(
+    "li",
+    { class: `curve-rank-row curve-tone-${line.tone}` },
+    key,
+    el("span", { class: "curve-rank-name", text: `m${point.number}` }),
+    el("span", { class: "curve-rank-family muted", text: line.name }),
+    track,
+    el("span", { class: "num curve-rank-value", text: rangeText(point) }),
+    point.current ? el("span", { class: "badge", text: t("ui.models.versions.current") }) : null,
+  );
+}
+
+/**
+ * Rank the versions that learned from the same number of examples, best first: a curve would stack them on one x.
+ * @param {Array<Object>} points - the measured versions.
+ * @param {string} title - the name of the chart, for the list.
+ * @returns {HTMLElement} the list.
+ */
+function drawRanking(points, title) {
+  const series = curveSeries(points);
+  const lineOf = new Map(series.map((line) => [line.family, line]));
+  const ranked = [...points].sort((a, b) => b.value - a.value || a.number - b.number);
+  return el("ol", { class: "curve-rank", "aria-label": title }, ...ranked.map((point) => rankRow(point, lineOf.get(point.family ?? ""))));
+}
+
+/**
  * Say on the button of a chart table whether the table is shown; its name ends with the chart, so two buttons of a
  * page differ.
  * @param {HTMLElement} toggle - the button.
@@ -332,6 +384,9 @@ export function tableToggle(table, title, view = { open: false }) {
  * @returns {HTMLElement} the figure, the table toggle and the note.
  */
 export function drawLearningCurve(points, texts = IMAGE_CURVE) {
+  if (sameExamples(points)) {
+    return drawRanked(points, texts);
+  }
   const series = curveSeries(points);
   const summary = t("ui.evaluate.curve.summary", { count: points.length });
   const root = svg("svg", { class: "chart curve-svg", role: "img", "aria-label": summary });
@@ -346,11 +401,36 @@ export function drawLearningCurve(points, texts = IMAGE_CURVE) {
     key.append(svg("line", { class: "chart-line chart-line-curve", x1: 0, x2: 28, y1: 7, y2: 7 }), marker(item.shape, 14, 7, 5));
     return el("li", { class: `curve-tone-${item.tone}` }, key, el("span", { text: item.name }));
   }));
-  const rows = points.map((point) => el("tr", {}, el("td", {}, `m${point.number}`), el("td", { text: point.familyName || point.family || "" }), el("td", { class: "num", text: texts.whole ? formatNumber(Math.round(point.x)) : formatDecimal(point.x, 1) }), el("td", { class: "num", text: rangeText(point) }), el("td", { class: "num", text: measuredOnText(point) }), el("td", { text: point.current ? t("ui.models.versions.current") : "" })));
-  const table = el("div", { class: "table-frame chart-table" }, el("table", { class: "table" }, el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.versions.col_version") }), el("th", { scope: "col", text: t("ui.evaluate.curve.family") }), el("th", { scope: "col", class: "num", text: t(texts.x) }), el("th", { scope: "col", class: "num", text: t(texts.metric) }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.curve.measured_on") }), hiddenHead())), el("tbody", {}, ...rows)));
+  const table = curveTable(points, texts);
   const toggle = tableToggle(table, t(texts.title));
   const figure = el("figure", { class: "chart-figure curve-figure" }, el("figcaption", { class: "chart-title" }, el("span", { text: t(texts.title) }), el("span", { class: "muted", text: t(texts.axis) })), legend, chart);
   return el("div", { class: "curves" }, figure, points.length === 1 ? el("p", { class: "muted", text: t("ui.evaluate.curve.single") }) : null, ...unjoinedNotes(points, texts.stale), toggle, table, el("p", { class: "muted", text: t("ui.evaluate.curve.note") }));
+}
+
+/**
+ * Draw the versions that all learned from the same number of examples: ranked best first, not as a curve.
+ * @param {Array<Object>} points - the measured versions, two or more at one number of examples.
+ * @param {Object} texts - the text keys of the chart (see `drawLearningCurve`).
+ * @returns {HTMLElement} the ranking, the table toggle and the notes.
+ */
+function drawRanked(points, texts) {
+  const table = curveTable(points, texts);
+  const toggle = tableToggle(table, t(texts.title));
+  const examples = formatNumber(Math.round(points[0].x));
+  const caption = el("figcaption", { class: "chart-title" }, el("span", { text: t(texts.title) }), el("span", { class: "muted", text: t("ui.evaluate.curve.same_x", { x: t(texts.x), value: examples }) }));
+  const figure = el("figure", { class: "chart-figure curve-figure" }, caption, drawRanking(points, t(texts.title)));
+  return el("div", { class: "curves" }, figure, ...unjoinedNotes(points, texts.stale), toggle, table);
+}
+
+/**
+ * Build the table of the same numbers as the chart: one row per version.
+ * @param {Array<Object>} points - the measured versions.
+ * @param {Object} texts - the text keys of the chart (see `drawLearningCurve`).
+ * @returns {HTMLElement} the frame of the table.
+ */
+function curveTable(points, texts) {
+  const rows = points.map((point) => el("tr", {}, el("td", {}, `m${point.number}`), el("td", { text: point.familyName || point.family || "" }), el("td", { class: "num", text: texts.whole ? formatNumber(Math.round(point.x)) : formatDecimal(point.x, 1) }), el("td", { class: "num", text: rangeText(point) }), el("td", { class: "num", text: measuredOnText(point) }), el("td", { text: point.current ? t("ui.models.versions.current") : "" })));
+  return el("div", { class: "table-frame chart-table" }, el("table", { class: "table" }, el("thead", {}, el("tr", {}, el("th", { scope: "col", text: t("ui.models.versions.col_version") }), el("th", { scope: "col", text: t("ui.evaluate.curve.family") }), el("th", { scope: "col", class: "num", text: t(texts.x) }), el("th", { scope: "col", class: "num", text: t(texts.metric) }), el("th", { scope: "col", class: "num", text: t("ui.evaluate.curve.measured_on") }), hiddenHead())), el("tbody", {}, ...rows)));
 }
 
 /**

@@ -1,0 +1,1 @@
+- Evaluate: when every version learned from the same number of examples, the learning curve ranks the versions best first, each one named with its family, value and interval, instead of spreading them sideways on an axis twice too long.
