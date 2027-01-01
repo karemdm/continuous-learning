@@ -38,11 +38,8 @@ from continuous_learning.web.api.imports.boxes_import_api import (
     images_folder_of,
     submit_annotated,
 )
-from continuous_learning.web.api.imports.labeled_import_api import (
-    NameSetOut,
-    SuggestionOut,
-    sets_out,
-)
+from continuous_learning.web.api.imports.class_choices import SuggestionOut
+from continuous_learning.web.api.imports.labeled_import_api import NameSetOut, sets_out
 from continuous_learning.web.api.job_schemas import JobOut
 
 router = APIRouter(prefix="/api")

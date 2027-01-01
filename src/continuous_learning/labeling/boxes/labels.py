@@ -17,6 +17,7 @@ from continuous_learning.labeling.boxes.boxes import (
     object_signature,
     reference_objects,
     same_boxes,
+    with_track,
 )
 from continuous_learning.labeling.classes.constants import (
     HUMAN,
@@ -40,6 +41,27 @@ from continuous_learning.labeling.classes.summaries import ImportedBoxes, Object
 from continuous_learning.projects.classes import find
 from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.project_models import DETECTION, Project, require_type
+
+
+def held_marks(objects: Sequence[JsonObject], incoming: Sequence[BoxInput]) -> tuple[JsonObject, ...]:
+    """Mark held the imported boxes a track file gives as held (interpolated, not confirmed by a person).
+
+    ``merge_boxes`` never makes a new box interpolated (a client cannot); an import of a track file keeps the
+    mark its file gives, so a held box comes back held.
+
+    Args:
+        objects: what ``merge_boxes`` gave: the other kinds, then the boxes in the order of ``incoming``.
+        incoming: the boxes imported.
+
+    Returns:
+        The objects, the boxes with ``interpolated`` true in ``incoming`` (and a track) marked.
+    """
+    boxes = [index for index, item in enumerate(objects) if item.get("kind") == BOX]
+    found = list(objects)
+    for index, item in zip(boxes[-len(incoming) :] if incoming else [], incoming, strict=True):
+        if item.interpolated and item.track:
+            found[index] = with_track(found[index], item.track, interpolated=True)
+    return tuple(found)
 
 
 class BoxLabels(LabelStore):
@@ -234,7 +256,7 @@ class BoxLabels(LabelStore):
         stamp = utc_now()
         others = tuple(box for box in current.objects if box.get("kind") != BOX)
         incoming = [replace(box, box_id=None, source=HUMAN, via=IMPORT) for box in item.objects]
-        objects = merge_boxes(others, incoming, record.width, record.height, stamp)
+        objects = held_marks(merge_boxes(others, incoming, record.width, record.height, stamp), item.objects)
         before, now = len(object_signature(current.objects)), len(object_signature(objects))
         if (
             same_boxes(current.objects, objects, record.width, record.height)

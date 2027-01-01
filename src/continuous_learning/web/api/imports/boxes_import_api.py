@@ -43,15 +43,8 @@ from continuous_learning.web.api.deps import (
     SchedulerDep,
     TasksDep,
 )
-from continuous_learning.web.api.imports.labeled_import_api import (
-    CHOICES_MAX,
-    ChoiceIn,
-    NameSetOut,
-    Purpose,
-    SuggestionOut,
-    choices_of,
-    sets_out,
-)
+from continuous_learning.web.api.imports.class_choices import CHOICES_MAX, ChoiceIn, SuggestionOut, choices_of
+from continuous_learning.web.api.imports.labeled_import_api import NameSetOut, Purpose, sets_out
 from continuous_learning.web.api.job_schemas import JobOut, job_out
 from continuous_learning.web.api.schemas import Strict
 from continuous_learning.web.api.typed_path import OptionalTypedPath, TypedPath

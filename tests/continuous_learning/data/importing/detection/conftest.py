@@ -4,10 +4,14 @@ import json
 
 import pytest
 
+from continuous_learning.core.storage import write_json
+from continuous_learning.data.importing import jobs
 from continuous_learning.data.importing.classification.labeled_names import NEW
 from continuous_learning.data.importing.classification.labeled_plan import ClassChoice
 from continuous_learning.data.importing.detection.box_import import submit_import_boxes
 from continuous_learning.data.importing.detection.box_plan import scan_boxes
+from continuous_learning.data.media.image_collect import check_folder
+from continuous_learning.labeling.boxes.boxes import BoxInput
 
 WAIT = 20
 SIZE = (100, 50)
@@ -73,3 +77,40 @@ def coco_scan(tmp_path, make_image):
         json.dumps({"images": images, "annotations": annotations, "categories": categories}), encoding="utf-8"
     )
     return scan_boxes(tmp_path / "coco.json", "coco")
+
+
+VIDEO = "cd" * 8
+FRAME_SIZE = (96, 48)
+
+
+@pytest.fixture
+def clip(stack, tmp_path, make_image):
+    """A detection project with four frames of the video ``clip.mp4`` (a fifth image is no frame), class car.
+
+    Frame 0 and 2 hold keyframes of track 1 (frame 1 gets a held box by interpolation), frame 3 a car with no
+    track. Returns the project id and the frame ids in the order of the video.
+    """
+    projects, images, labels, classes, scheduler = stack
+    project_id = projects.create("Clip", types=["detection"]).id
+    classes.add(project_id, "car", annotation_type=DETECTION)
+    folder = tmp_path / "frames"
+    for number in range(5):
+        make_image(folder / f"f{number}.jpg", seed=number + 1, size=FRAME_SIZE)
+    job = jobs.submit_import_folder(scheduler, images, project_id, check_folder(str(folder)))
+    assert scheduler.wait(job.id, WAIT).state == "done"
+    path = projects.path_of(project_id) / "images.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    order = sorted(data["images"], key=lambda key: data["images"][key]["name"])
+    for number, key in enumerate(order[:4]):
+        data["images"][key].update({"video": VIDEO, "frame": number * 10, "time": number / 4})
+    write_json(path, data)
+    write_json(
+        projects.path_of(project_id) / "videos" / f"{VIDEO}.json",
+        {"format_version": 1, "id": VIDEO, "name": "clip.mp4", "fps": 25.0, "frames": 40},
+    )
+    frames = order[:4]
+    labels.set_boxes(project_id, frames[0], [BoxInput(None, "c001", [0.1, 0.1, 0.25, 0.25], track=1)], 0)
+    labels.set_boxes(project_id, frames[2], [BoxInput(None, "c001", [0.5, 0.1, 0.25, 0.25], track=1)], 0)
+    labels.set_boxes(project_id, frames[3], [BoxInput(None, "c001", [0.5, 0.5, 0.25, 0.25])], 0)
+    labels.interpolate_track(project_id, VIDEO, 1)
+    return project_id, frames

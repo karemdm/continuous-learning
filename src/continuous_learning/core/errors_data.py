@@ -177,6 +177,29 @@ class TrackFileIncomplete(AppError):
         super().__init__("track_file_incomplete", {"path": path})
 
 
+class TrackVideoNotFound(AppError):
+    """No video of the project has the name a track file gives: its boxes have no frames to go on."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__("track_video_not_found", {"name": name})
+
+
+class TrackVideoFrames(AppError):
+    """The video of the project with the name of a track file has another number of frames than the file."""
+
+    def __init__(self, name: str, file_frames: int, project_frames: int) -> None:
+        super().__init__(
+            "track_video_frames", {"name": name, "file_frames": file_frames, "project_frames": project_frames}
+        )
+
+
+class TrackVideoAmbiguous(AppError):
+    """Several videos of the project have the name and the frame count a track file gives."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__("track_video_ambiguous", {"name": name})
+
+
 class ShapesNotFound(AppError):
     """A YOLO-seg folder has no image with a label file: nothing would be imported."""
 

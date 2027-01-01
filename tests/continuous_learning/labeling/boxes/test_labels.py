@@ -1,6 +1,7 @@
 """Tests of labeling.boxes.labels."""
 
 import json
+from dataclasses import replace
 
 import pytest
 from tests.conftest import answer_of
@@ -14,6 +15,7 @@ from continuous_learning.core.errors_labels import (
     InvalidProvenance,
 )
 from continuous_learning.core.errors_projects import ClassNotFound, TypeNotAvailable, TypeNotFound
+from continuous_learning.labeling.boxes.labels import held_marks
 from continuous_learning.labeling.classes import store as store_module
 from continuous_learning.labeling.classes.constants import (
     ACCEPTED_BATCH,
@@ -378,3 +380,24 @@ def test_a_batch_of_imported_boxes_answers_each_image_and_a_failure_does_not_sto
     kept = labels.import_box_reference_batch(pid, [ObjectImport(ids[2], scratch, True)], "measure_all")
     assert kept[ids[2]].outcome == "set"
     assert labels.get(pid, ids[2], annotation_type="detection").reference.complete
+
+
+def test_an_imported_box_held_in_its_track_file_stays_held(labels, boxes_project):
+    pid, ids = boxes_project
+    wanted = (
+        replace(box("c002", [0.0, 0.0, 0.5, 0.5]), track=3, interpolated=True),
+        replace(box("c002", [0.5, 0.5, 0.5, 0.5]), track=4),
+        replace(box("c002", [0.0, 0.5, 0.5, 0.5]), interpolated=True),  # no track: nothing to hold
+    )
+    answer_of(labels.import_box_batch(pid, [ObjectImport(ids[0], wanted, True)], True))
+    found = labels.get(pid, ids[0], annotation_type="detection").objects
+    assert [(item.get("track"), bool(item.get("interpolated"))) for item in found] == [
+        (3, True),
+        (4, False),
+        (None, False),
+    ]
+
+
+def test_held_marks_leaves_the_other_kinds_and_an_empty_import_alone():
+    outline = {"id": "o1", "kind": "polygon", "class": "c002"}
+    assert held_marks((outline,), []) == (outline,)

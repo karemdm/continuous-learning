@@ -105,6 +105,7 @@ API_ROUTERS: tuple[str, ...] = (
     "labels.geometry_settings_api",
     "imports.labeled_import_api",
     "imports.boxes_import_api",
+    "imports.tracks_import_api",
     "imports.masks_import_api",
     "imports.shapes_import_api",
     "imports.export_api",
