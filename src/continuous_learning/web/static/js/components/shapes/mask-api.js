@@ -1,9 +1,10 @@
 /**
- * The methods of the polygon editor for masks: the brush, click-to-segment, the PNG a save sends and the pixels of a
- * stored mask of another image (the copy of the previous image reads them).
+ * The methods of the polygon editor for masks: the brush, click-to-segment, Merge, the PNG a save sends and the pixels
+ * of a stored mask of another image (the copy of the previous image reads them).
  * @module components/shapes/mask-api
  */
 
+import { mergeSelected } from "./mask-actions.js";
 import { bitsExtent, maskChanged } from "./mask-pixels.js";
 
 /**
@@ -25,6 +26,11 @@ export function masksApi(s) {
      * Draw the option strip of click-to-segment again (the suggestions of the image changed).
      */
     refreshSegment: () => s.sam.refresh(),
+    /**
+     * Merge the selected polygons and masks of one class into one mask (`J`, one undo step).
+     * @returns {boolean} true when they were merged.
+     */
+    merge: () => mergeSelected(s),
     /**
      * Give the PNG a save sends for a mask: none when its pixels are the stored ones.
      * @param {Object} item - the mask as saved now.

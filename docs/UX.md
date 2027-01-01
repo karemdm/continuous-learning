@@ -1301,6 +1301,9 @@ confirmed suggestion becomes `corrected`), and, only for a polygon that was trac
 the full outline with fewer vertices, halving the tolerance while the outline would cross itself or a hole, one
 undo step per release. Moving a vertex or the polygon ends that link, so Simplify never discards an edit. Both
 controls are 28 px high (36 on touch) and reachable with Tab.
+**Merge** (`J`): with two or more polygons or masks of one class selected the strip adds "Merge"; they become one
+mask of that class (the union of their pixels, holes included) that keeps the id, the place in the list and the track
+of the first of them, so its provenance follows the rule of any edit. A mix of classes is refused. One undo step.
 **Click-to-segment** (built) `S`: a click adds a positive point (a black `+` in a white circle), a right click or
 Alt+click a negative one (a `−` in a diamond); the markers use the black and white ring, never the colours of
 success or danger, and a click on a marker removes it. Dragging more than 4 px draws a box prompt (2 px
