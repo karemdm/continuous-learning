@@ -3,7 +3,7 @@
  *
  * A shortcut never fires while a text field has the focus or while a dialog is open, and not with Ctrl, Alt or
  * Meta held (those belong to the browser and the system) unless the binding asks for `mod` (Ctrl or Command,
- * for example Undo). All of them can be turned off (WCAG 2.1.4).
+ * for example Undo) or `alt` (Alt, for example the jobs running now). All of them can be turned off (WCAG 2.1.4).
  * The only exception to `event.code` is a binding with `byKey` (the help key, the search key): `?` and `/` are
  * also matched by their character, because the symbol itself is what people look for and it sits on different
  * keys per layout. A binding with `after` is a two-key sequence (`g` then `d`): the first key arms it for a
@@ -14,7 +14,7 @@
  * they go away when the page is left.
  * A shortcut with an `id` and one key can be remapped (Settings > Shortcuts): the new key is the physical key
  * (`event.code`), with Shift as it was pressed, and is kept in the browser; Ctrl / ⌘ and the first key of a
- * sequence stay as they were. `declareHotkeys` makes the shortcuts of a page known to Settings
+ * sequence stay as they were, and so does Alt. `declareHotkeys` makes the shortcuts of a page known to Settings
  * before the page has been opened, and `findConflict` says which other command already has a key.
  * @module shell/hotkeys
  */
@@ -91,16 +91,16 @@ function keyName(code) {
 
 /**
  * Write the label of a binding from its keys.
- * @param {{codes: string[], shift: boolean, mod: boolean, after: string|null}} item - the binding.
+ * @param {{codes: string[], shift: boolean, mod: boolean, alt?: boolean, after: string|null}} item - the binding.
  * @returns {string} for example "Shift + D", "Ctrl / ⌘ + K", "g d" or "g F4" (a sequence: a letter in lower case, as
  *   it is typed, a named key as it is written on it).
  */
-function labelFor({ codes, shift, mod, after }) {
+function labelFor({ codes, shift, mod, alt = false, after }) {
   const name = keyName(codes[0]);
   if (after !== null) {
     return `${keyName(after).toLowerCase()} ${shift ? "Shift + " : ""}${name.length === 1 ? name.toLowerCase() : name}`;
   }
-  return `${mod ? "Ctrl / ⌘ + " : ""}${shift ? "Shift + " : ""}${name}`;
+  return `${mod ? "Ctrl / ⌘ + " : ""}${alt ? "Alt + " : ""}${shift ? "Shift + " : ""}${name}`;
 }
 
 /**
@@ -166,6 +166,7 @@ export function isTypingTarget(target) {
  * @param {boolean} [binding.shift=false] - whether Shift must be held.
  * @param {boolean} [binding.byKey=false] - also match the typed character equal to `label`.
  * @param {boolean} [binding.mod=false] - require Ctrl or Command (and refuse the key without it).
+ * @param {boolean} [binding.alt=false] - require Alt (and refuse the key without it).
  * @param {Function} [binding.match] - instead of `codes`: gets the event and says whether it is this shortcut.
  * @param {string} [binding.after] - the `event.code` of the first key of a sequence (for example "KeyG"); `codes`
  *   then name the second key.
@@ -178,11 +179,11 @@ export function isTypingTarget(target) {
  * @param {Function} binding.handler - what to do; gets the key event.
  * @returns {Object} the normalised binding.
  */
-function makeBinding({ id = null, title = null, codes = [], shift = false, byKey = false, mod = false, match = null, after = null, when = null, group = null, label, description, handler }) {
-  const item = { id, title, codes, shift, byKey, mod, match, after, when, group };
+function makeBinding({ id = null, title = null, codes = [], shift = false, byKey = false, mod = false, alt = false, match = null, after = null, when = null, group = null, label, description, handler }) {
+  const item = { id, title, codes, shift, byKey, mod, alt, match, after, when, group };
   Object.assign(item, { label, description, handler });
   if (isRemappable(item)) {
-    known.set(id, { id, title, codes, shift, mod, after, label, description });
+    known.set(id, { id, title, codes, shift, mod, alt, after, label, description });
     applyKeymap(item);
   }
   return item;
@@ -191,11 +192,11 @@ function makeBinding({ id = null, title = null, codes = [], shift = false, byKey
 /**
  * Make shortcuts of a page known to Settings before the page is opened (their keys, so they can be remapped and
  * checked for conflicts); the page registers the real shortcut with the same `id`.
- * @param {Array<{id: string, codes: string[], shift?: boolean, mod?: boolean, after?: string|null, label: string, description: Function}>} list - the shortcuts.
+ * @param {Array<{id: string, codes: string[], shift?: boolean, mod?: boolean, alt?: boolean, after?: string|null, label: string, description: Function}>} list - the shortcuts.
  */
 export function declareHotkeys(list) {
-  for (const { id, codes, shift = false, mod = false, after = null, label, description } of list) {
-    known.set(id, { id, codes, shift, mod, after, label, description });
+  for (const { id, codes, shift = false, mod = false, alt = false, after = null, label, description } of list) {
+    known.set(id, { id, codes, shift, mod, alt, after, label, description });
   }
 }
 
@@ -240,7 +241,7 @@ function isShadowed(item) {
     return false;
   }
   return item.codes.every((code) => {
-    const pressed = /** @type {KeyboardEvent} */ ({ code, key: "", shiftKey: item.shift, ctrlKey: item.mod, metaKey: false, altKey: false });
+    const pressed = /** @type {KeyboardEvent} */ ({ code, key: "", shiftKey: item.shift, ctrlKey: item.mod, metaKey: false, altKey: item.alt });
     return scoped.some((mine) => matches(mine, pressed));
   });
 }
@@ -305,7 +306,7 @@ export function setHotkeysEnabled(value) {
  * @returns {boolean} true when the binding is meant by this key press.
  */
 function matches(item, event) {
-  if (item.mod !== (event.ctrlKey || event.metaKey)) {
+  if (item.mod !== (event.ctrlKey || event.metaKey) || item.alt !== event.altKey) {
     return false;
   }
   if (item.match) {
@@ -320,7 +321,7 @@ function matches(item, event) {
  * @returns {boolean} true for a plain key (no Shift, Ctrl or Meta) that some sequence starts with.
  */
 function startsSequence(event) {
-  return !event.shiftKey && !event.ctrlKey && !event.metaKey && bindings.some((item) => item.after === event.code);
+  return !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && bindings.some((item) => item.after === event.code);
 }
 
 /**
@@ -344,7 +345,7 @@ function releasePending(held, next) {
  * @param {KeyboardEvent} event - the key press.
  */
 function onKeydown(event) {
-  if (!enabled || event.defaultPrevented || event.altKey) {
+  if (!enabled || event.defaultPrevented) {
     return;
   }
   if (isTypingTarget(event.target) || document.querySelector("dialog[open]")) {
@@ -382,7 +383,7 @@ function onKeydown(event) {
   } else if (match) {
     event.preventDefault();
     match.handler(event);
-  } else if (!event.shiftKey && !event.ctrlKey && !event.metaKey && all.some((item) => item.after === event.code && !sequence)) {
+  } else if (!event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && all.some((item) => item.after === event.code && !sequence)) {
     event.preventDefault();
     armedUntil = Date.now() + CHORD_MS;
   }
@@ -408,15 +409,15 @@ function applyAll() {
 
 /**
  * List the shortcuts that can be remapped.
- * @returns {Array<{id: string, title: string, keys: string, changed: boolean, prefix: string, mod: boolean}>} each with
- *   the keys it has now, the first key of its sequence ("g", empty for one key) and whether Ctrl / ⌘ goes with it.
+ * @returns {Array<{id: string, title: string, keys: string, changed: boolean, prefix: string, mod: boolean, alt: boolean}>} each with
+ *   the keys it has now, the first key of its sequence ("g", empty for one key) and whether Ctrl / ⌘ or Alt goes with it.
  */
 export function listRemappable() {
   return [...known.values()].map((item) => {
     const changed = keymap[item.id] !== undefined;
     const keys = changed ? labelFor({ ...item, codes: [codeOf(item)], shift: shiftOf(item) }) : item.label;
     const prefix = item.after ? keyName(item.after).toLowerCase() : "";
-    return { id: item.id, title: (item.title ?? item.description)(), keys, changed, prefix, mod: item.mod };
+    return { id: item.id, title: (item.title ?? item.description)(), keys, changed, prefix, mod: item.mod, alt: item.alt };
   });
 }
 
@@ -429,7 +430,7 @@ export function listRemappable() {
  */
 export function keyLabel(id, code, shift) {
   const item = known.get(id);
-  return labelFor({ codes: [code], shift, mod: item?.mod ?? false, after: item?.after ?? null });
+  return labelFor({ codes: [code], shift, mod: item?.mod ?? false, alt: item?.alt ?? false, after: item?.after ?? null });
 }
 
 /**
@@ -444,11 +445,11 @@ export function keyLabel(id, code, shift) {
 export function findConflict(id, code, shift = null) {
   const mine = known.get(id);
   const held = shift ?? shiftOf(mine);
-  const other = [...known.values()].find((item) => item.id !== id && codeOf(item) === code && shiftOf(item) === held && item.mod === mine.mod && item.after === mine.after);
+  const other = [...known.values()].find((item) => item.id !== id && codeOf(item) === code && shiftOf(item) === held && item.mod === mine.mod && item.alt === mine.alt && item.after === mine.after);
   if (other) {
     return { id: other.id, title: (other.title ?? other.description)(), page: false };
   }
-  const fixed = findPageKey(code, held, mine.mod, !mine.after);
+  const fixed = mine.alt ? null : findPageKey(code, held, mine.mod, !mine.after);  // the screens of Label use no Alt
   return fixed ? { ...fixed, page: true } : null;
 }
 

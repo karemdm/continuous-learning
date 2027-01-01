@@ -374,6 +374,14 @@ function registerShortcuts() {
     description: () => t("ui.hotkeys.help"),
     handler: showShortcuts,
   });
+  registerHotkey({
+    id: "activity.running",
+    codes: ["KeyQ"],
+    alt: true,
+    label: "Alt + Q",
+    description: () => t("ui.hotkeys.running"),
+    handler: () => document.getElementById("activity-button")?.click(),
+  });
   for (const [section, code] of Object.entries(GO_KEYS)) {
     registerHotkey({
       id: `go.${section}`,

@@ -276,3 +276,44 @@ console.log(JSON.stringify({{ before, seen, keys: listHotkeys().length, commands
         "keys": 1,
         "commands": 2,
     }
+
+
+@needs_node
+def test_an_alt_shortcut_fires_only_with_alt_keeps_it_when_remapped_and_clashes_only_with_alt_keys():
+    url = STATIC_DIR.joinpath("js", "shell", "hotkeys.js").as_uri()
+    script = f"""
+let listener = null;
+const saved = new Map();
+globalThis.window = {{ localStorage: {{ getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) }} }};
+globalThis.HTMLElement = class {{}};
+globalThis.document = {{ addEventListener: (name, fn) => {{ listener = fn; }}, querySelector: () => null }};
+const hot = await import("{url}");
+const seen = [];
+hot.registerHotkey({{ id: "activity.running", codes: ["KeyQ"], alt: true, label: "Alt + Q", description: () => "Running", handler: () => seen.push("running") }});
+hot.registerHotkey({{ id: "other.alt", codes: ["KeyW"], alt: true, label: "Alt + W", description: () => "Other", handler: () => seen.push("other") }});
+hot.registerHotkey({{ id: "plain.q", codes: ["KeyQ"], label: "Q", description: () => "Plain", handler: () => seen.push("plain") }});
+hot.initHotkeys();
+const press = (code, extra = {{}}) => listener({{ code, key: "", target: null, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, defaultPrevented: false, preventDefault() {{}}, ...extra }});
+press("KeyQ", {{ altKey: true }});
+press("KeyQ");
+const out = {{ seen: [...seen] }};
+out.clash = hot.findConflict("activity.running", "KeyW");   // Alt + W is taken
+out.noClash = hot.findConflict("activity.running", "KeyD");  // plain keys of Label never clash with an Alt key
+out.setFree = hot.setKey("activity.running", "KeyJ");
+seen.length = 0;
+press("KeyJ", {{ altKey: true }}); press("KeyJ"); press("KeyQ", {{ altKey: true }});
+out.afterRemap = [...seen];
+out.labels = hot.listHotkeys().map((item) => item.label);
+out.remappable = hot.listRemappable().filter((item) => item.id === "activity.running").map((item) => [item.keys, item.alt]);
+console.log(JSON.stringify(out));
+"""  # noqa: E501 (JavaScript lines)
+    done = subprocess.run(
+        [NODE, "--input-type=module", "-e", script], capture_output=True, text=True, check=True, timeout=60
+    )
+    out = json.loads(done.stdout)
+    assert out["seen"] == ["running", "plain"]
+    assert out["clash"]["id"] == "other.alt"
+    assert out["noClash"] is None and out["setFree"] is None
+    assert out["afterRemap"] == ["running"]
+    assert out["labels"] == ["Alt + J", "Alt + W", "Q"]
+    assert out["remappable"] == [["Alt + J", True]]
