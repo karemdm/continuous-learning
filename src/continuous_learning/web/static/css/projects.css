@@ -190,6 +190,7 @@ textarea.input { resize: vertical; }
 @media (max-width: 1399px) { .projects-table td.cell-labeled { white-space: normal; min-inline-size: 9rem; } }
 /* the types of a project wrap two to a line at most, so a row with several types stays about two lines high */
 .projects-table td.cell-type { min-inline-size: 17rem; }
+@media (max-width: 1199px) { .projects-table td.cell-type { min-inline-size: 13rem; } }
 @media (max-width: 1023px) { .projects-table td.cell-updated { white-space: normal; } }
 .projects-table .col-actions { inline-size: 1%; text-align: end; }
 .table .menu .btn-icon, .project-card .menu .btn-icon { min-block-size: var(--control-sm); min-inline-size: var(--control-sm); border-color: transparent; background: transparent; }

@@ -1,0 +1,1 @@
+- The Projects list fits at 1024 px wide again: the Type column gives up some room, so the row menu stays in view without a sideways scroll.
