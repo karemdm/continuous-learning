@@ -1,0 +1,1 @@
+- Internal: cover the YOLO names and polygon parsing, the label path check on import and the video group merge with tests.

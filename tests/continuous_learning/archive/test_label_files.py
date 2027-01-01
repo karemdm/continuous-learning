@@ -41,6 +41,11 @@ def test_a_label_the_app_could_not_read_or_with_an_unknown_class_or_level_is_ref
         check_label_file("labels/ab.json", label(**changes), CLASSES)
 
 
+@pytest.mark.parametrize("relative", ["a/b/c.json", "x.json"])
+def test_a_label_path_that_is_not_folder_and_file_is_ignored(relative):
+    check_label_file(relative, b"not even json", CLASSES)
+
+
 def test_without_the_classes_of_the_project_only_the_shape_is_checked():
     check_label_file("labels/ab.json", label(suggestions=[{**GUESS, "class": "c999"}]), None)
     with pytest.raises(AttributeError):
