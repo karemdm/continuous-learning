@@ -1,0 +1,1 @@
+- The command palette (Ctrl K) closes with one Esc even after typing, instead of first emptying the search box.

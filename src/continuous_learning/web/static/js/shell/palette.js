@@ -247,7 +247,7 @@ function onLanguage() {
  */
 export function showPalette({ go = openAddress } = {}) {
   const prefix = `palette-${++counter}`;
-  const input = el("input", { type: "search", class: "input palette-input", role: "combobox", autocomplete: "off", "aria-expanded": "true", "aria-controls": `${prefix}-list`, "aria-autocomplete": "list", enterkeyhint: "go" });
+  const input = el("input", { type: "text", class: "input palette-input", role: "combobox", autocomplete: "off", "aria-expanded": "true", "aria-controls": `${prefix}-list`, "aria-autocomplete": "list", enterkeyhint: "go" });
   const list = el("div", { class: "palette-list", role: "listbox", id: `${prefix}-list` });
   const status = el("p", { class: "muted palette-status", role: "status" });
   const dialog = openDialog({ title: t("ui.palette.title"), body: el("div", { class: "palette" }, input, list, status), initialFocus: ".palette-input", closeButton: false });

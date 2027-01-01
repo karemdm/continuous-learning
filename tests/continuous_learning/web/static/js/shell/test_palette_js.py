@@ -208,3 +208,16 @@ def test_the_palette_is_written_again_when_the_language_changes():
 def test_the_light_panel_hides_the_head_and_the_foot_in_the_style_sheet():
     css = read_static("css", "shell.css")
     assert ".dialog-palette .dialog-head, .dialog-palette .dialog-foot { display: none; }" in css
+
+
+@needs_node
+def test_the_search_box_is_a_plain_text_field_so_one_esc_closes_the_palette():
+    kind = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const dialog = await open();
+        return dialog.querySelector(".palette-input").getAttribute("type");
+        """,
+    )
+    assert kind == "text"
