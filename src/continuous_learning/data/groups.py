@@ -48,7 +48,13 @@ from continuous_learning.core.storage import read_json, utc_now, write_json
 from continuous_learning.core.union_find import root_of
 from continuous_learning.data.video_segments import is_cut, segment_videos, video_frames
 from continuous_learning.labeling.classes.label_index import LabelEntry
-from continuous_learning.projects.image_records import gap_sides, is_gap_group, is_video_group
+from continuous_learning.projects.image_records import (
+    GAP_MARK,
+    SEGMENT_MARK,
+    gap_sides,
+    is_gap_group,
+    is_video_group,
+)
 
 FORMAT_VERSION = 1
 GROUPS_FILE = "groups.json"
@@ -375,7 +381,10 @@ def with_videos(near: Mapping[str, str], videos: Mapping[str, str]) -> dict[str,
     Two images are in one group when they are in one near-duplicate group or come from one video, and so on
     along any chain (a near-copy of a frame of two videos joins both videos). The frames of a video cut into
     segments keep their segment or their gap: consecutive frames are near-copies of each other, so joining
-    them would make the video one group again; the gaps keep its segments apart.
+    them would make the video one group again. A near-duplicate group still joins a segment (or a gap) with
+    the images outside its video: a still image or a frame of another video that is a near-copy of a frame
+    goes with the frame's segment. A join that would put two segments of one video together, or a gap with
+    another segment or gap, is left out (``_join``).
 
     Args:
         near: the near-duplicate group of each image.
@@ -383,24 +392,52 @@ def with_videos(near: Mapping[str, str], videos: Mapping[str, str]) -> dict[str,
             (``data/video_segments.segment_videos``).
 
     Returns:
-        The group of each image of either mapping: ``video:<id>`` (the smallest video id of the group) for a
-        group that holds a frame of a whole video, the segment or the gap of a frame of a cut video, else the
-        near-duplicate group unchanged.
+        The group of each image of either mapping: a segment or a gap for a group that holds a frame of a cut
+        video, else ``video:<id>`` (the smallest video id of the group) for a group that holds a frame of a
+        whole video, else the near-duplicate group unchanged. A gap names the groups of the segments on its
+        two sides (``gap_sides``).
     """
     if not videos:
         return dict(near)
-    whole = {image_id: video for image_id, video in videos.items() if not is_cut(video)}
-    parent = {key: key for key in (*near.values(), *whole.values())}
-    for image_id, video in whole.items():
-        if image_id in near:
-            first, second = root_of(parent, near[image_id]), root_of(parent, video)
-            if first != second:
-                low, high = sorted((first, second), key=lambda key: (not is_video_group(key), key))
-                parent[high] = low
+    parent = {key: key for key in (*near.values(), *videos.values())}
+    cuts = {group: {group} for group in videos.values() if is_cut(group)}
+    for image_id, group in sorted(near.items()):
+        if image_id in videos:
+            _join(parent, cuts, group, videos[image_id])
     joined = {image_id: root_of(parent, group) for image_id, group in near.items()}
-    joined.update({image_id: root_of(parent, video) for image_id, video in whole.items()})
-    joined.update({image_id: video for image_id, video in videos.items() if is_cut(video)})
-    return joined
+    joined.update({image_id: root_of(parent, video) for image_id, video in videos.items()})
+    renamed = {
+        group: GAP_MARK.join(root_of(parent, side) if side in parent else side for side in gap_sides(group))
+        for group in set(joined.values())
+        if is_gap_group(group)
+    }
+    return {image_id: renamed.get(group, group) for image_id, group in joined.items()}
+
+
+def _join(parent: dict[str, str], cuts: dict[str, set[str]], first: str, second: str) -> None:
+    """Join two groups, unless that would join what a cut video keeps apart.
+
+    Args:
+        parent: the parent of each group (union-find; changed in place).
+        cuts: the segments and gaps each root holds (changed in place).
+        first: a group.
+        second: another group.
+    """
+    one, other = root_of(parent, first), root_of(parent, second)
+    if one == other:
+        return
+    held = cuts.get(one, set()) | cuts.get(other, set())
+    videos = [group.rpartition(SEGMENT_MARK)[0] for group in held]
+    gap = any(is_gap_group(group) for group in held)
+    if len(set(videos)) < len(videos) or (gap and len(held) > 1):
+        return
+    if held:
+        root = min(held)
+    else:
+        root = min((one, other), key=lambda key: (not is_video_group(key), key))
+    parent[one] = parent[other] = root
+    parent[root] = root
+    cuts[root] = held
 
 
 def video_groups(project_dir: Path) -> dict[str, str]:

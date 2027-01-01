@@ -1,0 +1,1 @@
+- A near-copy of a frame of a video cut into segments (a still image, or a frame of another video) now stays with that frame, so it never teaches while the frame measures.

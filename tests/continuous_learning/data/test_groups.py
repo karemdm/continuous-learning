@@ -16,6 +16,7 @@ from continuous_learning.data.groups import (
     video_groups,
     with_videos,
 )
+from continuous_learning.data.video_segments import FramePlace, segment_videos
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.projects.image_records import IMAGES_FILE
 
@@ -150,6 +151,21 @@ def test_with_videos_joins_the_frames_of_a_video_and_the_near_copies_of_a_frame(
     assert with_videos(near, {}) == near
 
 
+def test_a_near_copy_of_a_frame_of_a_cut_video_outside_its_video_joins_the_frame_segment():
+    frames = {f"f{n:02}": FramePlace("video:A", n, float(n)) for n in range(40)}
+    near = {image_id: image_id for image_id in frames} | {"photo": "f05", "f20": "f19"}
+    groups = with_videos(near, segment_videos(frames))
+    assert groups["photo"] == groups["f05"] and near_examples(["photo"], ["f05"], groups) == {"photo"}
+    assert groups["f19"] != groups["f20"]  # consecutive frames do not join two segments of one video
+    both = frames | {f"b{n:02}": FramePlace("video:B", n, float(n)) for n in range(40)}
+    near = {image_id: image_id for image_id in both} | {"b03": "f03"}
+    groups = with_videos(near, segment_videos(both))
+    assert groups["b03"] == groups["f03"] == "video:A#0"
+    assert near_examples(["b03"], ["f03"], groups) == {"b03"}
+    gap = next(group for image_id, group in groups.items() if image_id.startswith("b") and "|" in group)
+    assert gap == "video:A#0|video:B#1"  # the gap names the group its segment joined
+
+
 def test_measure_groups_read_the_videos_of_the_image_index(tmp_path):
     entry = {"name": "x.jpg", "ext": ".jpg", "bytes": 1, "w": 1, "h": 1, "added": ""}
     images = {
@@ -178,7 +194,7 @@ def test_the_frames_on_either_side_of_a_gap_next_to_an_example_are_left_out_of_a
 def test_the_frames_of_a_cut_video_keep_their_segment_or_gap_whatever_their_near_copies():
     videos = {"a": "video:v#0", "g": "video:v#0|video:v#1", "b": "video:v#1", "w": "video:w"}
     near = {"a": "n", "g": "n", "b": "n", "x": "n", "w": "m", "y": "m"}
-    assert with_videos(near, videos) == {**videos, "x": "n", "y": "video:w"}
+    assert with_videos(near, videos) == {**videos, "x": "video:v#0", "y": "video:w"}
 
 
 def test_measure_groups_cut_a_single_video_into_segments(tmp_path):
