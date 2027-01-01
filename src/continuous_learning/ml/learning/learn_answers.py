@@ -134,7 +134,7 @@ def measure_model(
         The measure (see ``ml/measure/measure.py``, every class of the model listed) with
         ``without_embedding``, the reference images that could not be measured for lack of an embedding, and
         ``similar_to_example``, the reference images left out because their near-duplicate group holds an
-        example (``ml/core/groups.kept_apart``).
+        example (``data/groups.kept_apart``).
     """
     kept, left_out = kept_apart(entries, examples, groups)
     rows, truth = reference_rows(ids, kept)

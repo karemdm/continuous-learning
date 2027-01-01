@@ -22,7 +22,7 @@ import { createPopover } from "./popover.js";
 
 const MIN = 5;
 const MAX = 1000;
-const DEFAULT_EVERY = 20;  // shown until the server sends the stored setting (same as `DEFAULT_EVERY` of `ml/auto_learn.py`)
+const DEFAULT_EVERY = 20;  // shown until the server sends the stored setting (same as `DEFAULT_EVERY` of `ml/learning/auto_learn.py`)
 const DELAY = 400;  // ms between the last change and the save
 const BIG_STEP = 10;
 const IMAGE_KEYS = {

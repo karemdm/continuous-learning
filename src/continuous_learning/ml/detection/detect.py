@@ -432,7 +432,8 @@ def run_train(
         limits: the watchdog times; None uses the defaults.
         context: the job context.
         consent: whether the person agreed to download the weights of the components.
-        origin: ``train`` (a person asked) or ``auto`` (``ml/auto_learn.py``); it goes in the run log.
+        origin: ``train`` (a person asked) or ``auto``
+            (``ml/learning/auto_learn.py``); it goes in the run log.
 
     Returns:
         ``{cancelled, model, type, family, variant, counts, measure, levels, checked, seconds}``; only
@@ -488,8 +489,8 @@ def submit_train(
         limits: the watchdog times; None uses the defaults.
         components: the component catalogue; None reads the in-tree one.
         consent: whether the person agreed to download the weights of the components of the variant.
-        origin: ``train`` (a person asked, the default) or ``auto`` (``ml/auto_learn.py``): the job and its
-            run say so.
+        origin: ``train`` (a person asked, the default) or ``auto``
+            (``ml/learning/auto_learn.py``): the job and its run say so.
 
     Returns:
         The queued ``ml_train`` job, or the same training (same settings) already waiting or running.

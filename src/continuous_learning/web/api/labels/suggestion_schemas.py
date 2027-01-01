@@ -125,9 +125,9 @@ class BoxLikelyOut(BaseModel):
 
     ``status`` is the one of its calibration (``calibrated``, ``too_few_examples`` or ``unreachable``);
     ``more_images`` is about how many more checked images would let it calibrate if its boxes stay as they
-    are (``ml/box_levels.missing_images``), null when no such number can be given; ``images_left`` is how many
-    images of the project were still to label when the version was made (null on an older version), so the
-    screen can tell when that number is more than the project holds.
+    are (``ml/detection/box_levels.missing_images``), null when no such number can be given;
+    ``images_left`` is how many images of the project were still to label when the version was made (null on
+    an older version), so the screen can tell when that number is more than the project holds.
     """
 
     status: str
