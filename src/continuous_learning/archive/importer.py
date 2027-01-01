@@ -22,6 +22,7 @@ and the files the export had left out.
 
 import json
 import os
+import re
 import shutil
 import tempfile
 import zipfile
@@ -34,9 +35,11 @@ from continuous_learning.archive.contents import weight_files
 from continuous_learning.archive.label_files import ProjectClassIds, check_label_file, class_ids_of
 from continuous_learning.archive.manifest import CHUNK, PROJECT_PREFIX, Counter
 from continuous_learning.archive.media import (
+    HOLD_MAX,
     IMAGE_DAMAGED,
     IMAGES_PREFIX,
     MASKS_PREFIX,
+    held,
     read_records,
     store_files,
 )
@@ -277,6 +280,9 @@ def json_values(raw: bytes, relative: str, member: str) -> list[object]:
         raise ArchiveDamaged(member) from error
 
 
+JOB_TEXT = re.compile(rb'"(?:job|run)"|\\u')  # a key ``job`` or ``run``, or an escape that could write one
+
+
 def archive_job_ids(archive: zipfile.ZipFile, manifest: ArchiveManifest) -> tuple[set[str], set[str]]:
     """Find every job id the project files of an archive name, and the JSON files that name one.
 
@@ -301,7 +307,10 @@ def archive_job_ids(archive: zipfile.ZipFile, manifest: ArchiveManifest) -> tupl
         if job is not None:
             found.add(job)
         if relative.endswith(TEXT_SUFFIXES):
-            for value in json_values(read_text_member(archive, name), relative, name):
+            raw = read_text_member(archive, name)
+            if relative.startswith(f"{LABELS_FOLDER}/") and not JOB_TEXT.search(raw):
+                continue  # names no job (the import reads and checks every label file later)
+            for value in json_values(raw, relative, name):
                 named = job_ids_of(value, name)
                 if named:
                     found |= named
@@ -572,15 +581,50 @@ class ArchiveImport:
         """
         store = self.projects.workspace.root / STORE_FOLDER
         names = sorted(name for name in self.manifest.files if name.startswith(IMAGES_PREFIX))
-        for done, member in enumerate(names, start=1):
+        for done, _ in enumerate(in_order(write_store_file, self.store_items(names, store)), start=1):
             if cancelled():
                 return False
-            target = store_target(store, member)
-            if not target.is_file():
-                copy_member(self.archive, member, target)
-                self.written.store_files.append(target)
             progress(done, len(names), "images")
         return True
+
+    def store_items(self, names: list[str], store: Path) -> Generator[tuple[Path, bytes | None]]:
+        """Read the images and masks the store does not hold yet; the caller writes them.
+
+        The folders of the store are listed once rather than each file looked at. A file up to ``HOLD_MAX``
+        is read whole here (the archive is read on one thread) and written on a thread of the pool; a larger
+        one is copied here a piece at a time. Each file is listed in ``written`` before it is written, so an
+        import that stops removes it.
+
+        Args:
+            names: the members under ``images/``, in order.
+            store: the image store.
+
+        Yields:
+            The file to write and its bytes; None for a file the store holds or that was copied already.
+        """
+        listed: dict[Path, frozenset[str]] = {}
+        for member in names:
+            target = store_target(store, member)
+            if target.name in held(target.parent, listed):
+                yield target, None
+                continue
+            self.written.store_files.append(target)
+            if self.archive.getinfo(member).file_size > HOLD_MAX:
+                copy_member(self.archive, member, target)
+                yield target, None
+            else:
+                yield target, self.archive.read(member)
+
+
+def write_store_file(item: tuple[Path, bytes | None]) -> None:
+    """Write one image or mask into the store, atomically (on a thread of the pool).
+
+    Args:
+        item: the file and its bytes; nothing is written when there are none.
+    """
+    target, data = item
+    if data is not None:
+        write_bytes(target, data)
 
 
 def store_target(store: Path, member: str) -> Path:
