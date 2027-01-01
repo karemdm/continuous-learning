@@ -511,13 +511,16 @@
 /* a bar of a narrow stage (the queue and the side panel open at 1440 px) keeps one row with Full screen: the first
    and last image buttons and the zoom readout give way; Home and End, the number box and Fit still do their work */
 @media (min-width: 768px) {
-  /* a bar under 760 px (a 1280 px window) holds the buttons of boxes and shapes on one row without the zoom readout */
+  /* a bar under 760 px (a 1280 px window) holds the buttons of boxes and shapes and Mark complete on one row without
+     the zoom readout and the first and last image buttons (Home and End still do their work) */
   @container (max-width: 759px) {
-    .label-toolbar #label-zoom { display: none; }
+    .label-toolbar :is(#label-first, #label-last, #label-zoom) { display: none; }
   }
   @container (max-width: 699px) {
-    .label-toolbar :is(#label-first, #label-last, #label-zoom) { display: none; }
     .label-toolbar #label-copy-pick { inline-size: 1.25rem; min-inline-size: 0; padding-inline: 0; }  /* the arrow of a split button */
+    /* a 1024 px window keeps Mark complete on the row: its word without the icon, the fill with tighter sides */
+    .label-toolbar .label-fill { padding-inline: var(--space-1_5); }
+    .label-toolbar .label-complete > .icon { display: none; }
   }
   /* a bar under 900 px (1024 to 1440 px windows) keeps Mark complete with its word on the one row: the fill shows
      its icon and its value only (the word stays for screen readers and the title) */

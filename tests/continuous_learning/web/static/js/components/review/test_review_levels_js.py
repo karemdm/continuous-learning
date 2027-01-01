@@ -1,3 +1,4 @@
+# ruff: noqa: E501 (lines of JavaScript)
 from tests.continuous_learning.web.dom_stub import dom_run
 from tests.continuous_learning.web.page_helpers import needs_node
 
@@ -48,3 +49,27 @@ def test_the_batch_button_names_the_job_the_task_or_the_whole_project():
         """,
     )
     assert shown == [f"ui.likelybatch.button.{reach}" for reach in ("project", "task", "job")]
+
+
+@needs_node
+def test_a_long_reason_leaves_a_short_line_and_goes_whole_behind_the_question_mark():
+    shown = dom_run(
+        MODULE,
+        """
+        const s = { why: document.createElement("span") };
+        const extra = document.createElement("p");
+        mod.buildInfo(s, extra);
+        const say = (text, long) => {
+          mod.paintWhy(s, text, long, "ui.boxreview.likely.none");
+          return [s.why.textContent, s.why.hidden, s.reason.textContent, s.reason.hidden];
+        };
+        const parts = [s.infoPanel.hidden, s.infoPanel.lastChild === extra, s.infoButton.getAttribute("aria-controls") === s.infoPanel.id];
+        return { parts, long: say("ui.boxreview.likely.too_few", true), short: say("ui.boxreview.accept_all.none", false),
+          none: say("", true), label: s.infoButton.getAttribute("aria-label") };
+        """,
+    )
+    assert shown["parts"] == [True, True, True]
+    assert shown["long"] == ["ui.boxreview.likely.none", False, "ui.boxreview.likely.too_few", False]
+    assert shown["short"] == ["ui.boxreview.accept_all.none", False, "", True]
+    assert shown["none"] == ["", True, "", True]
+    assert shown["label"] == "ui.review.threshold_info"

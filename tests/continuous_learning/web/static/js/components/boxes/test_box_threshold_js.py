@@ -38,19 +38,27 @@ def test_accept_in_batch_is_gone_without_a_likely_box_and_one_line_says_why_and_
 
 
 @needs_node
-def test_the_bar_explains_the_slider_and_what_mark_complete_does():
+def test_the_bar_explains_the_slider_and_what_mark_complete_does_behind_its_question_mark():
     shown = dom_run(
         MODULE,
         BAR
         + """
         bar.setTally({ shown: 2, total: 2, acceptable: 0 });
         const slider = bar.element.querySelector("input");
-        return [slider.title, slider.getAttribute("aria-label"), bar.element.querySelector(".threshold-complete").textContent];
+        const info = bar.element.querySelector(".threshold-info-button");
+        const panel = bar.element.querySelector(".threshold-info-panel");
+        const closed = panel.hidden;
+        info.click();
+        return [slider.title, slider.getAttribute("aria-label"), info.getAttribute("aria-label"), closed, panel.hidden,
+          panel.querySelector(".threshold-complete").textContent];
         """,
     )
     assert shown == [
         "ui.boxreview.threshold.help",
         "ui.boxreview.threshold.label",
+        "ui.review.threshold_info",
+        True,
+        False,
         "ui.boxreview.threshold.complete_hint",
     ]
 
@@ -109,13 +117,20 @@ def test_the_hint_of_the_missing_images_is_an_estimate_and_says_when_the_project
         MODULE,
         BAR
         + """
+        const reason = bar.element.querySelector(".threshold-reason");
         bar.setBatch(0, { status: "too_few_examples", more_images: 50, images_left: 10 });
-        const beyond = why.textContent;
+        const beyond = reason.textContent;
         bar.setBatch(0, { status: "too_few_examples", more_images: 5, images_left: 10 });
-        return [beyond, why.textContent, why.classList.contains("is-reason")];
+        return [beyond, reason.textContent, why.textContent, why.classList.contains("is-reason")];
         """,
     )
-    assert shown == ["ui.boxreview.likely.beyond", "ui.boxreview.likely.more", True]
+    # one short line in the bar, the whole reason behind its "?"
+    assert shown == [
+        "ui.boxreview.likely.beyond",
+        "ui.boxreview.likely.more",
+        "ui.boxreview.likely.none",
+        True,
+    ]
     for language in ("pt", "en"):
         path = STATIC_DIR.parents[1] / "i18n" / f"{language}.json"
         words = json.loads(path.read_text(encoding="utf-8"))

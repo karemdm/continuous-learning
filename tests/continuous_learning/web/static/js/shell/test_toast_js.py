@@ -227,6 +227,37 @@ def test_a_narrow_side_panel_leaves_the_toasts_in_a_free_row_under_the_lines_bel
     assert shown["after"] == [False, False, "", ""]
 
 
+@needs_node
+def test_a_short_window_keeps_no_free_row_for_the_toasts_so_the_image_keeps_its_height():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const stage = document.createElement("section");
+        const target = document.createElement("div");
+        target.rect = { left: 40, top: 650, right: 680, bottom: 690, width: 640, height: 40 };
+        stage.append(target);
+        document.body.append(stage);
+        globalThis.innerHeight = 768;
+        const side = document.createElement("aside");
+        side.rect = { left: 700, top: 100, right: 980, bottom: 760, width: 280, height: 660 };
+        document.body.append(side);
+        const controller = new AbortController();
+        mod.anchorToasts(target, controller.signal, side);
+        const style = (name) => region.style.getPropertyValue(name);
+        const short = { over: region.classList.contains("toasts-over"), room: stage.hasAttribute("data-toast-room"), bottom: style("--toast-bottom") };
+        globalThis.innerHeight = 1000;
+        windowListeners.resize.forEach((fn) => fn());
+        const tall = [region.classList.contains("toasts-over"), stage.hasAttribute("data-toast-room")];
+        controller.abort();
+        return { short, tall };
+        """,
+    )
+    # above the bar, over the foot of the image for the seconds they stay; a tall window keeps the free row
+    assert shown["short"] == {"over": False, "room": False, "bottom": "126px"}
+    assert shown["tall"] == [True, True]
+
+
 def test_toasts_under_the_bar_stay_inside_the_window():
     css = read_static("css", "app.css")
     assert "inset-block: min(var(--toast-top), calc(100vh - 3.5rem)) auto;" in css

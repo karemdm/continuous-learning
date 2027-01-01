@@ -12,7 +12,8 @@
  * changes. `[` and `]` move it one step. Shift+A accepts every suggestion of the image the slider shows, whatever its
  * level, after one question (no button: Mark complete accepts the Likely ones too) and does nothing while none is shown. "Accept all Likely (whole task)…" (job,
  * task or project, as the scope bar says) opens the batch dialog (`box-batch.js`) for the whole scope; it sits at the
- * end of the bar, and while the scope has no Likely suggestion it is not there and one short line says why. "Accept
+ * end of the bar, and while the scope has no Likely suggestion it is not there and one short line says why (the whole
+ * reason behind the "?" beside it). "Accept
  * all above 0,25…", a link after it, opens the same dialog for every suggestion of the scope with a score of at least
  * the one of the slider, Uncertain ones too (they stay `accepted_batch`, never examples).
  * @module components/shapes/mask-threshold
@@ -21,7 +22,7 @@
 import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
-import { batchText, buildEnds, paintEnds, returnFocus } from "../review/review-levels.js";
+import { batchText, buildEnds, buildInfo, paintEnds, paintWhy, returnFocus } from "../review/review-levels.js";
 import { buildCutoff, cutoffOf, paintCutoff, restoreCutoff, saveCutoff, setCutoffInfo, stepBelow } from "../review/score-cutoff.js";
 
 /** The levels a suggested mask can have. */
@@ -46,7 +47,8 @@ function createState(options) {
   s.note = el("p", { class: "threshold-note muted", hidden: true });
   s.ask = el("div", { class: "threshold-ask", role: "group", hidden: true });
   s.actions = el("span", { class: "threshold-actions" }, s.batch, s.above);
-  s.foot = el("div", { class: "threshold-foot" }, s.count, s.more, s.why, s.actions);
+  buildInfo(s);
+  s.foot = el("div", { class: "threshold-foot" }, s.count, s.more, s.why, s.info, s.actions);
   s.element = el("div", { class: "box-threshold mask-threshold", role: "group", hidden: true }, s.line, s.note, s.foot, s.ask);
   return s;
 }
@@ -124,9 +126,9 @@ function paintActions(s, answered) {
   const { batch, tally, batchCount, likely } = s;
   batch.textContent = batchText(s.scope());
   batch.hidden = batchCount === 0;
-  s.why.textContent = !answered && ((tally.total > 0 && tally.acceptable === 0) || batch.hidden) ? noLikelyMaskText(likely) : "";
-  s.why.hidden = s.why.textContent === "";
-  s.why.classList.toggle("is-reason", Boolean(likely) && likely.status !== "calibrated");
+  const text = !answered && ((tally.total > 0 && tally.acceptable === 0) || batch.hidden) ? noLikelyMaskText(likely) : "";
+  paintWhy(s, text, Boolean(likely) && likely.status !== "calibrated", "ui.maskreview.likely.none");
+  s.info.hidden = s.reason.hidden;  // the "?" holds the whole reason only
 }
 
 /**
