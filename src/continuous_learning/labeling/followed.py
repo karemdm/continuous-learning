@@ -2,9 +2,9 @@
 
 A person picks an object of a track on a frame of a video (its keyframe: a box, a polygon or a mask that is
 not held) and a model follows it forward or backward through the next frames (``ml/video/propagate.py``). The
-frames of the follow are those of the video in order (``tracks.video_frames``) after or before the keyframe,
-at most the number asked for, and never past the next keyframe of the same track: a person's object is where
-the follow ends.
+frames of the follow are those of the video in order (``image_records.frames_of``) after or before the
+keyframe, at most the number asked for, and never past the next keyframe of the same track: a person's object
+is where the follow ends.
 
 Each frame where the model still sees the object gets one object of the keyframe's class and track, held
 (``interpolated: true``): a mask in a type of polygons and masks, the box around the mask in a type of boxes.
@@ -26,7 +26,7 @@ from continuous_learning.labeling.boxes.boxes import (
     track_of,
     with_track,
 )
-from continuous_learning.labeling.boxes.tracks import TrackLabels, keyframes, video_frames
+from continuous_learning.labeling.boxes.tracks import TrackLabels, keyframes
 from continuous_learning.labeling.classes.constants import HUMAN
 from continuous_learning.labeling.classes.filters import ensure_object_type
 from continuous_learning.labeling.classes.records import LabelRecord, stamp_of
@@ -35,7 +35,7 @@ from continuous_learning.labeling.shapes.mask_files import relative_path, write_
 from continuous_learning.labeling.shapes.mask_pixels import encode_png, mask_extent, mask_name
 from continuous_learning.labeling.shapes.shapes import MASK
 from continuous_learning.projects.classes import find
-from continuous_learning.projects.image_records import ImageRecord
+from continuous_learning.projects.image_records import ImageRecord, frames_of
 from continuous_learning.projects.project_models import Project, next_object_id, require_type
 
 FOLLOW = "follow"  # ``updated.via`` of a label that a follow changed
@@ -256,7 +256,7 @@ class FollowLabels(TrackLabels):
         kinds = ensure_object_type(annotation_type)
         if direction not in DIRECTIONS:
             raise InvalidRequest("direction")
-        order = video_frames(self.images.active(project_id), video)
+        order = frames_of(self.images.active(project_id), video)
         if image_id not in order:
             raise InvalidRequest("image_id")
         objects = self._video_objects(project_id, order, annotation_type)

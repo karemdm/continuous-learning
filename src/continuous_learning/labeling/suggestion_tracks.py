@@ -4,8 +4,8 @@ A version guesses each frame of a video apart from the others, so its suggestion
 gives the suggested boxes and masks of a video a ``track`` (``boxes.TRACK``), so accepting one keeps the
 identity of the object across frames (``boxes.review``, ``shapes.mask_answer``):
 
-- The frames are those of the video in order (``tracks.video_frames``: the active frames by frame number, so
-  a frame left out of the project does not cut a track).
+- The frames are those of the video in order (``image_records.frames_of``: the active frames by frame number,
+  so a frame left out of the project does not cut a track).
 - On each pair of consecutive frames, the suggestions of kind ``box`` and ``mask`` of a frame are matched to
   what the frame before holds: its suggestions (with the track linking gave them) and its objects that have
   a track (a person's, or a suggestion accepted before). Every pair of the same class with an IoU of at
@@ -29,10 +29,11 @@ from dataclasses import replace
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.labeling.boxes.boxes import BOX, TRACK, track_of
 from continuous_learning.labeling.boxes.review import box_iou
-from continuous_learning.labeling.boxes.tracks import TrackLabels, video_frames
+from continuous_learning.labeling.boxes.tracks import TrackLabels
 from continuous_learning.labeling.classes.filters import ensure_object_type
 from continuous_learning.labeling.classes.records import LabelRecord
 from continuous_learning.labeling.shapes.shapes import MASK, POLYGON
+from continuous_learning.projects.image_records import frames_of
 from continuous_learning.projects.project_models import DETECTION, require_type
 
 LINK_IOU = 0.3  # the least IoU that links a suggestion to what the frame before holds (see the module)
@@ -217,7 +218,7 @@ class SuggestionTracks(TrackLabels):
         videos = sorted({record.video.video for record in records.values() if record.video is not None})
         changed = 0
         for video in videos:
-            order = video_frames(records, video)
+            order = frames_of(records, video)
             labels = self._video_labels(project_id, order, annotation_type)
             for image_id, tracks in link_plan(order, labels).items():
                 if with_tracks(labels[image_id].suggestions, tracks) != labels[image_id].suggestions:

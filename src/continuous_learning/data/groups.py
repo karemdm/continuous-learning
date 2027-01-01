@@ -46,7 +46,7 @@ import numpy as np
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.storage import read_json, utc_now, write_json
 from continuous_learning.core.union_find import root_of
-from continuous_learning.data.video_segments import is_cut, segment_videos, video_frames
+from continuous_learning.data.video_segments import frame_places, is_cut, segment_videos
 from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.projects.image_records import (
     GAP_MARK,
@@ -453,7 +453,7 @@ def video_groups(project_dir: Path) -> dict[str, str]:
         DamagedFile: if the image index has not the expected shape.
         UnsupportedFormatVersion: if it is newer than this version understands.
     """
-    return {image_id: place.group for image_id, place in video_frames(project_dir).items()}
+    return {image_id: place.group for image_id, place in frame_places(project_dir).items()}
 
 
 def measure_groups(project_dir: Path, cut: bool = True) -> dict[str, str]:
@@ -474,6 +474,6 @@ def measure_groups(project_dir: Path, cut: bool = True) -> dict[str, str]:
         UnsupportedFormatVersion: if a file is newer than this version understands.
     """
     found = load_groups(project_dir)
-    frames = video_frames(project_dir)
+    frames = frame_places(project_dir)
     videos = segment_videos(frames) if cut else {image_id: place.group for image_id, place in frames.items()}
     return with_videos({} if found is None else found.by_image, videos)

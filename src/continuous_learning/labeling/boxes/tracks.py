@@ -37,7 +37,7 @@ from continuous_learning.labeling.classes.filters import ensure_box_type, ensure
 from continuous_learning.labeling.classes.records import LabelRecord, stamp_of
 from continuous_learning.labeling.classes.store import LabelStore
 from continuous_learning.projects.classes import find
-from continuous_learning.projects.image_records import ImageRecord
+from continuous_learning.projects.image_records import ImageRecord, frames_of
 from continuous_learning.projects.project_models import DETECTION, Project, next_object_id, require_type
 
 INTERPOLATE = "interpolate"  # ``updated.via`` of a label that interpolation changed
@@ -91,24 +91,6 @@ class TrackFill:
     frames: int
     skipped: int
     failed: int
-
-
-def video_frames(records: Mapping[str, ImageRecord], video: str) -> list[str]:
-    """Give the frames of a video in order: the frame number, then the time, then the id.
-
-    Args:
-        records: the images, by id.
-        video: the id of the video.
-
-    Returns:
-        The ids of its frames; empty for a video none of the images comes from.
-    """
-    found = [
-        (record.video.frame, record.video.time, key)
-        for key, record in records.items()
-        if record.video is not None and record.video.video == video
-    ]
-    return [key for _frame, _time, key in sorted(found)]
 
 
 def between(first: Sequence[float], second: Sequence[float], share: float) -> BBox:
@@ -320,7 +302,7 @@ class TrackLabels(LabelStore):
         require_type(self.projects.get(project_id), annotation_type)
         kinds = ensure_object_type(annotation_type)
         records = self.images.active(project_id)
-        order = video_frames(records, video)
+        order = frames_of(records, video)
         labels = self._video_labels(project_id, order, annotation_type)
         objects = {image_id: label.objects for image_id, label in labels.items() if label.objects}
         found = summaries(order, objects, records, kinds)
@@ -354,7 +336,7 @@ class TrackLabels(LabelStore):
         """
         require_type(self.projects.get(project_id), annotation_type)
         ensure_box_type(annotation_type)
-        order = video_frames(self.images.active(project_id), video)
+        order = frames_of(self.images.active(project_id), video)
         objects = self._video_objects(project_id, order, annotation_type)
         plan = fill_plan(order, objects, track)
         touched = [

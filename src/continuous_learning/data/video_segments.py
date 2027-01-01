@@ -32,6 +32,7 @@ from continuous_learning.projects.image_records import (
     GAP_MARK,
     IMAGES_FILE,
     SEGMENT_MARK,
+    frame_order,
     is_video_group,
 )
 
@@ -56,7 +57,7 @@ class FramePlace:
     time: float
 
 
-def video_frames(project_dir: Path) -> dict[str, FramePlace]:
+def frame_places(project_dir: Path) -> dict[str, FramePlace]:
     """Read the video and the place in it of each image of a project taken from a video.
 
     Args:
@@ -87,7 +88,7 @@ def segment_videos(frames: Mapping[str, FramePlace]) -> dict[str, str]:
     """Give the group of each frame: its video, or with too few videos, a segment or a gap of it.
 
     Args:
-        frames: the place of each frame (``video_frames``).
+        frames: the place of each frame (``frame_places``).
 
     Returns:
         The group of each frame: ``video:<id>`` with ``WHOLE_VIDEOS_MIN`` videos or more, or for a video too
@@ -100,7 +101,9 @@ def segment_videos(frames: Mapping[str, FramePlace]) -> dict[str, str]:
         return {image_id: place.group for image_id, place in frames.items()}
     groups: dict[str, str] = {}
     for video, ids in by_video.items():
-        ordered = sorted(ids, key=lambda image_id: (frames[image_id].frame, frames[image_id].time, image_id))
+        ordered = sorted(
+            ids, key=lambda image_id: frame_order(frames[image_id].frame, frames[image_id].time, image_id)
+        )
         groups.update(cut_video(video, ordered))
     return groups
 

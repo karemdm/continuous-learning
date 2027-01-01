@@ -1,7 +1,7 @@
 """The records of the image store: an image, its masks and the reports of an import, with their constants."""
 
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -305,6 +305,38 @@ class ImageRecord:
             masks=tuple(MaskRef.from_json(mask) for mask in data.get("masks", [])),
             video=VideoFrame.from_json(data),
         )
+
+
+def frame_order(frame: int, time: float, image_id: str) -> tuple[int, float, str]:
+    """Give the key that puts the frames of a video in order: the frame number, then the time, then the id.
+
+    Args:
+        frame: the number of the frame in the video.
+        time: its time in the video, in seconds.
+        image_id: the id of the image.
+
+    Returns:
+        The key to sort the frames of one video by.
+    """
+    return (frame, time, image_id)
+
+
+def frames_of(records: Mapping[str, ImageRecord], video: str) -> list[str]:
+    """Give the frames of one video in the order of the frames (``frame_order``).
+
+    Args:
+        records: the images, by id.
+        video: the id of the video.
+
+    Returns:
+        The ids of its frames; empty for a video none of the images comes from.
+    """
+    found = [
+        frame_order(record.video.frame, record.video.time, key)
+        for key, record in records.items()
+        if record.video is not None and record.video.video == video
+    ]
+    return [key for _frame, _time, key in sorted(found)]
 
 
 @dataclass(frozen=True)

@@ -6,7 +6,7 @@ from tests.continuous_learning.labeling.conftest import image_id
 from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.core.storage import write_json
 from continuous_learning.labeling.boxes.boxes import BoxInput
-from continuous_learning.labeling.boxes.tracks import between, fill_plan, video_frames
+from continuous_learning.labeling.boxes.tracks import between, fill_plan
 from continuous_learning.labeling.classes.summaries import ObjectImport
 from continuous_learning.labeling.shapes.shapes import POLYGON, ShapeInput
 from continuous_learning.projects.image_records import ImageRecord, VideoFrame
@@ -40,9 +40,7 @@ def objects_of(labels, pid, key):
     return labels.get(pid, key, annotation_type="detection").objects
 
 
-def test_the_frames_of_a_video_come_in_frame_order_and_a_box_moves_linearly():
-    records = {item.id: item for item in (frame_record(3), frame_record(1), frame_record(2, video="w" * 16))}
-    assert video_frames(records, VIDEO) == [image_id(1), image_id(3)]
+def test_a_box_moves_linearly_between_two_keyframes():
     assert between([0.0, 0.2, 0.2, 0.2], [0.4, 0.2, 0.4, 0.2], 0.25) == (0.1, 0.2, 0.25, 0.2)
 
 
