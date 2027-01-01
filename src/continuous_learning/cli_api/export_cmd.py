@@ -81,7 +81,10 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         ),
     )
     export.add_argument(
-        "--video", default=None, type=typed_id, help="the id of the video of mot or cvat_video"
+        "--video",
+        default=None,
+        type=typed_id,
+        help="the id of the video of mot or cvat_video (an export without it lists the ids)",
     )
     export.add_argument("--type", default=None, type=typed_id, help=TYPE_HELP)
     export.add_argument(

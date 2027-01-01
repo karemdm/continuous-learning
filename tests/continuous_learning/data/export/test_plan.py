@@ -18,7 +18,14 @@ from tests.continuous_learning.data.export.conftest import (
     record,
 )
 
-from continuous_learning.core.errors_data import ExportFolderNotEmpty, ExportFormatType, NothingToExport
+from continuous_learning.core.errors_data import (
+    ExportFolderNotEmpty,
+    ExportFormatType,
+    ExportNoVideo,
+    ExportVideoNeeded,
+    ExportVideoUnknown,
+    NothingToExport,
+)
 from continuous_learning.core.errors_jobs import TaskNotFound
 from continuous_learning.data.export import dataset_export as module
 from continuous_learning.data.export import files as export_files
@@ -337,9 +344,13 @@ def test_an_export_of_tracks_takes_every_frame_of_the_video_in_its_order(stack, 
 def test_an_export_of_tracks_is_for_boxes_and_needs_a_video_with_frames(stack, video_project):
     projects, images, labels, classes, scheduler = stack
     pid, _frames = video_project
-    for video in ("", "cd" * 8):
-        with pytest.raises(NothingToExport):
-            plan_export(images, labels, pid, tracks_options(video=video))
+    with pytest.raises(ExportVideoNeeded, match="clip.mp4"):
+        plan_export(images, labels, pid, tracks_options(video=""))
+    with pytest.raises(ExportVideoUnknown, match="clip.mp4"):
+        plan_export(images, labels, pid, tracks_options(video="cd" * 8))
+    bare = projects.create("Bare", types=["detection"]).id
+    with pytest.raises(ExportNoVideo):
+        plan_export(images, labels, bare, tracks_options(video=""))
     shapes = projects.create("Shapes", types=["segmentation"]).id
     with pytest.raises(ExportFormatType):
         plan_export(

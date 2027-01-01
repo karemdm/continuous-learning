@@ -431,6 +431,6 @@ def test_the_data_of_a_version_is_refused_when_it_cannot_be_rebuilt(client, pid,
 
 def test_an_export_of_tracks_takes_a_video_and_only_it_takes_one(client, boxes_pid, tmp_path):
     response = post(client, boxes_pid, tmp_path / "a", type="detection", format="mot", video="ab" * 8)
-    assert response.status_code == 422 and response.json()["code"] == "nothing_to_export"
+    assert response.status_code == 422 and response.json()["code"] == "export_no_video"
     response = post(client, boxes_pid, tmp_path / "b", type="detection", format="coco", video="ab" * 8)
     assert response.status_code == 422 and response.json()["code"] == "export_option_type"

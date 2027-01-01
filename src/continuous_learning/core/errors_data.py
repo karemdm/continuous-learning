@@ -307,6 +307,27 @@ class NothingToExport(AppError):
         super().__init__("nothing_to_export")
 
 
+class ExportNoVideo(AppError):
+    """An export of tracks (``mot``, ``cvat_video``) in a project that has no video."""
+
+    def __init__(self) -> None:
+        super().__init__("export_no_video")
+
+
+class ExportVideoNeeded(AppError):
+    """An export of tracks (``mot``, ``cvat_video``) did not name the video whose frames it writes."""
+
+    def __init__(self, videos: str) -> None:
+        super().__init__("export_video_needed", {"videos": videos})
+
+
+class ExportVideoUnknown(AppError):
+    """An export of tracks names a video that has no active frame in the project."""
+
+    def __init__(self, video: str, videos: str) -> None:
+        super().__init__("export_video_unknown", {"video": video, "videos": videos})
+
+
 class NoResultsToExport(AppError):
     """No chosen image has a suggestion waiting for review: an export of the results has nothing to write."""
 
