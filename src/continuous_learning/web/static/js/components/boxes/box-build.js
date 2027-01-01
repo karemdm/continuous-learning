@@ -28,6 +28,7 @@ import { labelNotes, notesTab } from "../label/label-notes.js";
 import { createLabelInfo } from "../label/label-info.js";
 import { createLabelProgress } from "../label/label-progress.js";
 import { keepPlace } from "../label/label-place.js";
+import { createFrameRuler } from "../label/label-frames.js";
 import { createLabelQueue } from "../label/label-queue.js";
 import { labelTagSection, queueTagFilter } from "../label/label-tags.js";
 import { createLabelTabs } from "../label/label-tabs.js";
@@ -274,6 +275,8 @@ function showImageAndPlace(s, index, image) {
 export function buildPanels(s) {
   s.queue = createLabelQueue({ projectId: s.project.id, signal: s.signal, classes: s.classes, scope: s.queueScope, onSelect: (index, image) => showImageAndPlace(s, index, image), onChange: () => paintQueue(s), canLeave: () => canLeave(s), words: s.say });
   s.q("#label-queue").append(s.queue.element);
+  s.frames = createFrameRuler(s.queue, s.signal);
+  s.q(".label-toolbar").prepend(s.frames.element);  // a line of its own above the buttons
   s.errorLayer.setModel(s.loadedModel);  // after the queue: the layer asks which image is on screen as it opens
   s.flag = labelFlagSection(s, s.q("#label-flag-badge"));
   s.notes = labelNotes(s, s.q("#label-flag-badge"), { selected: () => s.editor.selected()?.id ?? null, describeShape: (id) => shapeWords(s, id) });
@@ -456,6 +459,7 @@ export function paintLanguage(s) {
   paintIssuesFilter(s);
   s.goal.refresh();
   s.notes.refresh();
+  s.frames?.refresh();
   announce(s, "");  // a sentence of the other language is not read again
   if (!s.q("#label-note").hidden && s.q("#label-note").dataset.kind === HELP_NOTE) {
     paintHelp(s);

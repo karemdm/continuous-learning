@@ -219,7 +219,7 @@ export function segmentKeys(s) {
       handler: () => setTool(s, "segment") },
     { match: (event) => isEnter(event) && !event.shiftKey && sam.hasCandidates() && !isTypingTarget(event.target), label: KEY_CAPS.enter, description: () => t("ui.sam.keys.accept"), handler: () => sam.accept() },
     { ...keyMatch("box.sam_remove_last", () => sam.busy()), description: () => t("ui.sam.keys.remove_last"), handler: () => sam.removeLast() },
-    { ...keyMatch("box.candidates", () => sam.active()), description: () => t("ui.sam.keys.candidates"), handler: (event) => sam.walk(event.code === "Period" ? 1 : -1) },
+    { ...keyMatch("box.candidates", () => sam.active() && sam.hasCandidates()), description: () => t("ui.sam.keys.candidates"), handler: (event) => sam.walk(event.code === "Period" ? 1 : -1) },
     // the mouse ways of click-to-segment, listed so the keys dialog tells the whole tool
     { match: () => false, group: "tools", label: "Alt + click / Right click", description: () => t("ui.sam.keys.negative"), handler: listedOnly },
     { match: () => false, group: "tools", label: "Drag", description: () => t("ui.sam.keys.box"), handler: listedOnly },
@@ -274,7 +274,7 @@ export function polygonKeys(s) {
     { ...pageKey("box.polygon"), group: "tools", description: () => t("ui.shapes.keys.polygon"),
       handler: () => setTool(s, "polygon") },
     { ...pageKey("box.mode"), description: () => t("ui.shapes.keys.mode"), handler: () => toggleMode(s) },
-    { ...pageKey("box.points"), description: () => t("ui.shapes.keys.points"), handler: (event) => walkPoint(s, event) },
+    { ...keyMatch("box.points", () => s.editor.selectedIds().length === 1 && s.editor.selected()?.kind === "polygon"), description: () => t("ui.shapes.keys.points"), handler: (event) => walkPoint(s, event) },
   ];
 }
 
@@ -364,6 +364,7 @@ export function registerKeys(s) {
         { ...pageKey("label.next"), description: () => t("ui.label.keys.next"), handler: () => s.queue.move(1) },
         { ...pageKey("label.first"), description: () => t("ui.label.keys.first"), handler: () => s.queue.goTo(0) },
         { ...pageKey("label.last"), description: () => t("ui.label.keys.last"), handler: () => s.queue.goTo(Infinity) },
+        { ...keyMatch("label.frame", () => s.frames.active()), description: () => t("ui.label.keys.frame"), handler: (event) => s.frames.step(event.code === "Period" ? 1 : -1) },
       ]),
       ...inGroup(shapes, [
         { match: (event) => event.code === "Tab" && canWalk(s, event), label: KEY_CAPS.tab, description: () => s.say("ui.boxes.keys.walk"), handler: (event) => walkKey(s, event) },

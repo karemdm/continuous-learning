@@ -169,3 +169,20 @@ def test_a_reload_that_keeps_an_image_reads_only_the_page_around_it():
         """,
     )
     assert shown == {"asked": ["i700-50"], "index": 700, "id": "i700", "first": 650}
+
+
+@needs_node
+def test_an_image_opens_by_its_id_near_or_far_and_the_path_of_the_list_carries_its_filter():
+    shown = dom_run(
+        MODULE,
+        LONG
+        + """
+        asked.length = 0;
+        const near = [await queue.openId("i3"), queue.index(), asked.length];
+        const far = [await queue.openId("i900"), queue.index(), queue.current().id, [...asked]];
+        return { near, far, path: queue.path(250, 500, "i900") };
+        """,
+    )
+    assert shown["near"] == [True, 3, 0]  # a loaded image reads nothing
+    assert shown["far"] == [True, 900, "i900", ["i900-50"]]  # a far one: only the page around it
+    assert shown["path"].startswith("/api/projects/p1/images?offset=250&limit=500&around=i900&state=all")

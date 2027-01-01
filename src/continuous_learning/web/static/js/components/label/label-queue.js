@@ -48,9 +48,11 @@ const NEAR_START_PX = 400;
  *   project with several classes per image gives an image marked "none of these" its label there).
  * @param {Function} [options.settle] - resolves when the labels already sent are saved; a reload waits for it, so a
  *   list opened right after labelling (Labeled) has every image just labelled.
- * @returns {Object} the queue: `element`, `reload`, `select`, `move`, `goTo`, `current`, `index`, `itemAt`, `indexOfId`,
- *   `setLabel`, `update`, `remove`, `restore`, `setBoxes`, `setClasses`, `setScope`, `reveal`, `focus`, `refresh`,
- *   `state`, `filter` and `loadMore`.
+ * @returns {Object} the queue: `element`, `reload`, `select`, `move`, `goTo`, `openId`, `path`, `current`, `index`,
+ *   `itemAt`, `indexOfId`, `setLabel`, `update`, `remove`, `restore`, `setBoxes`, `watch`, `setClasses`, `setScope`,
+ *   `reveal`, `focus`, `refresh`, `state`, `filter` and `loadMore`. `path(offset, limit, around)` is the address of a
+ *   page of the list with its filter and scope; `watch(listener)` calls the listener with the id of an image whose
+ *   label or marks changed or that left the list.
  */
 export function createLabelQueue({ projectId, signal, classes, onSelect, onChange, scope = {}, canLeave = () => true, words = t, adapt = null, settle = () => Promise.resolve() }) {
   const s = createState(projectId, signal, classes, onSelect, onChange, scope);
@@ -72,17 +74,20 @@ export function createLabelQueue({ projectId, signal, classes, onSelect, onChang
     select: (index) => select(s, index),
     move: (step) => move(s, step),
     goTo: (index) => goTo(s, index),
+    openId: (id) => openId(s, id),
+    path: (offset, limit, around = null) => pagePath(s, offset, limit, around),
     loadMore: () => loadMore(s),
     focus: () => focusCurrent(s),
     current: () => itemAt(s, s.current),
     index: () => s.current,
     itemAt: (index) => itemAt(s, index),
     indexOfId: (id) => indexOfId(s, id),
-    setLabel: (imageId, label) => patchImage(s, imageId, { label }),
-    update: (imageId, patch) => patchImage(s, imageId, patch),
-    remove: (imageId) => remove(s, imageId),
+    setLabel: (imageId, label) => told(s, imageId, patchImage(s, imageId, { label })),
+    update: (imageId, patch) => told(s, imageId, patchImage(s, imageId, patch)),
+    remove: (imageId) => told(s, imageId, remove(s, imageId)),
     restore: (image, index) => restore(s, image, index),
-    setBoxes: (imageId, marks) => setBoxes(s, imageId, marks),
+    setBoxes: (imageId, marks) => told(s, imageId, setBoxes(s, imageId, marks)),
+    watch: (listener) => s.watchers.push(listener),
     setClasses: (next) => setClasses(s, next),
     refresh: () => refresh(s),
     state: () => listState(s),
@@ -104,7 +109,7 @@ export function createLabelQueue({ projectId, signal, classes, onSelect, onChang
  *   image (the list is not empty yet).
  */
 function createState(projectId, signal, classes, onSelect, onChange, scope) {
-  const s = { projectId, signal, onSelect, onChange, scope, classes: new Map(classes.map((item) => [item.id, item])) };
+  const s = { projectId, signal, onSelect, onChange, scope, watchers: [], classes: new Map(classes.map((item) => [item.id, item])) };
   Object.assign(s, { items: [], start: 0, around: null, total: 0, filter: ALL, current: -1, loading: false, reading: null, failed: false, orderReady: null, generation: 0, swapping: false, reloading: false });
   s.list = el("ul", { class: "queue-list", role: "listbox" });
   s.sentinel = el("li", { class: "queue-sentinel", "aria-hidden": "true" });
@@ -112,6 +117,20 @@ function createState(projectId, signal, classes, onSelect, onChange, scope) {
   s.retry = el("button", { type: "button", class: "btn btn-secondary", hidden: true, onclick: () => loadMore(s) });
   s.element = el("div", { class: "queue" }, s.list, el("div", { class: "queue-foot" }, s.status, s.retry));
   return s;
+}
+
+/**
+ * Tell the listeners of `watch` that an image of the list changed (its label or marks) or left it.
+ * @param {Object} s - the state of the queue.
+ * @param {string} imageId - the image.
+ * @param {*} result - what the change gave, handed back.
+ * @returns {*} the result.
+ */
+function told(s, imageId, result) {
+  for (const listener of s.watchers) {
+    listener(imageId);
+  }
+  return result;
 }
 
 /**
@@ -439,6 +458,23 @@ async function goTo(s, index) {
   }
   select(s, target);
   return true;
+}
+
+/**
+ * Go to an image by its id: a loaded one like a typed position, a far one by reading the list around it.
+ * @param {Object} s - the state of the queue.
+ * @param {string} id - the image.
+ * @returns {Promise<boolean>} true when it moved.
+ */
+async function openId(s, id) {
+  const index = indexOfId(s, id);
+  if (index !== -1) {
+    return goTo(s, index);
+  }
+  if (!s.canLeave()) {
+    return false;
+  }
+  return reload(s, s.filter, { id, index: s.current });
 }
 
 /**
