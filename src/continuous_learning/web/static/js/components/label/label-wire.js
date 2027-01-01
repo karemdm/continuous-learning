@@ -169,6 +169,7 @@ function onLanguage(s) {
   s.notes.refresh();
   s.where?.refresh();
   s.frames?.refresh();
+  s.range?.refresh();
 }
 
 /**
