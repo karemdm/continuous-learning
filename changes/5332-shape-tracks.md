@@ -1,0 +1,1 @@
+- Polygons and masks on a frame of a video can carry a track, like boxes; a held polygon or mask (followed by a model, not yet edited or confirmed) is counted apart and stays out of what learning reads, and the tracks of a video of polygons and masks are summed up too.

@@ -48,3 +48,12 @@ def test_semantic_regions_are_read_per_class(client, pid, ids, masks):
     regions = client.get(f"{url}/{ids[0]}/regions").json()
     assert regions == {"image_id": ids[0], "regions": {"c005": 0.5, "c006": 0.5}}
     assert client.get(f"/api/projects/{pid}/types/classification/labels/{ids[0]}/regions").status_code == 422
+
+
+def test_a_shape_takes_a_track_and_keeps_it_when_the_client_leaves_it_out(client, pid, ids, masks):
+    ring = [[0.1, 0.1], [0.5, 0.1], [0.3, 0.6]]
+    first = {"rev": 0, "shapes": [{"class_id": "c003", "kind": "polygon", "points": ring, "track": 4}]}
+    saved = client.put(f"{masks}/{ids[0]}/shapes", json=first).json()
+    assert saved["objects"][0]["track"] == 4
+    again = {"rev": 1, "shapes": [{"id": "o1", "class_id": "c003", "kind": "polygon", "points": ring}]}
+    assert client.put(f"{masks}/{ids[0]}/shapes", json=again).json()["objects"][0]["track"] == 4

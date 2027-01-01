@@ -172,7 +172,8 @@ class ShapeIn(ObjectIn):
 
     A polygon has ``points`` (and ``holes``), relative to the image. A mask has its pixels as ``rle`` (the
     uncompressed run-length of COCO, ``{"size": [height, width], "counts": [...]}``) or ``png`` (a PNG of the
-    size of the image in base64); a mask with an ``id`` and neither keeps its stored pixels.
+    size of the image in base64); a mask with an ``id`` and neither keeps its stored pixels. ``track`` and
+    ``interpolated`` work as for a box (``BoxIn``): ``interpolated: false`` confirms a held object as it is.
     """
 
     kind: Literal["polygon", "mask"]
@@ -180,6 +181,8 @@ class ShapeIn(ObjectIn):
     holes: list[list[list[Coordinate]]] = Field(default_factory=list, max_length=HOLES_MAX)
     rle: dict[str, Any] | None = None
     png: str | None = Field(default=None, max_length=PNG_TEXT_MAX)
+    track: int | None = Field(default=None, ge=0, le=TRACK_MAX)
+    interpolated: bool | None = None
 
 
 class ShapesSet(Strict):

@@ -12,6 +12,7 @@ from continuous_learning.labeling.boxes.boxes import (
     BoxInput,
     flags_of,
     is_example,
+    is_interpolated,
     reference_objects,
     track_of,
 )
@@ -75,7 +76,7 @@ def person_given(current: LabelRecord) -> bool:
         kind = item.get("kind")
         if kind == BOX and not is_example(item):
             return False
-        if kind in SHAPE_KINDS and item.get("source") not in REVIEWED_SOURCES:
+        if kind in SHAPE_KINDS and (item.get("source") not in REVIEWED_SOURCES or is_interpolated(item)):
             return False
     return True
 

@@ -61,6 +61,8 @@ def put_type_shapes(
             mask=shape_pixels(item, index, record.width, record.height),
             source=item.source,
             flags=item.flag_names(),
+            track=item.track,
+            interpolated=item.interpolated,
         )
         for index, item in enumerate(body.shapes)
     ]

@@ -19,6 +19,7 @@ from continuous_learning.labeling.shapes.shapes import (
     polygon_of,
     shape_counts,
     shape_dataset_item,
+    shape_held_counts,
     shape_signature,
 )
 
@@ -226,3 +227,36 @@ def test_a_dataset_item_marks_a_difficult_polygon_only_when_asked(tmp_path):
     marked = shape_dataset_item(tmp_path, "img1", [polygon], True, [], flagged=True)
     assert plain is not None and "difficult" not in plain["objects"][0]
     assert marked is not None and marked["objects"][0]["difficult"] is True
+
+
+def test_a_shape_keeps_its_track_and_loses_its_held_mark_when_edited_or_confirmed():
+    ring = [[0.1, 0.1], [0.5, 0.1], [0.3, 0.6]]
+    moved = [[0.2, 0.1], [0.5, 0.1], [0.3, 0.6]]
+    new = merge_shapes(
+        (), [ShapeInput(None, "c001", POLYGON, points=ring, track=3)], "a1", WIDTH, HEIGHT, STAMP
+    )
+    assert new.objects[0]["track"] == 3 and "interpolated" not in new.objects[0]
+    held = ({**new.objects[0], "interpolated": True},)
+    kept = merge_shapes(held, [ShapeInput("o1", "c001", POLYGON, points=ring)], "a1", WIDTH, HEIGHT, STAMP)
+    assert kept.objects == held
+    confirmed = merge_shapes(
+        held, [ShapeInput("o1", "c001", POLYGON, points=ring, interpolated=False)], "a1", WIDTH, HEIGHT, STAMP
+    ).objects[0]
+    assert confirmed["track"] == 3 and "interpolated" not in confirmed
+    edited = merge_shapes(held, [ShapeInput("o1", "c001", POLYGON, points=moved)], "a1", WIDTH, HEIGHT, STAMP)
+    assert edited.objects[0]["track"] == 3 and "interpolated" not in edited.objects[0]
+    untracked = merge_shapes(
+        held, [ShapeInput("o1", "c001", POLYGON, points=ring, track=0)], "a1", WIDTH, HEIGHT, STAMP
+    )
+    assert "track" not in untracked.objects[0] and untracked.objects[0]["interpolated"] is True
+
+
+def test_a_held_shape_is_counted_apart_and_left_out_of_the_dataset_view(tmp_path):
+    ring = [[0, 0], [1, 0], [0, 1]]
+    person = {"kind": POLYGON, "id": "o1", "class": "c1", "points": ring, "track": 1}
+    held = {"kind": POLYGON, "id": "o2", "class": "c2", "points": ring, "track": 2, "interpolated": True}
+    assert shape_held_counts([person, held]) == (("c2", 1),)
+    line = shape_dataset_item(tmp_path, "img1", [person, held], True, [])
+    assert line is not None and [item["class"] for item in line["objects"]] == ["c1"]
+    assert line["complete"] is False
+    assert shape_dataset_item(tmp_path, "img1", [held], False, []) is None

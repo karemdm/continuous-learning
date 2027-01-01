@@ -108,6 +108,24 @@ def object_kinds(annotation_type: str) -> frozenset[str]:
     return frozenset()
 
 
+def ensure_object_type(annotation_type: str) -> frozenset[str]:
+    """Check that the label of an annotation type is a set of objects (boxes, or polygons and masks).
+
+    Args:
+        annotation_type: the annotation type id.
+
+    Returns:
+        The kinds of objects it holds (``object_kinds``).
+
+    Raises:
+        TypeNotAvailable: if the annotation type labels the class of the whole image.
+    """
+    kinds = object_kinds(annotation_type)
+    if not kinds:
+        raise TypeNotAvailable(annotation_type, ", ".join(sorted(OBJECT_TYPES)))
+    return kinds
+
+
 def file_masks(stored: LabelFile) -> set[str]:
     """Collect every mask file a label file points at (labels, suggestions, rejections and references).
 
