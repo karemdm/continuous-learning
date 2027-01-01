@@ -1,0 +1,1 @@
+- Data can keep one frame in N of the chosen frames of each video; the others are excluded and can be restored.

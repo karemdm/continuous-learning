@@ -1,8 +1,16 @@
 """Tests of the exclusion routes of the images."""
 
+import sys
 import threading
+from pathlib import Path
 
 import pytest
+
+from continuous_learning.data.importing.video_ingest import frame_file
+from continuous_learning.ml.core.runner import Outcome
+from continuous_learning.ml.envs.devices import Probe, core_cpu
+from continuous_learning.ml.video import video_job
+from continuous_learning.ml.video.video_cache import CACHE
 
 WAIT = 10
 
@@ -23,6 +31,36 @@ def ids(client, pid, tmp_path, make_image):
     queued = client.post(f"/api/projects/{pid}/images/import-folder", json={"path": str(folder)}).json()
     client.app.state.scheduler.wait(queued["id"], WAIT)
     return [item["id"] for item in client.get(f"/api/projects/{pid}/images").json()["items"]]
+
+
+class FakeVideoWorker:
+    """Stands in for the video worker: a video of 100 frames at 25 per second, each frame a picture."""
+
+    def __init__(self, make_image):
+        self.make_image = make_image
+
+    def __call__(self, python, spec, folder, context, phase="load"):
+        probed = {"fps": 25.0, "frames": 100, "width": 64, "height": 48}
+        if spec["op"] == "probe":
+            return Outcome(probed, cancelled=False)
+        for frame in spec["params"]["frames"]:
+            self.make_image(Path(spec["inputs"]["folder"]) / frame_file(frame), seed=frame)
+        return Outcome({"written": spec["params"]["frames"], "skipped": []}, cancelled=False)
+
+
+@pytest.fixture
+def frames(client, pid, tmp_path, make_image, monkeypatch):
+    probe = Probe(python=str(Path(sys.executable)), ok=True, devices=(core_cpu(),), modules={"cv2": "4.10"})
+    monkeypatch.setattr(client.app.state.devices, "get", lambda refresh=False: probe)
+    monkeypatch.setattr(video_job, "run_worker", FakeVideoWorker(make_image))
+    CACHE.clear()
+    clip = tmp_path / "walk.mp4"
+    clip.write_bytes(b"frames")
+    body = {"path": str(clip), "every_frames": 10, "task_name": "Walk"}
+    queued = client.post(f"/api/projects/{pid}/images/import-video", json=body).json()
+    client.app.state.scheduler.wait(queued["id"], WAIT)
+    yield [item["id"] for item in listed(client, pid)["items"]]
+    CACHE.clear()
 
 
 def listed(client, pid, **params):
@@ -104,3 +142,18 @@ def test_both_routes_are_refused_while_a_job_uses_the_project(client, pid, ids):
         release.set()
         client.app.state.scheduler.wait(job.id, WAIT)
     assert listed(client, pid)["total"] == 4
+
+
+def test_keep_one_in_counts_then_excludes_the_other_frames_which_can_be_restored(client, pid, frames):
+    assert len(frames) == 10
+    url = f"/api/projects/{pid}/images/keep-one-in"
+    counted = client.post(url, json={"ids": frames, "every": 3}).json()
+    assert counted == {"videos": 1, "frames": 10, "kept": 4, "left_out": 6, "ids": []}
+    assert listed(client, pid)["total"] == 10  # counting changes nothing
+    done = client.post(url, json={"ids": frames, "every": 3, "apply": True}).json()
+    assert len(done["ids"]) == 6 and done["kept"] == 4
+    assert [item["video"]["frame"] for item in listed(client, pid)["items"]] == [0, 30, 60, 90]
+    assert len(listed(client, pid, image_state="excluded")["items"]) == 6
+    restored = client.post(f"/api/projects/{pid}/images/restore", json={"ids": done["ids"]}).json()
+    assert sorted(restored["ids"]) == sorted(done["ids"])
+    assert client.post(url, json={"ids": frames, "every": 1}).status_code == 422
