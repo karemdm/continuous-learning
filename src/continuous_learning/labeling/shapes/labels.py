@@ -11,12 +11,12 @@ from continuous_learning.core.errors_data import ImageNotFound
 from continuous_learning.core.errors_labels import AbsentHasShapes, InvalidRequest, NoReference
 from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.storage import JsonObject, utc_now
-from continuous_learning.labeling.classes.constants import HUMAN, IMPORT, LABELED, LABELS_FOLDER
+from continuous_learning.labeling.classes.constants import HUMAN, LABELED, LABELS_FOLDER
 from continuous_learning.labeling.classes.filters import clean_source, ensure_shape_type
 from continuous_learning.labeling.classes.label_index import (
     LABEL_SUFFIX,
 )
-from continuous_learning.labeling.classes.records import LabelRecord, stamp_of
+from continuous_learning.labeling.classes.records import LabelRecord, promoted_updated, promoted_via, stamp_of
 from continuous_learning.labeling.classes.store import LabelStore
 from continuous_learning.labeling.shapes.geometry import (
     Mask,
@@ -309,6 +309,9 @@ class ShapeLabels(LabelStore):
     def _promoted_shapes(current: LabelRecord) -> LabelRecord:
         """Give the label of an image once its reference polygons and masks move into it.
 
+        A label a person kept to measure comes back as it was (each shape with its ``source``, ``via`` and
+        time, and its ``updated``); the shapes of an imported reference come as ``human``, ``via: import``.
+
         Args:
             current: the label of the annotation type (polygons and masks).
 
@@ -323,12 +326,19 @@ class ShapeLabels(LabelStore):
             raise NoReference(current.image_id)
         stamp = utc_now()
         others = tuple(item for item in current.objects if item.get("kind") not in SHAPE_KINDS)
+        given = reference.given
+        if given is not None:
+            shapes = tuple(dict(item) for item in given.get("objects", []) if item.get("kind") in SHAPE_KINDS)
+            absent = tuple(str(item) for item in given.get("absent", []))
+        else:
+            shapes, absent = as_imported(reference.objects, stamp, promoted_via(reference)), ()
         changed = replace(
             current,
             rev=current.rev + 1,
-            objects=(*others, *as_imported(reference.objects, stamp)),
+            objects=(*others, *shapes),
             complete=reference.complete,
-            updated=stamp_of(HUMAN, stamp, IMPORT),
+            absent=absent,
+            updated=promoted_updated(reference, stamp),
             reference=None,
         )
         return changed

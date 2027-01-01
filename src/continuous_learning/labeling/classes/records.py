@@ -11,9 +11,12 @@ from continuous_learning.labeling.boxes.boxes import (
 from continuous_learning.labeling.classes.constants import (
     FORMAT_VERSION,
     HISTORY_MAX,
+    HUMAN,
+    IMPORT,
     LABEL_SOURCES,
     LABELED,
     LEGACY_VERSION,
+    MEASURE_HAND,
     REFERENCE_SOURCE,
     SHAPE_TYPES,
     TYPES_KEY,
@@ -100,6 +103,8 @@ class ReferenceLabel:
         complete: True when the dataset says that every object of the image is among them (boxes only).
         image_classes: the classes of the image in a project with several classes per image (empty for
             "none of these"), else None.
+        given: what a person had given the image before keeping it to measure (see ``given_of``), given
+            back as it was when the image teaches again; None for a reference that came with an import.
     """
 
     class_id: str
@@ -110,6 +115,7 @@ class ReferenceLabel:
     objects: tuple[JsonObject, ...] = ()
     complete: bool = False
     image_classes: tuple[str, ...] | None = None
+    given: JsonObject | None = None
 
     @property
     def marker(self) -> str:
@@ -148,7 +154,8 @@ class ReferenceLabel:
 
         Returns:
             The JSON object (``class`` only for a class, ``objects`` and ``complete`` only for boxes,
-            ``seen_at`` only when set, ``classes`` only in a project with several classes per image).
+            ``seen_at`` only when set, ``classes`` only in a project with several classes per image,
+            ``given`` only for a label a person kept to measure).
         """
         data: JsonObject = {"source": self.source, "at": self.at, "via": self.via}
         if self.class_id:
@@ -161,6 +168,8 @@ class ReferenceLabel:
             data["seen_at"] = self.seen_at
         if self.image_classes is not None:
             data["classes"] = list(self.image_classes)
+        if self.given is not None:
+            data["given"] = dict(self.given)
         return data
 
     @classmethod
@@ -175,6 +184,7 @@ class ReferenceLabel:
         """
         seen = data.get("seen_at")
         several = data.get("classes")
+        given = data.get("given")
         return cls(
             str(data.get("class", "")),
             str(data["at"]),
@@ -184,6 +194,7 @@ class ReferenceLabel:
             tuple(dict(item) for item in data.get("objects", [])),
             bool(data.get("complete", False)),
             None if several is None else tuple(str(item) for item in several),
+            None if given is None else dict(given),
         )
 
 
@@ -463,6 +474,59 @@ def changed_guess(record: LabelRecord, guess: JsonObject | None = None) -> JsonO
         return None
     guess = guess if guess is not None else record.suggestions[0]
     return {key: guess.get(key) for key in ("class", "level", "model", "run")}
+
+
+def given_of(current: LabelRecord, objects: Iterable[JsonObject]) -> JsonObject:
+    """Keep what a person gave an image, with its provenance, before the image is kept to measure.
+
+    Keeping moves the label into a reference, which holds no provenance; this copy lets the image teach again
+    with the objects, classes and time a person gave it, rather than as an import.
+
+    Args:
+        current: the label of the image before it is kept.
+        objects: its objects that move into the reference, as stored (``source``, ``at``, ``via``...).
+
+    Returns:
+        ``{objects, classes, absent}`` plus ``updated`` when the label had one.
+    """
+    data: JsonObject = {
+        "objects": [dict(item) for item in objects],
+        "classes": [label.to_json() for label in current.image_classes],
+        "absent": list(current.absent),
+    }
+    if current.updated is not None:
+        data["updated"] = dict(current.updated)
+    return data
+
+
+def promoted_via(reference: ReferenceLabel) -> str | None:
+    """Tell how the objects or classes of a reference came, once it teaches (when it keeps no ``given``).
+
+    Args:
+        reference: the reference that moves into the label.
+
+    Returns:
+        ``import`` for a reference that came with an imported dataset; None for one a person kept to measure
+        from their own label (it was drawn, not imported).
+    """
+    return None if reference.via == MEASURE_HAND else IMPORT
+
+
+def promoted_updated(reference: ReferenceLabel, stamp: str) -> JsonObject:
+    """Build the ``updated`` of a label its reference moves into.
+
+    Args:
+        reference: the reference.
+        stamp: the time of the change.
+
+    Returns:
+        The ``updated`` the label had before it was kept to measure, when the reference keeps it; else the
+        change now, by a person, ``via`` the import or the keeping it came from.
+    """
+    given = reference.given or {}
+    if "updated" in given:
+        return dict(given["updated"])
+    return stamp_of(HUMAN, stamp, promoted_via(reference) or MEASURE_HAND)
 
 
 def stamp_of(by: str, at: str, via: str | None) -> JsonObject:

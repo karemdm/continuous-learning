@@ -1,0 +1,1 @@
+- Keeping images to measure and then using them as examples again gives back the boxes, shapes or classes a person gave, with their source, how they were made and when, instead of marking them as imported.

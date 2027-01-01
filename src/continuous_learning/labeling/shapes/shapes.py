@@ -381,14 +381,18 @@ def as_reference(objects: Sequence[JsonObject]) -> tuple[JsonObject, ...]:
     )
 
 
-def as_imported(objects: Sequence[JsonObject], stamp: str) -> tuple[JsonObject, ...]:
-    """Turn the polygons and masks of a reference into objects of a label that came with an import.
+def as_imported(
+    objects: Sequence[JsonObject], stamp: str, via: str | None = IMPORT
+) -> tuple[JsonObject, ...]:
+    """Turn the polygons and masks of a reference into objects of a label.
 
     Args:
         objects: the objects of a reference.
         stamp: the time of the change.
+        via: ``import`` for a reference that came with an imported dataset, None for one a person kept.
 
     Returns:
-        Each polygon and mask with ``source: human``, ``via: import`` and the time.
+        Each polygon and mask with ``source: human``, the time and ``via`` when given.
     """
-    return tuple({**item, "source": HUMAN, "at": stamp, "via": IMPORT} for item in as_reference(objects))
+    extra = {} if via is None else {"via": via}
+    return tuple({**item, "source": HUMAN, "at": stamp, **extra} for item in as_reference(objects))
