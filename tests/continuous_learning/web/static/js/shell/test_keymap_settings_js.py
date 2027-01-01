@@ -30,7 +30,7 @@ const remap = (index, code) => { buttons(index)[0].click(); press(code); };
 
 
 @needs_node
-def test_the_list_shows_each_command_with_its_keys_and_nothing_to_reset():
+def test_the_list_shows_each_command_with_its_keys_and_no_reset_until_a_key_changes():
     seen = dom_run(
         MODULE,
         PAGE
@@ -38,8 +38,9 @@ def test_the_list_shows_each_command_with_its_keys_and_nothing_to_reset():
 return {
   names: rows().map((r) => r.querySelector(".keymap-name").textContent),
   keys: [keys(0), keys(1)],
-  resetOff: buttons(0)[1].hasAttribute("disabled"),
-  resetAllOff: host.querySelector("button.btn-secondary:last-child") !== null,
+  resets: host.querySelectorAll(".keymap-reset").length,
+  resetAllHidden: host.querySelector("p:last-child button").hidden,
+  notes: [...host.querySelectorAll("p.muted")].map((p) => p.textContent),
   intro: host.querySelector("p.muted").textContent,
   change: buttons(0)[0].getAttribute("data-change"),
 };
@@ -47,7 +48,9 @@ return {
     )
     assert seen["names"] == ["One", "Two"]
     assert seen["keys"] == ["Q", "W"]
-    assert seen["resetOff"] is True
+    assert seen["resets"] == 0
+    assert "ui.keymap.fixed" in seen["notes"]  # says which keys cannot be changed
+    assert seen["resetAllHidden"] is True
     assert seen["intro"] == "ui.keymap.intro"
     assert seen["change"] == "t_one"
 
@@ -64,7 +67,7 @@ press("ShiftLeft");
 const stillWaiting = keys(0);
 press("Semicolon");
 return {
-  waiting, stillWaiting, keys: keys(0), status: status(), changed: !buttons(0)[1].hasAttribute("disabled"),
+  waiting, stillWaiting, keys: keys(0), status: status(), resets: host.querySelectorAll(".keymap-reset").length,
   stored: localStorage.getItem("cl.keymap"), other: keys(1),
 };
 """,
@@ -73,7 +76,7 @@ return {
     assert seen["stillWaiting"] == "ui.keymap.press"
     assert seen["keys"] == ";"
     assert seen["status"] == "ui.keymap.saved"
-    assert seen["changed"] is True
+    assert seen["resets"] == 1
     assert seen["stored"] == '{"t_one":{"code":"Semicolon","shift":false}}'
     assert seen["other"] == "W"
 
@@ -140,7 +143,7 @@ const resetAll = host.querySelectorAll("button").at(-1);
 resetAll.click();
 return {
   changed, one, all: [keys(0), keys(1)], status: status(), stored: localStorage.getItem("cl.keymap"),
-  off: buttons(1)[1].hasAttribute("disabled"),
+  off: host.querySelectorAll(".keymap-reset").length,
 };
 """,
     )
@@ -149,7 +152,7 @@ return {
     assert seen["all"] == ["Q", "W"]
     assert seen["status"] == "ui.keymap.reset_all_done"
     assert seen["stored"] == "{}"
-    assert seen["off"] is True
+    assert seen["off"] == 0
 
 
 @needs_node
