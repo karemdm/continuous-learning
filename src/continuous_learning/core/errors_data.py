@@ -170,6 +170,13 @@ class BoxFileUnsupported(AppError):
         super().__init__("box_file_unsupported", {"path": path})
 
 
+class TrackFileIncomplete(AppError):
+    """A track file (MOT, CVAT for video) does not say how many frames its video has, or is not readable."""
+
+    def __init__(self, path: str) -> None:
+        super().__init__("track_file_incomplete", {"path": path})
+
+
 class ShapesNotFound(AppError):
     """A YOLO-seg folder has no image with a label file: nothing would be imported."""
 
