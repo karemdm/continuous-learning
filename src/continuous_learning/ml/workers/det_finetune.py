@@ -164,7 +164,7 @@ class Family:
         Raises:
             OSError: if the file cannot be read.
         """
-        return self.prepare(_embedding.decode(path))
+        return self.prepare(_embedding.decode(path, self.engine.size))
 
     def prepare(self, image: Image.Image) -> np.ndarray:
         """Squash a decoded image to the input of the network.
@@ -186,6 +186,9 @@ class Family:
     ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Decode a training image as a random view (``_det_augment``) with its boxes moved along.
 
+        A large image is read at a reduced scale and shrunk (``_embedding.shrink``) before the view is made:
+        the boxes are shares of the sides, so they stay where they were drawn.
+
         An engine that cannot learn from moved images (the stand-in of the tests) gets the image as it is.
 
         Args:
@@ -200,7 +203,7 @@ class Family:
         Raises:
             OSError: if the file cannot be read.
         """
-        image = _embedding.decode(path)
+        image = _embedding.shrink(_embedding.decode(path, self.engine.size), self.engine.size)
         if not self.engine.mirror:
             return self.prepare(image), _det_metrics.to_centres(boxes), labels
         image, moved, kept = _det_augment.augment_boxes(image, boxes, labels, rng, self.params)

@@ -138,6 +138,19 @@ def test_an_unreadable_training_image_is_warned_and_skipped(finetune_checks):
     finetune_checks(worker, spec_of, session).unreadable_image_is_warned_and_skipped(delete_files=True)
 
 
+def test_a_large_training_image_is_shrunk_before_its_view_and_its_boxes_stay_as_drawn(tmp_path, make_image):
+    family = worker.Family(spec_of(tmp_path))
+    side = family.engine.size
+    photo = make_image(tmp_path / "big.jpg", size=(side * 16, side * 8))
+    seen = []
+    family.prepare = lambda image: seen.append(image.size) or np.zeros((3, side, side), np.float32)
+    boxes = np.asarray([[0.1, 0.2, 0.3, 0.4]], np.float32)
+    rng = np.random.default_rng(0)
+    _, centres, kept = family.training_view(str(photo), boxes, np.zeros(1, np.int64), rng)
+    assert seen == [(side * 4, side * 2)]  # read at 1/4, the shorter side twice the input
+    assert centres[0].tolist() == pytest.approx([0.25, 0.4, 0.3, 0.4]) and kept.tolist() == [0]
+
+
 class RecordingEngine(worker._det_engine.FakeEngine):
     """The NumPy engine, keeping the row examples each ``build`` got."""
 

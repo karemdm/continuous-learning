@@ -126,6 +126,28 @@ def decode(path: str, side: int | None = None) -> Image.Image:
     return flatten(image).convert("RGB")
 
 
+def shrink(image: Image.Image, side: int) -> Image.Image:
+    """Shrink an image, keeping its shape, until its shorter side is ``DRAFT_MARGIN`` times ``side``.
+
+    A training view is cropped, recoloured and only then squashed to the input: shrinking first spares that
+    work on pixels the network never sees, while a crop of part of the picture still keeps more pixels than
+    the input. A smaller image is kept as it is. Boxes and masks given as shares of the sides do not move.
+
+    Args:
+        image: the decoded image.
+        side: the side of the square input, in pixels.
+
+    Returns:
+        The image, or a smaller copy of it.
+    """
+    least = side * DRAFT_MARGIN
+    scale = least / min(image.size)
+    if scale >= 1:
+        return image
+    size = (max(least, round(image.width * scale)), max(least, round(image.height * scale)))
+    return image.resize(size, Image.Resampling.BILINEAR)
+
+
 def preprocess(
     image: Image.Image, size: int, mean: Sequence[float], std: Sequence[float], interpolation: str
 ) -> np.ndarray:
