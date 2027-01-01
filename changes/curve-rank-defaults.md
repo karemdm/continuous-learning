@@ -1,0 +1,1 @@
+- Internal: the learning-curve rank rows give their position properties a default in the stylesheet.
