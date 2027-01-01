@@ -1754,7 +1754,7 @@ more and learn again (Open Label); with several, compare two of them (Open Versi
 reference lists every object, a **Few boxes** chip when a class has under 30 reference boxes or the reference under
 100 (its tooltip: the number tends to read a little high, trust the range), and one info strip ("A range of
 variation, not a guarantee.", plus "mAP50 can read low: the reference may miss real objects." when the reference is
-not complete; the details under **More**). Then four tiles (mAP50 first, mAP50-95, Recall, in a row from 640 px and two by two under it,
+not complete; the details under **How this range is computed**). Then four tiles (mAP50 first, mAP50-95, Recall, in a row from 640 px and two by two under it,
 Precision): the value, "0.41 (0.30 to 0.52)" in words and the interval drawn as a bar. Precision counts only the
 images whose reference lists every object, and says "Not available: the reference may be incomplete." when there is
 none. Under the tiles, once: "mAP50 does not depend on the score threshold. Recall and precision are at the saved
