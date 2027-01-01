@@ -84,3 +84,23 @@ def test_an_import_that_lists_its_folder_says_how_many_images_it_found():
         """,
     )
     assert shown == "Looking for images: 1,200 so far"
+
+
+@needs_node
+def test_an_accept_from_a_score_is_named_by_the_score_and_not_as_the_likely_ones():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const above = (state) => mod.jobName({ kind: "box_accept_likely", state, params: { type: "detection", min_score: "0.9" } });
+        const masks = mod.jobName({ kind: "mask_accept_likely", state: "running", params: { min_score: "0.8858" } });
+        const likely = mod.jobName({ kind: "box_accept_likely", state: "running", params: { use_as_example: 0 } });
+        return [above("running"), above("done"), masks, likely];
+        """,
+    )
+    assert shown == [
+        "Accepting the boxes above 0.90",
+        "Boxes above 0.90 accepted",
+        "Accepting the masks and regions above 0.8858",
+        "Accepting the Likely boxes",
+    ]

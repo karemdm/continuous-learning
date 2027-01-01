@@ -453,6 +453,22 @@ async function undoFromEnd(s, button) {
 }
 
 /**
+ * Say what the running job accepts: the Likely suggestions, or, for "Accept all above", those from the score on
+ * (Uncertain ones too).
+ * @param {Object} s - the state of the dialog.
+ * @param {string} which - `running` or `running_of`.
+ * @param {Object} [words] - the counts of `running_of`.
+ * @returns {string} the sentence.
+ */
+function runningText(s, which, words = {}) {
+  if (!s.above) {
+    return t(which === "running" ? `${s.own}running` : `${s.own}running_of`, words);
+  }
+  const key = which === "running" ? `${s.own}above.running` : `${s.own}above.running_of`;
+  return t(key, { ...words, score: cutoffText(s.above.score) });
+}
+
+/**
  * Say how far the job is; once a cancel was asked, Cancel says Cancelling and stays disabled.
  * @param {Object} s - the state of the dialog.
  * @param {{line: HTMLElement, cancel: HTMLButtonElement}} shown - the line of the progress and the Cancel button.
@@ -461,7 +477,7 @@ async function undoFromEnd(s, button) {
 function paintRunning(s, shown, now) {
   const total = now.progress?.total ?? 0;
   const cancelling = now.cancel_requested === true;
-  shown.line.textContent = total > 0 ? t(`${s.own}running_of`, { done: formatNumber(now.progress.done), total: formatNumber(total) }) : t(`${s.own}running`);
+  shown.line.textContent = total > 0 ? runningText(s, "running_of", { done: formatNumber(now.progress.done), total: formatNumber(total) }) : runningText(s, "running");
   shown.cancel.disabled = cancelling;
   shown.cancel.textContent = t(cancelling ? "ui.evaluate.box.measure_cancelling" : "ui.evaluate.box.measure_cancel");
 }
@@ -547,7 +563,7 @@ async function accept(s) {
   s.form.hidden = true;
   s.progress.hidden = false;
   const cancel = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.evaluate.box.measure_cancel") });
-  const line = el("p", { role: "status", "aria-live": "polite", text: t(`${s.own}running`) });
+  const line = el("p", { role: "status", "aria-live": "polite", text: runningText(s, "running") });
   const shown = { line, cancel };
   s.progress.replaceChildren(line, cancel);
   try {

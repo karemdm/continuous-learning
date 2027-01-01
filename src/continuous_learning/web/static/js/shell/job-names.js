@@ -4,7 +4,7 @@
  * @module shell/job-names
  */
 
-import { formatDuration, formatNumber } from "./format.js";
+import { formatDecimal, formatDuration, formatNumber } from "./format.js";
 import { hasText, t } from "./i18n.js";
 
 /**
@@ -19,28 +19,44 @@ export function kindOf(job) {
 }
 
 /**
+ * Write the score from which an accept job takes every suggestion, with the decimal mark of the language and the
+ * decimals it was sent with (two at least).
+ * @param {string} raw - the `min_score` of the params of the job ("0.9").
+ * @returns {string} for example "0,90" in pt.
+ */
+function scoreText(raw) {
+  const digits = Math.max(2, (raw.split(".")[1] ?? "").length);
+  return formatDecimal(Number(raw), digits);
+}
+
+/**
  * Give the values the name of a job is worded with: the component a job installs or removes, as Settings >
- * Components names it, and the two versions a comparison weighs.
+ * Components names it, the two versions a comparison weighs and the score an accept job starts from.
  * @param {{params?: Object}} job - the job of the API.
- * @returns {{name: string, a?: number, b?: number}} the name of the component (its id when it has no text), for the
- *   `{name}` of the kind, and the versions of a comparison for `m{b}` and `m{a}`.
+ * @returns {{name: string, a?: number, b?: number, score?: string}} the name of the component (its id when it has
+ *   no text), for the `{name}` of the kind, the versions of a comparison for `m{b}` and `m{a}`, and the score of an
+ *   accept "above" a score.
  */
 function nameParams(job) {
   const extra = String(job.params?.extra ?? "");
   const key = `ui.components.name.${extra}`;
-  return { name: hasText(key) ? t(key) : extra, a: job.params?.a, b: job.params?.b, model: job.params?.model };
+  const minScore = job.params?.min_score;
+  const score = minScore === undefined || minScore === null ? undefined : scoreText(String(minScore));
+  return { name: hasText(key) ? t(key) : extra, a: job.params?.a, b: job.params?.b, model: job.params?.model, score };
 }
 
 /**
  * Give the name of the job as the person knows it: in the present while it waits or runs, in the past once it is
  * done, and as a plain noun ("Model training") once it failed or was cancelled, so it claims neither that it is going
- * on nor that it happened.
+ * on nor that it happened. An accept from a score (`min_score`) is named by that score, not as the Likely ones: it
+ * takes the Uncertain suggestions too.
  * @param {{kind: string, state?: string, params?: Object}} job - the job of the API.
  * @returns {string} the translated kind ("Installing SAM 2.1" names the component), or the kind itself when it has no
  *   text.
  */
 export function jobName(job) {
-  const kind = kindOf(job);
+  const above = job.params?.min_score !== undefined && job.params?.min_score !== null && hasText(`ui.activity.kind.${kindOf(job)}.above`);
+  const kind = above ? `${kindOf(job)}.above` : kindOf(job);
   const suffix = { done: ".ended", failed: ".stopped", cancelled: ".stopped" }[job.state] ?? "";
   const kindKey = `ui.activity.kind.${kind}${hasText(`ui.activity.kind.${kind}${suffix}`) ? suffix : ""}`;
   const kindText = t(kindKey, nameParams(job));
