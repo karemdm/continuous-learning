@@ -137,6 +137,7 @@ def test_a_project_without_classes_or_images_shows_the_empty_state_with_a_link()
         s.classes = [{ id: "c1" }];
         s.q("#label-empty").hidden = true;
         answers.summary.total_images = 0;
+        document.dispatchEvent(new CustomEvent("cl:queue"));  // the API forgets the summary it kept
         const noImages = { go: await mod.openScope(s), text: s.q("#label-empty-text").textContent,
                            link: s.q("#label-empty-link").textContent, hidden: s.q("#label-empty").hidden };
         s.classes = [];

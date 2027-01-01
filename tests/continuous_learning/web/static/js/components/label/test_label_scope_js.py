@@ -271,6 +271,7 @@ def test_label_without_a_scope_reopens_the_task_chosen_last_only_while_it_has_im
         const open = (hash, asked = false) => { window.location.hash = hash; return mod.reopenScope(s, asked); };
         const seen = [await open("#/p/p1/label"), await open("#/p/p1/label?segment=review"), await open("#/p/p1/label", true)];
         globalThis.taskLabeled = 2;  // every image of the task is labeled
+        document.dispatchEvent(new CustomEvent("cl:queue"));  // the API forgets the summary it kept
         seen.push(await open("#/p/p1/label"));
         s.scope = { task: 3, job: null };
         seen.push(await open("#/p/p1/label/3"));

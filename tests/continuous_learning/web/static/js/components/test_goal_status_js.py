@@ -85,6 +85,7 @@ def test_with_no_image_left_to_label_the_line_says_where_more_examples_come_from
         MODULE,
         """
         const line = async (summary) => {
+          document.dispatchEvent(new CustomEvent("cl:queue"));  // the API forgets the summary it kept
           globalThis.fetch = async (url) => ({ ok: true, status: 200, headers: new Headers(),
             json: async () => (String(url).endsWith("/goal") ? { per_class: 10 } : { per_class: { a: 7 }, teaching_per_class: { a: 7 }, ...summary }) });
           const made = mod.createGoalLine({ id: "p1", type: "classification", classes: [{ id: "a" }] });

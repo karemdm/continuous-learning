@@ -51,6 +51,7 @@ def test_the_export_dialog_leaves_out_what_is_empty_once_the_counts_arrive():
         SETUP
         + """
         const read = async (reference) => {
+          document.dispatchEvent(new CustomEvent("cl:queue"));  // the API forgets the summary it kept
           open("detection");
           answer = { total_images: 3, labeled: 3, status: { in_progress: 0, complete: 2, no_object: 1 }, reference: { total: reference } };
           waiting.splice(0).forEach((done) => done());
