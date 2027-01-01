@@ -95,6 +95,7 @@ def test_keep_some_to_measure_never_stands_alone_without_a_sentence():
         line.setActive(true);
         const active = note();
         labeled = 0;
+        document.dispatchEvent(new CustomEvent("cl:queue"));  // the API forgets the summary it kept
         line.setActive(false);
         await line.reload();
         return { quiet, active, alone: note()[0] };

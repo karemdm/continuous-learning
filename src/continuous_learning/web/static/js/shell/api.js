@@ -257,7 +257,7 @@ export function wroteSince(mark) {
  */
 async function sharedRead(path, headers) {
   const key = `${headers["Accept-Language"]} ${path.replace(/\?$/, "")}`;  // "x?" and "x" are one address
-  if (!listening) {
+  if (!listening && typeof document !== "undefined") {  // no page (a test under Node): nothing to hear
     listening = true;
     document.addEventListener("cl:queue", () => forgetSettled());  // what the kept answers describe may have changed
   }
