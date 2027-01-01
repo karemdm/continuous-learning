@@ -1579,16 +1579,16 @@ the route.
 | `versions --project ID [--type T]` | `GET .../types/{type}/models` (newest first; the version that writes the suggestions marked `current`, or `current (newest, not pinned)` while none was made current) |
 | `versions --project ID [--type T] --current N` | `POST .../types/{type}/models/{n}/current` (follows the job that writes its suggestions) |
 | `suggest --project ID [--type T]` | `POST .../types/{type}/predict` (the current version, else the newest, on the images nobody labeled; no new version) |
-| `notes list --project ID [--type T] [--state open\|resolved\|all] [--task N [--job N]]` | `GET .../types/{type}/notes` (open ones by default) |
+| `notes --project ID [--type T] [--state open\|resolved\|all] [--task N [--job N]]` | `GET .../types/{type}/notes` (open ones by default) |
 | `runs --project ID [--type T]`, `runs ... --delete JOB`, `runs ... --delete-stopped` | `GET .../types/{type}/runs`, `DELETE .../runs/{job}`, `DELETE .../runs/stopped` (a cancelled or failed run with what it owns) |
-| `jobs list [--project ID] [--state S]... [--kind K]... [--limit N]`, `jobs pause JOB` (alias `jobs cancel`), `jobs resume JOB [--no-wait]`, `jobs wait JOB`, `jobs clear [--project ID]` | `GET /jobs`, `POST /jobs/{id}/cancel`, `POST /jobs/{id}/resume`, `GET /jobs/{id}` until it ends, `DELETE /jobs` |
+| `jobs list [--project ID] [--state S]... [--kind K]... [--limit N]`, `jobs pause JOB` (keeps the run), `jobs cancel JOB` (stops it and, for a learning, deletes its run as Cancel does in the app), `jobs resume JOB [--no-wait]`, `jobs wait JOB`, `jobs clear [--project ID]` | `GET /jobs`, `POST /jobs/{id}/cancel`, `POST /jobs/{id}/resume`, `GET /jobs/{id}` until it ends, `DELETE /jobs` |
 | `trash list`, `trash restore ID [--name NAME]`, `trash purge ID\|--all` | `GET /trash`, `POST /trash/{id}/restore`, `DELETE /trash/{id}`, `POST /storage/trash/clear` |
 | `export --project ID FOLDER [--scope] [--layout] [--format] [--output] [--reference] [--task N]` | `POST /projects/{id}/export` (a new or empty folder; nothing is overwritten; `--task` keeps the images of one task) |
 | `export --project ID FOLDER --training-set [--type T] [--format] [--output]` | `POST /projects/{id}/export/training-set` (train, val and test with the default split) |
 | `export --project ID FOLDER --results [--type T] [--task N] [--tag TAG] [--run-on IMAGES]` | `POST /projects/{id}/export/results` (the answers; `--run-on` first imports IMAGES into a new task and answers it with `.../predict`, or a learn round for a version of the memory family and for anomaly, whose new version writes the answers for the export while the current version stays current) |
 | `export --project ID FOLDER --model N [--type T]` | `POST .../types/{type}/models/{n}/export` (ONNX; the type defaults to the first of the project) |
 
-Without `--type`, `versions`, `suggest`, `learn` and `notes list` use the only annotation type of the project, or
+Without `--type`, `versions`, `suggest`, `learn` and `notes` use the only annotation type of the project, or
 classification when it has several and one of them is classification (else they ask for `--type`); `export` and
 `measure` use the first type and the one type of boxes or shapes.
 

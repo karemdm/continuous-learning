@@ -6,6 +6,8 @@ from continuous_learning.cli_api import jobs_cmd
 from continuous_learning.cli_api.jobs_cmd import (
     KINDS,
     MAX_LIMIT,
+    cancel_job,
+    cancel_text,
     clear_jobs,
     clear_text,
     job_text,
@@ -148,6 +150,36 @@ def test_pause_asks_the_api_and_says_whether_resume_goes_on_or_starts_again():
     assert ": canceled" in stopped and stopped.endswith("running it again starts from the beginning.")
 
 
+def test_cancel_stops_a_learning_and_deletes_its_run_as_the_app_does():
+    args = build_parser().parse_args(["jobs", "cancel", "j0007"])
+    learning = {**job("j0007", "running"), "kind": "ml_train", "params": {"type": "detection"}}
+    transport = FakeTransport(
+        [learning, {**learning, "state": "running"}, {**learning, "state": "cancelled"}, {"deleted": 1}]
+    )
+    result = cancel_job(transport, args)
+    assert result["deleted"] and result["job"]["state"] == "cancelled"
+    assert transport.calls[-1] == ("DELETE", "/api/projects/p0001/types/detection/runs/j0007")
+    assert cancel_text(result).splitlines()[-1] == "Its run was deleted: it cannot be resumed."
+    other = FakeTransport([job("j0008", "running"), job("j0008", "running")])
+    kept = cancel_job(other, build_parser().parse_args(["jobs", "cancel", "j0008"]))
+    assert not kept["deleted"] and len(other.calls) == 2
+    assert cancel_text(kept).endswith("It stops at its next check.")
+
+
+def test_cancel_keeps_the_run_of_a_learning_that_ended_before_it_was_canceled():
+    learning = {**job("j0007", "running"), "kind": "ml_train", "params": {"type": "detection"}}
+    transport = FakeTransport([learning, learning, {**learning, "state": "done"}])
+    result = cancel_job(transport, build_parser().parse_args(["jobs", "cancel", "j0007"]))
+    assert not result["deleted"] and len(transport.calls) == 3
+    assert "its run stays" in cancel_text(result)
+
+
+def test_flags_of_the_list_work_without_the_word_list():
+    args = build_parser().parse_args(["jobs", "--state", "paused", "--project", "p0007", "--limit", "5"])
+    assert (args.action, args.state, args.project, args.limit) == ("list", ["paused"], "p0007", 5)
+    assert build_parser().parse_args(["jobs", "--kind", "ml_train"]).kind == ["ml_train"]
+
+
 def test_resume_asks_the_api_then_follows_the_job_unless_told_not_to(capsys):
     transport = FakeTransport([job("j0007", "queued"), job("j0007", "done")])
     assert resume_job(transport, build_parser().parse_args(["jobs", "resume", "j0007"]))["state"] == "done"
@@ -191,7 +223,7 @@ def test_clear_takes_the_finished_jobs_of_a_project_or_of_all():
     [
         (["jobs", "list"], list_jobs, list_text),
         (["jobs", "pause", "j0007"], pause_job, pause_text),
-        (["jobs", "cancel", "j0007"], pause_job, pause_text),
+        (["jobs", "cancel", "j0007"], cancel_job, cancel_text),
         (["jobs", "resume", "j0007"], resume_job, job_text),
         (["jobs", "wait", "j0007"], wait_job, job_text),
         (["jobs", "clear"], clear_jobs, clear_text),

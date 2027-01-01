@@ -1,4 +1,4 @@
-"""``continuous-learning notes list``: list the annotator notes of a type of a project."""
+"""``continuous-learning notes``: list the annotator notes of a type of a project."""
 
 import argparse
 import sys
@@ -8,7 +8,6 @@ from urllib.parse import urlencode
 from continuous_learning.cli_api.runner import (
     add_type_option,
     columns_text,
-    common_options,
     id_segment,
     project_options,
     resolve_type,
@@ -21,28 +20,23 @@ HEADER = ("ID", "Image", "State", "Text")
 
 
 def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    """Add ``notes`` with its ``list`` command.
+    """Add ``notes``.
 
     Args:
         commands: the sub-parsers of the program.
     """
     notes = commands.add_parser(
-        "notes", parents=[common_options()], help="list the notes annotators left on images"
-    )
-    actions = notes.add_subparsers(dest="action", metavar="action")
-    notes.set_defaults(action="list", project=None, type=None, state="open", task=None, job=None)
-    listing = actions.add_parser(
-        "list",
-        parents=project_options(True),
-        help="list the notes of a type",
+        "notes",
+        parents=project_options(),
+        help="list the notes annotators left on images",
         description="List the notes of a type in the order they were written (open ones by default).",
     )
-    add_type_option(listing)
-    listing.add_argument("--state", choices=STATES, default="open", help="which notes (default: open)")
-    listing.add_argument(
+    add_type_option(notes)
+    notes.add_argument("--state", choices=STATES, default="open", help="which notes (default: open)")
+    notes.add_argument(
         "--task", type=int, default=None, metavar="N", help="only the images of this task (its id)"
     )
-    listing.add_argument(
+    notes.add_argument(
         "--job", type=int, default=None, metavar="N", help="with --task, only the images of this job"
     )
 
@@ -97,19 +91,15 @@ def notes_text(result: object) -> str:
 
 
 def run(args: argparse.Namespace) -> int:
-    """Run ``notes list``.
+    """Run ``notes``.
 
     Args:
         args: the parsed options.
 
     Returns:
-        The exit code; 2, as for a wrong option, for no ``--project`` or for ``--job`` without ``--task``.
+        The exit code; 2, as for a wrong option, for ``--job`` without ``--task``.
     """
-    if args.project is None:  # no action lists, and the list needs its project
-        message = "continuous-learning notes list: error: the following arguments are required: --project"
-        print(message, file=sys.stderr)
-        return 2
     if args.job is not None and args.task is None:
-        print("continuous-learning notes list: error: --job needs --task", file=sys.stderr)
+        print("continuous-learning notes: error: --job needs --task", file=sys.stderr)
         return 2
     return run_command(args, list_notes, notes_text)
