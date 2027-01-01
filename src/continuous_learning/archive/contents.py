@@ -5,7 +5,8 @@ Everything a person made or a version recorded goes: ``project.json`` (classes a
 near-duplicate groups, the label files and the mask files they point at, the curation files, and every saved
 version (``models/m<N>/``: card, examples, check set, answers, order, measure) with the run logs
 (``models/runs/``) and the files of ``models/`` (current version, retired numbers, learning on its own). The
-snapshots (``snapshots/``) go too.
+snapshots (``snapshots/``) go too, and what was read of each imported video (``videos/<id>.json``), so its
+frames keep their video; the original video itself (``videos/<id><ext>``) goes only when asked for.
 
 Out stay, counted by reason in the manifest:
 
@@ -18,6 +19,7 @@ Out stay, counted by reason in the manifest:
 - ``unfinished``: temporary files, the files of a running worker (``spec.json``, ``cancel``) and the folder of
   a version that was never written (no ``card.json``);
 - ``weights``: the files of a version's model (its ``artefact`` and its ``weights/`` folder) unless asked for;
+- ``videos``: the original videos unless asked for;
 - ``unknown``: any other kind of file, and any file in a folder a project does not have (``PROJECT_FOLDERS``).
 """
 
@@ -27,6 +29,7 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from continuous_learning.data.importing.video_ingest import VIDEO_EXTENSIONS, VIDEOS_FOLDER
 from continuous_learning.labeling.classes.constants import LABELS_FOLDER
 from continuous_learning.labeling.classes.label_index import LABEL_SUFFIX
 from continuous_learning.labeling.shapes.mask_files import MASKS_FOLDER
@@ -36,6 +39,7 @@ from continuous_learning.projects.data_changes import is_index
 
 DATA = "data"
 WEIGHTS = "weights"
+VIDEOS = "videos"
 CACHE = "cache"
 EMBEDDINGS = "embeddings"
 LOG = "log"
@@ -44,7 +48,7 @@ UNKNOWN = "unknown"
 
 # The folders of a project folder (its other files lie at its top)
 PROJECT_FOLDERS = frozenset(
-    {LABELS_FOLDER, MASKS_FOLDER, "snapshots", MODELS_FOLDER, CURATION_FOLDER, "suggestions"}
+    {LABELS_FOLDER, MASKS_FOLDER, "snapshots", MODELS_FOLDER, CURATION_FOLDER, "suggestions", VIDEOS_FOLDER}
 )
 CACHE_FOLDERS = frozenset({"cache", "tmp", "checkpoint"})
 EMBEDDING_FILES = frozenset({"vectors.npy", "normal_vectors.npy", "text.npy"})
@@ -65,7 +69,7 @@ class Planned:
     Attributes:
         relative: its path inside the project folder, with ``/``.
         path: the file.
-        role: ``data`` (always written) or ``weights`` (written only when asked for).
+        role: ``data`` (always written), ``weights`` or ``videos`` (written only when asked for).
     """
 
     relative: str
@@ -328,6 +332,39 @@ def plan_weights(project_dir: Path) -> list[Planned]:
     return [planned for planned in plan.files if planned.role == WEIGHTS]
 
 
+def plan_videos(project_dir: Path) -> list[Planned]:
+    """List the original videos an archive of a project would carry, walking only the folder of the videos.
+
+    Args:
+        project_dir: ``projects/<id>``.
+
+    Returns:
+        The planned files of role ``videos``, in the order of ``plan_project``.
+    """
+    folder = project_dir / VIDEOS_FOLDER
+    if not folder.is_dir():
+        return []
+    plan = Plan()
+    sort_files(project_dir, walk(folder), plan)
+    return [planned for planned in plan.files if planned.role == VIDEOS]
+
+
+def is_video(relative: tuple[str, ...]) -> bool:
+    """Tell whether a file of the project is an original video.
+
+    Args:
+        relative: the parts of the path inside the project folder.
+
+    Returns:
+        True for ``videos/<id><ext>`` with the extension of a video.
+    """
+    return (
+        len(relative) == 2
+        and relative[0] == VIDEOS_FOLDER
+        and Path(relative[1]).suffix.lower() in VIDEO_EXTENSIONS
+    )
+
+
 def relative_parts(project_dir: Path, path: Path) -> tuple[str, ...]:
     """Give the parts of the path of a file inside the project folder, by its text (``relative_to`` is slow).
 
@@ -375,6 +412,8 @@ def sort_files(project_dir: Path, paths: Iterable[Path], plan: Plan) -> None:
                     role = WEIGHTS
         if reason is None and len(relative) > 1 and relative[0] not in PROJECT_FOLDERS:
             reason = UNKNOWN
+        if reason is None and is_video(relative):
+            role = VIDEOS
         if reason is None and role == DATA and path.suffix.lower() not in DATA_SUFFIXES:
             reason = UNKNOWN
         if reason is not None:

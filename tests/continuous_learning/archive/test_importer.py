@@ -4,6 +4,7 @@ import zipfile
 from functools import partial
 
 import pytest
+from tests.continuous_learning.archive.conftest import VIDEO_BYTES, VIDEO_ID
 
 from continuous_learning.archive import contents, importer
 from continuous_learning.archive.importer import (
@@ -298,6 +299,36 @@ def test_a_project_file_the_app_could_not_read_is_refused_before_anything_is_wri
     with Workspace.open(tmp_path / "other") as workspace:
         projects = Projects(workspace)
         with pytest.raises(error):
+            import_archive(projects, tmp_path / "b.zip", no_progress, never)
+        assert projects.list_projects() == []
+
+
+@pytest.mark.parametrize("videos", [False, True])
+def test_the_frames_keep_their_video_with_or_without_the_original(video_kit, tmp_path, videos):
+    write_archive(video_kit.projects, video_kit.pid, tmp_path / "a.zip", ArchiveOptions(videos=videos))
+    with Workspace.open(tmp_path / "other") as workspace:
+        projects = Projects(workspace)
+        report = import_archive(projects, tmp_path / "a.zip", no_progress, never)
+        folder = projects.path_of(report.project) / "videos"
+        assert read(folder / f"{VIDEO_ID}.json")["file"] == f"{VIDEO_ID}.mp4"
+        kept = folder / f"{VIDEO_ID}.mp4"
+        assert (kept.read_bytes() == VIDEO_BYTES) if videos else not kept.exists()
+        assert report.skipped.get("videos") == (None if videos else 1)
+        old = read(video_kit.project_dir / "images.json")["images"]
+        new = read(projects.path_of(report.project) / "images.json")["images"]
+    fields = ("group", "video", "frame", "time")
+    frames = {key: [entry.get(name) for name in fields] for key, entry in old.items() if "video" in entry}
+    assert len(frames) == 2
+    assert {key: [new[key].get(name) for name in fields] for key in frames} == frames
+
+
+def test_a_video_description_naming_a_file_elsewhere_is_refused(video_kit, tmp_path):
+    write_archive(video_kit.projects, video_kit.pid, tmp_path / "a.zip")
+    member = f"project/videos/{VIDEO_ID}.json"
+    rewrite(tmp_path / "a.zip", tmp_path / "b.zip", member, partial(set_value, "file", "../../x.mp4"))
+    with Workspace.open(tmp_path / "other") as workspace:
+        projects = Projects(workspace)
+        with pytest.raises(ArchiveDamaged):
             import_archive(projects, tmp_path / "b.zip", no_progress, never)
         assert projects.list_projects() == []
 

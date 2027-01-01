@@ -111,7 +111,7 @@ def submit_export(
         raise ArchiveExists(str(target))
     require_free_space(target)
     run = partial(run_export, projects, project_id, target, chosen, families)
-    kept = {"images": chosen.images, "weights": chosen.weights}
+    kept = chosen.content()
     params = {"file": target.name, "folder": str(target.parent), **kept}
     asked = {"project_id": project_id, "target": str(target), **kept}
     resume = Resume(RESUME_EXPORT, asked)
@@ -126,6 +126,7 @@ def resume_export(
     target: str,
     images: bool,
     weights: bool,
+    videos: bool = False,
 ) -> Job:
     """Queue an export again from the arguments of its ``Resume`` (``submit_export``).
 
@@ -137,11 +138,12 @@ def resume_export(
         target: the ``.zip`` to write.
         images: the archive carries the images.
         weights: the archive carries the weights.
+        videos: the archive carries the original videos (False for an export queued before it could).
 
     Returns:
         The job.
     """
-    options = ArchiveOptions(images=images, weights=weights)
+    options = ArchiveOptions(images=images, weights=weights, videos=videos)
     return submit_export(scheduler, projects, project_id, Path(target), options, families)
 
 

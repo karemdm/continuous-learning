@@ -1,10 +1,11 @@
 """Routes of the project archive: export a whole project into one ``.zip`` and import one as a new project.
 
 The export writes into a folder that exists, outside the workspace, under a free name made from the name of
-the project (nothing is ever overwritten); the weights of the versions go in only when asked, and the dialog
-reads their licences first. The import reads the manifest at once, so a file that is not an archive, or one
-of a newer format, is refused before anything is queued. Both answer 202 with the job; the interface polls
-``/api/jobs/{id}`` and can cancel it. Nothing leaves the app.
+the project (nothing is ever overwritten); the weights of the versions and the original videos go in only
+when asked, and the dialog reads their licences and the size of the videos first. The import reads the
+manifest at once, so a file that is not an archive, or one of a newer format, is refused before anything is
+queued. Both answer 202 with the job; the interface polls ``/api/jobs/{id}`` and can cancel it. Nothing
+leaves the app.
 """
 
 from pathlib import Path
@@ -13,7 +14,7 @@ from fastapi import APIRouter, status
 from pydantic import BaseModel
 
 from continuous_learning.archive.jobs import submit_export, submit_import
-from continuous_learning.archive.preview import free_target, weights_preview
+from continuous_learning.archive.preview import free_target, videos_preview, weights_preview
 from continuous_learning.archive.writer import ArchiveOptions
 from continuous_learning.core.errors_archive import ArchiveFolderNotFound
 from continuous_learning.core.system_folders import absolute_path, ensure_confirmed, ensure_outside_workspace
@@ -31,6 +32,7 @@ class ArchiveExportBody(Strict):
     folder: TypedPath
     images: bool = False
     weights: bool = False
+    videos: bool = False
     confirmed: bool = False
 
 
@@ -99,6 +101,28 @@ def archive_weights(project_id: str, projects: ProjectsDep, families: FamiliesDe
     return WeightsOut.model_validate(weights_preview(projects.path_of(project_id), families))
 
 
+class VideosOut(BaseModel):
+    """Answer of ``GET .../archive/videos``: the original videos an export would add, and their bytes."""
+
+    count: int
+    bytes: int
+
+
+@router.get("/projects/{project_id}/archive/videos")
+def archive_videos(project_id: str, projects: ProjectsDep) -> VideosOut:
+    """Count the original videos an export of the project would add, and their size.
+
+    Args:
+        project_id: the project id.
+        projects: the project store.
+
+    Returns:
+        ``{"count", "bytes"}`` (``preview.videos_preview``). 404 ``project_not_found``.
+    """
+    projects.get(project_id)
+    return VideosOut.model_validate(videos_preview(projects.path_of(project_id)))
+
+
 @router.post("/projects/{project_id}/archive", status_code=status.HTTP_202_ACCEPTED)
 def export_archive(
     project_id: str,
@@ -113,7 +137,8 @@ def export_archive(
         project_id: the project id.
         body: ``folder`` (a folder that exists, outside the workspace; the file is named after the project and
             never replaces one), ``images`` (also the original images and their masks), ``weights`` (also the
-            weights of the versions, their licences listed in the manifest) and ``confirmed`` (True after the
+            weights of the versions, their licences listed in the manifest), ``videos`` (also the original
+            videos; what was read of them always goes) and ``confirmed`` (True after the
             warning about a system folder or the root of a drive).
         projects: the project store.
         scheduler: the job queue.
@@ -128,7 +153,7 @@ def export_archive(
     ensure_confirmed(body.folder, body.confirmed)
     folder = archive_folder(body.folder, projects.workspace.root)
     target = free_target(folder, project.name)
-    options = ArchiveOptions(images=body.images, weights=body.weights)
+    options = ArchiveOptions(images=body.images, weights=body.weights, videos=body.videos)
     return job_out(submit_export(scheduler, projects, project_id, target, options, families))
 
 

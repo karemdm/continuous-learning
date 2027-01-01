@@ -113,6 +113,9 @@ def test_what_is_not_a_project_archive_is_refused(tmp_path, manifest):
         "project/run.log",
         "project/models/m1/spec.json",
         "project/labels/a.json.bak",
+        "project/videos/sub/clip.mp4",
+        "project/models/clip.mp4",
+        "project/videos/clip.exe",
     ],
 )
 def test_a_manifest_listing_a_file_an_export_never_writes_is_refused(tmp_path, name):
@@ -133,6 +136,8 @@ def test_the_files_an_export_writes_are_accepted():
         "project/models/m1/weights/best.pt",
         "project/models/m2/model.safetensors",
         "project/models/m3/bank.npz",
+        "project/videos/0123456789abcdef.json",
+        "project/videos/0123456789abcdef.MP4",
     ):
         assert exported_name(name), name
     assert not exported_name("project/model.safetensors")

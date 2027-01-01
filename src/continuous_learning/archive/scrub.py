@@ -6,8 +6,8 @@ run log may name a file. An archive is handed to other people, so every JSON val
 
 - a value that is a whole path keeps only its last part (``C:\\Users\\ana\\photos\\1.png`` gives ``1.png``);
 - the ``group`` of an image becomes ``folder-1``, ``folder-2``, ... (the same folder gives the same name in
-  the whole archive, so the images of one folder still draw together, and near-duplicate groups stay as they
-  are);
+  the whole archive, so the images of one folder still draw together, and near-duplicate groups and the
+  group of the frames of a video, ``video:<id>``, stay as they are);
 - a path inside a longer text keeps only its last part too;
 - the name of the user of this computer, where it is left as a whole word or path part, becomes ``user``
   (never inside a longer word, and never in an id: a hex image id, ``j<N>`` or ``c<N>``).
@@ -23,7 +23,7 @@ from pathlib import Path
 
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.data.groups import NEAR_PREFIX
-from continuous_learning.projects.image_records import ID_LENGTH
+from continuous_learning.projects.image_records import ID_LENGTH, VIDEO_GROUP_PREFIX
 
 GROUP_KEY = "group"
 GROUP_NAME = "folder-{number}"
@@ -38,8 +38,10 @@ _HOME_PATH = re.compile(r"(?<![\w.:/~\\])~[\\/][^\s\"'<>|*?]*")
 _SEPARATORS = re.compile(r"[\\/]+")
 # The ids the project files use: an image (hex), a job (``j<N>``) or a class (``c<N>``)
 _ID = re.compile(rf"[0-9a-f]{{{ID_LENGTH}}}|[jc]\d+")
-# The group of near-copies: the prefix and an image id (a folder path never looks like this)
+# The group of near-copies and that of the frames of a video: a prefix and an id (a folder path never looks
+# like this)
 _NEAR_GROUP = re.compile(rf"{re.escape(NEAR_PREFIX)}[0-9a-f]{{{ID_LENGTH}}}")
+_VIDEO_GROUP = re.compile(rf"{re.escape(VIDEO_GROUP_PREFIX)}[0-9a-f]{{{ID_LENGTH}}}")
 
 
 def user_names() -> tuple[str, ...]:
@@ -112,7 +114,7 @@ class Scrubber:
         """
         if _ID.fullmatch(value):
             return value
-        if key == GROUP_KEY and value and not _NEAR_GROUP.fullmatch(value):
+        if key == GROUP_KEY and value and not (_NEAR_GROUP.fullmatch(value) or _VIDEO_GROUP.fullmatch(value)):
             return self._group(value)
         if is_path(value):
             value = last_part(value)

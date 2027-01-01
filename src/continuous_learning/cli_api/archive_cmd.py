@@ -24,6 +24,7 @@ LEFT_OUT_TEXT: dict[str, tuple[str, str]] = {
     "log": ("{count} log file", "{count} log files"),
     "unfinished": ("{count} file of an unfinished training", "{count} files of an unfinished training"),
     "weights": ("{count} weights file (not chosen)", "{count} weights files (not chosen)"),
+    "videos": ("{count} original video (not chosen)", "{count} original videos (not chosen)"),
     "unknown": ("{count} file the app does not use", "{count} files the app does not use"),
     "damaged": ("{count} damaged file", "{count} damaged files"),
     "image_missing": ("{count} image the app no longer had", "{count} images the app no longer had"),
@@ -90,6 +91,11 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         help="also add the weights of the versions (their licenses are listed in the archive)",
     )
     export.add_argument(
+        "--videos",
+        action="store_true",
+        help="also add the original videos (their frames and where each comes from always go)",
+    )
+    export.add_argument(
         "--confirm",
         action="store_true",
         help="write to a system folder or the root of a drive anyway",
@@ -120,6 +126,7 @@ def start_archive(transport: Transport, args: argparse.Namespace) -> object:
             "folder": str(args.folder.resolve()),
             "images": args.images,
             "weights": args.weights,
+            "videos": args.videos,
             "confirmed": args.confirm,
         }
         job = transport.call("POST", f"/api/projects/{id_segment(args.project)}/archive", body)
