@@ -8,7 +8,6 @@ import { el } from "../../shell/dom.js";
 import { formatDate, formatNumber, formatZoom } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
-import { keepClassesInRoute, withClassIds } from "../../shell/image-filter.js";
 import { ANOMALY } from "../../shell/types.js";
 import { paintGoto } from "./label-goto.js";
 import { saveErrorNodes } from "./label-save-error.js";
@@ -17,7 +16,7 @@ import { historyLines } from "./label-history.js";
 import { canFinishJob, createScopeStrip, finishJob } from "./label-scope.js";
 import { noneChip } from "../class-set.js";
 import { DONT_KNOW, addScore, personChip, rejectedNote, setSuggestionChip, suggestionChip } from "../provenance-chip.js";
-import { emptyList } from "../review/review-empty.js";
+import { emptyList, followEmpty } from "../review/review-empty.js";
 import { accept, otherSide, reject, rejectClass, sendToLabel } from "./label-answer.js";
 import { isChecking, paintCheck, showCheckEnd } from "./label-check.js";
 import { paintNone, setOf } from "./label-multi.js";
@@ -517,36 +516,6 @@ function openData() {
 }
 
 /**
- * Take the classes out of the filter ("Show all classes" of an empty list); the segment stays.
- * @param {Object} s - the state of the editor.
- */
-function showAllClasses(s) {
-  s.classIds = [];
-  s.filter = withClassIds(s.filter, []);
-  keepClassesInRoute(s.filter, s.classes);
-  s.filters.set(s.filter);
-  s.queue.reload(s.filter);
-  refreshSummary(s);
-}
-
-/**
- * Do what the button of an empty list says: learn, suggest on the new images, show all classes or choose another segment.
- * @param {Object} s - the state of the editor.
- * @param {{next: Object|null}} empty - the answer of `emptyList`.
- */
-export function followEmpty(s, empty) {
-  if (empty.next === null) {
-    s.learn.button.querySelector("button")?.focus();
-  } else if (empty.next.suggest) {
-    void s.learn.suggest();
-  } else if (empty.next.classes) {
-    showAllClasses(s);
-  } else {
-    chooseReview(s, empty.next);
-  }
-}
-
-/**
  * Say why the list is empty, with the one button that helps (the sentence and the button come from `emptyList`).
  * @param {Object} s - the state of the editor.
  */
@@ -557,7 +526,7 @@ export function showListEmpty(s) {
   }
   const classNames = s.classIds.map((id) => s.byId.get(id)?.name).filter(Boolean);
   const empty = emptyList({ kind: s.filter.kind, hasModel: s.hasModel, level: s.filter.level ?? null, includeHeld: s.includeHeld, review: s.review, waiting: s.summary?.unlabeled ?? 0, classNames, unseen: s.learn.unseen() });
-  showEmptyState(s, empty.text, { label: empty.label, onClick: () => followEmpty(s, empty) });
+  showEmptyState(s, empty.text, { label: empty.label, onClick: () => followEmpty(s, empty, { chooseReview, refreshSummary }) });
 }
 
 /**

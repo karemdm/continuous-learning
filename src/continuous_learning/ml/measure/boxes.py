@@ -29,7 +29,6 @@ one score threshold and at IoU 0.5, overall (all boxes together) and per class, 
 positives) and the reference boxes without a prediction (misses), for the view that shows them.
 """
 
-import hashlib
 from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -38,6 +37,7 @@ from typing import Protocol
 import numpy as np
 
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.labeling.classes.reserve import rank
 from continuous_learning.ml.detection.box_matching import (
     IGNORED,
     MAX_DETECTIONS,
@@ -218,9 +218,7 @@ def evaluation_subset[Image: Referenced](
     share = quotas({name: len(items) for name, items in strata.items()}, cap)
     chosen: set[str] = set()
     for name, items in strata.items():
-        ranked = sorted(
-            items, key=lambda image: hashlib.sha256(f"{seed}:{image.image_id}".encode()).hexdigest()
-        )
+        ranked = sorted(items, key=lambda image: rank(seed, image.image_id))
         chosen.update(image.image_id for image in ranked[: share[name]])
     return [image for image in images if image.image_id in chosen]
 

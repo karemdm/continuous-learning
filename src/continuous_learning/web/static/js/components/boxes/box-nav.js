@@ -14,11 +14,11 @@ import { isIssues } from "../geometry-filter.js";
 import { readIssues } from "../geometry-strip.js";
 import { isChecking, openNear, showCheckEnd } from "../label/label-check.js";
 import { TOOLS } from "../label/label-tools.js";
-import { emptyList } from "../review/review-empty.js";
+import { emptyList, followEmpty } from "../review/review-empty.js";
 import { ANSWER_TOASTS, UNDO_TOAST_MS } from "../label/label-config.js";
 import { nextOpacity } from "./box-editor.js";
 import { dropPendingCopies } from "./box-copy.js";
-import { chooseReview, refreshSummary, showAllClasses } from "./box-data.js";
+import { chooseReview, refreshSummary } from "./box-data.js";
 import { announce, goTo, paintButtons, paintCurrent, paintQueue, paintSave, paintShapes } from "./box-paint.js";
 import { paintCanvasKeys } from "./box-strip.js";
 import { DRAW_HINT, QUEUE_KEY } from "./box-state.js";
@@ -262,23 +262,6 @@ export function showEmptyState(s, content) {
 }
 
 /**
- * Do what the button of an empty list says: learn, suggest on the new images, show all classes or choose another segment.
- * @param {Object} s - the state of the editor.
- * @param {{next: Object|null}} empty - the answer of `emptyList`.
- */
-function followEmpty(s, empty) {
-  if (empty.next === null) {
-    s.learn.button.querySelector("button")?.focus();
-  } else if (empty.next.suggest) {
-    void s.learn.suggest();
-  } else if (empty.next.classes) {
-    showAllClasses(s);
-  } else {
-    chooseReview(s, empty.next);
-  }
-}
-
-/**
  * Say why the list is empty, with the one button that helps: an empty To label points to the suggestions waiting
  * for review, then names the images kept to measure as the reason, and with nothing kept says that everything is
  * labelled.
@@ -320,7 +303,7 @@ export function showListEmpty(s) {
   showEmptyState(s, {
     title: t(EMPTY_TITLES[s.filter.kind] ?? "ui.boxes.empty.title.other"),
     text: empty.text,
-    action: { label: empty.label, onClick: () => followEmpty(s, empty) },
+    action: { label: empty.label, onClick: () => followEmpty(s, empty, { chooseReview, refreshSummary }) },
     link: null,
   });
 }

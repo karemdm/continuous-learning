@@ -35,6 +35,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from continuous_learning.core.errors_data import SplitShares
+from continuous_learning.core.union_find import root_of
 from continuous_learning.labeling.classes.reserve import rank
 
 TRAIN = "train"
@@ -131,12 +132,7 @@ class Links:
         Returns:
             The smallest id of its unit.
         """
-        root = image_id
-        while self.parent[root] != root:
-            root = self.parent[root]
-        while self.parent[image_id] != root:
-            self.parent[image_id], image_id = root, self.parent[image_id]
-        return root
+        return root_of(self.parent, image_id)
 
     def join(self, members: Sequence[str]) -> None:
         """Put some images in one unit.

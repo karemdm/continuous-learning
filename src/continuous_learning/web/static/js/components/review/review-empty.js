@@ -8,7 +8,7 @@
 
 import { formatList, formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
-import { CHECK } from "../../shell/image-filter.js";
+import { CHECK, keepClassesInRoute, withClassIds } from "../../shell/image-filter.js";
 import { levelText } from "../provenance-chip.js";
 import { suggestWords } from "../suggest-new.js";
 
@@ -70,4 +70,39 @@ export function emptyList({ kind, hasModel, level, includeHeld, review, waiting,
     return { text: t("ui.label.empty.labeled", { count: formatNumber(waiting) }), ...toLabel };
   }
   return { text: t("ui.data.filter.none"), ...toLabel };
+}
+
+/**
+ * Take the classes out of the filter ("Show all classes" of an empty list) in the address too; the segment stays. The
+ * Label and boxes editors share it.
+ * @param {Object} s - the state of the editor.
+ * @param {Function} refreshSummary - the editor's read of the summary (`refreshSummary(s)`).
+ */
+export function showAllClasses(s, refreshSummary) {
+  s.classIds = [];
+  s.filter = withClassIds(s.filter, []);
+  keepClassesInRoute(s.filter, s.classes);
+  s.filters.set(s.filter);
+  s.queue.reload(s.filter);
+  refreshSummary(s);
+}
+
+/**
+ * Do what the button of an empty list says: learn, suggest on the new images, show all classes or choose another
+ * segment. The Label and boxes editors share it.
+ * @param {Object} s - the state of the editor.
+ * @param {{next: Object|null}} empty - the answer of `emptyList`.
+ * @param {{chooseReview: Function, refreshSummary: Function}} editor - the editor's own `chooseReview(s, next)` and
+ *   `refreshSummary(s)`.
+ */
+export function followEmpty(s, empty, { chooseReview, refreshSummary }) {
+  if (empty.next === null) {
+    s.learn.button.querySelector("button")?.focus();
+  } else if (empty.next.suggest) {
+    void s.learn.suggest();
+  } else if (empty.next.classes) {
+    showAllClasses(s, refreshSummary);
+  } else {
+    chooseReview(s, empty.next);
+  }
 }
