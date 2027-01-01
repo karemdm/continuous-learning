@@ -87,9 +87,10 @@ def test_the_plan_says_what_the_choice_takes_and_whether_the_cap_left_frames_out
 
 
 def test_a_plan_is_read_back_from_its_json():
-    plan = FramePlan(every_frames=5, start=1.5, end=4.0, max_frames=20)
+    plan = FramePlan(every_frames=5, start=1.5, end=4.0, max_frames=20, skip_similar=False)
     assert FramePlan.from_json(json.loads(json.dumps(plan.to_json()))) == plan
-    assert FramePlan.from_json({}) == FramePlan()
+    assert FramePlan().skip_similar is True
+    assert FramePlan.from_json({}) == FramePlan(skip_similar=False)  # a plan of before skips no frame
 
 
 def test_a_video_path_must_be_a_file_of_a_video_type(tmp_path):
@@ -143,7 +144,8 @@ def test_the_original_is_copied_once_with_what_was_read_of_it(tmp_path):
     kept = keep_original(project, video, "cd" * 8, TEN_SECONDS, 10)
     assert kept == project / VIDEOS_FOLDER / ("cd" * 8 + ".mp4") and kept.read_bytes() == b"video bytes"
     video.write_bytes(b"changed")
-    keep_original(project, video, "cd" * 8, TEN_SECONDS, 4)
+    keep_original(project, video, "cd" * 8, TEN_SECONDS, 4, skipped=6)
     assert kept.read_bytes() == b"video bytes"
     data = json.loads((project / VIDEOS_FOLDER / ("cd" * 8 + ".json")).read_text(encoding="utf-8"))
     assert data["name"] == "Walk.MP4" and data["taken"] == 4 and data["fps"] == 25.0 and data["frames"] == 250
+    assert data["skipped"] == 6

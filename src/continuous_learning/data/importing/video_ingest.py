@@ -4,11 +4,12 @@ A video is read in the ML Python (``ml/workers/video_frames.py``, OpenCV of the 
 holds what does not decode anything, so the core stays without OpenCV:
 
 - the **plan**: the frames to take, one every N frames or every X seconds between a start and an end (one per
-  second by default), at most ``max_frames`` spread evenly over the range;
+  second by default), at most ``max_frames`` spread evenly over the range; a frame nearly equal to the
+  last frame taken is skipped unless asked otherwise (the worker compares them; the skipped are counted);
 - the **candidates**: the JPEG files the worker wrote, as ordinary files of an image import, each with the
   ``video``, ``frame`` and ``time`` it comes from and the group ``video:<id>``;
 - the **original**: the video is copied once to ``<project>/videos/<id><ext>`` with what was read of it
-  (``<id>.json``: name, frame rate, frames, size, frames taken).
+  (``<id>.json``: name, frame rate, frames, size, frames taken, frames skipped as nearly equal).
 """
 
 import functools
@@ -101,6 +102,7 @@ class FramePlan:
         start: the time of the first frame that may be taken, in seconds.
         end: the time after which no frame is taken, in seconds; None for the end of the video.
         max_frames: the most frames to take; more are spread evenly over the range.
+        skip_similar: leave out a frame nearly equal to the last frame taken (the worker compares them).
     """
 
     every_frames: int | None = None
@@ -108,6 +110,7 @@ class FramePlan:
     start: float = 0.0
     end: float | None = None
     max_frames: int = DEFAULT_MAX_FRAMES
+    skip_similar: bool = True
 
     def to_json(self) -> JsonObject:
         """Turn the plan into JSON (the arguments of a job that is queued again).
@@ -121,6 +124,7 @@ class FramePlan:
             "start": self.start,
             "end": self.end,
             "max_frames": self.max_frames,
+            "skip_similar": self.skip_similar,
         }
 
     @classmethod
@@ -131,7 +135,7 @@ class FramePlan:
             data: the fields.
 
         Returns:
-            The plan.
+            The plan; one written before frames could be skipped skips none.
         """
         every_frames = data.get("every_frames")
         end = data.get("end")
@@ -141,6 +145,7 @@ class FramePlan:
             start=float(data.get("start", 0.0)),
             end=None if end is None else float(end),
             max_frames=int(data.get("max_frames", DEFAULT_MAX_FRAMES)),
+            skip_similar=bool(data.get("skip_similar", False)),
         )
 
 
@@ -343,7 +348,9 @@ def frame_candidates(
     return candidates
 
 
-def keep_original(project_dir: Path, video: Path, video_id: str, info: VideoInfo, taken: int) -> Path:
+def keep_original(
+    project_dir: Path, video: Path, video_id: str, info: VideoInfo, taken: int, skipped: int = 0
+) -> Path:
     """Copy the video into the project (once) and write what was read of it beside it.
 
     Args:
@@ -352,6 +359,7 @@ def keep_original(project_dir: Path, video: Path, video_id: str, info: VideoInfo
         video_id: its id.
         info: what the probe read.
         taken: the frames this import took.
+        skipped: the frames of the plan this import left out as nearly equal to the frame before them.
 
     Returns:
         The copy, ``videos/<id><ext>``.
@@ -373,6 +381,7 @@ def keep_original(project_dir: Path, video: Path, video_id: str, info: VideoInfo
         "file": kept.name,
         **info.to_json(),
         "taken": taken,
+        "skipped": skipped,
     }
     write_json(folder / f"{video_id}.json", data)
     return kept

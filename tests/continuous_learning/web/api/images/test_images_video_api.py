@@ -69,6 +69,9 @@ def test_the_plan_says_what_the_video_is_and_which_frames_are_taken(client, pid,
     }
     plan = response.json()["plan"]
     assert (plan["count"], plan["first"], plan["last"], plan["capped"]) == (3, 25, 85, False)
+    assert plan["skip_similar"] is True
+    body = {"path": str(video), "every_frames": 30, "skip_similar": False}
+    assert client.post(url, json=body).json()["plan"]["skip_similar"] is False
 
 
 def test_the_import_queues_a_job_whose_frames_become_a_task(client, pid, video, worker):
