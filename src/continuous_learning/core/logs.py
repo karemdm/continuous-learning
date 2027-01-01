@@ -10,8 +10,10 @@ the rest only at the level ``debug``. The harmless traceback of a connection the
 ``CONTINUOUS_LEARNING_LOG_LEVEL``.
 """
 
+import copy
 import logging
 import logging.handlers
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -30,6 +32,44 @@ ASYNCIO_LOGGER = "asyncio"
 CLOSED_BY_BROWSER = "_call_connection_lost"
 
 CURRENT_JOB: ContextVar[str] = ContextVar("current_job", default=NO_JOB)
+# Line breaks and every other control character (C0, DEL, C1, line and paragraph separators).
+CONTROL = re.compile("[\x00-\x1f\x7f-\x9f\u2028\u2029]")
+
+
+def escape_controls(text: str) -> str:
+    """Write every control character of a text as an escape sequence, so it stays on one line.
+
+    Args:
+        text: the text.
+
+    Returns:
+        The text with no control character.
+    """
+    return CONTROL.sub(lambda match: match.group().encode("unicode_escape").decode("ascii"), text)
+
+
+class SafeFormatter(logging.Formatter):
+    """Format a record as one line: a line break or control character in a logged value is escaped.
+
+    A value typed by the person or read from a file cannot end the line and forge another. The traceback that
+    follows a line is written as it is.
+    """
+
+    def formatMessage(self, record: logging.LogRecord) -> str:  # noqa: N802
+        """Format the line of a record with its message and fields escaped.
+
+        Args:
+            record: the record.
+
+        Returns:
+            The line.
+        """
+        safe = copy.copy(record)
+        for field in ("message", "name", "levelname", "job"):
+            value = getattr(safe, field, None)
+            if isinstance(value, str):
+                setattr(safe, field, escape_controls(value))
+        return super().formatMessage(safe)
 
 
 class JobFilter(logging.Filter):
@@ -146,7 +186,7 @@ def setup_logging(workspace: Path, level: str = DEFAULT_LEVEL) -> Path:
         raise ValueError(level)
     path = log_file(workspace)
     path.parent.mkdir(parents=True, exist_ok=True)
-    formatter = logging.Formatter(LINE)
+    formatter = SafeFormatter(LINE)
     handlers: list[logging.Handler] = [
         logging.handlers.RotatingFileHandler(path, maxBytes=MAX_BYTES, backupCount=BACKUPS, encoding="utf-8"),
         logging.StreamHandler(),
