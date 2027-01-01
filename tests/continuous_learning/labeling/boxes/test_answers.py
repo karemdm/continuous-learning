@@ -37,6 +37,16 @@ def test_box_suggestions_go_only_to_images_nobody_labelled_and_never_change_rev(
         labels.suggest_boxes_many(pid, [], annotation_type="classification")
 
 
+def test_the_same_answer_again_is_not_a_new_suggestion_because_of_its_track(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.suggest_boxes_many(pid, [(ids[0], box_answer(LIKELY_BOX))])
+    current = labels.get(pid, ids[0], annotation_type="detection")
+    linked = tuple({**item, "track": 4} for item in current.suggestions)
+    labels._put_suggestions(pid, labels._read(pid, ids[0]), current, linked, "detection")
+    assert labels.suggest_boxes_many(pid, [(ids[0], box_answer(LIKELY_BOX))]) == 0
+    assert labels.get(pid, ids[0], annotation_type="detection").suggestions[0]["track"] == 4
+
+
 def test_a_rejected_check_keeps_the_label_and_the_same_version_does_not_flag_it_again(labels, boxes_project):
     pid, ids = boxes_project
     labels.set_boxes(pid, ids[0], [], 0, complete=True)

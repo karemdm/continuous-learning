@@ -27,6 +27,7 @@ from continuous_learning.labeling.shapes.mask_review import (
     require_size,
     without_rejected_masks,
 )
+from continuous_learning.labeling.suggestion_tracks import without_tracks
 from continuous_learning.projects.image_records import ImageRecord
 from continuous_learning.projects.project_models import SEGMENTATION, require_type
 
@@ -168,7 +169,7 @@ class ShapeAnswers(ShapeLabels, ReviewStore):
                     continue
                 shown = without_rejected_masks(guesses, current.rejected_suggestions, kind, folder, image_id)
                 suggestions, files = mask_suggestions(shown, image_id, kind, model, run)
-                if suggestions == current.suggestions:
+                if suggestions == without_tracks(current.suggestions):
                     continue
                 for name, data in files.items():
                     write_mask(folder, image_id, name, data)
@@ -229,7 +230,7 @@ class ShapeAnswers(ShapeLabels, ReviewStore):
                 shown = without_rejected_masks(found, current.rejected_suggestions, kind, folder, image_id)
                 checks, files = mask_suggestions(shown, image_id, kind, model, run, check=True)
                 flagged += int(bool(checks))
-                if checks == current.suggestions:
+                if checks == without_tracks(current.suggestions):
                     continue
                 for name, data in files.items():
                     write_mask(folder, image_id, name, data)

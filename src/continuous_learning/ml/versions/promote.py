@@ -3,7 +3,8 @@
 ``make_current`` records the choice (``ml/versions/versions.py``) and, when the version kept its answers,
 queues the light job ``ml_apply_model`` that writes them as the suggestions of the images nobody labelled (an
 image labelled since keeps its label: ``Labels.suggest_many`` never touches one; for boxes
-``Labels.suggest_boxes_many`` writes suggestions of kind ``box``). Images added after the version was made
+``Labels.suggest_boxes_many`` writes suggestions of kind ``box``, then the ones of the frames of each video
+are linked into tracks, ``labeling/suggestion_tracks.py``). Images added after the version was made
 get no answer from it: the pending suggestions of other versions are removed once its answers are written,
 or when the job is cancelled (it goes on after a restart, or when resumed),
 so every suggestion left comes from the current version (Label never names a version that did not make what it
@@ -108,6 +109,8 @@ def run_apply(
     if not writes_suggestions(project_dir, annotation_type, number):
         return {"model": number, "suggested": written, "cleared": 0, "cancelled": cancelled}
     cleared = labels.drop_suggestions(project_id, annotation_type, partial(from_another, number))
+    if annotation_type in BOX_TYPES:
+        labels.link_suggestion_tracks(project_id, annotation_type=annotation_type)
     return {"model": number, "suggested": written, "cleared": cleared, "cancelled": cancelled}
 
 

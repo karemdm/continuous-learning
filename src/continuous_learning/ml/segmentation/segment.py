@@ -328,6 +328,8 @@ def measure_version(run: SegmentRun) -> None:
         run.context.job_id,
         run.live,
     )
+    if run.live:
+        run.labels.link_suggestion_tracks(run.project_id, annotation_type=run.annotation_type)
     run.log.write(step=MEASURING)
     announce(run.context, MEASURE)
     ids = (run.labels, run.project_dir, run.project_id, run.annotation_type, images.active(run.project_id))

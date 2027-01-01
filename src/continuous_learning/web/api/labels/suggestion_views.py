@@ -8,6 +8,7 @@ from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_projects import DamagedFile, TypeNotAvailable
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.accept import pending_pool
+from continuous_learning.labeling.boxes.boxes import track_of
 from continuous_learning.labeling.boxes.review import standing_rejections
 from continuous_learning.labeling.classes.constants import (
     BOX_TYPES,
@@ -280,6 +281,7 @@ def box_suggestion_out(record: LabelRecord, include_reference: bool = False) -> 
                 score=None if blind else float(item["score"]),
                 level=str(item["level"]),
                 check=bool(item.get("check")),
+                track=track_of(item),
             )
             for item in guesses
         ],
