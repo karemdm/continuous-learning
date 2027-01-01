@@ -122,7 +122,19 @@ export function shareSummary(preview, names) {
 }
 
 /**
- * Read what the share chosen would keep and write it under the field.
+ * Turn "Keep" of the dialog of a place on or off.
+ * @param {HTMLElement} host - a place inside the dialog.
+ * @param {boolean} on - whether "Keep" can be pressed.
+ */
+function allowKeep(host, on) {
+  const keep = host.closest(".dialog")?.querySelector(".dialog-foot .btn-primary");
+  if (keep) {
+    keep.disabled = !on;
+  }
+}
+
+/**
+ * Read what the share chosen would keep and write it under the field; "Keep" is off while it would keep nothing.
  * @param {HTMLElement} host - the place of the sentences (`aria-live`).
  * @param {{id: string, type: string, classes?: Array<{id: string, name: string}>}} project - the project and the type.
  * @param {number} percent - the share chosen.
@@ -135,6 +147,7 @@ async function showShare(host, project, percent) {
     preview = await api(`${typePath(project.id, project.type)}/labels/reserve/preview?percent=${percent}`, { quiet: true });
   } catch {
     host.replaceChildren();
+    allowKeep(host, true);
     return;
   }
   if (host.dataset.percent !== String(percent)) {
@@ -145,6 +158,7 @@ async function showShare(host, project, percent) {
   const warning = short.length > 0 ? el("p", { class: "notice-inline", text: t("ui.reference.reserve.too_few", { floor: formatNumber(preview.floor), classes: formatList(short) }) }) : null;
   const enough = preview.floor !== null && preview.images > 0 && short.length === 0 ? el("p", { class: "muted", text: t("ui.reference.reserve.enough", { floor: formatNumber(preview.floor) }) }) : null;
   host.replaceChildren(...[el("p", { text }), warning, enough].filter(Boolean));
+  allowKeep(host, preview.images > 0);  // the sentence above already says why nothing would be kept
 }
 
 /**
