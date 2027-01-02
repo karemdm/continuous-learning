@@ -367,3 +367,16 @@ def test_every_learning_has_one_name_whether_it_learns_by_examples_or_trains():
 def test_a_job_about_versions_names_them():
     assert kind_name("ml_apply_model", {"model": 3}) == "Making m3 current"
     assert kind_name("ml_compare", {"a": 1, "b": 2}) == "Comparing m2 with m1"
+
+
+def test_the_end_of_a_track_import_says_the_boxes_the_frames_and_what_was_left_out():
+    result = {
+        "video": {"id": "v1", "name": "street.mp4", "frames": 30},
+        "frames": {"set": 25, "replaced": 4, "same": 1},
+        "boxes": 40,
+        "tracks": 2,
+        "skipped": 3,
+        "failed": 0,
+    }
+    line = job_text(job("j1", "done", result, kind="import_tracks"))
+    assert line.endswith(": 40 boxes on 30 frames of street.mp4, 2 tracks, 3 boxes ignored")

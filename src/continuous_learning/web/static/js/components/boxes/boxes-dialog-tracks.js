@@ -2,16 +2,18 @@
  * The import of the tracks of a video (MOT or CVAT for video 1.1) for a project of boxes. The first dialog is the
  * one of the import with boxes (the format "tracks", see `boxes-dialog-source.js`); this module reads the preview and
  * opens the second one: the video the file goes onto, what it holds, the frames that would be replaced, the boxes
- * that cannot be used, the table of class names (the same as the import with boxes) and the apply. The import is
- * done at once (there is no job): a short result is shown and the page reads its data again.
+ * that cannot be used, the table of class names (the same as the import with boxes) and the apply. The apply queues a
+ * job (it shows in Activity, where it can be cancelled); when it ends a short result is shown and the page reads its
+ * data again.
  * @module components/boxes/boxes-dialog-tracks
  */
 
-import { ApiError, api, errorText } from "../../shell/api.js";
+import { ApiError, api, codeText, errorText } from "../../shell/api.js";
 import { openDialog } from "../../shell/dialog.js";
 import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
+import { pollJob } from "../../shell/poll.js";
 import { showToast } from "../../shell/toast.js";
 import { newClassesText } from "../import-preview.js";
 import { createMappingTable } from "../labeled-mapping.js";
@@ -85,7 +87,30 @@ export function resultText(result) {
 }
 
 /**
- * Send the choices and set the boxes on the frames.
+ * Say how the job of the import ended: the result line when it is done, the reason when it failed; the page reads its
+ * data again unless it failed (a cancelled import keeps the frames it wrote).
+ * @param {Object|null} ended - the job as it ended, or null when the poll stopped.
+ * @param {Function|null} onTracks - called with the result.
+ */
+export function finishJob(ended, onTracks) {
+  if (ended === null) {
+    return;
+  }
+  if (ended.state === "failed") {
+    showToast(codeText(ended.error_code, ended.error_params ?? {}), { kind: "error", plain: true });
+    return;
+  }
+  const result = ended.result ?? null;
+  if (ended.state === "done" && result !== null) {
+    showToast(resultText(result));
+  }
+  if (result !== null) {
+    onTracks?.(result);
+  }
+}
+
+/**
+ * Send the choices and queue the job that sets the boxes on the frames.
  * @param {Object} s - the state of the dialog.
  * @returns {Promise<boolean|undefined>} false (keeps the dialog open) when the API refused.
  */
@@ -95,13 +120,13 @@ async function apply(s) {
   const label = button.textContent;
   button.textContent = t("ui.labeled.starting");
   try {
-    const result = await api(`/api/projects/${s.project.id}/labeled-import/tracks`, {
+    const job = await api(`/api/projects/${s.project.id}/labeled-import/tracks`, {
       method: "POST",
       body: { ...tracksBody(s.state), choices: s.table.choices(), all_listed: true },
       quiet: true,
     });
-    showToast(resultText(result));
-    window.setTimeout(() => s.onTracks?.(result), 0);
+    showToast(t("ui.tracksimport.queued", { name: s.data.video.name }));
+    pollJob(job.id, () => undefined, new AbortController().signal).catch(() => null).then((ended) => finishJob(ended, s.onTracks));
     return undefined;
   } catch (error) {
     button.textContent = label;
@@ -120,7 +145,7 @@ async function apply(s) {
  * @param {Object} data - the preview.
  * @param {Function} onStarted - called by the first dialog when it is shown again (Back).
  * @param {Array<{name: string}>} tasks - the tasks of the project.
- * @param {Function|null} onTracks - called with the result after the import.
+ * @param {Function|null} onTracks - called with the result after the job of the import ended.
  */
 export function openTracksPreview(project, state, data, onStarted, tasks, onTracks) {
   const s = { project, state, onTracks, data };

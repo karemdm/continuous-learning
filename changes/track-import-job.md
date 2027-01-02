@@ -1,0 +1,1 @@
+- The import of the tracks of a video (MOT, CVAT for video) now runs as a job: it shows in Activity with its progress, can be cancelled and resumed, and `continuous-learning import tracks` imports a track file from the command line; its result gives the frames of the video as the preview does.

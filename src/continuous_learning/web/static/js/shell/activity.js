@@ -86,6 +86,7 @@ const PAGES = {
   learn_and_suggest: "runs",
   ml_export_model: "versions",
   import_images: "data",
+  import_tracks: "data",
   export_dataset: "data",
   ml_predict: "data",
   ml_apply_model: "data",

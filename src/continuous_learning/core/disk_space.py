@@ -25,6 +25,7 @@ WRITING_KINDS = frozenset(
         "ml_env_rebuild",
         "learn_and_suggest",
         "import_images",
+        "import_tracks",
         "import_project",
         "export_project",
         "export_dataset",

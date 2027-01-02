@@ -50,10 +50,17 @@ def test_the_preview_then_the_import_set_the_tracks_on_the_frames(client, clip, 
     class_id = found["names"][0]["suggestion"]["class_id"]
     choices = [{"name": "car", "action": "existing", "class_id": class_id}]
     done = client.post(f"/api/projects/{clip}/labeled-import/tracks", json={**body, "choices": choices})
-    assert done.status_code == 200, done.text
-    result = done.json()
+    assert done.status_code == 202, done.text
+    job = done.json()
+    assert (job["kind"], job["params"]["video"], job["params"]["frames"]) == ("import_tracks", VIDEO, 2)
+    ended = wait_for_job(client, job["id"])
+    assert ended["state"] == "done", ended
+    result = ended["result"]
+    assert result["video"] == found["video"]  # the frames too, as in the preview
     assert (result["boxes"], result["held"], result["tracks"]) == (2, 1, 1)
     assert result["frames"] == {"set": 2, "replaced": 0, "same": 0}
+    activity = client.get("/api/jobs").json()
+    assert any(item["id"] == job["id"] for item in activity["jobs"])
 
 
 def test_a_file_of_another_video_or_length_is_refused(client, clip, tmp_path):

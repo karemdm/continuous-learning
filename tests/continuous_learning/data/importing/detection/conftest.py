@@ -114,3 +114,15 @@ def clip(stack, tmp_path, make_image):
     labels.set_boxes(project_id, frames[3], [BoxInput(None, "c001", [0.5, 0.5, 0.25, 0.25])], 0)
     labels.interpolate_track(project_id, VIDEO, 1)
     return project_id, frames
+
+
+def write_mot(root, name="clip", frames=4, lines=None, labels="car\nbus\n"):
+    """Write a MOT sequence: the ``seqinfo.ini``, the ``gt.txt`` and the names of the classes."""
+    (root / "gt").mkdir(parents=True, exist_ok=True)
+    (root / "seqinfo.ini").write_text(
+        f"[Sequence]\nname={name}\nseqLength={frames}\nimWidth=96\nimHeight=48\n", encoding="utf-8"
+    )
+    default = ["1,1,0,0,24,12,1,1,1", "2,1,12,0,24,12,0,1,1", "3,-1,48,24,24,12,1,2,1"]
+    (root / "gt" / "gt.txt").write_text("\n".join(lines or default) + "\n", encoding="utf-8")
+    (root / "gt" / "labels.txt").write_text(labels, encoding="utf-8")
+    return root

@@ -541,8 +541,32 @@ def version_counts(result: dict[str, Any]) -> list[str]:
     return [f"{text} (left out: {', '.join(left_out)})" if left_out else text]
 
 
+def track_counts(result: dict[str, Any]) -> list[str]:
+    """Say what an import of the tracks of a video set.
+
+    Args:
+        result: the result of an ``import_tracks`` job.
+
+    Returns:
+        For example ``40 boxes on 30 frames of street.mp4``, ``2 tracks`` and, when there are some, the boxes
+        ignored and the frames that failed.
+    """
+    frames = sum((result.get("frames") or {}).values())
+    name = (result.get("video") or {}).get("name", "")
+    parts = [
+        f"{result.get('boxes', 0)} boxes on {frames} frames of {name}",
+        f"{result.get('tracks', 0)} tracks",
+    ]
+    if result.get("skipped"):
+        parts.append(f"{result['skipped']} boxes ignored")
+    if result.get("failed"):
+        parts.append(f"{result['failed']} frames failed")
+    return parts
+
+
 RESULT_COUNTS = {
     "import_images": import_counts,
+    "import_tracks": track_counts,
     "export_dataset": export_counts,
     "ml_predict": predict_counts,
     "ml_export_model": model_export_counts,

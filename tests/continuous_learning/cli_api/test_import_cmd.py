@@ -318,3 +318,32 @@ def test_a_video_refuses_options_that_cannot_choose_frames(capsys, options):
     with pytest.raises(SystemExit) as exit_info:
         build_parser().parse_args(["import", "video", "--project", "p1", *options, "walk.mp4"])
     assert exit_info.value.code == 2
+
+
+class TrackTransport:
+    def __init__(self):
+        self.calls = []
+
+    def call(self, method, path, body=None):
+        self.calls.append((method, path, body))
+        if path.endswith("/preview"):
+            suggestion = {"action": "existing", "class_id": "c1", "name": None}
+            return {"format": "mot", "names": [{"name": "car", "boxes": 3, "suggestion": suggestion}]}
+        return {"id": "j1", "kind": "import_tracks", "state": "queued"}
+
+
+def test_tracks_are_previewed_then_queued_with_the_names_the_preview_proposes(tmp_path):
+    parser = build_parser()
+    args = parser.parse_args(
+        ["import", "tracks", "--project", "p1", "--type", "boxes2", "--no-wait", str(tmp_path)]
+    )
+    transport = TrackTransport()
+    assert start_import(transport, args)["kind"] == "import_tracks"
+    (_, preview, asked), (method, apply, body) = transport.calls
+    assert (preview, asked) == ("/api/projects/p1/labeled-import/tracks/preview", body_of(args))
+    assert asked == {"path": str(tmp_path.resolve()), "type": "boxes2"}
+    assert (method, apply) == ("POST", "/api/projects/p1/labeled-import/tracks")
+    assert body["choices"] == [{"name": "car", "action": "existing", "class_id": "c1", "new_name": None}]
+    for option in ("--task-name", "--purpose", "--on-conflict"):  # no image is added
+        with pytest.raises(SystemExit):
+            parser.parse_args(["import", "tracks", "--project", "p1", option, "x", "f"])
