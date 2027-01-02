@@ -173,6 +173,20 @@ function embedBanner(waiting) {
 }
 
 /**
+ * Choose how many tiles make a row so that no row ends with one tile alone: the widest row (three to five tiles)
+ * that leaves the fewest empty places in the last one.
+ * @param {number} count - how many tiles are drawn.
+ * @returns {number} the columns of the grid.
+ */
+export function tileColumns(count) {
+  if (count <= 5) {
+    return Math.max(1, count);
+  }
+  const gap = (columns) => (columns - (count % columns)) % columns;
+  return [5, 4, 3].reduce((best, columns) => (gap(columns) < gap(best) ? columns : best));
+}
+
+/**
  * Draw the row of tiles.
  * @param {Object} s - the state of the tab.
  * @param {HTMLElement} row - the container.
@@ -190,5 +204,6 @@ export function drawTiles(s, row, onPick) {
   settleCheck(s, shown, counts);
   const waiting = shown.filter((check) => counts[check] === null && needsEmbeddings(s, check));
   const tiles = shown.filter((check) => !waiting.includes(check)).map((check) => tile(s, check, counts[check], onPick));
+  row.style.setProperty("--cur-cols", String(tileColumns(tiles.length)));
   row.replaceChildren(...tiles, ...(waiting.length > 0 ? [embedBanner(waiting)] : []));
 }

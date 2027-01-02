@@ -14,7 +14,7 @@
 .cur-scope[hidden] { display: none; }
 
 /* tiles: a toggle per check, with its count and its share of the images */
-.cur-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: var(--space-3); }
+.cur-tiles { display: grid; grid-template-columns: repeat(var(--cur-cols, 5), minmax(0, 1fr)); gap: var(--space-3); }  /* the script sets the columns so no row ends with one tile */
 .cur-tiles-embed { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
 .cur-tiles-embed p { margin: 0; }
 .cur-tile { display: grid; grid-template-columns: auto 1fr; gap: var(--space-2) var(--space-3); align-items: start; padding: var(--space-3); text-align: start; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text); cursor: pointer; }
@@ -47,6 +47,10 @@
 /* the panel of the active check */
 .cur-panel { display: grid; gap: var(--space-3); padding: var(--space-4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
 .cur-panel-title { margin: 0; font-size: var(--text-md); }
+.cur-help { display: grid; gap: var(--space-1); }
+.cur-help p { margin: 0; }
+.cur-help-more summary { display: inline-block; cursor: pointer; font-size: var(--text-sm); color: var(--text-2); }
+.cur-help-more p { margin-block-start: var(--space-1); }
 .cur-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: var(--space-3); }  /* fit: one group spans the card, its pictures in as many columns as fit */
 .cur-group { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); }
 .cur-group-head { margin: 0; font-weight: 600; }
@@ -60,12 +64,13 @@
 .cur-thumb.is-excluded img { opacity: 0.45; }
 .cur-thumb figcaption { display: flex; min-inline-size: 0; }
 .cur-thumb-name { font-size: var(--text-xs); color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cur-chip { max-inline-size: 100%; padding: 0 var(--space-2); overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius-xs); font-size: var(--text-xs); line-height: 1.125rem; white-space: nowrap; text-overflow: ellipsis; background: var(--surface); }
-.cur-role-measure { border-color: var(--reference); }
-.cur-role-taught { border-color: var(--human); }
-.cur-role-in_progress { border-color: var(--human); border-style: dashed; }  /* labelled in part: work started, not complete */
+.cur-chip { display: inline-flex; align-items: center; gap: var(--space-1_5); max-inline-size: 100%; overflow: hidden; font-size: var(--text-xs); line-height: 1.125rem; color: var(--text-2); white-space: nowrap; text-overflow: ellipsis; }  /* plain text: nothing to press */
+.cur-role-measure::before, .cur-role-taught::before, .cur-role-in_progress::before { content: ""; flex: none; inline-size: 0.5rem; block-size: 0.5rem; border-radius: 50%; }
+.cur-role-measure::before { background: var(--reference); }
+.cur-role-taught::before { background: var(--human); }
+.cur-role-in_progress::before { border: 1px solid var(--human); }  /* labelled in part: work started, not complete */
 /* the image a group keeps: a badge on the corner of its picture */
-.cur-kept { position: absolute; inset-block-start: var(--space-1); inset-inline-start: var(--space-1); border-color: var(--ok); }
+.cur-kept { position: absolute; inset-block-start: var(--space-1); inset-inline-start: var(--space-1); padding: 0 var(--space-2); color: var(--text); background: var(--surface); border: 1px solid var(--ok); border-radius: var(--radius-xs); }
 .cur-group-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-block-start: auto; }
 
 /* rows: mislabels, health findings, picks, excluded */

@@ -30,7 +30,7 @@ import { drawExcluded, readExcluded, reloadExcluded, turnExcluded } from "./cura
 import { drawHealth, drawMislabels, drawPicks, followCheck, moreHealth, moreMislabels, reloadHealth, reloadMislabels } from "./curation-lists.js";
 import { createState, freshExcluded, HEALTH_ISSUES } from "./curation-state.js";
 import { actionIds, refreshSelection } from "./curation-selection.js";
-import { checkHelp, checkLabel } from "./curation-text.js";
+import { checkHelp, checkLabel, checkMore } from "./curation-text.js";
 import { drawTiles } from "./curation-tiles.js";
 import { openGallery } from "./curation-gallery.js";
 import { takeCurationPlace } from "./curation-return.js";
@@ -489,7 +489,22 @@ function paintPanel(s) {
     pick: (count) => pick(s, count),
   };
   const body = bodyOf(s, act);
-  s.panel.replaceChildren(el("h3", { class: "cur-panel-title", text: checkLabel(s.check) }), el("p", { class: "muted", text: checkHelp(s.check) }), body);
+  s.panel.replaceChildren(el("h3", { class: "cur-panel-title", text: checkLabel(s.check) }), helpOf(s.check), body);
+}
+
+/**
+ * Draw the help of a check: one sentence, with the rest behind a toggle.
+ * @param {string} check - the check.
+ * @returns {HTMLElement} the help.
+ */
+function helpOf(check) {
+  const more = checkMore(check);
+  const help = el("p", { class: "muted", text: checkHelp(check) });
+  if (more === null) {
+    return help;
+  }
+  const detail = el("details", { class: "cur-help-more" }, el("summary", { text: t("ui.curation.more_toggle") }), el("p", { class: "muted", text: more }));
+  return el("div", { class: "cur-help" }, help, detail);
 }
 
 /**

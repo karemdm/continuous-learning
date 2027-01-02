@@ -1,5 +1,5 @@
 from tests.continuous_learning.web.dom_stub import dom_run
-from tests.continuous_learning.web.page_helpers import needs_node
+from tests.continuous_learning.web.page_helpers import needs_node, node_json
 
 MODULE = ("components", "curation", "curation-tiles.js")
 
@@ -266,6 +266,8 @@ def test_the_checks_waiting_for_the_embeddings_have_no_tile_and_one_line_opens_t
           blurry: tileOf(row, "blurry").querySelector(".cur-tile-find").textContent,
           tiles: row.querySelectorAll(".cur-tile").length,
           lines: row.querySelectorAll(".cur-tiles-embed").length,
+          names: line.querySelector("p").textContent,
+          columns: row.style.getPropertyValue("--cur-cols"),
           opened,
         };
         """,
@@ -273,6 +275,14 @@ def test_the_checks_waiting_for_the_embeddings_have_no_tile_and_one_line_opens_t
     assert shown["leaks"] is None and shown["picks"] is None
     assert shown["blurry"] == "ui.curation.tile_use"  # a check with another way to run still says it
     assert shown["tiles"] == 6 and shown["lines"] == 1 and shown["opened"] == 1
+    assert shown["columns"] == "3"  # six tiles: two rows of three, none alone
+    assert shown["names"] == "ui.curation.tiles_need_embed"
+
+
+@needs_node
+def test_the_tiles_fill_whole_rows_so_none_is_left_alone():
+    shown = node_json(MODULE, "tileColumns", "[1, 4, 5, 6, 7, 8, 9, 10].map(tileColumns)")
+    assert shown == [1, 4, 5, 3, 4, 4, 3, 5]
 
 
 @needs_node
