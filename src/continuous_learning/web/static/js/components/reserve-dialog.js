@@ -31,12 +31,14 @@ const OTHER = "other";
 const UNDO_MS = 12000;
 
 /**
- * Tell whether an image of the grid has a label of the person that can be kept to measure.
- * @param {{label: Object|null, boxes: number, reference: Object|null}} image - the image as the API gave it.
- * @returns {boolean} true when it has a class or boxes and no reference.
+ * Tell whether an image of the grid has a label of the person that can be kept to measure, as the server decides: an
+ * image that holds an object nobody confirmed (a model made it, or a track filled or followed it) cannot.
+ * @param {{label: Object|null, boxes: number, held?: number, reference: Object|null}} image - the image as the API
+ *   gave it.
+ * @returns {boolean} true when it has a class or boxes, no reference and no object held.
  */
 export function canReserve(image) {
-  return !image.reference && (Boolean(image.label) || image.boxes > 0);
+  return !image.reference && !((image.held ?? 0) > 0) && (Boolean(image.label) || image.boxes > 0);
 }
 
 /**
@@ -71,19 +73,22 @@ async function undo(project, ids, onDone) {
 }
 
 /**
- * Say which images of a selection stayed examples because each would have taken the last image of a class.
+ * Say which images of a selection stayed examples because each would have taken the last image of a class, and how
+ * many the server refused (they hold an object nobody confirmed).
  * @param {Array<{code: string, params?: Object}>} failed - the failures of the answers.
  * @param {Array<{id: string, name: string}>} classes - the classes of the type.
  * @returns {string} the sentence, or "" when none stayed for that reason.
  */
 export function keptBackText(failed, classes) {
   const last = failed.filter((item) => item.code === "last_example");
+  const refused = failed.filter((item) => item.code === "not_reservable").length;
+  const parts = refused > 0 ? [t("ui.reference.reserve.refused", { count: refused, images: formatNumber(refused) })] : [];
   if (last.length === 0) {
-    return "";
+    return parts.join(" ");
   }
   const names = Object.fromEntries(classes.map((item) => [item.id, item.name]));
   const named = [...new Set(last.map((item) => names[item.params?.class] ?? item.params?.class))];
-  return t("ui.reference.reserve.kept_back", { count: last.length, images: formatNumber(last.length), classes: formatList(named) });
+  return [t("ui.reference.reserve.kept_back", { count: last.length, images: formatNumber(last.length), classes: formatList(named) }), ...parts].join(" ");
 }
 
 /**

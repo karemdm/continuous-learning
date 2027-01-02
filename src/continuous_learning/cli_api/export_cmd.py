@@ -25,6 +25,7 @@ EXPORT_FORMATS = (*box_formats.FORMATS, "masks", "mask_classes", "mot", "cvat_vi
 # the count of the export result for the images kept to measure left out (``held_back.LEFT_OUT_KEY``),
 # read as text so --help and the other commands never load the labeling code and numpy
 LEFT_OUT_KEY = "kept_to_measure_left_out"
+UNCONFIRMED_KEY = "not_confirmed_left_out"  # objects of a track nobody confirmed (``plan.UNCONFIRMED_KEY``)
 SHARE_TOTAL = 100
 # the options only one kind of export reads: the name of each in the parsed options, then of the one it needs
 NEEDS_ANOTHER = (
@@ -364,8 +365,10 @@ def export_text(job: object) -> str:
         job: the job that ended.
 
     Returns:
-        The line of ``job_text`` and, when the export left images kept to measure out, a line that
-        says how many and that ``--reference`` exports them; for the answers, the line of ``results_text``.
+        The line of ``job_text``, then when the export left images kept to measure out a line that says how
+        many and that ``--reference`` exports them, and when it left objects of a track nobody confirmed out
+        a line that says how many and that ``mot`` and ``cvat_video`` keep them; for the answers, the line of
+        ``results_text``.
     """
     line = job_text(job)
     assert isinstance(job, dict)
@@ -375,11 +378,16 @@ def export_text(job: object) -> str:
     result = job.get("result")
     counts = result.get("counts", {}) if isinstance(result, dict) else {}
     left_out = counts.get(LEFT_OUT_KEY, 0) if isinstance(counts, dict) else 0
-    if not left_out:
-        return line
+    unconfirmed = counts.get(UNCONFIRMED_KEY, 0) if isinstance(counts, dict) else 0
+    lines = [line]
     if left_out == 1:
-        return f"{line}\n1 image kept to measure was left out; --reference exports it too."
-    return f"{line}\n{left_out} images kept to measure were left out; --reference exports them too."
+        lines.append("1 image kept to measure was left out; --reference exports it too.")
+    elif left_out:
+        lines.append(f"{left_out} images kept to measure were left out; --reference exports them too.")
+    if unconfirmed:
+        what = "1 object" if unconfirmed == 1 else f"{unconfirmed} objects"
+        lines.append(f"{what} of a track nobody confirmed left out; mot and cvat_video keep them, marked.")
+    return "\n".join(lines)
 
 
 def option_without_its_export(args: argparse.Namespace) -> str | None:

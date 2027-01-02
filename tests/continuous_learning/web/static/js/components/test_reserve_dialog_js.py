@@ -22,6 +22,17 @@ def test_the_share_to_keep_names_the_classes_that_would_be_too_few_to_measure():
 
 
 @needs_node
+def test_an_image_holding_an_object_nobody_confirmed_is_not_counted_to_keep():
+    expression = (
+        "[{boxes: 2, reference: null, label: null}, {boxes: 2, held: 2, reference: null, label: null},"
+        " {boxes: 3, held: 1, reference: null, label: null}, {boxes: 0, reference: null, label: {class_id: 'c1'}},"
+        " {boxes: 1, reference: {class_id: 'c1'}, label: null}].map(canReserve)"
+    )
+    found = node_json(("components", "reserve-dialog.js"), "canReserve", expression)
+    assert found == [True, False, False, True, False]  # as the server: a held box keeps the image teaching
+
+
+@needs_node
 def test_a_typed_share_to_keep_is_a_whole_number_from_5_to_90():
     expression = "['5', ' 90 ', '20', '4', '91', '12.5', '1e1', '', 'abc', '-10'].map(parseShare)"
     shares = node_json(("components", "reserve-dialog.js"), "parseShare", expression)
@@ -207,4 +218,4 @@ def test_keeping_a_selection_names_the_in_progress_images_and_the_ones_left_to_t
     assert (
         "ui.reference.reserve.done" in shown["toast"] and "ui.reference.reserve.kept_back" in shown["toast"]
     )
-    assert shown["none"] == ""
+    assert shown["none"] == "ui.reference.reserve.refused"  # refused by the server: said, never silent

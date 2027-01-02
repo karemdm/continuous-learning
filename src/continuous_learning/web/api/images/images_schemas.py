@@ -98,6 +98,8 @@ class ImageOut(BaseModel):
     ``flag`` is null while the image is not flagged and ``checked_at`` while its label in the annotation type
     of the list is not checked (``data/media/image_marks.py``).
     ``video`` is null unless the image is a frame taken from a video.
+    ``held`` counts the objects of ``boxes`` nobody confirmed (a model made them, or a track filled or
+    followed them).
     ``status`` is the state of the image in a type of boxes or shapes (``labeling/boxes/status.py``):
     ``to_label``, ``in_progress``, ``complete`` or ``no_object``; null in the other types.
     """
@@ -114,6 +116,7 @@ class ImageOut(BaseModel):
     folder: str = ""
     task: int | None = None
     boxes: int = 0
+    held: int = 0
     masks: int = 0
     complete: bool = False
     absent: int = 0
