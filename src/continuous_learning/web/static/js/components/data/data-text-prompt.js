@@ -7,7 +7,7 @@
  */
 
 import { ApiError, api, errorText } from "../../shell/api.js";
-import { openDialog } from "../../shell/dialog.js";
+import { closeOpenDialog, openDialog } from "../../shell/dialog.js";
 import { el } from "../../shell/dom.js";
 import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
@@ -21,6 +21,8 @@ import { refreshData } from "./data-review.js";
 
 /** The longest text of a class, as the server takes it. */
 export const TEXT_MAX = 200;
+/** The component that finds the boxes from a text. */
+const COMPONENT = "owl";
 /** The states of an image that a person has started (the server leaves such an image as it is). */
 const STARTED = new Set(["in_progress", "complete", "no_object"]);
 
@@ -48,6 +50,16 @@ function rememberedTexts(project) {
 }
 
 /**
+ * Tell whether a class name can describe the class to the model: a name that is only a number (a class of a
+ * dataset imported without names) cannot, so its field starts empty.
+ * @param {{name: string}} item - the class.
+ * @returns {boolean} true when the name is more than digits.
+ */
+function isDescriptive(item) {
+  return !/^\d+$/.test(item.name.trim());
+}
+
+/**
  * Tell whether nobody labeled an image, so that it receives suggestions.
  * @param {Object} image - the image as the grid holds it.
  * @returns {boolean} true when no person started its boxes.
@@ -57,13 +69,13 @@ export function isUnlabeled(image) {
 }
 
 /**
- * Give the text each class starts with: the one remembered, else its name.
+ * Give the text each class starts with: the one remembered, else its name (empty for a name that is a number).
  * @param {Object[]} classes - the classes of the type (`{id, name}`).
  * @param {Object} remembered - class id to the text used last time.
  * @returns {Object} class id to its text.
  */
 export function startingTexts(classes, remembered) {
-  return Object.fromEntries(classes.map((item) => [item.id, typeof remembered?.[item.id] === "string" ? remembered[item.id] : item.name]));
+  return Object.fromEntries(classes.map((item) => [item.id, typeof remembered?.[item.id] === "string" ? remembered[item.id] : isDescriptive(item) ? item.name : ""]));
 }
 
 /**
@@ -133,7 +145,11 @@ async function sendPrompt(s, body, failure) {
       const agreed = await askConsent(error.params, "ui.data.text_prompt.consent_accept", "OWLv2");
       return agreed ? sendPrompt(s, { ...body, consent: true }, failure) : false;
     }
-    failure.textContent = errorText(error);
+    if (error.code === "component_not_installed") {
+      say(failure, t("ui.data.text_prompt.missing"), true);
+    } else {
+      say(failure, errorText(error));
+    }
     return false;
   }
 }
@@ -149,11 +165,52 @@ async function sendPrompt(s, body, failure) {
 function submitPrompt(s, ids, inputs, failure) {
   const texts = Object.fromEntries(inputs.map((input) => [input.dataset.class, input.value.trim()]));
   if (Object.values(texts).every((text) => text === "")) {
-    failure.textContent = t("ui.data.text_prompt.empty");
+    say(failure, t("ui.data.text_prompt.empty"));
     return Promise.resolve(false);
   }
   writeSetting(textsKey(s.project), JSON.stringify(texts));
   return sendPrompt(s, { image_ids: ids, texts }, failure);
+}
+
+/**
+ * Tell whether the component that finds the boxes is missing, so the dialog can say so before the click.
+ * @returns {Promise<boolean>} true only when the environment answered and lacks the component.
+ */
+async function componentMissing() {
+  const envs = await api("/api/envs", { quiet: true }).catch(() => null);
+  return Boolean(envs?.ml) && !(envs.ml.extras ?? []).some((extra) => extra.id === COMPONENT);
+}
+
+/**
+ * Write the notice of the dialog (it sits above the fields, where a click on Suggest leaves it in view).
+ * @param {HTMLElement} notice - the notice.
+ * @param {string} text - what to say.
+ * @param {boolean} [settings] - add the link to the components of the app settings.
+ */
+function say(notice, text, settings = false) {
+  notice.replaceChildren(text);
+  if (settings) {
+    const link = el("a", { href: "#/settings/components", text: t("ui.data.text_prompt.open_components") });
+    link.addEventListener("click", closeOpenDialog);
+    notice.append(" ", link);
+  }
+  notice.scrollIntoView?.({ block: "nearest" });
+}
+
+/**
+ * Give the line above the fields: what each class starts with and how to empty them all.
+ * @param {HTMLInputElement[]} inputs - the text fields.
+ * @returns {HTMLElement} the line.
+ */
+function hintLine(inputs) {
+  const clear = el("button", { type: "button", class: "btn btn-ghost btn-sm", id: "text-prompt-clear", text: t("ui.data.text_prompt.clear") });
+  clear.addEventListener("click", () => {
+    for (const input of inputs) {
+      input.value = "";
+    }
+    inputs[0]?.focus();
+  });
+  return el("div", { class: "text-prompt-hint" }, el("p", { class: "muted", text: t("ui.data.text_prompt.hint") }), clear);
 }
 
 /**
@@ -185,13 +242,16 @@ async function openTextPrompt(s) {
     { class: "form" },
     el("p", { text: t("ui.data.text_prompt.body", { count: ids.length }) }),
     skipped > 0 ? el("p", { class: "muted", text: t("ui.data.text_prompt.skipped", { count: skipped }) }) : null,
-    el("p", { class: "muted", text: t("ui.data.text_prompt.hint") }),
-    ...fields.map((field) => field.row),
     notice,
+    hintLine(inputs),
+    ...fields.map((field) => field.row),
   );
   openDialog({
     title: t("ui.data.text_prompt.title", { count: ids.length }),
     body,
     actions: [{ label: t("ui.data.text_prompt.confirm"), kind: "primary", onClick: () => submitPrompt(s, ids, inputs, notice) }],
   });
+  if (await componentMissing()) {
+    say(notice, t("ui.data.text_prompt.missing"), true);
+  }
 }

@@ -55,13 +55,28 @@ export function runnable(families) {
   return families.filter((family) => family.status !== "not_available");
 }
 
+/** The functions of the app, besides the families, that use a component (its id to the key of the name). */
+const FEATURES = { owl: "ui.components.feature.text_prompt" };
+
 /**
- * Say which families use a component, short.
+ * List what uses a component: the families that can run here, then the functions of the app that call it directly.
+ * @param {string} extra - the component.
+ * @param {Array<Object>} families - the families of the component.
+ * @returns {string[]} the names, in that order.
+ */
+export function usedByNames(extra, families) {
+  const feature = FEATURES[extra];
+  return [...runnable(families).map((family) => localized(family.name)), ...(feature ? [t(feature)] : [])];
+}
+
+/**
+ * Say what uses a component, short.
+ * @param {string} extra - the component.
  * @param {Array<Object>} families - the families of the component.
  * @returns {string} "Used by: A, B" or "Used by: A, B, C and 2 more".
  */
-function usedBy(families) {
-  const names = runnable(families).map((family) => localized(family.name));
+function usedBy(extra, families) {
+  const names = usedByNames(extra, families);
   const shown = names.slice(0, SHOWN_FAMILIES).join(", ");
   return names.length > SHOWN_FAMILIES
     ? t("ui.components.used_by_more", { names: shown, count: names.length - SHOWN_FAMILIES })
@@ -146,7 +161,7 @@ function availableRow(item, env, { nameOf, reload, signal }) {
   return el(
     "li",
     { class: "storage-row component-row", "data-extra": item.extra, "data-available": "" },
-    el("span", { class: "storage-name" }, el("span", { class: "component-name", text: component.name }), el("span", { class: "muted", text: usedBy(item.families) }), licenceLine(facts, component.name)),
+    el("span", { class: "storage-name" }, el("span", { class: "component-name", text: component.name }), el("span", { class: "muted", text: usedBy(item.extra, item.families) }), licenceLine(facts, component.name)),
     createInstallBox({ family: item.missing, onInstalled: reload, signal, component }),
   );
 }

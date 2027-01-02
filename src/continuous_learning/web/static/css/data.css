@@ -278,6 +278,8 @@
 .selection-more .menu-list { inset-block: auto calc(100% + var(--space-1)); }  /* the bar sits at the bottom: the list opens upward */
 .selection-more .menu-item { inline-size: 100%; }
 .selection-more .menu-item :is(.selection-tags-text, .selection-flag-text) { display: inline; }  /* named in the list, also on a phone */
+.text-prompt-hint { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.text-prompt-hint p { flex: 1 1 16rem; margin: 0; }
 .selection-count { flex: 1 1 6rem; min-inline-size: 6rem; margin: 0; font-size: var(--text-base); font-weight: var(--weight-medium); }
 @media (max-width: 767px) {
   .selection-bar { inset-block-end: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px) + var(--space-2)); }  /* above the bottom bar */

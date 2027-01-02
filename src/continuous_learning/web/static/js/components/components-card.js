@@ -14,7 +14,7 @@ import { formatList } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { cancelFollowedJob, pollJob } from "../shell/poll.js";
 import { showToast } from "../shell/toast.js";
-import { availableBlock, componentFacts, componentName, licenceLine, runnable } from "./components-available.js";
+import { availableBlock, componentFacts, componentName, licenceLine, usedByNames } from "./components-available.js";
 import { createRemover, needsEnv } from "./install-extra.js";
 
 const REBUILD = "rebuild";
@@ -257,7 +257,7 @@ function envBlock(env, { reload, signal, onBusy = () => undefined }) {
  */
 function componentRow(item, { managed, catalogue, reload, signal, facts }) {
   const name = componentName(item.extra);
-  const names = runnable(item.families).map((family) => localized(family.name));
+  const names = usedByNames(item.extra, item.families);
   const status = el("span", { class: "install-status", role: "status" });
   const shown = names.slice(0, SHOWN_FAMILIES).join(", ");
   const usedBy =
