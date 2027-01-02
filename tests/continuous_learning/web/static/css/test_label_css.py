@@ -263,6 +263,8 @@ def test_label_fits_a_1440_by_900_window_with_its_rows_compacted():
     script = read_static("js", "components", "review", "review-filter.js")
     assert '"muted popover-panel review-order-help"' in script and "toggleOrderHelp" not in script
     assert "s.orderInfo, s.orderHelp);" in script and "s.statusNote, s.orderHelp" not in script
+    # its right edge on the "?", so at 1024 px it never runs past the right of the window
+    assert ".review-order-help { inset-inline: auto 0;" in css
     # the line of a newer version shares the row of the filter and ends in an ellipsis
     assert ".review-source-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }" in css
     # the slider of the suggestions stays one row in a narrow stage; the bar has no level toggles
