@@ -1,0 +1,1 @@
+- Fixed: importing a project archive whose label file or manifest is nested too deep now says the archive is damaged instead of failing with an unexpected error, and a label file with an integer no file of the app holds is refused the same way.

@@ -79,6 +79,7 @@ def test_a_cancel_stops_the_check(tmp_path):
     [
         b"not json",
         b"[]",
+        b"[" * 100_000 + b"]" * 100_000,
         json.dumps({"format": "other", "format_version": 1, "files": []}).encode(),
         manifest_of({}, format_version=0),
         manifest_of({}, files={}),

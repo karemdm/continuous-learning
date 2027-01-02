@@ -32,7 +32,13 @@ from pathlib import Path
 
 from continuous_learning.archive.ahead import in_order
 from continuous_learning.archive.contents import weight_files
-from continuous_learning.archive.label_files import ProjectClassIds, check_label_file, class_ids_of
+from continuous_learning.archive.label_files import (
+    ProjectClassIds,
+    bounded_int,
+    check_label_file,
+    class_ids_of,
+    read_json,
+)
 from continuous_learning.archive.manifest import CHUNK, PROJECT_PREFIX, Counter
 from continuous_learning.archive.media import (
     HOLD_MAX,
@@ -84,8 +90,6 @@ TEXT_SUFFIXES = (".json", ".jsonl")
 # hundred thousand images (about 150 bytes each), while a small archive whose JSON inflates to
 # hundreds of megabytes is refused before it is read. Parsed, a file holds about twelve times its size.
 TEXT_MAX = 64 * 1024**2
-# Largest integer a project file may hold: a 64-bit count, size or stamp; a longer one was written by hand.
-INT_MAX = 2**63 - 1
 # Largest task id: the largest integer a browser reads exactly, so a page never shows another task.
 TASK_ID_MAX = 2**53 - 1
 
@@ -216,24 +220,6 @@ def create_project(projects: Projects, manifest: ArchiveManifest) -> tuple[str, 
         return created.id, created.name
     created = projects.create(free_name(projects, str(summary.get("name") or "")), description, types=types)
     return created.id, created.name
-
-
-def bounded_int(text: str) -> int:
-    """Read an integer of a project file, refusing one no file of the app holds.
-
-    Args:
-        text: the digits, as the JSON parser found them.
-
-    Returns:
-        The integer.
-
-    Raises:
-        ValueError: if it is beyond ``INT_MAX`` either way.
-    """
-    value = int(text)
-    if abs(value) > INT_MAX:
-        raise ValueError(f"integer of {len(text)} digits")
-    return value
 
 
 def read_text_member(archive: zipfile.ZipFile, name: str) -> bytes:
@@ -418,31 +404,32 @@ def check_file(relative: str, data: bytes, member: str, class_ids: ProjectClassI
         class_ids: the class ids by annotation type of the project, to check the label files against.
 
     Raises:
-        ArchiveDamaged: if a file does not have the expected shape, a task id is beyond ``TASK_ID_MAX`` or a
-            record, a card or a video names a file elsewhere.
+        ArchiveDamaged: if a file is not JSON the app reads (nested too deep, an integer beyond ``INT_MAX``),
+            does not have the expected shape, a task id is beyond ``TASK_ID_MAX`` or a record, a card or a
+            video names a file elsewhere.
         TypeRequired: if ``project.json`` has no annotation type.
         TypeUnknown: if it has an annotation type this version does not know.
     """
     relative = relative.lower()
     try:
         if relative == PROJECT_FILE:
-            check_types(json.loads(data.decode("utf-8")))
+            check_types(read_json(data))
         elif relative == TASKS_FILE:
-            state = state_of_json(json.loads(data.decode("utf-8")))
+            state = state_of_json(read_json(data))
             if not all(0 < number <= TASK_ID_MAX for number in (state.next_id, *(t.id for t in state.tasks))):
                 raise ValueError(f"task id out of range: {state.next_id}")
         elif relative in (IMAGES_FILE, TRASH_FILE):
-            for key, entry in json.loads(data.decode("utf-8"))["images"].items():
+            for key, entry in read_json(data)["images"].items():
                 ImageRecord.from_json(str(key), entry)
         elif relative.startswith(f"{LABELS_FOLDER}/"):
             check_label_file(relative, data, class_ids)
         elif is_card(relative):
-            artefact = json.loads(data.decode("utf-8")).get("artefact") or {}
+            artefact = read_json(data).get("artefact") or {}
             names = list(artefact.get("files") or []) + ([artefact["file"]] if "file" in artefact else [])
             if not all(isinstance(name, str) and safe_name(name) for name in names):
                 raise ValueError(f"model file outside its version: {names!r}")
         elif relative.startswith(f"{VIDEOS_FOLDER}/"):
-            kept = json.loads(data.decode("utf-8")).get("file", "")
+            kept = read_json(data).get("file", "")
             if not isinstance(kept, str) or "/" in kept or (kept and not safe_name(kept)):
                 raise ValueError(f"video file outside its folder: {kept!r}")
     except (KeyError, TypeError, ValueError, AttributeError) as error:
