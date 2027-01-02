@@ -203,7 +203,9 @@
   .label-stage-top > .geo-strip .geo-text { flex-basis: 6rem; }
 }
 @container stage-top (min-width: 560px) {
-  .label-stage-top > .label-stage-head { flex: 0 1 auto; max-inline-size: 55%; }  /* the whole file name, then the strip of the state */
+  /* the whole file name, then the strip of the state; a long name stops 26rem short of the end, so the hints and the
+     class of the next box stay whole (its full text is the tooltip and the Info tab) */
+  .label-stage-top > .label-stage-head { flex: 0 1 auto; max-inline-size: min(55%, calc(100% - 26rem)); }
   /* a suggestion needs its chip whole (class, level, score) beside the answers: the file name gives way first (its
      full text is the tooltip and the Info tab) */
   .label-stage-top:has(> .label-current > .suggest-chip) > .label-stage-head { max-inline-size: 40%; }
