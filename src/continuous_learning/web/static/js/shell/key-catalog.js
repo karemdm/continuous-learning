@@ -24,6 +24,49 @@ export const LABEL_KEYS = [
 ];
 
 /**
+ * Write a key of a part of a page that answers its own keys while it has the focus (it asks `isHotkey`).
+ * @param {string} scope - the part: `map`, `errors`, `compare` or `batch`.
+ * @param {string} id - the name of the command.
+ * @param {string} code - its `event.code` (Digit0 also takes Numpad0 until the key is changed).
+ * @param {string} place - the translation key of the name of the part, for Settings.
+ * @param {string} action - the translation key of what it does.
+ * @param {Object} [params] - the values of the placeholders of `action`, themselves translation keys.
+ * @returns {Object} the entry, for `declareHotkeys`.
+ */
+function scoped(scope, id, code, place, action, params = {}) {
+  const codes = code.startsWith("Digit") ? [code, code.replace("Digit", "Numpad")] : [code];
+  const description = () => t(action, Object.fromEntries(Object.entries(params).map(([name, key]) => [name, t(key)])));
+  const title = () => t("ui.hotkeys.in_place", { place: t(place), action: description() });
+  return { id, scope, codes, shift: false, label: code.replace(/^(Key|Digit)/, ""), description, title };
+}
+
+const MAP = "ui.curation.map.title";
+const ERRORS = "ui.hotkeys.place.errors";
+
+/** Keys of the parts of pages that answer their own keys while they have the focus: the Curation map, the errors of a
+ * version of boxes in Evaluate, Compare of Models and the sample of "Accept the Likely". Their arrows, Space, +, − and
+ * ? are fixed (the same on every layout, or found by their character). */
+export const WIDGET_KEYS = [
+  scoped("map", "map.select", "KeyV", MAP, "ui.curation.map.tool_click"),
+  scoped("map", "map.box", "KeyB", MAP, "ui.curation.map.tool_box"),
+  scoped("map", "map.lasso", "KeyL", MAP, "ui.curation.map.tool_lasso"),
+  scoped("map", "map.pan", "KeyH", MAP, "ui.curation.map.tool_pan"),
+  scoped("map", "map.fit", "Digit0", MAP, "ui.curation.map.fit"),
+  scoped("map", "map.clusters", "KeyC", MAP, "ui.curation.map.show_clusters"),
+  scoped("errors", "errors.next", "KeyJ", ERRORS, "ui.evaluate.errors.next"),
+  scoped("errors", "errors.previous", "KeyK", ERRORS, "ui.evaluate.errors.previous"),
+  scoped("errors", "errors.kind.extra", "Digit1", ERRORS, "ui.hotkeys.errors_kind", { kind: "ui.evaluate.errors.kind.extra" }),
+  scoped("errors", "errors.kind.duplicate", "Digit2", ERRORS, "ui.hotkeys.errors_kind", { kind: "ui.evaluate.errors.kind.duplicate" }),
+  scoped("errors", "errors.kind.wrong_class", "Digit3", ERRORS, "ui.hotkeys.errors_kind", { kind: "ui.evaluate.errors.kind.wrong_class" }),
+  scoped("errors", "errors.kind.poor_fit", "Digit4", ERRORS, "ui.hotkeys.errors_kind", { kind: "ui.evaluate.errors.kind.poor_fit" }),
+  scoped("errors", "errors.kind.missed", "Digit5", ERRORS, "ui.hotkeys.errors_kind", { kind: "ui.evaluate.errors.kind.missed" }),
+  scoped("errors", "errors.hide", "KeyH", ERRORS, "ui.hotkeys.errors_hide"),
+  scoped("compare", "compare.swap", "KeyX", "ui.models.compare.title", "ui.models.compare.swap"),
+  scoped("batch", "batch.right", "Digit1", "ui.boxbatch.title", "ui.hotkeys.batch_right"),
+  scoped("batch", "batch.wrong", "Digit2", "ui.boxbatch.title", "ui.hotkeys.batch_wrong"),
+];
+
+/**
  * Give the keys of a shortcut of the catalogue.
  * @param {string} id - the id, for example "label.copy_previous".
  * @returns {{id: string, codes: string[], shift: boolean, label: string}} the keys and the id, to spread into a shortcut.

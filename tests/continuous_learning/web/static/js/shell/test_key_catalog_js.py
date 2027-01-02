@@ -27,6 +27,20 @@ return { copy: mod.keysOf("label.copy_previous"), some: mod.keysOf("label.copy_s
 
 
 @needs_node
+def test_the_keys_of_the_parts_of_pages_have_one_key_each_in_their_place():
+    listed = "return mod.WIDGET_KEYS.map((item) => [item.id, item.scope, item.codes, item.label]);"
+    seen = node_run(MODULE, listed)
+    by_scope = {}
+    for key_id, scope, codes, label in seen:
+        assert codes[0].endswith(label) and not key_id.startswith("label.")
+        by_scope.setdefault(scope, []).append(codes[0])
+    assert sorted(by_scope) == ["batch", "compare", "errors", "map"]
+    assert all(len(codes) == len(set(codes)) for codes in by_scope.values())  # no two keys alike in one place
+    fit = next(codes for key_id, _, codes, _ in seen if key_id == "map.fit")
+    assert fit == ["Digit0", "Numpad0"] and by_scope["batch"] == ["Digit1", "Digit2"]
+
+
+@needs_node
 def test_a_physical_key_is_matched_by_code_and_shift():
     seen = node_run(
         MODULE,

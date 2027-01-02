@@ -1,0 +1,1 @@
+- The keys of the Curation map, the errors of a version, Compare and the sample of Accept the Likely work by the physical key on every keyboard layout, are listed in Settings > Shortcuts and can be changed there.

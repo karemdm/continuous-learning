@@ -85,7 +85,8 @@ Depois você volta ao passo 1 com imagens novas, e o modelo cresce a cada volta.
   checagens quebram em linhas (a página nunca rola para o lado) e a barra mostra `[×] Rotular N · Ver · ⋯`, com o
   resto em **Mais ações**.
 
-**Atalhos do mapa** (o botão **?** do mapa lista os mesmos; funcionam só com o mapa em foco):
+**Atalhos do mapa** (o botão **?** do mapa lista os mesmos; funcionam só com o mapa em foco, e as letras e o 0 podem
+ser trocados em Configurações > Atalhos):
 
 | Tecla | Ação |
 |---|---|

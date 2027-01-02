@@ -28,6 +28,7 @@ import { api, codeText, errorText } from "../../shell/api.js";
 import { openDialog } from "../../shell/dialog.js";
 import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
+import { hotkeyLabel, isHotkey, isPlainPress } from "../../shell/hotkeys.js";
 import { t } from "../../shell/i18n.js";
 import { FINISHED_STATES, cancelJob, pollJob } from "../../shell/poll.js";
 import { cutoffText } from "../review/score-cutoff.js";
@@ -303,18 +304,20 @@ function markRest(s) {
 
 /**
  * The keys of the sample: 1 marks the focused card right, 2 wrong (then the next card takes the focus); the arrows
- * move between the cards.
+ * move between the cards. 1 and 2 are declared in `shell/key-catalog.js` (Settings can change them); the sample sits
+ * in a dialog, where the shortcuts of the app stay off, so it answers them here.
  * @param {Object} s - the state of the dialog.
  * @param {KeyboardEvent} event - the key.
  */
 function onSampleKey(s, event) {
   const place = s.cards.indexOf(event.target.closest?.(".batch-card"));
-  if (place < 0 || event.ctrlKey || event.metaKey || event.altKey) {
+  if (place < 0 || !isPlainPress(event)) {
     return;
   }
   const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
-  if (event.key === "1" || event.key === "2") {
-    mark(s, place, event.key === "1", s.cards[place]);
+  const right = isHotkey("batch.right", event);
+  if (right || isHotkey("batch.wrong", event)) {
+    mark(s, place, right, s.cards[place]);
     s.cards[Math.min(place + 1, s.cards.length - 1)].focus();
   } else if (step !== undefined) {
     s.cards[Math.min(Math.max(place + step, 0), s.cards.length - 1)].focus();
@@ -368,7 +371,7 @@ async function drawSample(s) {
     grid.addEventListener("keydown", (event) => onSampleKey(s, event));
     s.rest = el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.boxbatch.rest_right"), onclick: () => markRest(s) });
     s.sampleHost.replaceChildren(
-      el("p", { class: "muted", text: drawn.length === 0 ? t(`${s.own}sample_empty`) : `${t(`${s.own}sample_note`, { count: drawn.length })} ${t("ui.boxbatch.keys")}` }),
+      el("p", { class: "muted", text: drawn.length === 0 ? t(`${s.own}sample_empty`) : `${t(`${s.own}sample_note`, { count: drawn.length })} ${t("ui.boxbatch.keys", { right: hotkeyLabel("batch.right"), wrong: hotkeyLabel("batch.wrong") })}` }),
       grid,
       ...(drawn.length === 0 ? [] : [s.rest]),
     );

@@ -207,6 +207,23 @@ def node_json(module: tuple[str, ...], names: str, expression: str):
 
 needs_node = pytest.mark.skipif(NODE is None, reason="Node is not installed")
 
+# for `dom_run`: make the keys of the map, the errors view, Compare and the batch sample known, as `main.js`
+# does, and give `keyPress(code, key, extra)`, a key press by its physical key and its character, and
+# `keyEvent(type, code, key, extra)`, the same as an event to dispatch
+WIDGET_KEYS = f"""
+const hotkeys = await import("{STATIC_DIR.joinpath("js", "shell", "hotkeys.js").as_uri()}");
+const catalog = await import("{STATIC_DIR.joinpath("js", "shell", "key-catalog.js").as_uri()}");
+hotkeys.declareHotkeys(catalog.WIDGET_KEYS);
+const keyPress = (code, key = "", extra = {{}}) => ({{
+  code, key, target: null, repeat: false, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false,
+  ...extra,
+}});
+const keyEvent = (type, code, key = "", extra = {{}}) => {{
+  const {{ target, ...fields }} = keyPress(code, key, extra);
+  return Object.assign(new Event(type, {{ bubbles: true, cancelable: true }}), fields);
+}};
+"""
+
 # a script that makes the shared read of the job list of a project lapse at once, for a test that draws a page
 # again with other jobs right after the first
 JOB_LISTS_LAPSE = """

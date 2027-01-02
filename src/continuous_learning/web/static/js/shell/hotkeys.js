@@ -16,6 +16,10 @@
  * (`event.code`), with Shift as it was pressed, and is kept in the browser; Ctrl / ⌘ and the first key of a
  * sequence stay as they were, and so does Alt. `declareHotkeys` makes the shortcuts of a page known to Settings
  * before the page has been opened, and `findConflict` says which other command already has a key.
+ * A part of a page that answers its own keys while it has the focus (the Curation map, the errors of a version, Compare,
+ * the sample of a batch, which sits in a dialog, and the keys held down) declares them with a `scope` and asks
+ * `isHotkey` whether a key press is one of them: the same physical key, remapped key, Shift and modifier rules.
+ * Keys of two different scopes never clash; a scoped key clashes with the shortcuts of the whole app.
  * @module shell/hotkeys
  */
 
@@ -183,7 +187,7 @@ function makeBinding({ id = null, title = null, codes = [], shift = false, byKey
   const item = { id, title, codes, shift, byKey, mod, alt, match, after, when, group };
   Object.assign(item, { label, description, handler });
   if (isRemappable(item)) {
-    known.set(id, { id, title, codes, shift, mod, alt, after, label, description });
+    known.set(id, { id, title, codes, shift, mod, alt, after, label, description, scope: null });
     applyKeymap(item);
   }
   return item;
@@ -191,13 +195,57 @@ function makeBinding({ id = null, title = null, codes = [], shift = false, byKey
 
 /**
  * Make shortcuts of a page known to Settings before the page is opened (their keys, so they can be remapped and
- * checked for conflicts); the page registers the real shortcut with the same `id`.
- * @param {Array<{id: string, codes: string[], shift?: boolean, mod?: boolean, alt?: boolean, after?: string|null, label: string, description: Function}>} list - the shortcuts.
+ * checked for conflicts); the page registers the real shortcut with the same `id`, or asks `isHotkey` when it has a
+ * `scope`. `codes` after the first (Numpad0 beside Digit0) work until the key is changed.
+ * @param {Array<{id: string, codes: string[], shift?: boolean, mod?: boolean, alt?: boolean, after?: string|null, label: string, description: Function, title?: Function, scope?: string}>} list -
+ *   the shortcuts; `title` names them in Settings when `description` needs its place ("Similarity map: Lasso").
  */
 export function declareHotkeys(list) {
-  for (const { id, codes, shift = false, mod = false, alt = false, after = null, label, description } of list) {
-    known.set(id, { id, codes, shift, mod, alt, after, label, description });
+  for (const { id, codes, shift = false, mod = false, alt = false, after = null, label, description, title = null, scope = null } of list) {
+    known.set(id, { id, title, codes, shift, mod, alt, after, label, description, scope });
   }
+}
+
+/**
+ * Tell whether a key press is a declared shortcut with a `scope`, for a part of a page that answers its own keys: the
+ * physical key it has now (the one chosen in Settings, else its own), Shift as it has it, Ctrl / ⌘ and Alt only when
+ * it has them, and never from a text field.
+ * @param {string} id - the shortcut, for example "map.lasso".
+ * @param {KeyboardEvent} event - the key press (or its release, for a key held down).
+ * @returns {boolean} true when the press is that shortcut; false for an id never declared.
+ */
+export function isHotkey(id, event) {
+  const item = known.get(id);
+  if (item === undefined || !isPlainPress(event, item.mod, item.alt)) {
+    return false;
+  }
+  const codes = keymap[id] ? [keymap[id].code] : item.codes;
+  return codes.includes(event.code) && shiftOf(item) === event.shiftKey;
+}
+
+/**
+ * Tell whether a key press may be a key of a part of a page: not from a text field, and Ctrl / ⌘ and Alt only as asked
+ * (the fixed keys there, the arrows and Space, are found by the caller).
+ * @param {KeyboardEvent} event - the key press.
+ * @param {boolean} [mod=false] - whether Ctrl or Command must be held.
+ * @param {boolean} [alt=false] - whether Alt must be held.
+ * @returns {boolean} true when the press can be a key of the page.
+ */
+export function isPlainPress(event, mod = false, alt = false) {
+  return !isTypingTarget(event.target) && mod === (event.ctrlKey || event.metaKey) && alt === event.altKey;
+}
+
+/**
+ * Give the keys a declared shortcut has now, as the lists show them.
+ * @param {string} id - the shortcut.
+ * @returns {string} for example "V", or "Shift + L" after the person changed it; empty for an id never declared.
+ */
+export function hotkeyLabel(id) {
+  const item = known.get(id);
+  if (item === undefined) {
+    return "";
+  }
+  return keymap[id] === undefined ? item.label : labelFor({ ...item, codes: [codeOf(item)], shift: shiftOf(item) });
 }
 
 /**
@@ -415,7 +463,7 @@ function applyAll() {
 export function listRemappable() {
   return [...known.values()].map((item) => {
     const changed = keymap[item.id] !== undefined;
-    const keys = changed ? labelFor({ ...item, codes: [codeOf(item)], shift: shiftOf(item) }) : item.label;
+    const keys = hotkeyLabel(item.id);
     const prefix = item.after ? keyName(item.after).toLowerCase() : "";
     return { id: item.id, title: (item.title ?? item.description)(), keys, changed, prefix, mod: item.mod, alt: item.alt };
   });
@@ -434,8 +482,20 @@ export function keyLabel(id, code, shift) {
 }
 
 /**
- * Find the other shortcut that already has a key (same key, Shift, Ctrl and first key of a sequence), or the fixed key
- * of the Label screens that has it (those are checked with any first key: on the page they win over the sequence).
+ * Tell whether two known shortcuts can be pressed in the same place: one of them belongs to the whole app, or both to
+ * the same part of a page.
+ * @param {Object} one - a known shortcut.
+ * @param {Object} other - another one.
+ * @returns {boolean} true when the same key for both would clash.
+ */
+function sharesPlace(one, other) {
+  return one.scope === null || other.scope === null || one.scope === other.scope;
+}
+
+/**
+ * Find the other shortcut that already has a key (same key, Shift, Ctrl and first key of a sequence, in the same place),
+ * or the fixed key of the Label screens that has it (those are checked with any first key: on the page they win over
+ * the sequence; a key of a part of another page never meets them).
  * @param {string} id - the shortcut that would take the key.
  * @param {string} code - the `event.code` it would take.
  * @param {boolean|null} [shift=null] - whether it would need Shift; null: as it does now.
@@ -445,11 +505,11 @@ export function keyLabel(id, code, shift) {
 export function findConflict(id, code, shift = null) {
   const mine = known.get(id);
   const held = shift ?? shiftOf(mine);
-  const other = [...known.values()].find((item) => item.id !== id && codeOf(item) === code && shiftOf(item) === held && item.mod === mine.mod && item.alt === mine.alt && item.after === mine.after);
+  const other = [...known.values()].find((item) => item.id !== id && sharesPlace(item, mine) && codeOf(item) === code && shiftOf(item) === held && item.mod === mine.mod && item.alt === mine.alt && item.after === mine.after);
   if (other) {
     return { id: other.id, title: (other.title ?? other.description)(), page: false };
   }
-  const fixed = mine.alt ? null : findPageKey(code, held, mine.mod, !mine.after);  // the screens of Label use no Alt
+  const fixed = mine.alt || mine.scope !== null ? null : findPageKey(code, held, mine.mod, !mine.after);  // the screens of Label use no Alt
   return fixed ? { ...fixed, page: true } : null;
 }
 

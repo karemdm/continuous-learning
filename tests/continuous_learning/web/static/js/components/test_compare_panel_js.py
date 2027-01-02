@@ -1,6 +1,6 @@
 # ruff: noqa: E501 (lines of JavaScript)
 from tests.continuous_learning.web.dom_stub import dom_run
-from tests.continuous_learning.web.page_helpers import needs_node, read_static
+from tests.continuous_learning.web.page_helpers import WIDGET_KEYS, needs_node, read_static
 
 MODULE = ("components", "compare-panel.js")
 
@@ -40,6 +40,29 @@ def test_compare_does_not_send_the_same_pair_twice_in_a_row():
     )
     assert shown[0] == 1 and shown[1] == 1
     assert shown[2] == ["/api/projects/p1/models/compare?a=2&b=1", "/api/projects/p1/models/compare?a=1&b=2"]
+
+
+@needs_node
+def test_the_x_key_swaps_a_and_b_by_the_physical_key_but_not_from_a_list():
+    # a Russian layout types ч on the X key; X pressed on the list of a version picks there and swaps nothing
+    shown = dom_run(
+        MODULE,
+        WIDGET_KEYS
+        + PANEL
+        + """
+        await tick();
+        panel.element.dispatchEvent(keyEvent("keydown", "KeyX", "ч"));
+        await tick();
+        panel.element.querySelector("select").dispatchEvent(keyEvent("keydown", "KeyX", "x"));
+        await tick();
+        return { urls: compares(), title: panel.element.querySelector(".compare-swap").title };
+        """,
+    )
+    assert shown["urls"] == [
+        "/api/projects/p1/models/compare?a=2&b=1",
+        "/api/projects/p1/models/compare?a=1&b=2",
+    ]
+    assert shown["title"] == "ui.models.compare.swap (X)"
 
 
 @needs_node

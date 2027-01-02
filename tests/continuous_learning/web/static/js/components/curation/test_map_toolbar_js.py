@@ -1,5 +1,5 @@
 from tests.continuous_learning.web.dom_stub import dom_run
-from tests.continuous_learning.web.page_helpers import DOCS, needs_node, node_json
+from tests.continuous_learning.web.page_helpers import DOCS, WIDGET_KEYS, needs_node
 
 from continuous_learning.core.errors import texts
 
@@ -8,11 +8,23 @@ MODULE = ("components", "curation", "map-toolbar.js")
 
 @needs_node
 def test_the_map_keys_pick_a_tool_zoom_fit_and_list_the_keys():
-    # V B L H, Space, 0, + and -, ? on the focused map; other keys do nothing
-    code = """[
-      "v", "B", "l", "h", " ", "0", "+", "=", "-", "?", "x",
-    ].map((key) => keyAction({ key })).concat([keyAction({ key: "b", ctrlKey: true })])"""
-    found = node_json(MODULE, "keyAction", code)
+    # V B L H, Space, 0, + and -, ? on the focused map, by the physical key (a Russian layout types м for V);
+    # other keys, Ctrl + B and a key typed in a field do nothing
+    found = dom_run(
+        MODULE,
+        WIDGET_KEYS
+        + """
+        const field = document.createElement("input");
+        const presses = [
+          keyPress("KeyV", "м"), keyPress("KeyB", "и"), keyPress("KeyL", "l"), keyPress("KeyH", "h"),
+          keyPress("Space", " "), keyPress("Numpad0", "0"), keyPress("Equal", "+", { shiftKey: true }),
+          keyPress("Equal", "="), keyPress("Minus", "-"), keyPress("Slash", "?", { shiftKey: true }),
+          keyPress("KeyX", "x"), keyPress("KeyB", "b", { ctrlKey: true }),
+          keyPress("KeyV", "v", { target: field }),
+        ];
+        return presses.map((event) => mod.keyAction(event));
+        """,
+    )
     assert found == [
         "tool:click",
         "tool:box",
@@ -26,10 +38,28 @@ def test_the_map_keys_pick_a_tool_zoom_fit_and_list_the_keys():
         "shortcuts",
         None,
         None,
+        None,
     ]
 
 
-SETUP = """
+@needs_node
+def test_a_map_key_changed_in_settings_works_and_the_list_shows_it():
+    found = dom_run(
+        MODULE,
+        WIDGET_KEYS
+        + """
+        hotkeys.setKey("map.lasso", "KeyQ");
+        const rows = mod.mapShortcuts();
+        const q = mod.keyAction(keyPress("KeyQ", "q"));
+        return { q, l: mod.keyAction(keyPress("KeyL", "l")), row: rows[2][0] };
+        """,
+    )
+    assert found == {"q": "tool:lasso", "l": None, "row": "Q"}
+
+
+SETUP = (
+    WIDGET_KEYS
+    + """
 const calls = [];
 const make = (over = {}) => {
   const m = {
@@ -54,11 +84,15 @@ const make = (over = {}) => {
   m.zoomControls = mod.buildZoomControls(m);
   return m;
 };
+const CODES = { b: "KeyB", C: "KeyC", x: "KeyX", " ": "Space", 0: "Digit0", "+": "Equal", "?": "Slash" };
 const press = (m, key, extra = {}) => {
-  const event = { key, repeat: false, preventDefault: () => calls.push(`prevent:${key}`), ...extra };
+  const shiftKey = key === "+" || key === "?";
+  const preventDefault = () => calls.push(`prevent:${key}`);
+  const event = keyPress(CODES[key], key, { shiftKey, preventDefault, ...extra });
   mod.mapKeyDown(m, event);
 };
 """
+)
 
 
 @needs_node
@@ -166,7 +200,7 @@ def test_the_map_keys_change_the_tool_fit_the_view_and_hold_the_pan_while_space_
         const box = m.tool;
         press(m, " ");
         const held = [m.tool, m.heldTool];
-        mod.mapKeyUp(m, { key: " " });
+        mod.mapKeyUp(m, keyPress("Space", " "));
         const back = [m.tool, m.heldTool];
         m.view = { cx: 5, cy: 5, zoom: 4 };
         press(m, "0");
@@ -203,7 +237,7 @@ def test_the_question_mark_opens_the_list_of_keys_with_one_row_per_shortcut():
 @needs_node
 def test_the_docs_list_the_same_map_shortcuts_as_the_question_mark_of_the_map():
     # the shortcuts of UX.md and the pt guide match the "?" of the Curation map
-    rows = node_json(MODULE, "mapShortcuts", "mapShortcuts()")
+    rows = dom_run(MODULE, WIDGET_KEYS + "return mod.mapShortcuts().map(([key, text]) => [key, text]);")
     assert len(rows) == 11
     for doc, lang in (("UX.md", "en"), ("GUIA.pt-BR.md", "pt")):
         words = texts(lang)
