@@ -25,6 +25,9 @@ bar.id = "selection-bar";
 const remove = document.createElement("button");
 remove.id = "selection-remove";
 bar.append(remove);
+const more = document.createElement("ul");
+more.id = "selection-more-list";
+bar.append(more);
 root.append(filters, bar);
 const scopes = [];
 let selected = [];
@@ -59,7 +62,7 @@ def test_the_filter_and_the_tags_button_are_built_and_the_filter_narrows_the_gri
         PAGE
         + """
         mod.buildTags(s);
-        const order = bar.children.map((node) => node.id);
+        const order = more.children.map((node) => node.children[0].id);
         const inRow = row.children.length;
         mod.setTags(s, { names: ["night"], mode: "all" });
         const query = scopes.at(-1);
@@ -67,7 +70,7 @@ def test_the_filter_and_the_tags_button_are_built_and_the_filter_narrows_the_gri
         return { order, inRow, query, after: s.tags, last: scopes.at(-1) };
         """,
     )
-    assert shown["order"] == ["selection-tags", "selection-remove"]
+    assert shown["order"] == ["selection-tags"]
     assert shown["inRow"] == 2
     assert shown["query"]["tag"] == ["night"]
     assert shown["after"] == {"names": [], "mode": "any"}

@@ -18,6 +18,7 @@ import { createFlagRow, noteInput } from "../flag-row.js";
 import { FLAG_NOTE_MAX, NO_MARKS, applyFlagChange, paintTileFlag, readMarks, sendFlag } from "../image-flags.js";
 import { paintTileTags } from "../image-tags.js";
 import { readSelectedImages } from "../selected-images.js";
+import { addToMore } from "./data-selection-more.js";
 import { gridScope } from "./data-state.js";
 
 /** The chips of the filter: what each asks for, the keys of its name and tooltip, and its count. */
@@ -82,7 +83,7 @@ export function buildFlags(s) {
   const label = t("ui.flags.button");
   const button = el("button", { type: "button", class: "btn btn-secondary btn-sm", id: "selection-flag", title: t("ui.flags.tooltip"), "aria-label": label }, icon("flag"), el("span", { class: "selection-flag-text", text: label }));
   button.addEventListener("click", () => openSelectionFlag(s));
-  q("#selection-bar").insertBefore(button, q("#selection-remove"));
+  addToMore(s, button);
   paintChips(s);
   readCounts(s);
 }

@@ -27,6 +27,9 @@ bar.id = "selection-bar";
 const removeButton = document.createElement("button");
 removeButton.id = "selection-remove";
 bar.append(removeButton);
+const more = document.createElement("ul");
+more.id = "selection-more-list";
+bar.append(more);
 root.append(bar);
 for (const id of ["data-trash", "data-empty-trash"]) {
   const button = document.createElement("button");
@@ -61,7 +64,7 @@ def test_the_selection_bar_makes_a_new_task_of_the_selected_images():
         MODULE,
         PAGE
         + """
-        const order = bar.children.map((node) => node.id);
+        const order = more.children.map((node) => node.children[0].id);
         open();
         const target = dialog().querySelector("#move-task-target");
         const options = target.children.map((o) => [o.getAttribute("value"), o.textContent]);
@@ -75,7 +78,7 @@ def test_the_selection_bar_makes_a_new_task_of_the_selected_images():
                  toast: toasts.textContent };
         """,
     )
-    assert shown["order"] == ["selection-task", "selection-remove"]
+    assert shown["order"] == ["selection-task"]
     assert shown["options"][:2] == [["new", "ui.data.task_move.new"], ["1", "Task 1"]]
     assert shown["label"] == "ui.data.task_move.confirm"
     assert shown["request"]["url"] == "/api/projects/p1/tasks/from-images?type=detection"

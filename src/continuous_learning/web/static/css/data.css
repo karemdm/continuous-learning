@@ -275,7 +275,10 @@
   box-shadow: var(--elev-2);
 }
 .selection-bar[hidden] { display: none; }
-.selection-count { flex: 1; min-inline-size: 8rem; margin: 0; font-size: var(--text-base); font-weight: var(--weight-medium); }
+.selection-more .menu-list { inset-block: auto calc(100% + var(--space-1)); }  /* the bar sits at the bottom: the list opens upward */
+.selection-more .menu-item { inline-size: 100%; }
+.selection-more .menu-item :is(.selection-tags-text, .selection-flag-text) { display: inline; }  /* named in the list, also on a phone */
+.selection-count { flex: 1 1 6rem; min-inline-size: 6rem; margin: 0; font-size: var(--text-base); font-weight: var(--weight-medium); }
 @media (max-width: 767px) {
   .selection-bar { inset-block-end: calc(3.5rem + 1px + env(safe-area-inset-bottom, 0px) + var(--space-2)); }  /* above the bottom bar */
   .selection-count { flex-basis: 100%; }

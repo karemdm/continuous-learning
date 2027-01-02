@@ -13,6 +13,7 @@ import { applyTagChange, paintTileTags } from "../image-tags.js";
 import { readSelectedImages } from "../selected-images.js";
 import { createTagEditor } from "../tag-editor.js";
 import { NO_TAGS, createTagFilter, renameChosen } from "../tag-filter.js";
+import { addToMore } from "./data-selection-more.js";
 import { gridScope } from "./data-state.js";
 
 /**
@@ -28,7 +29,7 @@ export function buildTags(s) {
   const label = t("ui.tags.button");
   const button = el("button", { type: "button", class: "btn btn-secondary btn-sm", id: "selection-tags", title: t("ui.tags.tooltip"), "data-i18n-title": "ui.tags.tooltip", "aria-label": label }, icon("tag"), el("span", { class: "selection-tags-text", text: label }));
   button.addEventListener("click", () => openSelectionTags(s));
-  q("#selection-bar").insertBefore(button, q("#selection-remove"));
+  addToMore(s, button);
 }
 
 /**

@@ -27,6 +27,9 @@ bar.id = "selection-bar";
 const remove = document.createElement("button");
 remove.id = "selection-remove";
 bar.append(remove);
+const more = document.createElement("ul");
+more.id = "selection-more-list";
+bar.append(more);
 root.append(filters, bar);
 const scopes = [];
 let selected = [];
@@ -61,7 +64,7 @@ def test_the_filter_chips_and_the_flag_button_are_built_with_the_counts_read():
         mod.buildFlags(s);
         await settle();
         const flagButton = root.querySelector("#selection-flag");
-        const order = bar.children.map((node) => node.id);
+        const order = more.children.map((node) => node.children[0].id);
         return { counts: s.markCounts, issues: s.issueCount, order,
           chips: root.querySelectorAll(".flag-chip").length,
           titles: root.querySelectorAll(".flag-chip[data-marks]").map((chip) => chip.title),
@@ -70,7 +73,7 @@ def test_the_filter_chips_and_the_flag_button_are_built_with_the_counts_read():
     )
     assert shown["counts"] == {"flagged": 2, "checked": 3, "not_checked": 4, "open_notes": 1}
     assert shown["issues"] == 5
-    assert shown["order"] == ["selection-flag", "selection-remove"]
+    assert shown["order"] == ["selection-flag"]
     assert shown["chips"] == 5
     assert shown["titles"] == [  # one short tooltip per chip
         "ui.flags.filter_flagged_help",
