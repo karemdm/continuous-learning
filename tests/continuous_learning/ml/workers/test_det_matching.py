@@ -141,6 +141,60 @@ def test_a_second_prediction_reads_the_regions_from_the_cache(tmp_path):
     assert (tmp_path / "again" / worker.BOXES_FILE).read_text(encoding="utf-8") == first
 
 
+class Calls:
+    """Count the calls of a function and pass them on."""
+
+    def __init__(self, function):
+        self.function = function
+        self.count = 0
+
+    def __call__(self, *args, **kwargs):
+        self.count += 1
+        return self.function(*args, **kwargs)
+
+
+def counted(family) -> dict:
+    """Count how often ``family`` decodes an image, runs DINOv2 and runs the SAM encoder."""
+    calls = {
+        "picture": Calls(family.picture),
+        "patches": Calls(family.dino.patches),
+        "encode": Calls(family.sam.encode),
+    }
+    family.picture, family.dino.patches, family.sam.encode = (
+        calls["picture"],
+        calls["patches"],
+        calls["encode"],
+    )
+    return calls
+
+
+def test_each_image_is_decoded_and_read_by_each_network_once_with_its_guided_regions(tmp_path):
+    targets = [picture(tmp_path / "t" / f"{n}.png", 70 + n, (20, 10, 44, 34)) for n in range(2)]
+    spec = spec_of(tmp_path, predict=targets, validation=[])
+    family = worker.Family(spec)
+    calls = counted(family)
+    family.fit(Session("j1", io.StringIO()))
+    assert {name: call.count for name, call in calls.items()} == {"picture": 5, "patches": 5, "encode": 5}
+    assert family.current is None  # the last image is let go once its guided regions are found
+
+
+def test_an_image_whose_regions_are_cached_is_read_once_for_its_guided_regions(tmp_path):
+    targets = [picture(tmp_path / "t" / "9.png", 70, (20, 10, 44, 34))]
+    spec = spec_of(tmp_path, predict=targets, cache=str(tmp_path / "cache"))
+    worker.Family(spec).fit(Session("j1", io.StringIO()))
+    again = {**spec, "out_dir": str(tmp_path / "again")}
+    again["inputs"] = {
+        "classes": ["c001"],
+        "weights": str(tmp_path / "out" / worker.REFERENCES_JSON),
+        "predict": targets,
+        "cache": str(tmp_path / "cache"),
+    }
+    family = worker.Family(again)
+    calls = counted(family)
+    assert family.predict(Session("j2", io.StringIO()))["cache_hits"] == 1
+    assert {name: call.count for name, call in calls.items()} == {"picture": 1, "patches": 1, "encode": 1}
+
+
 def test_a_learning_made_again_keeps_the_suggestions_of_its_earlier_attempt_for_the_same_examples(tmp_path):
     targets = [picture(tmp_path / "t" / f"{n}.png", 70 + n, (20, 10, 44, 34)) for n in range(2)]
     spec = spec_of(tmp_path, predict=targets, validation=[], cache=str(tmp_path / "cache"))
