@@ -227,13 +227,17 @@ def test_refreshing_after_an_action_reads_the_tasks_the_chips_and_the_counts_aga
         s.taskPanel.reload = log("taskPanel.reload");
         s.referenceBar = { reload: log("referenceBar.reload") };
         s.learn.refresh = log("learn.refresh");
+        s.outlines = { forget: log("outlines.forget") };
         mod.refreshData(s);
         await tick();
         const full = calls.map((c) => c[0]);
         calls.length = 0;
         mod.refreshData(s, false);
         await tick();
-        return { full, kept: calls.map((c) => c[0]), urls };
+        const kept = calls.map((c) => c[0]);
+        calls.length = 0;
+        mod.onLearned(s);
+        return { full, kept, learned: calls.map((c) => c[0]), urls };
         """,
     )
     steps = (
@@ -245,6 +249,8 @@ def test_refreshing_after_an_action_reads_the_tasks_the_chips_and_the_counts_aga
     )
     for step in steps:
         assert step in shown["full"]
-    assert "grid.reload" not in shown["kept"]
+    assert "outlines.forget" in shown["full"]  # suggestions written by a job keep the counts of the image
+    assert "grid.reload" not in shown["kept"] and "outlines.forget" not in shown["kept"]
+    assert shown["learned"][:2] == ["outlines.forget", "grid.reload"]
     assert "taskPanel.reload" in shown["kept"]
     assert any("/marks" in url for url in shown["urls"])
