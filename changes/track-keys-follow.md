@@ -1,0 +1,1 @@
+- Tracks get remappable keys: Shift+O starts a track, Shift+I fills it, Shift+K and Shift+L follow it back and ahead; the chip of a tracked object shows only its ID and Follow says when it reached its frame limit.

@@ -130,3 +130,35 @@ def test_fill_is_off_until_the_track_has_two_keyframes_counting_the_frame_on_scr
     assert shown["counts"] == [1, 2, 2, 1]  # the frame on screen counts by its boxes, not twice
     assert shown["alone"] == [False, True, "ui.boxes.track.fill_needs"]
     assert shown["second"] == [False, "ui.boxes.track.fill_hint"]  # drawn on another frame: two keyframes
+
+
+@needs_node
+def test_the_keys_of_a_track_press_the_controls_of_the_selected_object_or_say_why_not():
+    shown = dom_run(
+        MODULE,
+        """
+        mockApi({ "GET /api/projects/p/types/detection/videos/v/tracks": { tracks: [{ track: 1, class_id: "car", keyframes: [0, 8], filled: 0 }], next_track: 2 } });
+        const filled = [];
+        const followed = [];
+        const given = [];
+        const panel = mod.createTrackPanel({ projectId: "p", type: "detection", nameOf: (id) => id,
+          onTrack: (id, track) => given.push([id, track]), onConfirm: () => undefined, onFill: (track) => filled.push(track),
+          onFollow: (track, direction) => followed.push([track, direction]) });
+        document.body.append(panel.element, Object.assign(document.createElement("div"), { id: "toasts" }));
+        panel.press("fill");  // nothing selected
+        const none = document.querySelector("#toasts").textContent;
+        await panel.load({ id: "f0", video: { id: "v", frame: 0 } });
+        const box = { id: "b1", class_id: "car", bbox: [0, 0, 0.1, 0.1], track: 1 };
+        panel.show(box, [box]);
+        ["fill", "backward", "forward", "new"].forEach((action) => panel.press(action));
+        const s = { queue: { current: () => ({ id: "f0", video: { id: "v" } }) }, say: (key) => key, tracks: panel };
+        const keys = mod.trackKeys(s);
+        const shaped = mod.trackKeys({ ...s, shaped: true }).map((key) => key.id);
+        return { none, filled, followed, given, keys: keys.map((key) => [key.id, key.label, key.when()]), shaped };
+        """,
+    )
+    assert shown["none"].endswith("ui.boxes.track.key_needs")
+    assert shown["filled"] == [1] and shown["followed"] == [[1, "backward"], [1, "forward"]]
+    assert shown["given"] == [["b1", 2]]  # a new track after the last one of the video
+    assert shown["keys"][0] == ["label.track_new", "Shift + O", True]
+    assert "label.track_fill" not in shown["shaped"]  # polygons and masks are not filled between keyframes

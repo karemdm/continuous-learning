@@ -13,6 +13,7 @@ import { api } from "../../shell/api.js";
 import { el } from "../../shell/dom.js";
 import { formatNumber } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
+import { keysOf } from "../../shell/key-catalog.js";
 import { showToast } from "../../shell/toast.js";
 import { typePath } from "../../shell/types.js";
 import { refreshSummary } from "./box-data.js";
@@ -25,6 +26,15 @@ const NEW_TRACK = "new";
 const FORWARD = "forward";
 /** A follow toward the previous frames of the video. */
 const BACKWARD = "backward";
+/** The frames a follow covers at most, past the frame on screen (the server stops earlier at a keyframe). */
+export const FOLLOW_FRAMES = 20;
+/** The keys of the track of the selected object: the shortcut, what it says in the `?` list and what it presses. */
+const TRACK_KEYS = [
+  ["label.track_new", "ui.boxes.keys.track_new", NEW_TRACK],
+  ["label.track_fill", "ui.boxes.keys.track_fill", "fill"],
+  ["label.follow_back", "ui.boxes.keys.follow_back", BACKWARD],
+  ["label.follow_ahead", "ui.boxes.keys.follow_ahead", FORWARD],
+];
 
 /**
  * List the tracks a box of a frame can take: the tracks of the video and those of the boxes on screen (not saved yet).
@@ -115,7 +125,50 @@ export function createTrackPanel({ projectId, type, shaped = false, nameOf, onTr
   s.stop = el("button", { type: "button", class: "btn btn-secondary btn-sm track-stop", onclick: () => s.onCancel?.() });
   s.progressRow = el("div", { class: "track-progress", hidden: true }, s.progressText, s.stop);
   s.element = el("fieldset", { class: "flag-box track-box", hidden: true }, s.legend, el("div", { class: "track-row" }, s.label, s.select), el("div", { class: "track-actions" }, s.confirm, s.fill, s.back, s.ahead), s.progressRow);
-  return { element: s.element, load: (image, again = false) => load(s, image, again), show: (box, boxes) => show(s, box, boxes), busy: (on) => setBusy(s, on), progress: (text, onCancel) => setProgress(s, text, onCancel) };
+  return { element: s.element, load: (image, again = false) => load(s, image, again), show: (box, boxes) => show(s, box, boxes), busy: (on) => setBusy(s, on), progress: (text, onCancel) => setProgress(s, text, onCancel), press: (action) => press(s, action) };
+}
+
+/**
+ * Do from the keyboard what a control of the group does for the selected object: give it a new track, fill its track
+ * or follow it. When the control is not there or is off, a toast says why (its title, or that a keyframe of a track
+ * must be selected); nothing happens while a fill or a follow runs.
+ * @param {Object} s - the state of the panel.
+ * @param {string} action - `new`, `fill`, `backward` or `forward`.
+ */
+function press(s, action) {
+  if (s.busy) {
+    return;
+  }
+  if (s.element.hidden) {
+    showToast(t("ui.boxes.track.key_needs"), { kind: "info" });
+    return;
+  }
+  if (action === NEW_TRACK) {
+    s.select.value = NEW_TRACK;
+    chosen(s);
+    return;
+  }
+  const button = { fill: s.fill, [BACKWARD]: s.back, [FORWARD]: s.ahead }[action];
+  if (button.hidden || button.disabled) {
+    showToast(button.hidden ? t("ui.boxes.track.key_needs") : button.title, { kind: "info" });
+    return;
+  }
+  button.click();
+}
+
+/**
+ * The shortcuts of the track of the selected object, on a frame of a video only (listed in `?`, remapped in Settings);
+ * no Fill for polygons and masks, which fill between keyframes does not place.
+ * @param {Object} s - the state of the screen (`createState`).
+ * @returns {Object[]} the shortcuts, for `registerScopedHotkeys`.
+ */
+export function trackKeys(s) {
+  return TRACK_KEYS.filter(([, , action]) => action !== "fill" || !s.shaped).map(([id, text, action]) => ({
+    ...keysOf(id),
+    when: () => Boolean(s.queue.current()?.video),
+    description: () => s.say(text),
+    handler: () => s.tracks.press(action),
+  }));
 }
 
 /**
@@ -250,7 +303,7 @@ function paintFollow(s, box) {
     button.hidden = !keyframe;
     button.disabled = s.busy;
     button.textContent = text;
-    button.title = t("ui.boxes.track.follow_hint");
+    button.title = t("ui.boxes.track.follow_hint", { count: FOLLOW_FRAMES, shown: formatNumber(FOLLOW_FRAMES) });
   }
 }
 

@@ -8,7 +8,11 @@ def test_a_catalogued_shortcut_gives_its_id_keys_and_label_to_spread():
     seen = node_run(
         MODULE,
         """
-return { copy: mod.keysOf("label.copy_previous"), some: mod.keysOf("label.copy_some") };
+return { copy: mod.keysOf("label.copy_previous"), some: mod.keysOf("label.copy_some"),
+  tracks: ["label.track_new", "label.track_fill", "label.follow_back", "label.follow_ahead"]
+    .map((id) => mod.keysOf(id).label),
+  clash: mod.LABEL_KEYS.filter((item) => item.shift)
+    .map((item) => mod.findPageKey(item.codes[0], true, false, false)) };
 """,
     )
     assert seen["copy"] == {
@@ -18,6 +22,8 @@ return { copy: mod.keysOf("label.copy_previous"), some: mod.keysOf("label.copy_s
         "label": "Shift + D",
     }
     assert seen["some"]["codes"] == ["KeyS"]
+    assert seen["tracks"] == ["Shift + O", "Shift + I", "Shift + K", "Shift + L"]
+    assert seen["clash"] == [None] * 6  # no key of a Label screen takes them
 
 
 @needs_node

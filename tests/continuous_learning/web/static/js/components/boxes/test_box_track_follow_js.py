@@ -11,7 +11,8 @@ def test_the_progress_and_the_report_of_a_follow_say_what_it_did():
         MODULE,
         """
         return [mod.followProgress(null), mod.followProgress({ done: 10, total: 90, unit: "bytes" }), mod.followProgress({ done: 3, total: 20, unit: "items" }),
-          mod.followReport({ written: 4, skipped: 0, failed: 0, lost: false }), mod.followReport({ written: 2, skipped: 1, failed: 1, lost: true })];
+          mod.followReport({ written: 4, skipped: 0, failed: 0, lost: false }), mod.followReport({ written: 2, skipped: 1, failed: 1, lost: true }),
+          mod.followReport({ frames: 20, written: 20, skipped: 0, failed: 0, lost: false }), mod.followReport({ frames: 20, written: 7, skipped: 0, failed: 0, lost: true })];
         """,
     )
     assert shown[:3] == [
@@ -24,6 +25,9 @@ def test_the_progress_and_the_report_of_a_follow_say_what_it_did():
         shown[4]
         == "ui.boxes.track.followed ui.boxes.track.follow_lost ui.boxes.track.skipped ui.boxes.track.failed"
     )
+    # says it stopped at the most frames
+    assert shown[5] == "ui.boxes.track.followed ui.boxes.track.follow_limit"
+    assert shown[6] == "ui.boxes.track.followed ui.boxes.track.follow_lost"  # lost first: not the limit
 
 
 @needs_node

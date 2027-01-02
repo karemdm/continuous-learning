@@ -321,7 +321,7 @@ function chipAnchor(s, shape, shown) {
   anchor.style.top = `${y * 100}%`;
   anchor.style.width = `${w * 100}%`;
   anchor.style.height = `${h * 100}%`;
-  const label = shapeChip(item, shape, s.shapes.indexOf(shape) + 1);
+  const label = shapeChip(item, shape, shape.track ? 0 : s.shapes.indexOf(shape) + 1);  // a tracked shape: its ID only
   label.classList.toggle("is-inside", y * shown.height < CHIP_ROOM);
   anchor.append(label);
   return anchor;
