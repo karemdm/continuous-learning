@@ -12,7 +12,7 @@ import { t } from "./i18n.js";
 
 /** The groups of the list, in their order (a shortcut without a group is a general one). */
 export const SHORTCUT_GROUPS = [
-  "general", "images", "classes", "tools", "boxes", "shapes", "brush", "segment", "suggestions", "view",
+  "general", "images", "classes", "tools", "boxes", "shapes", "tracks", "brush", "segment", "suggestions", "view",
 ];
 
 /**

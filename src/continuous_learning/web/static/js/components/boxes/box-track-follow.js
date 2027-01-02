@@ -14,14 +14,12 @@ import { showToast } from "../../shell/toast.js";
 import { typePath } from "../../shell/types.js";
 import { componentName } from "../components-available.js";
 import { ENDED, POLL_MS } from "../shapes/sam-config.js";
-import { showTrack } from "./box-track-panel.js";
+import { FOLLOW_FRAMES, showTrack } from "./box-track-panel.js";
 
 /** The refusal of a follow whose component is not installed. */
 const NEEDS_COMPONENT = "component_not_installed";
 /** The refusal that asks the person to agree to download the weights. */
 const NEEDS_CONSENT = "weights_consent_required";
-/** The frames a follow covers at most, past the frame on screen (the server stops earlier at a keyframe). */
-export const FOLLOW_FRAMES = 20;
 
 /**
  * Say how a follow is doing.
@@ -39,8 +37,10 @@ export function followProgress(progress) {
 }
 
 /**
- * Say what a follow did.
- * @param {{written: number, skipped: number, failed: number, lost: boolean}} done - the result of the job.
+ * Say what a follow did, and that it stopped at the most frames one follow takes (the person presses it again from the
+ * last frame to go on).
+ * @param {{frames: number, written: number, skipped: number, failed: number, lost: boolean}} done - the result of the
+ *   job (`frames`: the frames it went through).
  * @returns {string} the sentence of the toast.
  */
 export function followReport(done) {
@@ -48,6 +48,8 @@ export function followReport(done) {
   const parts = [t("ui.boxes.track.followed", { count: written, shown: formatNumber(written) })];
   if (done.lost) {
     parts.push(t("ui.boxes.track.follow_lost"));
+  } else if ((done.frames ?? 0) >= FOLLOW_FRAMES) {
+    parts.push(t("ui.boxes.track.follow_limit", { count: FOLLOW_FRAMES, shown: formatNumber(FOLLOW_FRAMES) }));
   }
   if (done.skipped > 0) {
     parts.push(t("ui.boxes.track.skipped", { count: done.skipped, shown: formatNumber(done.skipped) }));

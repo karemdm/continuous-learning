@@ -12,10 +12,15 @@
 
 import { t } from "./i18n.js";
 
-/** Label: copy the objects of the previous labeled image, and copy only some of them. */
+/** Label: copy the objects of the previous labeled image, copy only some of them, and act on the track of an object. */
 export const LABEL_KEYS = [
   { id: "label.copy_previous", codes: ["KeyD"], shift: true, label: "Shift + D", description: () => t("ui.boxes.keys.copy") },
   { id: "label.copy_some", codes: ["KeyS"], shift: true, label: "Shift + S", description: () => t("ui.boxes.keys.copy_pick") },
+  // the tracks of the objects of a video: O as the Object of the Track field, I for interpolate, K / L back and ahead
+  { id: "label.track_new", codes: ["KeyO"], shift: true, label: "Shift + O", description: () => t("ui.boxes.keys.track_new") },
+  { id: "label.track_fill", codes: ["KeyI"], shift: true, label: "Shift + I", description: () => t("ui.boxes.keys.track_fill") },
+  { id: "label.follow_back", codes: ["KeyK"], shift: true, label: "Shift + K", description: () => t("ui.boxes.keys.follow_back") },
+  { id: "label.follow_ahead", codes: ["KeyL"], shift: true, label: "Shift + L", description: () => t("ui.boxes.keys.follow_ahead") },
 ];
 
 /**

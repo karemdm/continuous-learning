@@ -150,7 +150,7 @@ function shapeNode(s, box, rect) {
   place(node, box.bbox);
   const screenW = box.bbox[2] * rect.width;
   const screenH = box.bbox[3] * rect.height;
-  const label = shapeChip(item, box, s.boxes.indexOf(box) + 1);
+  const label = shapeChip(item, box, box.track ? 0 : s.boxes.indexOf(box) + 1);  // a tracked box shows its ID only
   label.classList.toggle("is-inside", box.bbox[1] * rect.height < CHIP_ROOM);
   if (box.track) {
     label.querySelector(".box-chip-name").after(el("span", { class: "box-chip-track", text: trackText(box, t, true) }));

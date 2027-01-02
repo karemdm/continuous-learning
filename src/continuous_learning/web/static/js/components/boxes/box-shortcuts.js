@@ -19,6 +19,7 @@ import { copyPickKey } from "./box-copy-pick.js";
 import { toggleAbsent, toggleComplete, travel } from "./box-marks.js";
 import { chooseClass, cycleFill, nextType, setTool, visible } from "./box-nav.js";
 import { announce } from "./box-paint.js";
+import { trackKeys } from "./box-track-panel.js";
 
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 const BIG_STEP = 10;
@@ -388,6 +389,7 @@ export function registerKeys(s) {
         noteKey(s),
       ]),
       ...inGroup(shapes, FLAG_NAMES.map((name) => flagToggle(s, name))),
+      ...inGroup("tracks", trackKeys(s)),
       ...inGroup("view", [
         { ...pageKey("box.fill"), description: () => s.say("ui.boxes.keys.fill"), handler: () => cycleFill(s) },
       ]),
