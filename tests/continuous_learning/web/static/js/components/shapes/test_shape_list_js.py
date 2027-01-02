@@ -97,17 +97,18 @@ def test_a_row_shows_its_actions_as_buttons_and_the_head_deletes_every_box():
         guess.querySelector(".shape-reject").click();
         const all = list.element.querySelector(".shape-delete-all");
         all.click();
-        const head = [all.getAttribute("aria-label"), all.disabled];
+        const head = [all.getAttribute("aria-label"), all.disabled, all.textContent.split("|")[0], all.hidden];
         list.update([], null);
-        return { own: names(own), guess: names(guess), calls, head, empty: all.disabled };
+        return { own: names(own), guess: names(guess), calls, head, empty: [all.disabled, all.hidden] };
         """,
     )
     assert shown["own"] == ["ui.boxes.duplicate_one", "ui.boxes.delete_one"]
     assert shown["guess"] == ["ui.boxes.reject_one"]
     # a button never chooses its row
     assert shown["calls"] == ["duplicate a", "delete a false", "delete g true", "all"]
-    assert shown["head"] == ["ui.boxes.delete_all|1", False]
-    assert shown["empty"] is True
+    # in words, not a second trash icon over the trash of the rows; gone when there is nothing to delete
+    assert shown["head"] == ["ui.boxes.delete_all|1", False, "ui.boxes.delete_all_short", False]
+    assert shown["empty"] == [True, True]
 
 
 @needs_node

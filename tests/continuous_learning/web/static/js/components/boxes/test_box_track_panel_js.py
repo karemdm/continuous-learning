@@ -84,10 +84,12 @@ def test_a_keyframe_of_polygons_offers_to_follow_its_track_and_shows_the_progres
         panel.show(shape, [shape]);
         const q = (selector) => panel.element.querySelector(selector);
         const follow = [...panel.element.querySelectorAll(".track-follow")];
-        const seen = { hidden: panel.element.hidden, fill: q(".track-fill").hidden, follow: follow.map((button) => button.hidden) };
+        const note = q(".track-follow-note");
+        const seen = { hidden: panel.element.hidden, fill: q(".track-fill").hidden, follow: follow.map((button) => button.hidden),
+          note: [note.hidden, note.textContent] };
         follow.forEach((button) => button.click());
         panel.show({ ...shape, id: "s2", kind: "mask", interpolated: true }, [shape]);
-        const held = follow.map((button) => button.hidden);
+        const held = [...follow.map((button) => button.hidden), note.hidden];
         panel.progress("line", () => { stopped += 1; });
         const during = [q(".track-progress").hidden, q(".track-progress-text").textContent];
         q(".track-stop").click();
@@ -99,9 +101,10 @@ def test_a_keyframe_of_polygons_offers_to_follow_its_track_and_shows_the_progres
         "hidden": False,
         "fill": True,
         "follow": [False, False],
+        "note": [False, "ui.boxes.track.follow_note"],  # says what Follow uses and that it asks first
     }  # no Fill between keyframes for shapes
     assert shown["followed"] == [[1, "backward"], [1, "forward"]]
-    assert shown["held"] == [True, True]  # a held object is not a keyframe to follow from
+    assert shown["held"] == [True, True, True]  # a held object is not a keyframe to follow from
     assert shown["during"] == [False, "line"] and shown["stopped"] == 1 and shown["after"] is True
 
 

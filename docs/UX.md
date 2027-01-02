@@ -106,7 +106,7 @@ nothing else: the top bar is neutral and the page title and primary buttons are 
 - The **project switcher** shows the name of the open project; it opens a menu with a search box and the projects,
   newest first, and **All projects** at the bottom. Choosing a project keeps the section.
 - **Collapsing**: the button keeps the choice in the browser. The sidebar collapses by itself only below 1280 px,
-  and the same on every section (Label gets its width from the 280 px right panel and a narrow gutter, not from the navigation); there the button opens it over the page for a moment (Esc, a click outside or a choice closes it).
+  and the same on every section (Label gets its width from the right panel, 280 px or a share of a wider window up to 360 px, and a narrow gutter, not from the navigation); there the button opens it over the page for a moment (Esc, a click outside or a choice closes it).
   Collapsed items keep their names as tooltips and in the accessible name.
 - Below 768 px the sidebar is a **drawer** opened by the menu button of the top bar, with a scrim; Esc closes it.
 
@@ -978,8 +978,9 @@ version shown kept no such order, the **?** is outlined and the popover says so.
   image opens, so the bottom rows of a short window are never under the bottom bar; `canvas.layer(name)` gives the container a tool draws into. The fill of the boxes is the `Fill` button of the bottom bar and `O`. Boxes and
   their handles are elements placed in percent of the frame (`components/boxes/box-editor.js`), masks are a second canvas; labels
   are never painted into the image canvas.
-- **Right panel in contextual tabs** (built; 280 px wide from 1100 px up, with a **splitter** on its left edge: drag it
-  or focus it and use the arrow keys (Home and End for the narrowest and the widest, a double click for 280 px) to
+- **Right panel in contextual tabs** (built; from 1100 px up 280 px wide, or 18% of a wider window up to 360 px until it
+  is resized, with a **splitter** on its left edge: drag it
+  or focus it and use the arrow keys (Home and End for the narrowest and the widest, a double click for the default) to
   resize it between 240 and 520 px, the width is kept in the browser; 32 px tabs; class rows are 28 px with no tint
   (a number key, the swatch, the name, the number of images and a check; the selected row has a soft fill and a 2 px
   bar); under the image on a tablet held upright, 768 to 1099 px wide and at least
