@@ -70,6 +70,9 @@ globalThis.fetch = async (url, init = {}) => {
   let data = {};
   if (String(url).endsWith("/views") && method === "GET") {
     data = { views: saved };
+  } else if (method === "PATCH") {
+    Object.assign(saved.find((view) => url.endsWith(view.id)), body);
+    data = saved[0];
   } else if (method === "POST") {
     sent.push(body);
     saved.push({ id: "v2", name: body.name, filter: body.filter });
@@ -178,6 +181,69 @@ def test_choosing_a_view_puts_its_filters_on_the_page_and_changing_a_filter_leav
     assert applied["label"] == "ui.views.applied" and applied["pressed"] == "true"
     assert "tagFilter.set" in applied["names"] and "filters.set" in applied["names"]
     assert shown["left"] == [None, False, "false"]
+
+
+@needs_node
+def test_a_view_with_a_deleted_class_drops_it_once_keeps_the_mark_and_says_so_once():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        saved[0].filter.class_ids = ["c1", "c9"];
+        await mod.restoreView(s);
+        button().click();
+        panel().querySelector(".data-views-apply").click();
+        await settle();
+        const patch = requests.filter((r) => r.method === "PATCH");
+        button().click();
+        panel().querySelector(".data-views-apply").click();
+        await settle();
+        return { patch, filter: s.filter, viewId: s.viewId, stored: saved[0].filter.class_ids,
+          toasts: toasts.textContent, patches: requests.filter((r) => r.method === "PATCH").length };
+        """,
+    )
+    assert [p["body"] for p in shown["patch"]] == [{"filter": shown["patch"][0]["body"]["filter"]}]
+    assert shown["stored"] == ["c1"] and shown["filter"] == {"kind": "class", "classIds": ["c1"]}
+    assert shown["viewId"] == "v1" and shown["patches"] == 1
+    assert shown["toasts"].count("ui.views.gone") == 1
+
+
+@needs_node
+def test_save_is_off_while_the_filters_are_those_of_the_view_applied():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        button().click();
+        panel().querySelector(".data-views-apply").click();
+        button().click();
+        const same = { off: panel().querySelector(".data-views-save").disabled,
+          hint: panel().querySelector(".data-views-hint").textContent };
+        s.nameText = "x";
+        mod.paintViews(s);
+        button().click();
+        button().click();
+        return { same, changed: panel().querySelector(".data-views-save").disabled };
+        """,
+    )
+    assert shown["same"] == {"off": True, "hint": "ui.views.save_same"} and shown["changed"] is False
+
+
+@needs_node
+def test_a_renamed_tag_reads_the_views_again_so_the_view_applied_stays():
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + """
+        button().click();
+        panel().querySelector(".data-views-apply").click();
+        saved[0].filter.tags = ["evening"];   // what the server did
+        s.tags = { names: ["evening"], mode: "any" };
+        await s.followTagRename();
+        return [s.viewId, root.querySelector(".data-views-label").textContent];
+        """,
+    )
+    assert shown == ["v1", "ui.views.applied"]
 
 
 @needs_node

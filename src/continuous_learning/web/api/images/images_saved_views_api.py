@@ -71,9 +71,10 @@ class ViewIn(Strict):
 
 
 class ViewRenameIn(Strict):
-    """Body of ``PATCH .../views/{id}``: the new name."""
+    """Body of ``PATCH .../views/{id}``: a new name, new filters, or both (what is not given stays)."""
 
-    name: str = Field(max_length=TEXT_MAX)
+    name: str | None = Field(None, max_length=TEXT_MAX)
+    filter: ViewFilter | None = None
 
 
 def view_out(view: View) -> ViewOut:
@@ -125,19 +126,20 @@ def save_view(project_id: str, body: ViewIn, projects: ProjectsDep) -> ViewOut:
 
 @router.patch("/projects/{project_id}/views/{view_id}")
 def rename(project_id: str, view_id: str, body: ViewRenameIn, projects: ProjectsDep) -> ViewOut:
-    """Rename a view.
+    """Rename a view, or give it new filters (the values that no longer exist left it).
 
     Args:
         project_id: the project id.
         view_id: the view.
-        body: the new name.
+        body: the new name, the new filters, or both.
         projects: the projects of the workspace.
 
     Returns:
         The view; 404 ``view_not_found``; 409 ``view_name_taken``; 422 ``view_name_empty``,
         ``view_name_too_long`` or ``hidden_character``.
     """
-    return view_out(rename_view(projects, project_id, view_id, body.name))
+    kept = body.filter.model_dump() if body.filter is not None else None
+    return view_out(rename_view(projects, project_id, view_id, body.name, kept))
 
 
 @router.delete("/projects/{project_id}/views/{view_id}")

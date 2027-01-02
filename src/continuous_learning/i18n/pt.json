@@ -5209,6 +5209,8 @@
   "ui.views.applied": "Filtro salvo: {name}",
   "ui.views.empty": "Nenhum filtro salvo. Escolha estado, classe, tags, busca ou sinalização e clique em Salvar estes filtros.",
   "ui.views.save": "Salvar estes filtros",
+  "ui.views.gone": "Saiu do filtro salvo porque não existe mais: {names}.",
+  "ui.views.save_same": "Estes filtros já estão salvos como “{name}”.",
   "ui.views.save_hint": "Escolha um filtro antes: salvar todas as imagens não acrescenta nada.",
   "ui.views.save_title": "Salvar estes filtros",
   "ui.views.save_button": "Salvar",

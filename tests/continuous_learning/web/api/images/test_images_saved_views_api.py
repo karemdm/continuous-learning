@@ -28,6 +28,13 @@ def test_views_are_saved_listed_renamed_and_deleted(client, url):
     assert client.get(url).json() == {"views": []}
 
 
+def test_a_view_gets_new_filters_without_a_new_name(client, url):
+    client.post(url, json={"name": "Night", "filter": {**FILTER, "class_ids": ["c001", "c002"]}})
+    kept = client.patch(f"{url}/v001", json={"filter": {**FILTER, "class_ids": ["c001"]}}).json()
+    assert (kept["name"], kept["filter"]["class_ids"]) == ("Night", ["c001"])
+    assert client.get(url).json()["views"] == [kept]
+
+
 def test_a_wrong_view_is_refused(client, url):
     client.post(url, json={"name": "Night", "filter": {}})
     taken = client.post(url, json={"name": "NIGHT", "filter": {}})

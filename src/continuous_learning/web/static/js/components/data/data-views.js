@@ -116,6 +116,40 @@ export function buildViews(s) {
   const element = el("div", { class: "popover data-views" }, s.viewsButton, s.viewsPanel);
   s.viewsPopover = createPopover({ wrapper: element, button: s.viewsButton, panel: s.viewsPanel, onOpen: () => paintPanel(s) });
   s.tagFilter.element.after(element);
+  s.followTagRename = () => followTagRename(s);
+  paintViews(s);
+}
+
+/**
+ * Read the views again after a tag was renamed (the server renamed it in the views too), so the view applied stays.
+ * @param {Object} s - the state of the page.
+ * @returns {Promise<void>} resolves when the views are read and the chip is drawn.
+ */
+async function followTagRename(s) {
+  await readViews(s);
+  paintViews(s);
+}
+
+/**
+ * Leave the classes that no longer exist out of a view for good: it keeps the rest, stays the view applied and says
+ * once what left (it does not come back at the next use).
+ * @param {Object} s - the state of the page.
+ * @param {Object} view - the view, changed in place.
+ * @returns {Promise<void>} resolves when the view is saved again.
+ */
+async function dropGoneClasses(s, view) {
+  const gone = view.filter.class_ids.filter((id) => !s.classes.some((item) => item.id === id));
+  if (gone.length === 0) {
+    return;
+  }
+  view.filter = { ...view.filter, class_ids: view.filter.class_ids.filter((id) => !gone.includes(id)) };
+  showToast(t("ui.views.gone", { names: gone.join(", ") }), { kind: "info" });
+  try {
+    await api(`${viewsPath(s.project.id)}/${view.id}`, { method: "PATCH", body: { filter: view.filter }, quiet: true });
+  } catch {
+    return;  // the view keeps them on the server; the next use says it again
+  }
+  await readViews(s);
   paintViews(s);
 }
 
@@ -149,6 +183,7 @@ export async function restoreView(s) {
   const view = s.views.find((item) => item.id === wanted);
   if (view) {
     putView(s, view);
+    await dropGoneClasses(s, view);
   } else {
     showToast(t("error.view_not_found"), { kind: "error" });
   }
@@ -188,6 +223,7 @@ function applyView(s, view) {
   s.viewsPopover.close(true);
   putView(s, view);
   showFilter(s);
+  dropGoneClasses(s, view);
 }
 
 /**
@@ -233,9 +269,11 @@ function paintPanel(s) {
   const rows = s.views.map((view) => viewRow(s, view));
   const list = rows.length > 0 ? el("ul", { class: "data-views-list" }, ...rows) : el("p", { class: "muted data-views-empty", text: t("ui.views.empty") });
   const everything = showsEverything(s);
-  const save = el("button", { type: "button", class: "btn btn-secondary btn-sm popover-item data-views-save", disabled: everything }, icon("plus"), el("span", { text: t("ui.views.save") }));
+  const applied = s.views.find((view) => view.id === s.viewId) ?? null;  // the filters are its own: nothing new to save
+  const save = el("button", { type: "button", class: "btn btn-secondary btn-sm popover-item data-views-save", disabled: everything || applied !== null }, icon("plus"), el("span", { text: t("ui.views.save") }));
   save.addEventListener("click", () => askName(s, null));
-  const hint = everything ? el("p", { class: "muted data-views-hint", text: t("ui.views.save_hint") }) : null;
+  const note = everything ? t("ui.views.save_hint") : applied && t("ui.views.save_same", { name: applied.name });
+  const hint = note ? el("p", { class: "muted data-views-hint", text: note }) : null;
   const help = el("p", { class: "muted data-views-help", text: t("ui.views.help") });
   s.viewsPanel.replaceChildren(help, list, el("div", { class: "data-views-foot" }, save, hint));
 }

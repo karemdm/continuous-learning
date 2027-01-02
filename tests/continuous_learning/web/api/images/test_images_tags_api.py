@@ -18,6 +18,14 @@ def test_tags_are_added_removed_and_renamed(client, pid, ids):
     assert tags_of(client, pid) == [{"name": "Dim", "images": 1}]
 
 
+def test_renaming_a_tag_renames_it_in_the_saved_views(client, pid, ids):
+    client.post(f"/api/projects/{pid}/tags/add", json={"ids": ids[:1], "tag": "Night"})
+    views = f"/api/projects/{pid}/views"
+    client.post(views, json={"name": "Dark ones", "filter": {"tags": ["night"]}})
+    client.patch(f"/api/projects/{pid}/tags", json={"tag": "night", "to": "Dusk"})
+    assert client.get(views).json()["views"][0]["filter"]["tags"] == ["Dusk"]
+
+
 def test_a_wrong_tag_is_refused(client, pid, ids):
     url = f"/api/projects/{pid}/tags"
     empty = client.post(f"{url}/add", json={"ids": ids, "tag": "  "})
