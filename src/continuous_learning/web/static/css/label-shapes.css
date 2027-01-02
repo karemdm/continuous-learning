@@ -57,6 +57,14 @@
 @media (min-width: 768px) and (min-height: 1000px) {
   .poly-options { align-content: flex-start; min-block-size: 5rem; }
 }
+/* a shorter window with a narrow stage (1280 px with the queue open): the options of an image with masks fill two rows
+   once two shapes are selected (Merge joins Clean up), so such an image keeps the two rows from the start and a
+   second selected shape never moves the image under the pointer */
+@media (min-width: 768px) and (max-height: 999px) {
+  @container stage-top (max-width: 679px) {
+    .poly-options:has(.poly-clean:not([hidden])) { align-content: flex-start; min-block-size: calc(2 * var(--control-sm) + var(--space-3) + 4px); }
+  }
+}
 .poly-options .segmented > button { min-block-size: calc(var(--control-sm) - 2px); }
 .poly-option { display: inline-flex; align-items: center; gap: var(--space-1); min-block-size: var(--control-sm); cursor: pointer; }
 /* Simplify and Convert to mask of the selected polygon (components/shapes/polygon-convert.js): 28 px, 36 on touch */

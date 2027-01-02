@@ -226,7 +226,7 @@ BUTTONS = """
 const span = (cls = "") => node("span", cls ? { class: cls } : {});
 const clear = node("button", { id: "label-clear" }, span());
 root.append(clear);
-const complete = node("button", { class: "btn btn-primary" }, span("label-long"), span("label-short"));
+const complete = node("button", { class: "btn btn-primary" }, span());
 const withButtons = (boxes, state) => make({
   redo: node("button", {}, span()),
   fillButton: node("button", {}, span(), span("label-fill-value")),
@@ -261,7 +261,7 @@ def test_the_buttons_of_the_bar_carry_their_names_and_hints():
 
 
 @needs_node
-def test_the_complete_button_names_its_action_mark_complete_or_reopen_at_every_width():
+def test_the_complete_button_names_its_action_complete_or_reopen_in_one_word_at_every_width():
     shown = dom_run(
         MODULE,
         SETUP
@@ -272,8 +272,8 @@ def test_the_complete_button_names_its_action_mark_complete_or_reopen_at_every_w
           complete.hasAttribute("aria-pressed"),
           complete.classList.contains("btn-primary"),
           complete.classList.contains("btn-secondary"),
-          complete.querySelector(".label-long").textContent,
-          complete.querySelector(".label-short").textContent,
+          complete.querySelectorAll("span").length,
+          complete.querySelector("span").textContent,
           complete.title,
         ];
         mod.paintButtons(withButtons([{ id: "b1" }], { complete: false }));
@@ -284,8 +284,8 @@ def test_the_complete_button_names_its_action_mark_complete_or_reopen_at_every_w
         return { open, done, unknown: complete.disabled };
         """,
     )
-    mark = ["ui.boxes.complete.mark", "ui.boxes.complete.mark_short"]
-    reopen = ["ui.boxes.complete.reopen"] * 2
+    mark = [1, "ui.boxes.complete.mark"]
+    reopen = [1, "ui.boxes.complete.reopen"]
     # the strip above the image says the state, so the button never repeats it as a pressed toggle
     assert shown["open"] == [False, False, True, False, *mark, "ui.boxes.complete.hint"]
     assert shown["done"] == [False, False, False, True, *reopen, "ui.boxes.complete.hint_done"]

@@ -394,8 +394,7 @@ export function buildBar(s) {
     "button",
     { type: "button", class: "btn btn-secondary label-complete", id: "label-complete" },
     icon("complete"),
-    el("span", { class: "label-long" }),
-    el("span", { class: "label-short" }),
+    el("span"),
   );
   s.q("#label-clear").after(s.completeButton);  // deleting every box is in the head of the Shapes tab
   anchorToasts(s.q(".label-toolbar"), s.signal, s.q(".label-classes"));

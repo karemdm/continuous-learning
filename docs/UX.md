@@ -1019,15 +1019,16 @@ version shown kept no such order, the **?** is outlined and the popover says so.
   Next (`→`) and Last (`End`), icon buttons with a tooltip and an accessible name. Typing a number in the field and
   pressing Enter opens that image (a number past the end opens the last one; Esc puts the position back); First,
   Last and the field read the pages of the list up to that image. On a phone the cluster takes the first row of the
-  bar, the view (zoom, fit, fill) the second and the actions with Mark complete the third.
+  bar, the view (zoom, fit, fill) the second and the actions with Complete the third.
   With boxes it is one row while it fits (the gaps shrink first; a bar too narrow wraps instead of cutting a
-  button, Mark complete at the right end of its row; under 1000 px of bar, a narrow window or a wide side column, the
-  secondary buttons show their icon only): the navigation, zoom, fit,
+  button, Complete at the right end of its row; under 1000 px of bar, a narrow window or a wide side column, the
+  secondary buttons show their icon only; under 760 px, 1280 px with the queue open, the zoom buttons and Full screen
+  give way to their keys and Layers to its icon, so Delete and Complete stay on the row): the navigation, zoom, fit,
   the **Layers** button with the fill step beside the icon (`20%`, mono 12 px, the name and key `O` in the tooltip),
   Undo, Redo, **Delete box** (the selected box only, Delete key), a "more" menu with **Remove all boxes (N)** (danger
-  item, written out, undone from a toast; off with no box, its tooltip says why) and the primary **Mark complete** at the right end, 32 px high (44 px on a
+  item, written out, undone from a toast; off with no box, its tooltip says why) and the primary **Complete** at the right end, 32 px high (44 px on a
   phone, where Delete box leaves the bar for the Shapes row). It names the action while the image is in progress
-  ("Mark complete", one word on a narrow bar) and, once complete, the action that undoes it ("Reopen", secondary, at every
+  ("Complete", the same word at every width) and, once complete, the action that undoes it ("Reopen", secondary, at every
   width): the strip above the image alone says the state. Undo and Redo are their arrows at every width. Toasts of this screen stay
   above the bar (8 px), left aligned with it, one sentence with no "Done" prefix.
   **Copy previous** (issue #1325, boxes; key `Shift + D`, listed in `?`) sits after Redo: an image of a fixed camera has its
@@ -1035,7 +1036,7 @@ version shown kept no such order, the **?** is outlined and the popover says so.
   list that has some (else of the last image the person gave boxes on this screen, since in To label and To review
   the earlier images have none) on this one, as the person's own (`source` human, never a model's), the first one selected, and
   the Info tab says `Copied: 2 boxes from img1.jpg. Not saved yet.` The copy is staged, not saved: a line under the
-  image says so with **Keep copy**, and nothing is written until the person edits a box, marks the image (Mark complete,
+  image says so with **Keep copy**, and nothing is written until the person edits a box, marks the image (Complete,
   Not here) or presses Keep copy; one **Undo** (`Ctrl+Z`, also after the copy was kept) takes the whole copy back, and
   opening another image drops a copy nobody kept. The button is never offered on an image kept to measure (copying would
   take it out of the measure), is off (focusable, a click and its tooltip say why) when no earlier image of the list has
@@ -1049,7 +1050,7 @@ version shown kept no such order, the **?** is outlined and the popover says so.
   `, polygon` or `, mask` in a segmentation type, 44 px rows on a phone, a long list scrolls inside the dialog) and
   the line `3 of 8 selected`. **Copy selected** stages only the ticked objects exactly as the full copy is (selected,
   not saved, one Undo, Keep copy); with none ticked the dialog stays open and says so. On a phone the empty menu of
-  more actions gives its place to the arrow, so Mark complete keeps the row.
+  more actions gives its place to the arrow, so Complete keeps the row.
 - **Canvas**: the image sits on the neutral dark `--canvas` in both themes.
 - **Phones** (built for classify and review): the image takes 46% of the height (375 x 812: 373 px) with the name line
   (position and save state), the current label and the rail floating over it, the tools under it and the classes under
@@ -1129,7 +1130,7 @@ brand fill and border, a polite live region says "Complete, 45 images." and one 
 model. In progress does not count as background." The thumbnail mark is a half-filled circle (In progress, warning colour), a check
 (Complete, ok colour) or an empty circle (No object); the icon is never alone, the tooltip and the aria text say the state. Empty
 states: "No image in progress. Images with boxes that are not marked complete appear here.", "No image marked complete yet.", "No
-image marked as having no object." The export dialog says how many of the labeled images are in each state. The two counts differ on purpose and each screen says why: Label counts the labeled images (In progress included, "1 of 4 labeled"), while Models > Train counts only the Complete and No object ones, because only they teach the model; with none yet it says "No complete images yet. Boxes teach the model once their image is marked Complete in Label.", and the line about the images In progress says they stay out until they are marked Complete. In Label the Shapes footer of an image not marked complete says it does not teach the model yet, and the tooltip of **Mark complete** says what the mark does.
+image marked as having no object." The export dialog says how many of the labeled images are in each state. The two counts differ on purpose and each screen says why: Label counts the labeled images (In progress included, "1 of 4 labeled"), while Models > Train counts only the Complete and No object ones, because only they teach the model; with none yet it says "No complete images yet. Boxes teach the model once their image is marked Complete in Label.", and the line about the images In progress says they stay out until they are marked Complete. In Label the Shapes footer of an image not marked complete says it does not teach the model yet, and the tooltip of **Complete** says what the mark does.
 
 **Class filter** (Data and Label): shows one or more classes, **inside the segment that is selected** (To label, Suggestions
 to review or Labeled), so the counts of the segments and of the level chips are of the classes chosen. It is a view, never a
@@ -1237,15 +1238,15 @@ it back. Delete and Delete box reject the selected suggested box when no box of 
 
 **Complete and "not here"** (built for boxes; family contract 2.4): without a negative signal a missing box is
 unknown, never background. The image state is shown with an icon and a word in the strip over the image and in
-the Shapes footer: Unknown (nothing marked), Has boxes, Complete. **Mark complete** (bottom bar, `Ctrl+Enter`, toggles
+the Shapes footer: Unknown (nothing marked), Has boxes, Complete. **Complete** (bottom bar, `Ctrl+Enter`, toggles
 to the pressed "Complete") says every object of every class is drawn, so the rest of the image teaches background; with
 "Go to the next image" on, the next image opens. While a suggested box of the image waits for an answer the image is
 not marked: a message asks to accept (Enter or A) or reject (X) it first (or to bring it back with Show more when the
-bar hides it), because a pending suggestion contradicts "nothing else here". Answering the last suggested box keeps the image open with a message to draw what is still missing and Mark complete; only Mark complete opens the next image. `N` marks the current class **not here** on the image (refused with a
+bar hides it), because a pending suggestion contradicts "nothing else here". Answering the last suggested box keeps the image open with a message to draw what is still missing and Complete; only Complete opens the next image. `N` marks the current class **not here** on the image (refused with a
 message when the class has boxes there; drawing a box of an absent class removes the mark); the Shapes footer lists
 those classes as chips with a remove button. The strip over the image is always 36 px high (state word, count, and
 for a selected box its chip), so the image never moves when the first box is drawn or the next image has boxes. An
-image with no boxes shows "Unknown" and "No boxes" on one line (never wrapped); *Mark complete* (`Ctrl+Enter`) in
+image with no boxes shows "Unknown" and "No boxes" on one line (never wrapped); *Complete* (`Ctrl+Enter`) in
 the bottom bar marks it complete with no boxes, with a toast "Marked complete. Undo" (5 s) that undoes
 it even after the next image opened; `Ctrl+Z` and the Undo button do the same while the image on screen has nothing to undo (they go back to the image that was marked and take the mark off, as in classes). "No boxes yet. Draw one (B)." is said once, in the empty Shapes tab. The how-to
 line ("Draw a box (B): it gets the class ... Keys 1 to 9 change the class.") shows in the strip only until the first
