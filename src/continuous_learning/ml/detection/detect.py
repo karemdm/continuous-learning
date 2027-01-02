@@ -95,6 +95,7 @@ from continuous_learning.ml.detection.box_levels import (
     missing_images,
     score_calibration,
     validation_outcomes,
+    wrong_too_often,
 )
 from continuous_learning.ml.detection.box_order import box_order
 from continuous_learning.ml.detection.box_predictions import (
@@ -345,6 +346,7 @@ def calibrate_levels(run: DetectRun) -> None:
     if run.calibration["status"] != LIKELY_OK:  # what is missing, as a hint for the screen
         counted = sum(1 for line in [*run.trained_on, *run.validation] if line["complete"] or line["absent"])
         run.calibration["more_images"] = missing_images(*outcomes, counted)
+        run.calibration["wrong_too_often"] = wrong_too_often(*outcomes)
         run.calibration["images_left"] = len(run.targets)  # the images that can still be labelled
 
 

@@ -140,6 +140,22 @@ def test_the_hint_of_the_missing_images_is_an_estimate_and_says_when_the_project
 
 
 @needs_node
+def test_too_few_answers_whose_best_boxes_are_wrong_too_often_say_so_instead_of_asking_for_more_images():
+    shown = dom_run(
+        MODULE,
+        BAR
+        + """
+        const reason = bar.element.querySelector(".threshold-reason");
+        bar.setBatch(0, { status: "too_few_examples", more_images: null, images_left: 26, wrong_too_often: true });
+        const wrong = reason.textContent;
+        bar.setBatch(0, { status: "too_few_examples", more_images: null, images_left: 26 });
+        return [wrong, reason.textContent];
+        """,
+    )
+    assert shown == ["ui.boxreview.likely.unreachable", "ui.boxreview.likely.too_few"]
+
+
+@needs_node
 def test_the_bar_of_the_threshold_keeps_its_place_when_the_last_suggestion_is_answered():
     # the bar went away and the image grew into its room, so the image moved
     shown = dom_run(

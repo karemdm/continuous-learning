@@ -15,7 +15,8 @@ def likely_calibration(project_dir: Path, number: int | None) -> JsonObject | No
         number: the version, or None.
 
     Returns:
-        ``{status, more_images, images_left}`` (the last two None when the card does not say); None without
+        ``{status, more_images, images_left, wrong_too_often}`` (``more_images`` and ``images_left`` None and
+        ``wrong_too_often`` False when the card does not say); None without
         a version or a calibration on its card.
     """
     if number is None:
@@ -33,4 +34,5 @@ def likely_calibration(project_dir: Path, number: int | None) -> JsonObject | No
         "status": found["status"],
         "more_images": more if isinstance(more, int) else None,
         "images_left": left if isinstance(left, int) else None,
+        "wrong_too_often": found.get("wrong_too_often") is True,
     }

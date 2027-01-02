@@ -76,6 +76,7 @@ def test_a_training_makes_a_version_with_answers_and_a_card_measured_on_the_refe
     likely = card["levels"]["likely"]
     assert likely["status"] != "calibrated" and "more_images" in likely  # the hint of what is missing
     assert likely["more_images"] is None or likely["more_images"] >= 1
+    assert isinstance(likely["wrong_too_often"], bool)  # no number because the best boxes are wrong
     assert likely["images_left"] >= 0  # what the project still holds to label
     assert card["licences"] == ["Apache-2.0"] and card["research_only"] is False
     assert card["artefact"]["files"] == ["weights/fake.json"] and card["artefact"]["bytes"] > 0
