@@ -413,10 +413,15 @@ def test_the_class_chip_of_the_review_strip_keeps_its_name_on_a_narrow_strip():
     # the answers squeezed the chip to one letter: they take their short words
     css = read_label_css()
     assert ".label-current > .suggest-chip { max-inline-size: 20rem;" in css
-    # the score is never cut: the anomaly threshold goes first, then the word of the level with its dot
+    # the score and the word of the level are never cut: the anomaly threshold and the icon give way
     chip = ".label-current > .suggest-chip"
-    assert f"@container (max-width: 600px) {{\n  {chip} .suggest-threshold {{ display: none; }}" in css
-    assert f"@container (max-width: 500px) {{\n  {chip} .suggest-word {{ display: none; }}" in css
+    narrow = "@container (max-width: 600px) {\n  .label-current { padding-inline: var(--space-2); }\n"
+    assert f"{narrow}  {chip} .suggest-threshold {{ display: none; }}" in css
+    assert "@container (max-width: 480px) {\n  .label-current > .answer-buttons .btn { padding-inline:" in css
+    # while a box is edited the word goes and the icon says the level
+    no_icon = ".label-current:not(:has(.current-editing)) > .suggest-chip .suggest-icon"
+    assert f"{no_icon} {{ display: none; }}" in css
+    assert f"{chip} .suggest-word {{ display: none; }}" not in css
     assert ".suggest-score { flex: none;" in css
     assert '.suggest-word:has(+ .suggest-score)::after { content: "·";' in css
     # the file name gives way before the chip of a suggestion

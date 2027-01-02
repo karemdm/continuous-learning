@@ -11,8 +11,8 @@
  *   alone: Likely has a check, Uncertain a triangle, Don't know a question mark; Don't know offers no class.
  * - Beside the level, the model score as a decimal with the mark of the language ("Likely · 0.82"), never a
  *   percentage; its tooltip says it is a score of the model, not a probability (`addScore`). An anomaly suggestion
- *   says its score and the threshold ("0.73 · threshold 0.50"; the threshold gives way first on a narrow strip, the
- *   tooltip says it whole); a suggestion without a score says "—". An image kept to measure never shows a score.
+ *   names its score and says the threshold ("score 0.73 · threshold 0.50"; the threshold gives way on a narrow strip,
+ *   the tooltip says it whole); a suggestion without a score says "—". An image kept to measure never shows a score.
  * @module components/provenance-chip
  */
 
@@ -109,7 +109,8 @@ export function suggestionChip(item, level, extra = "", rejected = [], anomaly =
  *   none: a hard mask, "None of these"); in the anomaly type how different from Normal the image is, with the
  *   threshold of the version on that scale (null without one).
  * @returns {{text: string, said: string, threshold?: string}} for example `{text: "0.82", said: "Model score 0.82:
- *   ..."}`, or "—" and why; in the anomaly type also the words of the threshold ("threshold 0.50").
+ *   ..."}`, or "—" and why; in the anomaly type the named score ("score 0.73") and the words of the threshold
+ *   ("threshold 0.50").
  */
 export function scoreWords(score) {
   if (score.anomaly) {
@@ -117,7 +118,8 @@ export function scoreWords(score) {
       return { text: "—", said: t("ui.learn.score.said_no_threshold") };
     }
     const values = { score: formatDecimal(score.value), threshold: formatDecimal(score.threshold) };
-    return { text: values.score, threshold: t("ui.learn.score.threshold", values), said: t("ui.learn.score.said_anomaly", values) };
+    // the word names the number: an anomaly score says how different from Normal, not how sure the model is
+    return { text: t("ui.learn.score.anomaly_short", values), threshold: t("ui.learn.score.threshold", values), said: t("ui.learn.score.said_anomaly", values) };
   }
   if (score.value == null) {
     return { text: "—", said: t("ui.learn.score.said_none") };

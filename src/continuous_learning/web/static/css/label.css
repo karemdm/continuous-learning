@@ -315,13 +315,15 @@
   .label-current { gap: var(--space-2); }
   .label-current > .suggest-chip { max-inline-size: 20rem; overflow: hidden; white-space: nowrap; }
 }
-/* a narrower strip leaves the threshold of an anomaly score to the tooltip, then says the level by its icon and the
-   score alone (the word and its dot are in the tooltip) */
+/* a narrower strip leaves the threshold of an anomaly score to the tooltip and the level to its word (the icon goes)
+   and trims its padding; the word of the level and the score stay at every width (the class name gives way first) */
 @container (max-width: 600px) {
+  .label-current { padding-inline: var(--space-2); }
   .label-current > .suggest-chip .suggest-threshold { display: none; }
+  .label-current:not(:has(.current-editing)) > .suggest-chip .suggest-icon { display: none; }
 }
-@container (max-width: 500px) {
-  .label-current > .suggest-chip .suggest-word { display: none; }
+@container (max-width: 480px) {
+  .label-current > .answer-buttons .btn { padding-inline: var(--space-2); }  /* the score of the chip stays whole */
 }
 /* the sentence of an image with no label is the only help of a first image: on a narrow strip it takes two smaller
    lines inside the 36 px instead of being cut (the full text is also its tooltip); a phone wraps the strip */
