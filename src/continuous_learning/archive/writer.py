@@ -24,7 +24,6 @@ from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 
-from continuous_learning.archive.ahead import in_order
 from continuous_learning.archive.contents import (
     VIDEOS,
     WEIGHTS,
@@ -57,7 +56,7 @@ from continuous_learning.core.errors_projects import DiskFull
 from continuous_learning.core.job_entry import Cancelled
 from continuous_learning.core.phases import IMAGES, LABELS, PROJECT_FILES
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.media.image_parallel import AHEAD_PER_WORKER, worker_count
+from continuous_learning.core.threads import AHEAD_PER_WORKER, in_order, worker_count
 from continuous_learning.ml.catalog.families import Families
 from continuous_learning.ml.versions.models import MODELS_FOLDER
 from continuous_learning.projects.projects import Projects
@@ -365,7 +364,8 @@ class ArchiveWriter:
             False when the export was cancelled.
         """
         read = partial(read_image_files, project_dir, masks=masks)
-        for (_, count), files in zip(batch, in_order(read, [image_id for image_id, _ in batch]), strict=True):
+        reads = in_order(read, [image_id for image_id, _ in batch], name="archive")
+        for (_, count), files in zip(batch, reads, strict=True):
             if cancelled():
                 return False
             for planned, raw in files:
@@ -388,7 +388,7 @@ class ArchiveWriter:
             False when the export was cancelled.
         """
         first = total - len(files)
-        for done, read in enumerate(in_order(read_stored, files), start=first + 1):
+        for done, read in enumerate(in_order(read_stored, files, name="archive"), start=first + 1):
             if cancelled():
                 return False
             if read.state:

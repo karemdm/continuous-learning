@@ -6,10 +6,10 @@ import io
 import os
 import shutil
 import tempfile
-from collections import deque
-from collections.abc import Iterator, Mapping, Sequence
-from concurrent.futures import Future, ThreadPoolExecutor
+from collections.abc import Mapping, Sequence
+from contextlib import closing
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from typing import BinaryIO
 
@@ -17,6 +17,7 @@ from continuous_learning.core.errors_data import ImageRefused
 from continuous_learning.core.errors_projects import DiskFull, ProjectBusy
 from continuous_learning.core.job_entry import Cancelled, Progress
 from continuous_learning.core.storage import replace_file, utc_now
+from continuous_learning.core.threads import in_order
 from continuous_learning.data.media.image_collect import (
     batch_size,
     clean_upload_name,
@@ -26,7 +27,7 @@ from continuous_learning.data.media.image_collect import (
     now_group,
     upload_folder,
 )
-from continuous_learning.data.media.image_parallel import AHEAD_PER_WORKER, Prepared, Probe, worker_count
+from continuous_learning.data.media.image_parallel import Prepared, Probe
 from continuous_learning.data.media.image_store import ImageStore
 from continuous_learning.data.media.masks import BMP_SUFFIX, Pairs, convert_bmp, find_pairs, read_mask
 from continuous_learning.data.media.thumbnails import FORMATS, ImageInfo, read_image
@@ -202,56 +203,37 @@ class ImageIngest(ImageStore):
         run.report.masks_unsure += len(pairs.ambiguous)
         images = [position for position in range(len(candidates)) if position not in pairs.masks]
         total = len(images)  # the progress counts images; masks go with their image
-        workers = worker_count()
-        upcoming = iter(images)
-        pending: deque[tuple[int, Future[Prepared]]] = deque()
         if progress:
             progress(0, total)
+        prepare = partial(self._prepare_at, candidates, run.known)
         try:
-            with ThreadPoolExecutor(workers, thread_name_prefix="import") as pool:
-                try:
-                    for done in range(1, total + 1):
-                        self._submit_ahead(
-                            pool, pending, upcoming, candidates, run, workers * AHEAD_PER_WORKER
-                        )
-                        if cancelled and cancelled():
-                            run.report.cancelled = True
-                            break
-                        position, future = pending.popleft()
-                        self._take(project_id, candidates, position, future.result(), masks_of, run)
-                        if progress:
-                            progress(done, total)
-                finally:
-                    for _, future in pending:
-                        future.cancel()  # files not started; the running ones end before the pool closes
+            # closing: the files not started are dropped and the running ones end before the index is written
+            with closing(in_order(prepare, images, name="import")) as prepared:
+                for done, (position, ready) in enumerate(prepared, start=1):
+                    if cancelled and cancelled():
+                        run.report.cancelled = True
+                        break
+                    self._take(project_id, candidates, position, ready, masks_of, run)
+                    if progress:
+                        progress(done, total)
         finally:
             self._commit(project_id, run)
         return run.report
 
-    def _submit_ahead(
-        self,
-        pool: ThreadPoolExecutor,
-        pending: deque[tuple[int, Future[Prepared]]],
-        upcoming: Iterator[int],
-        candidates: Sequence[Candidate],
-        run: ImportRun,
-        ahead: int,
-    ) -> None:
-        """Give the threads the next files, so that ``ahead`` of them are prepared or being prepared.
+    def _prepare_at(
+        self, candidates: Sequence[Candidate], known: Mapping[str, ImageRecord], position: int
+    ) -> tuple[int, Prepared]:
+        """Prepare one file of the import by its position (runs on a thread of the pool).
 
         Args:
-            pool: the threads.
-            pending: the files given and not taken yet, in order (filled here).
-            upcoming: the positions of the images not given yet.
             candidates: every file of the import.
-            run: the state of the import (its images tell which bytes need no store).
-            ahead: how many files to keep given.
+            known: the images of the project so far (only read).
+            position: the position of the file among ``candidates``.
+
+        Returns:
+            The position and what ``_prepare`` gave.
         """
-        while len(pending) < ahead:
-            position = next(upcoming, None)
-            if position is None:
-                return
-            pending.append((position, pool.submit(self._prepare, candidates[position], run.known)))
+        return position, self._prepare(candidates[position], known)
 
     def _prepare(self, candidate: Candidate, known: Mapping[str, ImageRecord]) -> Prepared:
         """Hash a file and store it when the project does not have its bytes (runs on a thread of the pool).

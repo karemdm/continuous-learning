@@ -30,7 +30,6 @@ from collections.abc import Generator
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from continuous_learning.archive.ahead import in_order
 from continuous_learning.archive.contents import weight_files
 from continuous_learning.archive.label_files import (
     ProjectClassIds,
@@ -58,6 +57,7 @@ from continuous_learning.core.errors_projects import NameTaken
 from continuous_learning.core.job_entry import Cancelled
 from continuous_learning.core.scheduler import JOB_COUNTER
 from continuous_learning.core.storage import JsonObject, utc_now, write_bytes
+from continuous_learning.core.threads import in_order
 from continuous_learning.data.importing.video_ingest import VIDEOS_FOLDER
 from continuous_learning.data.media.image_trash_file import TRASH_FILE
 from continuous_learning.labeling.classes.constants import LABELS_FOLDER
@@ -490,7 +490,7 @@ class ArchiveImport:
         remap = JobRemap(old_ids, lambda: self.projects.workspace.next_id(JOB_COUNTER))
         names = sorted(name for name in self.manifest.files if name.startswith(PROJECT_PREFIX))
         staged = self.staged_files(names, staging, remap, naming)
-        for done, _ in enumerate(in_order(write_staged, staged), start=1):
+        for done, _ in enumerate(in_order(write_staged, staged, name="archive"), start=1):
             if cancelled():
                 return False
             progress(done, len(names), "project")
@@ -568,7 +568,8 @@ class ArchiveImport:
         """
         store = self.projects.workspace.root / STORE_FOLDER
         names = sorted(name for name in self.manifest.files if name.startswith(IMAGES_PREFIX))
-        for done, _ in enumerate(in_order(write_store_file, self.store_items(names, store)), start=1):
+        written = in_order(write_store_file, self.store_items(names, store), name="archive")
+        for done, _ in enumerate(written, start=1):
             if cancelled():
                 return False
             progress(done, len(names), "images")

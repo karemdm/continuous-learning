@@ -11,9 +11,10 @@ import pytest
 from PIL import Image
 from tests.continuous_learning.data.media.conftest import codes, import_files, index_file, names, write_mask
 
+from continuous_learning.core import threads
 from continuous_learning.core.errors_data import ImageRefused
 from continuous_learning.core.errors_projects import DiskFull, ProjectBusy, ProjectNotFound
-from continuous_learning.data.media import image_ingest, image_parallel, thumbnails
+from continuous_learning.data.media import image_ingest, thumbnails
 from continuous_learning.data.media.image_collect import collect
 from continuous_learning.data.media.images import Images
 
@@ -179,7 +180,7 @@ def test_empty_import_reports_zero_total(store, pid):
 def test_a_failure_in_the_middle_keeps_what_was_done_and_clears_busy(
     store, projects, pid, src, make_image, monkeypatch
 ):
-    monkeypatch.setattr(image_parallel, "MAX_WORKERS", 1)  # one thread: the third call is the third file
+    monkeypatch.setattr(threads, "MAX_WORKERS", 1)  # one thread: the third call is the third file
     for n in range(4):
         make_image(src / f"{n}.png", seed=n)
     real = image_ingest.read_image

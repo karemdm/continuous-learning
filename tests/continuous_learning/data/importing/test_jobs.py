@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from continuous_learning.core import folder_walk
+from continuous_learning.core import folder_walk, threads
 from continuous_learning.core.errors_projects import ImportInProgress
 from continuous_learning.data.importing import jobs
 from continuous_learning.data.importing.import_resume import earlier_file, read_earlier, uploads_folder
@@ -199,7 +199,7 @@ def test_cancelling_a_running_import_leaves_the_project_consistent(
     root = tmp_path / "many"
     for number in range(30):
         make_image(root / f"{number:02d}.jpg", seed=number)
-    monkeypatch.setattr(images_module, "worker_count", lambda: 1)  # the files are read in order
+    monkeypatch.setattr(threads, "worker_count", lambda: 1)  # the files are read in order
     spy = StopAt(5, images_module.read_image)
     monkeypatch.setattr(images_module, "read_image", spy)
     job = jobs.submit_import_folder(queue, store, pid, check_folder(str(root)))
@@ -334,7 +334,7 @@ def test_a_cancelled_import_keeps_the_images_it_added_in_the_task(
     root = tmp_path / "many"
     for number in range(30):
         make_image(root / f"{number:02d}.jpg", seed=number)
-    monkeypatch.setattr(images_module, "worker_count", lambda: 1)  # the files are read in order
+    monkeypatch.setattr(threads, "worker_count", lambda: 1)  # the files are read in order
     spy = StopAt(5, images_module.read_image)
     monkeypatch.setattr(images_module, "read_image", spy)
     job = jobs.submit_import_folder(queue, store, pid, check_folder(str(root)), target=tasks.target(pid))
@@ -370,7 +370,7 @@ def test_a_cancelled_import_resumed_goes_on_after_the_images_it_finished(
     root = tmp_path / "many"
     for number in range(30):
         make_image(root / f"{number:02d}.jpg", seed=number)
-    monkeypatch.setattr(images_module, "worker_count", lambda: 1)  # the files are read in order
+    monkeypatch.setattr(threads, "worker_count", lambda: 1)  # the files are read in order
     spy = StopAt(5, images_module.read_image)
     monkeypatch.setattr(images_module, "read_image", spy)
     queue.remakes.add(jobs.RESUME_FOLDER, partial(jobs.resume_import_folder, queue, store, tasks))
@@ -399,7 +399,7 @@ def test_a_running_import_keeps_what_the_index_holds_so_a_kill_loses_nothing(
     root = tmp_path / "many"
     for number in range(10):
         make_image(root / f"{number:02d}.jpg", seed=number)
-    monkeypatch.setattr(images_module, "worker_count", lambda: 1)  # the files are read in order
+    monkeypatch.setattr(threads, "worker_count", lambda: 1)  # the files are read in order
     monkeypatch.setattr(images_module, "batch_size", lambda known: 2)  # the index is written every 2 images
     spy = StopAt(6, images_module.read_image)
     monkeypatch.setattr(images_module, "read_image", spy)
@@ -458,7 +458,7 @@ def test_a_paused_upload_resumed_goes_on_after_the_images_it_finished(
 ):
     data = [make_image(tmp_path / f"{n:02d}.jpg", seed=n).read_bytes() for n in range(12)]
     spooled = store.spool_uploads(pid, [(f"{n:02d}.jpg", io.BytesIO(data[n])) for n in range(12)])
-    monkeypatch.setattr(images_module, "worker_count", lambda: 1)  # the files are read in order
+    monkeypatch.setattr(threads, "worker_count", lambda: 1)  # the files are read in order
     spy = StopAt(5, images_module.read_image)
     monkeypatch.setattr(images_module, "read_image", spy)
     queue.remakes.add(jobs.RESUME_UPLOADS, partial(jobs.resume_import_uploads, queue, store, tasks))
