@@ -1,1 +1,0 @@
-- Data > Curation names the checks that wait for the embeddings in one line with a button to the Map instead of showing a dead tile for each, and the Versions tab points to Evaluate for the better-version advice instead of repeating it.

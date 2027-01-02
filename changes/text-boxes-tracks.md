@@ -1,1 +1,0 @@
-- Fixed: boxes found from a text on the frames of a video get a track, like the boxes a version suggests.

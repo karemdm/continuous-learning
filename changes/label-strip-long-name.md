@@ -1,1 +1,0 @@
-- A long file name no longer cuts the hint and the class of the next box in the Label strip.

@@ -1,1 +1,0 @@
-- Label: the chip of a suggestion keeps the word of its level beside the score at every width, names an anomaly score ("score 0.00") and its tooltip says why a high score can still be Uncertain.

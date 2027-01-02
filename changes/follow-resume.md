@@ -1,1 +1,0 @@
-- Fixed: a Follow with SAM 2.1 goes back to the queue when the app stops and can be resumed after a cancel, like the other jobs, instead of failing as interrupted.

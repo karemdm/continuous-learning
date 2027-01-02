@@ -1,1 +1,0 @@
-- Label gives the image more height in short windows: the reason no suggestion is Likely yet and what Mark complete does sit behind a "?" in the bar of the suggestions, Mark complete stays on the row of the image buttons at 1280 px, and a window under 900 px tall keeps no empty row for messages under the bar.

@@ -1,1 +1,0 @@
-- Data: the selection bar keeps its main actions on one row, the less used ones (Export, Tags, Move to task, Flag) sit in one More menu, the two counts of the keep and example buttons say what they count, and Suggest by text names and sends only the selected images nobody labeled.

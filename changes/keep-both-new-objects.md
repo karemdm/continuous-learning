@@ -1,1 +1,0 @@
-- Fixed: with two tabs on one image, Keep both changes keeps every object both tabs added; one whose id the other tab took gets a new id.

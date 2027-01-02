@@ -1,1 +1,0 @@
-- Fixed: Suggest by text and OWLv2 start faster: the network is no longer filled with random weights before the downloaded ones are loaded.

@@ -11,6 +11,63 @@ Until a release, each change is a fragment in [`changes/`](changes/README.md), o
 
 ## Unreleased
 
+## 0.5.22 - 2027-01-02
+
+- Export offers MOT and CVAT for video 1.1 for boxes when the project has videos, with a list to choose the video whose frames and tracks are written.
+- The import with boxes also reads the tracks of a video (MOT or CVAT for video): a preview with the video, its tracks and the class mapping, then the boxes are set on its frames.
+- Import the tracks of a video back from MOT or CVAT for video 1.1 onto the frames of the video with the same name and frame count.
+- Fixed: importing a project archive whose label file or manifest is nested too deep now says the archive is damaged instead of failing with an unexpected error, and a label file with an integer no file of the app holds is refused the same way.
+- The import command of the CLI now names the files it refused and why, a few per reason and how many more.
+- Data > Curation names the checks that wait for the embeddings in one line with a button to the Map instead of showing a dead tile for each, and the Versions tab points to Evaluate for the better-version advice instead of repeating it.
+- Curation: the line about checks that wait for embeddings reads as a sentence, the tiles fill whole rows, each check opens on one sentence with the rest behind Details, and the role of an image is plain text.
+- Data: the selection bar keeps its main actions on one row, the less used ones (Export, Tags, Move to task, Flag) sit in one More menu, the two counts of the keep and example buttons say what they count, and Suggest by text names and sends only the selected images nobody labeled.
+- Dialogs without an action show only the X (no duplicate Close and no empty footer); the mask clean-up reads "Remover buracos e pedaços" with a full sentence and says why nothing can be removed; following a track offers "Download and follow"; the palette shows its result count and names each project's types and the open one.
+- The export of the tracks of a video (MOT, CVAT for video) says when the project has no video, when `--video` is missing and when its id is wrong, and lists the video ids with their names.
+- Label: Fill between keyframes is off until the track has two keyframes, says so when nothing was filled, and a fill or follow that leaves the frame on screen as it was keeps its undo history.
+- Fixed: a Follow with SAM 2.1 goes back to the queue when the app stops and can be resumed after a cancel, like the other jobs, instead of failing as interrupted.
+- Fixed: the Data grid draws the new suggestions and their count on each tile right after Suggest by text or a version suggested, without reloading the page.
+- The CLI and the app say "N labels on images already in the project" for a labeled import into images the project has, and the learn messages say what to do with no classes and why a kept-to-measure count is one lower.
+- Export and Data: the image formats leave the boxes a track filled or followed that nobody confirmed out and count them, and Reserve to measure counts only the images the server can keep and says how many it refused.
+- Following an object again, or filling a track, now takes its old held objects away also where the object is lost or its class is marked absent, and writes mask files only for frames that take them.
+- Fixed: with two tabs on one image, Keep both changes keeps every object both tabs added; one whose id the other tab took gets a new id.
+- Label gives the image more height in short windows: the reason no suggestion is Likely yet and what Mark complete does sit behind a "?" in the bar of the suggestions, Mark complete stays on the row of the image buttons at 1280 px, and a window under 900 px tall keeps no empty row for messages under the bar.
+- The Label screen now shows a class made elsewhere (Settings, another tab) when you come back to it, and each options panel of the polygon, brush and segment tools has its own name for screen readers.
+- A long file name no longer cuts the hint and the class of the next box in the Label strip.
+- Label keeps more of the window for the image: in review at 1024 px the option of the images kept to measure shares the row of the segments and the suggestion bar is one row; at 1920 px Mark complete stays on the row of the image buttons; a complete image offers Reopen, and the strip above the image alone says Complete.
+- Label: at 1280 px with the queue open the bar under the image keeps one row (Delete and Complete included; the zoom buttons and Full screen give way to their keys), Complete has one word at every width, and selecting a second mask no longer moves the image.
+- Fixed: when a version of boxes or masks has few checked answers and even its best ones are wrong too often, the review bar says so instead of asking to mark more images complete.
+- Map: a grey map and a line show while it is read, the map fits the window at 1280x800, the options button has a settings icon and no hint, and no scope is offered before the images are embedded.
+- Suggest with a det-matching-ntt version reads each image once: its guided regions reuse the decoded image, the DINOv2 tokens and the SAM 2.1 embedding of its automatic regions.
+- Label: the explanation of the orders opens leftward from its "?", so at 1024 px it stays inside the window.
+- Fixed: Suggest by text and OWLv2 start faster: the network is no longer filled with random weights before the downloaded ones are loaded.
+- Label and Data: All images is the fourth segment of the one segment group, the level and state chips have no "All" chip of their own (the pressed chip pressed again shows them all), and the selected tile of the review list keeps its class and level.
+- Settings > Shortcuts shows Reset only on a key you changed, keeps the rows narrow, drops the duplicate Show shortcuts button and says which keys are fixed; Storage writes each cache folder as a line and keeps one Copy path, on the data folder.
+- Polygon and mask import: choosing a format that does not fit the path now says so in plain words (a folder needs YOLO-seg, LabelMe or PNG masks; a file needs COCO, CVAT XML or LabelMe) without naming formats the dialog does not offer, and the path typed stays when another format is picked.
+- Label: the chip of a suggestion keeps the word of its level beside the score at every width, names an anomaly score ("score 0.00") and its tooltip says why a high score can still be Uncertain.
+- Fixed: suggestions of a video on the frames before a person's tracked object take its track, so one object keeps one track on both sides of the keyframe.
+- Fixed: on the Label screen, a box found from a text can be accepted, corrected or rejected next to the suggestions of a version (each answer now carries the run of its own box).
+- Fixed: boxes found from a text on the frames of a video get a track, like the boxes a version suggests.
+- The consent to download the files of Suggest by text names only the files still missing, as "OWLv2 text tokenizer", instead of repeating the model name for every file.
+- Fixed: Suggest by text queues a second request with other images or texts as its own job, instead of answering it with the job already waiting or running.
+- Fixed: Suggest by text stopped by a restart goes on from the images it had finished instead of starting again from the first one.
+- Suggest by text: a missing OWLv2 component is said at the top of the dialog, before the click, with the link to App settings > Components; classes named only by a number start with an empty text, a Clear all button empties every text, and Components now lists Suggest by text among what uses OWLv2.
+- Data: the selection can ask for box suggestions from a text per class, starting from the class names and remembered per project.
+- Fixed: Suggest by text adds its boxes beside the suggestions of the current version instead of replacing them, leaves an image where it finds no box as it was, and its message counts those images apart.
+- Fixed: Suggest by a version keeps the pending boxes found from a text, and Undo of an accepted one gives its text back.
+- Fixed: when every suggestion to review was found from a text, the review bar says they stay Uncertain instead of describing the version, and each box found from a text tells its text.
+- Fixed: a track file larger than 32 MB is refused at once with a message that gives the limit, and a MOT file is read line by line, so one preview no longer takes many times the size of a large file in memory.
+- Fixed: a track file (MOT or CVAT for video) with a malformed number no longer fails with an unexpected error, and a box whose track is not a whole number from 1 to 1,000,000 is refused with its own reason instead of being imported without its track.
+- The import of the tracks of a video (MOT, CVAT for video) now runs as a job: it shows in Activity with its progress, can be cancelled and resumed, and `continuous-learning import tracks` imports a track file from the command line; its result gives the frames of the video as the preview does.
+- Tracks get remappable keys: Shift+O starts a track, Shift+I fills it, Shift+K and Shift+L follow it back and ahead; the chip of a tracked object shows only its ID and Follow says when it reached its frame limit.
+- Label: the side panel takes a share of a wide window, the details of a box row are never covered, Delete all is in words, and a line under Follow says it uses SAM 2.1; the instructions box of project Settings keeps a readable width.
+- Export of a project of boxes with a video lists MOT and CVAT XML (for video) in its menu, and Browse in the import of tracks picks a CVAT XML or MOT file as well as a folder.
+- The keys of the Curation map, the errors of a version, Compare and the sample of Accept the Likely work by the physical key on every keyboard layout, are listed in Settings > Shortcuts and can be changed there.
+- Internal: a test that mirrors the shared class choices of the import routes.
+- Internal: update three tests to the All images segment, the held image field and the track panel queue.
+- Internal: register the error codes of the export of video tracks.
+- Internal: one ordered read-ahead loop on threads (`in_order` in `core/threads.py`) serves the image import and the archive.
+- Internal: the boxes summary test checks the wrong-too-often field.
+
 ## 0.5.21 - 2027-01-01
 
 - Export the frames of one video with the tracks of their boxes as MOT or CVAT for video 1.1.

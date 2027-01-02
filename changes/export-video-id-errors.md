@@ -1,1 +1,0 @@
-- The export of the tracks of a video (MOT, CVAT for video) says when the project has no video, when `--video` is missing and when its id is wrong, and lists the video ids with their names.

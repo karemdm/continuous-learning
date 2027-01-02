@@ -1,1 +1,0 @@
-- Suggest by text: a missing OWLv2 component is said at the top of the dialog, before the click, with the link to App settings > Components; classes named only by a number start with an empty text, a Clear all button empties every text, and Components now lists Suggest by text among what uses OWLv2.
