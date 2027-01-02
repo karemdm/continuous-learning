@@ -78,6 +78,7 @@ export function setEngine(s, next) {
  */
 export function paintOptions(s) {
   s.options.hidden = !active(s);
+  s.options.setAttribute("aria-label", t("ui.sam.options"));
   s.surface.classList.toggle("is-sam-busy", active(s) && (s.status === "preparing" || s.slow || s.tracing));
   s.signButton.hidden = !s.host.coarse();
   s.signButton.textContent = t(s.negative ? "ui.sam.sign.negative" : "ui.sam.sign.positive");

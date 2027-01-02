@@ -88,7 +88,7 @@ export function buildPolygonOptions(s) {
   s.simplifySlider = el("input", { type: "range", class: "poly-simplify-slider", min: "0", max: String(TOLERANCE_MAX), step: String(TOLERANCE_STEP), value: String(TOLERANCE_DEFAULT) });
   s.simplifyValue = el("span", { class: "poly-simplify-value" });
   s.simplifyLabel = el("label", { class: "poly-field poly-simplify", hidden: true }, el("span", { class: "poly-field-name" }), s.simplifySlider, s.simplifyValue);
-  s.polygonOptions = el("div", { class: "poly-group" }, s.modes, s.snapLabel, s.simplifyLabel, s.convertButton, s.mergeButton, s.splitButton, s.cleanButton);
+  s.polygonOptions = el("div", { class: "poly-group", role: "group" }, s.modes, s.snapLabel, s.simplifyLabel, s.convertButton, s.mergeButton, s.splitButton, s.cleanButton);
 }
 
 /**
@@ -143,7 +143,7 @@ export function buildTools(s) {
     coarse: () => coarse(s),
     picture: () => s.canvasElement?.querySelector(".canvas-img") ?? null,
   });
-  s.options = el("div", { class: "poly-options", role: "group" }, s.polygonOptions, s.brush.options, s.sam.options);  // always shown: no jump of the image on a change of tool
+  s.options = el("div", { class: "poly-options" }, s.polygonOptions, s.brush.options, s.sam.options);  // always shown: no jump of the image on a change of tool
 }
 
 /**

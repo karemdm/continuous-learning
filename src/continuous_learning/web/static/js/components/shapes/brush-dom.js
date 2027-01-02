@@ -35,7 +35,7 @@ export function buildBrushDom(s) {
   s.fingerLabel = el("label", { class: "poly-option brush-finger-option" }, s.fingerBox, el("span"));
   s.holesButton = el("button", { type: "button", class: "btn btn-secondary btn-sm brush-holes" });
   s.reduced = el("span", { class: "brush-reduced", hidden: true });
-  s.options = el("div", { class: "brush-options", hidden: true }, s.sizeLabel, s.smoothLabel, s.fingerLabel);
+  s.options = el("div", { class: "brush-options", role: "group", hidden: true }, s.sizeLabel, s.smoothLabel, s.fingerLabel);
   s.options.append(s.holesButton, s.reduced);
 }
 

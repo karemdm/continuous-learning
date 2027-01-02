@@ -32,3 +32,31 @@ return { made: made.id, request: requests[0], known: s.byId.has("c9"), size: s.c
     assert shown["request"] == {"url": "/api/projects/p1/classes", "body": {"name": "Ice"}}
     assert shown["lists"] == [["filters", 2], ["picker", 2], ["progress", 2], ["queue", 2]]
     assert len(shown["toasts"]) == 1 and "ui.label.class_created" in shown["toasts"][0]
+
+
+@needs_node
+def test_read_new_classes_adds_only_the_classes_made_elsewhere_to_every_list():
+    shown = dom_run(
+        MODULE,
+        """
+globalThis.fetch = async () => ({ ok: true, status: 200, headers: new Headers(),
+  json: async () => ({ types: [{ id: "detection", classes: [
+    { id: "c1", name: "Cat", color: "#111111" }, { id: "c2", name: "Dog", color: "#222222" }] },
+    { id: "other", classes: [{ id: "c9", name: "Nope", color: "#333333" }] }] }) });
+const lists = [];
+const list = (name) => ({ setClasses: (classes) => lists.push([name, classes.length]) });
+const first = { id: "c1", name: "Cat", color: "#111111" };
+const s = { project: { id: "p1", type: "detection" }, signal: new AbortController().signal, classes: [first],
+  byId: new Map([["c1", first]]), picker: list("picker"), queue: list("queue"), filters: list("filters"),
+  progress: list("progress") };
+await mod.readNewClasses(s);
+const sizes = [...lists].sort();
+lists.length = 0;
+await mod.readNewClasses(s);
+return { ids: s.classes.map((c) => c.id), known: s.byId.has("c2"), sizes, again: lists.length };
+""",
+    )
+
+    assert shown["ids"] == ["c1", "c2"] and shown["known"] is True
+    assert shown["sizes"] == [["filters", 2], ["picker", 2], ["progress", 2], ["queue", 2]]
+    assert shown["again"] == 0

@@ -14,6 +14,7 @@ import { setFullKey } from "./label-fullscreen.js";
 import { wireGoto } from "./label-goto.js";
 import { accept, assign, canAccept, clearLabel, hasSuggestion, redo, reject, suggestionLoading, takeLabel, undo } from "./label-answer.js";
 import { confirmCheck, isChecking, paintCheck, paintWhich } from "./label-check.js";
+import { readNewClasses } from "./label-classes.js";
 import { AUTO_KEY } from "./label-config.js";
 import { isLetter } from "./label-helpers.js";
 import { markNone, setOf } from "./label-multi.js";
@@ -128,6 +129,7 @@ function openReview(s) {
  */
 function onFocus(s) {
   refreshSummary(s);
+  readNewClasses(s);
   const image = s.queue.current();
   if (image) {
     const wrote = s.session.changes();

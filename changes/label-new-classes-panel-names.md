@@ -1,0 +1,1 @@
+- The Label screen now shows a class made elsewhere (Settings, another tab) when you come back to it, and each options panel of the polygon, brush and segment tools has its own name for screen readers.
