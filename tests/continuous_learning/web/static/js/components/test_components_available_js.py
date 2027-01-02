@@ -72,3 +72,15 @@ def test_available_rows_are_sorted_by_the_name_a_person_sees_and_laid_out_as_com
     )
     assert found["order"] == ["owl", "rfdetr"] and found["layout"]
     assert found["bold"] == ["Alpha", "Zulu"]
+
+
+@needs_node
+def test_a_component_also_names_the_functions_of_the_app_that_call_it_directly():
+    found = dom_run(
+        MODULE,
+        SETUP
+        + """
+        return [mod.usedByNames("owl", families.slice(0, 1)), mod.usedByNames("sam", families.slice(0, 1))];
+        """,
+    )
+    assert found == [["Alpha Net", "ui.components.feature.text_prompt"], ["Alpha Net"]]
