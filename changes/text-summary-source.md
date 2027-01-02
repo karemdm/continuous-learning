@@ -1,0 +1,1 @@
+- Fixed: when every suggestion to review was found from a text, the review bar says they stay Uncertain instead of describing the version, and each box found from a text tells its text.

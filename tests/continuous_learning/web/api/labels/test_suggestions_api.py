@@ -509,3 +509,28 @@ def test_accepting_the_likely_boxes_of_one_task_job_tells_the_job_which_task_and
     assert queued.status_code == 202
     assert (queued.json()["params"]["task"], queued.json()["params"]["job"]) == (task, 1)
     assert wait_for_job(client, queued.json()["id"])["state"] == "done"
+
+
+def test_boxes_all_found_from_a_text_are_not_described_by_the_version(client, project, ids):
+    assert client.post(f"/api/projects/{project}/types", json={"type": "detection"}).status_code == 201
+    made = client.post(f"/api/projects/{project}/types/detection/classes", json={"name": "Dent"}).json()["id"]
+    found = {"class": made, "bbox": [0.1, 0.1, 0.4, 0.4], "score": 0.3, "level": "uncertain"}
+    prompt = {"component": "owlv2", "variant": "base", "text": "a dent"}
+    labels = client.app.state.labels
+    labels.add_text_boxes_many(
+        project, [(ids[0], {"boxes": [{**found, "prompt": prompt}], "model": None, "run": "j5"})]
+    )
+    too_few = {"likely": {"status": "too_few_examples"}}
+    write_card(client.app.state.projects.path_of(project), 1, {"type": "detection", "levels": too_few})
+    types = f"/api/projects/{project}/types/detection/suggestions"
+    summary = client.get(f"{types}/summary").json()
+    assert (summary["model"], summary["likely"]["status"], summary["likely_from"]) == (
+        None,
+        "from_text",
+        None,
+    )
+    assert client.get(f"{types}/{ids[0]}").json()["boxes"][0]["text"] == "a dent"
+    labels.suggest_boxes_many(project, [(ids[1], {"boxes": [found], "model": 1, "run": "j9"})])
+    summary = client.get(f"{types}/summary").json()
+    assert (summary["model"], summary["likely"]["status"]) == (1, "too_few_examples")
+    assert client.get(f"{types}/{ids[1]}").json()["boxes"][0]["text"] is None

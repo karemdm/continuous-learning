@@ -46,6 +46,19 @@ def test_describe_gives_the_key_of_the_sentence_and_render_draws_the_shown_boxes
 
 
 @needs_node
+def test_a_box_found_from_a_text_says_its_text():
+    said = dom_run(
+        MODULE,
+        SETUP
+        + """
+        s.items[1].text = "a crack";
+        return [mod.describe(s, s.items[0]), mod.describe(s, s.items[1])];
+        """,
+    )
+    assert said == ["ui.boxreview.describe", "ui.boxreview.describe ui.boxreview.describe_text"]
+
+
+@needs_node
 def test_a_drawn_box_is_placed_in_percent_and_carries_its_level_and_state_classes():
     shown = dom_run(
         MODULE,

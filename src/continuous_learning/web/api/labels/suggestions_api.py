@@ -59,6 +59,7 @@ from continuous_learning.web.api.labels.suggestion_schemas import (
     AcceptLikelyIn,
     BoxAboveOut,
     BoxBoundOut,
+    BoxLikelyOut,
     BoxSampleItem,
     BoxSampleOut,
     BoxSummaryOut,
@@ -90,6 +91,7 @@ router = APIRouter(prefix="/api")
 
 # The types whose suggestions carry a score of the model a cutoff can be typed for: boxes, masks and regions
 SCORED_TYPES = BOX_TYPES | SHAPE_TYPES
+FROM_TEXT = "from_text"  # the ``likely`` status of a scope whose suggestions were all found from a text
 
 
 @router.get(TYPE_PATH + "/suggestions/summary")
@@ -115,20 +117,22 @@ def get_box_summary(
 
     Returns:
         Boxes and images per level, the thresholds, the version the suggestions come from and the score from
-        which it calls a suggestion Likely. An image kept to measure is never counted. 422
+        which it calls a suggestion Likely; when every suggestion was found from a text, no version and
+        ``likely`` ``from_text``. An image kept to measure is never counted. 422
         ``type_not_available`` for an unknown type.
     """
     pool = scope_pool(labels, tasks, project_id, annotation_type, task, job)
     found = summarize(pool)
     folder = labels.projects.path_of(project_id)
-    model = suggesting_version(folder, annotation_type)
+    only_text = found.from_text > 0 and found.from_text == sum(found.boxes.values())
+    model = None if only_text else suggesting_version(folder, annotation_type)
     counted = None if above is None else count_above(pool, above)
     return BoxSummaryOut(
         model=model,
         boxes=found.boxes,
         images=found.images,
         thresholds=list(found.thresholds),
-        likely=likely_of(folder, model),
+        likely=BoxLikelyOut(status=FROM_TEXT) if only_text else likely_of(folder, model),
         provides_scores=version_gives_scores(folder, model) if annotation_type in SHAPE_TYPES else None,
         likely_from=likely_from_of(folder, model) if annotation_type in SCORED_TYPES else None,
         above=None if counted is None else BoxAboveOut(boxes=counted[0], images=counted[1]),

@@ -33,14 +33,17 @@ import { buildCutoff, cutoffOf, paintCutoff, restoreCutoff, saveCutoff, setCutof
 const BOX_LEVELS = ["likely", "uncertain"];
 
 /**
- * Say why no Likely box can be accepted: the version cannot call a box Likely yet (and what is missing), or the
- * scope simply has none left.
+ * Say why no Likely box can be accepted: the version cannot call a box Likely yet (and what is missing), the
+ * suggestions were all found from a text, or the scope simply has none left.
  * @param {?{status: string, more_images: ?number, images_left: ?number, wrong_too_often: ?boolean}} likely - the calibration of the version that suggests.
  * @returns {string} the text.
  */
 export function noLikelyText(likely) {
   if (!likely || likely.status === "calibrated") {
     return t("ui.boxreview.accept_all.none");
+  }
+  if (likely.status === "from_text") {
+    return t("ui.boxreview.likely.from_text");  // no version made them: a box found from a text stays Uncertain
   }
   const more = likely.more_images;
   const left = likely.images_left;

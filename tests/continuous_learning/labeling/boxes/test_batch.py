@@ -54,6 +54,12 @@ def test_the_summary_counts_boxes_and_images_per_level():
     assert found.images == {"likely": 2, "uncertain": 1}
     assert found.thresholds[0] == 0.0
     assert summarize([]).boxes == {"likely": 0, "uncertain": 0}
+    assert found.from_text == 0
+
+
+def test_the_summary_counts_the_boxes_found_from_a_text():
+    text = {**box(3, "c1", "uncertain", 0.2), "prompt": {"text": "a dent"}}
+    assert summarize([("i1", [box(1, "c1", "uncertain", 0.3), text])]).from_text == 1
 
 
 def dominated(frequent, rare, others=1):

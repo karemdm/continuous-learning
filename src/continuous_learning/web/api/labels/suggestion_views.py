@@ -9,7 +9,7 @@ from continuous_learning.core.errors_projects import DamagedFile, TypeNotAvailab
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.boxes.accept import pending_pool
 from continuous_learning.labeling.boxes.boxes import track_of
-from continuous_learning.labeling.boxes.review import standing_rejections
+from continuous_learning.labeling.boxes.review import PROMPT, standing_rejections
 from continuous_learning.labeling.classes.constants import (
     BOX_TYPES,
     IMAGE_CLASS_TYPES,
@@ -245,6 +245,19 @@ def suggestion_out(
     )
 
 
+def text_of(item: dict[str, Any]) -> str | None:
+    """Give the text a suggested box was found from.
+
+    Args:
+        item: the stored suggestion.
+
+    Returns:
+        The text, or None for a box of a version.
+    """
+    prompt = item.get(PROMPT)
+    return str(prompt["text"]) if isinstance(prompt, dict) and prompt.get("text") is not None else None
+
+
 def box_suggestion_out(record: LabelRecord, include_reference: bool = False) -> SuggestionOut:
     """Turn the suggested boxes of an image into their JSON shape (``boxes``, in review order).
 
@@ -283,6 +296,7 @@ def box_suggestion_out(record: LabelRecord, include_reference: bool = False) -> 
                 check=bool(item.get("check")),
                 track=track_of(item),
                 run=None if item.get("run") is None else str(item["run"]),
+                text=text_of(item),
             )
             for item in guesses
         ],
