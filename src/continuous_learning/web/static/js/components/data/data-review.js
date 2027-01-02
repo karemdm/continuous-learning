@@ -162,6 +162,7 @@ export function openInLabel(s) {
  * @param {Object} s - the state of the page.
  */
 export function onLearned(s) {
+  s.outlines?.forget();  // the new suggestions may have the level of the ones they replace
   s.grid.reload(s.filter);
   readReview(s);
 }
@@ -186,6 +187,7 @@ export function onModelState(s, data) {
  */
 export function refreshData(s, grid = true) {
   if (grid) {
+    s.outlines?.forget();  // new suggestions may leave the counts of a tile as they were
     s.grid.reload(s.filter);
   }
   s.taskPanel.reload();

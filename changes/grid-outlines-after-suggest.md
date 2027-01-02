@@ -1,0 +1,1 @@
+- Fixed: the Data grid draws the new suggestions and their count on each tile right after Suggest by text or a version suggested, without reloading the page.

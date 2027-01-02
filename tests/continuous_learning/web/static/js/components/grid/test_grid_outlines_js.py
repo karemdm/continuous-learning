@@ -88,6 +88,27 @@ def test_outlines_are_read_in_batches_and_drawn_in_the_frame_of_the_picture():
 
 
 @needs_node
+def test_forget_reads_the_outlines_again_though_the_counts_of_the_image_are_the_same():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const outlines = make();
+        outlines.decorate(tile(IMAGE), IMAGE);
+        await new Promise((done) => setTimeout(done, 20));
+        outlines.decorate(tile(IMAGE), IMAGE);
+        await new Promise((done) => setTimeout(done, 20));
+        const cached = asked.length;
+        outlines.forget();
+        outlines.decorate(tile(IMAGE), IMAGE);
+        await new Promise((done) => setTimeout(done, 20));
+        return [cached, asked.length];
+        """,
+    )
+    assert shown == [1, 2]
+
+
+@needs_node
 def test_the_switch_is_remembered_per_project_and_starts_on():
     shown = dom_run(
         MODULE,

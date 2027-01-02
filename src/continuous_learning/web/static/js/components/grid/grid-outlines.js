@@ -39,9 +39,10 @@ function outlinesKey(projectId) {
  * @param {string} options.type - the annotation type shown (nothing is drawn for a type of classes).
  * @param {Array<{id: string, color: string}>} options.classes - the classes, for their colours.
  * @param {HTMLElement} options.grid - the element of the grid, which hides the outlines when the switch is off.
- * @returns {{decorate: Function, button: HTMLElement|null, refresh: Function, setClasses: Function}} what draws a
- *   tile, the switch (null for a type of classes), a function that writes the switch again in the new language and
- *   one that takes new classes.
+ * @returns {{decorate: Function, button: HTMLElement|null, refresh: Function, setClasses: Function,
+ *   forget: Function}} what draws a tile, the switch (null for a type of classes), a function that writes the switch
+ *   again in the new language, one that takes new classes and one that forgets the outlines read (a job that writes
+ *   suggestions may keep the counts of an image the same).
  */
 export function createOutlines({ projectId, type, classes, grid }) {
   const o = { projectId, type, grid, cache: new Map(), waiting: new Map(), timer: 0 };
@@ -54,6 +55,7 @@ export function createOutlines({ projectId, type, classes, grid }) {
     button: o.button,
     refresh: () => paintSwitch(o),
     setClasses: (next) => setClasses(o, next),
+    forget: () => o.cache.clear(),
   };
 }
 
