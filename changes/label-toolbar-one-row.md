@@ -1,0 +1,1 @@
+- Label: at 1280 px with the queue open the bar under the image keeps one row (Delete and Complete included; the zoom buttons and Full screen give way to their keys), Complete has one word at every width, and selecting a second mask no longer moves the image.

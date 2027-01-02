@@ -153,11 +153,10 @@ def test_the_bottom_bar_of_boxes_fits_one_row_at_1920_px_and_keeps_the_text_of_m
     # under 768 px the phone rule still hides the text of the secondary buttons (three widths covered)
     assert "@media (max-width: 767px) {" in css
     assert css.count(hidden_span) == 2
-    # one row while it fits, a wrap instead of a cut button, the short word on Mark complete in a narrow bar
+    # one row while it fits, a wrap instead of a cut button, one word on Complete at every width
     assert ".label-toolbar { flex-wrap: nowrap; }" not in css
     assert ".label-toolbar > .label-complete { margin-inline-start: auto; }" in css
-    assert "@container (max-width: 760px)" in css and ".label-short" in css
-    assert "  .label-long { display: none; }" in css and ".label-full {" not in css  # not Full screen
+    assert ".label-short" not in css and ".label-long" not in css
     page = client.get("/").text
     assert 'class="btn btn-ghost btn-icon" id="label-full"' in page
     # the icon-only buttons keep a title
@@ -274,15 +273,18 @@ def test_label_fits_a_1440_by_900_window_with_its_rows_compacted():
     # one row from a 1024 px window
     assert "@media (min-width: 768px) {\n  .box-threshold { display: flex;" in css
     assert ".threshold-level" not in css
-    # Undo and Redo are arrows at every width, so Mark complete keeps the row at 1920 px with the side panel
+    # Undo and Redo are arrows at every width, so Complete keeps the row at 1920 px with the side panel
     assert ".label-toolbar .btn:where(#label-undo, #label-redo) span { position: absolute;" in css
-    # the bar of the image keeps one row in a narrow stage, Mark complete too (1280 px with the side panel)
+    # the bar of the image keeps one row in a narrow stage, Complete too (1280 px with the queue and the side
+    # panel): the zoom buttons and Full screen give way to their keys, the fill to its icon
     short_bar = css[css.index("@container (max-width: 759px)") :].split("\n  }\n")[0]
-    assert ".label-toolbar :is(#label-first, #label-last, #label-zoom) { display: none; }" in short_bar
+    hidden = "#label-zoom, #label-zoom-out, #label-zoom-in, #label-full) { display: none; }"
+    assert hidden in short_bar and "#label-fit" not in short_bar
+    assert ".label-toolbar .label-fill > .label-fill-value { display: none; }" in short_bar
     bar = css[css.index("@container (max-width: 699px)") :].split("\n  }\n")[0]
     assert ".label-toolbar #label-copy-pick { inline-size: 1.25rem;" in bar  # also with Copy previous split
     assert ".label-toolbar .label-complete > .icon { display: none; }" in bar  # on the row at 1024 px
-    # Mark complete keeps its word on the one row from 1024 px: the fill gives way to its icon and value
+    # Complete keeps its word on the one row from 1024 px: the fill gives way to its icon and value
     narrow_bar = css[css.index("@container (max-width: 899px)") :].split("\n  }\n")[0]
     assert ".label-toolbar .label-fill-value { display: inline; }" in narrow_bar
     assert ".label-complete span" not in css
@@ -450,6 +452,11 @@ def test_the_option_strip_of_shapes_keeps_one_height_so_a_change_of_tool_does_no
     label = read_label_css()
     assert ".poly-options { align-content: flex-start; min-block-size: 5rem; }" in label
     assert "@media (min-width: 768px) and (min-height: 1000px) {\n  .poly-options { align-content" in label
+    # a short window with a narrow stage: an image with masks keeps two rows, so selecting a second shape
+    # (Merge joins) does not move the image
+    short = label[label.index("@media (min-width: 768px) and (max-height: 999px) {") :].split("\n}\n")[0]
+    assert "@container stage-top (max-width: 679px) {" in short
+    assert ".poly-options:has(.poly-clean:not([hidden])) { align-content: flex-start;" in short
 
 
 def test_the_hint_of_shapes_is_a_band_under_the_image_from_768_px_and_never_over_it():

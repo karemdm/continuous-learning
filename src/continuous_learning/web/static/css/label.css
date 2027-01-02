@@ -458,7 +458,6 @@
 .label-fill-value { display: none; }
 .label-fill span { font-family: var(--mono); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }  /* the step of the fill (key O), always visible */
 .label-complete { min-block-size: var(--control-md); white-space: nowrap; flex: none; }
-.label-short { display: none; }
 #label-copy[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }  /* off but focusable: a click says why */
 /* Copy previous and its arrow (choose what to copy) read as one control */
 .copy-split { display: inline-flex; }
@@ -474,12 +473,8 @@
   /* three rows, no orphans (the order of the buttons is below) */
   .label-toolbar { grid-row: 6; margin-block-start: var(--space-2); flex-wrap: wrap; justify-content: flex-start; }
 }
-@container (max-width: 760px) {  /* the bar is narrow (a tablet, a phone, the queue open): the short word */
-  .label-long { display: none; }  /* the long text of Mark complete; Full screen stays */
-  .label-short { display: inline; }
-}
 /* one row while it fits: the gaps take the free room and shrink first; a bar too narrow for its buttons wraps
-   instead of cutting them, and Mark complete keeps the right end of its row */
+   instead of cutting them, and Complete keeps the right end of its row */
 .label-toolbar > * { flex-shrink: 0; }
 .label-toolbar > .toolbar-gap { flex-shrink: 1; }
 .label-toolbar > .label-complete { margin-inline-start: auto; }
@@ -504,31 +499,32 @@
 
 /* a bottom bar under 1200 px (a 1920 px window with the queue and the side panel open, a narrower window) is
    narrower than its buttons with their text: the secondary buttons show their icon only (the text stays for screen
-   readers and the title), and Mark complete keeps its text, so nothing wraps. The bar is the container, so the rule
+   readers and the title), and Complete keeps its text, so nothing wraps. The bar is the container, so the rule
    follows its own width, not the window's */
 @container (max-width: 1199px) {
   .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) { padding-inline: 0; inline-size: var(--control-md); }  /* icon only: a square */
 }
 /* Undo and Redo are their arrows at every width (the name and the key are in the title): a 1920 px window with the
-   side panel open keeps Mark complete on the row */
+   side panel open keeps Complete on the row */
 .label-toolbar .btn:where(#label-undo, #label-redo) span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .label-toolbar .btn:where(#label-undo, #label-redo) { padding-inline: 0; inline-size: var(--control-md); }
-/* a bar of a narrow stage (the queue and the side panel open at 1440 px) keeps one row with Full screen: the first
-   and last image buttons and the zoom readout give way; Home and End, the number box and Fit still do their work */
 @media (min-width: 768px) {
-  /* a bar under 760 px (a 1280 px window) holds the buttons of boxes and shapes and Mark complete on one row without
-     the zoom readout and the first and last image buttons (Home and End still do their work) */
+  /* a bar under 760 px (a 1280 px window with the queue open) holds the buttons of boxes and shapes and Complete on
+     one row: the first and last image buttons and the zoom give way (Home and End, the wheel, + and - still do their
+     work, Fit stays), Full screen too (F) and the fill is its icon (its step shows on the image) */
   @container (max-width: 759px) {
-    .label-toolbar :is(#label-first, #label-last, #label-zoom) { display: none; }
+    .label-toolbar :is(#label-first, #label-last, #label-zoom, #label-zoom-out, #label-zoom-in, #label-full) { display: none; }
+    .label-toolbar .btn.label-fill { padding-inline: 0; inline-size: var(--control-md); }
+    .label-toolbar .label-fill > .label-fill-value { display: none; }
+    .label-toolbar > .toolbar-gap { margin-inline: -2px; }  /* no 4 px gap around a spacer with no room */
   }
   @container (max-width: 699px) {
     .label-toolbar #label-copy-pick { inline-size: 1.25rem; min-inline-size: 0; padding-inline: 0; }  /* the arrow of a split button */
-    /* a 1024 px window keeps Mark complete on the row: its word without the icon, the fill with tighter sides */
-    .label-toolbar .label-fill { padding-inline: var(--space-1_5); }
+    /* a 1024 px window keeps Complete on the row: its word without the icon */
     .label-toolbar .label-complete > .icon { display: none; }
   }
-  /* a bar under 900 px (1024 to 1440 px windows) keeps Mark complete with its word on the one row: the fill shows
+  /* a bar under 900 px (1024 to 1440 px windows) keeps Complete with its word on the one row: the fill shows
      its icon and its value only (the word stays for screen readers and the title) */
   @container (max-width: 899px) {
     .label-toolbar .label-fill > span:not(.label-fill-value) { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -536,6 +532,13 @@
   }
 }
 
+/* with a mouse, the icon squares of a bar under 760 px are 28 px wide (32 px high), so a position of four digits keeps
+   the row */
+@media (pointer: fine) and (min-width: 768px) {
+  @container (max-width: 759px) {
+    .label-toolbar .btn:not(.label-complete):not(#label-copy-pick) { inline-size: var(--control-sm); min-inline-size: 0; padding-inline: 0; }
+  }
+}
 @media (pointer: coarse) and (min-width: 768px) and (max-width: 1099px) {
   /* a touch screen keeps the 44 px of a target: the icon-only squares of the bar grow with the other buttons of Label */
   .label-toolbar .btn:not(.btn-icon):not(.label-complete):not(.label-fill) { inline-size: var(--hit-min); min-inline-size: var(--hit-min); }
@@ -543,7 +546,7 @@
 @media (max-width: 767px) {
   /* three rows, no orphans: row 1 is the image navigation (first, previous, the position, next, last) across the
      width, row 2 the view (zoom out, zoom in, fit, fill), row 3 acts on the image (undo, redo, more, the errors
-     toggle) with Mark complete at the right end. The errors toggle is 44 px and fits in row 3 at 375 px, so it never
+     toggle) with Complete at the right end. The errors toggle is 44 px and fits in row 3 at 375 px, so it never
      stands alone on a row */
   .label-toolbar > .toolbar-gap:not(.toolbar-break) { display: none; }
   .label-toolbar > * { order: 1; }
