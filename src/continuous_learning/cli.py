@@ -38,7 +38,7 @@ from continuous_learning.cli_api.runner import (
 from continuous_learning.cli_api.transport import build_app, health_of
 from continuous_learning.cli_api.version_action import VersionAction
 from continuous_learning.core.config import DEFAULT_HOST, ENV_CONTAINER, ENV_HOME, TRUE_TEXTS, load_settings
-from continuous_learning.core.errors import AppError
+from continuous_learning.core.errors import AppError, message
 from continuous_learning.core.errors_projects import (
     AppAlreadyRunning,
     AppOpenOnOtherPort,
@@ -190,23 +190,30 @@ def count_argument(value: str) -> int:
     return int(value)
 
 
-def open_when_listening(server: "uvicorn.Server", url: str) -> bool:
-    """Open the browser at ``url`` once the server is listening, so the page never meets a refused connection.
+def announce_when_listening(server: "uvicorn.Server", url: str, language: str, open_browser: bool) -> bool:
+    """Say that the app is ready once the server is listening, and open the browser if asked.
+
+    The browser is only opened then, so the page never meets a refused connection.
 
     Args:
         server: the uvicorn server; its ``started`` flag turns on after it bound the port and the app started.
-        url: the address to open.
+        url: the address of the app.
+        language: ``pt`` or ``en``, the language of the line printed.
+        open_browser: whether to open the browser at ``url``.
 
     Returns:
-        True if the browser was asked to open; False if the server was asked to exit or did not start within
-        ``OPEN_WAIT`` seconds (nothing is shown then).
+        True if the line was printed; False if the server was asked to exit or did not start within
+        ``OPEN_WAIT`` seconds (nothing is printed or opened then).
     """
     deadline = time.monotonic() + OPEN_WAIT
     while not server.started:
         if server.should_exit or time.monotonic() >= deadline:
             return False
         time.sleep(OPEN_POLL)
-    return webbrowser.open(url)
+    print(message("serve_ready", {"url": url}, language), flush=True)
+    if open_browser:
+        webbrowser.open(url)
+    return True
 
 
 def serve(
@@ -220,7 +227,7 @@ def serve(
 
     Args:
         port: the port to listen on; None uses ``CONTINUOUS_LEARNING_PORT`` or the default.
-        open_browser: whether to open the browser once the server is listening.
+        open_browser: whether to open the browser once the server is listening (a line says so either way).
         log_level: the lowest level logged; None uses ``CONTINUOUS_LEARNING_LOG_LEVEL`` or ``info``.
         bind: the address to listen on, the loopback address unless the server runs in a container.
 
@@ -254,10 +261,12 @@ def serve(
     except AppError as error:
         print(error.translate(settings.language), file=sys.stderr)
         return 1
+    url = f"http://{settings.host}:{settings.port}"
+    # the modules of the app take a while to read: say at once that it is starting
+    print(message("serve_starting", {"url": url}, settings.language), flush=True)
     setup_logging(settings.workspace, settings.log_level)
     if bind == ALL_INTERFACES:
         LOGGER.warning(OPEN_HOST_WARNING)
-    url = f"http://{settings.host}:{settings.port}"
     uvicorn = importlib.import_module("uvicorn")  # only a server needs it: other commands start without it
     app = build_app(settings, warm=True)
     config = uvicorn.Config(
@@ -270,8 +279,9 @@ def serve(
     )
     server = uvicorn.Server(config)
     app.state.server = server  # the stop route asks it to exit (web/api/system/server_api.py)
-    if open_browser:
-        threading.Thread(target=open_when_listening, args=(server, url), daemon=True).start()
+    threading.Thread(
+        target=announce_when_listening, args=(server, url, settings.language, open_browser), daemon=True
+    ).start()
     try:
         server.run()
     except KeyboardInterrupt:  # uvicorn raises the interrupt again after a complete shutdown: a normal stop

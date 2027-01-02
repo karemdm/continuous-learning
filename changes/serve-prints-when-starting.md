@@ -1,0 +1,1 @@
+- The serve command prints a line at once that it is starting, and one when the app is ready to open.

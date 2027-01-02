@@ -349,6 +349,19 @@ def test_serve_releases_the_workspace_before_starting_the_server(served, tmp_pat
         pass
 
 
+def test_serve_says_at_once_that_it_is_starting(served, capsys):
+    assert main(["serve", "--port", "8096"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("Starting, this can take a minute. The app will be at http://127.0.0.1:8096")
+    assert "Ready: open http://127.0.0.1:8096" in out
+
+
+def test_serve_says_it_is_starting_in_the_chosen_language(served, monkeypatch, capsys):
+    monkeypatch.setenv("CONTINUOUS_LEARNING_LANGUAGE", "pt")
+    assert main(["serve"]) == 0
+    assert capsys.readouterr().out.startswith("Iniciando, isso pode levar um minuto.")
+
+
 def test_serve_open_hands_the_server_to_a_background_opener(served, monkeypatch):
     FakeThread.created.clear()
     opened: list[str] = []
@@ -357,8 +370,9 @@ def test_serve_open_hands_the_server_to_a_background_opener(served, monkeypatch)
     assert main(["serve", "--port", "8096", "--open"]) == 0
     assert opened == ["http://127.0.0.1:8096"]
     thread = FakeThread.created[0]
-    assert thread.target is cli.open_when_listening and thread.daemon
+    assert thread.target is cli.announce_when_listening and thread.daemon
     assert thread.args[0] is served[-1]["server"]
+    assert thread.args[3] is True
 
 
 class SlowServer:
@@ -373,27 +387,39 @@ class SlowServer:
         return self.polls > self.looks
 
 
-def test_open_when_listening_waits_for_the_server_before_opening(monkeypatch):
+def test_announce_when_listening_waits_for_the_server_before_opening(monkeypatch, capsys):
     events: list[str] = []
     server = SlowServer(looks=5)
     monkeypatch.setattr(cli.time, "sleep", lambda seconds: events.append("wait"))
     monkeypatch.setattr(cli.webbrowser, "open", lambda url: events.append("open") or True)
-    assert cli.open_when_listening(server, "http://127.0.0.1:1") is True
+    assert cli.announce_when_listening(server, "http://127.0.0.1:1", "en", True) is True
     assert events == ["wait"] * 5 + ["open"]
+    assert capsys.readouterr().out == "Ready: open http://127.0.0.1:1\n"
 
 
-def test_open_when_listening_gives_up_when_the_server_never_starts(monkeypatch):
+def test_announce_when_listening_does_not_open_the_browser_unless_asked(monkeypatch, capsys):
+    monkeypatch.setattr(cli.webbrowser, "open", lambda url: pytest.fail("browser opened"))
+    assert cli.announce_when_listening(SlowServer(looks=0), "http://127.0.0.1:1", "pt", False) is True
+    assert capsys.readouterr().out == "Pronto: abra http://127.0.0.1:1\n"
+
+
+def test_announce_when_listening_gives_up_when_the_server_never_starts(monkeypatch):
     clock = iter(range(0, 10_000))
     monkeypatch.setattr(cli.time, "monotonic", lambda: next(clock) * 10.0)
     monkeypatch.setattr(cli.time, "sleep", lambda seconds: None)
     monkeypatch.setattr(cli.webbrowser, "open", lambda url: pytest.fail("browser opened"))
-    assert cli.open_when_listening(SlowServer(looks=10**9), "http://127.0.0.1:1") is False
+    assert cli.announce_when_listening(SlowServer(looks=10**9), "http://127.0.0.1:1", "en", True) is False
 
 
-def test_open_when_listening_gives_up_when_the_server_is_asked_to_exit(monkeypatch):
+def test_announce_when_listening_gives_up_when_the_server_is_asked_to_exit(monkeypatch):
     monkeypatch.setattr(cli.time, "sleep", lambda seconds: pytest.fail("kept waiting"))
     monkeypatch.setattr(cli.webbrowser, "open", lambda url: pytest.fail("browser opened"))
-    assert cli.open_when_listening(SlowServer(looks=10**9, should_exit=True), "http://127.0.0.1:1") is False
+    assert (
+        cli.announce_when_listening(
+            SlowServer(looks=10**9, should_exit=True), "http://127.0.0.1:1", "en", True
+        )
+        is False
+    )
 
 
 def test_serve_without_open_does_not_touch_the_browser(served, monkeypatch):
