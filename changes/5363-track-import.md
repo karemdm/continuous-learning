@@ -1,1 +1,0 @@
-- Import the tracks of a video back from MOT or CVAT for video 1.1 onto the frames of the video with the same name and frame count.

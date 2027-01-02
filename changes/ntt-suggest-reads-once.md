@@ -1,1 +1,0 @@
-- Suggest with a det-matching-ntt version reads each image once: its guided regions reuse the decoded image, the DINOv2 tokens and the SAM 2.1 embedding of its automatic regions.

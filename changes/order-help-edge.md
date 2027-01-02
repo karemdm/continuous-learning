@@ -1,1 +1,0 @@
-- Label: the explanation of the orders opens leftward from its "?", so at 1024 px it stays inside the window.

@@ -1,1 +1,0 @@
-- Export of a project of boxes with a video lists MOT and CVAT XML (for video) in its menu, and Browse in the import of tracks picks a CVAT XML or MOT file as well as a folder.

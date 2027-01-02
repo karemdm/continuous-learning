@@ -1,1 +1,0 @@
-- Fixed: suggestions of a video on the frames before a person's tracked object take its track, so one object keeps one track on both sides of the keyframe.

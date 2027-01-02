@@ -1,1 +1,0 @@
-- Settings > Shortcuts shows Reset only on a key you changed, keeps the rows narrow, drops the duplicate Show shortcuts button and says which keys are fixed; Storage writes each cache folder as a line and keeps one Copy path, on the data folder.

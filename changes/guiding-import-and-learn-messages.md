@@ -1,1 +1,0 @@
-- The CLI and the app say "N labels on images already in the project" for a labeled import into images the project has, and the learn messages say what to do with no classes and why a kept-to-measure count is one lower.

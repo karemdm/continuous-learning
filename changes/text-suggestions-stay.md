@@ -1,1 +1,0 @@
-- Fixed: Suggest by a version keeps the pending boxes found from a text, and Undo of an accepted one gives its text back.

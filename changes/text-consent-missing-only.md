@@ -1,1 +1,0 @@
-- The consent to download the files of Suggest by text names only the files still missing, as "OWLv2 text tokenizer", instead of repeating the model name for every file.

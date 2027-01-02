@@ -1,1 +1,0 @@
-- Internal: one ordered read-ahead loop on threads (`in_order` in `core/threads.py`) serves the image import and the archive.

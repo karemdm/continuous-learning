@@ -1,1 +1,0 @@
-- Data: the selection can ask for box suggestions from a text per class, starting from the class names and remembered per project.
