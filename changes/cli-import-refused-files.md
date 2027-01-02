@@ -1,0 +1,1 @@
+- The import command of the CLI now names the files it refused and why, a few per reason and how many more.

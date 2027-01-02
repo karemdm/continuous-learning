@@ -360,6 +360,31 @@ def refused_lines(result: dict[str, Any]) -> list[str]:
     return lines
 
 
+def refused_file_lines(result: dict[str, Any]) -> list[str]:
+    """Write why an import refused files: each reason with a few file names and how many more there are.
+
+    Args:
+        result: the result of an ``import_images`` job.
+
+    Returns:
+        One indented line per reason (``  The file is empty (0 bytes): a.jpg, b.jpg and 2 more``), the most
+        frequent first; nothing when no file was refused.
+    """
+    by_reason: dict[tuple[str, str], list[str]] = {}
+    for item in result.get("refused") or []:
+        text = message(str(item["code"]), item.get("params") or {}, "en").rstrip(".")
+        by_reason.setdefault((str(item["code"]), text), []).append(str(item["name"]))
+    left = int(result.get("refused_omitted") or 0)
+    lines = []
+    for (_, text), names in sorted(by_reason.items(), key=lambda pair: -len(pair[1])):
+        more = len(names) - SHOWN_FILES + (left if len(by_reason) == 1 else 0)
+        tail = f" and {more} more" if more > 0 else ""
+        lines.append(f"  {text}: {', '.join(names[:SHOWN_FILES])}{tail}")
+    if left and len(by_reason) > 1:
+        lines.append(f"  and {left} more refused")
+    return lines
+
+
 def unreadable_line(result: dict[str, Any]) -> list[str]:
     """Name a few of the folders an import could not read, and why that happens.
 
@@ -462,7 +487,6 @@ METRIC_NAMES = {
     "auroc": "AUROC",
 }
 
-
 # Why an image kept to measure is left out of a measure: the key of the measure and the words of the reason.
 LEFT_OUT_WHY = {
     "similar_to_example": "nearly the same as an example",
@@ -547,7 +571,15 @@ def job_text(job: object) -> str:
         line = f"{line}: {', '.join(parts)}"
     if job["kind"] == "import_images" and job["state"] == "done":
         result = job.get("result") or {}
-        line = "\n".join([line, *refused_lines(result), *unreadable_line(result), *data_folder_line(result)])
+        line = "\n".join(
+            [
+                line,
+                *refused_lines(result),
+                *refused_file_lines(result),
+                *unreadable_line(result),
+                *data_folder_line(result),
+            ]
+        )
     if not job.get("error_code"):
         return line
     return f"{line}\n{message(job['error_code'], job.get('error_params') or {}, chosen_language())}"
