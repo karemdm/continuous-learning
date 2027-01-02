@@ -8,7 +8,8 @@ of the label file, apart from the boxes a person made::
 
 A box found from a text per class (``ml/detection/text_prompt.py``) has ``model: null``, as no version
 answered, and ``prompt`` (``{component, variant, text}``) names what did; its ``from`` keeps it once accepted.
-Such boxes join the suggestions of a version instead of replacing them (``with_text_boxes``).
+Such boxes join the suggestions of a version instead of replacing them (``with_text_boxes``), and the
+pending ones stay when a version suggests again (``with_model_boxes``); an Undo gives the ``prompt`` back.
 
 ``bbox`` is relative to the image; the level is ``likely`` or ``uncertain`` (a calibrated threshold on the
 score, ``ml/detection/box_levels.py``), shown as a word with the score beside it. The suggestions of an
@@ -148,6 +149,44 @@ def with_text_boxes(
     """
     classes = {item["class"] for item in found}
     kept = [item for item in current if not (item.get(PROMPT) and item.get("class") in classes)]
+    return tuple(sorted((*kept, *fresh_ids(found, taken)), key=suggestion_rank))
+
+
+def with_model_boxes(
+    current: Sequence[JsonObject], found: Sequence[JsonObject], taken: Collection[str]
+) -> tuple[JsonObject, ...]:
+    """Put the suggestions of a version in place of the earlier ones, keeping those found from a text.
+
+    The suggestions from a text stay, with their ids, as the suggestions of a version stay when a text
+    suggests; the new ones then take ids neither they nor ``taken`` use. Without any, the new suggestions are
+    the ones of the version as they are.
+
+    Args:
+        current: the suggestions of the image now.
+        found: the new suggestions of the version (``box_suggestions``), in review order.
+        taken: the suggestion ids the image used apart from its live suggestions (rejected, or kept by a box
+            as its ``from``).
+
+    Returns:
+        Every suggestion in review order.
+    """
+    texts = [item for item in current if item.get(PROMPT)]
+    if not texts:
+        return tuple(found)
+    used = {*taken, *(str(item["id"]) for item in texts)}
+    return tuple(sorted((*texts, *fresh_ids(found, used)), key=suggestion_rank))
+
+
+def fresh_ids(found: Sequence[JsonObject], taken: Collection[str]) -> list[JsonObject]:
+    """Give new suggestions ids no suggestion of the image has used, in their order.
+
+    Args:
+        found: the new suggestions.
+        taken: the suggestion ids the image already used.
+
+    Returns:
+        The suggestions with their new ids.
+    """
     used = set(taken)
     added: list[JsonObject] = []
     number = 0
@@ -156,7 +195,7 @@ def with_text_boxes(
         while f"{SUGGESTION_PREFIX}{number}" in used:
             number += 1
         added.append({**item, "id": f"{SUGGESTION_PREFIX}{number}"})
-    return tuple(sorted((*kept, *added), key=suggestion_rank))
+    return added
 
 
 def used_suggestion_ids(
@@ -496,6 +535,7 @@ def undo_one(block: AnswerBlock, via: str, unit: str) -> AnswerBlock:
         "model": origin.get("model"),
         "run": origin.get("run"),
         **({CHECK: True} if origin.get(CHECK) else {}),
+        **({PROMPT: dict(origin[PROMPT])} if origin.get(PROMPT) else {}),
     }
     return restore_suggestion(block, restored, [item for item in block.objects if item is not made])
 

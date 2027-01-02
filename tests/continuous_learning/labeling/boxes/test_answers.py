@@ -109,3 +109,18 @@ def test_boxes_from_a_text_join_the_suggestions_and_no_box_leaves_the_image_as_i
     first = labels.get(pid, ids[0], annotation_type="detection").suggestions
     assert [(item["id"], item["model"]) for item in first] == [("s2", None), ("s1", 2)]
     assert [item["id"] for item in labels.get(pid, ids[1], annotation_type="detection").suggestions] == ["s1"]
+
+
+def test_a_version_suggesting_again_keeps_the_pending_boxes_from_a_text(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.suggest_boxes_many(pid, [(ids[0], box_answer(LIKELY_BOX))])
+    prompt = {"component": "owlv2", "variant": "base", "text": "a dent"}
+    text = {"boxes": [{**UNSURE_BOX, "prompt": prompt}], "model": None, "run": "j10"}
+    labels.add_text_boxes_many(pid, [(ids[0], text)])
+    assert labels.suggest_boxes_many(pid, [(ids[0], box_answer(UNSURE_BOX))]) == 1
+    after = labels.get(pid, ids[0], annotation_type="detection").suggestions
+    assert [(item["id"], item["model"], item.get("prompt")) for item in after] == [
+        ("s2", None, prompt),
+        ("s1", 2, None),
+    ]
+    assert labels.suggest_boxes_many(pid, [(ids[0], box_answer(UNSURE_BOX))]) == 0  # the same
