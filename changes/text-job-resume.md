@@ -1,0 +1,1 @@
+- Fixed: Suggest by text stopped by a restart goes on from the images it had finished instead of starting again from the first one.

@@ -41,6 +41,7 @@ from continuous_learning.ml.catalog.components import Components, check_installe
 from continuous_learning.ml.catalog.weights import ensure_weights, require_consent_all
 from continuous_learning.ml.core.finetune_data import items_of, open_entries
 from continuous_learning.ml.core.protocol import PROTOCOL_VERSION
+from continuous_learning.ml.core.resume import drop_run
 from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.core.runner import run_worker
 from continuous_learning.ml.detection.box_predictions import (
@@ -237,7 +238,7 @@ def run_text_prompt(
     folder.mkdir(parents=True, exist_ok=True)
     outcome = run_worker(python, spec, folder, context)
     if outcome.cancelled:
-        shutil.rmtree(folder, ignore_errors=True)
+        drop_run(folder, context)  # a job that goes on keeps the images its worker finished
         return {**result, "status": "cancelled"}
     boxes = predicted(folder / "out", BOXES_FILE, list(texts), images, project_id, targets)
     shutil.rmtree(folder, ignore_errors=True)

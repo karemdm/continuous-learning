@@ -79,6 +79,22 @@ def test_a_cancel_stops_before_the_next_image(tmp_path):
     assert result == {"predicted": 0, "skipped": [], "cancelled": True}
 
 
+def test_an_attempt_made_again_keeps_the_images_done_for_the_same_texts_only(tmp_path):
+    items = [coloured(tmp_path / "a" / f"{n}.png", RED, (8, 8, 32, 32)) for n in range(2)]
+    worker.Family(spec_of(tmp_path, items, ["red thing"])).suggest_text(Session("j1", io.StringIO()))
+    boxes = tmp_path / "out" / worker.BOXES_FILE
+    whole = boxes.read_text(encoding="utf-8").splitlines()
+    boxes.write_text(
+        whole[0] + "\n" + whole[1][:9], encoding="utf-8"
+    )  # the app stopped within the second image
+    told = io.StringIO()
+    result = worker.Family(spec_of(tmp_path, items, ["red thing"])).suggest_text(Session("j1", told))
+    kept = {json.loads(line).get("kept") for line in told.getvalue().splitlines() if '"progress"' in line}
+    assert result["predicted"] == 2 and 1 in kept and boxes.read_text(encoding="utf-8").splitlines() == whole
+    worker.Family(spec_of(tmp_path, items[:1], ["blue thing"])).suggest_text(Session("j1", told))
+    assert [line["image_id"] for line in lines_of(tmp_path)] == [items[0]["id"]]  # other texts keep nothing
+
+
 def test_one_text_per_class_is_required(tmp_path):
     spec = spec_of(tmp_path, [], ["cat"])
     spec["inputs"]["classes"] = ["c001", "c002"]

@@ -11,7 +11,8 @@ read, the patches whose score for the text of a class reaches ``inputs.min_score
    as the post-processing of OWLv2 does; the server applies NMS and the cap per image.
 
 The boxes are relative ``x, y, w, h``; the file is ``boxes.jsonl`` in ``out_dir``, one line
-``{image_id, boxes: [{bbox, class, score}]}`` per image, written as soon as the image is done. An unreadable
+``{image_id, boxes: [{bbox, class, score}]}`` per image, written as soon as the image is done; a job made
+again after a stop keeps the lines an earlier attempt wrote for the same texts. An unreadable
 image gives a ``bad_image`` warning and no line; the cancel is checked between images. The same inputs always
 give the same boxes. ``spec["test"]["fake"]`` (tests only) swaps the network for ``_owl.FakeOwl``.
 """
@@ -50,6 +51,7 @@ class Family:
         self.items = list(inputs.get("predict") or [])
         self.min_score = float(inputs.get("min_score", DEFAULT_MIN_SCORE))
         self.out_dir = Path(str(spec.get("out_dir") or "out"))
+        self.stamp = _common.inputs_stamp(spec)  # the lines of an earlier attempt are kept only for it
 
     def queries(self) -> Any:
         """Embed the text of every class.
@@ -89,35 +91,45 @@ class Family:
     def suggest_text(self, session: Any) -> dict[str, Any]:
         """Find the boxes of every image for the texts and write them into ``boxes.jsonl``.
 
+        The lines an earlier attempt of the job wrote for the same texts are kept (``_common.kept_lines``):
+        those images count as done and are not looked at again, and the model is not loaded when none is left.
+
         Args:
             session: the protocol session.
 
         Returns:
-            ``{predicted, skipped, cancelled}``.
+            ``{predicted, skipped, cancelled}``; ``predicted`` counts the lines an earlier attempt finished.
         """
         if len(self.texts) != len(self.classes) or not self.texts:
             raise ValueError("inputs.texts must give one text per class")
-        session.progress(PHASE, 0, len(self.items), "images")
-        self.owl.load()
-        queries = self.queries()
-        self.out_dir.mkdir(parents=True, exist_ok=True)
+        path = self.out_dir / BOXES_FILE
+        kept = _common.kept_lines(path, [str(item["id"]) for item in self.items], self.stamp)
+        session.progress(PHASE, 0, len(self.items), "images", kept=len(kept))
+        queries = None
         predicted, skipped, cancelled = 0, [], False
-        with (self.out_dir / BOXES_FILE).open("w", encoding="utf-8") as out:
+        with path.open("a", encoding="utf-8") as out:
             for number, item in enumerate(self.items, start=1):
                 if session.cancelled():
                     cancelled = True
                     break
+                if str(item["id"]) in kept:
+                    predicted += 1
+                    session.progress(PHASE, number, len(self.items), "images", kept=len(kept))
+                    continue
+                if queries is None:
+                    self.owl.load()
+                    queries = self.queries()
                 try:
-                    path = str(item["path"])
-                    rgb = np.asarray(_embedding.shrink(_embedding.decode(path, READ_SIDE), READ_SIDE))
+                    path_of = str(item["path"])
+                    rgb = np.asarray(_embedding.shrink(_embedding.decode(path_of, READ_SIDE), READ_SIDE))
                 except _embedding.UNREADABLE as error:
                     _common.warn_unreadable(session, item["id"], error)
                     skipped.append(str(item["id"]))
-                    session.progress(PHASE, number, len(self.items), "images")
+                    session.progress(PHASE, number, len(self.items), "images", kept=len(kept))
                     continue
                 line = {"image_id": item["id"], "boxes": self.boxes_of(rgb, queries)}
                 out.write(json.dumps(line) + "\n")
-                out.flush()
+                out.flush()  # a stop keeps this image done
                 predicted += 1
-                session.progress(PHASE, number, len(self.items), "images")
+                session.progress(PHASE, number, len(self.items), "images", kept=len(kept))
         return {"predicted": predicted, "skipped": skipped, "cancelled": cancelled}
