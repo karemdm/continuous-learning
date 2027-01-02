@@ -114,6 +114,7 @@ def test_list_is_paginated_in_import_order(client, pid, folder):
         "flag",
         "checked_at",
         "video",
+        "held",
     }
     assert (item["width"], item["height"]) == (120, 80)
     assert item["video"] is None

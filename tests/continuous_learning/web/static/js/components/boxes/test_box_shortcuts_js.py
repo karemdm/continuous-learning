@@ -259,7 +259,7 @@ def test_esc_lets_go_of_the_selected_box_and_then_the_arrows_change_image():
           editor: { cancel: () => false, selected: () => picked.value, select: (box) => { picked.value = box; },
             selectedIds: () => (picked.value ? [picked.value.id] : []),
             nudge: (dx, dy) => done.push(["nudge", dx, dy]) },
-          queue: { move: (step) => done.push(["image", step]) },
+          queue: { current: () => ({ id: "i1" }), move: (step) => done.push(["image", step]) },
         });
         mod.registerKeys(s);
         press("ArrowRight");
