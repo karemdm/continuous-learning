@@ -534,3 +534,24 @@ def test_boxes_all_found_from_a_text_are_not_described_by_the_version(client, pr
     summary = client.get(f"{types}/summary").json()
     assert (summary["model"], summary["likely"]["status"]) == (1, "too_few_examples")
     assert client.get(f"{types}/{ids[1]}").json()["boxes"][0]["text"] is None
+
+
+def test_boxes_found_from_a_text_are_never_orphaned_and_clear_leaves_them(client, project, ids):
+    assert client.post(f"/api/projects/{project}/types", json={"type": "detection"}).status_code == 201
+    made = client.post(f"/api/projects/{project}/types/detection/classes", json={"name": "Dent"}).json()["id"]
+    found = {"class": made, "bbox": [0.1, 0.1, 0.4, 0.4], "score": 0.3, "level": "uncertain"}
+    prompt = {"component": "owlv2", "variant": "base", "text": "a dent"}
+    labels = client.app.state.labels
+    labels.add_text_boxes_many(
+        project, [(ids[0], {"boxes": [{**found, "prompt": prompt}], "model": None, "run": "j5"})]
+    )
+    base = f"/api/projects/{project}/types/detection"
+    summary = client.get(f"{base}/labels/summary").json()["suggestions"]
+    assert (summary["to_review"], summary["orphaned"]) == (1, False)
+    refused = client.post(f"{base}/suggestions/clear")
+    assert refused.status_code == 409 and refused.json()["code"] == "suggestions_not_orphaned"
+    labels.suggest_boxes_many(project, [(ids[1], {"boxes": [found], "model": 7, "run": "j9"})])
+    assert client.get(f"{base}/labels/summary").json()["suggestions"]["orphaned"] is True
+    assert client.post(f"{base}/suggestions/clear").json() == {"cleared": 1}
+    after = client.get(f"{base}/labels/summary").json()["suggestions"]
+    assert (after["to_review"], after["orphaned"]) == (1, False)

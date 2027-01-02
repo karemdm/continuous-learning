@@ -32,6 +32,7 @@ from continuous_learning.data.groups import measure_groups
 from continuous_learning.data.video_segments import same_video_count
 from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.classes.constants import CONFIRMED, CORRECTED, OBJECT_TYPES
+from continuous_learning.labeling.classes.drop import made_by_version
 from continuous_learning.labeling.classes.reserve import SHARE_MAX, SHARE_MIN
 from continuous_learning.labeling.classes.summaries import BulkReport
 from continuous_learning.labeling.labels import Labels
@@ -97,7 +98,8 @@ def type_labels_summary(
         In progress, Complete and No object; ``damaged`` lists the images whose label file cannot be read;
         ``suggestions`` has the three buckets of the scope (to label, to review, labelled), the suggestions
         per level and ``model``, the version the suggestions on the images come from (the current one, else
-        the newest), and ``orphaned``, True when images wait for review but that version no longer exists;
+        the newest), and ``orphaned``, True when images wait for review with a suggestion of a version that
+        no longer exists (suggestions found from a text have no version: they are never orphaned);
         ``reference.same_video`` counts the images kept to measure in a segment of a video cut into segments
         (``data/video_segments.py``).
 
@@ -127,7 +129,11 @@ def type_labels_summary(
     )
     folder = labels.projects.path_of(project_id)
     model = suggesting_version(folder, annotation_type)
-    orphaned = review.to_review > 0 and not has_version(folder, annotation_type, model)
+    orphaned = (
+        review.to_review > 0
+        and not has_version(folder, annotation_type, model)
+        and labels.has_suggestion_of(project_id, annotation_type, made_by_version)
+    )
     scope = None if only is None else labels.summary(project_id, annotation_type=annotation_type, only=only)
     out = summary_out(
         labels.summary(project_id, annotation_type=annotation_type), review, states, model, orphaned, scope

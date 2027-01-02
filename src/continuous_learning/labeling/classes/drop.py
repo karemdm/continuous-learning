@@ -33,17 +33,16 @@ def is_model(number: int, model: object) -> bool:
     return isinstance(model, int) and not isinstance(model, bool) and model == number
 
 
-def every_model(model: object) -> bool:
-    """Take every suggestion, whatever version wrote it.
+def made_by_version(model: object) -> bool:
+    """Take the suggestions a version wrote, not the ones found from a text (they have no version).
 
     Args:
         model: the ``model`` of the suggestion.
 
     Returns:
-        Always True.
+        True when the suggestion has a version.
     """
-    del model
-    return True
+    return model is not None
 
 
 def of_models(chosen: ModelTest, item: JsonObject) -> bool:
@@ -112,6 +111,31 @@ class SuggestionDrops(LabelStore):
                 and (entry.suggested is not None or entry.level is not None)
                 and not (unlabeled_only and entry.started)
             ]
+
+    def has_suggestion_of(self, project_id: str, annotation_type: str, chosen: ModelTest) -> bool:
+        """Tell whether an unlabelled image holds a pending suggestion of the chosen versions.
+
+        Args:
+            project_id: the project id.
+            annotation_type: the annotation type.
+            chosen: tells, from the ``model`` of a suggestion, whether it counts.
+
+        Returns:
+            True at the first such suggestion.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            DamagedFile: if a label file cannot be read.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        return any(
+            any(
+                chosen(item.get("model"))
+                for item in self._read(project_id, image_id).record(annotation_type).suggestions
+            )
+            for image_id in self._with_suggestions(project_id, annotation_type, unlabeled_only=True)
+        )
 
     def suggested_by(self, project_id: str, annotation_type: str, chosen: ModelTest) -> list[str]:
         """List the unlabelled images that hold a pending suggestion of the chosen versions.

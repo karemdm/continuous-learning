@@ -1,0 +1,1 @@
+- Suggestions found from a text are no longer reported as coming from a deleted version, and Clear suggestions leaves them for review.
