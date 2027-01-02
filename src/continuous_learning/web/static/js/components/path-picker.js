@@ -7,7 +7,8 @@
  * quick places, drives and recent folders on the left (`picker/picker-places.js`), a path bar that can be typed or
  * pasted into (`picker/picker-path.js`), a filter box, a list with name, time and type that sorts and answers the
  * keys (`picker/picker-list.js`), a file type choice set by the field, and Cancel and Use this folder (a folder
- * field) or Open (a file field). The export fields add New folder (`picker/picker-new-folder.js`) and say when the
+ * field) or Open (a file field); a field that takes a folder or a file (`either`) opens the file selected, else uses
+ * the folder shown. The export fields add New folder (`picker/picker-new-folder.js`) and say when the
  * folder shown already has something in it. Typing a path in the field still works: the picker only writes into
  * it, when a folder or a file is chosen. It also tells the system of the browser, for the example path of an
  * export folder field.
@@ -27,6 +28,8 @@ import { folderOf, keepRecent, markPlace, quickPlaces, readRecent, showPlaces } 
 const EXPORT_EXAMPLES = { windows: "ui.export.folder.placeholder.windows", mac: "ui.export.folder.placeholder.mac", linux: "ui.export.folder.placeholder.linux" };
 /** The file types of the type choice, and their names. */
 const TYPES = { folders: "ui.browse.types.folders", images: "ui.browse.types.images", videos: "ui.browse.types.videos", csv: "ui.browse.types.csv", json: "ui.browse.types.json", xml: "ui.browse.types.xml", zip: "ui.browse.types.zip", all: "ui.browse.types.all" };
+/** The mode of a field that takes a folder or a file: the files of its type choice are XML, or all files. */
+const EITHER = "either";
 const FOCUSABLE = 'button:not([disabled]):not([hidden]), input:not([hidden]), select:not([hidden]), [tabindex="0"]';
 
 /**
@@ -56,8 +59,8 @@ export function exportFolderExample(agent = navigator) {
  * @param {Object} options - what to build.
  * @param {HTMLInputElement} options.input - the path field; the picker writes the choice into it.
  * @param {string} options.id - a unique prefix for the ids of the picker.
- * @param {string} [options.mode="folder"] - "folder" to choose a folder, or "videos", "csv", "json", "xml" or "zip" to
- *   choose a file of that kind.
+ * @param {string} [options.mode="folder"] - "folder" to choose a folder, "videos", "csv", "json", "xml" or "zip" to
+ *   choose a file of that kind, or "either" to choose a folder or a file (XML first, or any file).
  * @param {string[]} [options.types=[]] - the file types a folder field shows, dimmed ("images"), first; "All
  *   files" is added. A folder field with none starts with folders only. A file field offers its own kind and All
  *   files.
@@ -81,7 +84,7 @@ export function createPathPicker({ input, id, mode = "folder", types = [], creat
 /**
  * Change what the picker chooses.
  * @param {Object} s - the state of the picker.
- * @param {string} mode - "folder", "csv", "json", "xml" or "zip".
+ * @param {string} mode - "folder", "either", "csv", "json", "xml" or "zip".
  */
 function setMode(s, mode) {
   s.mode = mode;
@@ -124,7 +127,7 @@ function buildDialog(s) {
  * @param {Object} s - the state of the picker.
  */
 function fillTypes(s) {
-  let kinds = [s.mode];
+  let kinds = [s.mode === EITHER ? "xml" : s.mode];
   if (s.mode === "folder") {
     kinds = s.types.length ? s.types : ["folders"];
   }
@@ -137,7 +140,7 @@ function fillTypes(s) {
  */
 function openPicker(s) {
   const dialog = s.dialog ?? buildDialog(s);
-  s.title.textContent = t(s.mode === "folder" ? "ui.browse.title_folder" : "ui.browse.title_file");
+  s.title.textContent = t({ folder: "ui.browse.title_folder", [EITHER]: "ui.browse.title_either" }[s.mode] ?? "ui.browse.title_file");
   s.choose.textContent = t(s.mode === "folder" ? "ui.browse.use_folder" : "ui.browse.open");
   s.filter.value = "";
   s.data = null;
@@ -315,7 +318,11 @@ function noteText(s, data) {
  */
 function updateChoose(s) {
   const entry = s.view[s.active];
-  if (s.mode === "folder") {
+  const file = Boolean(entry) && entry.kind !== "folder";
+  if (s.mode === EITHER) {
+    s.choose.textContent = t(file ? "ui.browse.open" : "ui.browse.use_folder");
+    s.choose.disabled = !file && (!s.data || s.data.path === "");
+  } else if (s.mode === "folder") {
     s.choose.disabled = !s.data || s.data.path === "";
   } else {
     s.choose.disabled = !entry || entry.kind === "folder";
@@ -336,7 +343,7 @@ function openEntry(s, index) {
     s.filter.value = "";
     load(s, entry.path);
   } else {
-    choose(s, entry.path);
+    choose(s, entry.path, true);
   }
 }
 
@@ -345,7 +352,8 @@ function openEntry(s, index) {
  * @param {Object} s - the state of the picker.
  */
 function chooseShown(s) {
-  if (s.mode === "folder") {
+  const entry = s.view[s.active];
+  if (s.mode === "folder" || (s.mode === EITHER && (!entry || entry.kind === "folder"))) {
     choose(s, s.data.path);
   } else {
     openEntry(s, s.active);
@@ -356,9 +364,10 @@ function chooseShown(s) {
  * Put a path in the field, keep its folder among the recent ones and close the picker.
  * @param {Object} s - the state of the picker.
  * @param {string} path - the path chosen.
+ * @param {boolean} [file=false] - true when the path is a file (its folder is kept).
  */
-function choose(s, path) {
-  keepRecent(s, s.mode === "folder" ? path : folderOf(path));
+function choose(s, path, file = false) {
+  keepRecent(s, file ? folderOf(path) : path);
   s.input.value = path;
   s.input.dispatchEvent(new Event("input", { bubbles: true }));
   s.input.dispatchEvent(new Event("change", { bubbles: true }));

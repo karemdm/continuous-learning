@@ -149,6 +149,41 @@ def test_a_file_field_starts_at_the_folder_of_the_typed_file_and_open_chooses_th
 
 
 @needs_node
+def test_a_field_of_a_folder_or_a_file_uses_the_folder_shown_or_opens_the_file_selected():
+    shown = dom_run(
+        MODULE,
+        SERVER
+        + """
+        const picker = make();
+        picker.setMode("either");
+        input.value = "/data/sub";
+        await open();
+        const choose = document.querySelector("#p-choose");
+        const first = [document.querySelector("#p-title").textContent, choose.textContent, choose.disabled, selected()];
+        const types = [...document.querySelectorAll("#p-type option")].map((o) => o.value);
+        const type = document.querySelector("#p-type");
+        type.value = "all";
+        type.dispatchEvent(new Event("change"));
+        await settle();
+        row("a.json").click();
+        const onFile = [choose.textContent, choose.disabled];
+        choose.click();
+        const file = [input.value, localStorage.getItem("cl.picker_recent:either")];
+        await open();
+        row("sub").click();
+        document.querySelector("#p-choose").click();
+        return { first, types, onFile, file, folder: input.value };
+        """,
+    )
+    assert shown["first"] == ["ui.browse.title_either", "ui.browse.use_folder", False, shown["first"][3]]
+    assert shown["first"][3].startswith("sub") and shown["types"] == ["xml", "all"]
+    assert shown["onFile"] == ["ui.browse.open", False]
+    assert shown["file"] == ["/data/a.json", '["/data"]']
+    # a folder selected in the list: the folder shown is used, as in a folder field
+    assert shown["folder"] == "/data"
+
+
+@needs_node
 def test_the_keys_move_open_go_up_jump_and_escape_closes():
     shown = dom_run(
         MODULE,
