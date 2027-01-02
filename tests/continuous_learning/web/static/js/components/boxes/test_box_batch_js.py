@@ -1,5 +1,5 @@
 from tests.continuous_learning.web.dom_stub import dom_run
-from tests.continuous_learning.web.page_helpers import needs_node
+from tests.continuous_learning.web.page_helpers import WIDGET_KEYS, needs_node
 
 MODULE = ("components", "boxes", "box-batch.js")
 
@@ -289,18 +289,19 @@ def test_the_dialog_for_whole_images_shows_the_images_and_asks_for_no_example():
 
 @needs_node
 def test_the_keys_mark_the_sample_and_the_others_can_be_marked_right_at_once():
+    # 1 and 2 by the physical key (a French layout types & and é there)
     script = (
-        SETUP
+        WIDGET_KEYS
+        + SETUP
         + """
     open();
     await sample([...boxes, { ...boxes[0], id: "b3", image_id: "i3" }]);
     const cards = [...dialog().querySelectorAll(".batch-card")];
-    const key = (card, name) => card.dispatchEvent(
-      Object.assign(new Event("keydown", { bubbles: true, cancelable: true }), { key: name }));
-    key(cards[0], "1");
+    const key = (card, code, name) => card.dispatchEvent(keyEvent("keydown", code, name));
+    key(cards[0], "Digit1", "&");
     const moved = document.activeElement === cards[1];
-    key(cards[1], "2");
-    key(cards[2], "ArrowLeft");
+    key(cards[1], "Digit2", "é");
+    key(cards[2], "ArrowLeft", "ArrowLeft");
     const back = document.activeElement === cards[1];
     const marks = cards.map((card) => card.dataset.mark ?? "-");
     const rest = [...dialog().querySelectorAll(".batch-sample > .btn")].at(-1);

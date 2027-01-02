@@ -13,6 +13,7 @@
 import { ApiError, api, errorText, quietly } from "../shell/api.js";
 import { el } from "../shell/dom.js";
 import { formatNumber } from "../shell/format.js";
+import { hotkeyLabel, isHotkey } from "../shell/hotkeys.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { measureStatus } from "../shell/measure.js";
@@ -54,7 +55,7 @@ function createState(ctx) {
   const s = { ctx, a: null, b: null, token: 0, asked: "", following: null };
   s.selectA = el("select", { class: "input", id: "compare-a", onchange: () => change(s) });
   s.selectB = el("select", { class: "input", id: "compare-b", onchange: () => change(s) });
-  const swap = el("button", { type: "button", class: "btn btn-ghost compare-swap", "aria-label": t("ui.models.compare.swap"), title: t("ui.models.compare.swap"), onclick: () => swapPair(s) }, icon("redo"));
+  const swap = el("button", { type: "button", class: "btn btn-ghost compare-swap", "aria-label": t("ui.models.compare.swap"), "aria-keyshortcuts": hotkeyLabel("compare.swap").replaceAll(" + ", "+"), title: `${t("ui.models.compare.swap")} (${hotkeyLabel("compare.swap")})`, onclick: () => swapPair(s) }, icon("redo"));
   s.result = el("div", { class: "compare-out" });
   s.intro = el("p", { class: "muted" });
   s.groups = createCompareGroups(ctx.project, ctx.base);
@@ -63,12 +64,13 @@ function createState(ctx) {
 }
 
 /**
- * Swap A and B with the X key when the focus is in the section (never in a text field).
+ * Swap A and B with the X key when the focus is in the section (never in a field or a list; the key is declared in
+ * `shell/key-catalog.js`, so Settings can change it).
  * @param {Object} s - the state of the panel.
  * @param {KeyboardEvent} event - the key.
  */
 function onKey(s, event) {
-  if (event.key?.toLowerCase() === "x" && !event.ctrlKey && !event.metaKey && !event.altKey && !["INPUT", "TEXTAREA"].includes(event.target.tagName)) {
+  if (isHotkey("compare.swap", event)) {
     event.preventDefault();
     swapPair(s);
   }

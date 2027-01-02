@@ -3,14 +3,15 @@
  * wrong, worst first, and a viewer with the reference boxes and the boxes of the model side by side (or overlaid).
  * Every error says its kind with an icon and a word (Extra box, Duplicate, Wrong class, Poor fit, Missed), never with
  * colour alone. The score slider only looks: the saved threshold does not change, and nothing here makes an example,
- * a label or a threshold. Keys: J/K or the arrows go to the previous and next image, 1 to 5 toggle the kinds, H
- * held hides the boxes.
+ * a label or a threshold. Keys: J/K or the arrows go to the next and previous image, 1 to 5 toggle the kinds, H
+ * held hides the boxes (the letters and digits are declared in `shell/key-catalog.js`, so Settings can change them).
  * @module components/boxes/box-errors
  */
 
 import { api, errorText } from "../../shell/api.js";
 import { el } from "../../shell/dom.js";
 import { formatDecimal, formatNumber } from "../../shell/format.js";
+import { hotkeyLabel, isHotkey, isPlainPress } from "../../shell/hotkeys.js";
 import { t } from "../../shell/i18n.js";
 import { icon } from "../../shell/icons.js";
 import { readSetting, writeSetting } from "../../shell/store.js";
@@ -18,6 +19,8 @@ import { classOf } from "../class-chip.js";
 
 /** The kinds of error, in the order of their keys 1 to 5. */
 export const KINDS = ["extra", "duplicate", "wrong_class", "poor_fit", "missed"];
+/** The arrows and the image they move to. */
+const ARROW_STEPS = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 /** The images read per page. */
 const PAGE = 50;
 /** Where the person said they read the strip about looking at the reference. */
@@ -68,14 +71,29 @@ export function countParts(counts) {
 }
 
 /**
+ * Give the step of a key press: the next image (J or the right and down arrows) or the previous one (K, left, up).
+ * @param {KeyboardEvent} event - the key press.
+ * @returns {number|undefined} 1 or -1, or undefined for a key that does not move.
+ */
+function stepOf(event) {
+  if (isHotkey("errors.next", event)) {
+    return 1;
+  }
+  if (isHotkey("errors.previous", event)) {
+    return -1;
+  }
+  return isPlainPress(event) ? ARROW_STEPS[event.key] : undefined;
+}
+
+/**
  * Give the image a key moves to.
  * @param {number} count - the images listed.
  * @param {number} at - the image open.
- * @param {string} key - the key pressed.
+ * @param {KeyboardEvent} event - the key pressed.
  * @returns {number|null} the position to open, or null for a key that does not move.
  */
-export function moveWithKey(count, at, key) {
-  const step = { j: 1, J: 1, ArrowRight: 1, ArrowDown: 1, k: -1, K: -1, ArrowLeft: -1, ArrowUp: -1 }[key];
+export function moveWithKey(count, at, event) {
+  const step = stepOf(event);
   if (step === undefined || count === 0) {
     return null;
   }
@@ -211,7 +229,7 @@ function createState(options) {
  * @param {Object} counts - `counts_by_kind` of the page.
  */
 function paintKinds(s, counts) {
-  s.kindBar.replaceChildren(...KINDS.map((kind, index) => el("button", { type: "button", class: "chip errors-kind", "aria-pressed": String(s.query.kinds.has(kind)), "aria-keyshortcuts": String(index + 1), onclick: () => toggle(s, kind) }, kindLabel(kind, counts?.[kind]?.boxes ?? 0))));
+  s.kindBar.replaceChildren(...KINDS.map((kind, index) => el("button", { type: "button", class: "chip errors-kind", "aria-pressed": String(s.query.kinds.has(kind)), "aria-keyshortcuts": hotkeyLabel(`errors.kind.${kind}`), onclick: () => toggle(s, kind) }, kindLabel(kind, counts?.[kind]?.boxes ?? 0))));
 }
 
 /**
@@ -283,7 +301,7 @@ function show(s, index, focus = false) {
   const nav = el("div", { class: "errors-nav" }, el("button", { type: "button", class: "btn btn-secondary", disabled: index === 0, onclick: () => show(s, index - 1, true) }, icon("back"), el("span", { text: t("ui.evaluate.errors.previous") })), el("span", { class: "muted", text: t("ui.evaluate.errors.position", { at: formatNumber(index + 1), total: formatNumber(s.total) }) }), el("button", { type: "button", class: "btn btn-secondary", disabled: index >= s.rows.length - 1, onclick: () => show(s, index + 1, true) }, el("span", { text: t("ui.evaluate.errors.next") }), icon("open")));
   const list = el("ul", { class: "errors-items", "aria-label": t("ui.evaluate.errors.of_image") }, ...row.errors.map((error) => errorItem(error, s.classes)));
   s.viewer.classList.toggle("errors-hide", s.query.hidden);
-  s.viewer.replaceChildren(segmented, el("div", { class: `errors-stages errors-stages-${s.query.mode}` }, ...stagesOf(s, row).filter(Boolean)), list, nav, el("p", { class: "muted errors-keys", text: t("ui.evaluate.errors.keys") }));
+  s.viewer.replaceChildren(segmented, el("div", { class: `errors-stages errors-stages-${s.query.mode}` }, ...stagesOf(s, row).filter(Boolean)), list, nav, el("p", { class: "muted errors-keys", text: keysLine() }));
   if (focus) {
     s.viewer.focus({ preventScroll: false });
   }
@@ -357,6 +375,15 @@ function reload(s, changes) {
 }
 
 /**
+ * Write the line of the keys of the viewer with the keys they have now.
+ * @returns {string} the translated line.
+ */
+function keysLine() {
+  const kinds = KINDS.map((kind) => hotkeyLabel(`errors.kind.${kind}`)).join(", ");
+  return t("ui.evaluate.errors.keys", { previous: hotkeyLabel("errors.previous"), next: hotkeyLabel("errors.next"), kinds, hide: hotkeyLabel("errors.hide") });
+}
+
+/**
  * Hide or show the boxes of the viewer while H is held.
  * @param {Object} s - the state of the view.
  * @param {boolean} on - hide them.
@@ -372,20 +399,17 @@ function holdHidden(s, on) {
  * @param {KeyboardEvent} event - the key.
  */
 function onKey(s, event) {
-  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement || event.ctrlKey || event.metaKey || event.altKey) {
-    return;
-  }
-  const next = moveWithKey(s.rows.length, s.at, event.key);
+  const next = moveWithKey(s.rows.length, s.at, event);
   if (next !== null) {
     event.preventDefault();
     show(s, next, true);
     return;
   }
-  const kind = KINDS[Number(event.key) - 1];
+  const kind = KINDS.find((name) => isHotkey(`errors.kind.${name}`, event));
   if (kind) {
     event.preventDefault();
     toggle(s, kind);
-  } else if (event.key === "h" || event.key === "H") {
+  } else if (isHotkey("errors.hide", event)) {
     holdHidden(s, true);
   }
 }
@@ -396,7 +420,7 @@ function onKey(s, event) {
  * @param {KeyboardEvent} event - the key.
  */
 function onKeyUp(s, event) {
-  if (event.key === "h" || event.key === "H") {
+  if (isHotkey("errors.hide", event)) {
     holdHidden(s, false);
   }
 }

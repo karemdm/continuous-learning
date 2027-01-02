@@ -317,3 +317,47 @@ console.log(JSON.stringify(out));
     assert out["afterRemap"] == ["running"]
     assert out["labels"] == ["Alt + J", "Alt + W", "Q"]
     assert out["remappable"] == [["Alt + J", True]]
+
+
+@needs_node
+def test_a_key_of_a_part_of_a_page_is_matched_by_code_follows_settings_and_clashes_only_in_its_place():
+    script = f"""
+const saved = new Map();
+globalThis.window = {{ localStorage: {{ getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) }} }};
+globalThis.HTMLElement = class {{ closest() {{ return this; }} }};
+globalThis.document = {{ addEventListener() {{}}, querySelector: () => null }};
+const hot = await import("{STATIC_DIR.joinpath("js", "shell", "hotkeys.js").as_uri()}");
+hot.declareHotkeys([
+  {{ id: "w.pick", scope: "one", codes: ["KeyV"], label: "V", description: () => "pick" }},
+  {{ id: "w.fit", scope: "one", codes: ["Digit0", "Numpad0"], label: "0", description: () => "fit", title: () => "Map: fit" }},
+  {{ id: "w.other", scope: "two", codes: ["KeyV"], label: "V", description: () => "other" }},
+  {{ id: "app.help", codes: ["Slash"], shift: true, label: "?", description: () => "help" }},
+]);
+const press = (code, extra = {{}}) => ({{ code, key: "м", target: null, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, ...extra }});
+const is = (id, code, extra) => hot.isHotkey(id, press(code, extra));
+const out = {{
+  plain: is("w.pick", "KeyV"), shift: is("w.pick", "KeyV", {{ shiftKey: true }}), ctrl: is("w.pick", "KeyV", {{ ctrlKey: true }}),
+  field: is("w.pick", "KeyV", {{ target: new HTMLElement() }}), pad: is("w.fit", "Numpad0"), unknown: is("nope", "KeyV"),
+  sameScope: hot.findConflict("w.fit", "KeyV")?.id ?? null, otherScope: hot.findConflict("w.other", "Digit0"),
+  fromApp: hot.findConflict("app.help", "KeyV", false)?.id ?? null,
+  title: hot.listRemappable().find((item) => item.id === "w.fit").title,
+}};
+out.set = hot.setKey("w.pick", "KeyQ");
+out.remapped = [is("w.pick", "KeyQ"), is("w.pick", "KeyV"), hot.hotkeyLabel("w.pick"), hot.hotkeyLabel("nope")];
+hot.setKey("w.fit", "Digit9");
+out.padAfter = is("w.fit", "Numpad0");
+console.log(JSON.stringify(out));
+"""  # noqa: E501 (JavaScript lines)
+    out = run_node(script)
+    assert [out[name] for name in ("plain", "shift", "ctrl", "field", "pad", "unknown")] == [
+        True,
+        False,
+        False,
+        False,
+        True,
+        False,
+    ]
+    # the fit key is not a key of Label (where 0 fits too): another page, no clash
+    assert out["sameScope"] == "w.pick" and out["otherScope"] is None and out["fromApp"] == "w.pick"
+    assert out["title"] == "Map: fit" and out["set"] is None
+    assert out["remapped"] == [True, False, "Q", ""] and out["padAfter"] is False

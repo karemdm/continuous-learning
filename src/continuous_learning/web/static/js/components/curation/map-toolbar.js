@@ -3,25 +3,29 @@
  * (Colour by and the Show clusters switch, remembered per project) and the map (Fit to view and the Map options menu, which holds the layout line, Recompute map,
  * Install UMAP layout and the clustering method, map-clustering.js). The canvas gets floating zoom buttons at its bottom end and a "?" that lists the keys.
  * The keys work only while the map has the focus: V, B, L and H pick a tool (holding Space pans), 0 fits the map
- * to the view, + and − zoom, C shows or hides the clusters and ? shows the keys.
+ * to the view, + and − zoom, C shows or hides the clusters and ? shows the keys. The letters and 0 are physical keys
+ * declared in `shell/key-catalog.js` (Settings > Shortcuts can change them); Space, +, − and ? are fixed.
  * @module components/curation/map-toolbar
  */
 
 import { el } from "../../shell/dom.js";
 import { icon } from "../../shell/icons.js";
+import { hotkeyLabel, isHotkey, isPlainPress } from "../../shell/hotkeys.js";
 import { t } from "../../shell/i18n.js";
 import { readSetting, writeSetting } from "../../shell/store.js";
 import { createPopover } from "../popover.js";
 import { clusteringPart } from "./map-clustering.js";
 import { fittedView, zoomAt } from "./map-geometry.js";
 
-/** The tools, their icon and their key. */
+/** The tools, their icon and the shortcut that picks them. */
 export const TOOLS = [
-  { id: "click", icon: "pointer", key: "v" },
-  { id: "box", icon: "box", key: "b" },
-  { id: "lasso", icon: "polygon", key: "l" },
-  { id: "pan", icon: "hand", key: "h" },
+  { id: "click", icon: "pointer", key: "map.select" },
+  { id: "box", icon: "box", key: "map.box" },
+  { id: "lasso", icon: "polygon", key: "map.lasso" },
+  { id: "pan", icon: "hand", key: "map.pan" },
 ];
+/** The fixed keys of the map, by the character typed (the same symbol on every layout). */
+const CHAR_KEYS = { "+": "zoom-in", "=": "zoom-in", "-": "zoom-out", "−": "zoom-out", "?": "shortcuts" };
 const COLOR_MODES = ["class", "task", "role", "group"];
 const ZOOM_STEP = 1.25;
 
@@ -51,20 +55,26 @@ function colorLabel(mode) {
 }
 
 /**
+ * Write the keys of a shortcut of the map as `aria-keyshortcuts` wants them.
+ * @param {string} id - the shortcut, for example "map.lasso".
+ * @returns {string} for example "L" or "Shift+L".
+ */
+function ariaKeys(id) {
+  return hotkeyLabel(id).replaceAll(" + ", "+");
+}
+
+/**
  * Give the keys of the map and what each does, in the order of the shortcuts list.
  * @returns {Array<[string, string]>} the key and its translated meaning.
  */
 export function mapShortcuts() {
   return [
-    ["V", t("ui.curation.map.tool_click")],
-    ["B", t("ui.curation.map.tool_box")],
-    ["L", t("ui.curation.map.tool_lasso")],
-    ["H", t("ui.curation.map.tool_pan")],
+    ...TOOLS.map((tool) => [hotkeyLabel(tool.key), toolTexts(tool.id).label]),
     [t("ui.curation.map.key_space"), t("ui.curation.map.tool_pan")],
-    ["0", t("ui.curation.map.fit")],
+    [hotkeyLabel("map.fit"), t("ui.curation.map.fit")],
     ["+", t("ui.curation.map.zoom_in")],
     ["−", t("ui.curation.map.zoom_out")],
-    ["C", t("ui.curation.map.show_clusters")],
+    [hotkeyLabel("map.clusters"), t("ui.curation.map.show_clusters")],
     ["?", t("ui.curation.map.shortcuts")],
     ["Esc", t("ui.curation.map.key_escape")],
   ];
@@ -76,14 +86,14 @@ export function mapShortcuts() {
  * @param {{install: Function, recompute: Function, cluster: Function}} actions - what the Map options menu runs.
  */
 export function buildToolbar(m, actions) {
-  m.toolButtons = TOOLS.map((tool) => el("button", { type: "button", class: "btn btn-secondary btn-sm cur-tool", "data-tool": tool.id, "aria-pressed": "false", "aria-keyshortcuts": tool.key.toUpperCase(), title: toolTexts(tool.id).tip, onclick: () => setTool(m, tool.id) }, icon(tool.icon), el("span", { text: toolTexts(tool.id).label })));
+  m.toolButtons = TOOLS.map((tool) => el("button", { type: "button", class: "btn btn-secondary btn-sm cur-tool", "data-tool": tool.id, "aria-pressed": "false", "aria-keyshortcuts": ariaKeys(tool.key), title: toolTexts(tool.id).tip, onclick: () => setTool(m, tool.id) }, icon(tool.icon), el("span", { text: toolTexts(tool.id).label })));
   const tools = el("div", { class: "cur-toolgroup cur-tools", role: "group", "aria-label": t("ui.curation.map.tools") }, ...m.toolButtons);
   m.colourSelect = el("select", { class: "input cur-color", "aria-label": t("ui.curation.map.colour_by") }, ...COLOR_MODES.map((mode) => el("option", { value: mode, text: colorLabel(mode) })));
   m.colourSelect.addEventListener("change", () => {
     m.colorBy = m.colourSelect.value;
     m.hooks.repaint();
   });
-  m.clustersSwitch = el("button", { type: "button", role: "switch", class: "btn btn-secondary btn-sm cur-switch", "aria-checked": "true", "aria-label": t("ui.curation.map.show_clusters"), "aria-keyshortcuts": "C", onclick: () => toggleClusters(m) }, el("span", { class: "cur-switch-track", "aria-hidden": "true" }), el("span", { class: "cur-switch-long", text: t("ui.curation.map.show_clusters") }), el("span", { class: "cur-switch-short", "aria-hidden": "true", text: t("ui.curation.map.clusters") }));
+  m.clustersSwitch = el("button", { type: "button", role: "switch", class: "btn btn-secondary btn-sm cur-switch", "aria-checked": "true", "aria-label": t("ui.curation.map.show_clusters"), "aria-keyshortcuts": ariaKeys("map.clusters"), onclick: () => toggleClusters(m) }, el("span", { class: "cur-switch-track", "aria-hidden": "true" }), el("span", { class: "cur-switch-long", text: t("ui.curation.map.show_clusters") }), el("span", { class: "cur-switch-short", "aria-hidden": "true", text: t("ui.curation.map.clusters") }));
   const view = el("div", { class: "cur-toolgroup cur-view" }, el("label", { class: "cur-color-label" }, el("span", { text: t("ui.curation.map.colour_by") }), m.colourSelect), m.clustersSwitch);
   const group = el("div", { class: "cur-toolgroup cur-mapgroup" }, optionsMenu(m, actions));
   m.toolbar.replaceChildren(tools, view, group);
@@ -272,15 +282,20 @@ function zoomBy(m, factor) {
  *   another key.
  */
 export function keyAction(event) {
-  if (event.ctrlKey || event.metaKey || event.altKey) {
-    return null;
-  }
-  const tool = TOOLS.find((entry) => entry.key === event.key.toLowerCase());
+  const tool = TOOLS.find((entry) => isHotkey(entry.key, event));
   if (tool) {
     return `tool:${tool.id}`;
   }
-  const keys = { " ": "pan-hold", 0: "fit", "+": "zoom-in", "=": "zoom-in", "-": "zoom-out", "−": "zoom-out", c: "clusters", C: "clusters", "?": "shortcuts" };
-  return keys[event.key] ?? null;
+  if (isHotkey("map.fit", event)) {
+    return "fit";
+  }
+  if (isHotkey("map.clusters", event)) {
+    return "clusters";
+  }
+  if (!isPlainPress(event)) {
+    return null;
+  }
+  return event.code === "Space" ? "pan-hold" : CHAR_KEYS[event.key] ?? null;
 }
 
 /**
@@ -328,7 +343,7 @@ function holdPan(m, event) {
  * @param {KeyboardEvent} event - the key.
  */
 export function mapKeyUp(m, event) {
-  if (event.key === " " && m.heldTool) {
+  if (event.code === "Space" && m.heldTool) {
     const tool = m.heldTool;
     m.heldTool = null;
     setTool(m, tool);

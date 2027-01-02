@@ -23,7 +23,7 @@ import { beginLoad, errorText } from "./shell/api.js";
 import { currentProject, lastProjectId, openProject } from "./shell/current-project.js";
 import { closeOpenDialog } from "./shell/dialog.js";
 import { declareHotkeys, hotkeysEnabled, initHotkeys, registerHotkey, setHotkeysEnabled } from "./shell/hotkeys.js";
-import { LABEL_KEYS } from "./shell/key-catalog.js";
+import { LABEL_KEYS, WIDGET_KEYS } from "./shell/key-catalog.js";
 import { currentLanguage, initI18n, setLanguage, t, translateDom } from "./shell/i18n.js";
 import { startLoading } from "./shell/loading.js";
 import { legacyRedirect, parseHash, projectHref } from "./shell/routes.js";
@@ -404,6 +404,7 @@ function registerShortcuts() {
   for (const [id, description, handler, when = null] of keyless) {
     registerHotkey({ id, label: "", description, handler, when });
   }
+  declareHotkeys(WIDGET_KEYS);  // the keys of the map, the errors, Compare and the batch sample, answered where they are
   declareHotkeys(LABEL_KEYS);  // the keys of Label are known to Settings before Label is opened (listed last)
 }
 

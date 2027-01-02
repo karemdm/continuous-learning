@@ -1,25 +1,39 @@
 # ruff: noqa: E501 (lines of JavaScript)
 from tests.continuous_learning.web.dom_stub import dom_run
-from tests.continuous_learning.web.page_helpers import needs_node, node_json
+from tests.continuous_learning.web.page_helpers import WIDGET_KEYS, needs_node, node_json
 
 MODULE = ("components", "boxes", "box-errors.js")
 
 
 @needs_node
-def test_the_errors_view_asks_for_what_is_filtered_and_moves_with_j_and_k():
-    names = "errorsQuery, countParts, moveWithKey, KINDS"
+def test_the_errors_view_asks_for_what_is_filtered():
+    names = "errorsQuery, countParts, KINDS"
     state = "{threshold: null, classId: '', kinds: new Set(KINDS), sort: 'worst', offset: 0}"
     some = "{threshold: 0.5, classId: 'c1', kinds: new Set(['missed', 'extra']), sort: 'missed', offset: 50}"
     expression = (
-        f"[errorsQuery({state}), errorsQuery({some}), countParts({{extra: 2, missed: 1, duplicate: 0}}),"
-        " moveWithKey(3, 0, 'j'), moveWithKey(3, 2, 'ArrowRight'), moveWithKey(3, 1, 'k'),"
-        " moveWithKey(0, 0, 'j'), moveWithKey(3, 1, 'x')]"
+        f"[errorsQuery({state}), errorsQuery({some}), countParts({{extra: 2, missed: 1, duplicate: 0}})]"
     )
-    plain, filtered, parts, down, last, up, empty, other = node_json(MODULE, names, expression)
+    plain, filtered, parts = node_json(MODULE, names, expression)
     assert plain == "sort=worst&offset=0&limit=50"
     assert filtered == "threshold=0.5&class_id=c1&kind=extra&kind=missed&sort=missed&offset=50&limit=50"
     assert parts == [{"kind": "extra", "count": 2}, {"kind": "missed", "count": 1}]
-    assert (down, last, up, empty, other) == (1, 2, 0, None, None)
+
+
+@needs_node
+def test_the_errors_view_moves_with_j_k_and_the_arrows_by_the_physical_key():
+    # J and K by the key itself (a Russian layout types о and л), the arrows, never with Ctrl
+    found = dom_run(
+        MODULE,
+        WIDGET_KEYS
+        + """
+        return [
+          mod.moveWithKey(3, 0, keyPress("KeyJ", "о")), mod.moveWithKey(3, 2, keyPress("ArrowRight", "ArrowRight")),
+          mod.moveWithKey(3, 1, keyPress("KeyK", "л")), mod.moveWithKey(0, 0, keyPress("KeyJ", "j")),
+          mod.moveWithKey(3, 1, keyPress("KeyX", "x")), mod.moveWithKey(3, 1, keyPress("KeyJ", "j", { ctrlKey: true })),
+        ];
+        """,
+    )
+    assert found == [1, 2, 0, None, None, None]
 
 
 VIEW = """
@@ -60,6 +74,30 @@ def test_the_errors_view_only_reads_and_never_promotes_or_saves_a_threshold():
     assert len(shown) == 4 and {method for method, _ in shown} == {"GET"}
     assert all(url.startswith("/api/projects/p1/models/2/errors?") for _, url in shown)
     assert "threshold=0.6" in shown[1][1]
+
+
+@needs_node
+def test_the_digit_keys_turn_a_kind_off_and_the_line_of_keys_names_the_keys():
+    # Digit1 is the first kind on any layout (a French keyboard types & there); H held hides the boxes
+    shown = dom_run(
+        MODULE,
+        WIDGET_KEYS
+        + VIEW
+        + """
+        const chip = () => view.element.querySelector(".errors-kind").getAttribute("aria-pressed");
+        const before = chip();
+        view.element.dispatchEvent(keyEvent("keydown", "Digit1", "&"));
+        await tick();
+        const viewer = view.element.querySelector(".errors-viewer");
+        view.element.dispatchEvent(keyEvent("keydown", "KeyH", "h"));
+        const hidden = viewer.classList.contains("errors-hide");
+        view.element.dispatchEvent(keyEvent("keyup", "KeyH", "h"));
+        return { before, after: chip(), hidden, shown: viewer.classList.contains("errors-hide"), kinds: requests.at(-1)[1] };
+        """,
+    )
+    assert shown["before"] == "true" and shown["after"] == "false"
+    assert "kind=extra" not in shown["kinds"]
+    assert shown["hidden"] is True and shown["shown"] is False
 
 
 @needs_node
