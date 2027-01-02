@@ -13,7 +13,12 @@ from tests.continuous_learning.data.importing.segmentation.conftest import (
     write_masks,
 )
 
-from continuous_learning.core.errors_data import BoxFormatUnknown, ShapesNotFound
+from continuous_learning.core.errors_data import (
+    BoxFormatUnknown,
+    ShapeNeedsFile,
+    ShapeNeedsFolder,
+    ShapesNotFound,
+)
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.data.formats.shape_scan import (
@@ -171,9 +176,9 @@ def test_bad_requests_are_refused_before_the_job(stack, pid, pictures):
         )
     with pytest.raises(TypeNotAvailable):
         submit_import_shapes(scheduler, images, labels, classes, pid, scan, [], False, {}, "detection")
-    with pytest.raises(BoxFormatUnknown):
+    with pytest.raises(ShapeNeedsFile):
         scan_shapes(pictures, "coco")
-    with pytest.raises(BoxFormatUnknown):
+    with pytest.raises(ShapeNeedsFolder):
         scan_shapes(Path(pictures / "ann.json"), "masks")
     with pytest.raises(BoxFormatUnknown):
         scan_shapes(pictures, "voc")

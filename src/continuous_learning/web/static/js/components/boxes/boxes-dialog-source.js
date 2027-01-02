@@ -82,15 +82,20 @@ function pathKey(s, format) {
 }
 
 /**
- * Take the format a radio button chose: the path typed for the old one is kept, and the texts of the new one show.
+ * Take the format a radio button chose: the path typed for the old one is kept, the new one starts with the last one kept for it or else with the path just
+ * typed, and the texts of the new one show.
  * @param {Object} s - the state of the dialog (`createSourceState`).
  * @param {{format: string}} item - the radio button chosen.
  */
 function changeFormat(s, item) {
-  writeSetting(pathKey(s, s.state.format), s.path.value.trim());
+  const typed = s.path.value.trim();
+  writeSetting(pathKey(s, s.state.format), typed);
   s.state.format = item.format;
   s.state.polygonsAsBoxes = false;  // only a YOLO folder has the option
   paintFormat(s);
+  if (s.path.value === "") {
+    s.path.value = typed;  // nothing was kept for the new format: the path just typed stays, it is often the same source
+  }
 }
 
 /**

@@ -164,7 +164,8 @@ def preview_shapes(project_id: str, body: ShapeTarget, projects: ProjectsDep) ->
         PathInsideWorkspace: (422) if the folder is the data folder of the app or is inside it.
         TypeNotAvailable: (422) if the annotation type does not label with polygons and masks.
         BoxFileNotReadable: (422) if the source is not in the format.
-        BoxFormatUnknown: (422) if the format does not fit the path or cannot be told from it.
+        BoxFormatUnknown: (422) if the format is unknown or cannot be told from the path.
+        ShapeNeedsFile, ShapeNeedsFolder: (422) if the format does not fit the path (a folder or a file).
     """
     project = projects.get(project_id)
     root = projects.workspace.root

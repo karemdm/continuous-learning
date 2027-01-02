@@ -214,6 +214,20 @@ class BoxFormatUnknown(AppError):
         super().__init__("box_format_unknown", {"path": path})
 
 
+class ShapeNeedsFile(AppError):
+    """The format chosen for polygons or masks reads a file (COCO, CVAT XML) and the path is a folder."""
+
+    def __init__(self) -> None:
+        super().__init__("shape_needs_file")
+
+
+class ShapeNeedsFolder(AppError):
+    """The format chosen for polygons or masks reads a folder (YOLO-seg, mask PNG) and the path is a file."""
+
+    def __init__(self) -> None:
+        super().__init__("shape_needs_folder")
+
+
 class BoxImportEmpty(AppError):
     """A source of boxes gave no image to import: the person learns why instead of a plain "0 added"."""
 

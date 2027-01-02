@@ -94,6 +94,8 @@ STATUS_BY_CODE: dict[str, int] = {
     "track_video_ambiguous": HTTPStatus.UNPROCESSABLE_ENTITY,
     "box_import_empty": HTTPStatus.UNPROCESSABLE_ENTITY,
     "shapes_not_found": HTTPStatus.UNPROCESSABLE_ENTITY,
+    "shape_needs_file": HTTPStatus.UNPROCESSABLE_ENTITY,
+    "shape_needs_folder": HTTPStatus.UNPROCESSABLE_ENTITY,
     "column_missing": HTTPStatus.UNPROCESSABLE_ENTITY,
     "csv_too_few_columns": HTTPStatus.UNPROCESSABLE_ENTITY,
     "export_folder_not_empty": HTTPStatus.CONFLICT,

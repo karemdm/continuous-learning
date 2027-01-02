@@ -113,6 +113,8 @@
   "error.box_file_unsafe": "Este arquivo usa um recurso não permitido por segurança. Exporte-o de novo na ferramenta de anotação.",
   "error.box_file_unsupported": "O arquivo não é um arquivo de caixas que este app lê (CVAT for images, COCO ou YOLO).",
   "error.shapes_not_found": "Nenhum rótulo YOLO-seg encontrado para as imagens da pasta escolhida. Escolha a pasta do dataset com as imagens e os rótulos, ou a pasta de rótulos com a pasta de imagens.",
+  "error.shape_needs_file": "Este caminho é uma pasta, e COCO e CVAT XML leem um arquivo (.json ou .xml). Para uma pasta, escolha YOLO-seg, LabelMe ou máscaras PNG.",
+  "error.shape_needs_folder": "Este caminho é um arquivo, e YOLO-seg e máscaras PNG leem uma pasta. Para um arquivo, escolha COCO, CVAT XML ou LabelMe.",
   "error.box_format_unknown": "Não foi possível saber o formato da fonte: escolha COCO (.json), CVAT XML (.xml) ou, para uma pasta, YOLO, Pascal VOC, LabelMe ou máscaras.",
   "error.track_file_incomplete": "O arquivo não diz quantos frames o vídeo tem ou não pode ser lido: MOT precisa do seqinfo.ini com seqLength, CVAT for video precisa de <size>.",
   "error.track_video_not_found": "Nenhum vídeo deste projeto se chama {name}: importe primeiro o vídeo, depois os tracks.",

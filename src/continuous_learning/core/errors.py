@@ -401,6 +401,8 @@ ERROR_CODES: frozenset[str] = frozenset(
         "track_video_ambiguous",
         "box_import_empty",
         "shapes_not_found",
+        "shape_needs_file",
+        "shape_needs_folder",
         "absent_has_boxes",
         "shape_invalid",
         "shape_degenerate",
