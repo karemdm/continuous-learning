@@ -60,7 +60,7 @@ def test_the_score_sits_beside_the_level_and_its_tooltip_says_it_is_not_a_probab
     assert shown == [
         ["0.82", f"{said}. ui.learn.score.said"],
         ["—", f"{said}. ui.learn.score.said_none"],
-        ["0.73 | ui.learn.score.threshold", f"{said}. ui.learn.score.said_anomaly"],
+        ["ui.learn.score.anomaly_short | ui.learn.score.threshold", f"{said}. ui.learn.score.said_anomaly"],
         ["—", f"{said}. ui.learn.score.said_no_threshold"],
         [None, said],  # an image kept to measure: no score at all
     ]
