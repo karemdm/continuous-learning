@@ -337,7 +337,7 @@ export function refresh(s) {
   s.cleanButton.title = t("ui.shapes.clean_hint");
   s.simplifyLabel.querySelector(".poly-field-name").textContent = t("ui.shapes.simplify");
   s.simplifyLabel.title = t("ui.shapes.simplify_hint");
-  s.options.setAttribute("aria-label", t("ui.shapes.options"));
+  s.polygonOptions.setAttribute("aria-label", t("ui.shapes.options"));
   s.doneButton.querySelector("span").textContent = t("ui.brush.done");
   s.doneButton.title = t("ui.brush.done_hint");
   s.brush.refresh();

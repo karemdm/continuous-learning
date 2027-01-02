@@ -4767,6 +4767,7 @@
   "ui.sam.sign.positive": "Next tap: add +",
   "ui.sam.sign.negative": "Next tap: add −",
   "ui.sam.sign.hint": "Switch whether the next tap adds or removes",
+  "ui.sam.options": "Segment options",
   "ui.sam.cancel": "Cancel",
   "ui.sam.accept": "Accept",
   "ui.sam.accept_hint": "Keep as polygons, one per separate part (Enter)",

@@ -24,6 +24,7 @@ import { createLabelCanvas } from "../label/label-canvas.js";
 import { isIssues, paintIssuesFilter } from "../geometry-filter.js";
 import { paintGeometryWords } from "../geometry-strip.js";
 import { paintCheck, paintWhich } from "../label/label-check.js";
+import { readNewClasses } from "../label/label-classes.js";
 import { wireGoto } from "../label/label-goto.js";
 import { labelFlagSection } from "../label/label-flags.js";
 import { labelNotes, notesTab } from "../label/label-notes.js";
@@ -498,7 +499,7 @@ export async function finishMount(s) {
   readSteps(s);
   // a version applied while the tab was away is offered with Show when the person comes back, and what another tab
   // saved on the image on screen is drawn
-  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && (refreshSummary(s), readCurrentAgain(s)), { signal: s.signal });
+  document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && (refreshSummary(s), readNewClasses(s), readCurrentAgain(s)), { signal: s.signal });
   await s.queue.reload(s.filter, askedImage(s.asked));  // Open in Label of the image viewer of Data: that image
   s.firstLoad = false;
   paintQueue(s);

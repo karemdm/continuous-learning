@@ -4767,6 +4767,7 @@
   "ui.sam.sign.positive": "Próximo toque: adiciona +",
   "ui.sam.sign.negative": "Próximo toque: remove −",
   "ui.sam.sign.hint": "Trocar se o próximo toque adiciona ou remove",
+  "ui.sam.options": "Opções de segmentação",
   "ui.sam.cancel": "Cancelar",
   "ui.sam.accept": "Aceitar",
   "ui.sam.accept_hint": "Manter como polígonos, um por parte separada (Enter)",
