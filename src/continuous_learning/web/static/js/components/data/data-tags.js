@@ -86,6 +86,9 @@ export function onTagChange(s, change) {
     s.tags = renamed;
     s.tagFilter?.set(renamed);
   }
+  if (change.kind === "rename") {
+    s.followTagRename?.();  // the views that use the tag follow it on the server: read them again
+  }
   s.tagFilter?.reload();
   if (s.tags.names.length > 0) {
     s.grid.setScope(gridScope(s, s.scope));

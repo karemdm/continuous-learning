@@ -118,17 +118,22 @@ def add_view(projects: Projects, project_id: str, text: str, filter_: dict[str, 
         return view
 
 
-def rename_view(projects: Projects, project_id: str, view_id: str, text: str) -> View:
-    """Rename a view (a change of case alone is a rename too).
+def rename_view(
+    projects: Projects, project_id: str, view_id: str, text: str | None, filter_: dict[str, Any] | None = None
+) -> View:
+    """Rename a view (a change of case alone is a rename too), or give it new filters.
+
+    The page gives new filters when the values that no longer exist left the view.
 
     Args:
         projects: the projects of the workspace.
         project_id: the project id.
         view_id: the view.
-        text: the new name as typed.
+        text: the new name as typed; None keeps the name.
+        filter_: the new filters; None keeps them.
 
     Returns:
-        The view renamed.
+        The view changed.
 
     Raises:
         ViewNotFound: if the project has no such view.
@@ -136,16 +141,53 @@ def rename_view(projects: Projects, project_id: str, view_id: str, text: str) ->
         ViewNameTooLong: if it is too long.
         ViewNameTaken: if another view has the name in any case.
     """
-    name = view_name(text)
+    name = None if text is None else view_name(text)
     with projects.lock(project_id):
         store = _store(projects, project_id)
         found = store.load(project_id)
         old = _find(found.views, view_id)
-        _check_free(found.views, name, view_id)
-        renamed = View(old.id, name, old.filter)
+        if name is not None:
+            _check_free(found.views, name, view_id)
+        renamed = View(
+            old.id, old.name if name is None else name, old.filter if filter_ is None else dict(filter_)
+        )
         views = [renamed if view.id == view_id else view for view in found.views]
         store.save(project_id, ViewFile(found.next, views))
         return renamed
+
+
+def rename_tag_in_views(projects: Projects, project_id: str, tag: str, new_name: str) -> int:
+    """Follow a renamed tag in the views that use it; the file is written only when one does.
+
+    Args:
+        projects: the projects of the workspace.
+        project_id: the project id.
+        tag: the old name, in any case.
+        new_name: the new name (a view that had both keeps it once).
+
+    Returns:
+        How many views changed.
+    """
+    old = tag.casefold()
+    with projects.lock(project_id):
+        store = _store(projects, project_id)
+        found = store.load(project_id)
+        views: list[View] = []
+        changed = 0
+        for view in found.views:
+            tags = view.filter.get("tags")
+            if isinstance(tags, list) and any(str(name).casefold() == old for name in tags):
+                kept: list[str] = []
+                for name in tags:
+                    next_name = new_name if str(name).casefold() == old else str(name)
+                    if not any(item.casefold() == next_name.casefold() for item in kept):
+                        kept.append(next_name)
+                view = View(view.id, view.name, {**view.filter, "tags": kept})
+                changed += 1
+            views.append(view)
+        if changed:
+            store.save(project_id, ViewFile(found.next, views))
+        return changed
 
 
 def remove_view(projects: Projects, project_id: str, view_id: str) -> View:

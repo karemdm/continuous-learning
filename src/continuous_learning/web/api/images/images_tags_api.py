@@ -7,6 +7,8 @@ measures, so these routes are allowed while a job uses the project. See ``data/m
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
+from continuous_learning.data.media.saved_views import rename_tag_in_views
+from continuous_learning.data.media.tags import tag_name
 from continuous_learning.web.api.deps import ImagesDep, TagsDep
 from continuous_learning.web.api.images.images_schemas import REMOVE_MAX
 from continuous_learning.web.api.schemas import IdsOut, Strict
@@ -102,7 +104,7 @@ def remove_tag(project_id: str, body: TagIdsIn, images: ImagesDep, tags: TagsDep
 
 @router.patch("/projects/{project_id}/tags")
 def rename_tag(project_id: str, body: TagRenameIn, images: ImagesDep, tags: TagsDep) -> TagRenamedOut:
-    """Rename a tag on every image; renaming it to another tag that exists joins the two.
+    """Rename a tag on every image and in the views; renaming it to another tag that exists joins the two.
 
     Args:
         project_id: the project id.
@@ -116,4 +118,5 @@ def rename_tag(project_id: str, body: TagRenameIn, images: ImagesDep, tags: Tags
     """
     images.projects.get(project_id)
     name, count = tags.rename(project_id, body.tag, body.to)
+    rename_tag_in_views(images.projects, project_id, tag_name(body.tag), name)
     return TagRenamedOut(name=name, images=count)

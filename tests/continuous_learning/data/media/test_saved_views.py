@@ -17,6 +17,7 @@ from continuous_learning.data.media.saved_views import (
     add_view,
     list_views,
     remove_view,
+    rename_tag_in_views,
     rename_view,
     view_name,
 )
@@ -61,6 +62,28 @@ def test_views_are_saved_renamed_and_deleted_in_order(world):
     assert remove_view(projects, project, "v002").name == "Roses"
     assert add_view(projects, project, "Roses", {}).id == "v003"  # an id is never given twice
     assert [view.name for view in list_views(projects, project)] == ["NIGHT shift", "Roses"]
+
+
+def test_a_view_gets_new_filters_and_keeps_its_name(world):
+    projects, project = world
+    add_view(projects, project, "Night", {"class_ids": ["c001", "c002"]})
+    kept = rename_view(projects, project, "v001", None, {"class_ids": ["c001"]})
+    assert kept == View("v001", "Night", {"class_ids": ["c001"]})
+    assert list_views(projects, project) == [kept]
+
+
+def test_a_renamed_tag_follows_in_the_views_that_use_it(world):
+    projects, project = world
+    add_view(projects, project, "Night", {"tags": ["Night", "dim"]})
+    add_view(projects, project, "Both", {"tags": ["night", "Dark"]})
+    add_view(projects, project, "Other", {"tags": ["day"]})
+    assert rename_tag_in_views(projects, project, "NIGHT", "dark") == 2
+    assert [view.filter["tags"] for view in list_views(projects, project)] == [
+        ["dark", "dim"],
+        ["dark"],
+        ["day"],
+    ]
+    assert rename_tag_in_views(projects, project, "gone", "x") == 0
 
 
 def test_a_name_taken_or_a_missing_view_is_refused(world):

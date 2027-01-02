@@ -1,0 +1,1 @@
+- Saved filters follow a renamed tag, leave out a deleted class once and say so, and Save is off while the filters are those of the applied one.

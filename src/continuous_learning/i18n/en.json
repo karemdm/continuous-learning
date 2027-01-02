@@ -5209,6 +5209,8 @@
   "ui.views.applied": "Saved filter: {name}",
   "ui.views.empty": "No saved filters yet. Pick a state, class, tags, search or flag, then Save these filters.",
   "ui.views.save": "Save these filters",
+  "ui.views.gone": "Removed from the saved filter because it no longer exists: {names}.",
+  "ui.views.save_same": "These filters are already saved as “{name}”.",
   "ui.views.save_hint": "Pick a filter first: saving every image adds nothing.",
   "ui.views.save_title": "Save these filters",
   "ui.views.save_button": "Save",
