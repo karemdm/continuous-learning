@@ -27,11 +27,12 @@ tokenizer its ``vocab.json`` and ``merges.txt``; the worker never downloads anyt
 same outputs in NumPy for the tests.
 """
 
+import contextlib
 import hashlib
 import importlib
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import _common
 import _embedding
@@ -257,6 +258,20 @@ class FakeOwl:
         return {"boxes": found["boxes"], "scores": sigmoid(logits)}
 
 
+def without_init() -> contextlib.AbstractContextManager[Any]:
+    """Give the context that builds a network of ``transformers`` without drawing its initial weights.
+
+    Returns:
+        ``transformers.initialization.no_init_weights()``, or a context that changes nothing on a version
+        of ``transformers`` without it.
+    """
+    try:
+        building = importlib.import_module("transformers.initialization").no_init_weights()
+        return cast("contextlib.AbstractContextManager[Any]", building)
+    except (ImportError, AttributeError):
+        return contextlib.nullcontext()
+
+
 class OwlAdapter:
     """OWLv2 through ``Owlv2ForObjectDetection`` of ``transformers``.
 
@@ -284,6 +299,9 @@ class OwlAdapter:
     def load(self) -> None:
         """Build the network on the device, with the pinned weights unless ``random_weights``.
 
+        With the pinned weights the network is built without its random initial weights (``without_init``),
+        which took most of the start of a job on CPU.
+
         Raises:
             FileNotFoundError: if the weights file is missing.
         """
@@ -294,7 +312,10 @@ class OwlAdapter:
         self.torch.manual_seed(self.seed)
         config = dict(self.config)
         vision = {**(config.pop("vision_config", None) or {}), "image_size": self.size}
-        model = transformers.Owlv2ForObjectDetection(transformers.Owlv2Config(**config, vision_config=vision))
+        building = contextlib.nullcontext() if self.random_weights else without_init()
+        settings = transformers.Owlv2Config(**config, vision_config=vision)
+        with building:  # the pinned weights replace them: drawing random ones first only costs time
+            model = transformers.Owlv2ForObjectDetection(settings)
         if not self.random_weights:
             load_file = importlib.import_module("safetensors.torch").load_file
             model.load_state_dict(load_file(str(self.weights)))
