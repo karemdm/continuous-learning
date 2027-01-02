@@ -1,28 +1,15 @@
-"""The parts of an import that run on several threads: how many threads, and what each one gives back.
+"""What each file of an import gives back from the threads that prepare it.
 
-Reading, hashing, copying, decoding and writing the thumbnail of a file release the interpreter lock, so a few
-threads go through a folder several times faster than one. Only this work is shared: the import itself (which
-image is new, which repeats another, the report, the progress, the cancel check and the index) stays on the
-thread of the job, which takes the results in the order of the files while the threads work a few files ahead.
+Reading, hashing, copying, decoding and writing the thumbnail of a file release the interpreter lock, so a
+few threads go through a folder several times faster than one (``in_order`` of ``core/threads.py``). Only this
+work is shared: the import itself (which image is new, which repeats another, the report, the progress, the
+cancel check and the index) stays on the thread of the job, which takes the results in the order of the files.
 """
 
-import os
 from dataclasses import dataclass
 
 from continuous_learning.core.errors_data import ImageRefused
 from continuous_learning.data.media.thumbnails import ImageInfo
-
-MAX_WORKERS = 8
-AHEAD_PER_WORKER = 4
-
-
-def worker_count() -> int:
-    """Choose how many threads an import uses: the cores but one, at least one, at most ``MAX_WORKERS``.
-
-    Returns:
-        The number of threads.
-    """
-    return max(1, min(MAX_WORKERS, (os.cpu_count() or 2) - 1))
 
 
 @dataclass(frozen=True)

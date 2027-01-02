@@ -24,7 +24,7 @@ from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import SCAN, Scheduler
 from continuous_learning.core.storage import JsonObject
-from continuous_learning.data.media.image_parallel import worker_count
+from continuous_learning.core.threads import worker_count
 from continuous_learning.data.media.images import Images
 from continuous_learning.ml.curation.health import is_current, measure_image, read_health, write_health
 from continuous_learning.projects.image_records import ImageRecord

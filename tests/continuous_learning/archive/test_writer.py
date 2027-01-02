@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from tests.continuous_learning.archive.conftest import VIDEO_BYTES, VIDEO_ID
 
-from continuous_learning.archive import ahead, scrub, writer
+from continuous_learning.archive import scrub, writer
 from continuous_learning.archive.contents import DATA, Planned
 from continuous_learning.archive.manifest import ARCHIVE_FORMAT_VERSION, MANIFEST_NAME, ArchiveEntry
 from continuous_learning.archive.media import IMAGE_MISSING
@@ -21,6 +21,7 @@ from continuous_learning.archive.writer import (
     no_progress,
     write_archive,
 )
+from continuous_learning.core import threads
 from continuous_learning.core.errors_archive import ArchiveExists
 from continuous_learning.core.errors_projects import DiskFull
 
@@ -262,7 +263,7 @@ def test_many_threads_write_the_same_archive_as_one_and_a_cancel_stops_between_i
     kit, tmp_path, monkeypatch
 ):
     write_archive(kit.projects, kit.pid, tmp_path / "one.zip")
-    monkeypatch.setattr(ahead, "worker_count", lambda: 4)
+    monkeypatch.setattr(threads, "worker_count", lambda: 4)
     write_archive(kit.projects, kit.pid, tmp_path / "many.zip")
     with zipfile.ZipFile(tmp_path / "one.zip") as one, zipfile.ZipFile(tmp_path / "many.zip") as many:
         assert one.namelist() == many.namelist()
