@@ -13,6 +13,7 @@ from continuous_learning.labeling.boxes.review import (
     review_many,
     undo_boxes,
     used_suggestion_ids,
+    with_model_boxes,
     with_text_boxes,
     without_rejected,
 )
@@ -103,9 +104,10 @@ class BoxAnswers(ReviewStore):
         """Store the boxes a model guessed for many images as suggestions of kind ``box``, apart from labels.
 
         Only an image nobody labelled in the annotation type gets them (no box, no ``complete``, no class
-        marked absent); they replace its previous suggestions, ``rejected_suggestions`` stay, and ``rev`` and
-        the boxes never change. A box that repeats a rejection of the image (same class, IoU 0.5) is left out
-        until the rejection is forgotten. Each image is one write under the lock of the project.
+        marked absent); they replace its previous suggestions apart from those found from a text
+        (``with_model_boxes``), ``rejected_suggestions`` stay, and ``rev`` and the boxes never change. A box
+        that repeats a rejection of the image (same class, IoU 0.5) is left out until the rejection is
+        forgotten. Each image is one write under the lock of the project.
 
         Args:
             project_id: the project id.
@@ -137,8 +139,11 @@ class BoxAnswers(ReviewStore):
                 classes = (str(item["class"]) for item in boxes)
                 stored, current = self._suggestion_target(project_id, image_id, classes, annotation_type)
                 shown = without_rejected(boxes, current.rejected_suggestions)
-                guesses = box_suggestions(shown, model_of(answer), str(answer["run"]))
-                if current.state == LABELED or guesses == without_tracks(current.suggestions):
+                before = without_tracks(current.suggestions)
+                taken = used_suggestion_ids((), current.rejected_suggestions, current.objects)
+                found = box_suggestions(shown, model_of(answer), str(answer["run"]))
+                guesses = with_model_boxes(before, found, taken)
+                if current.state == LABELED or guesses == before:
                     continue
                 self._put_suggestions(project_id, stored, current, guesses, annotation_type)
                 written += 1

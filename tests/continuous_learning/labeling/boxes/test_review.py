@@ -15,6 +15,7 @@ from continuous_learning.labeling.boxes.review import (
     review_many,
     undo_boxes,
     used_suggestion_ids,
+    with_model_boxes,
     with_text_boxes,
     without_rejected,
 )
@@ -398,3 +399,33 @@ def test_boxes_from_a_text_keep_the_version_and_take_ids_never_used():
 def test_the_used_ids_count_the_rejected_suggestions_and_the_boxes_made_from_one():
     objects = [{"id": "o1", "from": {"suggestion": "s5"}}, {"id": "o2", "from": None}]
     assert used_suggestion_ids(guesses(), [{"id": "s7"}], objects) == {"s1", "s2", "s3", "s5", "s7"}
+
+
+def test_a_version_suggesting_again_keeps_the_boxes_from_a_text_and_takes_ids_never_used():
+    texts = box_suggestions(
+        [{"class": "c2", "bbox": [0.0, 0.0, 0.1, 0.1], "score": 0.2, "level": "uncertain", "prompt": PROMPT}],
+        None,
+        "j1",
+    )
+    current = (*guesses(), {**texts[0], "id": "s4"})
+    found = box_suggestions(
+        [{"class": "c1", "bbox": [0.3, 0.3, 0.2, 0.2], "score": 0.5, "level": "uncertain"}], 4, "j9"
+    )
+    merged = with_model_boxes(current, found, {"s1"})
+    assert [(item["id"], item["model"], item["run"]) for item in merged] == [
+        ("s2", 4, "j9"),
+        ("s4", None, "j1"),
+    ]
+    assert with_model_boxes(guesses(), found, {"s1"}) == found
+
+
+def test_undo_of_an_accepted_box_from_a_text_gives_back_its_prompt():
+    found = box_suggestions(
+        [{"class": "c1", "bbox": [0.1, 0.1, 0.2, 0.2], "score": 0.3, "level": "uncertain", "prompt": PROMPT}],
+        None,
+        "j8",
+    )
+    start = block(suggestions=found)
+    after, updated = review_boxes(start, ReviewOp("s1", "accept"), False, STAMP)
+    back, _undone = undo_boxes(after, updated, LATER)
+    assert back.suggestions == start.suggestions
