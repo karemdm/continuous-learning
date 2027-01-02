@@ -103,3 +103,30 @@ def test_a_keyframe_of_polygons_offers_to_follow_its_track_and_shows_the_progres
     assert shown["followed"] == [[1, "backward"], [1, "forward"]]
     assert shown["held"] == [True, True]  # a held object is not a keyframe to follow from
     assert shown["during"] == [False, "line"] and shown["stopped"] == 1 and shown["after"] is True
+
+
+@needs_node
+def test_fill_is_off_until_the_track_has_two_keyframes_counting_the_frame_on_screen():
+    shown = dom_run(
+        MODULE,
+        """
+        mockApi({ "GET /api/projects/p/types/detection/videos/v/tracks": { tracks: [{ track: 1, class_id: "car", keyframes: [4], filled: 0 }], next_track: 2 } });
+        const known = [{ track: 1, keyframes: [4, 9] }];
+        const counts = [mod.keyframeCount(known, 1, 4, []), mod.keyframeCount(known, 1, 4, [{ track: 1 }]),
+          mod.keyframeCount(known, 1, 6, [{ track: 1, interpolated: true }]), mod.keyframeCount(known, 2, 4, [{ track: 2 }])];
+        const panel = mod.createTrackPanel({ projectId: "p", type: "detection", nameOf: (id) => id,
+          onTrack: () => undefined, onConfirm: () => undefined, onFill: () => undefined, onFollow: () => undefined });
+        document.body.append(panel.element);
+        await panel.load({ id: "f4", video: { id: "v", frame: 4 } });
+        const box = { id: "b1", class_id: "car", bbox: [0, 0, 0.1, 0.1], track: 1 };
+        panel.show(box, [box]);
+        const fill = panel.element.querySelector(".track-fill");
+        const alone = [fill.hidden, fill.disabled, fill.title];
+        await panel.load({ id: "f8", video: { id: "v", frame: 8 } });
+        panel.show(box, [box]);
+        return { counts, alone, second: [fill.disabled, fill.title] };
+        """,
+    )
+    assert shown["counts"] == [1, 2, 2, 1]  # the frame on screen counts by its boxes, not twice
+    assert shown["alone"] == [False, True, "ui.boxes.track.fill_needs"]
+    assert shown["second"] == [False, "ui.boxes.track.fill_hint"]  # drawn on another frame: two keyframes

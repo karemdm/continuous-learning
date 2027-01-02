@@ -122,7 +122,7 @@ export function stateFrom(out, shapes = false) {
  * @param {Object} b - another state.
  * @returns {boolean} true when nothing differs.
  */
-function sameState(a, b) {
+export function sameState(a, b) {
   return JSON.stringify([a.boxes, a.complete, a.absent]) === JSON.stringify([b.boxes, b.complete, b.absent]);
 }
 
@@ -437,7 +437,9 @@ function restart(item, state) {
 
 /**
  * Take a label the server wrote for another reason (the answer to a suggestion) as the state of an image. The
- * history of the image starts again from it, since the server has its own undo for that write.
+ * history of the image starts again from it, since the server has its own undo for that write; a label that holds
+ * what the image already shows (a track filled or followed on the other frames) only brings its `rev`, and the
+ * history stays.
  * @param {Object} s - the state of the session.
  * @param {string} imageId - the image (already loaded).
  * @param {Object} out - the label the API gave.
@@ -446,6 +448,11 @@ function restart(item, state) {
 function adopt(s, imageId, out) {
   const item = s.images.get(imageId) ?? record(s, imageId, read(s, out));
   const state = read(s, out);
+  if (item.timer === null && item.writing === null && sameState(item.current, state)) {
+    item.saved = state;
+    item.current = { ...item.current, rev: state.rev, status: state.status };
+    return item.current;
+  }
   window.clearTimeout(item.timer);
   item.timer = null;
   restart(item, state);

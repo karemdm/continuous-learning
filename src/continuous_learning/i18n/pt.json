@@ -3296,6 +3296,8 @@
   "ui.boxes.track.confirm": "Confirmar",
   "ui.boxes.track.fill": "Preencher entre keyframes",
   "ui.boxes.track.fill_hint": "Põe uma caixa deste track em cada frame entre dois frames onde você a desenhou com a mesma classe",
+  "ui.boxes.track.fill_needs": "Precisa de dois keyframes: desenhe o objeto em outro frame com o mesmo track e a mesma classe, depois preencha",
+  "ui.boxes.track.fill_none": "Nada a preencher: o track precisa de dois keyframes com a mesma classe.",
   "ui.boxes.track.done": "{shown} {count:caixa preenchida|caixas preenchidas} entre keyframes.",
   "ui.boxes.track.skipped": "{shown} {count:frame ficou|frames ficaram} de fora (reservados para medir, ou a classe marcada como “não está aqui”).",
   "ui.boxes.track.failed": "{shown} {count:frame não pôde ser salvo|frames não puderam ser salvos}.",
