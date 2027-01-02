@@ -113,6 +113,8 @@
   "error.box_file_unsafe": "This file uses a feature that is not allowed for safety. Export it again from the annotation tool.",
   "error.box_file_unsupported": "The file is not a file of boxes this app reads (CVAT for images, COCO or YOLO).",
   "error.shapes_not_found": "No YOLO-seg labels found for the images of the chosen folder. Choose the dataset folder that holds images and labels, or the labels folder with the images folder.",
+  "error.shape_needs_file": "This path is a folder, and COCO and CVAT XML read one file (.json or .xml). For a folder, pick YOLO-seg, LabelMe or PNG masks.",
+  "error.shape_needs_folder": "This path is a file, and YOLO-seg and PNG masks read a folder. For a file, pick COCO, CVAT XML or LabelMe.",
   "error.box_format_unknown": "Cannot tell the format of the source: choose COCO (.json), CVAT XML (.xml) or, for a folder, YOLO, Pascal VOC, LabelMe or masks.",
   "error.track_file_incomplete": "The file does not say how many frames its video has, or cannot be read: MOT needs seqinfo.ini with seqLength, CVAT for video needs <size>.",
   "error.track_video_not_found": "No video of this project is named {name}: import the video first, then its tracks.",

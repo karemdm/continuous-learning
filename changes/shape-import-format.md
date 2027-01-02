@@ -1,0 +1,1 @@
+- Polygon and mask import: choosing a format that does not fit the path now says so in plain words (a folder needs YOLO-seg, LabelMe or PNG masks; a file needs COCO, CVAT XML or LabelMe) without naming formats the dialog does not offer, and the path typed stays when another format is picked.

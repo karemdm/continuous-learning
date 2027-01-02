@@ -62,11 +62,17 @@ def test_the_format_is_told_from_the_path_when_none_is_given(client, pid, coco, 
     assert (refused.status_code, refused.json()["code"]) == (422, "box_format_unknown")
 
 
-def test_the_preview_refuses_a_type_of_boxes_and_a_format_that_does_not_fit(client, pid, coco):
+def test_the_preview_refuses_a_type_of_boxes_and_a_format_that_does_not_fit(client, pid, coco, tmp_path):
     assert preview(client, pid, coco, type="detection").status_code == 422
     assert preview(client, pid, coco.parent, format="cvat").status_code == 422  # no annotations.xml
     assert preview(client, pid, coco.parent).json()["images"] == 2  # an export folder: its annotations.json
     assert preview(client, pid, coco, format="voc").status_code == 422
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    assert (
+        preview(client, pid, plain, format="coco").json()["code"] == "shape_needs_file"
+    )  # no export file in it
+    assert preview(client, pid, coco, format="masks").json()["code"] == "shape_needs_folder"
     assert preview(client, pid, coco, type=None).status_code == 422
 
 

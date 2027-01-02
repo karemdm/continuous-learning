@@ -8,7 +8,12 @@ from typing import cast
 
 import numpy as np
 
-from continuous_learning.core.errors_data import BoxFormatUnknown, ShapesNotFound
+from continuous_learning.core.errors_data import (
+    BoxFormatUnknown,
+    ShapeNeedsFile,
+    ShapeNeedsFolder,
+    ShapesNotFound,
+)
 from continuous_learning.core.errors_labels import ShapeDegenerate, ShapeInvalid
 from continuous_learning.core.folder_walk import walk_folder
 from continuous_learning.core.storage import JsonObject
@@ -320,18 +325,19 @@ def scan_shapes(path: Path, annotation_format: str, images_folder: Path | None =
         progress left so (``export_marks.py``).
 
     Raises:
-        BoxFormatUnknown: if the format is not one of ``SHAPE_FORMATS`` or does not fit the path (a folder
-            for YOLO-seg and mask files, a file for COCO and CVAT).
+        BoxFormatUnknown: if the format is not one of ``SHAPE_FORMATS``.
+        ShapeNeedsFile: if the path is a folder and the format is COCO or CVAT.
+        ShapeNeedsFolder: if the path is a file and the format is YOLO-seg or mask files.
         BoxFileNotReadable: if the source is not in the format.
         BoxFileUnsafe: if a CVAT XML declares a DOCTYPE or an entity.
         BoxFileUnsupported: if the XML is not CVAT for images.
         ShapesNotFound: if a YOLO-seg folder has no image with a label file.
     """
     folder = path.is_dir()
-    if annotation_format not in SHAPE_FORMATS or (
-        annotation_format != LABELME and folder != (annotation_format in (YOLO, MASKS))
-    ):
+    if annotation_format not in SHAPE_FORMATS:
         raise BoxFormatUnknown(str(path))
+    if annotation_format != LABELME and folder != (annotation_format in (YOLO, MASKS)):
+        raise ShapeNeedsFile() if folder else ShapeNeedsFolder()
     if annotation_format == YOLO:
         scan = scan_yolo_shapes(path, images_folder)
         if not scan.images:

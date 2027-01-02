@@ -140,7 +140,7 @@ def test_choosing_another_format_changes_the_texts_and_keeps_the_path_typed_for_
     assert shown["afterYolo"] == {
         "label": "ui.boximport.path.yolo",
         "placeholder": "ui.boximport.placeholder.yolo",
-        "path": "",
+        "path": "/data/annotations.json",  # nothing kept for YOLO: the path just typed stays
         "hidden": True,
     }
     assert shown["back"] == "/data/annotations.json"
@@ -270,3 +270,23 @@ def test_the_tracks_format_asks_for_a_path_only_and_previews_on_its_own_endpoint
     ]
     assert shown["second"] == "ui.tracksimport.preview_title"
     assert shown["saved"] == "tracks"
+
+
+@needs_node
+def test_a_path_kept_for_the_new_format_wins_over_the_one_just_typed():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        localStorage.setItem("cl.boxes_yolo:p1", "/data/yolo");
+        mod.openSource("boxes", PROJECT, () => 1, null, []);
+        const d = dialog();
+        const path = d.querySelector("#boxes-path");
+        path.value = "/data/annotations.json";
+        const yolo = d.querySelector("#boxes-format-yolo");
+        yolo.checked = true;
+        change(yolo);
+        return path.value;
+        """,
+    )
+    assert shown == "/data/yolo"
