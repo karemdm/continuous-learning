@@ -10,6 +10,7 @@ from continuous_learning.cli_api.jobs import (
     kind_name,
     progress_line,
     read_run,
+    refused_file_lines,
     unreadable_line,
     wait_for_job,
 )
@@ -47,6 +48,23 @@ def test_an_import_names_a_few_of_the_folders_it_could_not_read():
     assert import_counts(result) == ["1 added", "4 folders not read"]
     assert unreadable_line(result) == ["  not read (no permission or path too long): a, b/c, d, ..."]
     assert unreadable_line({"counts": {"added": 1}}) == []
+
+
+def test_an_import_names_the_files_it_refused_and_why():
+    refused = [
+        {"name": "zero.jpg", "code": "empty_file", "params": {}},
+        {"name": "text.jpg", "code": "not_an_image", "params": {}},
+        {"name": "zero2.jpg", "code": "empty_file", "params": {}},
+    ]
+    assert refused_file_lines({"refused": refused}) == [
+        "  The file is empty (0 bytes): zero.jpg, zero2.jpg",
+        "  The file is not an image that can be read, even if its name ends like one: text.jpg",
+    ]
+    many = [{"name": f"f{n}.jpg", "code": "empty_file", "params": {}} for n in range(3)]
+    assert refused_file_lines({"refused": many, "refused_omitted": 4}) == [
+        "  The file is empty (0 bytes): f0.jpg, f1.jpg, f2.jpg and 4 more"
+    ]
+    assert refused_file_lines({"refused": []}) == []
 
 
 def test_an_import_says_it_left_out_the_data_folder_of_the_app():
