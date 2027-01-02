@@ -1,0 +1,1 @@
+- Curation: the line about checks that wait for embeddings reads as a sentence, the tiles fill whole rows, each check opens on one sentence with the rest behind Details, and the role of an image is plain text.

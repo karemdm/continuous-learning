@@ -23,6 +23,17 @@ def test_every_check_has_a_label_a_find_line_and_a_help_keyed_by_its_name():
 
 
 @needs_node
+def test_a_check_with_more_to_say_has_its_detail_by_name_and_the_others_none():
+    shown = node_json(
+        MODULE,
+        "checkMore",
+        f"{CHECKS}.map((c) => checkMore(c))".replace("'", '"'),
+    )
+    for check, detail in zip(CHECKS, shown, strict=True):
+        assert detail == (None if check in ("leaks", "unusable") else f"ui.curation.more.{check}")
+
+
+@needs_node
 def test_roles_reasons_and_measures_are_translated_by_name():
     shown = node_json(
         MODULE,

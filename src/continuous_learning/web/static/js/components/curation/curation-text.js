@@ -69,6 +69,25 @@ export function checkHelp(check) {
   return help[check];
 }
 
+/**
+ * Give the detail that follows the help of a check, kept behind a toggle so the panel opens on one sentence.
+ * @param {string} check - the check.
+ * @returns {string|null} the translated detail, or null when the help says it all.
+ */
+export function checkMore(check) {
+  const more = {
+    duplicates: t("ui.curation.more.duplicates"),
+    similar: t("ui.curation.more.similar"),
+    mislabels: t("ui.curation.more.mislabels"),
+    odd: t("ui.curation.more.odd"),
+    exposure: t("ui.curation.more.exposure"),
+    blurry: t("ui.curation.more.blurry"),
+    picks: t("ui.curation.more.picks"),
+    excluded: t("ui.curation.more.excluded"),
+  };
+  return more[check] ?? null;
+}
+
 /** The roles of an image, in the order a group of copies prefers to keep them: a taught one first. */
 export const ROLE_ORDER = ["taught", "measure", "in_progress", "unlabeled"];
 
