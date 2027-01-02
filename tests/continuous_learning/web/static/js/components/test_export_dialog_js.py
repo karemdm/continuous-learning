@@ -237,7 +237,10 @@ def test_the_export_dialog_of_boxes_offers_mot_and_cvat_video_only_when_the_proj
         last().querySelector(".dialog-foot .btn-primary").click();
         await tick();
         const sent = asked.find(([method]) => method === "POST")[2];
-        return { without, offered: all, options, before, shownNow, sent: [sent.format, sent.video, sent.reference] };
+        open("detection", { layout: "cvat_video" });  // the item of the Export menu
+        await tick();
+        const fromMenu = [last().querySelector('.segmented button[aria-pressed="true"]')?.dataset.format, last().querySelector("#export-video").parentNode.hidden];
+        return { without, offered: all, options, before, shownNow, sent: [sent.format, sent.video, sent.reference], fromMenu };
         """,
     )
     assert shown["without"] == ["coco", "yolo", "cvat", "voc", "labelme"]
@@ -245,6 +248,7 @@ def test_the_export_dialog_of_boxes_offers_mot_and_cvat_video_only_when_the_proj
     assert shown["options"] == [["v1", "ui.export.video.option"], ["v2", "ui.export.video.option"]]
     assert shown["before"][1] is True and shown["shownNow"] == [False, True]
     assert shown["sent"] == ["mot", "v2", None]
+    assert shown["fromMenu"] == ["cvat_video", False]
     for lang in ("en", "pt"):
         words = texts(lang)
         for key in ("mot_help", "mot_line", "cvat_video_help", "cvat_video_line"):

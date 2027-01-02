@@ -4,6 +4,7 @@
  * @module components/data/data-menus
  */
 
+import { api } from "../../shell/api.js";
 import { registerScopedHotkeys } from "../../shell/hotkeys.js";
 import { t } from "../../shell/i18n.js";
 import { writeSetting } from "../../shell/store.js";
@@ -63,20 +64,21 @@ export function dismissExport(s, jobId) {
  * @param {Object} s - the state of the page.
  * @param {string} label - the key of its text.
  * @param {string} layout - the layout the export dialog starts with.
- * @returns {Object} the menu item.
+ * @returns {Object} the menu item (`key` is its layout).
  */
 function exportItem(s, label, layout) {
-  return { label: t(label), icon: "download", onSelect: () => openExport(s, layout, s.grid?.selectedIds() ?? []) };
+  return { key: layout, label: t(label), icon: "download", onSelect: () => openExport(s, layout, s.grid?.selectedIds() ?? []) };
 }
 
 /**
- * Give the items of the Export menu for the annotation type of the project, the training set and the results last.
- * @param {Object} s - the state of the page.
- * @returns {Object[]} the menu items.
+ * Give the items of the Export menu for the annotation type of the project, the training set and the results last;
+ * a project of boxes with a video also gets the two formats of its tracks (MOT and CVAT for video).
+ * @param {Object} s - the state of the page (`videos`: the videos of the project, once read).
+ * @returns {Object[]} the menu items, each with a `key`.
  */
 function exportItems(s) {
-  const trainingSet = { label: t("ui.export.menu.training_set"), icon: "download", onSelect: () => openTrainingSetDialog({ project: s.project, onStarted: (job) => startExport(s, job) }) };
-  const results = { label: t("ui.export.menu.results"), icon: "download", onSelect: () => openResultsDialog({ project: s.project, selected: s.grid?.selectedIds() ?? [], onStarted: (job) => startExport(s, job), hasModel: s.currentModel !== null }) };
+  const trainingSet = { key: "training_set", label: t("ui.export.menu.training_set"), icon: "download", onSelect: () => openTrainingSetDialog({ project: s.project, onStarted: (job) => startExport(s, job) }) };
+  const results = { key: "results", label: t("ui.export.menu.results"), icon: "download", onSelect: () => openResultsDialog({ project: s.project, selected: s.grid?.selectedIds() ?? [], onStarted: (job) => startExport(s, job), hasModel: s.currentModel !== null }) };
   if (!BOX_TYPES.has(s.project.type) && !SHAPE_TYPES.has(s.project.type)) {
     return [exportItem(s, "ui.export.menu.folders", "folders"), exportItem(s, "ui.export.menu.csv", "csv"), trainingSet, results];
   }
@@ -86,6 +88,9 @@ function exportItems(s) {
     items.push(exportItem(s, "ui.export.menu.voc", "voc"));
   }
   items.push(exportItem(s, "ui.export.menu.labelme", "labelme"));
+  if (BOX_TYPES.has(s.project.type) && s.videos?.length > 0) {
+    items.push(exportItem(s, "ui.export.menu.mot", "mot"), exportItem(s, "ui.export.menu.cvat_video", "cvat_video"));
+  }
   if (SHAPE_TYPES.has(s.project.type)) {
     items.push(exportItem(s, "ui.export.menu.masks", "masks"), exportItem(s, "ui.export.menu.mask_classes", "mask_classes"));
   }
@@ -110,7 +115,8 @@ function importItems(s) {
 /**
  * Offer the actions of the Import and Export menus as commands of the page (the command palette lists them; they
  * go away when the person leaves the page). Import waits while an import runs, as its button does. An import item
- * already says Import; an export item gets the name of its menu in front.
+ * already says Import; an export item gets the name of its menu in front, and is listed while the menu has it (the
+ * formats of a video once one is found).
  * @param {Object} s - the state of the page.
  */
 export function registerDataActions(s) {
@@ -120,11 +126,13 @@ export function registerDataActions(s) {
     description: () => importItems(s)[index].label,
     handler: () => s.session === null && importItems(s)[index].onSelect(),
   }));
-  const exports = exportItems(s).map((_, index) => ({
-    id: `data.export.${index}`,
+  const find = (key) => exportItems(s).find((item) => item.key === key);
+  const exports = exportItems({ ...s, videos: [null] }).map(({ key }) => ({
+    id: `data.export.${key}`,
     label: "",
-    description: () => `${t("ui.export.menu")}: ${exportItems(s)[index].label}`,
-    handler: () => exportItems(s)[index].onSelect(),
+    description: () => `${t("ui.export.menu")}: ${find(key)?.label ?? ""}`,
+    when: () => find(key) !== undefined,
+    handler: () => find(key)?.onSelect(),
   }));
   registerScopedHotkeys([...imports, ...exports], s.signal);
 }
@@ -170,9 +178,26 @@ export function wireImportButtons(s) {
   hint.dataset.i18n = labeledHint(s);  // the hint names the button the type has
   hint.textContent = t(labeledHint(s));
   paintMenus(s);
+  readVideos(s);
   s.fileInput.addEventListener("change", () => {
     const files = [...s.fileInput.files];
     s.fileInput.value = "";
     startUpload(s, files);
   });
+}
+
+/**
+ * Read the videos of a project of boxes, then draw the menus again so that Export offers the formats of a video.
+ * @param {Object} s - the state of the page.
+ * @returns {Promise<void>} resolves once they are read (when they cannot be read, the menu stays as it is).
+ */
+export async function readVideos(s) {
+  if (!BOX_TYPES.has(s.project.type)) {
+    return;
+  }
+  const reply = await api(`/api/projects/${s.project.id}/videos`, { quiet: true }).catch(() => null);
+  s.videos = Array.isArray(reply?.videos) ? reply.videos : [];
+  if (s.videos.length > 0 && !s.signal?.aborted) {
+    paintMenus(s);
+  }
 }

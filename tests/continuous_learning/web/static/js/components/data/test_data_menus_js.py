@@ -156,3 +156,37 @@ def test_an_export_item_opens_the_dialog_with_the_images_selected_in_the_grid():
         """,
     )
     assert shown == {"found": True, "off": False, "on": True}
+
+
+@needs_node
+def test_a_project_of_boxes_with_a_video_offers_the_formats_of_its_tracks_in_export_and_the_palette():
+    hotkeys = json.dumps(STATIC_DIR.joinpath("js", "shell", "hotkeys.js").as_uri())
+    shown = dom_run(
+        MODULE,
+        PAGE
+        + f"const keys = await import({hotkeys});"
+        + """
+        let videos = [];
+        globalThis.fetch = async (url) => ({ status: 200, ok: true, headers: { get: () => null },
+          json: async () => (String(url).endsWith("/videos") ? { videos } : {}) });
+        const labels = () => items(exportsHolder).map((item) => item.textContent);
+        const palette = () => keys.listCommands().map((item) => item.title).filter((title) => title.includes("ui.export.menu."));
+        const s = make("detection");
+        mod.registerDataActions(s);
+        mod.paintMenus(s);
+        await mod.readVideos(s);
+        const without = [labels(), palette().length];
+        videos = [{ id: "v", name: "rua", frames: 3 }];
+        await mod.readVideos(s);
+        const menu = labels();
+        const shapes = make("segmentation");
+        shapes.videos = videos;
+        mod.paintMenus(shapes);
+        return { without, menu, palette: palette(), shapes: labels() };
+        """,
+    )
+    assert "ui.export.menu.mot" not in shown["without"][0] and shown["without"][1] == 7
+    # after the formats for images
+    assert shown["menu"][5:7] == ["ui.export.menu.mot", "ui.export.menu.cvat_video"]
+    assert "ui.export.menu: ui.export.menu.mot" in shown["palette"] and len(shown["palette"]) == 9
+    assert "ui.export.menu.mot" not in shown["shapes"]  # the tracks of a video are boxes

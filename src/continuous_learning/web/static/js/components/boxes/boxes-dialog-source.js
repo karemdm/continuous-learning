@@ -14,8 +14,8 @@ import { createPathPicker } from "../path-picker.js";
 import { openPreview } from "./boxes-dialog-preview.js";
 import { openTracksPreview, requestTracksPreview } from "./boxes-dialog-tracks.js";
 
-/** What the Browse button picks for each format: a folder, or a file with the extension of the format. */
-const PICK_MODE = { coco: "json", cvat: "xml", yolo: "folder", masks: "folder", voc: "folder", labelme: "folder", tracks: "folder" };
+/** What the Browse button picks for each format: a folder, a file with the extension of the format, or either (tracks). */
+const PICK_MODE = { coco: "json", cvat: "xml", yolo: "folder", masks: "folder", voc: "folder", labelme: "folder", tracks: "either" };
 
 /**
  * Make the state of the first dialog: what it was given, the settings it shows and the widgets of the form.

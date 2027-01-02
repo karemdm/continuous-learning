@@ -206,7 +206,7 @@ function createState(options) {
   const s = { ...options, selected: options.selected ?? [], task: options.task ?? null, shapes, boxes, kind, formats, tracks, videos: [], touched: false, warning: createFolderWarning() };
   s.counts = s.task ? { total_images: s.task.images, labeled: s.task.labeled } : null;  // a project: read after the dialog is open
   s.chosen = { scope: s.selected.length > 0 ? "selected" : "all", layout: layout ?? remembered };
-  if (!formats.includes(s.chosen.layout)) {
+  if (!formats.includes(s.chosen.layout) && !(tracks && TRACK_FORMATS.includes(layout))) {  // a video's format: asked by its menu item
     s.chosen.layout = formats[0];
   }
   s.chosen.output = shapes ? startOutput(s.chosen.layout, readSetting(OUTPUT_KEY, "instance")) : null;
