@@ -274,7 +274,11 @@ def test_a_measure_says_how_many_images_were_left_out_as_nearly_the_same_as_an_e
     measure = {"status": "measured", "primary": "macro_f1", "n": 129, "macro_f1": {"value": 1.0}}
     done = job("j1", "done", {"model": 1, "measure": {**measure, "similar_to_example": 1}}, kind="ml_train")
     assert job_text(done).endswith(
-        "macro-F1 1.00 on 129 images kept to measure (1 left out: nearly the same as an example)"
+        "macro-F1 1.00 on 129 images kept to measure (left out: 1 nearly the same as an example)"
+    )
+    unread = {**measure, "similar_to_example": 2, "without_embedding": 1}
+    assert job_text(job("j3", "done", {"model": 1, "measure": unread}, kind="ml_train")).endswith(
+        "(left out: 2 nearly the same as an example, 1 could not be read)"
     )
     none = job("j2", "done", {"model": 1, "measure": {**measure, "similar_to_example": 0}}, kind="ml_train")
     assert job_text(none).endswith("macro-F1 1.00 on 129 images kept to measure")
