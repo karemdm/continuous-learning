@@ -32,7 +32,7 @@ from continuous_learning.labeling.classes.constants import (
     SHAPE_TYPES,
     SUGGESTION_ID,
 )
-from continuous_learning.labeling.classes.drop import every_model
+from continuous_learning.labeling.classes.drop import made_by_version
 from continuous_learning.labeling.classes.review import ACCEPT, CORRECT, LIKELY, ReviewOp
 from continuous_learning.ml.versions.models import has_version
 from continuous_learning.ml.versions.versions import suggesting_version
@@ -228,6 +228,8 @@ def get_box_bound(
 def clear_orphaned(project_id: str, annotation_type: str, labels: LabelsDep) -> ClearOut:
     """Remove the pending suggestions of a type whose version no longer exists; labels never change.
 
+    Suggestions found from a text have no version: they stay, to be accepted or rejected.
+
     The way out for suggestions left on the images by a version that was deleted (``suggestions.orphaned`` of
     ``GET .../labels/summary``). While the version the suggestions come from exists, nothing is removed.
 
@@ -246,9 +248,11 @@ def clear_orphaned(project_id: str, annotation_type: str, labels: LabelsDep) -> 
     require_type(labels.projects.get(project_id), annotation_type)
     folder = labels.projects.path_of(project_id)
     model = suggesting_version(folder, annotation_type)
-    if has_version(folder, annotation_type, model):
+    if has_version(folder, annotation_type, model) or not labels.has_suggestion_of(
+        project_id, annotation_type, made_by_version
+    ):
         raise SuggestionsNotOrphaned(model)
-    return ClearOut(cleared=labels.drop_suggestions(project_id, annotation_type, every_model))
+    return ClearOut(cleared=labels.drop_suggestions(project_id, annotation_type, made_by_version))
 
 
 @router.post(TYPE_PATH + "/suggestions/accept-likely", status_code=202)

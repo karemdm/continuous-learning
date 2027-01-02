@@ -8,8 +8,8 @@ import pytest
 from continuous_learning.core.errors_projects import TypeNotFound
 from continuous_learning.core.storage import backup_of, write_json
 from continuous_learning.labeling.classes.drop import (
-    every_model,
     is_model,
+    made_by_version,
     of_class,
     of_models,
     of_unknown_class,
@@ -40,7 +40,7 @@ def typed_project(projects, classes, annotation_type):
 
 def test_the_model_tests_name_one_version_or_every_version():
     assert is_model(2, 2) and not is_model(2, 3) and not is_model(1, True) and not is_model(2, None)
-    assert every_model(1) and every_model(None)
+    assert made_by_version(1) and not made_by_version(None)
 
 
 def test_the_classes_suggested_by_a_version_go_and_the_labels_stay(labels, pid, ids):
