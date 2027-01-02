@@ -31,15 +31,17 @@ def test_the_toolbar_has_two_rows_with_the_order_and_the_held_toggle_in_the_firs
         const { filter } = make({ ordering: true, onEverything() {} });
         const within = (row, cls) => filter.element.querySelector(`.review-row-${row}`).querySelector(cls) !== null;
         return [
-          ["segments", "review-order", "review-include", "review-everything"].map((cls) => within("upper", `.${cls === "segments" ? "review-segments" : cls}`)),
+          ["segments", "review-order", "review-include"].map((cls) => within("upper", `.${cls === "segments" ? "review-segments" : cls}`)),
           ["review-levels", "review-statuses"].map((cls) => within("lower", `.${cls}`)),
-          // Label: the end (Show everything and the buttons the screen adds) closes the row of the levels
-          ((label) => ["upper", "lower"].map((row) => label.element.querySelector(`.review-row-${row} .review-end .review-everything`) !== null))(
+          // All images is the fourth segment of the one group, never a button of its own at the end
+          filter.element.querySelector(".review-segments > .review-everything[role=radio]") !== null,
+          // Label: the end (the buttons the screen adds) closes the row of the levels
+          ((label) => ["upper", "lower"].map((row) => label.element.querySelector(`.review-row-${row} .review-end`) !== null))(
             make({ ordering: true, onEverything() {}, endInLevels: true }).filter),
         ];
         """,
     )
-    assert shown == [[True, True, True, True], [True, True], [False, True]]
+    assert shown == [[True, True, True], [True, True], True, [False, True]]
 
 
 @needs_node
@@ -169,12 +171,12 @@ def test_show_everything_is_pressed_only_while_the_list_is_every_image():
         + """
         let other = false;
         const { filter } = make({ onEverything() {}, listsEverything: () => !other });
-        const button = filter.element.querySelector(".review-everything");
         filter.set({ segment: null });
-        const everything = button.getAttribute("aria-pressed");
+        const all = () => filter.element.querySelector(".review-everything");
+        const everything = all().getAttribute("aria-checked");
         other = true;
         filter.set({ segment: null });
-        return [everything, button.getAttribute("aria-pressed"), button.textContent, button.title];
+        return [everything, all().getAttribute("aria-checked"), all().textContent, all().title];
         """,
     )
     # its name and its tooltip say what it lists
@@ -234,7 +236,7 @@ def test_suggestions_to_review_say_why_no_box_is_likely_and_how_the_level_is_set
 
 
 @needs_node
-def test_labeled_of_a_type_of_objects_offers_all_complete_and_no_object_and_no_note():
+def test_labeled_of_a_type_of_objects_offers_complete_and_no_object_as_toggles_and_no_note():
     shown = dom_run(
         MODULE,
         SETUP
@@ -242,15 +244,16 @@ def test_labeled_of_a_type_of_objects_offers_all_complete_and_no_object_and_no_n
         const { filter, segment } = make({ boxes: true });
         filter.setCounts({ to_label: 3, to_review: 0, labeled: 5, status: { in_progress: 3, complete: 4, no_object: 1 } });
         segment("labeled").click();
-        const chips = [...filter.element.querySelectorAll(".chip-status")];
-        return [chips.map((chip) => chip.dataset.status), chips[0].querySelector(".review-count").textContent, filter.element.querySelector(".review-status-note")];
+        const chips = () => [...filter.element.querySelectorAll(".chip-status")];
+        const listed = [chips().map((chip) => chip.dataset.status), chips()[0].querySelector(".review-count").textContent, filter.element.querySelector(".review-status-note")];
+        chips()[0].click();
+        const chosen = filter.state().status;
+        chips()[0].click();  // pressed again: every state
+        return [...listed, chosen, filter.state().status];
         """,
     )
-    assert shown == [
-        ["all", "complete", "no_object"],
-        "5",
-        None,
-    ]  # an image in progress is to label, not labeled
+    # an image in progress is to label, not labeled; no "All" chip beside the segment All images
+    assert shown == [["complete", "no_object"], "4", None, "complete", None]
 
 
 @needs_node
@@ -313,3 +316,30 @@ def test_every_level_chip_of_boxes_has_its_own_icon_never_colour_alone():
         """,
     )
     assert len(shown) == 4 and len(set(shown)) == 4  # Likely, Uncertain, Don't know, No object?
+
+
+@needs_node
+def test_a_level_chip_pressed_again_shows_every_level_and_the_arrows_reach_all_images():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const asked = [];
+        const { filter } = make({ onEverything: () => asked.push("all") });
+        filter.setCounts({ to_review: 3, likely: 1, uncertain: 2, dont_know: 0 }, 2);
+        filter.set({ segment: "review" });
+        const chip = () => filter.element.querySelector('.chip-level[data-level="uncertain"]');
+        const levels = [...filter.element.querySelectorAll(".chip-level")].map((item) => item.dataset.level);
+        chip().click();
+        const chosen = [filter.state().level, chip().getAttribute("aria-pressed")];
+        chip().click();
+        const row = filter.element.querySelector(".review-segments");
+        filter.set({ segment: "labeled" });
+        row.dispatchEvent({ type: "keydown", key: "ArrowRight", preventDefault() {}, stopPropagation() {} });
+        return { levels, chosen, again: filter.state().level, asked };
+        """,
+    )
+    # no "All" chip beside the segment All images
+    assert shown["levels"] == ["likely", "uncertain", "dont_know"]
+    assert shown["chosen"] == ["uncertain", "true"] and shown["again"] is None
+    assert shown["asked"] == ["all"]

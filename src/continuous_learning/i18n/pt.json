@@ -3584,8 +3584,6 @@
   "ui.status.mark": "“{state}”: {hint}. {count}.",
   "ui.review.segment_short.review": "Revisar",
   "ui.review.levels": "Níveis das sugestões",
-  "ui.review.level_all": "Todas",
-  "ui.review.level_hint.all": "Todas as imagens com sugestão a revisar",
   "ui.review.level_hint.likely": "O modelo costuma acertar aqui: confira e aceite",
   "ui.review.level_hint.uncertain": "O modelo hesita: olhe com atenção antes de aceitar",
   "ui.review.level_hint.dont_know": "O modelo não tem classe para sugerir: escolha você",

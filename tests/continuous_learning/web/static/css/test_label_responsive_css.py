@@ -50,7 +50,7 @@ def test_a_phone_folds_the_status_chips_and_issues_so_the_image_comes_first():
     phone = css[css.index("@media (max-width: 767px)") :]
     closed = '.label-app:not([data-head="open"])'
     assert f'{closed} .label-issues-open[aria-pressed="false"],' in phone
-    assert f'{closed} .review-statuses:has(> .is-all[aria-pressed="true"]) {{ display: none; }}' in phone
+    assert f'{closed} .review-statuses:not(:has(> [aria-pressed="true"])) {{ display: none; }}' in phone
 
 
 def test_from_900_px_the_classes_and_the_list_of_images_stay_beside_the_image():

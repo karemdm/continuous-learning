@@ -3584,8 +3584,6 @@
   "ui.status.mark": "“{state}”: {hint}. {count}.",
   "ui.review.segment_short.review": "To review",
   "ui.review.levels": "Levels of the suggestions",
-  "ui.review.level_all": "All",
-  "ui.review.level_hint.all": "Every image with a suggestion to review",
   "ui.review.level_hint.likely": "The model is usually right here: check and accept",
   "ui.review.level_hint.uncertain": "The model hesitates: look closely before accepting",
   "ui.review.level_hint.dont_know": "The model has no class to offer: choose one yourself",

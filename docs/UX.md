@@ -787,23 +787,23 @@ as reviewed and are never used as examples. Images kept to measure are never cou
   threshold of this version"). The Learn button counts what it learns from: "Learn from 320 Normal images".
 - **Suggestions to review** (built, Label): above the work area the review filter splits the images in scope
   into three exclusive segments that add up to them, `[ To label 41 | Suggestions to review 134 | Labeled 83 ]`
-  (a radiogroup, arrow keys, Home and End; Shift+R opens the review), with "All images" at the end and "By
-  class" in the queue. "All images" lights up while it is on (no segment is selected then, and the Order menu
+  (a radiogroup, arrow keys, Home and End; Shift+R opens the review), with "All images" as a fourth segment of
+  the same group and "By class" in the queue. "All images" is selected while it is on (no segment is selected then, and the Order menu
   and the level chips are left out); pressing the segment on screen again also shows everything. On Data it clears
   every filter too (the classes, the tags, the image ids of a link and the file name search; the task or job chosen
   stays), and the segment lives in the address (`?segment=review`), so Back goes to the segment before. The
   segment you were on is remembered per project and type: coming back to Label (after Models, say) opens it again,
   unless it has no images left. While the first list is being read the image area is a quiet placeholder and the
   position says "Loading…", never "No image in this list". "Suggestions to review" (disabled with "Learn first" until a model has learned) adds the
-  level chips `All 134 | Likely 70 | Uncertain 52 | Don't know 12` (icon, word and count; for a type of boxes also
+  level chips `Likely 70 | Uncertain 52 | Don't know 12` (none pressed is every level; the pressed chip pressed
+  again shows them all, so no "All" chip reads like the segment All images; the state chips of Labeled work the same; icon, word and count; for a type of boxes also
   the chip **No object?** with its count: the images marked as having no object where a version found a box; opened in
   Label, each such box says "Marked as having no object, but the model found this. Accept takes the mark off; Reject
   keeps it."), the toggle "Include
   images kept to measure (12)" with "The numbers above do not change. Reviewing them takes them out of the measure." when some are held back,
   and the line "Suggestions from model m3", which is the tooltip of the segment (it is drawn as a line only when a newer
   version offers other suggestions: "Updated by m4. Show the new suggestions"). From 1280 px the toolbar is
-  ONE row where it fits (the segments, the Order menu with its **?** button, the level chips, and All images
-  at the right end; the toggle of the images kept to measure wraps to a second row only when there is no room). When
+  ONE row where it fits (the segments, the Order menu with its **?** button, and the level chips; the toggle of the images kept to measure wraps to a second row only when there is no room). When
 the row is under 1300 px (the sidebar open) All images is left out, as on a phone, and the line of a newer
 version shares the row and ends in an ellipsis, its words in the tooltip; on
   narrower screens it is two rows at most: the segments, and, only in Suggestions to review, the

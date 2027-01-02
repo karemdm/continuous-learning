@@ -124,7 +124,7 @@ body[data-workspace] .page { padding: var(--space-2) var(--space-3); }
   /* the filters of the queue took 255 px over the image: the three states stay; the status chips and Issues wait
      behind ⋯ while they filter nothing (a status that is on stays in view) */
   .label-app:not([data-head="open"]) .label-issues-open[aria-pressed="false"],
-  .label-app:not([data-head="open"]) .review-statuses:has(> .is-all[aria-pressed="true"]) { display: none; }
+  .label-app:not([data-head="open"]) .review-statuses:not(:has(> [aria-pressed="true"])) { display: none; }
   /* classes of the whole image: the class buttons are a strip fixed above the bottom bar, so one image and its
      classes fit the screen; the bar of the image keeps one row (a pinch zooms, Fit goes back) */
   /* the end of the page clears the docked classes (30dvh at most), and the panel under the image (Classes, Info,
