@@ -211,12 +211,10 @@ def test_a_tile_with_no_count_says_what_gives_it_and_a_check_the_type_lacks_has_
         PAGE
         + """
         const say = (parts, check) => mod.pendingText(makeState({ parts: { ...noParts, ...parts } }), check);
-        const waiting = { ready: false, counts: none, images: none };
         const embedded = answer({});
         const unsupported = draw(makeState({ parts: { ...noParts, labelCheck: { supported: false } } }));
         const card = draw(makeState({ parts: { ...noParts, findings: embedded } }));
         return {
-          before: ["leaks", "picks"].map((check) => say({ findings: waiting }, check)),
           picks: say({ findings: embedded }, "picks"),
           health: say({ findings: embedded }, "blurry"),
           few: say({ labelCheck: { supported: true, ready: false, reason: "not_enough" } }, "mislabels"),
@@ -227,7 +225,6 @@ def test_a_tile_with_no_count_says_what_gives_it_and_a_check_the_type_lacks_has_
         };
         """,
     )
-    assert shown["before"] == ["ui.curation.tile_on_map", "ui.curation.tile_on_map"]
     assert shown["picks"] == shown["health"] == "ui.curation.tile_use"
     assert shown["few"] == "ui.curation.mislabels_not_enough"
     assert shown["unread"] == "ui.curation.unavailable"
@@ -249,26 +246,33 @@ def test_the_icon_warns_only_when_a_check_found_something():
 
 
 @needs_node
-def test_a_check_waiting_for_the_embeddings_says_on_the_tile_that_they_are_made_on_the_map():
+def test_the_checks_waiting_for_the_embeddings_have_no_tile_and_one_line_opens_the_map():
     shown = dom_run(
         MODULE,
         PAGE
         + """
+        const map = document.createElement("button");
+        map.setAttribute("id", "data-tab-map");
+        let opened = 0;
+        map.addEventListener("click", () => { opened += 1; });
+        document.body.append(map);
         const waiting = { ready: false, counts: none, images: none };
         const row = draw(makeState({ parts: { ...noParts, findings: waiting } }));
-        const leaks = tileOf(row, "leaks");
+        const line = row.querySelector(".cur-tiles-embed");
+        line.querySelector("button").click();
         return {
-          find: leaks.querySelector(".cur-tile-find").textContent,
-          title: leaks.title,
-          pending: leaks.classList.contains("is-pending"),
+          leaks: tileOf(row, "leaks"),
+          picks: tileOf(row, "picks"),
           blurry: tileOf(row, "blurry").querySelector(".cur-tile-find").textContent,
+          tiles: row.querySelectorAll(".cur-tile").length,
+          lines: row.querySelectorAll(".cur-tiles-embed").length,
+          opened,
         };
         """,
     )
-    assert shown["find"] == "ui.curation.tile_on_map"  # visible, so the dash is not read as none found
-    assert shown["title"] == "ui.curation.find.leaks: ui.curation.tile_on_map"
-    assert shown["pending"] is True
+    assert shown["leaks"] is None and shown["picks"] is None
     assert shown["blurry"] == "ui.curation.tile_use"  # a check with another way to run still says it
+    assert shown["tiles"] == 6 and shown["lines"] == 1 and shown["opened"] == 1
 
 
 @needs_node

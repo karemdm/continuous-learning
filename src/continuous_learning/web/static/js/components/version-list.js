@@ -7,11 +7,12 @@
 
 import { api } from "../shell/api.js";
 import { el } from "../shell/dom.js";
-import { formatDate, formatDecimal, formatNumber } from "../shell/format.js";
+import { formatDate, formatNumber } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { betterVersion } from "../shell/measure.js";
 import { projectJobs } from "../shell/poll.js";
+import { projectHref } from "../shell/routes.js";
 import { CLASSIFICATION, SHAPE_TYPES, isObjectType } from "../shell/types.js";
 import { createComparePanel, partnerOf } from "./compare-panel.js";
 import { createUnknownPanel } from "./unknown-panel.js";
@@ -254,14 +255,16 @@ function bannerText(pinned, current) {
 }
 
 /**
- * Say that another version measures clearly better than the current one on the same images kept to measure.
+ * Say in a few words that another version measures clearly better than the current one, and point to Evaluate, which
+ * says it in full with the numbers and what to do.
  * @param {Array<Object>} cards - the versions.
  * @param {number|null} current - the version that suggests.
- * @returns {string} the sentence, or "" when none does.
+ * @param {string} projectId - the project.
+ * @returns {Array<string|HTMLElement>} the sentence and the link, or nothing when no version does.
  */
-function betterText(cards, current) {
+function betterNote(cards, current, projectId) {
   const better = betterVersion(cards, current);
-  return better ? t("ui.models.better", { better: better.number, model: current, value: formatDecimal(better.value, 2), own: formatDecimal(better.own, 2) }) : "";
+  return better ? [" ", t("ui.models.better", { better: better.number, model: current }), " ", el("a", { href: projectHref(projectId, "evaluate"), text: t("ui.next.result.evaluate") })] : [];
 }
 
 /**
@@ -281,7 +284,7 @@ function paint(s) {
   if (cards.length === 0) {
     return;
   }
-  s.banner.textContent = [bannerText(pinned, current), betterText(cards, current)].filter(Boolean).join(" ");
+  s.banner.replaceChildren(bannerText(pinned, current), ...betterNote(cards, current, ctx.project.id));
   s.opened = cards.some((card) => card.number === s.opened) ? s.opened : (current ?? Math.max(...cards.map((card) => card.number)));
   s.table.replaceChildren(versionTable(s, cards, current));
   const card = cards.find((item) => item.number === s.opened);

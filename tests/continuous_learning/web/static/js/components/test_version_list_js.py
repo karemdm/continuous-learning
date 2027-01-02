@@ -125,3 +125,25 @@ def test_a_measure_cell_leaves_out_the_metric_its_header_names():
         """,
     )
     assert cells == ["ui.models.versions.measured_bare", "ui.models.versions.measured_bare"]
+
+
+@needs_node
+def test_the_versions_line_points_to_evaluate_when_another_version_measures_clearly_better():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const measured = (number, value, low, high) => ({ number, family: "f", type: "classification", approach: "memory",
+          created: "2026-01-01", measure: { status: "measured", primary: "macro_f1", n: 36, macro_f1: { value, low, high }, accuracy: { value, low, high },
+            balanced_accuracy: { value, low, high } } });
+        const ctx = { project: { id: "p1", type: "classification", classes: [] }, base: "/api/projects/p1/types/classification",
+          families: [], info: () => ({ models: [measured(1, 0.9, 0.8, 1), measured(2, 0.3, 0.2, 0.4)] }), current: () => 2,
+          openTrain() {}, openRun() {}, reload() {} };
+        const list = mod.createVersionList(ctx);
+        document.body.replaceChildren(list.element);
+        await tick();
+        const line = [...list.element.querySelectorAll(".versions-line")].find((item) => item.querySelector("a"));
+        return { text: line.textContent, link: line?.querySelector("a")?.getAttribute("href") };
+        """,
+    )
+    assert "ui.models.better" in (shown["text"] or "") and shown["link"] == "#/p/p1/evaluate"

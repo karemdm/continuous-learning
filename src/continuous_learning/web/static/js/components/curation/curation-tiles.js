@@ -1,7 +1,8 @@
 /**
  * The tiles of Curation: one button per check with its count and its share, each a toggle that makes it the
  * active check. A check with no count yet shows a dash and says what gives it (a button, or why it cannot count),
- * except the checks that wait for the embeddings, which the embeddings card names once; so the row never moves. The
+ * except the checks that wait for the embeddings: they have no tile, and one line names them with the button that opens the
+ * Map, where the embeddings are made. The
  * icon takes the colour of a warning only when the check found something, and the check shown first is one with a
  * count. A count of groups made on some images of the scope only (the embeddings are still being made) says on how
  * many, until the tab reads the findings again. A check that does not apply to the annotation type has no tile.
@@ -9,7 +10,7 @@
  */
 
 import { el } from "../../shell/dom.js";
-import { formatNumber } from "../../shell/format.js";
+import { formatList, formatNumber } from "../../shell/format.js";
 import { icon } from "../../shell/icons.js";
 import { t } from "../../shell/i18n.js";
 import { checkFind, checkLabel } from "./curation-text.js";
@@ -48,9 +49,6 @@ export function pendingText(s, check) {
   const use = (key) => t("ui.curation.tile_use", { action: t(key) });
   if (check in HEALTH_ISSUES) {
     return use("ui.curation.health_run");
-  }
-  if (needsEmbeddings(s, check)) {
-    return t("ui.curation.tile_on_map");  // the button that embeds is on the Map tab, not in this check
   }
   if (check === "mislabels") {
     return t(labelCheck?.reason === "not_enough" ? "ui.curation.mislabels_not_enough" : "ui.curation.unavailable");
@@ -162,6 +160,19 @@ function tile(s, check, count, onPick) {
 }
 
 /**
+ * Draw the one line that names the checks waiting for the embeddings, with the button that opens the Map where they
+ * are made (no button while the Map tab is not there).
+ * @param {string[]} waiting - the checks with no count only because the images are not embedded yet.
+ * @returns {HTMLElement} the line.
+ */
+function embedBanner(waiting) {
+  const names = formatList(waiting.map((check) => checkLabel(check).toLowerCase()));
+  const tab = document.getElementById("data-tab-map");
+  const open = tab === null ? null : el("button", { type: "button", class: "btn btn-secondary btn-sm", text: t("ui.curation.open_map"), onclick: () => tab.click() });
+  return el("div", { class: "notice cur-tiles-embed", role: "note" }, el("p", { text: t("ui.curation.tiles_need_embed", { names }) }), open);
+}
+
+/**
  * Draw the row of tiles.
  * @param {Object} s - the state of the tab.
  * @param {HTMLElement} row - the container.
@@ -177,5 +188,7 @@ export function drawTiles(s, row, onPick) {
   }
   const shown = CHECKS.filter((check) => check !== "mislabels" || s.parts.labelCheck?.supported !== false);  // not for this type
   settleCheck(s, shown, counts);
-  row.replaceChildren(...shown.map((check) => tile(s, check, counts[check], onPick)));
+  const waiting = shown.filter((check) => counts[check] === null && needsEmbeddings(s, check));
+  const tiles = shown.filter((check) => !waiting.includes(check)).map((check) => tile(s, check, counts[check], onPick));
+  row.replaceChildren(...tiles, ...(waiting.length > 0 ? [embedBanner(waiting)] : []));
 }
