@@ -11,7 +11,8 @@ text has no labelled support to calibrate a Likely threshold on, so every box is
    (``clean_boxes``), an Uncertain box mostly inside a better one of its class is left out
    (``drop_contained``), and they join the suggestions of the chosen images nobody labelled
    (``add_text_boxes_many``: the suggestions of a version stay, an earlier box from a text of the same class
-   is replaced, rejected boxes stay rejected). An image where the text finds no box is left as it was.
+   is replaced, rejected boxes stay rejected). An image where the text finds no box is left as it was. On the
+   frames of a video the suggestions are then linked into tracks (``link_suggestion_tracks``).
 
 A request for the same images and texts as a job of the project already waiting or running follows that job
 instead of queuing it twice; any other request is queued as its own job.
@@ -245,6 +246,8 @@ def run_text_prompt(
     answers = prompt_answers(boxes, texts, parts[0][1].id, context.job_id)
     announce(context, SUGGEST)
     written = labels.add_text_boxes_many(project_id, iter(answers.items()), annotation_type=annotation_type)
+    if written:
+        labels.link_suggestion_tracks(project_id, annotation_type=annotation_type)  # frames of a video
     return {**result, "predicted": len(answers), "suggested": written, "empty": len(targets) - written}
 
 
