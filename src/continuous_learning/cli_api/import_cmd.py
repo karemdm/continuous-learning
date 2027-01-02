@@ -1,4 +1,4 @@
-"""``continuous-learning import``: images, video frames, a folder or CSV of classes, boxes or shapes."""
+"""``continuous-learning import``: images, video frames, a folder or CSV of classes, boxes, shapes, tracks."""
 
 import argparse
 import sys
@@ -12,6 +12,7 @@ from continuous_learning.cli_api.runner import (
     positive_number,
     project_options,
     run_command,
+    typed_id,
     typed_path,
 )
 from continuous_learning.cli_api.transport import Transport
@@ -26,6 +27,7 @@ KINDS = {
     "csv": "/labeled-import/csv",
     "boxes": "/labeled-import/boxes",
     "shapes": "/labeled-import/shapes",
+    "tracks": "/labeled-import/tracks",
 }
 FOLDER_KINDS = ("images", "labeled")  # the kinds that import a folder of images
 SHAPE_FORMATS = ("coco", "yolo", "cvat", "masks", "labelme")  # not data.formats.shapes: it loads numpy
@@ -40,11 +42,19 @@ APPLY_ONLY = ("purpose", "conflicts", "unclassified")  # options of the apply th
 UNCLASSIFIED_DEFAULT = {"labeled": "skip", "csv": "import"}  # as the app starts them: a CSV keeps its rows
 CLASS_KINDS = ("labeled", "csv")  # the kinds that choose a type with --type: boxes and shapes have one each
 NO_PREVIEW = ("images", "video")  # the kinds that import at once, with no classes to map first
+NO_IMAGES = ("tracks",)  # the kinds that add no image: no task, no purpose, no conflict
 VIDEO_OPTIONS = ("every_frames", "every_seconds", "start", "end", "max_frames")
+DESCRIPTIONS = {
+    "images": "Nothing is deleted. An image already in the project is skipped.",
+    "video": "Nothing is deleted. An image already in the project is skipped.",
+    "labeled": "Nothing is deleted. A label that differs is kept unless --on-conflict replace.",
+    "tracks": "No image is added: the boxes of each frame the file gives boxes replace the ones it has.",
+}
+BOX_TYPE_HELP = "the annotation type of boxes the boxes go to (default: detection)"
 
 
 def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
-    """Add ``import`` with ``images``, ``video``, ``labeled``, ``csv``, ``boxes`` and ``shapes``.
+    """Add ``import`` with ``images``, ``video``, ``labeled``, ``csv``, ``boxes``, ``shapes`` and ``tracks``.
 
     Args:
         commands: the sub-parsers of the program.
@@ -52,7 +62,7 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
     imports = commands.add_parser(
         "import",
         parents=[common_options()],
-        help="import images, the frames of a video, a labeled dataset, boxes or shapes into a project",
+        help="import images, video frames, a labeled dataset, boxes, shapes or tracks into a project",
     )
     kinds = imports.add_subparsers(dest="kind", metavar="kind", required=True)
     helps = {
@@ -64,6 +74,8 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "boxes": "boxes from COCO, YOLO, CVAT XML, Pascal VOC or LabelMe (the classes the preview proposes)",
         "shapes": "polygons and masks from COCO, YOLO-seg, CVAT XML, LabelMe or mask PNG files (the classes"
         " the preview proposes)",
+        "tracks": "the boxes and tracks of a video from MOT or CVAT for video, onto the frames of the video"
+        " of the project with the same name and frame count (the classes the preview proposes)",
     }
     paths = {
         "images": "the folder of the images",
@@ -72,20 +84,21 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
         "csv": "the CSV file",
         "boxes": "the file or folder of the annotations",
         "shapes": "the file or folder of the annotations",
+        "tracks": "the CVAT for video XML or its export folder, or the MOT sequence (its gt folder, gt.txt or"
+        " seqinfo.ini)",
     }
     for kind, text in helps.items():
         sub = kinds.add_parser(
             kind,
             parents=project_options(True),
             help=text,
-            description=f"Import {text}. Nothing is deleted."
-            + (
-                " An image already in the project is skipped."
-                if kind in NO_PREVIEW
-                else " A label that differs is kept unless --on-conflict replace."
-            ),
+            description=f"Import {text}. {DESCRIPTIONS.get(kind, DESCRIPTIONS['labeled'])}",
         )
         sub.add_argument("path", type=typed_path, help=paths[kind])
+        add_no_wait_option(sub)
+        if kind in NO_IMAGES:
+            add_kind_options(sub, kind)
+            continue
         sub.add_argument(
             "--task-name", default=None, metavar="NAME", help="name of the new task (default: Task <n>)"
         )
@@ -96,7 +109,6 @@ def add_parser(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") 
             metavar="N",
             help="images per job (default: one job)",
         )
-        add_no_wait_option(sub)
         if kind == "csv":
             add_csv_options(sub)
         add_kind_options(sub, kind)
@@ -107,10 +119,13 @@ def add_kind_options(sub: argparse.ArgumentParser, kind: str) -> None:
 
     Args:
         sub: the parser of one kind.
-        kind: ``images``, ``video``, ``labeled``, ``csv``, ``boxes`` or ``shapes``.
+        kind: ``images``, ``video``, ``labeled``, ``csv``, ``boxes``, ``shapes`` or ``tracks``.
     """
     if kind == "video":
         add_video_options(sub)
+    if kind in NO_IMAGES:
+        sub.add_argument("--type", default=None, type=typed_id, help=BOX_TYPE_HELP)
+        return
     if kind == "boxes":
         sub.add_argument(
             "--format",
@@ -328,7 +343,7 @@ def choices_of(preview: dict[str, Any]) -> list[dict[str, object]]:
     """Take the mapping the preview proposes for every name it found.
 
     Args:
-        preview: the answer of the preview route.
+        preview: the answer of the preview route (its ``groups``, or the ``names`` of a track file).
 
     Returns:
         One choice per group: the action, the class and the new name of its ``suggestion``.
@@ -340,7 +355,7 @@ def choices_of(preview: dict[str, Any]) -> list[dict[str, object]]:
             "class_id": group["suggestion"]["class_id"],
             "new_name": group["suggestion"]["name"],
         }
-        for group in preview["groups"]
+        for group in preview.get("groups", preview.get("names", []))
     ]
 
 
@@ -397,7 +412,7 @@ def start_import(transport: Transport, args: argparse.Namespace) -> object:
 
 
 def run(args: argparse.Namespace) -> int:
-    """Run ``import images``, ``video``, ``labeled``, ``csv``, ``boxes`` or ``shapes``.
+    """Run ``import images``, ``video``, ``labeled``, ``csv``, ``boxes``, ``shapes`` or ``tracks``.
 
     Args:
         args: the parsed options.

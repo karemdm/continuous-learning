@@ -12,21 +12,23 @@ is the ``n``-th frame of the video. Nothing is written, and no class is created,
    the file, the boxes the reader refused with the reason, the frames whose boxes the file replaces and, for
    each class name, its boxes and what to do with it (as the box import: an existing class, a new class or
    ignore it).
-2. **Apply** (``import_tracks``): the classes are created, then each frame the file gives boxes sets them as
-   its label: ``human`` with ``via: import``, the track of each box kept, a box the file marks as held kept
-   held (interpolated: not an example until a person confirms it), ``complete`` when the file lists every
-   object of its frames (``complete``, the default). The boxes of a frame are replaced (a reference kept to
-   measure moves into the label, as any box import that teaches); a frame the file gives no box (or only boxes
-   of ignored names) is left as it is. The boxes are checked with the size of the frame as any import does
-   (``boxes.clean_import``).
+2. **Apply**: ``prepare_tracks`` reads the file again and creates the classes, then ``apply_tracks`` (the
+   ``import_tracks`` job, ``track_job.py``) sets, a chunk of frames at a time, the boxes of each frame the
+   file gives boxes as its label: ``human`` with ``via: import``, the track of each box kept, a box the file
+   marks as held kept held (interpolated: not an example until a person confirms it), ``complete`` when the
+   file lists every object of its frames (``complete``, the default). The boxes of a frame are replaced (a
+   reference kept to measure moves into the label, as any box import that teaches); a frame the file gives no
+   box (or only boxes of ignored names) is left as it is. The boxes are checked with the size of the frame as
+   any import does (``boxes.clean_import``).
 
-The result: ``video`` (id and name), ``frames`` (``set``, ``replaced``, ``same``), ``boxes``, ``held``,
-``tracks``, ``skipped`` (boxes of an ignored name), ``refused`` (a count per reason, the reader's and the
-geometry's), ``failed`` (frames that could not be written) and ``classes_created``.
+The result: ``video`` (id, name and frames, as in the preview), ``frames`` (``set``, ``replaced``, ``same``),
+``boxes``, ``held``, ``tracks``, ``skipped`` (boxes of an ignored name), ``refused`` (a count per reason, the
+reader's and the geometry's), ``failed`` (frames that could not be written), ``classes_created`` and
+``cancelled`` (the frames written before a cancel keep their boxes).
 """
 
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import PurePath
 
@@ -280,9 +282,89 @@ def frame_boxes(
     return kept, skipped, [code for _, code in refused]
 
 
-def import_tracks(
+@dataclass(frozen=True)
+class TrackPlan:
+    """What an import of a track file writes, once its classes exist.
+
+    Attributes:
+        project_id: the project.
+        annotation_type: the annotation type of boxes the boxes go to.
+        format: ``mot`` or ``cvat_video``.
+        target: the video of the project.
+        wanted: the boxes of each frame that gets some, in the order of the video.
+        skipped: the boxes of an ignored name.
+        refused: the boxes refused, by reason (the reader's and the geometry's).
+        by_name: the class of each normalized name (None for an ignored one).
+        created: the names of the classes made for this import.
+    """
+
+    project_id: str
+    annotation_type: str
+    format: str
+    target: TrackTarget
+    wanted: list[ObjectImport[BoxInput]]
+    skipped: int
+    refused: dict[str, int]
+    by_name: dict[str, str | None]
+    created: tuple[str, ...]
+
+
+def plan_tracks(
     images: Images,
-    labels: Labels,
+    project_id: str,
+    path: str,
+    by_name: dict[str, str | None],
+    *,
+    created: Sequence[str] = (),
+    complete: bool = True,
+    annotation_type: str = DETECTION,
+) -> TrackPlan:
+    """Read a track file and give the boxes it sets on each frame of its video, with classes already chosen.
+
+    Args:
+        images: the image store.
+        project_id: the project id.
+        path: the file or folder, as typed (see ``read_track_file``).
+        by_name: the class of each normalized name of the file (None, or no entry, for an ignored one).
+        created: the names of the classes made for this import.
+        complete: True when the file lists every object of the frames it gives boxes: they are marked
+            complete.
+        annotation_type: the annotation type of boxes the boxes go to.
+
+    Returns:
+        The plan.
+
+    Raises:
+        The errors of ``read_track_file`` and ``match_video``.
+    """
+    scan = read_track_file(path)
+    target = match_video(images, project_id, scan)
+    records = images.active(project_id)
+    skipped = 0
+    refused: Counter[str] = Counter(scan.refused)
+    wanted: list[ObjectImport[BoxInput]] = []
+    for position in sorted(scan.boxes):
+        image_id = target.frames[position]
+        kept, ignored, codes = frame_boxes(scan.boxes[position], records[image_id], scan, by_name)
+        skipped += ignored
+        refused.update(codes)
+        if kept:
+            wanted.append(ObjectImport(image_id, tuple(kept), complete))
+    return TrackPlan(
+        project_id,
+        annotation_type,
+        scan.format,
+        target,
+        wanted,
+        skipped,
+        dict(refused),
+        dict(by_name),
+        tuple(created),
+    )
+
+
+def prepare_tracks(
+    images: Images,
     classes: Classes,
     project_id: str,
     path: str,
@@ -290,14 +372,13 @@ def import_tracks(
     *,
     complete: bool = True,
     annotation_type: str = DETECTION,
-) -> JsonObject:
-    """Import a track file onto the frames of its video (see the module).
+) -> TrackPlan:
+    """Check a track file, create the classes its choices make and give what its import writes.
 
     The file is read and its video found before any class is created, so a refused import changes nothing.
 
     Args:
         images: the image store.
-        labels: the label store.
         classes: the classes of the workspace.
         project_id: the project id.
         path: the file or folder, as typed (see ``read_track_file``).
@@ -307,7 +388,7 @@ def import_tracks(
         annotation_type: the annotation type of boxes the boxes go to.
 
     Returns:
-        The result (see the module).
+        The plan of the import (``apply_tracks`` writes it).
 
     Raises:
         ClassNotFound: if an ``existing`` choice names a class the annotation type does not have.
@@ -318,35 +399,62 @@ def import_tracks(
     require_type(images.projects.get(project_id), annotation_type)
     ensure_box_type(annotation_type)
     scan = read_track_file(path)
-    target = match_video(images, project_id, scan)
+    match_video(images, project_id, scan)
     found = {normalize_name(name) for name in scan.name_counts}
     resolved = resolve_choices(classes, project_id, choices, found, annotation_type, boxes=True)
-    records = images.active(project_id)
+    return plan_tracks(
+        images,
+        project_id,
+        path,
+        dict(resolved.by_name),
+        created=resolved.created,
+        complete=complete,
+        annotation_type=annotation_type,
+    )
+
+
+def apply_tracks(
+    labels: Labels,
+    plan: TrackPlan,
+    progress: Callable[[int, int], None] | None = None,
+    cancelled: Callable[[], bool] | None = None,
+) -> JsonObject:
+    """Set the boxes of a track file on the frames of its video, a chunk of frames at a time.
+
+    Args:
+        labels: the label store.
+        plan: what to write.
+        progress: told the frames written and the frames in all after each chunk, or None.
+        cancelled: asked before each chunk; True stops the import (what was written stays), or None.
+
+    Returns:
+        The result (see the module).
+    """
     tally: Counter[str] = Counter()
-    refused: Counter[str] = Counter(scan.refused)
-    wanted: list[ObjectImport[BoxInput]] = []
-    for position in sorted(scan.boxes):
-        image_id = target.frames[position]
-        kept, skipped, codes = frame_boxes(scan.boxes[position], records[image_id], scan, resolved.by_name)
-        tally["skipped"] += skipped
-        refused.update(codes)
-        if kept:
-            wanted.append(ObjectImport(image_id, tuple(kept), complete))
-    for start in range(0, len(wanted), BULK_CHUNK):
-        batch = wanted[start : start + BULK_CHUNK]
-        answers = labels.import_box_batch(project_id, batch, True, annotation_type=annotation_type)
+    stopped = False
+    total = len(plan.wanted)
+    for start in range(0, total, BULK_CHUNK):
+        if cancelled is not None and cancelled():
+            stopped = True
+            break
+        batch = plan.wanted[start : start + BULK_CHUNK]
+        answers = labels.import_box_batch(plan.project_id, batch, True, annotation_type=plan.annotation_type)
         for item in batch:
             _count(tally, item, answers[item.image_id])
+        if progress is not None:
+            progress(start + len(batch), total)
+    target = plan.target
     return {
-        "video": {"id": target.video, "name": target.name},
+        "video": {"id": target.video, "name": target.name, "frames": len(target.frames)},
         "frames": {key: tally[key] for key in (SET, REPLACED, SAME)},
         "boxes": tally["boxes"],
         "held": tally["held"],
-        "tracks": len({box.track for item in wanted for box in item.objects if box.track is not None}),
-        "skipped": tally["skipped"],
-        "refused": dict(refused),
+        "tracks": len({box.track for item in plan.wanted for box in item.objects if box.track is not None}),
+        "skipped": plan.skipped,
+        "refused": dict(plan.refused),
         FAILED: tally[FAILED],
-        "classes_created": list(resolved.created),
+        "classes_created": list(plan.created),
+        "cancelled": stopped,
     }
 
 

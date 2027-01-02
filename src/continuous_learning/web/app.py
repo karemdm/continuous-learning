@@ -21,6 +21,7 @@ from continuous_learning.data.examples import Examples
 from continuous_learning.data.export import dataset_export, results, training_set
 from continuous_learning.data.export import remakes as export_remakes
 from continuous_learning.data.importing import jobs as import_jobs
+from continuous_learning.data.importing.detection import track_job
 from continuous_learning.data.media.image_trash import ImageTrash
 from continuous_learning.data.media.images import Images
 from continuous_learning.labeling.checks.settings import CheckSettings
@@ -220,6 +221,7 @@ def add_remakes(
         import_jobs.RESUME_FOLDER: partial(import_jobs.resume_import_folder, scheduler, images, tasks),
         import_jobs.RESUME_UPLOADS: partial(import_jobs.resume_import_uploads, scheduler, images, tasks),
         video_job.RESUME_VIDEO: partial(video_job.resume_import_video, scheduler, images, devices, tasks),
+        track_job.RESUME_TRACKS: partial(track_job.resume_import_tracks, scheduler, images, labels),
         dataset_export.RESUME_DATASET: partial(
             export_remakes.resume_dataset, scheduler, images, labels, tasks
         ),

@@ -1,7 +1,7 @@
 import json
 
 import pytest
-from tests.continuous_learning.data.importing.detection.conftest import DETECTION, VIDEO, WAIT
+from tests.continuous_learning.data.importing.detection.conftest import DETECTION, VIDEO, WAIT, write_mot
 
 from continuous_learning.core.errors_data import (
     BoxFormatUnknown,
@@ -17,23 +17,12 @@ from continuous_learning.data.formats.track_files import CVAT_VIDEO, MOT
 from continuous_learning.data.importing.classification.labeled_names import EXISTING, NEW
 from continuous_learning.data.importing.classification.labeled_plan import ClassChoice
 from continuous_learning.data.importing.detection.track_import import (
-    import_tracks,
+    apply_tracks,
+    prepare_tracks,
     preview_json,
     preview_tracks,
     read_track_file,
 )
-
-
-def write_mot(root, name="clip", frames=4, lines=None, labels="car\nbus\n"):
-    """Write a MOT sequence: the ``seqinfo.ini``, the ``gt.txt`` and the names of the classes."""
-    (root / "gt").mkdir(parents=True, exist_ok=True)
-    (root / "seqinfo.ini").write_text(
-        f"[Sequence]\nname={name}\nseqLength={frames}\nimWidth=96\nimHeight=48\n", encoding="utf-8"
-    )
-    default = ["1,1,0,0,24,12,1,1,1", "2,1,12,0,24,12,0,1,1", "3,-1,48,24,24,12,1,2,1"]
-    (root / "gt" / "gt.txt").write_text("\n".join(lines or default) + "\n", encoding="utf-8")
-    (root / "gt" / "labels.txt").write_text(labels, encoding="utf-8")
-    return root
 
 
 def export_video(stack, project_id, folder, format_name):
@@ -42,6 +31,11 @@ def export_video(stack, project_id, folder, format_name):
     options = ExportOptions(annotation_type=DETECTION, format=format_name, video=VIDEO)
     job = scheduler.wait(submit_export(scheduler, images, labels, project_id, folder, options).id, WAIT)
     assert job.state == "done", job.error
+
+
+def import_tracks(images, labels, classes, project_id, path, choices):
+    """Prepare then apply an import of a track file at once."""
+    return apply_tracks(labels, prepare_tracks(images, classes, project_id, path, choices))
 
 
 def tracks_of(labels, project_id, frames):
@@ -64,7 +58,7 @@ def test_a_round_trip_keeps_the_tracks_and_the_held_boxes(stack, tmp_path, clip,
         labels.set_boxes(project_id, image_id, [], rev)
     choices = [ClassChoice("car", EXISTING, "c001")]
     result = import_tracks(images, labels, classes, project_id, str(tmp_path / "out"), choices)
-    assert result["video"] == {"id": VIDEO, "name": "clip.mp4"}
+    assert result["video"] == {"id": VIDEO, "name": "clip.mp4", "frames": 4}  # as in the preview
     assert result["held"] == 1 and result["boxes"] == 4 and result["failed"] == 0
     after = tracks_of(labels, project_id, frames)
     assert [[(name, held) for name, _, held in boxes] for boxes in after] == [
@@ -73,6 +67,21 @@ def test_a_round_trip_keeps_the_tracks_and_the_held_boxes(stack, tmp_path, clip,
     assert after[0][0][1] == after[1][0][1] == after[2][0][1] is not None  # one track over three frames
     assert after[3][0][1] is None  # a box with no track comes back with none
     assert all(labels.get(project_id, image_id, annotation_type=DETECTION).complete for image_id in frames)
+
+
+def test_the_apply_tells_the_frames_done_and_stops_when_cancelled(stack, tmp_path, clip, monkeypatch):
+    _, images, labels, classes, _ = stack
+    project_id, frames = clip
+    monkeypatch.setattr("continuous_learning.data.importing.detection.track_import.BULK_CHUNK", 2)
+    plan = prepare_tracks(images, classes, project_id, str(write_mot(tmp_path / "seq")), [])
+    assert [item.image_id for item in plan.wanted] == []  # no choice: every name is ignored
+    choices = [ClassChoice("car", EXISTING, "c001"), ClassChoice("bus", EXISTING, "c001")]
+    plan = prepare_tracks(images, classes, project_id, str(write_mot(tmp_path / "seq")), choices)
+    told = []
+    stopped = apply_tracks(labels, plan, lambda done, total: told.append((done, total)), lambda: bool(told))
+    assert (told, stopped["cancelled"], sum(stopped["frames"].values())) == ([(2, 3)], True, 2)
+    done = apply_tracks(labels, plan)
+    assert done["cancelled"] is False and done["frames"] == {"set": 0, "replaced": 1, "same": 2}
 
 
 def test_the_preview_finds_the_video_and_writes_nothing(stack, tmp_path, clip):

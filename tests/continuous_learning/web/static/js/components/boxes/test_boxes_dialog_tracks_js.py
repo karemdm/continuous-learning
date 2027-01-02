@@ -10,7 +10,11 @@ const region = document.createElement("div");
 region.id = "toasts";
 document.body.append(region);
 let answer = { status: 200, body: {} };
+let jobs = {};  // the answer of GET /api/jobs/<id>, by url
 globalThis.fetch = async (url, init) => {
+  if (url in jobs) {
+    return { ok: true, status: 200, headers: new Headers(), json: async () => jobs[url] };
+  }
   calls.push({ url, body: JSON.parse(init.body ?? "null") });
   return { ok: answer.status < 400, status: answer.status, headers: new Headers(), json: async () => answer.body };
 };
@@ -59,19 +63,20 @@ def test_the_preview_names_the_video_the_tracks_and_what_would_be_replaced():
 
 
 @needs_node
-def test_apply_sends_the_suggested_choices_and_reports_the_result():
+def test_apply_queues_the_job_with_the_suggested_choices_and_reports_its_result():
     shown = dom_run(
         MODULE,
         SETUP
         + """
-        answer = { status: 200, body: { video: PREVIEW.video, frames: { set: 25, replaced: 5, same: 0 }, boxes: 40, held: 3, tracks: 2, skipped: 0, refused: {}, failed: 0, classes_created: ["bus"] } };
+        const result = { video: PREVIEW.video, frames: { set: 25, replaced: 5, same: 0 }, boxes: 40, held: 3, tracks: 2, skipped: 0, refused: {}, failed: 0, classes_created: ["bus"], cancelled: false };
+        answer = { status: 202, body: { id: "j1", kind: "import_tracks", state: "queued" } };
+        jobs = { "/api/jobs/j1": { id: "j1", kind: "import_tracks", state: "done", result } };
         const results = [];
-        mod.openTracksPreview(PROJECT, STATE, PREVIEW, () => 1, [], (result) => results.push(result));
+        mod.openTracksPreview(PROJECT, STATE, PREVIEW, () => 1, [], (ended) => results.push(ended));
         const d = dialog();
         d.querySelector(".dialog-foot .btn-primary").click();
-        await tick();
-        await tick();
-        return { calls, results, open: d.isConnected, toast: region.textContent };
+        for (let n = 0; n < 6; n += 1) await tick();
+        return { calls, results, open: d.isConnected, toasts: region.children.map((toast) => toast.textContent) };
         """,
     )
     assert shown["calls"] == [
@@ -91,7 +96,24 @@ def test_apply_sends_the_suggested_choices_and_reports_the_result():
     ]
     assert [r["classes_created"] for r in shown["results"]] == [["bus"]]
     assert shown["open"] is False
-    assert shown["toast"] == "ui.tracksimport.done"
+    assert shown["toasts"] == ["ui.tracksimport.queued", "ui.tracksimport.done"]
+
+
+@needs_node
+def test_a_failed_job_says_why_and_a_cancelled_one_only_refreshes():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const results = [];
+        mod.finishJob({ state: "failed", error_code: "file_not_found", error_params: { path: "x" } }, (r) => results.push(r));
+        mod.finishJob({ state: "cancelled", result: { classes_created: [] } }, (r) => results.push(r));
+        mod.finishJob(null, (r) => results.push(r));
+        return { results: results.length, toasts: region.children.map((toast) => toast.textContent) };
+        """,
+    )
+    assert shown["results"] == 1
+    assert len(shown["toasts"]) == 1 and shown["toasts"][0] != "ui.tracksimport.done"
 
 
 @needs_node

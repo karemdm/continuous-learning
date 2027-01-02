@@ -1,29 +1,27 @@
 """Routes of the import of the tracks of a video (MOT, CVAT for video): a preview (dry run) and the apply.
 
 The preview (``/labeled-import/tracks/preview``) reads the file and finds the video of the project it
-describes (same name, same frame count) but writes nothing; the apply (``/labeled-import/tracks``) creates the
-new classes and sets the boxes of the frames at once, as drawing a track does: no image is added, so no job is
-queued (``data/importing/detection/track_import.py``).
+describes (same name, same frame count) but writes nothing; the apply (``/labeled-import/tracks``) checks the
+file the same way, creates the new classes and queues an ``import_tracks`` job that sets the boxes of the
+frames (``data/importing/detection/track_job.py``), answering 202 like any import.
 """
 
-from fastapi import APIRouter
+from fastapi import APIRouter, status
 from pydantic import BaseModel, Field
 
 from continuous_learning.core.system_folders import absolute_path, ensure_confirmed, ensure_outside_workspace
-from continuous_learning.data.importing.detection.track_import import (
-    import_tracks,
-    preview_json,
-    preview_tracks,
-)
+from continuous_learning.data.importing.detection.track_import import preview_json, preview_tracks
+from continuous_learning.data.importing.detection.track_job import submit_import_tracks
 from continuous_learning.projects.project_models import DETECTION
 from continuous_learning.projects.projects import Projects
-from continuous_learning.web.api.deps import ClassesDep, ImagesDep, LabelsDep, ProjectsDep
+from continuous_learning.web.api.deps import ClassesDep, ImagesDep, LabelsDep, ProjectsDep, SchedulerDep
 from continuous_learning.web.api.imports.class_choices import (
     CHOICES_MAX,
     ChoiceIn,
     SuggestionOut,
     choices_of,
 )
+from continuous_learning.web.api.job_schemas import JobOut, job_out
 from continuous_learning.web.api.schemas import Strict
 from continuous_learning.web.api.typed_path import TypedPath
 
@@ -72,28 +70,6 @@ class TrackPreviewOut(BaseModel):
     refused: dict[str, int]
     replaced: int
     names: list[TrackNameOut]
-
-
-class TrackFramesOut(BaseModel):
-    """How many frames got boxes: had none, had others, already had these."""
-
-    set: int
-    replaced: int
-    same: int
-
-
-class TrackImportOut(BaseModel):
-    """What the import did."""
-
-    video: TrackVideoOut
-    frames: TrackFramesOut
-    boxes: int
-    held: int
-    tracks: int
-    skipped: int
-    refused: dict[str, int]
-    failed: int
-    classes_created: list[str]
 
 
 def check_track_path(body: TrackTarget, projects: Projects) -> None:
@@ -145,7 +121,7 @@ def preview_track_file(
     return TrackPreviewOut.model_validate(preview_json(preview))
 
 
-@router.post("/projects/{project_id}/labeled-import/tracks")
+@router.post("/projects/{project_id}/labeled-import/tracks", status_code=status.HTTP_202_ACCEPTED)
 def import_track_file(
     project_id: str,
     body: TrackApply,
@@ -153,8 +129,9 @@ def import_track_file(
     images: ImagesDep,
     labels: LabelsDep,
     classes: ClassesDep,
-) -> TrackImportOut:
-    """Create the new classes and set the boxes of the file on the frames of its video, with their tracks.
+    scheduler: SchedulerDep,
+) -> JobOut:
+    """Create the new classes and queue the job that sets the boxes of the file on the frames of its video.
 
     Args:
         project_id: the project id.
@@ -166,17 +143,20 @@ def import_track_file(
         images: the image store.
         labels: the label store.
         classes: the classes of the workspace.
+        scheduler: the job queue.
 
     Returns:
-        The video, the frames set, replaced and unchanged, the boxes, held boxes and tracks written, the
-        boxes of ignored names, the boxes refused by reason, the frames that failed and the classes created.
+        The queued ``import_tracks`` job (202); its result has the video (id, name, frames), the frames set,
+        replaced and unchanged, the boxes, held boxes and tracks written, the boxes of ignored names, the
+        boxes refused by reason, the frames that failed, the classes created and ``cancelled``.
 
     Raises:
         ClassNotFound: (404) if an ``existing`` choice names a class the annotation type does not have.
         The errors of the preview.
     """
     check_track_path(body, projects)
-    result = import_tracks(
+    job = submit_import_tracks(
+        scheduler,
         images,
         labels,
         classes,
@@ -186,4 +166,4 @@ def import_track_file(
         complete=body.all_listed,
         annotation_type=body.type,
     )
-    return TrackImportOut.model_validate(result)
+    return job_out(job)
