@@ -912,6 +912,7 @@ def test_the_summary_of_boxes_says_whether_the_version_can_call_a_box_likely(cli
         "status": "unreachable",
         "more_images": 7,
         "images_left": 3,
+        "wrong_too_often": False,
     }
     calibrated = {"status": "calibrated", "answers": 12}
     write_card(folder, 2, {"type": "detection", "levels": {"likely": calibrated}})
@@ -919,6 +920,7 @@ def test_the_summary_of_boxes_says_whether_the_version_can_call_a_box_likely(cli
         "status": "calibrated",
         "more_images": None,
         "images_left": None,
+        "wrong_too_often": False,
     }
     write_card(folder, 3, {"type": "detection"})
     assert client.get(f"{types}/summary").json()["likely"] is None  # a card without levels
