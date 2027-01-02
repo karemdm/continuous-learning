@@ -16,21 +16,22 @@ import { suggestionNode } from "../review/review-view.js";
 import { boxOf, classIdOf, visible, waiting } from "./box-review-state.js";
 
 /**
- * Say what a suggested box is, for a screen reader and the tooltip.
+ * Say what a suggested box is, for a screen reader and the tooltip, with the text it was found from.
  * @param {Object} s - the state of the review (`createReviewState`).
- * @param {Object} item - the suggestion.
+ * @param {Object} item - the suggestion (`text` when it was found from a text).
  * @returns {string} for example "Suggestion, Snow, Uncertain, box 2 of 22, 142 by 96 pixels. Not a label yet."
  */
 export function describe(s, item) {
   const named = s.classOf(classIdOf(s, item));
   const bbox = boxOf(s, item);
-  return t("ui.boxreview.describe", {
+  const said = t("ui.boxreview.describe", {
     name: named ? named.name : classIdOf(s, item),
     level: levelText(item.level),
     index: formatNumber(Math.max(1, waiting(s).indexOf(item) + 1)),
     total: formatNumber(waiting(s).length),
     ...boxPixels(bbox, s.size),
   });
+  return item.text ? `${said} ${t("ui.boxreview.describe_text", { text: item.text })}` : said;
 }
 
 /**

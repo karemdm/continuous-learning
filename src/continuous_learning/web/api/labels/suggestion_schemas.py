@@ -22,7 +22,8 @@ class BoxSuggestionOut(BaseModel):
     ``check`` is true for a box a version found on an image a person marked as having no object: accepting it
     takes that mark off. ``score`` is the model score (null on an image kept to measure). ``track`` is the
     track of the box on a frame of a video (``labeling/suggestion_tracks.py``), null when it has none. ``run``
-    is the run that found the box (a version's or a text's): the answer to it sends it back.
+    is the run that found the box (a version's or a text's): the answer to it sends it back. ``text`` is the
+    text a box found from a text answers (null for a box of a version).
     """
 
     id: str
@@ -33,6 +34,7 @@ class BoxSuggestionOut(BaseModel):
     check: bool = False
     track: int | None = None
     run: str | None = None
+    text: str | None = None
 
 
 class SuggestionOut(BaseModel):
@@ -130,7 +132,8 @@ class ReviewOpIn(Strict):
 class BoxLikelyOut(BaseModel):
     """Whether the version that suggests can call a box Likely, and what is missing when it cannot.
 
-    ``status`` is the one of its calibration (``calibrated``, ``too_few_examples`` or ``unreachable``);
+    ``status`` is the one of its calibration (``calibrated``, ``too_few_examples`` or ``unreachable``), or
+    ``from_text`` when every suggestion of the scope was found from a text (always Uncertain, no version);
     ``more_images`` is about how many more checked images would let it calibrate if its boxes stay as they
     are (``ml/detection/box_levels.missing_images``), null when no such number can be given;
     ``wrong_too_often`` is true when no such number exists because even its best boxes are wrong too often;

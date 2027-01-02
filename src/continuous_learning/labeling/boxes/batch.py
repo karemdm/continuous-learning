@@ -32,6 +32,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from continuous_learning.core.storage import JsonObject
+from continuous_learning.labeling.boxes.review import PROMPT
 from continuous_learning.labeling.classes.review import LIKELY, UNCERTAIN
 
 LEVELS: tuple[str, ...] = (LIKELY, UNCERTAIN)
@@ -54,11 +55,13 @@ class BoxSummary:
         boxes: boxes per level.
         images: images that have at least one box of the level, per level.
         thresholds: the score cutoffs of the slider, ascending, starting at 0 (show every box).
+        from_text: the boxes found from a text (with a ``prompt``), which no version made.
     """
 
     boxes: dict[str, int]
     images: dict[str, int]
     thresholds: tuple[float, ...]
+    from_text: int = 0
 
 
 def rank_steps(scores: Sequence[float], steps: int = STEPS) -> tuple[float, ...]:
@@ -105,11 +108,12 @@ def summarize(pool: Pool) -> BoxSummary:
         pool: the suggested boxes of each image pending review.
 
     Returns:
-        The counts and the thresholds.
+        The counts, the thresholds and how many boxes were found from a text.
     """
     boxes = dict.fromkeys(LEVELS, 0)
     images = dict.fromkeys(LEVELS, 0)
     scores: list[float] = []
+    from_text = 0
     for _, suggestions in pool:
         seen: set[str] = set()
         for item in suggestions:
@@ -118,9 +122,10 @@ def summarize(pool: Pool) -> BoxSummary:
                 boxes[level] += 1
                 seen.add(level)
             scores.append(float(item.get("score") or 0.0))
+            from_text += PROMPT in item
         for level in seen:
             images[level] += 1
-    return BoxSummary(boxes, images, rank_steps(scores))
+    return BoxSummary(boxes, images, rank_steps(scores), from_text)
 
 
 def sample(pool: Pool, level: str, count: int, seed: int) -> list[JsonObject]:

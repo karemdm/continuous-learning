@@ -121,13 +121,16 @@ def test_the_hint_of_the_missing_images_is_an_estimate_and_says_when_the_project
         bar.setBatch(0, { status: "too_few_examples", more_images: 50, images_left: 10 });
         const beyond = reason.textContent;
         bar.setBatch(0, { status: "too_few_examples", more_images: 5, images_left: 10 });
-        return [beyond, reason.textContent, why.textContent, why.classList.contains("is-reason")];
+        const more = reason.textContent;
+        bar.setBatch(0, { status: "from_text" });
+        return [beyond, more, reason.textContent, why.textContent, why.classList.contains("is-reason")];
         """,
     )
-    # one short line in the bar, the whole reason behind its "?"
+    # one short line in the bar, the whole reason behind its "?"; boxes from a text are never Likely
     assert shown == [
         "ui.boxreview.likely.beyond",
         "ui.boxreview.likely.more",
+        "ui.boxreview.likely.from_text",
         "ui.boxreview.likely.none",
         True,
     ]
