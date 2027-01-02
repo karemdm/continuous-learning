@@ -1,0 +1,1 @@
+- Fixed: a track file larger than 32 MB is refused at once with a message that gives the limit, and a MOT file is read line by line, so one preview no longer takes many times the size of a large file in memory.

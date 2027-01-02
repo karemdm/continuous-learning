@@ -89,6 +89,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "box_file_unsupported": HTTPStatus.UNPROCESSABLE_ENTITY,
     "box_format_unknown": HTTPStatus.UNPROCESSABLE_ENTITY,
     "track_file_incomplete": HTTPStatus.UNPROCESSABLE_ENTITY,
+    "track_file_too_large": HTTPStatus.UNPROCESSABLE_ENTITY,
     "track_video_not_found": HTTPStatus.UNPROCESSABLE_ENTITY,
     "track_video_frames": HTTPStatus.UNPROCESSABLE_ENTITY,
     "track_video_ambiguous": HTTPStatus.UNPROCESSABLE_ENTITY,

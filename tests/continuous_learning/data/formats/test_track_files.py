@@ -2,11 +2,14 @@
 
 import pytest
 
+from continuous_learning.core.errors_data import BoxFileNotReadable, TrackFileTooLarge
+from continuous_learning.data.formats import track_files
 from continuous_learning.data.formats.track_files import (
     FrameBox,
     TrackBox,
     TrackScan,
     TrackVideo,
+    check_track_size,
     used_names,
     whole_number,
 )
@@ -51,3 +54,16 @@ def test_a_whole_number_is_read_from_an_integer_or_a_decimal(text, expected):
 
 def test_a_number_beyond_what_a_float_holds_exactly_is_not_a_whole_number():
     assert whole_number("1e300") is None and whole_number("9" * 5000) is None
+
+
+def test_a_track_file_larger_than_the_limit_is_refused_with_the_limit(tmp_path, monkeypatch):
+    file = tmp_path / "gt.txt"
+    file.write_bytes(b"x" * 11)
+    monkeypatch.setattr(track_files, "TRACK_FILE_MAX", 11)
+    check_track_size(file)
+    monkeypatch.setattr(track_files, "TRACK_FILE_MAX", 10)
+    with pytest.raises(TrackFileTooLarge) as error:
+        check_track_size(file)
+    assert error.value.params["max_mb"] == 0
+    with pytest.raises(BoxFileNotReadable):
+        check_track_size(tmp_path / "missing.txt")

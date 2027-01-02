@@ -7,7 +7,9 @@ from continuous_learning.core.errors_data import (
     BoxFileUnsafe,
     BoxFileUnsupported,
     TrackFileIncomplete,
+    TrackFileTooLarge,
 )
+from continuous_learning.data.formats import track_files
 from continuous_learning.data.formats.box_scan import INVALID, SHAPE
 from continuous_learning.data.formats.cvat_video import (
     cvat_frame_name,
@@ -175,3 +177,10 @@ def test_a_file_of_images_is_unsupported_and_other_files_are_not_readable(tmp_pa
             scan_cvat_video(tmp_path / name)
     with pytest.raises(BoxFileUnsafe):
         scan_cvat_video(tmp_path / "d.xml")
+
+
+def test_a_file_larger_than_a_track_file_is_refused_before_it_is_read(tmp_path, monkeypatch):
+    file = write_xml(tmp_path / "a.xml", "")
+    monkeypatch.setattr(track_files, "TRACK_FILE_MAX", file.stat().st_size - 1)
+    with pytest.raises(TrackFileTooLarge):
+        scan_cvat_video(file)

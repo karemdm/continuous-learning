@@ -177,6 +177,13 @@ class TrackFileIncomplete(AppError):
         super().__init__("track_file_incomplete", {"path": path})
 
 
+class TrackFileTooLarge(AppError):
+    """A track file (MOT ``gt.txt``, CVAT for video XML) is larger than a track file of one video is read."""
+
+    def __init__(self, path: str, max_mb: int) -> None:
+        super().__init__("track_file_too_large", {"path": path, "max_mb": max_mb})
+
+
 class TrackVideoNotFound(AppError):
     """No video of the project has the name a track file gives: its boxes have no frames to go on."""
 
