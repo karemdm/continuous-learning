@@ -3,6 +3,7 @@
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from tests.continuous_learning.ml.detection.conftest import DetectKit
@@ -11,9 +12,11 @@ from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_ml import WeightsConsentRequired
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.ml.catalog.components import Components
+from continuous_learning.ml.core.run_folder import run_dir
 from continuous_learning.ml.core.runner import Outcome
 from continuous_learning.ml.detection import text_prompt
 from continuous_learning.ml.detection.box_predictions import PredictedBox
+from continuous_learning.ml.detection.text_files import default_owl_text, text_parts
 from continuous_learning.ml.envs.devices import Probe, core_cpu
 
 WAIT = 60
@@ -160,6 +163,39 @@ def test_only_the_same_ask_follows_the_job_of_the_project(kit, no_downloads):
     assert len({first.id, other_image.id, other_text.id}) == 3
     for job in (first, other_image, other_text):
         kit.scheduler.wait(job.id, WAIT)
+
+
+def fake_worker_stopped(python, spec, folder, context, *rest):
+    """Stand in for ``owl_text.py`` stopped by the app: the first image done, then the stop."""
+    out = Path(spec["out_dir"])
+    out.mkdir(parents=True, exist_ok=True)
+    line = {"image_id": spec["inputs"]["predict"][0]["id"], "boxes": []}
+    (out / "boxes.jsonl").write_text(json.dumps(line) + "\n", encoding="utf-8")
+    return Outcome(result={}, cancelled=True)
+
+
+@pytest.mark.parametrize("goes_on", [True, False])
+def test_a_stopped_job_keeps_its_finished_images_only_when_it_goes_on(
+    kit, no_downloads, monkeypatch, goes_on
+):
+    monkeypatch.setattr(text_prompt, "run_worker", fake_worker_stopped)
+    found = kit.populate(teach=0, references=0, unlabelled=2)
+    parts = text_parts(Components(), default_owl_text(), None, "cpu")
+    request = {
+        "image_ids": found["unlabelled"],
+        "texts": {kit.class_ids[0]: "a"},
+        "device": "cpu",
+        "consent": True,
+    }
+    context = SimpleNamespace(
+        job_id="j0042", keeps_files=lambda: goes_on, cancelled=lambda: False, progress=lambda *a, **k: None
+    )
+    done = text_prompt.run_text_prompt(
+        kit.images, kit.labels, Path(sys.executable), kit.pid, "detection", parts, request, context
+    )
+    assert done["status"] == "cancelled"
+    kept = run_dir(kit.images.projects.workspace.root, "j0042") / "out" / "boxes.jsonl"
+    assert kept.is_file() is goes_on
 
 
 def test_a_job_whose_chosen_images_were_all_labelled_looks_at_nothing(kit, no_downloads):
