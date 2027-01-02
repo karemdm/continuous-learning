@@ -391,7 +391,7 @@ export function buildBar(s) {
   s.q(".label-toolbar").after(s.errorLayer.summary);
   s.completeButton = el(
     "button",
-    { type: "button", class: "btn btn-secondary label-complete", id: "label-complete", "aria-pressed": "false" },
+    { type: "button", class: "btn btn-secondary label-complete", id: "label-complete" },
     icon("complete"),
     el("span", { class: "label-long" }),
     el("span", { class: "label-short" }),

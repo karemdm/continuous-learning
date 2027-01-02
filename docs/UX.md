@@ -1022,7 +1022,8 @@ version shown kept no such order, the **?** is outlined and the popover says so.
   Undo, Redo, **Delete box** (the selected box only, Delete key), a "more" menu with **Remove all boxes (N)** (danger
   item, written out, undone from a toast; off with no box, its tooltip says why) and the primary **Mark complete** at the right end, 32 px high (44 px on a
   phone, where Delete box leaves the bar for the Shapes row). It names the action while the image is in progress
-  ("Mark complete", one word on a narrow bar) and the state once pressed ("Complete", secondary, at every width). Toasts of this screen stay
+  ("Mark complete", one word on a narrow bar) and, once complete, the action that undoes it ("Reopen", secondary, at every
+  width): the strip above the image alone says the state. Undo and Redo are their arrows at every width. Toasts of this screen stay
   above the bar (8 px), left aligned with it, one sentence with no "Done" prefix.
   **Copy previous** (issue #1325, boxes; key `Shift + D`, listed in `?`) sits after Redo: an image of a fixed camera has its
   objects nearly where the previous one had them, so the button places the boxes of the nearest earlier image of the

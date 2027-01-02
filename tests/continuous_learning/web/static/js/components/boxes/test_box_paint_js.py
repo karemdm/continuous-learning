@@ -261,7 +261,7 @@ def test_the_buttons_of_the_bar_carry_their_names_and_hints():
 
 
 @needs_node
-def test_the_complete_button_names_the_action_in_progress_and_the_state_once_complete_at_every_width():
+def test_the_complete_button_names_its_action_mark_complete_or_reopen_at_every_width():
     shown = dom_run(
         MODULE,
         SETUP
@@ -269,7 +269,7 @@ def test_the_complete_button_names_the_action_in_progress_and_the_state_once_com
         + """
         const read = () => [
           complete.disabled,
-          complete.getAttribute("aria-pressed"),
+          complete.hasAttribute("aria-pressed"),
           complete.classList.contains("btn-primary"),
           complete.classList.contains("btn-secondary"),
           complete.querySelector(".label-long").textContent,
@@ -284,9 +284,11 @@ def test_the_complete_button_names_the_action_in_progress_and_the_state_once_com
         return { open, done, unknown: complete.disabled };
         """,
     )
-    mark, state = ["ui.boxes.complete.mark", "ui.boxes.complete.mark_short"], ["ui.boxes.complete.short"] * 2
-    assert shown["open"] == [False, "false", True, False, *mark, "ui.boxes.complete.hint"]
-    assert shown["done"] == [False, "true", False, True, *state, "ui.boxes.complete.hint_done"]
+    mark = ["ui.boxes.complete.mark", "ui.boxes.complete.mark_short"]
+    reopen = ["ui.boxes.complete.reopen"] * 2
+    # the strip above the image says the state, so the button never repeats it as a pressed toggle
+    assert shown["open"] == [False, False, True, False, *mark, "ui.boxes.complete.hint"]
+    assert shown["done"] == [False, False, False, True, *reopen, "ui.boxes.complete.hint_done"]
     assert shown["unknown"] is True
 
 
