@@ -34,7 +34,7 @@ const section = (data = null) => {
 @needs_node
 def test_the_curation_map_fills_the_window_height_side_by_side_and_stays_square_when_stacked():
     # from 1100 px the map is the window less its head;
-    # the room above and under is measured (a fixed 200 px left it 144 px below the fold), at least 480 px
+    # the room above and under is measured (a fixed 200 px left it 144 px below the fold), at least 360 px
     code = "[mapHeight(1200, {width: 1920, height: 1000}, 402), "
     code += (
         "mapHeight(700, {width: 1440, height: 900}, 442), mapHeight(500, {width: 900, height: 900}, 300), "
@@ -42,7 +42,7 @@ def test_the_curation_map_fills_the_window_height_side_by_side_and_stays_square_
     code += "mapHeight(900, {width: 1000, height: 1200}), "
     code += "mapHeight(1200, {width: 1920, height: 1080}, 300.6)]"
     module = ("components", "curation", "curation-map.js")
-    assert node_json(module, "mapHeight", code) == [598, 480, 500, 640, 779]
+    assert node_json(module, "mapHeight", code) == [598, 458, 500, 640, 779]
 
 
 @needs_node
@@ -79,7 +79,12 @@ def test_before_the_images_are_embedded_the_map_shows_one_empty_state_and_hides_
         SETUP
         + """
         const made = section();
-        const before = made.element.hidden;
+        const before = {
+          card: made.element.hidden,
+          shape: made.element.querySelector(".cur-map-skeleton").hidden,
+          message: made.element.querySelector(".cur-map-message").textContent,
+          frame: made.element.querySelector(".cur-map-frame").hidden,
+        };
         await made.load();
         const { element } = made;
         const block = element.querySelector(".cur-embed-block");
@@ -88,6 +93,7 @@ def test_before_the_images_are_embedded_the_map_shows_one_empty_state_and_hides_
         return {
           before,
           after: element.hidden,
+          shapeAfter: element.querySelector(".cur-map-skeleton").hidden,
           lead: block.querySelector("p").textContent,
           toolbarHidden: element.querySelector(".cur-map-tools").hidden,
           frameHidden: element.querySelector(".cur-map-frame").hidden,
@@ -96,7 +102,10 @@ def test_before_the_images_are_embedded_the_map_shows_one_empty_state_and_hides_
         };
         """,
     )
-    assert shown["before"] is True and shown["after"] is False  # no empty frame before the map is read
+    # before the map is read: the grey shape of the map and one line, no empty frame and no tools
+    loading = {"card": False, "shape": False, "message": "ui.curation.map.loading", "frame": True}
+    assert shown["before"] == loading
+    assert shown["after"] is False and shown["shapeAfter"] is True
     assert shown["lead"] == "ui.curation.map.empty_lead"
     assert shown["toolbarHidden"] is True and shown["frameHidden"] is True
     assert shown["messageHidden"] is False and shown["events"] == ["embed"]

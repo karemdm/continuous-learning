@@ -63,6 +63,21 @@ def test_before_the_images_are_embedded_the_tab_shows_only_the_map_empty_state()
 
 
 @needs_node
+def test_the_scope_is_not_offered_on_a_map_that_does_not_exist_yet_but_stays_for_the_checks():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        const tab = await make([{ id: 1, name: "Task 1" }, { id: 2, name: "Task 2" }], "map");
+        const onMap = part(tab, ".cur-head").hidden;
+        tab.show(true, "checks");
+        return { onMap, onChecks: part(tab, ".cur-head").hidden };
+        """,
+    )
+    assert shown == {"onMap": True, "onChecks": False}
+
+
+@needs_node
 def test_once_the_map_is_there_the_side_panel_and_search_come_back():
     shown = dom_run(
         MODULE,

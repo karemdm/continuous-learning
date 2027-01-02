@@ -47,12 +47,29 @@ def test_a_loading_shape_shows_after_150_ms_and_offers_a_retry_after_8_s():
     assert shown["after"] == [None, 0]  # stopped: the shape and the busy mark are gone
     assert shown["hidden"] == 0  # a hidden host is never drawn on
     assert shown["now"] == 2  # a page that was just drawn empty shows its shape at once
-    assert all(shown["shapes"].values()) and len(shown["shapes"]) == 5
+    assert all(shown["shapes"].values()) and len(shown["shapes"]) == 6
+
+
+@needs_node
+def test_data_is_drawn_as_a_map_on_the_map_tab_and_as_tiles_elsewhere():
+    shown = dom_run(
+        ("shell", "loading.js"),
+        """
+        const place = document.createElement("div");
+        mod.startLoading(place, mod.dataShape("map"), () => {}, 0);
+        return {
+          shapes: [mod.dataShape("map"), mod.dataShape("curation"), mod.dataShape(undefined)],
+          map: place.querySelectorAll(".skeleton-map").length,
+        };
+        """,
+    )
+    assert shown["shapes"] == ["map", "tiles", "tiles"] and shown["map"] == 1
 
 
 def test_every_page_draws_its_loading_shape_and_the_templates_have_its_host(client):
-    for page, shape in (("data", "tiles"), ("label", "stage"), ("evaluate", "cards"), ("models", "rows")):
+    for page, shape in (("label", "stage"), ("evaluate", "cards"), ("models", "rows")):
         assert f'"{shape}"' in read_static("js", "pages", f"{page}.js")
+    assert "dataShape(" in read_static("js", "pages", "data.js")
     for page in ("data", "label", "evaluate", "models", "project"):
         assert re.search(r"startLoading\(.*, 0\);", read_static("js", "pages", f"{page}.js")), page
     page = client.get("/").text

@@ -25,7 +25,7 @@ import { closeOpenDialog } from "./shell/dialog.js";
 import { declareHotkeys, hotkeysEnabled, initHotkeys, registerHotkey, setHotkeysEnabled } from "./shell/hotkeys.js";
 import { LABEL_KEYS, WIDGET_KEYS } from "./shell/key-catalog.js";
 import { currentLanguage, initI18n, setLanguage, t, translateDom } from "./shell/i18n.js";
-import { startLoading } from "./shell/loading.js";
+import { dataShape, startLoading } from "./shell/loading.js";
 import { legacyRedirect, parseHash, projectHref } from "./shell/routes.js";
 import { initSidebar, updateSidebar } from "./shell/sidebar.js";
 import { showHelp } from "./shell/help-dialog.js";
@@ -197,7 +197,7 @@ async function renderRoute(moveFocus) {
     importPage(SECTION_VIEWS[route.section])?.catch(() => undefined);  // read along with the project
     // the shape of what is coming stays until the project and the script of the page are read: after 150 ms over the
     // page before it (a quick change shows none), at once over the start text of a reload
-    stopPlaceholder = startLoading(view, SECTION_SHAPES[route.section], () => renderRoute(false), view.querySelector(".boot-loading") ? 0 : undefined);
+    stopPlaceholder = startLoading(view, route.section === "data" ? dataShape(route.query.tab) : SECTION_SHAPES[route.section], () => renderRoute(false), view.querySelector(".boot-loading") ? 0 : undefined);
     if (currentProject()?.id !== route.projectId) {
       drawChrome();  // another project is read first: the sidebar, the breadcrumb and the title already follow the address
     }

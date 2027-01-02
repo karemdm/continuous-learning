@@ -16,7 +16,16 @@ const SHOW_AFTER_MS = 150;
 const SLOW_AFTER_MS = 8000;
 
 /** The shapes the placeholder can take. */
-export const SHAPES = ["train", "rows", "tiles", "stage", "cards"];
+export const SHAPES = ["train", "rows", "tiles", "stage", "cards", "map"];
+
+/**
+ * Give the shape of the placeholder of Data: the tiles of the images, or a map with its side column on the Map tab.
+ * @param {string|undefined} tab - the tab the address names (`?tab=`), if any.
+ * @returns {string} one of `SHAPES`.
+ */
+export function dataShape(tab) {
+  return tab === "map" ? "map" : "tiles";
+}
 
 /**
  * Make one grey bar.
@@ -56,6 +65,10 @@ function shapeBody(shape) {
   }
   if (shape === "tiles") {
     return [el("div", { class: "skeleton-toolbar" }, bar("skeleton-button"), bar("skeleton-button"), bar("skeleton-button")), el("div", { class: "skeleton-tiles" }, ...bars("skeleton-tile", 12))];
+  }
+  if (shape === "map") {
+    const toolbar = el("div", { class: "skeleton-toolbar" }, bar("skeleton-button"), bar("skeleton-button"), bar("skeleton-button"));
+    return [el("div", { class: "skeleton-layout" }, el("div", { class: "skeleton-picker" }, toolbar, bar("skeleton-map")), el("div", { class: "skeleton-side" }, ...bars("skeleton-line", 5)))];
   }
   if (shape === "stage") {
     return [el("div", { class: "skeleton-layout" }, bar("skeleton-stage"), el("div", { class: "skeleton-side" }, ...bars("skeleton-line", 3), bar("skeleton-button")))];

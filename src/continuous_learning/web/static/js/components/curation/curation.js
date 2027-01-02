@@ -132,7 +132,7 @@ function arrange(s) {
 function repaintHead(s) {
   const bare = s.map.m.data?.reason === "not_embedded";  // the map shows one empty state; nothing to search or draw yet
   s.search.element.hidden = bare || s.mode !== MAP_MODE;
-  s.head.hidden = s.scopeLabel.hidden && s.search.element.hidden;
+  s.head.hidden = (bare && s.mode === MAP_MODE) || (s.scopeLabel.hidden && s.search.element.hidden);  // no scope for a map that does not exist
 }
 
 /**

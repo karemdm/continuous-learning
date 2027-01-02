@@ -118,7 +118,7 @@ def test_the_map_toolbar_has_three_groups_and_the_clear_selection_is_not_among_t
 
 
 @needs_node
-def test_map_options_hold_the_layout_and_recompute_and_install_and_run_what_is_chosen():
+def test_map_options_hold_recompute_and_install_with_what_it_gives_and_run_what_is_chosen():
     found = dom_run(
         MODULE,
         SETUP
@@ -136,8 +136,10 @@ def test_map_options_hold_the_layout_and_recompute_and_install_and_run_what_is_c
         return { lines, names, calls, hasClustering: panel.querySelectorAll(".cur-clustering").length };
         """,
     )
-    assert found["lines"][0] == "ui.curation.map.layout"
-    assert found["names"] == ["ui.curation.map.recompute", "ui.curation.map.install"]
+    # a PCA layout has no line of its own: the install item says what it gives
+    assert "ui.curation.map.layout" not in found["lines"]
+    assert found["names"][0] == "ui.curation.map.recompute"
+    assert found["names"][1] == "ui.curation.map.installui.curation.map.layout_help"
     assert found["calls"] == ["recompute"] and found["hasClustering"] == 1
 
 
@@ -153,18 +155,19 @@ def test_an_open_map_options_panel_follows_the_map_job():
         await tick();
         const panel = group.querySelector(".cur-options");
         const recompute = () => panel.querySelectorAll(".popover-item")[0];
-        const helps = () => panel.querySelectorAll(".cur-options-help").length;
+        const isLayout = (p) => p.textContent === "ui.curation.map.layout";
+        const layoutLines = () => panel.querySelectorAll(".cur-options-line").filter(isLayout).length;
         m.updating = true;
         mod.refreshOptions(m);
-        const running = { off: recompute().disabled, why: recompute().textContent, help: helps() };
+        const running = { off: recompute().disabled, why: recompute().textContent, layout: layoutLines() };
         m.updating = false;
         m.data = { ...m.data, method: "umap", fresh: true, umap: { installable: false } };
         mod.refreshOptions(m);
-        return { running, help: helps(), items: panel.querySelectorAll(".popover-item").length };
+        return { running, layout: layoutLines(), items: panel.querySelectorAll(".popover-item").length };
         """,
     )
     assert found["running"]["off"] is True and "ui.curation.map.updating" in found["running"]["why"]
-    assert found["running"]["help"] == found["help"] + 1  # the PCA help goes with the UMAP map
+    assert found["running"]["layout"] == 0 and found["layout"] == 1  # the layout line comes with the UMAP map
     assert found["items"] == 1  # Install UMAP layout is gone
 
 
