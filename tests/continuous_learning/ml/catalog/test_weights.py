@@ -27,6 +27,7 @@ from continuous_learning.ml.catalog.weights import (
     require_consent_all,
     weights_path,
 )
+from continuous_learning.ml.detection.text_files import default_owl_text, text_parts
 
 
 class EndlessHandler(BaseHTTPRequestHandler):
@@ -308,3 +309,16 @@ def test_the_sizes_of_a_settled_folder_are_kept_until_a_file_comes_or_goes(tmp_p
     (tmp_path / "b.pt").write_bytes(b"x")
     assert weights.folder_sizes(tmp_path) == {"b.pt": 1}
     assert weights.folder_sizes(tmp_path / "none") == {}
+
+
+def test_the_consent_names_only_the_files_still_missing_in_words_a_person_reads(tmp_path):
+    parts = text_parts(Components(), default_owl_text(), "base", "cpu")
+    cached = weights_path(tmp_path, *parts[0])
+    cached.parent.mkdir(parents=True)
+    with cached.open("wb") as file:
+        file.truncate(parts[0][1].weights.bytes)  # the weights are there with their pinned size
+    assert missing_weights(tmp_path, parts) == list(parts[1:])
+    with pytest.raises(WeightsConsentRequired) as raised:
+        require_consent_all(tmp_path, parts, consent=False)
+    assert raised.value.params["variant"] == "text-vocab + text-merges"
+    assert raised.value.params["label"] == "OWLv2 text tokenizer"

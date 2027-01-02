@@ -142,7 +142,7 @@ async function sendPrompt(s, body, failure) {
       throw error;
     }
     if (error.code === "weights_consent_required" && !body.consent) {
-      const agreed = await askConsent(error.params, "ui.data.text_prompt.consent_accept", "OWLv2");
+      const agreed = await askConsent(error.params, "ui.data.text_prompt.consent_accept");
       return agreed ? sendPrompt(s, { ...body, consent: true }, failure) : false;
     }
     if (error.code === "component_not_installed") {

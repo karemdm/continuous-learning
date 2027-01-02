@@ -199,7 +199,14 @@ def consent_error(
     named = list(dict.fromkeys([*(component.id for component, _ in missing), *(item.id for item in coded)]))
     if not named:
         return None
-    variants = dict.fromkeys(variant.id for component, variant in parts if component.id in named)
+    # name only what is fetched: the missing files, and the first part of a component that only brings code
+    shown = [pair for pair in parts if pair in missing]
+    shown += [
+        next(pair for pair in parts if pair[0].id == item.id)
+        for item in coded
+        if item.id not in {c.id for c, _ in shown}
+    ]
+    variants = dict.fromkeys(variant.id for _, variant in shown)
     licences = [variant.weights.licence for _, variant in missing if variant.weights]
     licences += [component.code.licence for component in coded if component.code]
     terms = next((item.code for item in coded if item.code and item.code.non_commercial), None)
@@ -210,7 +217,7 @@ def consent_error(
         size + sum(code_bytes(workspace_root, component) for component in coded),
         ", ".join(dict.fromkeys(licences)),
         terms.licence_url() if terms else terms_url,
-        " + ".join(model_name(component, variant) for component, variant in parts if component.id in named),
+        " + ".join(dict.fromkeys(model_name(component, variant) for component, variant in shown)),
     )
 
 
