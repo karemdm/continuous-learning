@@ -202,7 +202,6 @@ function paintSelection(s) {
   q("#selection-open").hidden = selected !== 1;
   q("#selection-clear").hidden = selected === 0 || clearing;  // one Clear at a time: the top button when all is selected
   q("#selection-remove").hidden = selected === 0;
-  q("#selection-export").hidden = selected === 0;
   q("#selection-label").hidden = selected === 0 || isObjectType(s.project.type);  // boxes and regions are labelled in Label, with no class for the whole image
   paintSuggestionAnswers(s);
   paintReferenceButtons(s);
@@ -224,6 +223,8 @@ function paintReferenceButtons(s) {
   const { q } = s;
   q("#selection-reserve").hidden = !unread && reservable === 0;
   q("#selection-reserve-text").textContent = unread ? t("ui.reference.reserve.selection_any") : t("ui.reference.reserve.selection", { count: reservable, images: formatNumber(reservable) });
+  q("#selection-reserve").title = unread ? "" : t("ui.reference.reserve.selection_hint");
+  q("#selection-promote").title = unread ? "" : t("ui.reference.promote.button_hint");
   q("#selection-promote").hidden = noReference || (!unread && promotable === 0);
   q("#selection-promote-text").textContent = unread ? t("ui.reference.promote.button_any") : t("ui.reference.promote.button", { count: promotable, images: formatNumber(promotable) });
 }

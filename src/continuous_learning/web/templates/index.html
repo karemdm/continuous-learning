@@ -335,9 +335,21 @@
       <button type="button" class="btn btn-secondary btn-sm" id="selection-promote" hidden>
         {{ icon("tag") }}<span id="selection-promote-text"></span>
       </button>
-      <button type="button" class="btn btn-secondary btn-sm" id="selection-export" hidden>
-        {{ icon("download") }}<span data-i18n="ui.data.selection.export">{{ t["ui.data.selection.export"] }}</span>
-      </button>
+      {#- the less used actions (Export, Tags, Move to task, Flag) join this one menu: the bar stays on one row -#}
+      <div class="menu selection-more" id="selection-more">
+        <button type="button" class="btn btn-secondary btn-sm" id="selection-more-toggle" aria-haspopup="menu"
+                aria-expanded="false">
+          {{ icon("more") }}<span data-i18n="ui.data.selection.more">{{ t["ui.data.selection.more"] }}</span>
+        </button>
+        <ul class="menu-list" id="selection-more-list" role="menu" aria-label="{{ t['ui.data.selection.more'] }}"
+            data-i18n-aria-label="ui.data.selection.more" hidden>
+          <li role="none">
+            <button type="button" class="menu-item" role="menuitem" id="selection-export">
+              {{ icon("download") }}<span data-i18n="ui.data.selection.export">{{ t["ui.data.selection.export"] }}</span>
+            </button>
+          </li>
+        </ul>
+      </div>
       <button type="button" class="btn btn-secondary btn-sm btn-danger-outline" id="selection-remove" hidden>
         {{ icon("trash") }}<span data-i18n="ui.data.selection.remove">{{ t["ui.data.selection.remove"] }}</span>
       </button>

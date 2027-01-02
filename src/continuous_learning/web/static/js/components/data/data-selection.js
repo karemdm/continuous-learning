@@ -22,6 +22,7 @@ import { lightboxFlag, stackParts } from "./data-flags.js";
 import { openExport } from "./data-menus.js";
 import { keepPlace } from "./data-return.js";
 import { refreshData } from "./data-review.js";
+import { wireSelectionMore } from "./data-selection-more.js";
 import { lightboxTags } from "./data-tags.js";
 import { openTrash } from "./data-trash.js";
 
@@ -227,6 +228,7 @@ async function withSelection(s, start) {
  */
 export function wireSelection(s) {
   const { q, grid, project } = s;
+  wireSelectionMore(s);
   q("#selection-label").addEventListener("click", () => labelSelected(s));
   q("#selection-reserve").addEventListener("click", () => withSelection(s, (images) => startReserveSelected({ project, images, onDone: () => refreshData(s) })));
   q("#selection-promote").addEventListener("click", () => withSelection(s, (images) => startPromote({ project, images, onDone: () => refreshData(s) })));

@@ -27,7 +27,8 @@ for (const id of ["data-report", "data-search-input", "filters-chips", "filters-
     "selection-view", "selection-open",
   "selection-clear", "selection-remove", "selection-export", "selection-label",
   "selection-reserve", "selection-reserve-text", "selection-promote",
-  "selection-promote-text", "data-project", "drop-project", "data-type-hint"]) {
+  "selection-promote-text", "selection-more", "selection-more-toggle", "selection-more-list",
+  "data-project", "drop-project", "data-type-hint"]) {
   const node = document.createElement(id === "filters-chips" ? "ul" : "div");
   node.id = id;
   root.append(node);

@@ -14,6 +14,7 @@ import { showToast } from "../../shell/toast.js";
 import { idPieces } from "../selected-images.js";
 import { createTaskFields } from "../task-fields.js";
 import { refreshData } from "./data-review.js";
+import { addToMore } from "./data-selection-more.js";
 
 /**
  * Add the button to the selection bar.
@@ -23,7 +24,7 @@ export function buildTaskMove(s) {
   const label = t("ui.data.task_move.button");
   const button = el("button", { type: "button", class: "btn btn-secondary btn-sm", id: "selection-task" }, icon("tasks"), el("span", { "data-i18n": "ui.data.task_move.button", text: label }));
   button.addEventListener("click", () => openTaskMove(s));
-  s.q("#selection-bar").insertBefore(button, s.q("#selection-remove"));
+  addToMore(s, button);
 }
 
 const NEW_TASK = "new";

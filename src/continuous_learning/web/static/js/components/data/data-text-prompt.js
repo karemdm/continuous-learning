@@ -16,10 +16,13 @@ import { readSetting, writeSetting } from "../../shell/store.js";
 import { showToast } from "../../shell/toast.js";
 import { BOX_TYPES } from "../../shell/types.js";
 import { askConsent } from "../learn-consent.js";
+import { readSelectedImages } from "../selected-images.js";
 import { refreshData } from "./data-review.js";
 
 /** The longest text of a class, as the server takes it. */
 export const TEXT_MAX = 200;
+/** The states of an image that a person has started (the server leaves such an image as it is). */
+const STARTED = new Set(["in_progress", "complete", "no_object"]);
 
 /**
  * The key under which the texts of a project and type are remembered.
@@ -42,6 +45,15 @@ function rememberedTexts(project) {
   } catch (error) {
     return {};
   }
+}
+
+/**
+ * Tell whether nobody labeled an image, so that it receives suggestions.
+ * @param {Object} image - the image as the grid holds it.
+ * @returns {boolean} true when no person started its boxes.
+ */
+export function isUnlabeled(image) {
+  return !STARTED.has(image.status);
 }
 
 /**
@@ -145,29 +157,41 @@ function submitPrompt(s, ids, inputs, failure) {
 }
 
 /**
- * Open the dialog of the texts for the selected images.
+ * Open the dialog of the texts for the selected images nobody labeled, and say how many are left out.
  * @param {Object} s - the state of the page.
+ * @returns {Promise<void>} resolves when the dialog is open.
  */
-function openTextPrompt(s) {
-  const ids = s.grid.selectedIds();
+async function openTextPrompt(s) {
   if (s.classes.length === 0) {
     showToast(t("ui.data.selection.no_classes"), { kind: "error" });
     return;
   }
+  const images = await readSelectedImages(s.grid);
+  if (!images) {
+    return;
+  }
+  const ids = images.filter(isUnlabeled).map((image) => image.id);
+  if (ids.length === 0) {
+    openDialog({ title: t("ui.data.text_prompt.button"), body: el("p", { text: t("ui.data.text_prompt.none") }) });
+    return;
+  }
+  const skipped = images.length - ids.length;
   const texts = startingTexts(s.classes, rememberedTexts(s.project));
   const fields = s.classes.map((item) => textField(item, texts[item.id]));
-  const failure = el("p", { class: "field-error", role: "alert" });
+  const inputs = fields.map((field) => field.input);
+  const notice = el("p", { class: "field-error", role: "alert" });
   const body = el(
     "div",
     { class: "form" },
     el("p", { text: t("ui.data.text_prompt.body", { count: ids.length }) }),
+    skipped > 0 ? el("p", { class: "muted", text: t("ui.data.text_prompt.skipped", { count: skipped }) }) : null,
     el("p", { class: "muted", text: t("ui.data.text_prompt.hint") }),
     ...fields.map((field) => field.row),
-    failure,
+    notice,
   );
   openDialog({
     title: t("ui.data.text_prompt.title", { count: ids.length }),
     body,
-    actions: [{ label: t("ui.data.text_prompt.confirm"), kind: "primary", onClick: () => submitPrompt(s, ids, fields.map((field) => field.input), failure) }],
+    actions: [{ label: t("ui.data.text_prompt.confirm"), kind: "primary", onClick: () => submitPrompt(s, ids, inputs, notice) }],
   });
 }
