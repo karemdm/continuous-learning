@@ -1,0 +1,1 @@
+- Fixed: on the Label screen, a box found from a text can be accepted, corrected or rejected next to the suggestions of a version (each answer now carries the run of its own box).

@@ -254,8 +254,8 @@ def box_suggestion_out(record: LabelRecord, include_reference: bool = False) -> 
 
     Returns:
         The response model: ``has_suggestion`` is true when at least one box waits for an answer, ``model``
-        and ``run`` are those of the first one; ``rejected_boxes`` counts the ones a person
-        refused before and did not forget.
+        and ``run`` are those of the first one (each box gives its own ``run``); ``rejected_boxes`` counts the
+        ones a person refused before and did not forget.
         An image kept to measure that nobody has seen gives none unless ``include_reference``, and then
         without their scores.
     """
@@ -282,6 +282,7 @@ def box_suggestion_out(record: LabelRecord, include_reference: bool = False) -> 
                 level=str(item["level"]),
                 check=bool(item.get("check")),
                 track=track_of(item),
+                run=None if item.get("run") is None else str(item["run"]),
             )
             for item in guesses
         ],

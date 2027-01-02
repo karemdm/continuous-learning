@@ -90,6 +90,8 @@ class ReviewOp:
             ``(height, width)`` booleans (None keeps the suggested pixels).
         checked: the batch action only: a person checked this suggestion in the sample and marked it right,
             so it is written as ``confirmed`` (it teaches) instead of ``accepted_batch``.
+        run: the run of the suggestion the screen showed for this answer (suggestions of one image may come
+            from several runs, such as a version and a text); None uses the run of the request.
     """
 
     suggestion_id: str
@@ -98,6 +100,7 @@ class ReviewOp:
     bbox: tuple[float, float, float, float] | None = None
     mask: NDArray[np.bool_] | None = None
     checked: bool = False
+    run: str | None = None
 
 
 @dataclass(frozen=True)

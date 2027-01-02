@@ -21,7 +21,8 @@ class BoxSuggestionOut(BaseModel):
 
     ``check`` is true for a box a version found on an image a person marked as having no object: accepting it
     takes that mark off. ``score`` is the model score (null on an image kept to measure). ``track`` is the
-    track of the box on a frame of a video (``labeling/suggestion_tracks.py``), null when it has none.
+    track of the box on a frame of a video (``labeling/suggestion_tracks.py``), null when it has none. ``run``
+    is the run that found the box (a version's or a text's): the answer to it sends it back.
     """
 
     id: str
@@ -31,6 +32,7 @@ class BoxSuggestionOut(BaseModel):
     level: str
     check: bool = False
     track: int | None = None
+    run: str | None = None
 
 
 class SuggestionOut(BaseModel):
@@ -110,7 +112,9 @@ class ReviewOpIn(Strict):
 
     ``bbox`` (boxes only, relative ``[x, y, w, h]``) is the box after the person moved or resized the
     suggestion: the answer is then ``corrected``. ``png`` (segmentation only, with ``correct``) is the
-    pixels after the person edited the suggestion: a PNG of the size of the image in base64.
+    pixels after the person edited the suggestion: a PNG of the size of the image in base64. ``run`` is the
+    run of the suggestion answered, when the suggestions of the image come from several runs (boxes from a
+    version and from a text); it counts instead of the ``run`` of the request.
     """
 
     id: str = Field(min_length=1, max_length=32)
@@ -120,6 +124,7 @@ class ReviewOpIn(Strict):
         default=None, min_length=4, max_length=4
     )
     png: str | None = Field(default=None, max_length=PNG_TEXT_MAX)
+    run: str | None = Field(default=None, min_length=1, max_length=64)
 
 
 class BoxLikelyOut(BaseModel):
