@@ -72,6 +72,19 @@ def test_the_stale_answer_to_a_suggested_box_names_the_suggestion_that_replaced_
     }
 
 
+def test_each_answer_is_checked_against_the_run_of_its_own_box(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.suggest_boxes_many(pid, [(image_id, box_answer(LIKELY_BOX, run="j9")) for image_id in ids[:2]])
+    text = {"boxes": [{**UNSURE_BOX, "prompt": {"text": "a dent"}}], "model": None, "run": "j10"}
+    labels.add_text_boxes_many(pid, [(ids[0], text)])
+    ops = [ReviewOp("s2", "accept", run="j10"), ReviewOp("s1", "accept", run="j9")]
+    answered = labels.review(pid, ids[0], 0, ops, annotation_type="detection", run="j9")
+    assert answered.suggestions == () and len(answered.objects) == 2
+    with pytest.raises(SuggestionChanged):
+        stale = [ReviewOp("s1", "accept", run="j1")]
+        labels.review(pid, ids[1], 0, stale, annotation_type="detection", run="j9")
+
+
 def test_a_moved_box_is_checked_and_clamped_like_a_drawn_box_before_it_is_written(labels, boxes_project):
     pid, ids = boxes_project
     labels.suggest_boxes_many(pid, [(ids[0], box_answer(LIKELY_BOX))])

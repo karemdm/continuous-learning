@@ -44,7 +44,8 @@ class ReviewStore(LabelStore):
             ops: the answers.
             annotation_type: the annotation type.
             run: the run of the suggestion the screen showed; another run stored under that id means a newer
-                version replaced it. None skips the check.
+                version replaced it. The ``run`` of an answer, when given, counts for it instead. None (in
+                both) skips the check.
 
         Returns:
             The label file and the current label of the annotation type.
@@ -64,7 +65,8 @@ class ReviewStore(LabelStore):
         stored, current = self._checked(project_id, image_id, annotation_type, rev)
         for op in ops:
             shown = next((item for item in current.suggestions if item.get("id") == op.suggestion_id), None)
-            if run is not None and shown is not None and shown.get("run") != run:
+            seen = op.run if op.run is not None else run
+            if seen is not None and shown is not None and shown.get("run") != seen:
                 raise SuggestionChanged(
                     image_id, shown.get("model"), shown.get("run"), changed_guess(current, shown)
                 )

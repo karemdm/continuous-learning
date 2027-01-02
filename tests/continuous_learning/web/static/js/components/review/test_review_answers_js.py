@@ -311,3 +311,26 @@ return [before, requests.length, await mod.settled(s, "other") ?? null];
     )
 
     assert shown == [0, 1, None]
+
+
+@needs_node
+def test_each_answer_carries_the_run_of_its_own_suggestion():
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+s.items[0].run = "text1";
+s.items[2].run = "run1";
+mod.answer(s, false);
+await s.chains.get("img1");
+s.items = list().map((item, at) => ({ ...item, pending: false, run: at === 0 ? "text1" : "run1" }));
+mod.acceptAll(s);
+await s.chains.get("img1");
+return requests.map((request) => request.body.ops);
+""",
+    )
+
+    assert shown == [
+        [{"id": "a", "action": "accept", "run": "text1"}],
+        [{"id": "a", "action": "accept", "run": "text1"}, {"id": "c", "action": "accept", "run": "run1"}],
+    ]

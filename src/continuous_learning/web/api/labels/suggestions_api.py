@@ -456,6 +456,7 @@ def review_suggestion(
             item.class_id,
             None if item.bbox is None else (item.bbox[0], item.bbox[1], item.bbox[2], item.bbox[3]),
             None if item.png is None or size is None else decoded_pixels(item.png, *size),
+            run=item.run,
         )
         for item in body.ops
     ]

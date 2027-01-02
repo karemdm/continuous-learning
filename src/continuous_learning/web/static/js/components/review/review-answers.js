@@ -262,6 +262,16 @@ export function settled(s, id) {
 }
 
 /**
+ * Give an answer the run of its own suggestion: the boxes of one image may come from a version and from a text.
+ * @param {Object} op - the answer.
+ * @param {Object} item - the suggestion answered (`run` when the server gave one).
+ * @returns {Object} the answer, with `run` when the suggestion has one.
+ */
+function withRun(op, item) {
+  return item.run ? { ...op, run: item.run } : op;
+}
+
+/**
  * Answer the selected suggestion: Accept (as it is on screen, so a changed one is `corrected`) or Reject.
  * @param {Object} s - the state of the review.
  * @param {boolean} reject - true for Reject.
@@ -273,7 +283,7 @@ export function answer(s, reject) {
   if (!item || item.pending || id === null || s.shape.refuse?.(s, item, reject)) {
     return false;
   }
-  const op = s.shape.operation(s, item, reject);
+  const op = withRun(s.shape.operation(s, item, reject), item);
   item.pending = true;
   forgetEdits(s);  // the answer is what Undo takes back now
   const next = following(s, item.id);
@@ -312,7 +322,7 @@ export function acceptAll(s, every = false) {
   s.selectedId = s.shape.reachable(s)[0]?.id ?? null;
   s.shape.render(s);
   const run = s.found?.run ?? group[0].run ?? null;
-  const ops = group.map((item) => ({ id: item.id, action: "accept" }));
+  const ops = group.map((item) => withRun({ id: item.id, action: "accept" }, item));
   chain(s, id, () => send(s, id, group, ops, run, true));
   s.announce(t(s.shape.words.acceptedAll, { count: group.length }));
   return group.length;

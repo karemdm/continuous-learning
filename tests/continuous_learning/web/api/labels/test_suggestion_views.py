@@ -95,3 +95,10 @@ def test_a_suggested_box_on_a_frame_of_a_video_gives_its_track():
     }
     record = LabelRecord("i1", suggestions=({**guess, "track": 4}, {**guess, "id": "s2"}))
     assert [item.track for item in box_suggestion_out(record).boxes] == [4, None]
+
+
+def test_each_suggested_box_gives_its_own_run():
+    guess = {"kind": "box", "class": "c1", "bbox": [0.1, 0.1, 0.2, 0.2], "score": 0.6, "level": "uncertain"}
+    boxes = ({**guess, "id": "s2", "run": "j10"}, {**guess, "id": "s1", "run": "j9"})
+    record = LabelRecord("i1", suggestions=boxes)
+    assert [item.run for item in box_suggestion_out(record).boxes] == ["j10", "j9"]
