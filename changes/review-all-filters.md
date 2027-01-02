@@ -1,0 +1,1 @@
+- Label and Data: All images is the fourth segment of the one segment group, the level and state chips have no "All" chip of their own (the pressed chip pressed again shows them all), and the selected tile of the review list keeps its class and level.

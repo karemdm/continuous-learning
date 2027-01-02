@@ -207,8 +207,9 @@ export function paintThreshold(s) {
   }
   s.threshold.reserve(s.answeredFor !== null);  // the bar keeps its place when the last suggestion is answered
   s.threshold.setTally({ ...tally, acceptable: s.review.acceptable() });
-  if (image?.suggestion && tally.total === 0) {
-    s.queue.update(image.id, { suggestion: null });  // every suggested box of the image was answered
+  // every suggested box of the image was answered: not an image whose suggestions are still loading
+  if (image?.suggestion && tally.total === 0 && s.answeredFor === image.id) {
+    s.queue.update(image.id, { suggestion: null });
   }
 }
 

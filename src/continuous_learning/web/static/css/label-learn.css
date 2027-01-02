@@ -285,7 +285,7 @@
   .review-source { block-size: 40px; }
   .review-show-key { display: none; }
 }
-.review-everything { flex: none; margin-inline-start: auto; white-space: nowrap; }  /* one line in every language */
+.review-everything { white-space: nowrap; }  /* the fourth segment, All images: one line in every language */
 /* the end of the filter, at the right of its row in every type: Show everything, Geometry issues, Check labels; one
    block, so a button never wraps alone onto a row of its own */
 .review-end { display: flex; flex: none; flex-wrap: nowrap; align-items: center; gap: var(--space-2); margin-inline-start: auto; }

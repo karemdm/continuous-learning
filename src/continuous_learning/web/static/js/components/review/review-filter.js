@@ -1,9 +1,11 @@
 /**
  * The filter of the review, shared by the Label queue and the Data grid: three exclusive segments that add up to
  * the images in scope, **To label | Suggestions to review | Labeled**, each with its count; under "Suggestions to
- * review" a row of level chips with counts (All, Likely, Uncertain, Don't know; icon and word, never a number
- * beside a level word), the toggle "Include images kept to measure (N)" when some are held back, and the line that
- * names the model the suggestions come from. "Show everything" leaves the segments, and so does the segment on screen pressed again.
+ * review" a row of level chips with counts (Likely, Uncertain, Don't know; icon and word, never a number beside a
+ * level word; none pressed is every level, the pressed one pressed again shows them all), the toggle "Include images
+ * kept to measure (N)" when some are held back, and the line that names the model the suggestions come from. Where
+ * the page offers it, "All images" is the fourth segment: it lists every image, and so does the segment on screen
+ * pressed again.
  *
  * The line of the model ("From model m3 (current)") has a fixed height and is drawn in every segment once a model
  * exists. When a newer version writes other suggestions, the same line changes in place to "Updated by m4. Show the
@@ -34,6 +36,8 @@ import { paintSource, show } from "./review-source.js";
 
 /** The segments, in the order they are drawn. */
 export const SEGMENTS = ["to_label", "review", "labeled"];
+/** The fourth segment, where the page offers it: every image of the scope in one list. */
+const ALL = "all";
 /** The level chips, in the order they are drawn (the queue itself is ordered Uncertain, Don't know, Likely). */
 const LEVEL_CHIPS = ["likely", "uncertain", "dont_know"];
 /**
@@ -159,7 +163,6 @@ function buildElements(s) {
   // why no box is Likely when the version could not calibrate the level, and how the level is set
   s.likelyNote = el("p", { class: "muted review-likely-note", hidden: true });
   s.source = el("div", { class: "review-source", role: "status", "aria-live": "polite", "aria-atomic": "true" });
-  s.everything = s.onEverything ? el("button", { type: "button", class: "btn btn-secondary btn-sm review-everything", onclick: () => s.onEverything() }) : null;
   s.live = el("p", { class: "sr-only", role: "status", "aria-live": "polite" });
   s.orderSelect = el("select", { class: "input review-order-select", id: "review-order", onchange: () => chooseOrder(s, s.orderSelect.value) });
   s.orderLabel = el("label", { class: "review-order-label", for: "review-order" });
@@ -172,7 +175,7 @@ function buildElements(s) {
   // and (when there is something to say) the levels or the states and the toggle of the images kept to measure; the
   // model line is the tooltip of the segment unless a newer one is offered. The end (Show everything, then what the
   // screen adds) closes one of the two rows, always at its right
-  s.end = el("div", { class: "review-end" }, s.everything);
+  s.end = el("div", { class: "review-end" });
   const upper = el("div", { class: "review-row review-row-upper" }, s.segments, s.orderBox, s.includeRow, s.endInLevels ? null : s.end);
   const lower = el("div", { class: "review-row review-row-lower" }, s.levels, s.statuses, s.batch, s.endInLevels ? s.end : null);
   s.element = el("div", { class: "review-filter" }, upper, s.learnNote, lower, s.likelyNote, s.source, s.live);
@@ -275,7 +278,7 @@ function segmentButton(s, segment) {
       class: `review-segment is-${segment}`,
       "aria-checked": String(chosen),
       "aria-label": value === null ? t(`ui.review.segment.${segment}`) : `${t(`ui.review.segment.${segment}`)} ${formatNumber(value)}`,
-      tabindex: chosen || disabled || (s.state.segment === null && segment === "to_label") ? "0" : "-1",  // the one that is off stays reachable: it says why
+      tabindex: chosen || disabled || (s.state.segment === null && segment === "to_label" && !s.onEverything) ? "0" : "-1",  // the one that is off stays reachable: it says why
       "aria-disabled": disabled ? "true" : null,
       "aria-describedby": disabled ? "review-learn-first" : null,
       title: disabled ? null : segmentHint(s, segment),
@@ -289,6 +292,29 @@ function segmentButton(s, segment) {
       segment === "review" ? el("span", { class: "review-name-short", text: t("ui.review.segment_short.review"), "aria-hidden": "true" }) : null,
     ),
     el("span", { class: "review-count", text: value === null ? "" : formatNumber(value) }),
+  );
+}
+
+/**
+ * Build the fourth segment "All images": chosen while the list is every image of the scope.
+ * @param {Object} s - the state of the filter.
+ * @returns {HTMLElement} the radio button.
+ */
+function everythingButton(s) {
+  const chosen = s.state.segment === null && s.listsEverything();
+  return el(
+    "button",
+    {
+      type: "button",
+      role: "radio",
+      class: "review-segment review-everything",
+      "aria-checked": String(chosen),
+      tabindex: chosen || s.state.segment === null ? "0" : "-1",
+      title: t("ui.review.everything_help"),
+      "data-segment": ALL,
+      onclick: () => s.onEverything(),
+    },
+    el("span", { class: "review-segment-name", text: t("ui.review.everything") }),
   );
 }
 
@@ -311,26 +337,27 @@ function pickSegment(s, segment, chosen, disabled) {
 }
 
 /**
- * Build one level chip.
+ * Build one level chip: pressed, it shows that level only; pressed again, every level.
  * @param {Object} s - the state of the filter.
- * @param {string|null} level - the level, or null for all of them.
+ * @param {string} level - the level.
  * @returns {HTMLElement} the chip.
  */
 function levelChip(s, level) {
-  const value = count(s, level === null ? "to_review" : level);
-  const word = level === null ? t("ui.review.level_all") : levelText(level);
+  const value = count(s, level);
+  const word = levelText(level);
+  const pressed = s.state.level === level;
   return el(
     "button",
     {
       type: "button",
-      class: `chip chip-level ${level === null ? "is-all" : `is-${level}`}`,
-      "aria-pressed": String(s.state.level === level),
+      class: `chip chip-level is-${level}`,
+      "aria-pressed": String(pressed),
       "aria-label": value === null ? word : t("ui.review.level_count", { level: word, count: formatNumber(value) }),
-      title: t(`ui.review.level_hint.${level ?? "all"}`),
-      "data-level": level ?? "all",
-      onclick: () => change(s, { level }),
+      title: t(`ui.review.level_hint.${level}`),
+      "data-level": level,
+      onclick: () => change(s, { level: pressed ? null : level }),
     },
-    level === null ? null : el("span", { class: "suggest-icon", "aria-hidden": "true" }, icon(LEVEL_ICONS[level])),
+    el("span", { class: "suggest-icon", "aria-hidden": "true" }, icon(LEVEL_ICONS[level])),
     el("span", { class: "chip-level-word", text: word, "aria-hidden": "true" }),
     el("span", { class: "review-count", text: value === null ? "" : formatNumber(value), "aria-hidden": "true" }),
   );
@@ -353,7 +380,7 @@ function checkChip(s) {
       "aria-label": value === null ? word : t("ui.review.level_count", { level: word, count: formatNumber(value) }),
       title: t("ui.review.check_hint"),
       "data-level": CHECK,
-      onclick: () => change(s, { level: CHECK }),
+      onclick: () => change(s, { level: s.state.level === CHECK ? null : CHECK }),
     },
     el("span", { class: "suggest-icon", "aria-hidden": "true" }, icon("no_object")),
     el("span", { class: "chip-level-word", text: word, "aria-hidden": "true" }),
@@ -374,25 +401,27 @@ function chooseStatus(s, status, word, value) {
 }
 
 /**
- * Build one chip of the states under "Labeled".
+ * Build one chip of the states under "Labeled": pressed, it shows that state only; pressed again, every state.
  * @param {Object} s - the state of the filter.
- * @param {string|null} status - the state, or null for all of them.
+ * @param {string} status - the state.
  * @returns {HTMLElement} the chip.
  */
 function statusChip(s, status) {
   const counts = s.counts;
-  const value = counts?.status ? (status === null ? STATUS_CHIPS.reduce((sum, key) => sum + (counts.status[key] ?? 0), 0) : (counts.status[status] ?? 0)) : null;
-  const word = t(status === null ? "ui.status.all" : `ui.status.${status}`);
+  const value = counts?.status ? (counts.status[status] ?? 0) : null;
+  const total = counts?.status ? STATUS_CHIPS.reduce((sum, key) => sum + (counts.status[key] ?? 0), 0) : null;
+  const word = t(`ui.status.${status}`);
+  const pressed = s.state.status === status;
   return el(
     "button",
     {
       type: "button",
-      class: `chip chip-status ${status === null ? "is-all" : `is-${status}`}`,
-      "aria-pressed": String(s.state.status === status),
+      class: `chip chip-status is-${status}`,
+      "aria-pressed": String(pressed),
       "aria-label": value === null ? word : `${word}, ${t("ui.picker.images", { count: value })}`,
-      title: status === null ? null : s.words(`ui.status.hint.${status}`),
-      "data-status": status ?? "all",
-      onclick: () => chooseStatus(s, status, word, value),
+      title: s.words(`ui.status.hint.${status}`),
+      "data-status": status,
+      onclick: () => (pressed ? chooseStatus(s, null, t("ui.status.all"), total) : chooseStatus(s, status, word, value)),
     },
     el("span", { text: word, "aria-hidden": "true" }),
     el("span", { class: "review-count", text: value === null ? "" : formatNumber(value), "aria-hidden": "true" }),
@@ -407,11 +436,11 @@ function statusChip(s, status) {
 function paintChips(s, reviewing) {
   s.levels.hidden = !reviewing;
   s.levels.setAttribute("aria-label", t("ui.review.levels"));
-  s.levels.replaceChildren(...(reviewing ? [levelChip(s, null), ...LEVEL_CHIPS.map((level) => levelChip(s, level)), ...(s.boxes ? [checkChip(s)] : [])] : []));
+  s.levels.replaceChildren(...(reviewing ? [...LEVEL_CHIPS.map((level) => levelChip(s, level)), ...(s.boxes ? [checkChip(s)] : [])] : []));
   const states = s.boxes && s.state.segment === "labeled";
   s.statuses.hidden = !states;
   s.statuses.setAttribute("aria-label", t("ui.status.group"));
-  s.statuses.replaceChildren(...(states ? [statusChip(s, null), ...STATUS_CHIPS.map((status) => statusChip(s, status))] : []));
+  s.statuses.replaceChildren(...(states ? STATUS_CHIPS.map((status) => statusChip(s, status)) : []));
   paintBatch(s, reviewing);
 }
 
@@ -436,7 +465,7 @@ function paintBatch(s, reviewing) {
  */
 function paint(s) {
   s.segments.setAttribute("aria-label", t("ui.review.segments"));
-  s.segments.replaceChildren(...SEGMENTS.map((segment) => segmentButton(s, segment)));
+  s.segments.replaceChildren(...SEGMENTS.map((segment) => segmentButton(s, segment)), s.onEverything ? everythingButton(s) : null);
   const reviewing = s.state.segment === "review" && canReview(s);  // before any suggestion: only "Learn first"
   paintChips(s, reviewing);
   const held = count(s, "held_back") ?? 0;
@@ -454,11 +483,6 @@ function paint(s) {
   paintLikely(s, reviewing);
   paintSource(s);
   paintOrder(s, s.state.segment !== "review" || reviewing);
-  if (s.everything) {
-    s.everything.textContent = t("ui.review.everything");
-    s.everything.title = t("ui.review.everything_help");
-    s.everything.setAttribute("aria-pressed", String(s.state.segment === null && s.listsEverything()));
-  }
 }
 
 /**
@@ -468,8 +492,8 @@ function paint(s) {
  */
 function onSegmentKey(s, event) {
   const keys = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
-  const enabled = SEGMENTS.filter((segment) => segment !== "review" || canReview(s));
-  const at = Math.max(0, enabled.indexOf(s.state.segment));
+  const enabled = [...SEGMENTS.filter((segment) => segment !== "review" || canReview(s)), ...(s.onEverything ? [ALL] : [])];
+  const at = Math.max(0, enabled.indexOf(s.state.segment ?? ALL));
   let next = null;
   if (event.key in keys) {
     next = enabled[(at + keys[event.key] + enabled.length) % enabled.length];
@@ -481,7 +505,11 @@ function onSegmentKey(s, event) {
   if (next !== null) {
     event.preventDefault();
     event.stopPropagation();
-    change(s, { segment: next, level: next === "review" ? s.state.level : null, status: null });
+    if (next === ALL) {
+      s.onEverything();
+    } else {
+      change(s, { segment: next, level: next === "review" ? s.state.level : null, status: null });
+    }
     s.segments.querySelector(`[data-segment="${next}"]`)?.focus();
   }
 }

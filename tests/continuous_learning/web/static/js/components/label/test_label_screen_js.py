@@ -238,7 +238,7 @@ def test_the_image_navigation_is_one_cluster_with_first_last_and_a_position_fiel
         assert "Enter" in texts["ui.label.goto"]
 
 
-def test_the_answers_are_buttons_of_the_normal_size_and_the_everything_link_is_a_secondary_button():
+def test_the_answers_are_buttons_of_the_normal_size_and_all_images_is_a_segment():
     answers, everything = label_run(
         """
         const root = await openLabel(reviewRoutes());
@@ -249,7 +249,8 @@ def test_the_answers_are_buttons_of_the_normal_size_and_the_everything_link_is_a
         """
     )
     assert answers and not [name for name in answers if "btn-sm" in name]
-    assert {"btn", "btn-secondary", "btn-sm"} <= set(everything.split())
+    names = set(everything.split())
+    assert {"review-segment", "review-everything"} <= names and "btn" not in names
 
 
 def test_the_toasts_sit_over_the_side_panel_and_a_restored_image_counts_in_the_total_again():

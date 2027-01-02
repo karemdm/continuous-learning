@@ -326,3 +326,26 @@ return said;
         ["scored", True],
         ["source", None],
     ]
+
+
+@needs_node
+def test_the_tile_keeps_its_suggestion_while_the_boxes_of_the_image_load_and_loses_it_once_all_are_answered():
+    cleared = dom_run(
+        MODULE,
+        SETUP
+        + """
+const updates = [];
+const bar = { setScores: () => {}, value: () => 0, setTally: () => {}, reserve: () => {} };
+const image = { id: "i1", suggestion: { level: "uncertain" } };
+const queue = { current: () => image, update: (id, next) => updates.push([id, next]) };
+const state = make({ threshold: bar, answeredFor: null, queue });
+const paint = (total) => {
+  state.review = { tally: () => ({ shown: total, total }), acceptable: () => 0 };
+  mod.paintThreshold(state);
+  return updates.length;
+};
+return [paint(0), paint(2), paint(0), updates];
+""",
+    )
+    # 0 boxes before the suggestions load is not an answer: the tile keeps its class and level
+    assert cleared == [0, 0, 1, [["i1", {"suggestion": None}]]]
