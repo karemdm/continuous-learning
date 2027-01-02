@@ -5,7 +5,13 @@ import pytest
 from tests.continuous_learning.archive.test_importer import never, no_progress, rewrite
 
 from continuous_learning.archive.importer import import_archive
-from continuous_learning.archive.label_files import check_label_file, class_ids_of
+from continuous_learning.archive.label_files import (
+    INT_MAX,
+    bounded_int,
+    check_label_file,
+    class_ids_of,
+    read_json,
+)
 from continuous_learning.archive.writer import write_archive
 from continuous_learning.core.errors_archive import ArchiveDamaged
 from continuous_learning.core.workspace import Workspace
@@ -57,6 +63,41 @@ def test_the_classes_are_read_by_annotation_type():
     found = class_ids_of(json.dumps(project).encode())
     assert found == {"classification": {"c001"}, "anomaly": {"c002"}}
     assert class_ids_of(b"[") is None
+    assert class_ids_of(b"[" * 100_000 + b"]" * 100_000) is None
+
+
+def test_an_integer_no_file_of_the_app_holds_is_refused():
+    assert bounded_int(str(INT_MAX)) == INT_MAX and bounded_int(str(-INT_MAX)) == -INT_MAX
+    with pytest.raises(ValueError):
+        bounded_int(str(INT_MAX + 1))
+
+
+@pytest.mark.parametrize("data", [b"[" * 100_000 + b"]" * 100_000, b'{"a": 1' + b"0" * 300 + b"}", b"\xff"])
+def test_json_nested_too_deep_with_a_huge_integer_or_not_utf8_is_a_value_error(data):
+    with pytest.raises(ValueError):
+        read_json(data)
+
+
+def nested_label(_):
+    return b"[" * 100_000 + b"]" * 100_000
+
+
+def test_a_label_with_an_integer_no_file_of_the_app_holds_is_refused():
+    with pytest.raises(ValueError):
+        check_label_file("labels/ab.json", label(rev=10**300), CLASSES)
+
+
+def test_an_archive_with_a_label_nested_too_deep_is_damaged(kit, tmp_path):
+    write_archive(kit.projects, kit.pid, tmp_path / "a.zip")
+    with zipfile.ZipFile(tmp_path / "a.zip") as archive:
+        member = next(name for name in archive.namelist() if name.startswith("project/labels/"))
+    rewrite(tmp_path / "a.zip", tmp_path / "b.zip", member, nested_label)
+    with Workspace.open(tmp_path / "other") as workspace:
+        projects = Projects(workspace)
+        with pytest.raises(ArchiveDamaged) as error:
+            import_archive(projects, tmp_path / "b.zip", no_progress, never)
+        assert member in str(error.value.params)
+        assert projects.list_projects() == []
 
 
 @pytest.mark.parametrize(

@@ -235,6 +235,6 @@ def json_object(data: bytes) -> JsonObject:
     """
     try:
         value = json.loads(data.decode("utf-8"))
-    except ValueError:
+    except (ValueError, RecursionError):
         return {}
     return value if isinstance(value, dict) else {}

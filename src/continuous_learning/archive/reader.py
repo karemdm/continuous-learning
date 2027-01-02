@@ -187,7 +187,7 @@ def parse_manifest(raw: bytes, path: Path) -> ArchiveManifest:
     """
     try:
         data = json.loads(raw.decode("utf-8"))
-    except ValueError as error:
+    except (ValueError, RecursionError) as error:
         raise ArchiveInvalid(str(path)) from error
     if not isinstance(data, dict) or data.get("format") != ARCHIVE_FORMAT:
         raise ArchiveInvalid(str(path))

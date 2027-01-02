@@ -10,6 +10,7 @@ from continuous_learning.archive.manifest import (
     Manifest,
     has_label,
     has_reference,
+    json_object,
     label_blocks,
 )
 
@@ -58,3 +59,8 @@ def test_the_counter_counts_snapshots_labels_and_references_and_skips_what_is_no
     counter.see("labels/x.json", b"not json")
     counter.see("models/m1/answers.json", b"{}")
     assert counter.counts == {"snapshots": 1, "labels": 0, "references": 0}
+
+
+def test_bytes_that_are_not_a_json_object_read_as_empty():
+    assert json_object(b'{"a": 1}') == {"a": 1}
+    assert json_object(b"[]") == json_object(b"nope") == json_object(b"[" * 100_000 + b"]" * 100_000) == {}
