@@ -1,0 +1,1 @@
+- Fixed: a track file (MOT or CVAT for video) with a malformed number no longer fails with an unexpected error, and a box whose track is not a whole number from 1 to 1,000,000 is refused with its own reason instead of being imported without its track.

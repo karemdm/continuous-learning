@@ -15,7 +15,13 @@ from continuous_learning.data.formats.cvat_video import (
     scan_cvat_video,
     track_runs,
 )
-from continuous_learning.data.formats.track_files import FRAME_OUTSIDE, FrameBox, TrackBox, TrackVideo
+from continuous_learning.data.formats.track_files import (
+    FRAME_OUTSIDE,
+    TRACK_INVALID,
+    FrameBox,
+    TrackBox,
+    TrackVideo,
+)
 from continuous_learning.projects.project_models import ProjectClass
 
 CLASSES = [
@@ -108,6 +114,36 @@ def test_a_frame_filter_and_start_frame_give_the_place_of_each_frame(tmp_path):
         0: [TrackBox("car", (1.0, 2.0, 2.0, 2.0), 3)],
         2: [TrackBox("car", (1.0, 2.0, 2.0, 3.0), 3)],
     }
+
+
+def test_a_track_id_beyond_the_highest_track_is_refused_and_the_highest_is_kept(tmp_path):
+    boxes = '<box frame="0" xtl="1" ytl="2" xbr="3" ybr="4"/><box frame="1" xtl="1" ytl="2" xbr="3" ybr="4"/>'
+    body = "".join(
+        f'<track id="{track_id}" label="car">{boxes}</track>'
+        for track_id in ("9" * 30, "1000000", "1.5", "999999")
+    )
+    scan = scan_cvat_video(write_xml(tmp_path / "a.xml", body))
+    assert scan.refused == {TRACK_INVALID: 6}
+    assert scan.boxes == {position: [TrackBox("car", (1.0, 2.0, 2.0, 2.0), 1_000_000)] for position in (0, 1)}
+
+
+def test_a_start_frame_that_is_not_an_ascii_number_counts_from_zero(tmp_path):
+    body = '<track id="0" label="car"><box frame="1" xtl="1" ytl="2" xbr="3" ybr="4"/></track>'
+    task = "<size>4</size><start_frame>\u00b2</start_frame>"
+    scan = scan_cvat_video(write_xml(tmp_path / "a.xml", body, task))
+    assert scan.boxes == {1: [TrackBox("car", (1.0, 2.0, 2.0, 2.0))]}
+
+
+@pytest.mark.parametrize(
+    "task",
+    [
+        f"<size>4</size><frame_filter>step={'9' * 5000}</frame_filter>",
+        f"<size>4</size><start_frame>{'1' * 5000}</start_frame>",
+    ],
+)
+def test_a_first_frame_or_step_too_long_to_read_is_an_incomplete_file(tmp_path, task):
+    with pytest.raises(TrackFileIncomplete):
+        scan_cvat_video(write_xml(tmp_path / "a.xml", "<track/>", task))
 
 
 def test_a_job_file_reads_its_size_from_the_job(tmp_path):

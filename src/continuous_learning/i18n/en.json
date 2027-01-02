@@ -1221,6 +1221,8 @@
   "ui.boximport.reason.box_degenerate.other": "{count} boxes with no area",
   "ui.boximport.reason.box_outside.one": "{count} box outside the image",
   "ui.boximport.reason.box_outside.other": "{count} boxes outside the image",
+  "ui.boximport.reason.box_track_invalid.one": "{count} box whose track is not a whole number from 1 to 1,000,000",
+  "ui.boximport.reason.box_track_invalid.other": "{count} boxes whose track is not a whole number from 1 to 1,000,000",
   "ui.boximport.refused": "Boxes that cannot be used (they are left out): {reasons}. A box with no area is checked when you import and listed in the report.",
   "ui.boximport.all_listed": "These files list every object in each image",
   "ui.boximport.all_listed.hint": "Each image is marked Complete, or No object when it has no boxes, and teaches the model. Unchecked, images with boxes stay In progress and are left out of detection training.",

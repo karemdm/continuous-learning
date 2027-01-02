@@ -5,7 +5,13 @@ import pytest
 from continuous_learning.core.errors_data import BoxFileNotReadable, TrackFileIncomplete
 from continuous_learning.data.formats.box_scan import INVALID
 from continuous_learning.data.formats.mot import mot_files, mot_frame_name, scan_mot
-from continuous_learning.data.formats.track_files import FRAME_OUTSIDE, FrameBox, TrackBox, TrackVideo
+from continuous_learning.data.formats.track_files import (
+    FRAME_OUTSIDE,
+    TRACK_INVALID,
+    FrameBox,
+    TrackBox,
+    TrackVideo,
+)
 from continuous_learning.projects.project_models import ProjectClass
 
 CLASSES = [
@@ -72,6 +78,20 @@ def test_lines_a_reader_cannot_use_are_refused_with_their_reason(tmp_path):
         1: [TrackBox("7", (1.0, 2.0, 3.0, 4.0), 5)],
     }
     assert scan.names == ["1", "7"]
+
+
+def test_a_track_or_class_that_is_not_a_whole_number_in_range_is_refused_never_an_error(tmp_path):
+    write_sequence(tmp_path, video_of([[], []]))
+    (tmp_path / "gt/gt.txt").write_text(
+        "1,inf,1,1,5,5,1,1,1\n1,1e300,1,1,5,5\n1,1.9,1,1,5,5\n1,1000001,1,1,5,5\n"
+        "1,1,1,1,5,5,1,inf,1\n1,1,1,1,5,5,1,nan,1\n2,1000000,1,1,5,5\n2,1e3,1,1,5,5,1,2.0,1\n",
+        encoding="utf-8",
+    )
+    scan = scan_mot(tmp_path)
+    assert scan.refused == {TRACK_INVALID: 4, INVALID: 2}
+    assert scan.boxes == {
+        1: [TrackBox("car", (1.0, 1.0, 5.0, 5.0), 1_000_000), TrackBox("person", (1.0, 1.0, 5.0, 5.0), 1000)]
+    }
 
 
 def test_the_name_defaults_to_the_folder_and_a_size_that_is_not_given_is_none(tmp_path):

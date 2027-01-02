@@ -1221,6 +1221,8 @@
   "ui.boximport.reason.box_degenerate.other": "{count} caixas sem área",
   "ui.boximport.reason.box_outside.one": "{count} caixa fora da imagem",
   "ui.boximport.reason.box_outside.other": "{count} caixas fora da imagem",
+  "ui.boximport.reason.box_track_invalid.one": "{count} caixa cujo track não é um número inteiro de 1 a 1.000.000",
+  "ui.boximport.reason.box_track_invalid.other": "{count} caixas cujo track não é um número inteiro de 1 a 1.000.000",
   "ui.boximport.refused": "Caixas que não podem ser usadas (ficam de fora): {reasons}. Uma caixa sem área é conferida na importação e listada no relatório.",
   "ui.boximport.all_listed": "Estes arquivos listam todos os objetos de cada imagem",
   "ui.boximport.all_listed.hint": "Cada imagem é marcada como Completa, ou Sem objeto quando não tem caixas, e ensina o modelo. Desmarcado, as imagens com caixas ficam Em andamento e fora do treinamento de detecção.",

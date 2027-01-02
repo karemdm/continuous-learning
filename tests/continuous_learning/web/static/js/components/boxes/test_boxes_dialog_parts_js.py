@@ -85,3 +85,9 @@ def test_the_background_images_of_a_yolo_folder_get_a_note_only_when_there_are_s
     assert "ui.boximport.background" not in shown["none"]
     for lang in ("en", "pt"):
         assert texts(lang)["ui.boximport.background.other"], lang
+
+
+@needs_node
+def test_a_box_refused_for_its_track_has_a_reason_of_its_own():
+    shown = dom_run(MODULE, 'return [mod.reasonText("box_track_invalid", 2), mod.reasonText("other", 1)];')
+    assert shown == ["ui.boximport.reason.box_track_invalid", "ui.boximport.reason.box_invalid"]

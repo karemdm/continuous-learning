@@ -16,8 +16,9 @@ from 1 and ``visibility`` is written 1. The flags of a box are not kept.
 give ``seqLength`` (what the import checks against the frames of the video); ``name`` defaults to the name of
 the sequence folder, and ``imWidth`` and ``imHeight`` to the size of the frames of the project. A class with
 no name in ``labels.txt`` is named by its number. A line with fewer than six values or a value that is not a
-number is refused (``box_invalid``), one on a frame the video does not have too (``box_frame_outside``); the
-columns after the sixth are optional (``conf`` 1 and ``class`` 1).
+number is refused (``box_invalid``), one whose track is not a whole number up to ``TRACK_MAX`` too
+(``box_track_invalid``), and one on a frame the video does not have (``box_frame_outside``); the columns after
+the sixth are optional (``conf`` 1 and ``class`` 1).
 """
 
 import configparser
@@ -32,11 +33,14 @@ from continuous_learning.data.formats.boxes import PIXEL_DIGITS, number
 from continuous_learning.data.formats.track_files import (
     FRAME_OUTSIDE,
     MOT,
+    TRACK_INVALID,
     TrackBox,
     TrackScan,
     TrackVideo,
     used_names,
+    whole_number,
 )
+from continuous_learning.labeling.boxes.boxes import TRACK_MAX
 from continuous_learning.projects.project_models import ProjectClass
 
 MOT_IMAGES = "img1"
@@ -200,7 +204,7 @@ def _labels(folder: Path) -> list[str]:
     return [line.strip() for line in _read_text(file).splitlines()]
 
 
-def _line_box(values: Sequence[str], names: Sequence[str]) -> tuple[int, TrackBox] | None:
+def _line_box(values: Sequence[str], names: Sequence[str]) -> tuple[int, TrackBox] | str:
     """Read one line of ``gt.txt``.
 
     Args:
@@ -208,19 +212,24 @@ def _line_box(values: Sequence[str], names: Sequence[str]) -> tuple[int, TrackBo
         names: the class names by number (from 1).
 
     Returns:
-        The place of the frame (from 0) and the box, or None when a value is missing or not a number.
+        The place of the frame (from 0) and the box, or the reason it is refused: ``box_invalid`` when a
+        value is missing or not a number, ``box_track_invalid`` when the track is not a whole number up to
+        ``TRACK_MAX``.
     """
     if len(values) < MOT_VALUES:
-        return None
+        return INVALID
     try:
-        frame, track = int(values[0]), int(float(values[1]))
+        frame = int(values[0])
         box = tuple(float(value) for value in values[2:MOT_VALUES])
         conf = float(values[6]) if len(values) > 6 and values[6].strip() else 1.0
-        kind = int(float(values[7])) if len(values) > 7 and values[7].strip() else 1
     except ValueError:
-        return None
-    if not all(math.isfinite(value) for value in (*box, conf)):
-        return None
+        return INVALID
+    kind = whole_number(values[7]) if len(values) > 7 and values[7].strip() else 1
+    if kind is None or not all(math.isfinite(value) for value in (*box, conf)):
+        return INVALID
+    track = whole_number(values[1])
+    if track is None or track > TRACK_MAX:
+        return TRACK_INVALID
     name = names[kind - 1] if 0 < kind <= len(names) and names[kind - 1] else str(kind)
     left, top, width, height = box
     return frame - 1, TrackBox(name, (left, top, width, height), track if track > 0 else None, conf == 0)
@@ -249,8 +258,8 @@ def scan_mot(path: Path) -> TrackScan:
         if not any(values):
             continue
         read = _line_box(values, labels)
-        if read is None:
-            refused[INVALID] += 1
+        if isinstance(read, str):
+            refused[read] += 1
         elif not 0 <= read[0] < frames:
             refused[FRAME_OUTSIDE] += 1
         else:
