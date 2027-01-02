@@ -2,6 +2,7 @@
 
 import sys
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -18,7 +19,14 @@ from continuous_learning.labeling.boxes.boxes import BoxInput
 from continuous_learning.labeling.labels import Labels
 from continuous_learning.labeling.shapes.shapes import POLYGON, ShapeInput
 from continuous_learning.ml.envs.devices import DeviceProbe
-from continuous_learning.ml.video.propagate import FollowRequest, pixel_box, submit_propagate
+from continuous_learning.ml.video import propagate
+from continuous_learning.ml.video.propagate import (
+    RESUME_PROPAGATE,
+    FollowRequest,
+    pixel_box,
+    resume_propagate,
+    submit_propagate,
+)
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.image_records import Candidate, VideoFrame
 from continuous_learning.projects.projects import Projects
@@ -134,3 +142,32 @@ def test_a_follow_needs_a_frame_to_go_to_and_consent_to_download_the_weights(sta
             scheduler, labels, images, pinned, devices, FollowRequest(pid, "detection", VIDEO, 1, ids[0])
         )
     assert pixel_box([0.1, 0.2, 0.5, 0.5], 60, 40) == [6.0, 8.0, 36.0, 28.0]
+
+
+def fake_spec(build, *args):
+    return build(*args[:-1], {"fake": True})
+
+
+def test_a_follow_stopped_before_its_end_is_made_again_at_the_next_start_and_writes_its_frames(
+    stack, monkeypatch
+):
+    scheduler, labels, images, components, devices, pid, ids = stack
+    car = labels.projects.get(pid).classes_of("detection")[0].id
+    labels.set_boxes(
+        pid, ids[0], [BoxInput(None, car, [0.1, 0.25, 0.5, 0.5], track=2)], 0, annotation_type="detection"
+    )
+    request = FollowRequest(pid, "detection", VIDEO, 2, ids[0], count=2, consent=True)
+    with scheduler.hold():
+        job = submit_propagate(scheduler, labels, images, components, devices, request, device="cpu")
+        scheduler.shutdown()
+    monkeypatch.setattr(propagate, "build_spec", partial(fake_spec, propagate.build_spec))
+    again = Scheduler(scheduler.workspace)
+    again.remakes.add(RESUME_PROPAGATE, partial(resume_propagate, again, labels, images, components, devices))
+    again.start()
+    try:
+        done = again.wait(job.id, WAIT)
+    finally:
+        again.shutdown()
+    assert (done.state, done.params["frames"], done.result["written"]) == ("done", 2, 2), done.error_code
+    held = labels.get(pid, ids[2], annotation_type="detection").objects[0]
+    assert (held["track"], held["interpolated"]) == (2, True)
