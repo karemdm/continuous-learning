@@ -21,6 +21,7 @@ from continuous_learning.ml.envs.devices import device_kind
 TEXT_FILE = Path(__file__).with_name("owl_text.json")
 VOCAB_ID = "text-vocab"
 MERGES_ID = "text-merges"
+TOKENIZER_LABEL = "text tokenizer"  # what the person reads for the two files, in the consent
 
 
 @dataclass(frozen=True)
@@ -90,6 +91,6 @@ def text_parts(
     variant = component.variant(variant_id) if variant_id else component.default_variant(device_kind(device))
     return (
         (component, variant),
-        (component, replace(variant, id=VOCAB_ID, weights=pinned.vocab)),
-        (component, replace(variant, id=MERGES_ID, weights=pinned.merges)),
+        (component, replace(variant, id=VOCAB_ID, label=TOKENIZER_LABEL, weights=pinned.vocab)),
+        (component, replace(variant, id=MERGES_ID, label=TOKENIZER_LABEL, weights=pinned.merges)),
     )
