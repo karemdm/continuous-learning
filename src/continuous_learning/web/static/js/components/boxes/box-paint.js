@@ -44,13 +44,13 @@ export function paintButtons(s) {
   const state = currentState(s);
   const complete = Boolean(state?.complete);
   s.completeButton.disabled = state === null;
-  s.completeButton.setAttribute("aria-pressed", String(complete));
   const answering = s.q(".answer-buttons") !== null;  // Accept is the main action of the strip, so only one button is primary
   s.completeButton.classList.toggle("btn-primary", !complete && !answering);
   s.completeButton.classList.toggle("btn-secondary", complete || answering);
-  // the action while the image is in progress, the state once it is complete, at every width
-  s.completeButton.querySelector(".label-long").textContent = complete ? s.say("ui.boxes.complete.short") : t("ui.boxes.complete.mark");
-  s.completeButton.querySelector(".label-short").textContent = complete ? s.say("ui.boxes.complete.short") : t("ui.boxes.complete.mark_short");
+  // always the action: Mark complete while the image is in progress, Reopen once it is complete (the strip above the
+  // image says the state), at every width
+  s.completeButton.querySelector(".label-long").textContent = t(complete ? "ui.boxes.complete.reopen" : "ui.boxes.complete.mark");
+  s.completeButton.querySelector(".label-short").textContent = t(complete ? "ui.boxes.complete.reopen" : "ui.boxes.complete.mark_short");
   s.completeButton.title = s.say(complete ? "ui.boxes.complete.hint_done" : "ui.boxes.complete.hint");
   s.threshold?.refresh();  // the line of an answered image tells whether it is complete
 }

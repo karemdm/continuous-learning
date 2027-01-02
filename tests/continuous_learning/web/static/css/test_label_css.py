@@ -268,7 +268,12 @@ def test_label_fits_a_1440_by_900_window_with_its_rows_compacted():
     # the slider of the suggestions stays one row in a narrow stage; the bar has no level toggles
     narrow = css[css.index("@container threshold (max-width: 759px)") :].split("\n}\n")[0]
     assert ".threshold-end { position: absolute;" in narrow
+    assert ".threshold-why.is-reason { position: absolute;" in narrow  # the "?" holds the whole reason
+    # one row from a 1024 px window
+    assert "@media (min-width: 768px) {\n  .box-threshold { display: flex;" in css
     assert ".threshold-level" not in css
+    # Undo and Redo are arrows at every width, so Mark complete keeps the row at 1920 px with the side panel
+    assert ".label-toolbar .btn:where(#label-undo, #label-redo) span { position: absolute;" in css
     # the bar of the image keeps one row in a narrow stage, Mark complete too (1280 px with the side panel)
     short_bar = css[css.index("@container (max-width: 759px)") :].split("\n  }\n")[0]
     assert ".label-toolbar :is(#label-first, #label-last, #label-zoom) { display: none; }" in short_bar
@@ -569,7 +574,9 @@ def test_the_whole_reason_no_suggestion_is_likely_floats_above_the_bar_behind_it
     css = read_label_css()
     assert ".threshold-info { position: relative; display: inline-flex; flex: none; }" in css
     assert ".threshold-info-panel { inset-block: auto calc(100% + var(--space-1));" in css
-    assert ".threshold-complete" not in css and "is-reason" not in css  # no row of help text under the bar
+    assert ".threshold-complete" not in css  # no row of help text under the bar
+    # the short line of the reason only ever gives way, on a narrow bar
+    assert css.count("is-reason") == 1 and ".threshold-why.is-reason { position: absolute;" in css
 
 
 def test_the_sentence_of_an_image_with_no_label_takes_two_lines_on_a_narrow_strip():

@@ -127,7 +127,6 @@
 .shape-absent-list { display: flex; flex-wrap: wrap; gap: var(--space-1_5); margin: 0; padding: 0; list-style: none; }
 .shape-absent { display: inline-flex; align-items: center; gap: var(--space-1_5); padding-inline-end: 0; }
 .box-state { display: inline-flex; align-items: center; gap: var(--space-1); font-weight: var(--weight-medium); }
-.label-complete[aria-pressed="true"] { background: var(--ok-soft); color: var(--ok); border-color: var(--ok); }
 
 .label-picker-host { flex: 1; min-block-size: 0; display: flex; flex-direction: column; }
 /* "None of these" under the classes (several classes per image): pressed as a class row is selected */

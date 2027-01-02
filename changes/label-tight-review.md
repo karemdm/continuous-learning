@@ -1,0 +1,1 @@
+- Label keeps more of the window for the image: in review at 1024 px the option of the images kept to measure shares the row of the segments and the suggestion bar is one row; at 1920 px Mark complete stays on the row of the image buttons; a complete image offers Reopen, and the strip above the image alone says Complete.

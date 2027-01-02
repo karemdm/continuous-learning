@@ -178,8 +178,8 @@
 .threshold-actions[hidden] { display: none; }
 .threshold-count.is-skeleton { display: inline-block; inline-size: 140px; block-size: 16px; border-radius: var(--radius-xs); background: var(--surface-3); }
 .threshold-range.is-waiting, .threshold-range.is-waiting ~ .threshold-likely { visibility: hidden; }
-/* from 1100 px the bar is one 40 px row (two when the stage is narrower than its parts): the captions at the ends of the track, the count, the "?" */
-@media (min-width: 1100px) {
+/* from 768 px the bar is one 40 px row (two when the stage is narrower than its parts): the captions at the ends of the track, the count, the "?" */
+@media (min-width: 768px) {
   .box-threshold { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); min-block-size: var(--control-lg); padding-block: 0; }  /* a second row when the stage is narrow (the side panel takes room): nothing is clipped */
   .box-threshold .threshold-line, .box-threshold .threshold-foot { display: contents; }
   .box-threshold .threshold-end { font-size: var(--text-xs, 0.75rem); line-height: 1.33; white-space: normal; }
@@ -197,6 +197,8 @@
 @container threshold (max-width: 759px) {
   .box-threshold .threshold-end { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .box-threshold .threshold-track { flex: 1 1 6rem; min-inline-size: 6rem; }
+  /* the short line of why no suggestion is Likely yet gives way too: the "?" beside the count holds the whole reason */
+  .box-threshold .threshold-why.is-reason { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
 .box-threshold.is-answered { min-block-size: 66px; }  /* the height of the bar with its reason line */
 .box-threshold.is-answered .threshold-line, .box-threshold.is-answered .threshold-actions, .box-threshold.is-answered .threshold-ask { visibility: hidden; }  /* the bar keeps its size, so the image keeps its place */
