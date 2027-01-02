@@ -48,3 +48,28 @@ def test_the_change_of_this_tab_wins_on_its_boxes_and_marks_and_the_rest_stays_a
         "complete": True,
         "change": [1, 1, 2, 1],
     }
+
+
+@needs_node
+def test_a_box_both_tabs_added_with_the_same_id_is_kept_under_a_new_id():
+    shown = node_run(
+        MODULE,
+        STATES
+        + """
+        const theirs = { ...base, rev: 4, boxes: [...base.boxes, box("o5", "c1", 0.6)] };
+        const drawn = { ...base, boxes: [...base.boxes, box("o5", "c45", 0.3)] };
+        const mine = { ...drawn, boxes: [...drawn.boxes, box("o6", "c50", 0.4)] };
+        const renamed = mod.renamedIds(base, [drawn, mine], theirs, ["o7"]);
+        const merged = [drawn, mine].map((state) => mod.mergeStates(base, state, theirs, renamed));
+        return {
+          renamed: [...renamed],
+          boxes: merged.map((state) => state.boxes.slice(4).map((item) => [item.id, item.class_id])),
+          alone: mod.mergeStates(base, mine, theirs).boxes.slice(4).map((item) => item.id),
+        };
+        """,
+    )
+    assert shown == {
+        "renamed": [["o5", "o8"]],  # o7 was used before in this tab; o6 is free on the server
+        "boxes": [[["o5", "c1"], ["o8", "c45"]], [["o5", "c1"], ["o8", "c45"], ["o6", "c50"]]],
+        "alone": ["o5", "o7", "o6"],
+    }

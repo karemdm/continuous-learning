@@ -17,7 +17,7 @@ import { typePath } from "../../shell/types.js";
 import { flagBody, flagsRead } from "../object-flags.js";
 import { trackBody, trackRead } from "../object-tracks.js";
 import { ringBounds } from "../shapes/polygon-geometry.js";
-import { mergeStates } from "./box-merge.js";
+import { mergeStates, renamedIds } from "./box-merge.js";
 
 const SAVE_DELAY_MS = 300;
 const HISTORY_MAX = 100;
@@ -509,7 +509,8 @@ function keepMine(s, imageId, theirs, mine) {
 
 /**
  * After a conflict: save both changes, this tab's on top of the other tab's. The undo and redo history of the image
- * gets the other tab's change too, so an undo takes back only what this tab did.
+ * gets the other tab's change too, so an undo takes back only what this tab did; a box both tabs added under one id
+ * keeps the same new id in the whole history (`renamedIds`).
  * @param {Object} s - the state of the session.
  * @param {string} imageId - the image.
  * @param {Object} theirs - the state the server has.
@@ -518,9 +519,13 @@ function keepMine(s, imageId, theirs, mine) {
  */
 function keepBoth(s, imageId, theirs, mine, base) {
   const item = s.images.get(imageId);
-  item.past = item.past.map((state) => mergeStates(base, state, theirs));
-  item.future = item.future.map((state) => mergeStates(base, state, theirs));
-  keepMine(s, imageId, theirs, mergeStates(base, mine, theirs));
+  const renamed = renamedIds(base, [...item.past, mine, ...item.future], theirs, item.seen);
+  for (const id of [...theirs.boxes.map((box) => box.id), ...renamed.values()]) {
+    item.seen.add(id);
+  }
+  item.past = item.past.map((state) => mergeStates(base, state, theirs, renamed));
+  item.future = item.future.map((state) => mergeStates(base, state, theirs, renamed));
+  keepMine(s, imageId, theirs, mergeStates(base, mine, theirs, renamed));
 }
 
 /**
