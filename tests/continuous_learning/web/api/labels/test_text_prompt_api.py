@@ -39,12 +39,16 @@ def held(monkeypatch):
     GATE.set()
 
 
-def test_with_consent_the_job_is_queued_and_a_second_ask_follows_it(client, ids, boxes, held):
+def test_with_consent_the_job_is_queued_and_only_the_same_ask_follows_it(client, ids, boxes, held):
     body = {"image_ids": ids[:2], "texts": {"c003": "a cat", "c004": ""}, "consent": True}
     first = client.post(boxes, json=body)
     assert first.status_code == 202 and first.json()["kind"] == "text_prompt"
-    assert first.json()["params"] == {"type": "detection", "variant": "base", "device": "cpu", "images": 2}
+    shown = first.json()["params"]
+    assert shown.pop("work")
+    assert shown == {"type": "detection", "variant": "base", "device": "cpu", "images": 2}
     assert client.post(boxes, json=body).json()["id"] == first.json()["id"]
+    other = {"image_ids": ids[2:4], "texts": {"c003": "", "c004": "a dog"}, "consent": True}
+    assert client.post(boxes, json=other).json()["id"] != first.json()["id"]
 
 
 def test_a_request_is_refused_before_anything_is_queued(client, pid, ids, boxes):

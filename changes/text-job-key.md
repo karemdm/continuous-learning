@@ -1,0 +1,1 @@
+- Fixed: Suggest by text queues a second request with other images or texts as its own job, instead of answering it with the job already waiting or running.
