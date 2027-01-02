@@ -1,0 +1,1 @@
+- Label: the side panel takes a share of a wide window, the details of a box row are never covered, Delete all is in words, and a line under Follow says it uses SAM 2.1; the instructions box of project Settings keeps a readable width.

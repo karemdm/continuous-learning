@@ -121,10 +121,11 @@ export function createTrackPanel({ projectId, type, shaped = false, nameOf, onTr
   s.fill = el("button", { type: "button", class: "btn btn-secondary btn-sm track-fill", onclick: () => s.box?.track && s.onFill(s.box.track) });
   s.back = el("button", { type: "button", class: "btn btn-secondary btn-sm track-follow", "data-direction": BACKWARD, onclick: () => s.box?.track && s.onFollow(s.box.track, BACKWARD) });
   s.ahead = el("button", { type: "button", class: "btn btn-secondary btn-sm track-follow", "data-direction": FORWARD, onclick: () => s.box?.track && s.onFollow(s.box.track, FORWARD) });
+  s.followNote = el("p", { class: "muted track-follow-note", hidden: true });
   s.progressText = el("span", { class: "track-progress-text", role: "status" });
   s.stop = el("button", { type: "button", class: "btn btn-secondary btn-sm track-stop", onclick: () => s.onCancel?.() });
   s.progressRow = el("div", { class: "track-progress", hidden: true }, s.progressText, s.stop);
-  s.element = el("fieldset", { class: "flag-box track-box", hidden: true }, s.legend, el("div", { class: "track-row" }, s.label, s.select), el("div", { class: "track-actions" }, s.confirm, s.fill, s.back, s.ahead), s.progressRow);
+  s.element = el("fieldset", { class: "flag-box track-box", hidden: true }, s.legend, el("div", { class: "track-row" }, s.label, s.select), el("div", { class: "track-actions" }, s.confirm, s.fill, s.back, s.ahead), s.followNote, s.progressRow);
   return { element: s.element, load: (image, again = false) => load(s, image, again), show: (box, boxes) => show(s, box, boxes), busy: (on) => setBusy(s, on), progress: (text, onCancel) => setProgress(s, text, onCancel), press: (action) => press(s, action) };
 }
 
@@ -293,7 +294,8 @@ function paint(s) {
 }
 
 /**
- * Write the buttons that follow the track of a keyframe (an object a person drew, not one made for them).
+ * Write the buttons that follow the track of a keyframe (an object a person drew, not one made for them), and the line
+ * under them that says what they do.
  * @param {Object} s - the state of the panel.
  * @param {Object} box - the selected object.
  */
@@ -305,6 +307,8 @@ function paintFollow(s, box) {
     button.textContent = text;
     button.title = t("ui.boxes.track.follow_hint", { count: FOLLOW_FRAMES, shown: formatNumber(FOLLOW_FRAMES) });
   }
+  s.followNote.hidden = !keyframe;
+  s.followNote.textContent = t("ui.boxes.track.follow_note");
 }
 
 /**

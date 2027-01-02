@@ -122,7 +122,7 @@ function createState(options) {
   s.footer = el("div", { class: "shape-footer" });
   s.title = el("h3", { class: "shape-list-title", "aria-live": "polite" });
   s.eyeAll = el("button", { type: "button", class: "btn btn-ghost btn-icon shape-eye-all", onclick: () => setAllHidden(s, !s.allHidden) });
-  s.deleteAll = s.onDeleteAll ? el("button", { type: "button", class: "btn btn-ghost btn-icon shape-delete-all", onclick: () => s.onDeleteAll() }, icon("trash")) : null;
+  s.deleteAll = s.onDeleteAll ? el("button", { type: "button", class: "btn btn-ghost btn-sm shape-delete-all", onclick: () => s.onDeleteAll() }) : null;
   s.empty = el("p", { class: "muted shape-list-empty" });
   s.list = el("ul", { class: "shape-list", role: "listbox", "aria-multiselectable": "true" });
   s.flags = createFlagBox({ words: s.words, onToggle: s.onFlag });
@@ -144,9 +144,11 @@ function paintEyeAll(s) {
   eyeAll.replaceChildren(icon(allHidden ? "eye_off" : "eye"));
   if (s.deleteAll) {
     const label = s.words("ui.boxes.delete_all", { count: formatNumber(s.boxes.length) });
+    s.deleteAll.textContent = s.words("ui.boxes.delete_all_short");
     s.deleteAll.setAttribute("aria-label", label);
     s.deleteAll.title = label;
     s.deleteAll.disabled = s.boxes.length === 0;
+    s.deleteAll.hidden = s.boxes.length === 0;  // no button in words for nothing to delete
   }
 }
 

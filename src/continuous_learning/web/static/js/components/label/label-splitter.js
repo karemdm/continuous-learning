@@ -1,7 +1,8 @@
 /**
  * The splitter between the image and the side panel of the Label workspace: drag it, or focus it and use the arrow
- * keys, to make the panel wider or narrower. The width is kept in the browser. On narrower screens the panel is not
- * beside the image, so the splitter is hidden there (by CSS).
+ * keys, to make the panel wider or narrower. The width is kept in the browser; until it is changed, the panel takes
+ * a share of a wide window. On narrower screens the panel is not beside the image, so the splitter is hidden there
+ * (by CSS).
  * @module components/label/label-splitter
  */
 
@@ -15,6 +16,9 @@ export const SIDE_WIDTH = { min: 240, default: 280, max: 520 };
 
 const STEP = 16;
 
+/** The share of the window the panel takes until its width is changed, and the widest it gets that way. */
+const SHARE = { of: 0.18, max: 360 };
+
 /**
  * Keep a width inside the allowed range.
  * @param {number} value - the wanted width in pixels.
@@ -25,6 +29,16 @@ export function clampWidth(value) {
     return SIDE_WIDTH.default;
   }
   return Math.min(SIDE_WIDTH.max, Math.max(SIDE_WIDTH.min, Math.round(value)));
+}
+
+/**
+ * The width of a panel nobody resized: a share of the window, never narrower than the default.
+ * @param {number} viewport - the width of the window in pixels.
+ * @returns {number} the width in whole pixels (the default for a non-number).
+ */
+export function defaultWidth(viewport) {
+  const wanted = Number.isFinite(viewport) ? viewport * SHARE.of : SIDE_WIDTH.default;
+  return Math.round(Math.min(SHARE.max, Math.max(SIDE_WIDTH.default, wanted)));
 }
 
 /**
@@ -64,7 +78,8 @@ function changeWidth(bar, next) {
  * @returns {{refresh: Function}} `refresh()` writes the label again after a language change.
  */
 export function mountSplitter({ handle, layout, signal }) {
-  const bar = { width: clampWidth(Number(readSetting(KEY, String(SIDE_WIDTH.default)))), handle, layout };
+  const kept = readSetting(KEY, "");
+  const bar = { width: kept ? clampWidth(Number(kept)) : defaultWidth(window.innerWidth), handle, layout };
   const change = (next) => changeWidth(bar, next);
 
   handle.setAttribute("role", "separator");
@@ -103,7 +118,7 @@ export function mountSplitter({ handle, layout, signal }) {
     },
     { signal },
   );
-  handle.addEventListener("dblclick", () => change(SIDE_WIDTH.default), { signal });
+  handle.addEventListener("dblclick", () => change(defaultWidth(window.innerWidth)), { signal });
   applyWidth(bar);
   paintHandle(handle);
   return { refresh: () => paintHandle(handle) };
