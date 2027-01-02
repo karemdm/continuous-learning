@@ -34,8 +34,9 @@ processed twice: a new box only scores again.
 **predict** loads ``inputs.weights`` (the ``references.json``) and predicts ``inputs.predict``.
 
 **Guided regions.** Each predicted image (validation and targets) also gets the masks of SAM prompted where
-its patches look most like the exemplars (``_det_guided``); the SAM embedding of the image is computed again
-for them.
+its patches look most like the exemplars (``_det_guided``). They reuse the decoded image, the DINOv2 tokens
+and the SAM embedding its automatic regions were found with (``Family.current``), so each network reads the
+image once; only an image whose regions came from the cache is read again for them.
 
 Each region gives one box, its best class with a score from 0 to 1 (``_matching.class_scores``); a region
 that is a part of a larger one of its class at the tuned threshold is left out (``_matching_nested``); the
@@ -102,6 +103,8 @@ class Family(_sam_dino.SamDino):  # type: ignore[misc]  # a neighbour module, no
     """
 
     keep_masks = False  # True: ``compute_regions`` and ``guided`` also give the ``masks`` of the regions
+    # the image ``regions`` read last for a prediction: ``{id, rgb, grid, found}``, taken by ``guided``
+    current: dict[str, Any] | None = None
 
     def __init__(self, spec: dict[str, Any]) -> None:
         super().__init__(spec)
@@ -229,6 +232,7 @@ class Family(_sam_dino.SamDino):  # type: ignore[misc]  # a neighbour module, no
             The regions and the exemplar embeddings ``(B, D)``, or None for an unreadable image (warned).
         """
         image_id = str(item["id"] if "id" in item else item["image_id"])
+        self.current = None
         target = self.cache_path(image_id)
         if boxes is None and target is not None and target.is_file():
             try:
@@ -247,6 +251,8 @@ class Family(_sam_dino.SamDino):  # type: ignore[misc]  # a neighbour module, no
         height, width = int(rgb.shape[0]), int(rgb.shape[1])
         found = self.embedding(image_id, rgb, boxes is not None)
         grid = self.dino.patches(rgb)
+        if boxes is None:  # a predicted image: its guided regions take what was read here
+            self.current = {"id": image_id, "rgb": rgb, "grid": grid, "found": found}
         cached = target is not None and target.is_file()
         if cached:
             assert target is not None
@@ -511,21 +517,25 @@ class Family(_sam_dino.SamDino):  # type: ignore[misc]  # a neighbour module, no
 
         Returns:
             ``{boxes (G, 4) relative, vectors (G, D)}``; empty when nothing is prompted or the image cannot be
-            read (``regions`` already warned about it).
+            read (``regions`` already warned about it). The image, tokens and SAM embedding that ``regions``
+            kept for the same image are used (and let go) instead of being computed again.
         """
         empty: dict[str, np.ndarray] = _det_guided.empty_regions(int(exemplars.shape[1]))
+        read, self.current = self.current, None
         if exemplars.shape[0] == 0:
             return empty
-        try:
-            rgb = self.picture(str(item["path"]))
-        except _embedding.UNREADABLE:
-            return empty
-        self.load()
-        grid = self.dino.patches(rgb)
+        if read is None or read["id"] != str(item["id"]):
+            try:
+                rgb = self.picture(str(item["path"]))
+            except _embedding.UNREADABLE:
+                return empty
+            self.load()
+            read = {"rgb": rgb, "grid": self.dino.patches(rgb), "found": None}
+        rgb, grid = read["rgb"], read["grid"]
         points = _matching.guided_points(grid, exemplars)
         if not points.shape[0]:
             return empty
-        found = self.embedding(str(item["id"]), rgb, False)
+        found = read["found"] if read["found"] is not None else self.embedding(str(item["id"]), rgb, False)
         size = (int(rgb.shape[0]), int(rgb.shape[1]))
         prompted: dict[str, np.ndarray] = _det_guided.prompted_regions(
             self.sam, found, grid, points, exemplars, size, self.keep_masks
