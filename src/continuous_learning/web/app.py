@@ -56,7 +56,7 @@ from continuous_learning.ml.segmentation import predict as segment_predict
 from continuous_learning.ml.segmentation.sam_helper import SamHelpers
 from continuous_learning.ml.versions import model_export, promote
 from continuous_learning.ml.versions.models import list_cards
-from continuous_learning.ml.video import video_job
+from continuous_learning.ml.video import propagate, video_job
 from continuous_learning.projects.annotation_types import AnnotationTypes
 from continuous_learning.projects.classes import Classes
 from continuous_learning.projects.projects import Projects
@@ -209,6 +209,9 @@ def add_remakes(
         ),
         embed.RESUME_EMBED: partial(embed.submit_embed, scheduler, images, components, devices),
         sam.RESUME_ENCODE: partial(sam.submit_encode, scheduler, images, components, devices),
+        propagate.RESUME_PROPAGATE: partial(
+            propagate.resume_propagate, scheduler, labels, images, components, devices
+        ),
         model_export.RESUME_EXPORT: partial(
             model_export.submit_model_export, scheduler, images, families, components, devices
         ),

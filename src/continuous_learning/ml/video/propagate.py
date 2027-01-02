@@ -15,7 +15,10 @@ One job, on the lane of its device:
    around it), as ``labeling/followed.py`` says. Nothing is written when the job is cancelled or fails.
 
 The plan is read again when the job starts, so a keyframe moved or deleted while it waited is followed as it
-is then (or the job fails with ``invalid_request``). The run folder is ``<workspace>/runs/<job id>/``; it is
+is then (or the job fails with ``invalid_request``). The job resumes like the other ML jobs: a clean stop puts
+it back in the queue and a cancelled or interrupted one can be resumed (``core/restart.py``); it is made again
+from the same keyframe, way and frame count (``resume_propagate``) and follows from the keyframe again, since
+nothing is written before the end. The run folder is ``<workspace>/runs/<job id>/``; it is
 removed when the job ends and kept after a failure for its ``worker.log``.
 """
 
@@ -32,6 +35,7 @@ from continuous_learning.core.errors_projects import DamagedFile
 from continuous_learning.core.job import Job
 from continuous_learning.core.job_entry import JobContext
 from continuous_learning.core.phases import download_progress
+from continuous_learning.core.restart import Resume
 from continuous_learning.core.scheduler import Scheduler
 from continuous_learning.core.storage import JsonObject
 from continuous_learning.core.threads import cpu_threads
@@ -52,6 +56,7 @@ from continuous_learning.ml.envs.devices import AUTO, CPU, DeviceProbe, resolve_
 from continuous_learning.ml.segmentation.sam import DEFAULT_COMPONENT, SamChoice, choose
 
 PROPAGATE = "ml_video_propagate"
+RESUME_PROPAGATE = "video.propagate"  # how ``resume_propagate`` is named in the ``Resume`` of its job
 OPERATION = "propagate"
 PROMPT_FILE = "prompt.png"
 
@@ -353,4 +358,62 @@ def submit_propagate(
         "device": resolved,
         "download": not is_cached(root, component, choice.variant),
     }
-    return scheduler.submit(PROPAGATE, run, request.project_id, params, lane=resolved, first=True)
+    resume = Resume(
+        RESUME_PROPAGATE,
+        {
+            "project_id": request.project_id,
+            "annotation_type": request.annotation_type,
+            "video": request.video,
+            "track": request.track,
+            "image_id": request.image_id,
+            "direction": request.direction,
+            "count": request.count,
+            "consent": request.consent,
+            "device": resolved,
+        },
+    )
+    return scheduler.submit(
+        PROPAGATE, run, request.project_id, params, lane=resolved, resume=resume, first=True
+    )
+
+
+def resume_propagate(
+    scheduler: Scheduler,
+    labels: Labels,
+    images: Images,
+    components: Components,
+    devices: DeviceProbe,
+    *,
+    project_id: str,
+    annotation_type: str,
+    video: str,
+    track: int,
+    image_id: str,
+    direction: str,
+    count: int,
+    consent: bool,
+    device: str,
+) -> Job:
+    """Make a follow again after a restart or a cancel.
+
+    Args:
+        scheduler: the job queue.
+        labels: the label store.
+        images: the image store.
+        components: the component catalogue.
+        devices: the device probe.
+        project_id: the project.
+        annotation_type: the annotation type.
+        video: the id of the video.
+        track: the track.
+        image_id: the keyframe.
+        direction: ``forward`` or ``backward``.
+        count: the most frames after (or before) the keyframe.
+        consent: whether downloading the weights was allowed.
+        device: the device it ran on.
+
+    Returns:
+        The job, made again with its id (``Scheduler.remakes``).
+    """
+    request = FollowRequest(project_id, annotation_type, video, track, image_id, direction, count, consent)
+    return submit_propagate(scheduler, labels, images, components, devices, request, device=device)
