@@ -17,6 +17,7 @@ import { showToast } from "../../shell/toast.js";
 import { typePath } from "../../shell/types.js";
 import { refreshSummary } from "./box-data.js";
 import { reviewSaved } from "./box-marks.js";
+import { sameState } from "./box-session.js";
 
 /** The value of the option that gives the box a new track. */
 const NEW_TRACK = "new";
@@ -52,6 +53,22 @@ export function newTrack(next, boxes) {
 }
 
 /**
+ * Count the keyframes of a track: the frames of the video where the server has it drawn by a person, with the frame
+ * on screen counted by what its boxes hold now (not saved yet, perhaps).
+ * @param {Array<{track: number, keyframes: number[]}>} known - the tracks of the video, as the server has them.
+ * @param {number} track - the track.
+ * @param {number|null} frame - the frame number on screen.
+ * @param {Object[]} boxes - the boxes on screen.
+ * @returns {number} the keyframes.
+ */
+export function keyframeCount(known, track, frame, boxes) {
+  const frames = new Set(known.find((item) => item.track === track)?.keyframes ?? []);
+  frames.delete(frame);
+  const here = boxes.some((box) => box.track === track && box.interpolated !== true);
+  return frames.size + (here ? 1 : 0);
+}
+
+/**
  * Say what filling a track did.
  * @param {{filled: number, skipped: number, failed: number}} done - the answer of the server.
  * @returns {string} the sentence of the toast.
@@ -84,7 +101,7 @@ export function fillReport(done) {
  *   a track fills or is followed, and `progress(text, onCancel)` shows how a follow is doing (`progress(null)` hides it).
  */
 export function createTrackPanel({ projectId, type, shaped = false, nameOf, onTrack, onConfirm, onFill, onFollow }) {
-  const s = { base: typePath(projectId, type), shaped, nameOf, onTrack, onConfirm, onFill, onFollow, video: null, known: [], next: 1, box: null, boxes: [], busy: false, reading: 0, onCancel: null };
+  const s = { base: typePath(projectId, type), shaped, nameOf, onTrack, onConfirm, onFill, onFollow, video: null, imageId: null, frame: null, known: [], next: 1, box: null, boxes: [], busy: false, reading: 0, onCancel: null };
   s.title = el("span");
   s.note = el("span", { class: "track-note" });  // a filled box says so next to the title
   s.legend = el("legend", { class: "flag-title" }, s.title, s.note);
@@ -102,17 +119,21 @@ export function createTrackPanel({ projectId, type, shaped = false, nameOf, onTr
 }
 
 /**
- * Read the tracks of the video of the image on screen (once per video, unless asked again).
+ * Read the tracks of the video of the image on screen, on each frame opened (a track given on the frame before is
+ * one to choose on this one, and counts as a keyframe), unless the same frame shows again.
  * @param {Object} s - the state of the panel.
  * @param {Object|null} image - the image on screen.
- * @param {boolean} again - true to read them even when the video did not change (a fill or a save changed them).
+ * @param {boolean} again - true to read them even on the same frame (a fill or a follow changed them).
  * @returns {Promise<void>} resolves once they are read.
  */
 async function load(s, image, again) {
   const video = image?.video?.id ?? null;
-  if (video === s.video && !again) {
+  const imageId = image?.id ?? null;
+  s.frame = image?.video?.frame ?? null;
+  if (video === s.video && imageId === s.imageId && !again) {
     return;
   }
+  s.imageId = imageId;
   if (video !== s.video) {
     s.known = [];
     s.next = 1;
@@ -211,8 +232,9 @@ function paint(s) {
   s.confirm.title = t("ui.boxes.track.filled_note");
   s.fill.hidden = s.shaped || !box.track;  // filling between keyframes places boxes only
   s.fill.textContent = t("ui.boxes.track.fill");
-  s.fill.title = t("ui.boxes.track.fill_hint");
-  s.fill.disabled = s.busy;
+  const lonely = Boolean(box.track) && keyframeCount(s.known, box.track, s.frame, s.boxes) < 2;
+  s.fill.title = t(lonely ? "ui.boxes.track.fill_needs" : "ui.boxes.track.fill_hint");
+  s.fill.disabled = s.busy || lonely;
   s.confirm.disabled = s.busy;
   paintFollow(s, box);
 }
@@ -249,7 +271,11 @@ export async function fillTrack(s, track) {
   try {
     await s.session.flush();
     const done = await api(`${typePath(s.project.id, s.project.type)}/videos/${encodeURIComponent(image.video.id)}/tracks/${track}/interpolate`, { method: "POST" });
-    showToast(fillReport(done), { kind: done.failed > 0 ? "error" : "ok" });
+    if (done.frames === 0 && done.failed === 0 && done.skipped === 0) {
+      showToast(t("ui.boxes.track.fill_none"), { kind: "warn" });  // nothing changed: the screen and its undo stay
+      return;
+    }
+    showToast(fillReport(done), { kind: done.failed > 0 ? "error" : done.filled === 0 ? "warn" : "ok" });
     await showTrack(s, image);
   } catch {
     // the api helper already said what went wrong
@@ -269,7 +295,11 @@ export async function showTrack(s, image) {
   s.session.forget(image.id);
   const fresh = await s.session.latest(image.id);
   if (fresh && s.queue.current()?.id === image.id) {
-    reviewSaved(s, image.id, s.session.adopt(image.id, fresh));
+    const before = s.session.state(image.id);
+    const state = s.session.adopt(image.id, fresh);
+    if (!before || !sameState(before, state)) {
+      reviewSaved(s, image.id, state);  // the frame on screen changed: its history starts again from it
+    }
   }
   if (s.queue.current()?.id === image.id) {
     await s.queue.reload(s.filter, { id: image.id, index: s.queue.index() });  // the list shows the new objects

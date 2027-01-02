@@ -345,3 +345,23 @@ def test_a_box_keeps_its_track_and_mark_and_forget_drops_the_other_images_that_w
     assert shown["read"]["track"] == 3 and shown["read"]["interpolated"] is True
     assert shown["sent"]["track"] == 3 and shown["sent"]["interpolated"] is True
     assert shown["kept"] == [True, False, True]  # the image on screen and one with a write waiting stay
+
+
+@needs_node
+def test_a_label_that_holds_what_the_image_shows_keeps_its_history_and_takes_its_revision():
+    shown = node_run(
+        MODULE,
+        SERVER
+        + """
+        const box = { id: "o1", kind: "box", class: "c1", bbox: [0.1, 0.1, 0.2, 0.2] };
+        session.adopt("i1", { rev: 4, complete: false, absent: [], objects: [box] });
+        session.change("i1", { ...session.state("i1"), complete: true });
+        await session.flush();
+        session.adopt("i1", { rev: 7, complete: true, absent: [], objects: [box] });
+        const same = [session.canUndo("i1"), session.state("i1").rev];
+        session.adopt("i1", { rev: 8, complete: true, absent: [], objects: [] });
+        return { same, other: [session.canUndo("i1"), session.state("i1").boxes.length] };
+        """,
+    )
+    assert shown["same"] == [True, 7]  # the undo stays, the next write sends the new revision
+    assert shown["other"] == [False, 0]  # a label that differs starts the history again

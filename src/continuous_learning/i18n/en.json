@@ -3296,6 +3296,8 @@
   "ui.boxes.track.confirm": "Confirm",
   "ui.boxes.track.fill": "Fill between keyframes",
   "ui.boxes.track.fill_hint": "Puts a box of this track on every frame between two frames where you drew it with the same class",
+  "ui.boxes.track.fill_needs": "Needs two keyframes: draw the object on another frame with the same track and class, then fill",
+  "ui.boxes.track.fill_none": "Nothing to fill: the track needs two keyframes with the same class.",
   "ui.boxes.track.done": "{shown} {count:box|boxes} filled between keyframes.",
   "ui.boxes.track.skipped": "{shown} {count:frame|frames} left out (kept to measure, or the class marked “not here”).",
   "ui.boxes.track.failed": "{shown} {count:frame|frames} could not be saved.",
