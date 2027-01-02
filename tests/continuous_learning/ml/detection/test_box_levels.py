@@ -9,6 +9,7 @@ from continuous_learning.ml.detection.box_levels import (
     needed_answers,
     score_calibration,
     validation_outcomes,
+    wrong_too_often,
 )
 from continuous_learning.ml.detection.box_predictions import PredictedBox
 
@@ -129,6 +130,20 @@ def test_missing_images_give_no_number_when_more_of_the_same_would_not_be_enough
     assert missing_images(np.zeros(0), np.zeros(0, dtype=np.int64), 5) is None
     assert missing_images(np.array([0.9]), np.array([1]), 0) is None
     assert missing_images(np.array([0.9]), np.array([1]), 500) is None  # past the most images
+
+
+def test_too_few_boxes_whose_best_ones_are_wrong_too_often_are_told_apart_from_too_few():
+    # 16 known boxes, one right: too few for the rule, and no number of images of the same kind would help
+    scores = np.linspace(0.9, 0.3, 16)
+    right = np.array([0] * 8 + [1] + [0] * 7)
+    assert score_calibration(scores, right)[1]["status"] == "too_few_examples"
+    assert missing_images(scores, right, 14) is None
+    assert wrong_too_often(scores, right)
+    # the best boxes right: only the count is missing
+    assert not wrong_too_often(np.array([0.9, 0.8, 0.7]), np.array([1, 1, 0]))
+    assert not wrong_too_often(np.zeros(0), np.zeros(0, dtype=np.int64))
+    # a tie at the top counts as one score: one right and one wrong is a share of 0.5
+    assert wrong_too_often(np.array([0.9, 0.9, 0.5]), np.array([1, 0, 1]))
 
 
 def test_calibration_holds_the_promised_share_on_new_boxes():

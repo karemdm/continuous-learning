@@ -98,6 +98,7 @@ def test_the_levels_are_calibrated_on_the_validation_images(kit):
     levels = list_cards(kit.project_dir)[0]["levels"]
     assert levels["likely"]["status"] in {"calibrated", "too_few_examples", "unreachable"}
     assert levels["likely"]["answers"] >= 0
+    assert levels["likely"]["status"] == "calibrated" or isinstance(levels["likely"]["wrong_too_often"], bool)
 
 
 def test_predict_refreshes_the_suggestions_of_the_current_version(kit):

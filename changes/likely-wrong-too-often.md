@@ -1,0 +1,1 @@
+- Fixed: when a version of boxes or masks has few checked answers and even its best ones are wrong too often, the review bar says so instead of asking to mark more images complete.

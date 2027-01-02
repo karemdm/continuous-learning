@@ -128,6 +128,7 @@ class BoxLikelyOut(BaseModel):
     ``status`` is the one of its calibration (``calibrated``, ``too_few_examples`` or ``unreachable``);
     ``more_images`` is about how many more checked images would let it calibrate if its boxes stay as they
     are (``ml/detection/box_levels.missing_images``), null when no such number can be given;
+    ``wrong_too_often`` is true when no such number exists because even its best boxes are wrong too often;
     ``images_left`` is how many images of the project were still to label when the version was made (null on
     an older version), so the screen can tell when that number is more than the project holds.
     """
@@ -135,6 +136,7 @@ class BoxLikelyOut(BaseModel):
     status: str
     more_images: int | None = None
     images_left: int | None = None
+    wrong_too_often: bool = False
 
 
 class BoxAboveOut(BaseModel):

@@ -89,6 +89,7 @@ from continuous_learning.ml.detection.box_levels import (
     calibration_outcomes,
     missing_images,
     score_calibration,
+    wrong_too_often,
 )
 from continuous_learning.ml.detection.choice import (
     DINO_ROLE,
@@ -276,8 +277,8 @@ def calibrate_levels(run: SegmentRun) -> None:
     a family by example); a family that trains writes no such folder.
 
     Args:
-        run: the state; it gets the threshold and its calibration, with ``more_images`` and ``images_left``
-            as a hint for the screen when Likely could not be calibrated.
+        run: the state; it gets the threshold and its calibration, with ``more_images``, ``wrong_too_often``
+            and ``images_left`` as a hint for the screen when Likely could not be calibrated.
     """
     reading = run.reading
     outcomes = calibration_outcomes(
@@ -288,6 +289,7 @@ def calibrate_levels(run: SegmentRun) -> None:
     if run.calibration["status"] != LIKELY_OK:  # what is missing, as a hint for the screen
         counted = sum(1 for line in [*run.trained_on, *run.validation] if line["complete"] or line["absent"])
         run.calibration["more_images"] = missing_images(*outcomes, counted)
+        run.calibration["wrong_too_often"] = wrong_too_often(*outcomes)
         run.calibration["images_left"] = len(run.targets)  # the images that can still be labelled
 
 

@@ -226,6 +226,7 @@ def test_the_reason_no_suggestion_can_be_likely_follows_the_calibration_of_the_v
       say({ status: "too_few_examples", more_images: 5, images_left: 20 }),
       say({ status: "too_few_examples", more_images: 50, images_left: 20 }),
       say({ status: "too_few_examples", more_images: null, images_left: 0 }),
+      say({ status: "too_few_examples", more_images: null, images_left: 26, wrong_too_often: true }),
       say({ status: "unreachable", more_images: null, images_left: 0 }),
     ];
     """)
@@ -237,6 +238,7 @@ def test_the_reason_no_suggestion_can_be_likely_follows_the_calibration_of_the_v
         [lead, "ui.maskreview.likely.more", False],
         [lead, "ui.maskreview.likely.beyond", False],
         [lead, "ui.maskreview.likely.too_few", False],
+        [lead, "ui.maskreview.likely.unreachable", False],  # too few, but its best masks are wrong too often
         [lead, "ui.maskreview.likely.unreachable", False],
     ]
 

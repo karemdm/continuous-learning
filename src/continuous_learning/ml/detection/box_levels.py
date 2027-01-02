@@ -200,6 +200,28 @@ def missing_images(scores: np.ndarray, right: np.ndarray, images: int) -> int | 
     return more if more <= OUTLOOK_MAX_IMAGES else None
 
 
+def wrong_too_often(scores: np.ndarray, right: np.ndarray) -> bool:
+    """Tell whether even the best boxes are wrong too often for more images of the same kind to bring Likely.
+
+    It is the reason ``missing_images`` gives no number when no score has, from it up, a share of right boxes
+    above ``LIKELY_PRECISION``; the screen then says that, not that the images are too few.
+
+    Args:
+        scores: the scores of the calibration boxes whose outcome is known.
+        right: 1 for a right box, 0 for a wrong one.
+
+    Returns:
+        True when some box is known and no score has a share of right boxes above ``LIKELY_PRECISION``.
+    """
+    if len(scores) == 0:
+        return False
+    order = np.argsort(-scores, kind="stable")
+    ranked = scores[order]
+    ends = np.flatnonzero(np.append(ranked[1:] < ranked[:-1], True))
+    shares = np.cumsum(right[order])[ends] / (ends + 1)
+    return not bool(np.any(shares > LIKELY_PRECISION))
+
+
 def level_of(score: float, threshold: float) -> str:
     """Give the level of a box.
 
