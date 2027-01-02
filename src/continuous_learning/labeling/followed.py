@@ -8,14 +8,17 @@ is where the follow ends.
 
 Each frame where the model still sees the object gets one object of the keyframe's class and track, held
 (``interpolated: true``): a mask in a type of polygons and masks, the box around the mask in a type of boxes.
-As with interpolation (``tracks.with_fill``), the held objects the track had on the frame go first, a frame
-kept to measure (its reference not seen by a person) and a frame where the track has a person's object are
-never written, and a frame where the class is marked absent gets no object.
+Every frame of the follow goes through the rule of interpolation (``tracks.with_held``): the held objects the
+track had on the frame go first, also where the model no longer sees the object, a frame kept to measure (its
+reference not seen by a person) and a frame where the track has a person's object are never written, and a
+frame where the class is marked absent gets no object. The file of a mask is written only for a frame whose
+label takes it.
 """
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from functools import partial
+from pathlib import Path
 
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.storage import JsonObject, utc_now
@@ -26,17 +29,17 @@ from continuous_learning.labeling.boxes.boxes import (
     track_of,
     with_track,
 )
-from continuous_learning.labeling.boxes.tracks import TrackLabels, keyframes
+from continuous_learning.labeling.boxes.tracks import TrackLabels, keyframes, with_held
 from continuous_learning.labeling.classes.constants import HUMAN
 from continuous_learning.labeling.classes.filters import ensure_object_type
-from continuous_learning.labeling.classes.records import LabelRecord, stamp_of
+from continuous_learning.labeling.classes.records import LabelRecord
 from continuous_learning.labeling.shapes.geometry import Mask
 from continuous_learning.labeling.shapes.mask_files import relative_path, write_mask
 from continuous_learning.labeling.shapes.mask_pixels import encode_png, mask_extent, mask_name
 from continuous_learning.labeling.shapes.shapes import MASK
 from continuous_learning.projects.classes import find
 from continuous_learning.projects.image_records import ImageRecord, frames_of
-from continuous_learning.projects.project_models import Project, next_object_id, require_type
+from continuous_learning.projects.project_models import Project, require_type
 
 FOLLOW = "follow"  # ``updated.via`` of a label that a follow changed
 FORWARD = "forward"
@@ -114,74 +117,65 @@ def follow_frames(
     return tuple(frames)
 
 
-def followed_object(
-    current: LabelRecord, kinds: frozenset[str], plan: FollowPlan, mask: Mask, stamp: str
-) -> tuple[JsonObject, tuple[str, bytes] | None]:
+@dataclass(frozen=True)
+class Seen:
+    """Where the model sees the followed object on one frame, measured before the labels are read.
+
+    Attributes:
+        mask: its pixels, ``(height, width)`` with a pixel set.
+        bbox: the box around them, ``[x, y, width, height]`` relative to the image.
+        area: the share of the image they cover.
+        png: the PNG of the mask for a type of polygons and masks; None for a type of boxes.
+    """
+
+    mask: Mask
+    bbox: list[float]
+    area: float
+    png: bytes | None
+
+
+def seen_on(mask: Mask, kinds: frozenset[str]) -> Seen:
+    """Measure where the model sees the object on a frame.
+
+    Args:
+        mask: the pixels, with at least one set.
+        kinds: the kinds of objects of the annotation type.
+
+    Returns:
+        The box, the area and, unless the type is of boxes, the PNG.
+    """
+    bbox, area = mask_extent(mask)
+    return Seen(mask, bbox, area, None if BOX in kinds else encode_png(mask))
+
+
+def followed_object(image_id: str, plan: FollowPlan, seen: Seen, stamp: str, object_id: str) -> JsonObject:
     """Build the held object a follow puts on a frame.
 
     Args:
-        current: the label of the frame.
-        kinds: the kinds of objects of the annotation type.
+        image_id: the frame.
         plan: the follow.
-        mask: where the model sees the object, ``(height, width)`` with a pixel set.
+        seen: where the model sees the object there.
         stamp: the time of the write.
+        object_id: a free object id of the frame.
 
     Returns:
-        The object, and the mask file to write (name and bytes; None for a box).
+        The object: a box for a type of boxes, else a mask (whose file is named after ``object_id``).
     """
-    object_id = next_object_id({str(item.get("id")) for item in current.objects})
-    bbox, area = mask_extent(mask)
-    if BOX in kinds:
-        x, y, width, height = bbox
+    if seen.png is None:
+        x, y, width, height = seen.bbox
         made = box_json(object_id, plan.class_id, (x, y, width, height), HUMAN, stamp, track=plan.track)
-        return with_track(made, plan.track, interpolated=True), None
-    name = mask_name(object_id, mask)
+        return with_track(made, plan.track, interpolated=True)
     made = {
         "id": object_id,
         "kind": MASK,
         "class": plan.class_id,
-        "png": relative_path(current.image_id, name),
-        "bbox": bbox,
-        "area": area,
+        "png": relative_path(image_id, mask_name(object_id, seen.mask)),
+        "bbox": seen.bbox,
+        "area": seen.area,
         "source": HUMAN,
         "at": stamp,
     }
-    return with_track(made, plan.track, interpolated=True), (name, encode_png(mask))
-
-
-def with_followed(
-    current: LabelRecord, kinds: frozenset[str], track: int, made: JsonObject | None, stamp: str
-) -> tuple[LabelRecord | None, int]:
-    """Take away the held objects of a track from a label and put the followed one in.
-
-    Args:
-        current: the label of the frame.
-        kinds: the kinds of objects of the annotation type.
-        track: the track.
-        made: the held object to put, or None for none.
-        stamp: the time of the write.
-
-    Returns:
-        The new label (None when it is left as it is) and the number of objects put (0 or 1).
-    """
-    if current.reference is not None and current.reference.seen_at is None:
-        return None, 0
-    mine = [item for item in current.objects if item.get("kind") in kinds and track_of(item) == track]
-    if any(not is_interpolated(item) for item in mine) or made is None:
-        return None, 0
-    if made.get("class") in current.absent:
-        return None, 0
-    kept = [item for item in current.objects if item not in mine]
-    taken = {str(item.get("id")) for item in kept}
-    if str(made.get("id")) in taken:  # a person added an object with that id since the follow read the label
-        made = {**made, "id": next_object_id(taken)}
-    changed = replace(
-        current,
-        rev=current.rev + 1,
-        objects=(*kept, made),
-        updated=stamp_of(HUMAN, stamp, FOLLOW),
-    )
-    return changed, 1
+    return with_track(made, plan.track, interpolated=True)
 
 
 def followed_change(
@@ -192,10 +186,11 @@ def followed_change(
     annotation_type: str,
     kinds: frozenset[str],
     plan: FollowPlan,
-    made: Mapping[str, JsonObject],
+    seen: Mapping[str, Seen],
+    folder: Path,
     stamp: str,
 ) -> tuple[LabelRecord | None, int]:
-    """Write one frame of a follow (a ``BulkChange`` of ``write_follow``).
+    """Write one frame of a follow (a ``BulkChange`` of ``write_follow``), and the file of its mask.
 
     Args:
         project: the project.
@@ -204,17 +199,26 @@ def followed_change(
         annotation_type: the annotation type.
         kinds: the kinds of objects of the annotation type.
         plan: the follow.
-        made: the held object of each frame, by image id.
+        seen: where the model sees the object on each frame it still sees it, by image id.
+        folder: the folder of the project (where the masks go).
         stamp: the time of the write.
 
     Returns:
-        The new label (None when nothing changes) and the number of objects put.
+        The new label (None when nothing changes) and the number of objects put (0 or 1).
 
     Raises:
         ClassNotFound: if the class was deleted meanwhile.
+        DiskFull: if the disk has no space left for the mask.
+        WriteFailed: if the file of the mask stays locked by another program.
     """
     find(project, plan.class_id, annotation_type)
-    return with_followed(current, kinds, plan.track, made.get(current.image_id), stamp)
+    found = seen.get(current.image_id)
+    make = None if found is None else partial(followed_object, current.image_id, plan, found, stamp)
+    changed, made = with_held(current, kinds, plan.track, make, stamp, FOLLOW)
+    if made is not None and found is not None and found.png is not None:
+        name = str(made["png"]).rsplit("/", 1)[-1]
+        write_mask(folder, current.image_id, name, found.png)
+    return changed, int(made is not None)
 
 
 class FollowLabels(TrackLabels):
@@ -294,24 +298,15 @@ class FollowLabels(TrackLabels):
         """
         require_type(self.projects.get(project_id), annotation_type)
         kinds = ensure_object_type(annotation_type)
-        stamp = utc_now()
-        folder = self.projects.path_of(project_id)
-        made: dict[str, JsonObject] = {}
-        for image_id, mask in masks.items():
-            if not mask.any():
-                continue
-            current = self.get(project_id, image_id, annotation_type=annotation_type)
-            item, written = followed_object(current, kinds, plan, mask, stamp)
-            if written is not None:
-                write_mask(folder, image_id, written[0], written[1])
-            made[image_id] = item
+        seen = {image_id: seen_on(mask, kinds) for image_id, mask in masks.items() if mask.any()}
         change = partial(
             followed_change,
             annotation_type=annotation_type,
             kinds=kinds,
             plan=plan,
-            made=made,
-            stamp=stamp,
+            seen=seen,
+            folder=self.projects.path_of(project_id),
+            stamp=utc_now(),
         )
-        report = self._bulk(project_id, annotation_type, list(made), change, unchanged_updated=False)
-        return FollowReport(report.boxes, len(report.updated), len(made) - report.boxes, len(report.failed))
+        report = self._bulk(project_id, annotation_type, plan.frames[1:], change, unchanged_updated=False)
+        return FollowReport(report.boxes, len(report.updated), len(seen) - report.boxes, len(report.failed))

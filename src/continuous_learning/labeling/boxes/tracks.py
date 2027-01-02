@@ -18,7 +18,7 @@ the summary of the tracks of a video covers them too; their held objects come fr
 a model, not from interpolation.
 """
 
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import partial
 from itertools import pairwise
@@ -41,6 +41,7 @@ from continuous_learning.projects.image_records import ImageRecord, frames_of
 from continuous_learning.projects.project_models import DETECTION, Project, next_object_id, require_type
 
 INTERPOLATE = "interpolate"  # ``updated.via`` of a label that interpolation changed
+BOXES = frozenset({BOX})  # the kinds interpolation fills
 
 Fill = tuple[str, BBox]  # the class and the box interpolation gives a frame
 
@@ -206,44 +207,63 @@ def summaries(
     return VideoTracks(tracks, max(found, default=0) + 1)
 
 
-def with_fill(
-    current: LabelRecord, track: int, fill: Fill | None, stamp: str
-) -> tuple[LabelRecord | None, int]:
-    """Take away the interpolated boxes of a track from a label and put the new one in.
+def with_held(
+    current: LabelRecord,
+    kinds: Collection[str],
+    track: int,
+    make: Callable[[str], JsonObject] | None,
+    stamp: str,
+    via: str,
+) -> tuple[LabelRecord | None, JsonObject | None]:
+    """Take away the held objects of a track from a label and put a new one (or none) in.
 
-    The label is left as it is when it is kept to measure or when the track has a keyframe on it now; where
-    the class is marked absent only the old interpolated box goes.
+    The one rule of interpolation and of following an object with a model: the label is left as it is when it
+    is kept to measure (its reference not seen by a person) or when the track has an object of a person on it;
+    otherwise every held object of the track goes, and the new one goes in unless its class is marked absent.
 
     Args:
         current: the label of the frame.
+        kinds: the kinds of objects of the annotation type.
         track: the track.
-        fill: the class and the box to put, or None for none.
+        make: builds the held object from a free object id; None puts no object.
         stamp: the time of the write.
+        via: the ``updated.via`` of the label (``interpolate`` or ``follow``).
 
     Returns:
-        The new label (None when nothing changes) and the number of boxes put (0 or 1).
+        The new label (None when nothing changes) and the object put (None when none).
     """
     if current.reference is not None and current.reference.seen_at is None:
-        return None, 0
-    mine = [item for item in current.objects if item.get("kind") == BOX and track_of(item) == track]
+        return None, None
+    mine = [item for item in current.objects if item.get("kind") in kinds and track_of(item) == track]
     if any(not is_interpolated(item) for item in mine):
-        return None, 0
+        return None, None
     kept = [item for item in current.objects if item not in mine]
-    added = 0
-    if fill is not None and fill[0] not in current.absent:
-        taken = {str(item.get("id")) for item in current.objects}
-        box = box_json(next_object_id(taken), fill[0], fill[1], HUMAN, stamp, track=track)
-        kept.append(with_track(box, track, interpolated=True))
-        added = 1
-    if not mine and not added:
-        return None, 0
-    changed = replace(
-        current,
-        rev=current.rev + 1,
-        objects=tuple(kept),
-        updated=stamp_of(HUMAN, stamp, INTERPOLATE),
-    )
-    return changed, added
+    made = None
+    if make is not None:
+        made = make(next_object_id({str(item.get("id")) for item in current.objects}))
+        if made.get("class") in current.absent:
+            made = None
+    if not mine and made is None:
+        return None, None
+    objects = (*kept, made) if made is not None else tuple(kept)
+    changed = replace(current, rev=current.rev + 1, objects=objects, updated=stamp_of(HUMAN, stamp, via))
+    return changed, made
+
+
+def held_box(fill: Fill, track: int, stamp: str, object_id: str) -> JsonObject:
+    """Build the interpolated box of a track on a frame.
+
+    Args:
+        fill: the class and the box.
+        track: the track.
+        stamp: the time of the write.
+        object_id: a free object id.
+
+    Returns:
+        The box, held.
+    """
+    box = box_json(object_id, fill[0], fill[1], HUMAN, stamp, track=track)
+    return with_track(box, track, interpolated=True)
 
 
 def filled_change(
@@ -276,7 +296,9 @@ def filled_change(
     fill = plan.get(current.image_id)
     if fill is not None:
         find(project, fill[0], annotation_type)
-    return with_fill(current, track, fill, stamp)
+    make = None if fill is None else partial(held_box, fill, track, stamp)
+    changed, made = with_held(current, BOXES, track, make, stamp, INTERPOLATE)
+    return changed, int(made is not None)
 
 
 class TrackLabels(LabelStore):

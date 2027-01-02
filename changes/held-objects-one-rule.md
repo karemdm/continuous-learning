@@ -1,0 +1,1 @@
+- Following an object again, or filling a track, now takes its old held objects away also where the object is lost or its class is marked absent, and writes mask files only for frames that take them.

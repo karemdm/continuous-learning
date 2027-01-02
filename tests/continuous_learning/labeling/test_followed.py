@@ -106,3 +106,40 @@ def test_a_followed_mask_is_written_held_and_a_plan_needs_a_keyframe(labels, pro
         labels.follow_plan(pid, VIDEO, 1, ids[0], annotation_type=SEGMENTATION, direction="up")
     with pytest.raises(TypeNotAvailable):
         labels.follow_plan(pid, VIDEO, 1, ids[0], annotation_type="classification")
+
+
+def test_following_again_takes_the_old_held_objects_away_where_the_object_is_now_lost(
+    labels, projects, boxes_project
+):
+    pid, _ids = boxes_project
+    ids = with_frames(projects, pid, 5)
+    labels.set_boxes(pid, ids[0], [BoxInput(None, "c002", [0.1, 0.1, 0.2, 0.2], track=3)], 0)
+    plan = labels.follow_plan(pid, VIDEO, 3, ids[0], annotation_type="detection")
+    first = labels.write_follow(
+        pid, plan, {key: square(10, 30) for key in ids[1:]}, annotation_type="detection"
+    )
+    assert (first.written, first.frames) == (4, 4)
+    again = labels.write_follow(pid, plan, {ids[1]: square(50, 50)}, annotation_type="detection")
+    assert (again.written, again.frames, again.skipped) == (1, 4, 0)
+    assert [len(labels.get(pid, key, annotation_type="detection").objects) for key in ids] == [1, 1, 0, 0, 0]
+    assert labels.video_tracks(pid, VIDEO).tracks[0].filled == 1
+
+
+def test_a_mask_file_is_written_only_for_a_frame_that_takes_it(labels, projects, shapes_project):
+    pid, _ids = shapes_project
+    ids = with_frames(projects, pid, 3)
+    cell = projects.get(pid).classes_of(SEGMENTATION)[0].id
+    ring = [[0.1, 0.1], [0.5, 0.1], [0.3, 0.6]]
+    labels.set_shapes(
+        pid, ids[0], [ShapeInput(None, cell, POLYGON, points=ring, track=1)], 0, annotation_type=SEGMENTATION
+    )
+    plan = labels.follow_plan(pid, VIDEO, 1, ids[0], annotation_type=SEGMENTATION)
+    labels.set_shapes(  # a person draws the track on the last frame while the follow runs
+        pid, ids[2], [ShapeInput(None, cell, POLYGON, points=ring, track=1)], 0, annotation_type=SEGMENTATION
+    )
+    report = labels.write_follow(
+        pid, plan, {ids[1]: square(0, 0), ids[2]: square(10, 10)}, annotation_type=SEGMENTATION
+    )
+    assert (report.written, report.frames, report.skipped) == (1, 1, 1)
+    masks = projects.path_of(pid) / "masks"
+    assert [path.parent.name for path in masks.rglob("*.png")] == [ids[1]]

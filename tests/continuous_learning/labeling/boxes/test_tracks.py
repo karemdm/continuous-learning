@@ -6,7 +6,15 @@ from tests.continuous_learning.labeling.conftest import image_id
 from continuous_learning.core.errors_projects import TypeNotAvailable
 from continuous_learning.core.storage import write_json
 from continuous_learning.labeling.boxes.boxes import BoxInput
-from continuous_learning.labeling.boxes.tracks import between, fill_plan
+from continuous_learning.labeling.boxes.tracks import (
+    BOXES,
+    INTERPOLATE,
+    between,
+    fill_plan,
+    held_box,
+    with_held,
+)
+from continuous_learning.labeling.classes.records import LabelRecord, ReferenceLabel
 from continuous_learning.labeling.classes.summaries import ObjectImport
 from continuous_learning.labeling.shapes.shapes import POLYGON, ShapeInput
 from continuous_learning.projects.image_records import ImageRecord, VideoFrame
@@ -131,3 +139,28 @@ def test_the_tracks_of_a_video_of_polygons_and_masks_count_their_held_objects(
     )
     found = labels.video_tracks(pid, VIDEO, annotation_type="segmentation")
     assert found.tracks[0].track == 2 and found.tracks[0].keyframes == (0,) and found.next_track == 3
+
+
+HELD = {"id": "o1", "kind": "box", "class": "c1", "bbox": [0, 0, 0.1, 0.1], "track": 3, "interpolated": True}
+NEW = ("c1", (0.2, 0.2, 0.1, 0.1))
+
+
+def test_the_held_objects_of_a_track_go_where_the_object_is_lost_or_its_class_absent():
+    label = LabelRecord("i", objects=(HELD, {**HELD, "id": "o2", "track": 4}), annotation_type="detection")
+    lost, made = with_held(label, BOXES, 3, None, "t", INTERPOLATE)
+    assert lost is not None and made is None and [item["id"] for item in lost.objects] == ["o2"]
+    absent = LabelRecord("i", objects=(HELD,), annotation_type="detection", absent=("c1",))
+    gone, made = with_held(absent, BOXES, 3, lambda key: held_box(NEW, 3, "t", key), "t", INTERPOLATE)
+    assert gone is not None and made is None and gone.objects == ()
+    put, made = with_held(label, BOXES, 3, lambda key: held_box(NEW, 3, "t", key), "t", INTERPOLATE)
+    assert put is not None and made is not None and made["id"] == "o3" and made["interpolated"] is True
+    assert [item["id"] for item in put.objects] == ["o2", "o3"] and put.updated["via"] == INTERPOLATE
+
+
+def test_the_held_objects_stay_on_a_frame_with_a_person_s_object_or_kept_to_measure():
+    person = {**HELD, "id": "o2", "interpolated": False}
+    mine = LabelRecord("i", objects=(HELD, person), annotation_type="detection")
+    assert with_held(mine, BOXES, 3, None, "t", INTERPOLATE) == (None, None)
+    measured = LabelRecord("i", objects=(HELD,), reference=ReferenceLabel("c1", "t", "measure_some"))
+    assert with_held(measured, BOXES, 3, None, "t", INTERPOLATE) == (None, None)
+    assert with_held(LabelRecord("i"), BOXES, 3, None, "t", INTERPOLATE) == (None, None)
