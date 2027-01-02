@@ -1,0 +1,1 @@
+- Fixed: Suggest by text adds its boxes beside the suggestions of the current version instead of replacing them, leaves an image where it finds no box as it was, and its message counts those images apart.

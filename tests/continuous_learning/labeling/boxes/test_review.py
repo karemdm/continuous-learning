@@ -14,6 +14,8 @@ from continuous_learning.labeling.boxes.review import (
     review_boxes,
     review_many,
     undo_boxes,
+    used_suggestion_ids,
+    with_text_boxes,
     without_rejected,
 )
 from continuous_learning.labeling.classes.review import ReviewOp
@@ -369,3 +371,30 @@ def test_a_box_found_from_a_text_keeps_no_version_and_its_prompt_up_to_the_accep
 
 def test_model_of_reads_the_version_or_none():
     assert model_of({"model": 4}) == 4 and model_of({"model": None}) is None and model_of({}) is None
+
+
+def test_boxes_from_a_text_keep_the_version_and_take_ids_never_used():
+    prompt = {"component": "owlv2", "variant": "base", "text": "a dent"}
+    earlier = {
+        "class": "c2",
+        "bbox": [0.0, 0.0, 0.1, 0.1],
+        "score": 0.2,
+        "level": "uncertain",
+        "prompt": prompt,
+    }
+    texts = box_suggestions([earlier, {**earlier, "class": "c3"}], None, "j1")
+    current = (*guesses(), {**texts[0], "id": "s4"}, {**texts[1], "id": "s5"})
+    found = box_suggestions([{**earlier, "bbox": [0.6, 0.6, 0.1, 0.1], "score": 0.3}], None, "j2")
+    merged = with_text_boxes(current, found, used_suggestion_ids(current, [], []))
+    assert [(item["id"], item["class"], item["run"]) for item in merged] == [
+        ("s1", "c1", "j7"),
+        ("s2", "c2", "j7"),
+        ("s6", "c2", "j2"),
+        ("s5", "c3", "j1"),
+        ("s3", "c1", "j7"),
+    ]
+
+
+def test_the_used_ids_count_the_rejected_suggestions_and_the_boxes_made_from_one():
+    objects = [{"id": "o1", "from": {"suggestion": "s5"}}, {"id": "o2", "from": None}]
+    assert used_suggestion_ids(guesses(), [{"id": "s7"}], objects) == {"s1", "s2", "s3", "s5", "s7"}

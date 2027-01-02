@@ -49,6 +49,20 @@ def fake_worker(python, spec, folder, context, *rest):
     return Outcome(result={}, cancelled=False)
 
 
+def fake_worker_first_only(python, spec, folder, context, *rest):
+    """Stand in for ``owl_text.py``: a box on the first image, none on the others."""
+    out = Path(spec["out_dir"])
+    out.mkdir(parents=True, exist_ok=True)
+    first = spec["inputs"]["classes"][0]
+    found = {"bbox": [0.1, 0.1, 0.4, 0.4], "class": first, "score": 0.42}
+    lines = [
+        {"image_id": item["id"], "boxes": [found] if index == 0 else []}
+        for index, item in enumerate(spec["inputs"]["predict"])
+    ]
+    (out / "boxes.jsonl").write_text("\n".join(json.dumps(line) for line in lines), encoding="utf-8")
+    return Outcome(result={}, cancelled=False)
+
+
 @pytest.fixture
 def no_downloads(monkeypatch, tmp_path):
     monkeypatch.setattr(
@@ -81,7 +95,14 @@ def test_the_chosen_images_nobody_labelled_get_uncertain_suggestions_with_their_
     job = submit(kit, chosen, {scratch: "  a scratch ", dent: ""})
     done = kit.scheduler.wait(job.id, WAIT)
     assert done.state == "done", (done.error_code, done.error_params)
-    assert done.result == {"status": "done", "chosen": 3, "predicted": 2, "suggested": 2, "labeled": 1}
+    assert done.result == {
+        "status": "done",
+        "chosen": 3,
+        "predicted": 2,
+        "suggested": 2,
+        "empty": 0,
+        "labeled": 1,
+    }
     (stored,) = kit.labels.get(kit.pid, found["unlabelled"][0], annotation_type="detection").suggestions
     assert (stored["class"], stored["level"], stored["score"], stored["model"]) == (
         scratch,
@@ -92,6 +113,33 @@ def test_the_chosen_images_nobody_labelled_get_uncertain_suggestions_with_their_
     assert stored["prompt"] == {"component": "owlv2", "variant": "base", "text": "a scratch"}
     assert kit.labels.get(kit.pid, found["unlabelled"][2], annotation_type="detection").suggestions == ()
     assert job.params == {"type": "detection", "variant": "base", "device": "cpu", "images": 3}
+
+
+def test_the_boxes_from_a_text_join_the_version_and_an_image_with_none_is_left_as_it_was(
+    kit, no_downloads, monkeypatch
+):
+    monkeypatch.setattr(text_prompt, "run_worker", fake_worker_first_only)
+    found = kit.populate(teach=0, references=0, unlabelled=2)
+    scratch, dent = kit.class_ids
+    version = {"class": dent, "bbox": [0.5, 0.5, 0.3, 0.3], "score": 0.9, "level": "likely"}
+    answer = {"boxes": [version], "model": 2, "run": "j1"}
+    kit.labels.suggest_boxes_many(kit.pid, [(image_id, answer) for image_id in found["unlabelled"]])
+    before = [kit.labels.get(kit.pid, item, annotation_type="detection") for item in found["unlabelled"]]
+    done = kit.scheduler.wait(submit(kit, found["unlabelled"], {scratch: "a scratch"}).id, WAIT)
+    assert done.result == {
+        "status": "done",
+        "chosen": 2,
+        "predicted": 2,
+        "suggested": 1,
+        "empty": 1,
+        "labeled": 0,
+    }
+    hit, missed = (kit.labels.get(kit.pid, item, annotation_type="detection") for item in found["unlabelled"])
+    assert [(item["id"], item["class"], item["model"]) for item in hit.suggestions] == [
+        ("s2", scratch, None),
+        ("s1", dent, 2),
+    ]
+    assert missed.suggestions == before[1].suggestions
 
 
 def test_a_second_ask_follows_the_job_of_the_project(kit, no_downloads):
@@ -106,7 +154,14 @@ def test_a_second_ask_follows_the_job_of_the_project(kit, no_downloads):
 def test_a_job_whose_chosen_images_were_all_labelled_looks_at_nothing(kit, no_downloads):
     found = kit.populate(teach=1, references=0, unlabelled=0)
     done = kit.scheduler.wait(submit(kit, found["taught"], {kit.class_ids[0]: "scratch"}).id, WAIT)
-    assert done.result == {"status": "done", "chosen": 1, "predicted": 0, "suggested": 0, "labeled": 1}
+    assert done.result == {
+        "status": "done",
+        "chosen": 1,
+        "predicted": 0,
+        "suggested": 0,
+        "empty": 0,
+        "labeled": 1,
+    }
 
 
 def test_files_to_download_need_consent(kit):

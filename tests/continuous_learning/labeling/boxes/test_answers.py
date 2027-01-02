@@ -97,3 +97,15 @@ def test_boxes_found_from_a_text_are_stored_without_a_version(labels, boxes_proj
     assert labels.suggest_boxes_many(pid, [(ids[0], answer)]) == 1
     (stored,) = labels.get(pid, ids[0], annotation_type="detection").suggestions
     assert stored["model"] is None and stored["prompt"] == prompt and stored["run"] == "j9"
+
+
+def test_boxes_from_a_text_join_the_suggestions_and_no_box_leaves_the_image_as_it_was(labels, boxes_project):
+    pid, ids = boxes_project
+    labels.suggest_boxes_many(pid, [(image_id, box_answer(LIKELY_BOX)) for image_id in ids[:2]])
+    prompt = {"component": "owlv2", "variant": "base", "text": "a dent"}
+    text = {"boxes": [{**UNSURE_BOX, "prompt": prompt}], "model": None, "run": "j10"}
+    nothing = {"boxes": [], "model": None, "run": "j10"}
+    assert labels.add_text_boxes_many(pid, [(ids[0], text), (ids[1], nothing)]) == 1
+    first = labels.get(pid, ids[0], annotation_type="detection").suggestions
+    assert [(item["id"], item["model"]) for item in first] == [("s2", None), ("s1", 2)]
+    assert [item["id"] for item in labels.get(pid, ids[1], annotation_type="detection").suggestions] == ["s1"]

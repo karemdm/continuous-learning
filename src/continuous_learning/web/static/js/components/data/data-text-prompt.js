@@ -91,8 +91,8 @@ async function followPrompt(s, job) {
     return;
   }
   if (ended.state === "done") {
-    const { suggested = 0, labeled = 0 } = ended.result ?? {};
-    showToast(t("ui.data.text_prompt.done", { count: suggested, labeled }), { kind: "ok" });
+    const { suggested = 0, empty = 0, labeled = 0 } = ended.result ?? {};
+    showToast(t("ui.data.text_prompt.done", { count: suggested, empty, labeled }), { kind: "ok" });
     refreshData(s);
   } else if (ended.state === "failed") {
     showToast(t("ui.data.text_prompt.failed"), { kind: "error" });

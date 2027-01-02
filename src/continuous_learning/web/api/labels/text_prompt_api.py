@@ -55,7 +55,8 @@ def suggest_from_text(
 
     Returns:
         The ``text_prompt`` job (or the one of the project already waiting or running); its result has
-        ``chosen``, ``predicted``, ``suggested`` and ``labeled`` (chosen images left as they were). 404
+        ``chosen``, ``predicted``, ``suggested`` (images that got a box), ``empty`` (images where the text
+        found none) and ``labeled`` (chosen images left as they were). 404
         ``project_not_found``, ``type_not_found`` or ``component_not_found``, 409 ``weights_consent_required``
         or ``component_not_installed``, 422 ``invalid_request`` (``texts``) or ``type_not_available``.
     """

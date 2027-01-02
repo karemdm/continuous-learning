@@ -12,6 +12,8 @@ from continuous_learning.labeling.boxes.review import (
     model_of,
     review_many,
     undo_boxes,
+    used_suggestion_ids,
+    with_text_boxes,
     without_rejected,
 )
 from continuous_learning.labeling.classes.constants import LABELED
@@ -139,6 +141,60 @@ class BoxAnswers(ReviewStore):
                 if current.state == LABELED or guesses == without_tracks(current.suggestions):
                     continue
                 self._put_suggestions(project_id, stored, current, guesses, annotation_type)
+                written += 1
+        return written
+
+    def add_text_boxes_many(
+        self,
+        project_id: str,
+        answers: Iterable[tuple[str, JsonObject]],
+        *,
+        annotation_type: str = DETECTION,
+    ) -> int:
+        """Add the boxes found from a text to the suggestions of many images (``with_text_boxes``).
+
+        Only an image nobody labelled in the annotation type gets them. The suggestions of a version stay; an
+        earlier box from a text of a class that got new boxes is replaced. An image where the text found no
+        box, or only boxes that repeat a rejection (same class, IoU 0.5), is left as it was. ``rev`` and the
+        boxes never change. Each image is one write under the lock of the project.
+
+        Args:
+            project_id: the project id.
+            answers: ``(image id, answer)``; an answer is ``{boxes: [{class, bbox, score, level, prompt}],
+                model: None, run}``. Ids the project does not list are skipped.
+            annotation_type: the annotation type; its label must be a set of boxes.
+
+        Returns:
+            How many images got at least one box.
+
+        Raises:
+            ProjectNotFound: if there is no such project.
+            TypeNotFound: if the project does not have the annotation type.
+            TypeNotAvailable: if the label of the annotation type is not a set of boxes.
+            ClassNotFound: if a box names a class the annotation type does not have.
+            DamagedFile: if a label file cannot be read.
+            WriteFailed: if a file stays locked by another program.
+        """
+        require_type(self.projects.get(project_id), annotation_type)
+        ensure_box_type(annotation_type)
+        known = self.images.load(project_id)
+        written = 0
+        for image_id, answer in answers:
+            boxes = list(answer.get("boxes") or [])
+            if image_id not in known or not boxes:
+                continue
+            with self.projects.lock(project_id):
+                classes = (str(item["class"]) for item in boxes)
+                stored, current = self._suggestion_target(project_id, image_id, classes, annotation_type)
+                shown = without_rejected(boxes, current.rejected_suggestions)
+                if current.state == LABELED or not shown:
+                    continue
+                found = box_suggestions(shown, None, str(answer["run"]))
+                taken = used_suggestion_ids(
+                    current.suggestions, current.rejected_suggestions, current.objects
+                )
+                merged = with_text_boxes(current.suggestions, found, taken)
+                self._put_suggestions(project_id, stored, current, merged, annotation_type)
                 written += 1
         return written
 
