@@ -10,6 +10,7 @@ from tests.continuous_learning.ml.detection.conftest import DetectKit
 
 from continuous_learning.core.errors_labels import InvalidRequest
 from continuous_learning.core.errors_ml import WeightsConsentRequired
+from continuous_learning.core.storage import write_json
 from continuous_learning.core.workspace import Workspace
 from continuous_learning.ml.catalog.components import Components
 from continuous_learning.ml.core.run_folder import run_dir
@@ -196,6 +197,20 @@ def test_a_stopped_job_keeps_its_finished_images_only_when_it_goes_on(
     assert done["status"] == "cancelled"
     kept = run_dir(kit.images.projects.workspace.root, "j0042") / "out" / "boxes.jsonl"
     assert kept.is_file() is goes_on
+
+
+def test_boxes_from_a_text_on_consecutive_frames_of_a_video_share_a_track(kit, no_downloads):
+    frames = kit.populate(teach=0, references=0, unlabelled=2)["unlabelled"]
+    path = kit.projects.path_of(kit.pid) / "images.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    for number, image_id in enumerate(frames, start=1):
+        data["images"][image_id].update({"video": "v1", "frame": number, "time": number / 10})
+    write_json(path, data)
+    done = kit.scheduler.wait(submit(kit, frames, {kit.class_ids[0]: "a scratch"}).id, WAIT)
+    assert done.state == "done", (done.error_code, done.error_params)
+    labels = [kit.labels.get(kit.pid, image_id, annotation_type="detection") for image_id in frames]
+    tracks = [[item.get("track") for item in label.suggestions] for label in labels]
+    assert tracks[0] == tracks[1] and tracks[0][0] is not None
 
 
 def test_a_job_whose_chosen_images_were_all_labelled_looks_at_nothing(kit, no_downloads):
