@@ -463,6 +463,13 @@ METRIC_NAMES = {
 }
 
 
+# Why an image kept to measure is left out of a measure: the key of the measure and the words of the reason.
+LEFT_OUT_WHY = {
+    "similar_to_example": "nearly the same as an example",
+    "without_embedding": "could not be read",
+}
+
+
 def measured_images(measure: dict[str, Any]) -> int:
     """Count the images a measure was made on.
 
@@ -486,7 +493,7 @@ def version_counts(result: dict[str, Any]) -> list[str]:
 
     Returns:
         For example ``version m3 made, macro-F1 0.52 on 64 images kept to measure`` (micro-F1 for a
-        multi-label version), with ``(1 left out: nearly the same as an example)`` when images kept to measure
+        multi-label version), with ``(left out: 1 nearly the same as an example)`` when images kept to measure
         were left out of the measure; nothing without a version.
     """
     number = result.get("model")
@@ -502,10 +509,12 @@ def version_counts(result: dict[str, Any]) -> list[str]:
     name = METRIC_NAMES.get(str(primary), str(primary))
     images = measured_images(measure)
     text = f"version m{number} made, {name} {value:.2f} on {images} images kept to measure"
-    similar = measure.get("similar_to_example")
-    if isinstance(similar, int) and similar > 0:
-        text += f" ({similar} left out: nearly the same as an example)"
-    return [text]
+    left_out = [
+        f"{count} {why}"
+        for key, why in LEFT_OUT_WHY.items()
+        if isinstance(count := measure.get(key), int) and count > 0
+    ]
+    return [f"{text} (left out: {', '.join(left_out)})" if left_out else text]
 
 
 RESULT_COUNTS = {
