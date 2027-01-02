@@ -26,13 +26,13 @@ const NARROW = "(max-width: 767px)";  // a phone: Select only
 const TIP_SIZE = 140;  // px, the size of the hover tip before it is laid out
 const TIP_REST_MS = 120;  // the pointer rests this long on a point before its thumbnail is asked for
 const FILL_FROM = 1100;  // px of the window from which the map fills its height (side by side with the Regions)
-const FILL_MIN = 480;  // px, the lowest map that fills the height
+const FILL_MIN = 360;  // px, the lowest map that fills the height
 const FILL_GAP = 16;  // px kept free under the map card, so its edge shows above the bottom of the window
 const SQUARE_MAX = 640;  // px, the highest map stacked under the checks (a tablet, a phone)
 
 /**
  * Give the height of the map: side by side (a window of 1100 px or more) it fills the room the window has left
- * under everything above it, never below 480 px; stacked it is a square of at most 640 px.
+ * under everything above it, never below 360 px; stacked it is a square of at most 640 px.
  * @param {number} width - the width of the map, in px.
  * @param {{width: number, height: number}} viewport - the size of the window, in px.
  * @param {number} [around=0] - px of the page taken above the map (from the top of the page) and under it.
@@ -109,14 +109,15 @@ function buildParts(m) {
   m.tip = el("div", { class: "cur-tip", hidden: true }, m.tipImage, m.tipName);
   m.tipTimer = 0;
   m.zoom = el("div");  // the zoom controls take its place in paintTexts
-  m.frame = el("div", { class: "cur-map-frame" }, m.canvas, m.keys, m.tip, m.zoom);
-  m.toolbar = el("div", { class: "cur-map-tools", role: "toolbar" });
+  m.frame = el("div", { class: "cur-map-frame", hidden: true }, m.canvas, m.keys, m.tip, m.zoom);
+  m.toolbar = el("div", { class: "cur-map-tools", role: "toolbar", hidden: true });
+  m.placeholder = el("div", { class: "skeleton cur-map-skeleton", "aria-hidden": "true" });  // the shape of the map until it is read
   m.legendList = el("ul", { class: "cur-legend" });
   m.clusterList = el("ul", { class: "cur-clusters" });
-  m.message = el("div", { class: "muted cur-map-message", hidden: true });
+  m.message = el("div", { class: "muted cur-map-message", role: "status", text: t("ui.curation.map.loading") });
   m.clustersNote = el("p", { class: "muted cur-clusters-note", hidden: true });
-  // hidden until the map is read: no toolbar over an empty frame first
-  m.element = el("section", { class: "cur-map", hidden: true }, m.toolbar, m.message, m.frame, m.clustersNote, m.legendList);
+  // until the map is read it is a grey shape and a line, not the toolbar over an empty frame
+  m.element = el("section", { class: "cur-map" }, m.toolbar, m.message, m.placeholder, m.frame, m.clustersNote, m.legendList);
   paintTexts(m);
   m.canvas.addEventListener("keydown", (event) => (event.key === "Escape" ? escape(m) : mapKeyDown(m, event)));
   m.canvas.addEventListener("keyup", (event) => mapKeyUp(m, event));
@@ -234,7 +235,7 @@ function repaint(m) {
     m.tool = "click";
   }
   m.canvas.style.touchAction = m.tool === "click" ? "pan-y" : "none";
-  m.element.hidden = !m.data;  // nothing until the first answer
+  m.placeholder.hidden = m.data !== null;  // the grey shape stays until the first answer
   m.frame.hidden = !ready;
   m.toolbar.hidden = !ready;  // the tools work on points: none before the map is read
   m.message.hidden = ready && !isPartial(m.data);

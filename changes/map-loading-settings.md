@@ -1,0 +1,1 @@
+- Map: a grey map and a line show while it is read, the map fits the window at 1280x800, the options button has a settings icon and no hint, and no scope is offered before the images are embedded.

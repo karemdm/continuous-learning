@@ -8,7 +8,8 @@ import { drawDamagedProject, readTasksOrDamage } from "../components/damaged-pro
 import { mountLibrary } from "../components/data-library.js";
 import { api, errorText } from "../shell/api.js";
 import { currentProject, setCurrentProject } from "../shell/current-project.js";
-import { startLoading } from "../shell/loading.js";
+import { dataShape, startLoading } from "../shell/loading.js";
+import { parseHash } from "../shell/routes.js";
 import { withTypes } from "../shell/types.js";
 
 /** Leave a project that went to the trash: forget it and open the Projects list. */
@@ -60,7 +61,7 @@ export function showData(root, restart, opened = null) {
     { signal },
   );
 
-  const stopLoading = startLoading(root.querySelector("#data-loading"), "tiles", restart, 0);
+  const stopLoading = startLoading(root.querySelector("#data-loading"), dataShape(parseHash(window.location.hash).query.tab), restart, 0);
   const read = opened === null ? api(`/api/projects/${shown.id}`, { quiet: true }) : Promise.resolve(opened);
   read.then(withTypes).then(
     (project) => (signal.aborted ? undefined : mountOrExplain(root, project, signal)),

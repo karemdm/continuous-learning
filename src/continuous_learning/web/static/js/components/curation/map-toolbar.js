@@ -1,7 +1,7 @@
 /**
  * The toolbar of the Curation map, in three groups on one row: the tools (Select, Box, Lasso, Pan), the view
- * (Colour by and the Show clusters switch, remembered per project) and the map (Fit to view and the Map options menu, which holds the layout line, Recompute map,
- * Install UMAP layout and the clustering method, map-clustering.js). The canvas gets floating zoom buttons at its bottom end and a "?" that lists the keys.
+ * (Colour by and the Show clusters switch, remembered per project) and the map (Fit to view and the Map options menu, which holds Recompute map,
+ * Install UMAP layout (when it can be installed) and the clustering method, map-clustering.js). The canvas gets floating zoom buttons at its bottom end and a "?" that lists the keys.
  * The keys work only while the map has the focus: V, B, L and H pick a tool (holding Space pans), 0 fits the map
  * to the view, + and − zoom, C shows or hides the clusters and ? shows the keys. The letters and 0 are physical keys
  * declared in `shell/key-catalog.js` (Settings > Shortcuts can change them); Space, +, − and ? are fixed.
@@ -145,13 +145,14 @@ function toggleClusters(m) {
 }
 
 /**
- * Build the Map options menu: the layout line with its help, Recompute map, Install UMAP layout and Clustering.
+ * Build the Map options menu: Recompute map, Install UMAP layout (while the layout is PCA and it can be installed) and
+ * Clustering, with the layout line once it is UMAP.
  * @param {Object} m - the map state.
  * @param {{install: Function, recompute: Function, cluster: Function}} actions - what the items run.
  * @returns {HTMLElement} the menu (button and panel).
  */
 function optionsMenu(m, actions) {
-  const button = el("button", { type: "button", class: "btn btn-icon btn-secondary", "aria-label": t("ui.curation.map.options"), title: t("ui.curation.map.options"), "aria-haspopup": "true" }, icon("more"));
+  const button = el("button", { type: "button", class: "btn btn-icon btn-secondary", "aria-label": t("ui.curation.map.options"), title: t("ui.curation.map.options"), "aria-haspopup": "true" }, icon("sliders"));
   const panel = el("div", { class: "popover-panel cur-options", role: "group", "aria-label": t("ui.curation.map.options"), hidden: true });
   const wrapper = el("div", { class: "popover" }, button, panel);
   const popover = createPopover({ wrapper, button, panel, onOpen: () => paintOptions(m, actions, panel, () => popover.close(false)) });
@@ -181,16 +182,15 @@ function paintOptions(m, actions, panel, close) {
   const pca = data.method !== "umap";
   const busy = m.updating ? t("ui.curation.map.updating") : null;
   const parts = [
-    el("p", { class: "cur-options-line", text: t("ui.curation.map.layout", { method: pca ? "PCA" : "UMAP" }) }),
-    pca ? el("p", { class: "muted cur-options-help", text: t("ui.curation.map.layout_help") }) : null,
+    pca ? null : el("p", { class: "cur-options-line", text: t("ui.curation.map.layout", { method: "UMAP" }) }),
     optionItem("redo", t("ui.curation.map.recompute"), busy ?? (data.fresh === true ? t("ui.curation.map.recompute_fresh") : null), () => {
       close();
       actions.recompute();
     }),
-    data.umap?.installable ? optionItem("download", t("ui.curation.map.install"), null, () => {
+    pca && data.umap?.installable ? optionItem("download", t("ui.curation.map.install"), null, () => {
       close();
       actions.install();
-    }) : null,
+    }, t("ui.curation.map.layout_help")) : null,
     data.ready ? clusteringPart(data.clustering, (choice) => {
       close();
       actions.cluster(choice);
@@ -205,10 +205,12 @@ function paintOptions(m, actions, panel, close) {
  * @param {string} text - its text.
  * @param {string|null} reason - why it changes nothing now, or null when it can run.
  * @param {Function} onClick - what it does.
+ * @param {string|null} [hint=null] - a line under the text that says what the item gives; the item still runs.
  * @returns {HTMLElement} the item.
  */
-function optionItem(iconName, text, reason, onClick) {
-  const label = el("span", { class: "cur-option-text" }, el("span", { text }), reason ? el("span", { class: "muted cur-option-reason", text: reason }) : null);
+function optionItem(iconName, text, reason, onClick, hint = null) {
+  const note = reason ?? hint;
+  const label = el("span", { class: "cur-option-text" }, el("span", { text }), note ? el("span", { class: "muted cur-option-reason", text: note }) : null);
   return el("button", { type: "button", class: "menu-item popover-item", disabled: reason !== null, onclick: onClick }, icon(iconName), label);
 }
 
