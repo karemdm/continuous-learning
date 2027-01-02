@@ -175,7 +175,7 @@ def test_the_figures_follow_the_kind_of_export_boxes_shapes_masks_and_training_s
     };
     return {
       boxes: labels({ images: 5, boxes: 9, labeled: 4, unlabeled: 1 }),
-      progress: labels({ images: 5, boxes: 9, labeled: 2, unlabeled: 1, in_progress: 2 }),
+      progress: labels({ images: 5, boxes: 9, labeled: 2, unlabeled: 1, in_progress: 2, not_confirmed_left_out: 4 }),
       shapes: labels({ images: 5, shapes: 7, labeled: 4, unlabeled: 1, masks: 2,
         kept_to_measure_left_out: 3 }),
       training: labels({ images: 10, train: 6, val: 2, test: 2 }),
@@ -185,7 +185,7 @@ def test_the_figures_follow_the_kind_of_export_boxes_shapes_masks_and_training_s
     found = dom_run(MODULE, script)
     assert found == {
         "boxes": ["images", "boxes", "labeled_boxes", "unlabeled_boxes"],
-        "progress": ["images", "boxes", "labeled_boxes", "unlabeled_boxes", "in_progress"],
+        "progress": ["images", "boxes", "labeled_boxes", "unlabeled_boxes", "in_progress", "unconfirmed"],
         "shapes": ["images", "shapes", "labeled_shapes", "unlabeled_shapes", "masks", "left_out"],
         "training": ["images", "part.train", "part.val", "part.test"],
     }

@@ -38,6 +38,10 @@ class::
     <out>/annotations.xml                 cvat
     <out>/annotations/<stem>.xml          voc (an empty file is an image marked complete)
 
+An object a track filled or followed that nobody confirmed (held) is not a label yet and these formats cannot
+mark it, so it stays out (``plan.confirmed``); the manifest and the result count it
+(``not_confirmed_left_out``) and its frame goes as not marked complete. The same holds for polygons and masks.
+
 **Tracks of a video.** The formats ``mot`` and ``cvat_video`` export every frame of one video
 (``ExportOptions.video``) in its order, with the track of each box (``mot.py``, ``cvat_video.py``)::
 
@@ -98,6 +102,7 @@ from continuous_learning.data.export.plan import (
     EXPORT_DATASET,
     FAILED_KEPT,
     MANIFEST_FILE,
+    UNCONFIRMED_KEY,
     ExportItem,
     ExportOptions,
     ExportPick,
@@ -133,7 +138,8 @@ def run_export(images: Images, plan: ExportPlan, folder: Path, context: JobConte
 
     Returns:
         The result: ``folder``, ``layout``, ``counts`` (images, labeled, unlabeled, masks, classes, failed,
-            and ``kept_to_measure_left_out`` when the scope ``labeled`` left images kept to measure out),
+            and ``kept_to_measure_left_out`` when the scope ``labeled`` left images kept to measure out,
+            ``not_confirmed_left_out`` when an export of images left objects of a track nobody confirmed out),
         ``failed`` (up to 200 images that could not be copied, with the code of the reason),
         ``failed_omitted`` and ``cancelled`` (then nothing was left in the folder).
 
@@ -273,6 +279,8 @@ def _result(
         counts[objects_key(plan.options.annotation_type)] = sum(len(item.class_numbers) for item in copied)
     if plan.held_back:
         counts[LEFT_OUT_KEY] = plan.held_back
+    if plan.unconfirmed:
+        counts[UNCONFIRMED_KEY] = plan.unconfirmed
     if plan.options.format == YOLO and not keeps_numbers(classes):
         counts[RENUMBERED_KEY] = len(classes)
     counts.update(losses or {})

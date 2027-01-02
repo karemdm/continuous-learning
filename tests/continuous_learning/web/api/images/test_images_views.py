@@ -4,11 +4,13 @@ from types import SimpleNamespace
 import pytest
 
 from continuous_learning.core.errors_labels import InvalidRequest
+from continuous_learning.labeling.classes.label_index import LabelEntry
 from continuous_learning.projects.image_records import ImageRecord, VideoFrame
 from continuous_learning.web.api.images.images_schemas import IDS_MAX
 from continuous_learning.web.api.images.images_views import (
     ListSubset,
     difference_of,
+    image_out,
     listing_scope,
     parse_ids,
 )
@@ -48,3 +50,10 @@ def test_how_different_an_anomaly_answer_is_reads_the_score_of_its_side():
     assert difference_of({"class": "c002", "score": 0.7}, "c001") == 0.7
     assert difference_of({"class": "c001", "score": 0.7}, "c001") == pytest.approx(0.3)
     assert difference_of({"class": "c001"}, "c001") == -1.0  # an answer without a score goes last
+
+
+def test_an_image_says_how_many_of_its_boxes_nobody_confirmed():
+    entry = LabelEntry("f2", 1, None, None, objects=3, boxes=(("c1", 3),), held=(("c1", 2),))
+    shown = image_out(frame_record("f2", 2), entry, annotation_type="detection")
+    assert (shown.boxes, shown.held) == (3, 2)
+    assert image_out(frame_record("f0", 0)).held == 0

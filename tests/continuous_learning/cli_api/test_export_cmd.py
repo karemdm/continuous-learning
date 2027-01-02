@@ -174,6 +174,15 @@ def test_the_end_of_an_export_says_how_many_images_kept_to_measure_it_left_out()
     assert export_text(job).splitlines()[1].startswith("1 image kept to measure was left out")
 
 
+def test_the_end_of_an_export_says_how_many_objects_nobody_confirmed_it_left_out():
+    job = {"id": "j1", "kind": "export_dataset", "state": "done", "result": {"counts": {"images": 49}}}
+    job["result"]["counts"]["not_confirmed_left_out"] = 20
+    lines = export_text(job).splitlines()
+    assert len(lines) == 2 and lines[1].startswith("20 objects of a track nobody confirmed left out")
+    job["result"]["counts"]["kept_to_measure_left_out"] = 2
+    assert export_text(job).splitlines()[2].startswith("20 objects")  # after the images kept to measure
+
+
 @pytest.mark.parametrize(
     ("options", "needs"),
     [

@@ -34,6 +34,7 @@ from continuous_learning.data.export.plan import (
     ExportOptions,
     Namer,
     box_fields,
+    confirmed,
     examples,
     export_args,
     image_file_name,
@@ -320,6 +321,24 @@ def test_a_training_set_keeps_only_the_objects_learning_learns_from():
     polygon = {"kind": "polygon", "class": "c1", "source": "accepted_batch"}
     assert examples([drawn, chosen, polygon], True) == ([drawn, chosen, polygon], True)
     assert examples([drawn, guess], True) == ([drawn], False)  # its object would become background
+
+
+def test_an_export_of_images_leaves_the_objects_nobody_confirmed_out():
+    drawn = {"kind": "box", "class": "c1", "source": "human", "track": 1}
+    held = {"kind": "box", "class": "c1", "source": "human", "track": 1, "interpolated": True}
+    followed = {"kind": "mask", "class": "c1", "track": 2, "interpolated": True}
+    assert confirmed([drawn], True) == ([drawn], True, 0)
+    assert confirmed([drawn, held, followed], True) == ([drawn], False, 2)  # no longer reads as fully drawn
+
+
+def test_a_plan_of_images_counts_the_held_boxes_it_leaves_out_and_tracks_keep_them(stack, video_project):
+    projects, images, labels, classes, scheduler = stack
+    pid, frames = video_project
+    plan = plan_export(images, labels, pid, ExportOptions(annotation_type="detection", format="coco"))
+    by_id = {item.record.id: item for item in plan.items}
+    assert plan.unconfirmed == 1 and by_id[frames[1]].boxes == () and not by_id[frames[1]].labeled
+    tracks = plan_export(images, labels, pid, tracks_options())
+    assert tracks.unconfirmed == 0 and tracks.items[1].box_tracks == ((1, True),)
 
 
 def tracks_options(format_name="mot", video=VIDEO, **options):

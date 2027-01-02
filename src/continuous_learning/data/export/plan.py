@@ -110,6 +110,7 @@ TAGS_COLUMN = (
 
 TAGS_SEPARATOR = ";"
 
+UNCONFIRMED_KEY = "not_confirmed_left_out"  # in the counts: the objects of a track nobody confirmed, left out
 FAILED_KEPT = 200  # images that could not be copied listed in the result; the count covers all
 
 NAME_LIMIT = 120  # characters of a class folder or of a file stem
@@ -298,6 +299,8 @@ class ExportPlan:
         held_back: the images kept to measure an export of classes left out (``held_back.py``).
         video: for an export of tracks, the name the video was imported with (its id when what was kept of it
             cannot be read) and its frame rate (0 when unknown).
+        unconfirmed: the objects an export of images left out because nobody confirmed them (a track filled
+            or followed them, ``confirmed``).
     """
 
     project: Project
@@ -306,6 +309,7 @@ class ExportPlan:
     tasks: tuple[ExportTask, ...] = ()
     held_back: int = 0
     video: tuple[str, float] = ("", 0.0)
+    unconfirmed: int = 0
 
 
 def safe_name(text: str, fallback: str, limit: int = NAME_LIMIT) -> str:
@@ -680,6 +684,25 @@ def examples(objects: Sequence[JsonObject], complete: bool) -> tuple[list[JsonOb
     return kept, complete and len(kept) == len(objects)
 
 
+def confirmed(objects: Sequence[JsonObject], complete: bool) -> tuple[list[JsonObject], bool, int]:
+    """Leave out of a label the objects a track filled or followed and nobody confirmed (held).
+
+    A format of images has no way to mark such an object, and it is not a label yet (it never teaches and its
+    frame stays to label), so it does not go as one; the formats of tracks keep it, marked.
+
+    Args:
+        objects: the objects of the label.
+        complete: its ``complete`` mark.
+
+    Returns:
+        The objects kept, ``complete`` only when none was left out (the frame would read as fully drawn)
+        and the number left out.
+    """
+    kept = [item for item in objects if not is_interpolated(item)]
+    left = len(objects) - len(kept)
+    return kept, complete and left == 0, left
+
+
 def object_name(options: ExportOptions, namer: Namer, record: ImageRecord, position: int) -> PurePosixPath:
     """Give where the image of an export of boxes or shapes goes.
 
@@ -751,14 +774,16 @@ def plan_objects(
         carry their boxes or shapes. An image kept to measure with no label of its own goes in only with
         ``options.include_reference`` (then with the objects of its reference); otherwise it is left out and
         counted in ``held_back``, never written as an image with no object. A frame of an export of tracks is
-        never left out (the frame count is what an import checks): it goes with no box and is counted.
+        never left out (the frame count is what an import checks): it goes with no box and is counted. An
+        export of images leaves the objects nobody confirmed out and counts them in ``unconfirmed``
+        (``confirmed``).
     """
     numbers = {item.id: position for position, item in enumerate(project.classes_of(options.annotation_type))}
     member = {} if tasks is None else tasks.membership(project.id)
     video = options.format in track_files.TRACK_FORMATS
     namer = Namer()
     items: list[ExportItem] = []
-    held_back = 0
+    held_back = unconfirmed = 0
     for record, _ in chosen:
         label = labels.get(project.id, record.id, annotation_type=options.annotation_type)
         left_out = is_measure_only(label) and not options.include_reference
@@ -774,6 +799,9 @@ def plan_objects(
                 label.complete,
             )
         )
+        if not video:
+            label_boxes, complete, left = confirmed(label_boxes, complete)
+            unconfirmed += left
         measure = options.include_reference and not label_boxes and label.reference is not None
         if measure and label.reference is not None:
             # Kept to measure: exported only when asked, with the objects of its reference.
@@ -812,7 +840,7 @@ def plan_objects(
     listed = () if tasks is None else tuple(t for t in tasks.load(project.id) if t.id in used)
     listed_tasks = tuple(ExportTask(t.id, t.name, t.job_size) for t in listed)
     if not video:
-        return ExportPlan(project, options, items, listed_tasks, held_back)
+        return ExportPlan(project, options, items, listed_tasks, held_back, unconfirmed=unconfirmed)
     kept = read_video(images.projects.path_of(project.id), options.video) or {}
     named = (str(kept.get("name") or options.video), float(kept.get("fps") or 0.0))
     return ExportPlan(project, options, items, listed_tasks, held_back, named)

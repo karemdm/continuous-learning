@@ -78,6 +78,9 @@ function countsLine(counts) {
   if (counts.kept_to_measure_left_out > 0) {
     parts.push(t("ui.export.card.sum.left_out", { count: counts.kept_to_measure_left_out }));
   }
+  if (counts.not_confirmed_left_out > 0) {  // objects of a track nobody confirmed: no label yet in a format of images
+    parts.push(t("ui.export.card.sum.unconfirmed", { count: counts.not_confirmed_left_out }));
+  }
   return parts.join(", ");
 }
 
@@ -120,6 +123,9 @@ function figuresOf(counts) {
   }
   if (counts.kept_to_measure_left_out > 0) {
     items.push(figure(counts.kept_to_measure_left_out, t("ui.export.card.left_out", { count: counts.kept_to_measure_left_out })));
+  }
+  if (counts.not_confirmed_left_out > 0) {
+    items.push(figure(counts.not_confirmed_left_out, t("ui.export.card.unconfirmed", { count: counts.not_confirmed_left_out })));
   }
   return items;
 }

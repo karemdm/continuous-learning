@@ -93,6 +93,7 @@ def image_out(
         folder=record.folder,
         task=task,
         boxes=0 if entry is None else sum(count for _, count in entry.boxes),
+        held=0 if entry is None else sum(count for _, count in entry.held),
         masks=len(record.masks),
         complete=entry is not None and entry.complete,
         absent=0 if entry is None else len(entry.absent),

@@ -12,7 +12,7 @@ def test_an_export_counts_boxes_for_detection_and_shapes_for_segmentation():
     assert objects_key("segmentation") == "shapes"
 
 
-def detection_plan(fmt):
+def detection_plan(fmt, unconfirmed=0):
     classes = [
         SimpleNamespace(id="c1", name="Crack", color="#ff0000"),
         SimpleNamespace(id="c2", name="Blow", color="#00ff00"),
@@ -24,7 +24,9 @@ def detection_plan(fmt):
         annotation_type="detection", format=fmt, layout="folders", scope="all", output="", include_masks=False
     )
     tasks = (SimpleNamespace(id=1, name="First", job_size=10),)
-    return SimpleNamespace(project=project, options=options, tasks=tasks, held_back=2)
+    plan = SimpleNamespace(project=project, options=options, tasks=tasks, held_back=2)
+    plan.unconfirmed = unconfirmed
+    return plan
 
 
 def written_item(class_numbers, labeled, task=1, complete=True, name="a.jpg", measure=False):
@@ -45,7 +47,7 @@ def test_the_manifest_counts_images_and_boxes_of_each_class():
         written_item([], True, measure=True, name="b.jpg"),
         written_item([], False),
     ]
-    manifest = build_manifest(detection_plan("yolo"), written, 0, {"overlapping": 1})
+    manifest = build_manifest(detection_plan("yolo", unconfirmed=4), written, 0, {"overlapping": 1})
     assert manifest["kept_to_measure_images"] == ["images/b.jpg"]
 
     assert [(item["id"], item["images"], item["boxes"]) for item in manifest["classes"]] == [
@@ -59,6 +61,7 @@ def test_the_manifest_counts_images_and_boxes_of_each_class():
         "masks": 0,
         "boxes": 3,
         LEFT_OUT_KEY: 2,
+        "not_confirmed_left_out": 4,  # the boxes of a track nobody confirmed
         "overlapping": 1,
     }
     assert manifest["tasks"] == [{"id": 1, "name": "First", "job_size": 10, "images": 3}]

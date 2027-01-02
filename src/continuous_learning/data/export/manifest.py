@@ -13,6 +13,7 @@ from continuous_learning.data.export.plan import (
     IMAGES_FOLDER,
     MASKS_FOLDER,
     SHAPE_FILES,
+    UNCONFIRMED_KEY,
     ExportItem,
     ExportPlan,
 )
@@ -178,7 +179,8 @@ def _manifest_counts(
         ``images``, ``labeled``, ``unlabeled``, ``masks`` and, for an export of objects, ``boxes`` or
         ``shapes`` and ``in_progress`` (images with objects not marked complete) when there are some, then
         ``kept_to_measure_left_out`` when the export left images kept to measure out
-        (``held_back.py``), then ``overlapping`` or ``multipart`` when the format lost something.
+        (``held_back.py``), ``not_confirmed_left_out`` when objects of a track nobody confirmed were left out
+        (``plan.confirmed``), then ``overlapping`` or ``multipart`` when the format lost something.
     """
     counts: JsonObject = {
         "images": len(written),
@@ -194,5 +196,7 @@ def _manifest_counts(
             counts["unlabeled"] = len(written) - labeled - in_progress
     if plan.held_back:
         counts[LEFT_OUT_KEY] = plan.held_back
+    if plan.unconfirmed:
+        counts[UNCONFIRMED_KEY] = plan.unconfirmed
     counts.update(losses or {})
     return counts
