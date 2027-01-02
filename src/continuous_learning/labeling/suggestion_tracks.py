@@ -14,6 +14,10 @@ identity of the object across frames (``boxes.review``, ``shapes.mask_answer``):
   one of its suggestions.
 - A suggestion matched takes the track of what it matched; one left over starts a track, numbered after
   every track the objects of the video hold, so it never takes the number of a person's track.
+- A second pass, from the end of the video, keeps the identity on the other side of a person's keyframe: a
+  suggestion whose track a suggestion started is matched the same way to the tracked objects of the frame
+  after it, and its whole track takes the track it matched, unless that track is already held on one of
+  its frames.
 
 Regions (the pixels of a class in a semantic type) are not objects and get no track. Linking writes only the
 suggestions: ``rev``, the objects and the rejected suggestions of a label never change.
@@ -21,6 +25,9 @@ suggestions: ``rev``, the objects and the rejected suggestions of a label never 
 ``LINK_IOU`` is 0.3: the frames kept from a video are usually one per second, so an object moves a lot
 between two of them, and the IoU of 0.5 a measure matches with would cut the track of anything that moves;
 0.3 is the least overlap SORT asks of a detection to join a track, and the class must be the same too.
+Links go only between consecutive frames: with no motion model, the same object two frames apart often
+overlaps too little (a car under 0.2) while another object may overlap more, so a frame where the model
+sees nothing ends the track.
 """
 
 from collections.abc import Collection, Mapping, Sequence
@@ -133,10 +140,11 @@ def link_plan(order: Sequence[str], labels: Mapping[str, LabelRecord]) -> Plan:
         labels: the label of each frame that has objects or suggestions (a frame may be missing).
 
     Returns:
-        The track of each suggestion that gets one, by image id then suggestion id.
+        The track of each suggestion that gets one, by image id then suggestion id; tracks a suggestion
+        started are numbered in the order they start and keep their numbers when another track replaces one.
     """
     taken = [track for label in labels.values() for track, _item in tracked_objects(label.objects)]
-    next_track = max(taken, default=0) + 1
+    first = next_track = max(taken, default=0) + 1
     plan: Plan = {}
     before: list[Held] = []
     for image_id in order:
@@ -156,7 +164,64 @@ def link_plan(order: Sequence[str], labels: Mapping[str, LabelRecord]) -> Plan:
         if tracks:
             plan[image_id] = tracks
         before = [*objects, *((tracks[str(item.get("id"))], item) for item in now)]
+    link_back(order, labels, plan, first)
     return plan
+
+
+def holders(plan: Plan, labels: Mapping[str, LabelRecord], image_id: str) -> set[int]:
+    """Give the tracks held on a frame, by its tracked objects and its linked suggestions.
+
+    Args:
+        plan: the track of each suggestion, by image id then suggestion id.
+        labels: the label of each frame that has one.
+        image_id: the frame.
+
+    Returns:
+        The tracks of the frame.
+    """
+    label = labels.get(image_id)
+    objects = {track for track, _item in tracked_objects(label.objects)} if label is not None else set()
+    return objects | set(plan.get(image_id, {}).values())
+
+
+def retrack(plan: Plan, labels: Mapping[str, LabelRecord], old: int, new: int) -> bool:
+    """Give every suggestion of a track another track, unless that one is already held on one of its frames.
+
+    Args:
+        plan: the track of each suggestion, changed in place.
+        labels: the label of each frame that has one.
+        old: the track to replace.
+        new: the track it becomes.
+
+    Returns:
+        True when the track was replaced.
+    """
+    frames = [image_id for image_id, tracks in plan.items() if old in tracks.values()]
+    if any(new in holders(plan, labels, image_id) for image_id in frames):
+        return False
+    for image_id in frames:
+        plan[image_id] = {key: new if track == old else track for key, track in plan[image_id].items()}
+    return True
+
+
+def link_back(order: Sequence[str], labels: Mapping[str, LabelRecord], plan: Plan, first: int) -> None:
+    """Give a track a suggestion started the track of what the frame after holds (see the module).
+
+    Args:
+        order: the frames of the video in order.
+        labels: the label of each frame that has one.
+        plan: the track of each suggestion after the first pass, changed in place.
+        first: the first track a suggestion started; the ones below are the tracks of objects.
+    """
+    for image_id, after in zip(reversed(order[:-1]), reversed(order[1:]), strict=True):
+        label, following = labels.get(image_id), labels.get(after)
+        tracks = plan.get(image_id, {})
+        if label is None or following is None or not tracks:
+            continue
+        now = [item for item in label.suggestions if tracks.get(str(item.get("id")), 0) >= first]
+        held = {track for track, _item in tracked_objects(label.objects)}
+        for position, track in sorted(frame_links(tracked_objects(following.objects), now, held).items()):
+            retrack(plan, labels, plan[image_id][str(now[position].get("id"))], track)
 
 
 def with_tracks(suggestions: Sequence[JsonObject], tracks: Mapping[str, int]) -> tuple[JsonObject, ...]:

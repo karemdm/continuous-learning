@@ -90,6 +90,30 @@ def test_a_plan_links_consecutive_frames_and_numbers_new_tracks_after_the_object
     assert link_plan(["b", "c"], {**labels, **after})["c"] == {"s1": 4}  # a person's track goes on
 
 
+def test_suggestions_before_a_persons_keyframe_take_its_track():
+    # the same car suggested on two frames, then boxed by a person with a track from the third on
+    person = {"id": "o1", "kind": "box", "class": "c2", "bbox": [0.354, 0.44, 0.268, 0.56], "track": 1}
+    labels = {
+        "60": label_of("60", (suggested("c2", [0.37, 0.77, 0.26, 0.23]),)),
+        "65": label_of("65", (suggested("c2", [0.36, 0.59, 0.27, 0.41]),)),
+        "70": label_of("70", objects=[person]),
+        "75": label_of("75", (suggested("c2", [0.35, 0.42, 0.27, 0.56]),)),
+    }
+    assert link_plan(["60", "65", "70", "75"], labels) == {"60": {"s1": 1}, "65": {"s1": 1}, "75": {"s1": 1}}
+
+
+def test_a_track_is_not_given_back_where_it_is_already_held():
+    person = {"id": "o1", "kind": "box", "class": "c2", "bbox": [0.0, 0.0, 0.2, 0.2], "track": 1}
+    elsewhere = {**person, "bbox": [0.6, 0.6, 0.2, 0.2]}
+    labels = {
+        "a": label_of("a", (suggested("c2", [0.0, 0.0, 0.2, 0.2]),), [elsewhere]),
+        "b": label_of("b", (suggested("c2", [0.0, 0.0, 0.2, 0.2]),)),
+        "c": label_of("c", objects=[person]),
+    }
+    # track 1 is already on frame "a" (another box of the person), so the suggestions keep their own track
+    assert link_plan(["a", "b", "c"], labels) == {"a": {"s1": 2}, "b": {"s1": 2}}
+
+
 def test_tracks_are_set_and_taken_off_by_suggestion_id():
     first = {**suggested("c2", [0.0, 0.0, 0.2, 0.2]), "track": 9}
     assert with_tracks([first, suggested("c2", [0.0, 0.0, 0.2, 0.2], "s2")], {"s2": 3}) == (
@@ -105,11 +129,12 @@ def test_linking_writes_the_tracks_of_the_suggestions_and_the_summary_counts_the
     labels.suggest_boxes_many(pid, [(key, answer) for key in ids[:3]])
     rev = labels.get(pid, ids[0], annotation_type="detection").rev
     assert labels.link_suggestion_tracks(pid, annotation_type="detection") == 3
+    # the suggestions before the person's box take its track
     assert [labels.get(pid, key, annotation_type="detection").suggestions[0]["track"] for key in ids[:3]] == [
-        3
+        2
     ] * 3
     assert labels.get(pid, ids[0], annotation_type="detection").rev == rev  # only the suggestions change
-    assert labels.video_tracks(pid, VIDEO).next_track == 4
+    assert labels.video_tracks(pid, VIDEO).next_track == 3
     assert labels.link_suggestion_tracks(pid, annotation_type="detection") == 0  # nothing new to write
 
 
