@@ -10,14 +10,14 @@
  *   class swatch and name, and the level as an icon and a word. The level is never a percentage and never colour
  *   alone: Likely has a check, Uncertain a triangle, Don't know a question mark; Don't know offers no class.
  * - Beside the level, the model score as a decimal with the mark of the language ("Likely · 0.82"), never a
- *   percentage; its tooltip says it is a score of the model, not a probability (`addScore`). An anomaly suggestion
+ *   percentage and never rounded up (0.998 reads "0.99", not "1.00": `formatScore`); its tooltip says it is a score of the model, not a probability (`addScore`). An anomaly suggestion
  *   names its score and says the threshold ("score 0.73 · threshold 0.50"; the threshold gives way on a narrow strip,
  *   the tooltip says it whole); a suggestion without a score says "—". An image kept to measure never shows a score.
  * @module components/provenance-chip
  */
 
 import { el } from "../shell/dom.js";
-import { formatDecimal } from "../shell/format.js";
+import { formatDecimal, formatScore } from "../shell/format.js";
 import { t } from "../shell/i18n.js";
 import { icon } from "../shell/icons.js";
 import { classSwatch, onColor } from "./class-chip.js";
@@ -117,14 +117,14 @@ export function scoreWords(score) {
     if (score.value == null || score.threshold == null) {
       return { text: "—", said: t("ui.learn.score.said_no_threshold") };
     }
-    const values = { score: formatDecimal(score.value), threshold: formatDecimal(score.threshold) };
+    const values = { score: formatScore(score.value), threshold: formatDecimal(score.threshold) };
     // the word names the number: an anomaly score says how different from Normal, not how sure the model is
     return { text: t("ui.learn.score.anomaly_short", values), threshold: t("ui.learn.score.threshold", values), said: t("ui.learn.score.said_anomaly", values) };
   }
   if (score.value == null) {
     return { text: "—", said: t("ui.learn.score.said_none") };
   }
-  const shown = formatDecimal(score.value);
+  const shown = formatScore(score.value);
   return { text: shown, said: t("ui.learn.score.said", { score: shown }) };
 }
 

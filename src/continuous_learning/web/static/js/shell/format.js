@@ -100,6 +100,17 @@ export function formatDecimal(value, digits = 2) {
 }
 
 /**
+ * Format a model score with two decimals, cut and never rounded up: a score below 1 never reads "1.00" and a score
+ * at the Likely cut never reads above it.
+ * @param {number} value - the score, for example 0.998.
+ * @returns {string} for example "0.99" in en and "0,99" in pt (0.826 reads "0.82"; 1 reads "1.00").
+ */
+export function formatScore(value) {
+  // 0.29 * 100 is 28.999…: the tiny step keeps a score that is a whole hundredth
+  return formatDecimal(Math.floor(value * 100 + 1e-9) / 100);
+}
+
+/**
  * Format a share as a percentage, whole by default.
  * @param {number} fraction - a number from 0 to 1.
  * @param {number} [digits=0] - the most decimals to keep (a tenth: 1).

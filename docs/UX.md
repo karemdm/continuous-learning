@@ -776,7 +776,8 @@ as reviewed and are never used as examples. Images kept to measure are never cou
   1.5 px dashed in `--suggest-line` (dotted for Don't know), with the class swatch and name and the level as an
   icon and a word (Likely check, Uncertain triangle, Don't know question mark; never a percentage), then the model
   score as a decimal with the mark of the language ("Likely · 0.82", "Provável · 0,82"; the score of the first class,
-  of the box or of the mask; "—" for a suggestion without one, as the hard masks of some versions); the word and the
+  of the box or of the mask; "—" for a suggestion without one, as the hard masks of some versions); the score keeps
+  two decimals cut, never rounded up, so a score below 1 never reads 1.00 (0.998 reads 0.99); the word and the
   score stay on screen at every width (the class name gives way first, with an ellipsis); its tooltip says
   "Suggestion: Crack, Likely. Not a label yet", that the number is a score of the model, not a probability, and that
   the level comes from how often the model was right on the labeled images, so a high score can still be Uncertain.
