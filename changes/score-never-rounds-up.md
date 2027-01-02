@@ -1,0 +1,1 @@
+- Label and Data: a model score keeps two decimals cut, never rounded up, so a score below 1 never reads 1.00 beside Uncertain (0.998 reads 0.99).

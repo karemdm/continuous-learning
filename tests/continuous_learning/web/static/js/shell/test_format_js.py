@@ -155,3 +155,19 @@ def test_a_frame_of_a_video_says_its_number_and_its_time_as_a_clock():
         """,
     )
     assert shown == ["0:07", "12:30", "1:02:05", "0:00", "ui.data.video.frame", ""]
+
+
+@needs_node
+def test_a_model_score_is_cut_to_two_decimals_and_never_reads_one_below_one():
+    # a score of 0.998 read "1.00" beside Uncertain: sure and unsure at once
+    shown = dom_run(
+        MODULE,
+        SETUP
+        + """
+        await i18n.setLanguage("en", false);
+        const en = [0.998, 0.826, 0.29, 1, 0].map((score) => mod.formatScore(score));
+        await i18n.setLanguage("pt", false);
+        return { en, pt: mod.formatScore(0.998) };
+        """,
+    )
+    assert shown == {"en": ["0.99", "0.82", "0.29", "1.00", "0.00"], "pt": "0,99"}

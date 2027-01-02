@@ -7,7 +7,7 @@
  */
 
 import { api } from "../../shell/api.js";
-import { formatDecimal } from "../../shell/format.js";
+import { formatScore } from "../../shell/format.js";
 import { t } from "../../shell/i18n.js";
 import { ANOMALY, typePath } from "../../shell/types.js";
 import { scoreWords } from "../provenance-chip.js";
@@ -61,7 +61,7 @@ export function outlineScores(items, image) {
   if (scores.length === 0) {
     return scoreWords({ value: null }).said;
   }
-  const listed = scores.slice(0, LISTED_MAX).map((score) => formatDecimal(score)).join(" · ");
+  const listed = scores.slice(0, LISTED_MAX).map((score) => formatScore(score)).join(" · ");
   return t("ui.learn.score.list", { scores: scores.length > LISTED_MAX ? `${listed} …` : listed });
 }
 
