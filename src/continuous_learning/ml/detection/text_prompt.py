@@ -13,9 +13,12 @@ text has no labelled support to calibrate a Likely threshold on, so every box is
    (``add_text_boxes_many``: the suggestions of a version stay, an earlier box from a text of the same class
    is replaced, rejected boxes stay rejected). An image where the text finds no box is left as it was.
 
-A job for the same project that is already waiting or running is followed instead of queued twice.
+A request for the same images and texts as a job of the project already waiting or running follows that job
+instead of queuing it twice; any other request is queued as its own job.
 """
 
+import hashlib
+import json
 import shutil
 from functools import partial
 from pathlib import Path
@@ -62,6 +65,20 @@ BOXES_FILE = "boxes.jsonl"
 MIN_SCORE = 0.1  # the least score kept; the review cutoff shows the boxes from a higher one
 TEXT_MAX = 200
 PROMPT = "prompt"
+
+
+def work_key(image_ids: list[str], texts: dict[str, str]) -> str:
+    """Name the work of a request, so that only a request for the same images and texts follows its job.
+
+    Args:
+        image_ids: the chosen images (their order does not matter).
+        texts: class id to its text, as ``chosen_texts`` keeps them.
+
+    Returns:
+        A short hex digest of the images and the texts.
+    """
+    work = json.dumps({"images": sorted(set(image_ids)), "texts": texts}, sort_keys=True)
+    return hashlib.sha256(work.encode("utf-8")).hexdigest()[:16]
 
 
 def chosen_texts(classes: list[str], texts: dict[str, str]) -> dict[str, str]:
@@ -294,6 +311,7 @@ def submit_text_prompt(
         "variant": parts[0][1].id,
         "device": resolved,
         "images": len(image_ids),
+        "work": work_key(image_ids, kept),
     }
     resume = Resume(
         RESUME_TEXT_PROMPT,
@@ -307,7 +325,9 @@ def submit_text_prompt(
             "consent": consent,
         },
     )
-    return scheduler.submit_once(TEXT_PROMPT, run, project_id, params, lane=resolved, resume=resume)
+    return scheduler.submit_once(
+        TEXT_PROMPT, run, project_id, params, lane=resolved, resume=resume, same={"work": params["work"]}
+    )
 
 
 def resume_text_prompt(

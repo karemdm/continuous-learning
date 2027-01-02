@@ -112,7 +112,12 @@ def test_the_chosen_images_nobody_labelled_get_uncertain_suggestions_with_their_
     )
     assert stored["prompt"] == {"component": "owlv2", "variant": "base", "text": "a scratch"}
     assert kit.labels.get(kit.pid, found["unlabelled"][2], annotation_type="detection").suggestions == ()
-    assert job.params == {"type": "detection", "variant": "base", "device": "cpu", "images": 3}
+    assert {key: job.params[key] for key in ("type", "variant", "device", "images")} == {
+        "type": "detection",
+        "variant": "base",
+        "device": "cpu",
+        "images": 3,
+    }
 
 
 def test_the_boxes_from_a_text_join_the_version_and_an_image_with_none_is_left_as_it_was(
@@ -142,13 +147,19 @@ def test_the_boxes_from_a_text_join_the_version_and_an_image_with_none_is_left_a
     assert missed.suggestions == before[1].suggestions
 
 
-def test_a_second_ask_follows_the_job_of_the_project(kit, no_downloads):
-    found = kit.populate(teach=0, references=0, unlabelled=1)
+def test_only_the_same_ask_follows_the_job_of_the_project(kit, no_downloads):
+    found = kit.populate(teach=0, references=0, unlabelled=2)
+    one, two = found["unlabelled"]
+    scratch, dent = kit.class_ids
     with kit.scheduler.hold():
-        first = submit(kit, found["unlabelled"], {kit.class_ids[0]: "scratch"})
-        again = submit(kit, found["unlabelled"], {kit.class_ids[0]: "scratch"})
+        first = submit(kit, [one], {scratch: "scratch"})
+        again = submit(kit, [one], {scratch: " scratch", dent: ""})
+        other_image = submit(kit, [two], {scratch: "scratch"})
+        other_text = submit(kit, [one], {dent: "a dent"})
     assert first.id == again.id and first.kind == text_prompt.TEXT_PROMPT
-    kit.scheduler.wait(first.id, WAIT)
+    assert len({first.id, other_image.id, other_text.id}) == 3
+    for job in (first, other_image, other_text):
+        kit.scheduler.wait(job.id, WAIT)
 
 
 def test_a_job_whose_chosen_images_were_all_labelled_looks_at_nothing(kit, no_downloads):
