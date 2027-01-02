@@ -32,7 +32,7 @@ from xml.etree import ElementTree
 from xml.parsers import expat
 
 from continuous_learning.core.errors_data import BoxFileNotReadable, BoxFileUnsupported, TrackFileIncomplete
-from continuous_learning.data.formats.box_scan import DATASET_FILE_MAX, INVALID, SHAPE, Size, parse_xml
+from continuous_learning.data.formats.box_scan import INVALID, SHAPE, Size, parse_xml
 from continuous_learning.data.formats.boxes import PIXEL_DIGITS, number
 from continuous_learning.data.formats.cvat import (
     cvat_attributes,
@@ -49,6 +49,7 @@ from continuous_learning.data.formats.track_files import (
     TrackBox,
     TrackScan,
     TrackVideo,
+    check_track_size,
     used_names,
 )
 from continuous_learning.labeling.boxes.boxes import TRACK_MAX
@@ -346,14 +347,14 @@ def scan_cvat_video(path: Path) -> TrackScan:
         The name of the video, its frame count, the size, the names and the boxes of each frame.
 
     Raises:
-        BoxFileNotReadable: if the file is too large, cannot be read or is not CVAT XML.
+        TrackFileTooLarge: if it is larger than ``TRACK_FILE_MAX``.
+        BoxFileNotReadable: if the file cannot be read or is not CVAT XML.
         BoxFileUnsafe: if it declares a DOCTYPE or an entity.
         BoxFileUnsupported: if it has no ``<track>`` (CVAT for images).
         TrackFileIncomplete: if it gives no frame count.
     """
+    check_track_size(path)
     try:
-        if path.stat().st_size > DATASET_FILE_MAX:
-            raise BoxFileNotReadable(str(path))
         root = parse_xml(path)
     except (OSError, expat.ExpatError) as error:
         raise BoxFileNotReadable(str(path)) from error

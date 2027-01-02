@@ -2,7 +2,8 @@
 
 import pytest
 
-from continuous_learning.core.errors_data import BoxFileNotReadable, TrackFileIncomplete
+from continuous_learning.core.errors_data import BoxFileNotReadable, TrackFileIncomplete, TrackFileTooLarge
+from continuous_learning.data.formats import track_files
 from continuous_learning.data.formats.box_scan import INVALID
 from continuous_learning.data.formats.mot import mot_files, mot_frame_name, scan_mot
 from continuous_learning.data.formats.track_files import (
@@ -119,4 +120,21 @@ def test_a_folder_without_gt_or_a_file_that_is_not_text_is_not_readable(tmp_path
     (tmp_path / "gt.txt").write_bytes(b"\xff\xfe\x00bad")
     (tmp_path / "seqinfo.ini").write_text("[Sequence]\nseqLength=2\n", encoding="utf-8")
     with pytest.raises(BoxFileNotReadable):
+        scan_mot(tmp_path)
+
+
+def test_the_lines_are_read_one_by_one_whatever_their_end(tmp_path):
+    write_sequence(tmp_path, video_of([[], []]))
+    (tmp_path / "gt/gt.txt").write_bytes(b"\xef\xbb\xbf1,1,1,2,3,4\r\n2,1,1,2,3,4\r\n\r\n")
+    scan = scan_mot(tmp_path)
+    assert scan.boxes == {
+        0: [TrackBox("car", (1.0, 2.0, 3.0, 4.0), 1)],
+        1: [TrackBox("car", (1.0, 2.0, 3.0, 4.0), 1)],
+    }
+
+
+def test_a_gt_file_larger_than_a_track_file_is_refused_before_it_is_read(tmp_path, monkeypatch):
+    write_sequence(tmp_path, video_of([[FrameBox(0, (0.1, 0.1, 0.1, 0.1))]]))
+    monkeypatch.setattr(track_files, "TRACK_FILE_MAX", (tmp_path / "gt/gt.txt").stat().st_size - 1)
+    with pytest.raises(TrackFileTooLarge):
         scan_mot(tmp_path)

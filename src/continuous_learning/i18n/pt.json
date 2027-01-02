@@ -117,6 +117,7 @@
   "error.shape_needs_folder": "Este caminho é um arquivo, e YOLO-seg e máscaras PNG leem uma pasta. Para um arquivo, escolha COCO, CVAT XML ou LabelMe.",
   "error.box_format_unknown": "Não foi possível saber o formato da fonte: escolha COCO (.json), CVAT XML (.xml) ou, para uma pasta, YOLO, Pascal VOC, LabelMe ou máscaras.",
   "error.track_file_incomplete": "O arquivo não diz quantos frames o vídeo tem ou não pode ser lido: MOT precisa do seqinfo.ini com seqLength, CVAT for video precisa de <size>.",
+  "error.track_file_too_large": "O arquivo de tracks é grande demais para importar (o limite é {max_mb} MB). O arquivo MOT ou CVAT for video de um vídeo costuma ter poucos MB: confira se escolheu o arquivo certo.",
   "error.track_video_not_found": "Nenhum vídeo deste projeto se chama {name}: importe primeiro o vídeo, depois os tracks.",
   "error.track_video_frames": "O vídeo {name} tem {project_frames} frames neste projeto e o arquivo tem {file_frames}: importe o arquivo nos mesmos frames de onde foi exportado.",
   "error.track_video_ambiguous": "Vários vídeos deste projeto se chamam {name} e têm esses frames: renomeie ou remova um e importe de novo.",

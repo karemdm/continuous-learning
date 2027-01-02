@@ -17,18 +17,23 @@ a box with another one is refused (``box_track_invalid``), so what an import rep
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from pathlib import Path
 
+from continuous_learning.core.errors_data import BoxFileNotReadable, TrackFileTooLarge
 from continuous_learning.data.formats.box_scan import Size
 
 MOT = "mot"
 CVAT_VIDEO = "cvat_video"
 TRACK_FORMATS: tuple[str, ...] = (MOT, CVAT_VIDEO)
+# Largest track file read: the file of the frames of one video is a few MB (a MOT line or a CVAT box is
+# about 40 to 110 bytes), while the boxes read take about ten times the size of the file in memory.
+TRACK_FILE_MAX = 32 * 1024**2
 FRAME_OUTSIDE = "box_frame_outside"  # the reason of a box on a frame the video does not have
 TRACK_INVALID = "box_track_invalid"  # the reason of a box whose track is not a whole number up to TRACK_MAX
 WHOLE_MAX = 2**53  # the largest whole number a float holds exactly
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class FrameBox:
     """A box of a frame to write.
 
@@ -78,7 +83,7 @@ class TrackVideo:
         return x * self.width, y * self.height, w * self.width, h * self.height
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class TrackBox:
     """A box a track file gives a frame.
 
@@ -179,3 +184,21 @@ def whole_number(text: str) -> int | None:
     if not value.is_integer() or abs(value) > WHOLE_MAX:
         return None
     return int(value)
+
+
+def check_track_size(path: Path) -> None:
+    """Refuse a track file larger than ``TRACK_FILE_MAX`` before it is read.
+
+    Args:
+        path: the file.
+
+    Raises:
+        TrackFileTooLarge: if it is larger.
+        BoxFileNotReadable: if its size cannot be read.
+    """
+    try:
+        size = path.stat().st_size
+    except OSError as error:
+        raise BoxFileNotReadable(str(path)) from error
+    if size > TRACK_FILE_MAX:
+        raise TrackFileTooLarge(str(path), TRACK_FILE_MAX // 1024**2)

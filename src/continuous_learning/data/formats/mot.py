@@ -23,12 +23,13 @@ the sixth are optional (``conf`` 1 and ``class`` 1).
 
 import configparser
 import math
+import sys
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 
 from continuous_learning.core.errors_data import BoxFileNotReadable, TrackFileIncomplete
-from continuous_learning.data.formats.box_scan import DATASET_FILE_MAX, INVALID, Size
+from continuous_learning.data.formats.box_scan import INVALID, Size
 from continuous_learning.data.formats.boxes import PIXEL_DIGITS, number
 from continuous_learning.data.formats.track_files import (
     FRAME_OUTSIDE,
@@ -37,6 +38,7 @@ from continuous_learning.data.formats.track_files import (
     TrackBox,
     TrackScan,
     TrackVideo,
+    check_track_size,
     used_names,
     whole_number,
 )
@@ -148,12 +150,34 @@ def _read_text(path: Path) -> str:
         Its text.
 
     Raises:
-        BoxFileNotReadable: if it is too large, cannot be read or is not UTF-8 text.
+        TrackFileTooLarge: if it is larger than ``TRACK_FILE_MAX``.
+        BoxFileNotReadable: if it cannot be read or is not UTF-8 text.
     """
+    check_track_size(path)
     try:
-        if path.stat().st_size > DATASET_FILE_MAX:
-            raise BoxFileNotReadable(str(path))
         return path.read_text(encoding="utf-8-sig")
+    except (OSError, UnicodeDecodeError) as error:
+        raise BoxFileNotReadable(str(path)) from error
+
+
+def _read_lines(path: Path) -> Iterator[str]:
+    """Read the lines of ``gt.txt`` one by one, so the whole text is never held in memory.
+
+    Args:
+        path: the file.
+
+    Yields:
+        Each line, without its end.
+
+    Raises:
+        TrackFileTooLarge: if it is larger than ``TRACK_FILE_MAX``.
+        BoxFileNotReadable: if it cannot be read or is not UTF-8 text.
+    """
+    check_track_size(path)
+    try:
+        with path.open(encoding="utf-8-sig") as handle:
+            for line in handle:
+                yield line.rstrip("\r\n")
     except (OSError, UnicodeDecodeError) as error:
         raise BoxFileNotReadable(str(path)) from error
 
@@ -230,7 +254,7 @@ def _line_box(values: Sequence[str], names: Sequence[str]) -> tuple[int, TrackBo
     track = whole_number(values[1])
     if track is None or track > TRACK_MAX:
         return TRACK_INVALID
-    name = names[kind - 1] if 0 < kind <= len(names) and names[kind - 1] else str(kind)
+    name = names[kind - 1] if 0 < kind <= len(names) and names[kind - 1] else sys.intern(str(kind))
     left, top, width, height = box
     return frame - 1, TrackBox(name, (left, top, width, height), track if track > 0 else None, conf == 0)
 
@@ -246,6 +270,7 @@ def scan_mot(path: Path) -> TrackScan:
 
     Raises:
         BoxFileNotReadable: if there is no ``gt.txt`` or it cannot be read.
+        TrackFileTooLarge: if a file of the sequence is larger than ``TRACK_FILE_MAX``.
         TrackFileIncomplete: if ``seqinfo.ini`` is missing or gives no frame count.
     """
     gt, folder = _sequence_of(path)
@@ -253,7 +278,7 @@ def scan_mot(path: Path) -> TrackScan:
     labels = _labels(folder)
     boxes: dict[int, list[TrackBox]] = {}
     refused: Counter[str] = Counter()
-    for line in _read_text(gt).splitlines():
+    for line in _read_lines(gt):
         values = [value.strip() for value in line.replace(";", ",").split(",")]
         if not any(values):
             continue

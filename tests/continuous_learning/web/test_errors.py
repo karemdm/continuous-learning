@@ -91,6 +91,7 @@ def test_every_mapped_code_is_a_registered_code():
         ("export_path_too_long", 422),
         ("disk_full", 507),
         ("damaged_file", 409),
+        ("track_file_too_large", 422),
         ("unsupported_format_version", 500),
         ("unknown", 500),
     ],
