@@ -10,7 +10,8 @@ Writing takes a ``TrackVideo``: the name and size of the video and, for each fra
 of the video and its frame count (what an import matches against the videos of the project), the size the
 file gives, the class names and the boxes of each frame, in pixels, with the reasons of the boxes it could not
 use. A held box is one a person has not confirmed (an interpolated box): MOT marks it with ``conf`` 0 and CVAT
-with ``keyframe="0"``, so it comes back held.
+with ``keyframe="0"``, so it comes back held. A track number must be a whole number from 1 to ``TRACK_MAX``:
+a box with another one is refused (``box_track_invalid``), so what an import reports is what it stores.
 """
 
 from collections import Counter
@@ -23,6 +24,8 @@ MOT = "mot"
 CVAT_VIDEO = "cvat_video"
 TRACK_FORMATS: tuple[str, ...] = (MOT, CVAT_VIDEO)
 FRAME_OUTSIDE = "box_frame_outside"  # the reason of a box on a frame the video does not have
+TRACK_INVALID = "box_track_invalid"  # the reason of a box whose track is not a whole number up to TRACK_MAX
+WHOLE_MAX = 2**53  # the largest whole number a float holds exactly
 
 
 @dataclass(frozen=True)
@@ -158,3 +161,21 @@ def used_names(declared: Sequence[str], boxes: dict[int, list[TrackBox]]) -> lis
     """
     found = [box.name for position in sorted(boxes) for box in boxes[position]]
     return list(dict.fromkeys([*declared, *found]))
+
+
+def whole_number(text: str) -> int | None:
+    """Read a whole number a track file writes as an integer or a decimal (``3``, ``3.0``, ``1e3``).
+
+    Args:
+        text: the text of the value.
+
+    Returns:
+        The number, or None when it is not a finite whole number of at most ``WHOLE_MAX``.
+    """
+    try:
+        value = float(text)
+    except ValueError:
+        return None
+    if not value.is_integer() or abs(value) > WHOLE_MAX:
+        return None
+    return int(value)

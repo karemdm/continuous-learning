@@ -121,6 +121,7 @@ const REASON_TEXT = {
   box_image_unlisted: "ui.boximport.reason.box_image_unlisted",
   box_degenerate: "ui.boximport.reason.box_degenerate",
   box_outside: "ui.boximport.reason.box_outside",
+  box_track_invalid: "ui.boximport.reason.box_track_invalid",
   shape_kind: "ui.shapeimport.reason.shape_kind",
   shape_invalid: "ui.shapeimport.reason.shape_invalid",
   shape_crowd: "ui.shapeimport.reason.shape_crowd",

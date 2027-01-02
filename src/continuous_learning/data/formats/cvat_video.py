@@ -18,7 +18,8 @@ meta), else its ``name``; the size is ``original_size`` when given. A frame is `
 step`` for a ``frame_filter`` ``step=N``. A box with ``outside="1"`` is not read; ``keyframe="0"`` makes a
 held box. The track of a box is the ``id`` of its ``<track>`` plus one; a track with a box on one frame only
 is read without a track (a box alone). A shape that is not a ``<box>`` is refused (``box_shape``), a box with
-a corner that is not a number too (``box_invalid``), and one on a frame the video does not have
+a corner that is not a number too (``box_invalid``), one of a ``<track>`` whose ``id`` is not a whole number
+or gives a track above ``TRACK_MAX`` (``box_track_invalid``), and one on a frame the video does not have
 (``box_frame_outside``). A file with ``<image>`` and no ``<track>`` is CVAT for images (``cvat.py``).
 """
 
@@ -43,12 +44,14 @@ from continuous_learning.data.formats.cvat import (
 from continuous_learning.data.formats.track_files import (
     CVAT_VIDEO,
     FRAME_OUTSIDE,
+    TRACK_INVALID,
     FrameBox,
     TrackBox,
     TrackScan,
     TrackVideo,
     used_names,
 )
+from continuous_learning.labeling.boxes.boxes import TRACK_MAX
 from continuous_learning.projects.project_models import ProjectClass
 
 CVAT_VIDEO_IMAGES = "images"
@@ -203,7 +206,8 @@ def _header(root: ElementTree.Element, path: Path) -> tuple[str, int, Size | Non
         The name, the frame count, the size (or None), the first frame and the step between frames.
 
     Raises:
-        TrackFileIncomplete: if no positive ``<size>`` is given.
+        TrackFileIncomplete: if no positive ``<size>`` is given, or the first frame or the step is a number
+            too long to read.
     """
     meta = root.find("meta")
     task = None if meta is None else meta.find("task")
@@ -226,9 +230,13 @@ def _header(root: ElementTree.Element, path: Path) -> tuple[str, int, Size | Non
     if size is not None and min(size) <= 0:
         size = None
     first = _text(task, "start_frame")
-    start = int(first) if first.isdigit() else 0
     step = STEP.search(_text(task, "frame_filter"))
-    return name, frames, size, start, max(1, int(step.group(1))) if step else 1
+    try:
+        start = int(first) if first.isascii() and first.isdigit() else 0
+        every = max(1, int(step.group(1))) if step else 1
+    except ValueError as error:
+        raise TrackFileIncomplete(str(path)) from error
+    return name, frames, size, start, every
 
 
 def _shapes(root: ElementTree.Element) -> Iterator[tuple[ElementTree.Element, ElementTree.Element]]:
@@ -283,6 +291,28 @@ def _frame_of(shape: ElementTree.Element, start: int, step: int) -> int | None:
     except ValueError:
         return None
     return offset // step if offset % step == 0 else None
+
+
+def _track_of(track: ElementTree.Element) -> int | None | str:
+    """Read the track number of the boxes of a ``<track>``: its ``id`` plus one.
+
+    Args:
+        track: the ``<track>``.
+
+    Returns:
+        The number, None for a ``<track>`` without an ``id`` (or a negative one), or ``box_track_invalid``
+        when the ``id`` is not a whole number or gives a track above ``TRACK_MAX``.
+    """
+    text = track.attrib.get("id", "").strip()
+    if not text:
+        return None
+    try:
+        number_of = int(text)
+    except ValueError:
+        return TRACK_INVALID
+    if number_of < 0:
+        return None
+    return number_of + 1 if number_of < TRACK_MAX else TRACK_INVALID
 
 
 def _alone(boxes: dict[int, list[TrackBox]]) -> dict[int, list[TrackBox]]:
@@ -341,13 +371,14 @@ def scan_cvat_video(path: Path) -> TrackScan:
         if shape.attrib.get("outside") == "1":
             continue
         position = _frame_of(shape, start, step)
-        try:
-            number_of = int(track.attrib.get("id", ""))
-        except ValueError:
-            number_of = -1
-        box = _read_box(shape, number_of + 1 if number_of >= 0 else None, track.attrib.get("label", ""))
+        number_of = _track_of(track)
+        box = _read_box(
+            shape, None if isinstance(number_of, str) else number_of, track.attrib.get("label", "")
+        )
         if position is None or box is None or not box.name:
             refused[INVALID] += 1
+        elif isinstance(number_of, str):
+            refused[number_of] += 1
         elif not 0 <= position < frames:
             refused[FRAME_OUTSIDE] += 1
         else:
