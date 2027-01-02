@@ -77,8 +77,8 @@
 .review-order[hidden], .review-order-help[hidden] { display: none; }
 .review-order-label { color: var(--text-2); font-size: var(--text-sm); }
 .review-order-select { min-block-size: var(--control-row); inline-size: auto; }
-/* the explanation of the orders floats under the "?": it never pushes the image down */
-.review-order-help { inset-inline: 0 auto; inline-size: max-content; max-inline-size: min(36rem, 92vw); padding: var(--space-2) var(--space-3); font-size: var(--text-sm); }
+/* the explanation of the orders floats under the "?", its right edge on the "?": it never pushes the image down nor runs past the window at 1024 px */
+.review-order-help { inset-inline: auto 0; inline-size: max-content; max-inline-size: min(36rem, 92vw); padding: var(--space-2) var(--space-3); font-size: var(--text-sm); }
 .review-order-help p { margin: 0 0 var(--space-1); }
 .review-order-help p:last-child { margin: 0; }
 .review-order-info { flex: none; }
