@@ -1,7 +1,9 @@
 """The NumPy side of OWLv2: padding, boxes, regions, exemplar and text queries, and the fake network."""
 
 import sys
+from contextlib import contextmanager
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 from PIL import Image
@@ -103,3 +105,52 @@ def test_tokenize_gives_ids_and_a_mask_of_the_text_length_of_owlv2():
     ids, mask = _owl.tokenize(SpyTokenizer(), ["a cat", "dog"])
     assert ids.shape == mask.shape == (2, _owl.TEXT_TOKENS) and ids.dtype == np.int64
     assert ids[:, 0].tolist() == [5, 3] and mask.sum() == 2
+
+
+class FakeOwlNet:
+    """Stands in for ``Owlv2ForObjectDetection``: it tells whether it got its initial weights."""
+
+    def __init__(self, config):
+        self.initialised = not SKIPPING
+
+    def load_state_dict(self, state):
+        self.state = state
+
+    def eval(self):
+        return self
+
+    def to(self, device):
+        return self
+
+
+SKIPPING: list[bool] = []
+
+
+@contextmanager
+def no_init_weights():
+    SKIPPING.append(True)
+    try:
+        yield
+    finally:
+        SKIPPING.clear()
+
+
+def test_the_network_is_built_without_its_random_initial_weights_unless_they_are_the_test(
+    tmp_path, monkeypatch
+):
+    weights = tmp_path / "model.safetensors"
+    weights.write_bytes(b"x")
+    fakes = {
+        "torch": SimpleNamespace(manual_seed=lambda seed: None),
+        "transformers": SimpleNamespace(Owlv2ForObjectDetection=FakeOwlNet, Owlv2Config=lambda **kw: kw),
+        "transformers.initialization": SimpleNamespace(no_init_weights=no_init_weights),
+        "safetensors.torch": SimpleNamespace(load_file=lambda path: {"w": path}),
+    }
+    for name, module in fakes.items():
+        monkeypatch.setitem(sys.modules, name, module)
+    loaded = _owl.OwlAdapter({"component": {"detector": {"weights": str(weights)}}})
+    loaded.load()
+    assert not loaded.model.initialised and loaded.model.state == {"w": str(weights)}
+    random = _owl.OwlAdapter({"test": {"random_weights": True}})
+    random.load()
+    assert random.model.initialised
