@@ -8,6 +8,7 @@ of the label file, apart from the boxes a person made::
 
 A box found from a text per class (``ml/detection/text_prompt.py``) has ``model: null``, as no version
 answered, and ``prompt`` (``{component, variant, text}``) names what did; its ``from`` keeps it once accepted.
+Such boxes join the suggestions of a version instead of replacing them (``with_text_boxes``).
 
 ``bbox`` is relative to the image; the level is ``likely`` or ``uncertain`` (a calibrated threshold on the
 score, ``ml/detection/box_levels.py``), shown as a word with the score beside it. The suggestions of an
@@ -126,6 +127,60 @@ def box_suggestions(
         }
         for number, item in enumerate(ordered, start=1)
     )
+
+
+def with_text_boxes(
+    current: Sequence[JsonObject], found: Sequence[JsonObject], taken: Collection[str]
+) -> tuple[JsonObject, ...]:
+    """Add the suggestions found from a text to those an image already has.
+
+    The suggestions of a version stay, with their ids: a screen that shows them can still answer them. An
+    earlier suggestion from a text of a class that got new boxes is replaced by them; those of the other
+    classes stay. The new ones take ids no suggestion of the image has used.
+
+    Args:
+        current: the suggestions of the image now.
+        found: the new suggestions from a text (``box_suggestions``), in review order.
+        taken: the suggestion ids the image already used (live, rejected, or kept by a box as its ``from``).
+
+    Returns:
+        Every suggestion in review order.
+    """
+    classes = {item["class"] for item in found}
+    kept = [item for item in current if not (item.get(PROMPT) and item.get("class") in classes)]
+    used = set(taken)
+    added: list[JsonObject] = []
+    number = 0
+    for item in found:
+        number += 1
+        while f"{SUGGESTION_PREFIX}{number}" in used:
+            number += 1
+        added.append({**item, "id": f"{SUGGESTION_PREFIX}{number}"})
+    return tuple(sorted((*kept, *added), key=suggestion_rank))
+
+
+def used_suggestion_ids(
+    suggestions: Sequence[JsonObject], rejected: Sequence[JsonObject], objects: Sequence[JsonObject]
+) -> set[str]:
+    """Give the suggestion ids an image already used, so a new suggestion does not take one.
+
+    Args:
+        suggestions: the live suggestions.
+        rejected: the rejected suggestions (an undo brings one back with its id).
+        objects: the objects; a box made from a suggestion keeps its id in ``from`` (an undo brings it back).
+
+    Returns:
+        The ids.
+    """
+    made = (item.get("from") for item in objects)
+    return {
+        *(str(item["id"]) for item in (*suggestions, *rejected) if item.get("id")),
+        *(
+            str(origin["suggestion"])
+            for origin in made
+            if isinstance(origin, dict) and origin.get("suggestion")
+        ),
+    }
 
 
 def contradicting(boxes: Sequence[JsonObject], complete: bool, absent: Sequence[str]) -> list[JsonObject]:

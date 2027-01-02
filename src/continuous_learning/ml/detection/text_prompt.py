@@ -9,8 +9,9 @@ text has no labelled support to calibrate a Likely threshold on, so every box is
 2. **Worker.** ``ml/workers/owl_text.py`` scores every patch of each image against the texts.
 3. **Suggestions.** The boxes from ``MIN_SCORE`` up go through NMS per class and the cap per image
    (``clean_boxes``), an Uncertain box mostly inside a better one of its class is left out
-   (``drop_contained``), and they become the suggestions of the chosen images nobody labelled
-   (``suggest_boxes_many``: they replace the earlier ones, rejected boxes stay rejected).
+   (``drop_contained``), and they join the suggestions of the chosen images nobody labelled
+   (``add_text_boxes_many``: the suggestions of a version stay, an earlier box from a text of the same class
+   is replaced, rejected boxes stay rejected). An image where the text finds no box is left as it was.
 
 A job for the same project that is already waiting or running is followed instead of queued twice.
 """
@@ -186,13 +187,14 @@ def run_text_prompt(
         context: the job context.
 
     Returns:
-        ``{status, chosen, predicted, suggested, labeled}``: ``labeled`` counts the chosen images left as they
-        were because a person labelled them.
+        ``{status, chosen, predicted, suggested, empty, labeled}``: ``suggested`` counts the images that got
+        at least one box, ``empty`` those where the text found none (left as they were) and ``labeled`` the
+        chosen images left as they were because a person labelled them.
     """
     chosen = [str(image_id) for image_id in request["image_ids"]]
     open_ids = set(to_suggest(open_entries(labels, project_id, annotation_type)))
     targets = [image_id for image_id in dict.fromkeys(chosen) if image_id in open_ids]
-    result: JsonObject = {"status": "done", "chosen": len(chosen), "predicted": 0, "suggested": 0}
+    result: JsonObject = {"status": "done", "chosen": len(chosen), "predicted": 0, "suggested": 0, "empty": 0}
     result["labeled"] = len(set(chosen)) - len(targets)
     if not targets:
         return result
@@ -224,8 +226,8 @@ def run_text_prompt(
     shutil.rmtree(folder, ignore_errors=True)
     answers = prompt_answers(boxes, texts, parts[0][1].id, context.job_id)
     announce(context, SUGGEST)
-    written = labels.suggest_boxes_many(project_id, iter(answers.items()), annotation_type=annotation_type)
-    return {**result, "predicted": len(answers), "suggested": written}
+    written = labels.add_text_boxes_many(project_id, iter(answers.items()), annotation_type=annotation_type)
+    return {**result, "predicted": len(answers), "suggested": written, "empty": len(targets) - written}
 
 
 def submit_text_prompt(
